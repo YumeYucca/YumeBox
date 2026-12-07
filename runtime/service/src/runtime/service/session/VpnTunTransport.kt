@@ -31,6 +31,8 @@ import android.net.NetworkRequest
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
+import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
+import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
 import com.github.yumeyucca.yumebox.runtime.api.Components
 import com.github.yumeyucca.yumebox.runtime.service.R
 import com.github.yumeyucca.yumebox.runtime.service.config.AccessControlMode
@@ -151,16 +153,22 @@ class VpnTunTransport(
     /** Core sockets are protected individually; the app's own traffic must stay in the VPN. */
     private fun VpnService.Builder.configurePerAppRouting() {
         val self = vpnService.packageName
+        val currentUserId = currentAndroidUserId()
+        val currentUserPackages =
+            store.accessControlPackages
+                .mapNotNull(::parseUserPackageSpec)
+                .filter { it.userId == currentUserId }
+                .mapTo(linkedSetOf()) { it.packageName }
         log.i(RuntimeLog.Type.Transport, "per-app routing: ui mode=${store.accessControlMode}")
         when (store.accessControlMode) {
             AccessControlMode.AcceptAll,
             AccessControlMode.RejectAll -> Unit
 
             AccessControlMode.AcceptSelected ->
-                (store.accessControlPackages + self).forEach { runCatching { addAllowedApplication(it) } }
+                (currentUserPackages + self).forEach { runCatching { addAllowedApplication(it) } }
 
             AccessControlMode.RejectSelected -> {
-                (store.accessControlPackages - self).forEach { runCatching { addDisallowedApplication(it) } }
+                (currentUserPackages - self).forEach { runCatching { addDisallowedApplication(it) } }
             }
         }
     }
