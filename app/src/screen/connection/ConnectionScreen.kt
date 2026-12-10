@@ -38,7 +38,6 @@ import com.github.yumeyucca.yumebox.feature.meta.presentation.component.Connecti
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionTab
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionViewModel
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.rememberCollapsedTopPadding
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -81,15 +80,15 @@ fun ConnectionScreen(navigator: Navigator) {
     }
 
     /*
-     * Layering (AccessControl search pattern — no sheet sibling anymore):
+     * Layering:
      *
      *   Box (full window)
      *   ├─ Scaffold
-     *   │    topBar: collapsed search chrome
+     *   │    topBar: TopBar with the glass search button
      *   │    content: connection list
-     *   └─ SearchPager                    ← full-window sibling (window-top offsetY animation)
+     *   └─ SearchPager                    ← full-window sibling (glass search mode)
      *
-     * SearchPager is always composed; when settled collapsed it is size-0 and not a hit target.
+     * SearchPager is always composed; when settled collapsed it draws nothing and is not a hit target.
      * Detail is a real navigation page so it never competes with search expand.
      */
     Box(modifier = Modifier.fillMaxSize()) {
@@ -105,7 +104,6 @@ fun ConnectionScreen(navigator: Navigator) {
         ConnectionSearchOverlay(
             screen = screen,
             search = search,
-            scrollBehavior = scrollBehavior,
             bottomPadding = mainLikePadding.calculateBottomPadding(),
             onQueryChange = viewModel::setSearchQuery,
             onOpenConnection = { openConnectionDetail(it) },
@@ -134,24 +132,14 @@ private fun ConnectionListScaffold(
             screen.state.searchQuery.isNotEmpty() -> YumeTxt.Connection.NoResults
             else -> YumeTxt.Connection.Empty
         }
-    val dynamicTopPadding by rememberCollapsedTopPadding(scrollBehavior)
 
     GlassScaffold(
         topBar = {
-            search.TopAppBarAnim {
-                TopBar(
-                    title = YumeTxt.Connection.Title,
-                    scrollBehavior = scrollBehavior,
-                    bottomContent = {
-                        search.CollapsedBar(
-                            label = YumeTxt.Connection.SearchHint,
-                            topPadding = dynamicTopPadding,
-                            startPadding = listStartPadding,
-                            endPadding = listEndPadding,
-                        )
-                    },
-                )
-            }
+            TopBar(
+                title = YumeTxt.Connection.Title,
+                scrollBehavior = scrollBehavior,
+                search = search,
+            )
         }
     ) { innerPadding ->
         // Keep list during COLLAPSING so it is already under the fading overlay.
@@ -197,7 +185,6 @@ private fun ConnectionListScaffold(
 private fun ConnectionSearchOverlay(
     screen: ConnectionViewModel.ConnectionScreenState,
     search: SearchPagerState,
-    scrollBehavior: ScrollBehavior,
     bottomPadding: Dp,
     onQueryChange: (String) -> Unit,
     onOpenConnection: (ConnectionInfo) -> Unit,
@@ -205,19 +192,12 @@ private fun ConnectionSearchOverlay(
     val spacing = AppTheme.spacing
     val listStartPadding = spacing.screenHorizontal
     val listEndPadding = spacing.screenHorizontal
-    val dynamicTopPadding by rememberCollapsedTopPadding(scrollBehavior)
 
     search.SearchPager(
         label = YumeTxt.Connection.SearchHint,
         query = screen.state.searchQuery,
         onQueryChange = onQueryChange,
         hasResults = screen.filteredConnections.isNotEmpty(),
-        padding =
-            SearchBarPadding(
-                top = dynamicTopPadding,
-                start = listStartPadding,
-                end = listEndPadding,
-            ),
         emptyResult = {
             ConnectionEmptyText(
                 text = YumeTxt.Connection.NoResults,

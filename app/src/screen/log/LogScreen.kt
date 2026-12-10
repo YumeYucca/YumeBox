@@ -43,7 +43,6 @@ import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LogMessage
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.rememberCollapsedTopPadding
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
@@ -126,7 +125,6 @@ private fun BoxScope.LogLevelFilterMenu(
 fun LogScreen(navigator: Navigator) {
     val viewModel = koinViewModel<LogViewModel>()
     val scrollBehavior = MiuixScrollBehavior()
-    val spacing = AppTheme.spacing
 
     val screen by viewModel.screenState.collectAsState()
     val mainLikePadding = rememberStandalonePageMainPadding()
@@ -138,9 +136,6 @@ fun LogScreen(navigator: Navigator) {
     var showLevelPopup by remember { mutableStateOf(false) }
     val levelFilterAnchor = rememberGlassPopupAnchor()
     val search = rememberSearchPagerState()
-    val dynamicTopPadding by rememberCollapsedTopPadding(scrollBehavior)
-    val listStartPadding = spacing.screenHorizontal
-    val listEndPadding = spacing.screenHorizontal
 
     LogFollowNewestEffect(
         entries = screen.filteredEntries,
@@ -159,9 +154,6 @@ fun LogScreen(navigator: Navigator) {
                 LogTopBar(
                     search = search,
                     scrollBehavior = scrollBehavior,
-                    dynamicTopPadding = dynamicTopPadding,
-                    startPadding = listStartPadding,
-                    endPadding = listEndPadding,
                     levelFilterAnchor = levelFilterAnchor,
                     onLevelFilterClick = { showLevelPopup = true },
                 )
@@ -182,7 +174,6 @@ fun LogScreen(navigator: Navigator) {
             screen = screen,
             onQueryChange = viewModel::setSearchQuery,
             searchListState = searchListState,
-            topPadding = dynamicTopPadding,
             bottomPadding = mainLikePadding.calculateBottomPadding(),
         )
 
@@ -233,7 +224,6 @@ private fun LogSearchOverlay(
     screen: LogViewModel.LogScreenState,
     onQueryChange: (String) -> Unit,
     searchListState: LazyListState,
-    topPadding: Dp,
     bottomPadding: Dp,
 ) {
     val spacing = AppTheme.spacing
@@ -243,12 +233,6 @@ private fun LogSearchOverlay(
         query = screen.searchQuery,
         onQueryChange = onQueryChange,
         hasResults = screen.filteredEntries.isNotEmpty(),
-        padding =
-            SearchBarPadding(
-                top = topPadding,
-                start = spacing.screenHorizontal,
-                end = spacing.screenHorizontal,
-            ),
         emptyResult = {
             CenteredText(
                 firstLine = YumeTxt.Log.Empty.NoResults,
@@ -272,7 +256,7 @@ private fun LogSearchOverlay(
 }
 
 /**
- * The log page's top bar: the level filter action and the search field that rides along with the collapsing bar.
+ * The log page's top bar: the level filter action and the glass search button that opens search mode.
  *
  * The filter icon is bound to [levelFilterAnchor] here and not at the call site because a `GlassPopupAnchor` only works
  * when the button and the popup agree on it — splitting the two halves across a parameter list is how they drift apart.
@@ -282,44 +266,32 @@ private fun LogSearchOverlay(
 private fun LogTopBar(
     search: SearchPagerState,
     scrollBehavior: ScrollBehavior,
-    dynamicTopPadding: Dp,
-    startPadding: Dp,
-    endPadding: Dp,
     levelFilterAnchor: GlassPopupAnchor,
     onLevelFilterClick: () -> Unit,
 ) {
-    search.TopAppBarAnim {
-        TopBar(
-            title = YumeTxt.Log.Title,
-            scrollBehavior = scrollBehavior,
-            actions = {
-                GlassIconButton(
-                    onClick = onLevelFilterClick,
-                    modifier =
-                        Modifier.glassPopupAnchor(
-                            anchor = levelFilterAnchor,
-                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                            floating = true,
-                        ),
-                ) {
-                    Icon(
-                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
-                        contentDescription = YumeTxt.Log.Level.Filter,
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(levelFilterAnchor),
-                    )
-                }
-            },
-            bottomContent = {
-                search.CollapsedBar(
-                    label = YumeTxt.Log.SearchHint,
-                    topPadding = dynamicTopPadding,
-                    startPadding = startPadding,
-                    endPadding = endPadding,
+    TopBar(
+        title = YumeTxt.Log.Title,
+        scrollBehavior = scrollBehavior,
+        search = search,
+        actions = {
+            GlassIconButton(
+                onClick = onLevelFilterClick,
+                modifier =
+                    Modifier.glassPopupAnchor(
+                        anchor = levelFilterAnchor,
+                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                        floating = true,
+                    ),
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
+                    contentDescription = YumeTxt.Log.Level.Filter,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(levelFilterAnchor),
                 )
-            },
-        )
-    }
+            }
+        },
+    )
 }
 
 /**

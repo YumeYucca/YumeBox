@@ -20,12 +20,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.*
@@ -38,10 +32,8 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.screen.node.GroupDelayRefreshIndicator
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
-import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSearchToolbar
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGridItems
-import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyGridTopAnchorOnReorder
@@ -65,7 +57,6 @@ private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
 internal fun ProxyNodePage(
     page: ProxyNodePageState,
     proxyViewModel: ProxyViewModel,
-    onSearchQueryChange: (String) -> Unit,
     onTestDelay: () -> Unit,
 ) {
     val group = page.group ?: return
@@ -75,7 +66,6 @@ internal fun ProxyNodePage(
     val twoColumnGrid = page.twoColumnNodes
     val gridState = page.gridState
     val searchQuery = page.searchQuery
-    val searchVisible = page.searchVisible
     val outerInnerPadding = page.outerInnerPadding
     val mainInnerPadding = page.mainInnerPadding
     val scrollBehavior = page.scrollBehavior
@@ -87,8 +77,8 @@ internal fun ProxyNodePage(
     val spacing = AppTheme.spacing
     val visibleProxies = remember(group.proxies, searchQuery) { group.filterNodes(searchQuery) }
     val listItemKeys = remember(group.proxies) { group.proxies.map { it.name } }
-    // 列表和网格都常驻这两个前置项,所以重排锚定的键表前面也要带上它们,indexOf 才是真实下标。
-    val anchoredItemKeys = remember(listItemKeys) { listOf("__node_search__", "__refresh_indicator__") + listItemKeys }
+    // 列表和网格都常驻刷新指示器前置项,所以重排锚定的键表前面也要带上它,indexOf 才是真实下标。
+    val anchoredItemKeys = remember(listItemKeys) { listOf("__refresh_indicator__") + listItemKeys }
     val resolvedGridState = if (twoColumnGrid) gridState ?: rememberLazyGridState() else null
     // 可选中分组点击即选中;不可选中的分组(自动选择/负载均衡)没有可选目标,点击改测速。
     val nodeClick =
@@ -140,15 +130,7 @@ internal fun ProxyNodePage(
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
             overscrollEffect = null,
         ) {
-            // 和单列同一套槽位:两个前置项常驻,只有它们自己的高度在动。测速开始/结束、搜索
-            // 框开合都不会再把整片卡片瞬间顶下去或拽上来。
-            item(key = "__node_search__", span = { GridItemSpan(maxLineSpan) }) {
-                NodeSearchSlot(
-                    visible = searchVisible,
-                    query = searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                )
-            }
+            // 刷新指示器常驻前置项:只有它自己的高度在动,测速开始/结束不会把整片卡片瞬间顶下去或拽上来。
             item(key = "__refresh_indicator__", span = { GridItemSpan(maxLineSpan) }) {
                 GroupDelayRefreshIndicator(
                     groupName = group.name,
@@ -179,14 +161,6 @@ internal fun ProxyNodePage(
         innerPadding = outerInnerPadding,
         contentPadding = contentPadding,
     ) {
-        // 搜索框常驻槽位:展开/收起走 AnimatedVisibility 高度过渡,而不是硬切。
-        item(key = "__node_search__") {
-            NodeSearchSlot(
-                visible = searchVisible,
-                query = searchQuery,
-                onQueryChange = onSearchQueryChange,
-            )
-        }
         item(key = "__refresh_indicator__") {
             GroupDelayRefreshIndicator(
                 groupName = group.name,
@@ -221,28 +195,6 @@ private fun GroupDelayTestGridAnchor(
         enabled = sortByLatency && groupName !in testingGroupNames,
         scrollToTopOnEnabled = true,
     )
-}
-
-@Composable
-private fun NodeSearchSlot(
-    visible: Boolean,
-    query: String,
-    onQueryChange: (String) -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter =
-            expandVertically(tween(durationMillis = 280, easing = AnimationSpecs.Legacy)) +
-                fadeIn(tween(durationMillis = 160, easing = AnimationSpecs.Legacy)),
-        exit =
-            shrinkVertically(tween(durationMillis = 240, easing = AnimationSpecs.Legacy)) +
-                fadeOut(tween(durationMillis = 120, easing = AnimationSpecs.Legacy)),
-    ) {
-        NodeSearchToolbar(
-            query = query,
-            onQueryChange = onQueryChange,
-        )
-    }
 }
 
 @Composable

@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.AccessControlSortMode
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.rememberCollapsedTopPadding
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
@@ -63,7 +62,6 @@ fun AccessControlAppListScreen() {
 
     val mainListState = rememberLazyListState()
     val search = rememberSearchPagerState()
-    val dynamicTopPadding by rememberCollapsedTopPadding(scrollBehavior)
     val listStartPadding = spacing.screenHorizontal
     val listEndPadding = spacing.screenHorizontal
     // Menus live at the page root, the way Miuix composes its own: a bar clips its contents and the panel layers are
@@ -92,7 +90,6 @@ fun AccessControlAppListScreen() {
             scrollBehavior = scrollBehavior,
             uiState = uiState,
             viewModel = viewModel,
-            topPadding = dynamicTopPadding,
             apps = filteredApps,
             listState = mainListState,
             sortMenuAnchor = sortMenuAnchor,
@@ -106,7 +103,6 @@ fun AccessControlAppListScreen() {
             query = uiState.searchQuery,
             onQueryChange = viewModel::onSearchQueryChange,
             hasResults = filteredApps.isNotEmpty(),
-            topPadding = dynamicTopPadding,
             startPadding = listStartPadding,
             endPadding = listEndPadding,
             bottomPadding = mainLikePadding.calculateBottomPadding(),
@@ -163,7 +159,6 @@ private fun AccessControlAppListScaffold(
     scrollBehavior: ScrollBehavior,
     uiState: AccessControlViewModel.UiState,
     viewModel: AccessControlViewModel,
-    topPadding: Dp,
     apps: List<AccessControlViewModel.AppInfo>,
     listState: LazyListState,
     sortMenuAnchor: GlassPopupAnchor,
@@ -179,9 +174,6 @@ private fun AccessControlAppListScaffold(
             AccessControlAppListTopBar(
                 search = search,
                 scrollBehavior = scrollBehavior,
-                topPadding = topPadding,
-                startPadding = startPadding,
-                endPadding = endPadding,
                 sortMenuAnchor = sortMenuAnchor,
                 operationsMenuAnchor = operationsMenuAnchor,
                 onSortMenuClick = onSortMenuClick,
@@ -216,41 +208,29 @@ private fun AccessControlAppListScaffold(
     }
 }
 
-/** The animated top bar: title, the two glass top actions and the collapsed search bar. */
+/** The top bar: title, the two glass top actions and the glass search button. */
 @Composable
 private fun AccessControlAppListTopBar(
     search: SearchPagerState,
     scrollBehavior: ScrollBehavior,
-    topPadding: Dp,
-    startPadding: Dp,
-    endPadding: Dp,
     sortMenuAnchor: GlassPopupAnchor,
     operationsMenuAnchor: GlassPopupAnchor,
     onSortMenuClick: () -> Unit,
     onOperationsMenuClick: () -> Unit,
 ) {
-    search.TopAppBarAnim {
-        TopBar(
-            title = YumeTxt.AccessControl.AppList.ScreenTitle,
-            scrollBehavior = scrollBehavior,
-            actions = {
-                AccessControlAppListTopActions(
-                    sortMenuAnchor = sortMenuAnchor,
-                    operationsMenuAnchor = operationsMenuAnchor,
-                    onSortMenuClick = onSortMenuClick,
-                    onOperationsMenuClick = onOperationsMenuClick,
-                )
-            },
-            bottomContent = {
-                search.CollapsedBar(
-                    label = YumeTxt.AccessControl.Search.Placeholder,
-                    topPadding = topPadding,
-                    startPadding = startPadding,
-                    endPadding = endPadding,
-                )
-            },
-        )
-    }
+    TopBar(
+        title = YumeTxt.AccessControl.AppList.ScreenTitle,
+        scrollBehavior = scrollBehavior,
+        search = search,
+        actions = {
+            AccessControlAppListTopActions(
+                sortMenuAnchor = sortMenuAnchor,
+                operationsMenuAnchor = operationsMenuAnchor,
+                onSortMenuClick = onSortMenuClick,
+                onOperationsMenuClick = onOperationsMenuClick,
+            )
+        },
+    )
 }
 
 /**
@@ -383,7 +363,6 @@ private fun AccessControlAppListSearch(
     query: String,
     onQueryChange: (String) -> Unit,
     hasResults: Boolean,
-    topPadding: Dp,
     startPadding: Dp,
     endPadding: Dp,
     bottomPadding: Dp,
@@ -396,12 +375,6 @@ private fun AccessControlAppListSearch(
         query = query,
         onQueryChange = onQueryChange,
         hasResults = hasResults,
-        padding =
-            SearchBarPadding(
-                top = topPadding,
-                start = startPadding,
-                end = endPadding,
-            ),
         emptyResult = {
             AccessControlSearchEmptyState(
                 text = YumeTxt.AccessControl.Search.Empty,

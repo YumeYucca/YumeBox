@@ -61,14 +61,6 @@ internal data class NodeMenuActions(
     val onSortSelected: (ProxySortMode) -> Unit,
     /** Entry that opens the providers/routing page. */
     val routing: (() -> Unit)? = null,
-    /** Search toggle row; empty on pages that cannot search nodes. */
-    val search: NodeSearchActions? = null,
-)
-
-@Immutable
-internal data class NodeSearchActions(
-    val visible: Boolean,
-    val onToggle: () -> Unit,
 )
 
 /**
@@ -85,7 +77,6 @@ internal fun BoxScope.NodeActionsMenu(
     anchorContent: @Composable () -> Unit = { NodeMenuGlyph(Yume.ListChevronsUpDown) },
 ) {
     val routing = actions.routing
-    val search = actions.search
     val entry =
         DropdownEntry(
             items =
@@ -96,18 +87,6 @@ internal fun BoxScope.NodeActionsMenu(
                                 text = YumeTxt.Providers.TabTitle,
                                 onClick = {
                                     routing()
-                                    onDismiss()
-                                },
-                            )
-                        )
-                    }
-                    if (search != null) {
-                        add(
-                            DropdownItem(
-                                text = YumeTxt.Connection.Search,
-                                selected = search.visible,
-                                onClick = {
-                                    search.onToggle()
                                     onDismiss()
                                 },
                             )

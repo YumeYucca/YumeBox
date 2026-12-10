@@ -54,12 +54,13 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.BottomBarTrailingAction
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.LocalDetailNavigator
+import com.github.yumeyucca.yumebox.presentation.component.SearchBarOverlay
+import com.github.yumeyucca.yumebox.presentation.component.rememberSearchPagerState
 import com.github.yumeyucca.yumebox.presentation.component.rememberSurfaceBackdrop
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeActionsMenu
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeMenuActions
-import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSearchActions
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
@@ -127,7 +128,6 @@ private fun ProxyPageShell(
     val delayTests by proxyViewModel.delayTests.collectAsState()
     val sortMode by proxyViewModel.sortMode.collectAsState()
     val uiSelectedGroupName by proxyViewModel.uiSelectedGroupName.collectAsState()
-    val nodeSearchVisible by proxyViewModel.nodeSearchVisible.collectAsState()
     val scrollBehavior = MiuixScrollBehavior(snapAnimationSpec = null)
 
     // Which selection the page uses is decided by pane: the phone split keeps its own,
@@ -147,7 +147,6 @@ private fun ProxyPageShell(
             isActive = isActive,
             proxyViewModel = proxyViewModel,
             proxyGroups = proxyGroups,
-            nodeSearchVisible = nodeSearchVisible,
             selectionController = selectionController,
         )
     val activeScrollSurface = state.activeScrollSurface
@@ -175,11 +174,11 @@ private fun ProxyPageShell(
         buildNodeMenuActions(
             sortMode = sortMode,
             onSortSelected = proxyViewModel::setSortMode,
-            state = state,
-            searchAvailable = searchAvailable,
-            nodeSearchVisible = nodeSearchVisible,
             onOpenRouting = onOpenRouting,
         )
+    // Glass search mode: the top bar's search button opens it on a node page; leaving the node page closes it.
+    val search = rememberSearchPagerState()
+    LaunchedEffect(searchAvailable) { if (!searchAvailable) search.collapse() }
     // Speed-testing is the page's own command, so it lives in the navigation bar's trailing
     // slot; the top bar keeps only its menu.
     val testAllNodes: () -> Unit = { proxyViewModel.testDelay() }
@@ -208,6 +207,7 @@ private fun ProxyPageShell(
                         scrollBehavior = scrollBehavior,
                         menuAnchor = menuAnchor,
                         onMenuClick = { menuExpanded = !menuExpanded },
+                        search = search.takeIf { searchAvailable },
                     )
                 },
                 contentOverlay = { scaffoldPadding ->
@@ -251,9 +251,7 @@ private fun ProxyPageShell(
                         gridState = null,
                         twoColumnNodes = state.twoColumnNodes,
                         searchQuery = state.nodeSearchQuery,
-                        searchVisible = nodeSearchVisible,
                     )
-                val onSearchQueryChange: (String) -> Unit = { state.nodeSearchQuery = it }
                 Box(modifier = Modifier.fillMaxSize().nestedScroll(state.tabCollapseState.nestedScrollConnection)) {
                     when (pane) {
                         ProxyPageMode.SplitMaster -> {
@@ -269,7 +267,6 @@ private fun ProxyPageShell(
                                 groupListContent = groupListContent,
                                 nodePage = nodePage,
                                 proxyViewModel = proxyViewModel,
-                                onSearchQueryChange = onSearchQueryChange,
                             )
                         }
 
@@ -279,12 +276,16 @@ private fun ProxyPageShell(
                                 proxyGroups = proxyGroups,
                                 nodePage = nodePage,
                                 proxyViewModel = proxyViewModel,
-                                onSearchQueryChange = onSearchQueryChange,
                             )
                         }
                     }
                 }
             }
+            search.SearchBarOverlay(
+                label = YumeTxt.Component.Editor.Action.Search,
+                query = state.nodeSearchQuery,
+                onQueryChange = { state.nodeSearchQuery = it },
+            )
             CompositionLocalProvider(LocalTopBarBackdrop provides menuBackdrop) {
                 NodeActionsMenu(
                     show = menuExpanded,
@@ -329,7 +330,6 @@ private fun ProxyCompactNodesPane(
     groupListContent: @Composable () -> Unit,
     nodePage: ProxyNodePageState,
     proxyViewModel: ProxyViewModel,
-    onSearchQueryChange: (String) -> Unit,
 ) {
     AnimatedContent(
         targetState = state.selectedGroupName,
@@ -351,7 +351,6 @@ private fun ProxyCompactNodesPane(
                             topOverlayInset = state.categoryTabInset,
                         ),
                     proxyViewModel = proxyViewModel,
-                    onSearchQueryChange = onSearchQueryChange,
                     onTestDelay = state::testSelectedGroupDelay,
                 )
             }
@@ -366,7 +365,6 @@ private fun ProxySplitDetailNodesPane(
     proxyGroups: List<ProxyGroupInfo>,
     nodePage: ProxyNodePageState,
     proxyViewModel: ProxyViewModel,
-    onSearchQueryChange: (String) -> Unit,
 ) {
     val activeGroupName = state.selectedGroupName ?: proxyGroups.firstOrNull()?.name
     AnimatedContent(
@@ -398,34 +396,24 @@ private fun ProxySplitDetailNodesPane(
                     gridState = pageGridState,
                 ),
             proxyViewModel = proxyViewModel,
-            onSearchQueryChange = onSearchQueryChange,
             onTestDelay = { pageGroup?.let { group -> proxyViewModel.testDelay(group.name) } },
         )
     }
 }
 
 /**
- * Contents of the "More" menu: sorting is always there, and search only on a group page that can search. It is a
- * function so the shell is left with wiring only — reading this one expression tells you what the menu holds.
+ * Contents of the "More" menu: routing (when the host offers it) and sorting. It is a function so the shell is left
+ * with wiring only — reading this one expression tells you what the menu holds.
  */
 private fun buildNodeMenuActions(
     sortMode: ProxySortMode,
     onSortSelected: (ProxySortMode) -> Unit,
-    state: ProxyPageState,
-    searchAvailable: Boolean,
-    nodeSearchVisible: Boolean,
     onOpenRouting: (() -> Unit)?,
 ): NodeMenuActions =
     NodeMenuActions(
         sortMode = sortMode,
         onSortSelected = onSortSelected,
         routing = onOpenRouting,
-        search =
-            if (searchAvailable) {
-                NodeSearchActions(visible = nodeSearchVisible, onToggle = state::toggleNodeSearch)
-            } else {
-                null
-            },
     )
 
 /** Horizontal group ↔ node transition used by the phone and split-shell proxy pages. */

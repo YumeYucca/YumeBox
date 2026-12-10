@@ -58,7 +58,6 @@ internal class ProxyPageState(
     private val splitDetailGridState: MutableState<LazyGridState?>,
     private val proxyViewModel: ProxyViewModel,
     private val selectionController: SelectedGroupController,
-    private val nodeSearchVisible: Boolean,
     val twoColumnNodes: Boolean,
     val proxyListTabs: List<String>,
     val displayedProxyGroups: List<ProxyGroupInfo>,
@@ -95,15 +94,6 @@ internal class ProxyPageState(
         }
     }
 
-    /** "更多"弹窗里的搜索开关;关闭时清空查询,避免隐藏的过滤条件继续生效。 */
-    fun toggleNodeSearch() {
-        val next = !nodeSearchVisible
-        proxyViewModel.setNodeSearchVisible(next)
-        if (!next) {
-            nodeSearchQuery = ""
-        }
-    }
-
     /** 测当前选中分组的延迟;没有选中分组时无动作。 */
     fun testSelectedGroupDelay() {
         selectedGroupName?.let(proxyViewModel::testDelay)
@@ -121,7 +111,6 @@ internal fun rememberProxyPageState(
     isActive: Boolean,
     proxyViewModel: ProxyViewModel,
     proxyGroups: List<ProxyGroupInfo>,
-    nodeSearchVisible: Boolean,
     selectionController: SelectedGroupController,
 ): ProxyPageState {
     // zashboard 式拆分:策略组 = 成员里含其他分组;节点组 = 成员全是节点(典型如地域组)。
@@ -220,7 +209,6 @@ internal fun rememberProxyPageState(
         splitDetailGridState = splitDetailGridState,
         proxyViewModel = proxyViewModel,
         selectionController = selectionController,
-        nodeSearchVisible = nodeSearchVisible,
         twoColumnNodes = twoColumnNodes,
         proxyListTabs = proxyListTabs,
         displayedProxyGroups = displayedProxyGroups,

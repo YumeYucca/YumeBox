@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.SearchPagerState
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
@@ -52,10 +53,13 @@ internal fun ProxyTopBar(
     // 菜单的锚点与展开态留在页面根,这里只负责触发。
     menuAnchor: GlassPopupAnchor,
     onMenuClick: () -> Unit,
+    // 非空时顶栏带玻璃搜索按钮,并在搜索模式下淡出。
+    search: SearchPagerState? = null,
 ) {
     TopBar(
         title = title,
         scrollBehavior = scrollBehavior,
+        search = search,
         actions = {
             GlassIconButton(
                 onClick = onMenuClick,

@@ -83,7 +83,6 @@ internal data class ProxyNodePageState(
     val gridState: LazyGridState?,
     val twoColumnNodes: Boolean,
     val searchQuery: String,
-    val searchVisible: Boolean,
     val group: ProxyGroupInfo? = null,
     val topOverlayInset: Dp = UiDp.dp0,
 )
