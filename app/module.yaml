@@ -44,8 +44,9 @@ dependencies:
   - $libs.androidx.compose.animation
   - $libs.androidx.compose.ui.tooling.preview
   - $libs.androidx.activity.compose
-  - $libs.miuix.icons
+  - $libs.miuix.icons.symbol
   - $libs.miuix.blur
+  - $libs.miuix.material
   - $libs.lucide.compose
   - $libs.decompose
   - $libs.decompose.extensions.compose

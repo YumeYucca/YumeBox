@@ -22,5 +22,5 @@ dependencies:
   - $libs.timber
   - $libs.sketch.compose
   - $libs.sketch.http
-  - $libs.miuix.icons
+  - $libs.miuix.icons.symbol
   - $libs.lucide.compose

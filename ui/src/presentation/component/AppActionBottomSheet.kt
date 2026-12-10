@@ -44,9 +44,9 @@ import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Close
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -110,7 +110,7 @@ fun AppBottomSheetCloseAction(
     AppBottomSheetIconAction(
         action =
             AppBottomSheetAction(
-                icon = MiuixIcons.Close,
+                icon = Yume.Close,
                 contentDescription = contentDescription,
                 enabled = enabled,
                 onClick = onClick,
@@ -127,7 +127,7 @@ fun AppBottomSheetConfirmAction(
     AppBottomSheetIconAction(
         action =
             AppBottomSheetAction(
-                icon = MiuixIcons.Ok,
+                icon = Yume.Check,
                 contentDescription = contentDescription,
                 enabled = enabled,
                 onClick = onClick,

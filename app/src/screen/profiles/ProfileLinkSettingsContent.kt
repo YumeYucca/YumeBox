@@ -37,7 +37,8 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -140,7 +141,7 @@ private fun ProfileLinkList(
                     }
                     IconButton(onClick = { onDelete(link.id) }) {
                         Icon(
-                            imageVector = MiuixIcons.Delete,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                             contentDescription = YumeTxt.Component.ProfileCard.Delete,
                             tint = MiuixTheme.colorScheme.error,
                         )

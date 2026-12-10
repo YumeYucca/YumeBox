@@ -17,7 +17,9 @@ settings:
     ksp:
       version: 2.3.15
   android:
-    compileSdk: 37
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
     targetSdk: 37
     minSdk: 33
     buildToolsVersion: 37.0.0

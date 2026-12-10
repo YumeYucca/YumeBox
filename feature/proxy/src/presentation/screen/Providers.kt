@@ -57,7 +57,8 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private fun Provider.VehicleType.localizedDisplayName(): String =
@@ -288,7 +289,7 @@ private fun ProviderCard(
                         ) {
                             Icon(
                                 modifier = Modifier.size(UiDp.dp20).glassPopupAnchorContent(actionAnchor),
-                                imageVector = MiuixIcons.Edit,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
                                 tint = updateTint,
                                 contentDescription = YumeTxt.Providers.Action.Operation,
                             )
@@ -314,7 +315,7 @@ private fun ProviderCard(
                             show = showPopup.value,
                             onDismissRequest = { showPopup.value = false },
                             anchor = actionAnchor,
-                            anchorContent = { GlassTopActionAnchorIcon(MiuixIcons.Edit) },
+                            anchorContent = { GlassTopActionAnchorIcon(MiuixIcons.Symbol.Edit) },
                         ) {
                             GlassMenuItem(
                                 text = YumeTxt.Providers.Action.Update,

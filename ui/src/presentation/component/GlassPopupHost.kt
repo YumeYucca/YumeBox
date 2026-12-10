@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -130,15 +132,19 @@ fun GlassPopupHost(
                 sizing = sizing,
                 visuals = visuals,
                 stacked = submenu?.open == true,
-                alignToPageEnd = alignToPageEnd,
+                horizontalAlignment = if (alignToPageEnd) Alignment.End else Alignment.Start,
                 onMeasured = { size -> menuWidth = with(density) { size.width.toDp() } },
-                onDismissFinished = {
-                    if (!currentShow) {
-                        popupVisible.value = false
-                        currentOnDismissFinished()
-                    }
-                },
             ) {
+                // GlassTransformPopup composes its content only while the popup is active, so this
+                // effect leaving the composition is the close-animation completion signal.
+                DisposableEffect(Unit) {
+                    onDispose {
+                        if (!currentShow) {
+                            popupVisible.value = false
+                            currentOnDismissFinished()
+                        }
+                    }
+                }
                 content()
             }
             if (submenu != null) {
@@ -194,9 +200,9 @@ fun rememberGlassSubmenuState(show: Boolean): GlassSubmenuState {
 /**
  * A row in one of the app's anchored glass menus.
  *
- * Every menu shares the compact glyph metrics of [GlassPopupMenuDefaults], so this row supplies them and call sites
- * only state what differs. Use [GlassPopupSubmenuItem] for a row that opens a cascading page and
- * [GlassSubmenuPageHeader] for the row that names one.
+ * [GlassPopupItem] owns the row's glyph metrics, so call sites only state what differs. Use
+ * [GlassPopupSubmenuItem] for a row that opens a cascading page and [GlassSubmenuPageHeader] for
+ * the row that names one.
  */
 @Composable
 fun GlassMenuItem(
@@ -215,8 +221,6 @@ fun GlassMenuItem(
         onClick = onClick,
         modifier = modifier,
         icon = icon,
-        iconSize = GlassPopupMenuDefaults.ItemIconSize,
-        iconGap = GlassPopupMenuDefaults.ItemIconGap,
         enabled = enabled,
         selected = selected,
         contentColor = contentColor,

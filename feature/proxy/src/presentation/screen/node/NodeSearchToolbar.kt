@@ -42,8 +42,9 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -92,7 +93,7 @@ internal fun NodeSearchToolbar(
                 label = YumeTxt.Component.Editor.Action.Search,
                 leadingIcon = {
                     Icon(
-                        imageVector = MiuixIcons.Basic.Search,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                         contentDescription = YumeTxt.Component.Editor.Action.Search,
                         modifier = Modifier.size(UiDp.dp44).padding(start = UiDp.dp16, end = UiDp.dp8),
                     )
@@ -100,7 +101,7 @@ internal fun NodeSearchToolbar(
                 trailingIcon = {
                     AnimatedVisibility(visible = query.isNotEmpty()) {
                         Icon(
-                            imageVector = MiuixIcons.Basic.SearchCleanup,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.SearchBoxClear),
                             contentDescription = YumeTxt.Component.Button.Clear,
                             modifier =
                                 Modifier.size(UiDp.dp44).padding(start = UiDp.dp8, end = UiDp.dp16).clickable {

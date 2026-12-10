@@ -66,8 +66,7 @@ import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import com.github.yumeyucca.yumebox.presentation.icon.yume.ArrowLeft
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Kept off the tail of the sheet enter/exit so the two panes never overlap mid-flight. */
@@ -296,7 +295,7 @@ private fun SheetSortAction(
     ) { showBackAction ->
         if (showBackAction) {
             SheetHeaderIconButton(
-                icon = MiuixIcons.Back,
+                icon = Yume.ArrowLeft,
                 contentDescription = YumeTxt.Component.Navigation.Back,
                 onClick = onClearSelection,
             )

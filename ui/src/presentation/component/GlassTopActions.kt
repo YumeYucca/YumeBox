@@ -22,63 +22,33 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.YumeBlur.glassSurface
-import com.github.yumeyucca.yumebox.presentation.theme.isDarkTheme
-import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.glass.GlassAnchorSurface
-import top.yukonga.miuix.kmp.glass.GlassDefaults
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchorElement
-import top.yukonga.miuix.kmp.glass.GlassShape
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** NexioSchedule top-bar chrome sizing: 42dp containers carrying 22dp icons. */
 object GlassTopActionDefaults {
     val ContainerSize = UiDp.dp42
     val IconSize = UiDp.dp22
-    /** Hit-slop padding around each icon inside a pill. */
-    val PillIconHitInset = UiDp.dp8
+
+    /** Gap between the icons sharing one action container. */
     val PillIconGap = UiDp.dp14
-    val PillHorizontalPadding = UiDp.dp10
 }
 
 /** One tappable action inside a frosted top-bar container. */
@@ -116,15 +86,18 @@ fun GlassTopActionAnchorIcon(imageVector: ImageVector) {
     )
 }
 
-/** The popup anchor this action exposes through its own modifier, if any. */
-private val GlassTopAction.popupAnchor: GlassPopupAnchor?
-    get() =
-        anchor
-            ?: modifier.foldIn<GlassPopupAnchor?>(null) { found, element ->
-                if (element is GlassPopupAnchorElement) element.anchor else found
-            }
+/** The same anchor glyph for Miuix's variable symbol set, which has no [ImageVector] form. */
+@Composable
+fun GlassTopActionAnchorIcon(symbol: VariableSymbol) {
+    Icon(
+        painter = rememberSymbolPainter(symbol),
+        contentDescription = null,
+        modifier = Modifier.size(GlassTopActionDefaults.IconSize),
+        tint = MiuixTheme.colorScheme.onSurface,
+    )
+}
 
-/** Binds this button's bounds to its own [GlassTopAction.anchor], if it declares one. */
+/** Binds this button's bounds to its own [GlassTopAction.anchor], so its menu grows out of the button. */
 private val GlassTopAction.anchorModifier: Modifier
     get() =
         anchor?.let {
@@ -141,9 +114,11 @@ private val GlassTopAction.anchorIconModifier: Modifier
 
 /**
  * NexioSchedule-style frosted top-bar actions: two or more icons share one capsule pill, single icons stand in their
- * own circles (the reference topbar's pill+circle chrome). The container frosts [backdrop] under a translucent surface
- * tint with an additive edge-light rim — the same material recipe as the floating bottom bar — and falls back to a
- * solid capsule without a live backdrop or RuntimeShader. Press feedback is a glassy scale-up, no ripple.
+ * own circles (the reference topbar's pill+circle chrome).
+ *
+ * The chrome itself is Miuix's own [GlassIconButton]: inside a `GlassTopAppBar` actions slot it inherits the bar's
+ * material, stroke, fill and shadow, and the library keeps the button's collapse surface wired to the action's own
+ * [GlassTopAction.anchor] — the app no longer has to build that surface by hand.
  */
 @Composable
 fun GlassTopActionPill(
@@ -151,79 +126,50 @@ fun GlassTopActionPill(
     backdrop: LayerBackdrop?,
     modifier: Modifier = Modifier,
 ) {
-    if (actions.size < 2) {
-        Row(modifier) { actions.forEach { action -> PillActionSlot(action) { GlassTopIconButton(action, backdrop) } } }
-        return
-    }
-    val glass = rememberGlassTopActionStyle()
-    // The action list is rebuilt on every recomposition (its modifiers and lambdas are new
-    // instances), so the anchor list is not a usable effect key. Key the surface wiring on the
-    // surface itself and read the current anchors through a snapshot-aware holder instead.
-    val resolvedPopupAnchors = actions.mapNotNull { it.popupAnchor }.distinct()
-    val currentPopupAnchors = rememberUpdatedState(resolvedPopupAnchors)
-    val containerMaterial = GlassTopAppBarDefaults.buttonMaterial()
-    val containerStroke = GlassTopAppBarDefaults.buttonStroke()
-    val popupSurface =
-        remember(backdrop, containerMaterial, containerStroke, glass.fallbackColor) {
-            GlassAnchorSurface(
-                backdrop = backdrop,
-                style = GlassDefaults.Style,
-                material = containerMaterial,
-                underlayMaterial = null,
-                stroke = containerStroke,
-                fill = glass.fallbackColor,
-            )
-        }
-    val collapsedSurfaceProgress = remember { mutableFloatStateOf(0f) }
-    SideEffect {
-        resolvedPopupAnchors.forEach { anchor ->
-            anchor.surface = popupSurface
-            anchor.surfaceProgress = collapsedSurfaceProgress
-            anchor.surfaceOpacity = 1f
-            anchor.surfaceFloating = false
-        }
-    }
-    DisposableEffect(popupSurface) {
-        onDispose {
-            currentPopupAnchors.value.forEach { anchor ->
-                if (anchor.surface === popupSurface) {
-                    anchor.surface = null
-                    anchor.surfaceProgress = null
-                }
-            }
-        }
-    }
-    val pillShape = remember { Capsule() }
-    Box(
-        modifier =
-            modifier
-                .height(GlassTopActionDefaults.ContainerSize)
-                .graphicsLayer {
-                    shape = pillShape
-                    clip = false
-                    shadowElevation = glass.shadowElevationPx
-                    ambientShadowColor = glass.shadowColor
-                    spotShadowColor = glass.shadowColor
-                }
-                .glassPanel(
-                    backdrop = backdrop,
-                    shape = GlassShape(GlassTopActionDefaults.ContainerSize / 2),
-                    style = GlassDefaults.Style,
-                    material = containerMaterial,
-                    stroke = containerStroke,
-                    shadow = null,
-                    shading = false,
-                    fallback = Modifier.clip(pillShape).background(glass.fallbackColor),
-                ),
-        contentAlignment = Alignment.CenterStart,
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(GlassTopActionDefaults.PillIconGap),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = GlassTopActionDefaults.PillHorizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(GlassTopActionDefaults.PillIconGap),
-        ) {
-            actions.forEach { action -> PillActionSlot(action) { PillActionIcon(action, glass) } }
-        }
+        actions.forEach { action -> PillActionSlot(action) { GlassIconTopAction(action, backdrop) } }
+    }
+}
+
+/**
+ * Single frosted circle button, the one-icon variant of [GlassTopActionPill]'s chrome.
+ */
+@Composable
+fun GlassTopIconButton(
+    action: GlassTopAction,
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+) {
+    GlassIconTopAction(action, backdrop, modifier)
+}
+
+/** One action rendered as Miuix's glass icon button, carrying its own [GlassTopAction.popup] slot. */
+@Composable
+private fun GlassIconTopAction(
+    action: GlassTopAction,
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+) {
+    GlassIconButton(
+        onClick = action.onClick,
+        // [GlassTopAction.modifier] belongs to the action, so it survives both the pill and the one-icon path.
+        modifier = action.modifier.then(modifier).then(action.anchorModifier),
+        backdrop = backdrop,
+        size = GlassTopActionDefaults.ContainerSize,
+    ) {
+        Icon(
+            imageVector = action.icon,
+            contentDescription = action.contentDescription,
+            modifier =
+                Modifier.size(GlassTopActionDefaults.IconSize)
+                    .then(action.iconModifier)
+                    .then(action.anchorIconModifier),
+            tint = action.tint.takeOr(MiuixTheme.colorScheme.onSurface),
+        )
     }
 }
 
@@ -239,178 +185,5 @@ private fun PillActionSlot(action: GlassTopAction, icon: @Composable () -> Unit)
     }
 }
 
-/**
- * Single frosted circle button, the one-icon variant of [GlassTopActionPill]'s chrome.
- *
- * Always draws the app's own panel recipe rather than the library `GlassIconButton`: its rim only reads once content
- * scrolls underneath, which never happens behind a top bar at rest.
- */
-@Composable
-fun GlassTopIconButton(
-    action: GlassTopAction,
-    backdrop: LayerBackdrop?,
-    modifier: Modifier = Modifier,
-) {
-    val glass = rememberGlassTopActionStyle()
-    val circleShape = remember { Capsule() }
-    val glassShape = remember { GlassShape(GlassTopActionDefaults.ContainerSize / 2) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    // Reference LiquidTopBarButton press feedback: scale up by ~4dp over the container height.
-    val pressScale by
-        animateFloatAsState(
-            targetValue = if (pressed) 1f + 4f / GlassTopActionDefaults.ContainerSize.value else 1f,
-            animationSpec =
-                spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            label = "glass_top_action_press_scale",
-        )
-    Box(
-        // [GlassTopAction.modifier] belongs to the action, so it has to survive the one-icon path
-        // exactly as it does on the pill path; dropping it silently broke anchor/inset overrides.
-        modifier =
-            action.modifier
-                .then(modifier)
-                .size(GlassTopActionDefaults.ContainerSize)
-                .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                    shape = circleShape
-                    clip = false
-                    shadowElevation = glass.shadowElevationPx
-                    ambientShadowColor = glass.shadowColor
-                    spotShadowColor = glass.shadowColor
-                }
-                .then(
-                    if (backdrop != null && isRuntimeShaderSupported()) {
-                        // Same material as the action pill, and never subject to the bar's
-                        // scroll-driven floating state, so the circle cannot vanish at rest.
-                        Modifier.glassPanel(
-                            backdrop = backdrop,
-                            shape = glassShape,
-                            style = GlassDefaults.Style,
-                            material = GlassTopAppBarDefaults.buttonMaterial(),
-                            stroke = GlassTopAppBarDefaults.buttonStroke(),
-                            shadow = null,
-                            shading = false,
-                            fallback = Modifier.clip(circleShape).background(glass.fallbackColor),
-                        )
-                    } else {
-                        Modifier.clip(circleShape)
-                            .glassSurface(
-                                backdrop = backdrop,
-                                shape = circleShape,
-                                fallbackColor = glass.fallbackColor,
-                                tint = glass.tint,
-                            )
-                            .edgeLight(
-                                shape = circleShape,
-                                color = glass.edgeLightColor,
-                                width = glass.edgeLightWidth,
-                                blurRadius = EdgeLightDefaults.BlurRadius,
-                                blendMode = glass.edgeLightBlendMode,
-                            )
-                    }
-                )
-                .then(action.anchorModifier)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = action.onClick,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = action.icon,
-            contentDescription = action.contentDescription,
-            modifier =
-                Modifier.size(GlassTopActionDefaults.IconSize)
-                    .then(action.iconModifier)
-                    .then(action.anchorIconModifier),
-            tint = action.tint.takeOr(glass.iconTint),
-        )
-    }
-}
-
-@Composable
-private fun PillActionIcon(action: GlassTopAction, glass: GlassTopActionStyle) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by
-        animateFloatAsState(
-            targetValue = if (pressed) 0.86f else 1f,
-            animationSpec =
-                spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            label = "glass_top_pill_icon_press_scale",
-        )
-    Box(
-        modifier =
-            action.modifier
-                .then(action.anchorModifier)
-                .height(GlassTopActionDefaults.ContainerSize)
-                .width(GlassTopActionDefaults.IconSize + GlassTopActionDefaults.PillIconHitInset)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = action.onClick,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = action.icon,
-            contentDescription = action.contentDescription,
-            modifier =
-                Modifier.size(GlassTopActionDefaults.IconSize)
-                    .then(action.iconModifier)
-                    .then(action.anchorIconModifier)
-                    .graphicsLayer {
-                        scaleX = pressScale
-                        scaleY = pressScale
-                    },
-            tint = action.tint.takeOr(glass.iconTint),
-        )
-    }
-}
-
 /** [fallback] unless this colour carries an explicit tint. */
 private fun Color.takeOr(fallback: Color): Color = if (this == Color.Unspecified) fallback else this
-
-/** Shared material recipe for the pill and circle containers, resolved per theme. */
-private class GlassTopActionStyle(
-    val fallbackColor: Color,
-    val tint: Color,
-    val shadowColor: Color,
-    val shadowElevationPx: Float,
-    val edgeLightColor: Color,
-    val edgeLightWidth: Dp,
-    val edgeLightBlendMode: BlendMode,
-    val iconTint: Color,
-)
-
-@Composable
-private fun rememberGlassTopActionStyle(): GlassTopActionStyle {
-    val colorScheme = MiuixTheme.colorScheme
-    val isLightTheme = !isDarkTheme()
-    val opacity = AppTheme.opacity
-    val density = LocalDensity.current
-    val surfaceContainer = colorScheme.surfaceContainer
-    return remember(isLightTheme, opacity, surfaceContainer, density) {
-        GlassTopActionStyle(
-            fallbackColor = surfaceContainer,
-            // Over the top bar's own progressive blur the page behind is already washed out, so
-            // the tint sits slightly denser than the bottom bar's to keep the chrome readable.
-            tint = surfaceContainer.copy(alpha = if (isLightTheme) 0.62f else 0.72f),
-            shadowColor = Color.Black.copy(alpha = if (isLightTheme) opacity.softOverlay else opacity.surfaceSoft),
-            shadowElevationPx = 0f,
-            edgeLightColor = EdgeLightDefaults.tint(surfaceContainer, isLightTheme),
-            edgeLightWidth = EdgeLightDefaults.width(isLightTheme),
-            edgeLightBlendMode = EdgeLightDefaults.blendMode(isLightTheme),
-            iconTint = colorScheme.onSurface,
-        )
-    }
-}

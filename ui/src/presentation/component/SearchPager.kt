@@ -82,8 +82,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
 /** Search-bar padding trio threaded from the screen; unspecified fields fall back to theme values. */
@@ -213,7 +214,7 @@ fun SearchPagerState.CollapsedBar(
             label = label,
             leadingIcon = {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Search,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                     contentDescription = label,
                     modifier =
                         Modifier.size(AppTheme.sizes.searchIconTouchTarget)
@@ -516,7 +517,7 @@ private fun SearchBar(
 @Composable
 private fun SearchBarLeadingIcon() {
     Icon(
-        imageVector = MiuixIcons.Basic.Search,
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
         contentDescription = YumeTxt.Component.Editor.Action.Search,
         modifier =
             Modifier.size(AppTheme.sizes.searchIconTouchTarget)
@@ -536,7 +537,7 @@ private fun SearchBarClearButton(
         exit = fadeOut() + scaleOut(),
     ) {
         Icon(
-            imageVector = MiuixIcons.Basic.SearchCleanup,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.SearchBoxClear),
             contentDescription = YumeTxt.Component.Button.Clear,
             tint = colorScheme.onSurface,
             modifier =

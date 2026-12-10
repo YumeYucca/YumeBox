@@ -3,8 +3,6 @@ product:
   platforms: [android]
 apply:
   - //compose.module-template.yaml
-plugins:
-  miuix-glass: enabled
 settings:
   android:
     namespace: com.github.yumeyucca.yumebox.core.ui
@@ -29,9 +27,13 @@ dependencies:
   - $libs.sketch.animated.webp
   - $libs.sketch.compose.resources
   - $libs.miuix.blur
+  - $libs.miuix.ui
+  - $libs.miuix.preference
+  - $libs.miuix.glass
+  - $libs.miuix.material
   - $libs.shapes
   - $libs.miuix.core
-  - $libs.miuix.icons
+  - $libs.miuix.icons.symbol
   - $libs.lucide.compose
   - $libs.miuix.squircle
   - $libs.material.kolor.utilities

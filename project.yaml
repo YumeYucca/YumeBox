@@ -3,7 +3,6 @@ modules:
   - app
   - build-logic
   - build-logic/ktfmt
-  - build-logic/miuix-glass
   - common
   - core
   - data
@@ -23,7 +22,6 @@ modules:
 plugins:
   - ./build-logic
   - ./build-logic/ktfmt
-  - ./build-logic/miuix-glass
 
 
 

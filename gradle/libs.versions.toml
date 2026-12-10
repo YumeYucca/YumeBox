@@ -16,7 +16,7 @@ koin = "4.2.2"
 timber = "5.0.1"
 ktor = "3.6.2"
 miuix = "0.9.5-rc06"
-miuixIcons = "0.9.5-rc02"
+miuixIcons = "0.9.5-rc06"
 materialKolor = "6.1.0"
 sketch4 = "4.7.0"
 mlkitBarcodeScanning = "17.3.0"
@@ -72,7 +72,9 @@ androidx-camera-video = { module = "androidx.camera:camera-video", version.ref =
 miuix-core = { module = "top.yukonga.miuix.kmp:miuix-core", version.ref = "miuix" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuixIcons" }
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol", version.ref = "miuixIcons" }
+miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material", version.ref = "miuix" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
 miuix-squircle = { module = "top.yukonga.miuix.kmp:miuix-squircle", version.ref = "miuix" }
 material-kolor-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialKolor" }

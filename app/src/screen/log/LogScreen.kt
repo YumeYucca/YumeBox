@@ -57,7 +57,8 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -83,7 +84,7 @@ private fun LogLevelFilterMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
-        anchorContent = { GlassTopActionAnchorIcon(MiuixIcons.Filter) },
+        anchorContent = { GlassTopActionAnchorIcon(MiuixIcons.Symbol.Filter) },
     ) {
         LogLevelFilter.entries.forEach { filter ->
             GlassMenuItem(
@@ -279,7 +280,7 @@ private fun LogTopBar(
                 ) {
                     IconButton(onClick = { onShowLevelPopupChange(true) }) {
                         Icon(
-                            imageVector = MiuixIcons.Filter,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
                             contentDescription = YumeTxt.Log.Level.Filter,
                             tint = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.glassPopupAnchorContent(levelFilterAnchor),
