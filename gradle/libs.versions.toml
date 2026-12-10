@@ -1,41 +1,42 @@
 [versions]
 lyricist = "1.9.0"
 soraEditor = "0.24.7"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 desugarJdkLibs = "2.1.5"
 coroutines = "1.11.0"
-serializationJson = "1.12.0"
+serializationJson = "1.13.0"
 annotationJvm = "1.11.0"
 coreKtx = "1.19.1"
 coreSplashscreen = "1.2.0"
 activityCompose = "1.13.0"
 navigationEvent = "1.2.0"
 lifecycle = "2.11.0"
-camera = "1.6.2"
+camera = "1.7.0"
 koin = "4.2.2"
 timber = "5.0.1"
-ktor = "3.6.0"
-miuix = "0.9.4"
-materialKolor = "6.0.0"
+ktor = "3.6.2"
+miuix = "0.9.5-rc06"
+miuixIcons = "0.9.5-rc02"
+materialKolor = "6.1.0"
 sketch4 = "4.7.0"
 mlkitBarcodeScanning = "17.3.0"
 reorderable = "3.1.0"
 aboutLibraries = "15.3.0"
 commonsCompress = "1.28.0"
-javetNodeAndroid = "6.0.2"
+javetNodeAndroid = "6.0.4"
 mmkv64 = "2.4.3"
-decompose = "3.5.0"
+decompose = "3.6.2"
 hiddenApiBypass = "6.2"
-biometric = "1.4.0-alpha07"
+biometric = "1.4.0"
 xz = "1.12"
 shapes = "1.2.1"
 snakeYaml = "v1.18-android"
 libsu = "6.0.0"
 shizuku = "13.1.5"
-animation = "1.12.1"
+animation = "1.13.1"
 room = "2.8.5"
 smaliDexlib2 = "3.0.10"
-commonmark = "0.30.0"
+commonmark = "0.33.0"
 
 [libraries]
 mmkv = { module = "com.tencent:mmkv", version.ref = "mmkv64" }
@@ -47,7 +48,7 @@ androidx-compose-runtime = { module = "androidx.compose.runtime:runtime" }
 androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
-androidx-compose-material3 = { module = "androidx.compose.material3:material3", version = "1.5.0-alpha22" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3", version = "1.5.0" }
 androidx-compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
@@ -71,7 +72,7 @@ androidx-camera-video = { module = "androidx.camera:camera-video", version.ref =
 miuix-core = { module = "top.yukonga.miuix.kmp:miuix-core", version.ref = "miuix" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
+miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuixIcons" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
 miuix-squircle = { module = "top.yukonga.miuix.kmp:miuix-squircle", version.ref = "miuix" }
 material-kolor-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialKolor" }

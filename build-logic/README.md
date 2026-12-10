@@ -1,7 +1,7 @@
 # Toolchain packaging
 
 The supported entry point is the `packaging` JVM application. It uses the pinned
-Kotlin Toolchain 0.13.0 wrapper, Kotlin 2.4.21, JDK25 and Android SDK37/build-tools
+Kotlin Toolchain 0.14.0-dev-4533 wrapper, Kotlin 2.5.0, JDK25 and Android SDK37/build-tools
 37.0.0. Hand-maintained Kotlin sources remain in shallow `src/` directories.
 
 ## Build
@@ -44,7 +44,7 @@ AboutLibraries-generated definitions; the component list comes from the actual
 selected runtime graph, not a frozen Gradle dependency snapshot.
 
 The Android engine inside Toolchain is still Gradle/AGP. `ToolchainBackend` owns
-the narrow 0.13.0 compatibility adapter for desugaring, scoped dependency
+the narrow 0.14.0-dev-4533 compatibility adapter for desugaring, scoped dependency
 exclusions and resource-only library AARs. `resource-symbols` supplies compile-only
 R headers; real R classes are linked by the Android backend. No business source
 tree is copied. Shim/resource changes select a new content-hashed build root,

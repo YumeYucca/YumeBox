@@ -9,6 +9,6 @@ settings:
 
 dependencies:
   - org.tukaani:xz:1.12
-  - com.android.tools.build:aapt2-proto:9.4.1-15978811
+  - com.android.tools.build:aapt2-proto:9.5.3-16666295
   - com.google.protobuf:protobuf-java:3.25.9
-  - org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0
+  - org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0

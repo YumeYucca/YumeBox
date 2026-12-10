@@ -154,7 +154,7 @@ private fun BoxScope.MoePhoneHomeLayout(
     val density = LocalDensity.current
     // Dedicated layer backdrop so the sidebar glass blurs only the wallpaper layer, not the
     // content panel.
-    val sidebarBackdrop = rememberLayerBackdrop { drawContent() }
+    val sidebarBackdrop = rememberLayerBackdrop()
     val sidebarWidth = maxWidth * MoeUi.Sidebar.fraction
     val contentStart = (sidebarWidth - MoeUi.Sidebar.contentOverlap).coerceAtLeast(UiDp.dp0)
     val sidebarDecorationWidth = maxOf(sidebarWidth, contentStart + screenCorner)

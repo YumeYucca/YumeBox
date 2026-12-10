@@ -12,7 +12,7 @@ name = "override"
 path = "src/main.rs"
 
 [dependencies]
-age = { version = "0.12.1", features = ["armor"] }
+age = { version = "0.13", features = ["armor"] }
 # Track Boa main until its Map/Set GC finalizer fix is published in a crates.io release.
 boa_engine = { git = "https://github.com/boa-dev/boa.git", branch = "main", features = ["jsvalue-enum"] }
 jni = "0.22"

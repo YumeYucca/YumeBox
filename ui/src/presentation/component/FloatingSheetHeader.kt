@@ -99,7 +99,7 @@ fun BoxScope.FloatingSheetHeader(
 ) {
     // Reuse the sheet content's own recording when the host provides one; otherwise fall back to
     // the sheet surface so the action chrome still has a material to sample.
-    val fallbackBackdrop = key(sheetColor) { rememberLayerBackdrop { drawRect(sheetColor) } }
+    val fallbackBackdrop = key(sheetColor) { rememberLayerBackdrop(backgroundColor = sheetColor) }
     val headerBackdrop = backdrop ?: fallbackBackdrop
     CompositionLocalProvider(LocalSheetHeaderBackdrop provides headerBackdrop) {
         Box(

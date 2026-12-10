@@ -23,7 +23,7 @@ jobs:
       # Single source of truth for the Rust toolchain; the native build step forwards
       # this to rust_builder.py so the pin actually reaches cargo.
       # See https://github.com/rust-lang/rust/issues/165263
-      RUST_NIGHTLY: nightly-2026-10-31
+      RUST_NIGHTLY: nightly-2026-12-09
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -54,10 +54,8 @@ jobs:
         # nightly + rust-src: the rust build uses -Zbuild-std and
         # -Cpanic=immediate-abort to shrink liboverride.so (~18%), see
         # RustBuilder in scripts/native_build/rust_builder.py.
-        # Pinned to the last nightly before rust-lang/rust#165263
-        # (https://github.com/rust-lang/rust/issues/165263)
-        # ("cycle detected when computing when `T` needs async drop"),
-        # which breaks boa_engine. Bump once upstream is fixed.
+        # Pin a fixed nightly now that rust-lang/rust#165263 is closed. Keep this date
+        # until the Boa Android build is verified with a newer compiler.
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly
         with:
           toolchain: ${{ env.RUST_NIGHTLY }}
