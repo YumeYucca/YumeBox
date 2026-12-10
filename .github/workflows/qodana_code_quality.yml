@@ -57,7 +57,7 @@ jobs:
           sh kotlin build --module=locale
           find build -path '*ksp*' -name Strings.kt -size +0c -print -quit | grep -q .
       - name: 'Qodana Scan'
-        uses: JetBrains/qodana-action@v2026.3.1 # v2026.2.2
+        uses: JetBrains/qodana-action@v2026.3.2 # v2026.2.2
         env:
           QODANA_TOKEN: ${{ secrets.QODANA_TOKEN }}
         with:
