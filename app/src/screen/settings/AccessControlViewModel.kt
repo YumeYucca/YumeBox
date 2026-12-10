@@ -26,6 +26,7 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
@@ -49,6 +50,7 @@ import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.runtime.service.root.RootPackageShell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -117,6 +119,8 @@ class AccessControlViewModel(
 
     private val chinaAppDetector = ChinaAppDetector(application)
     @Volatile private var loadedWithRoot = false
+    private var appLoadGeneration = 0L
+    private var appLoadJob: Job? = null
 
     val filteredApps: StateFlow<List<AppInfo>> =
         combine(uiState, settings.runMode.state) { state, runMode ->
@@ -141,6 +145,11 @@ class AccessControlViewModel(
     init {
         checkInstalledAppsPermission()
         loadApps()
+        viewModelScope.launch {
+            controller.applyErrors.collect { message ->
+                postError(message, AccessControlUiEffect.ShowError(message))
+            }
+        }
         viewModelScope.launch {
             settings.runMode.state.drop(1).collect { mode ->
                 if (mode == RunMode.Tun && !loadedWithRoot) {
@@ -183,10 +192,11 @@ class AccessControlViewModel(
     }
 
     private fun loadApps() {
-        viewModelScope.launch {
+        val generation = ++appLoadGeneration
+        appLoadJob?.cancel()
+        appLoadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
 
-            val selectedPackages = normalizePackageSet(settings.accessControlPackages.value)
             val apps = runCatching {
                 withContext(Dispatchers.IO) { loadInstalledApps() }
             }
@@ -194,14 +204,27 @@ class AccessControlViewModel(
                     if (error is CancellationException) throw error
                     emptyList()
                 }
+            if (generation != appLoadGeneration) return@launch
 
+            // Read after discovery so checkbox changes during the IO query are not replaced by a stale snapshot.
+            val storedSelection = settings.accessControlPackages.value
+            val selectedPackages = normalizePackageSet(storedSelection)
+            // Older versions saved bare names for the calling user. Persist explicit keys before user-0 semantics can
+            // be inferred from those values on a non-primary Android user.
+            if (currentAndroidUserId() != 0 && storedSelection.any { '#' !in it }) {
+                controller.applyPackages(selectedPackages)
+            }
             _uiState.update { state ->
-                state.copy(
-                    isLoading = false,
-                    apps = apps,
-                    selectedPackages = selectedPackages,
-                    initialSelectedPackages = selectedPackages,
-                )
+                if (generation != appLoadGeneration) {
+                    state
+                } else {
+                    state.copy(
+                        isLoading = false,
+                        apps = apps,
+                        selectedPackages = selectedPackages,
+                        initialSelectedPackages = selectedPackages,
+                    )
+                }
             }
         }
     }
@@ -212,21 +235,11 @@ class AccessControlViewModel(
      */
     fun refreshSelection() {
         checkInstalledAppsPermission()
-        if (!loadedWithRoot && RootPackageShell.hasCachedRootAccess()) {
-            loadApps()
-            return
-        }
-        val selectedPackages = normalizePackageSet(settings.accessControlPackages.value)
-        _uiState.update { state ->
-            state.copy(
-                selectedPackages = selectedPackages,
-                initialSelectedPackages = selectedPackages,
-            )
-        }
+        loadApps()
     }
 
     private fun normalizePackageSet(packages: Set<String>): Set<String> =
-        packages.mapNotNull { parseUserPackageSpec(it)?.key }.toSet()
+        packages.mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }.toSet()
 
     private fun loadInstalledApps(): List<AppInfo> {
         val context = getApplication<Application>()
@@ -278,11 +291,17 @@ class AccessControlViewModel(
             }
         }
 
-        // Cross-profile apps exposed by UserManager + LauncherApps (Dual Apps, Work/Clone profiles without root).
+        // Cross-profile launchable apps; API 35+ also exposes system packages present at profile creation. Arbitrary
+        // hidden third-party packages cannot be enumerated without root.
         val userManager = context.getSystemService(UserManager::class.java)
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         val myUserHandle = Process.myUserHandle()
-        val otherProfiles = userManager?.userProfiles.orEmpty().filter { it != myUserHandle }
+        val profiles =
+            buildSet {
+                addAll(userManager?.userProfiles.orEmpty())
+                addAll(runCatching { launcherApps?.profiles.orEmpty() }.getOrDefault(emptyList()))
+            }
+        val otherProfiles = profiles.filter { it != myUserHandle }
         collectProfileApps(
             otherProfiles = otherProfiles,
             launcherApps = launcherApps,
@@ -310,16 +329,16 @@ class AccessControlViewModel(
         val metadataCache = HashMap<String, ResolvedPackageMeta>()
         return discovered.values.mapNotNull { (spec, knownAppInfo) ->
             val meta =
-                metadataCache[spec.packageName]
+                metadataCache[spec.key]
                     ?: resolvePackageMeta(
                             pm = pm,
                             launcherApps = launcherApps,
-                            otherProfiles = otherProfiles,
                             spec = spec,
-                            knownAppInfo = knownAppInfo ?: currentUserAppsByPkg[spec.packageName],
+                            knownAppInfo =
+                                knownAppInfo
+                                    ?: if (spec.userId == currentUserId) currentUserAppsByPkg[spec.packageName] else null,
                         )
-                        ?.also { metadataCache[spec.packageName] = it }
-                    ?: return@mapNotNull null
+                        .also { metadataCache[spec.key] = it }
             AppInfo(
                 key = spec.key,
                 packageName = spec.packageName,
@@ -360,7 +379,17 @@ class AccessControlViewModel(
                         launcherApps.getApplicationInfo("android", 0, profile)?.uid?.let(::uidToAndroidUserId)
                     }
                         .getOrNull()
-            for (pkg in currentUserAppsByPkg.keys) {
+            val packagesToProbe =
+                buildSet {
+                    addAll(currentUserAppsByPkg.keys)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        addAll(
+                            runCatching { launcherApps.getPreInstalledSystemPackages(profile) }
+                                .getOrDefault(emptyList())
+                        )
+                    }
+                }
+            for (pkg in packagesToProbe) {
                 if (
                     resolvedProfileUserId != null &&
                         discovered.containsKey(formatUserPackageKey(pkg, resolvedProfileUserId))
@@ -382,27 +411,30 @@ class AccessControlViewModel(
     private fun resolvePackageMeta(
         pm: PackageManager,
         launcherApps: LauncherApps?,
-        otherProfiles: List<UserHandle>,
         spec: UserPackageSpec,
         knownAppInfo: ApplicationInfo?,
-    ): ResolvedPackageMeta? {
-        val appInfo =
-            knownAppInfo ?: resolveCrossUserApplicationInfo(pm, launcherApps, otherProfiles, spec) ?: return null
-        val pkgInfo = runCatching {
-            pm.getPackageInfo(
-                spec.packageName,
-                PackageManager.PackageInfoFlags.of(PackageManager.MATCH_UNINSTALLED_PACKAGES.toLong()),
-            )
-        }
-            .getOrNull()
-        val label = runCatching {
-            appInfo.loadLabel(pm).toString()
-        }
-            .getOrDefault(spec.packageName)
-            .ifBlank { spec.packageName }
+    ): ResolvedPackageMeta {
+        val appInfo = knownAppInfo ?: resolveCrossUserApplicationInfo(pm, launcherApps, spec)
+        val pkgInfo =
+            if (appInfo == null) {
+                null
+            } else {
+                runCatching {
+                    pm.getPackageInfo(
+                        spec.packageName,
+                        PackageManager.PackageInfoFlags.of(PackageManager.MATCH_UNINSTALLED_PACKAGES.toLong()),
+                    )
+                }
+                    .getOrNull()
+            }
+        val label =
+            appInfo
+                ?.let { runCatching { it.loadLabel(pm).toString() }.getOrNull() }
+                ?.takeIf(String::isNotBlank)
+                ?: spec.packageName
         return ResolvedPackageMeta(
             label = label,
-            isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+            isSystemApp = appInfo?.let { it.flags and ApplicationInfo.FLAG_SYSTEM != 0 } ?: false,
             installTime = pkgInfo?.firstInstallTime ?: 0L,
             updateTime = pkgInfo?.lastUpdateTime ?: 0L,
         )
@@ -411,18 +443,13 @@ class AccessControlViewModel(
     private fun resolveCrossUserApplicationInfo(
         pm: PackageManager,
         launcherApps: LauncherApps?,
-        otherProfiles: List<UserHandle>,
         spec: UserPackageSpec,
     ): ApplicationInfo? {
         if (spec.userId != currentAndroidUserId() && launcherApps != null) {
             val handle = userHandleForUserId(spec.userId)
-            if (handle in otherProfiles) {
-                runCatching { launcherApps.getApplicationInfo(spec.packageName, PackageManager.GET_META_DATA, handle) }
-                    .getOrNull()
-                    ?.let {
-                        return it
-                    }
-            }
+            runCatching { launcherApps.getApplicationInfo(spec.packageName, PackageManager.GET_META_DATA, handle) }
+                .getOrNull()
+                ?.let { return it }
         }
         return runCatching {
             pm.getApplicationInfo(
@@ -434,6 +461,7 @@ class AccessControlViewModel(
         }
             .getOrNull()
     }
+
 
     private fun filterApps(
         apps: List<AppInfo>,
@@ -584,7 +612,7 @@ class AccessControlViewModel(
     fun importPackages(text: String): Int {
         val currentUserId = currentAndroidUserId()
         val includeCrossUserApps = settings.runMode.value == RunMode.Tun
-        val packages = text.lines().mapNotNull { parseUserPackageSpec(it)?.key }.toSet()
+        val packages = text.lines().mapNotNull { parseUserPackageSpec(it, currentUserId)?.key }.toSet()
         val allowedPackages =
             _uiState.value.apps
                 .asSequence()

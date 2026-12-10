@@ -156,7 +156,7 @@ class VpnTunTransport(
         val currentUserId = currentAndroidUserId()
         val currentUserPackages =
             store.accessControlPackages
-                .mapNotNull(::parseUserPackageSpec)
+                .mapNotNull { parseUserPackageSpec(it, currentUserId) }
                 .filter { it.userId == currentUserId }
                 .mapTo(linkedSetOf()) { it.packageName }
         log.i(RuntimeLog.Type.Transport, "per-app routing: ui mode=${store.accessControlMode}")

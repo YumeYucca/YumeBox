@@ -22,6 +22,7 @@
 
 package com.github.yumeyucca.yumebox.screen.settings
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,6 +60,7 @@ fun AccessControlScreen(navigator: Navigator) {
     val context = LocalContext.current
 
     LaunchedEffect(accessControlViewModel) { accessControlViewModel.refreshSelection() }
+    CollectAccessControlErrors(accessControlViewModel)
 
     InstalledAppsPermissionRequest(
         needsPermission = accessControlState.needsMiuiPermission,
@@ -151,3 +153,19 @@ private fun importStrategyLabel(strategy: AccessControlImportStrategy): String =
         AccessControlImportStrategy.MERGE -> YumeTxt.AccessControl.Settings.ImportMerge
         AccessControlImportStrategy.OVERWRITE -> YumeTxt.AccessControl.Settings.ImportOverwrite
     }
+
+@Composable
+internal fun CollectAccessControlErrors(viewModel: AccessControlViewModel) {
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                is AccessControlViewModel.AccessControlUiEffect.ShowError ->
+                    Toast.makeText(context, effect.message, Toast.LENGTH_LONG).show()
+
+                is AccessControlViewModel.AccessControlUiEffect.ShowMessage ->
+                    Toast.makeText(context, effect.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
