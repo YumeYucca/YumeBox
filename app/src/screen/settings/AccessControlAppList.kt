@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,11 +45,11 @@ internal fun LazyListScope.accessControlAppItems(
     uiState: AccessControlViewModel.UiState,
     viewModel: AccessControlViewModel,
 ) {
-    items(items = apps, key = { it.packageName }) { app ->
+    items(items = apps, key = { it.key }) { app ->
         AccessControlAppCard(
             app = app,
-            selected = app.packageName in uiState.selectedPackages,
-            onSelectionChange = { checked -> viewModel.onAppSelectionChange(app.packageName, checked) },
+            selected = app.key in uiState.selectedPackages,
+            onSelectionChange = { checked -> viewModel.onAppSelectionChange(app.key, checked) },
         )
     }
 }
@@ -61,16 +62,17 @@ private fun AccessControlAppCard(
 ) {
     val spacing = spacing
     val componentSizes = AppTheme.sizes
+    val iconPx = with(LocalDensity.current) { componentSizes.iconBadgeMedium.roundToPx().coerceAtLeast(80) }
 
     AppCard(modifier = Modifier.padding(vertical = spacing.space4), applyHorizontalPadding = false) {
         BasicComponent(
             insideMargin = PaddingValues(horizontal = spacing.space16, vertical = spacing.space12),
             startAction = {
                 AccessControlAppIcon(
-                    packageName = app.packageName,
+                    packageName = app.key,
                     contentDescription = app.label,
                     imageSize = componentSizes.iconBadgeMedium,
-                    bitmapSize = 80,
+                    bitmapSize = iconPx,
                     modifier = Modifier.padding(end = spacing.space12),
                 )
             },
@@ -91,7 +93,7 @@ private fun AccessControlAppCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = app.packageName,
+                text = app.key,
                 fontSize = MiuixTheme.textStyles.body2.fontSize,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 1,

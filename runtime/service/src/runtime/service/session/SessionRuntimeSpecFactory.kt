@@ -21,6 +21,12 @@
 package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.content.Context
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import com.github.yumeyucca.yumebox.common.util.ANDROID_PER_USER_UID_RANGE
+import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
+import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
+import com.github.yumeyucca.yumebox.common.util.userHandleForUserId
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.data.store.MMKVProvider
@@ -78,7 +84,7 @@ class SessionRuntimeSpecFactory(
                             EbpfOverride.materialize(
                                 EbpfOverride.Config(bypassCn = store.ebpfBypassCn),
                                 profileDir,
-                            ),
+                            )
                         )
                 }
 
@@ -128,18 +134,6 @@ class SessionRuntimeSpecFactory(
      */
     private fun resolveTunAccessControl(): TunAccessControl {
         val self = context.applicationInfo.uid
-        val selectedPackages =
-            store.accessControlPackages
-                .map(String::trim)
-                .filter(String::isNotEmpty)
-                .toSet()
-        val rootUidMap = RootPackageShell.queryPackageUidMap(selectedPackages)
-        val selectedUid =
-            selectedPackages
-                .mapNotNull { pkg -> rootUidMap?.get(pkg) ?: resolvePackageUid(pkg) }
-                .filter { it != self }
-                .distinct()
-                .sorted()
         val allUsers = resolveIncludeAndroidUsers()
         return when (store.accessControlMode) {
             AccessControlMode.AcceptAll -> {
@@ -147,11 +141,11 @@ class SessionRuntimeSpecFactory(
             }
 
             AccessControlMode.AcceptSelected -> {
-                TunAccessControl(includeUid = selectedUid)
+                TunAccessControl(includeUid = (resolveSelectedUids(excludeUid = self) + self).distinct().sorted())
             }
 
             AccessControlMode.RejectSelected -> {
-                TunAccessControl(excludeUid = selectedUid, includeAndroidUser = allUsers)
+                TunAccessControl(excludeUid = resolveSelectedUids(excludeUid = self), includeAndroidUser = allUsers)
             }
 
             // Whitelist only ourselves ⇒ no other app is ever routed into the tun.
@@ -159,6 +153,17 @@ class SessionRuntimeSpecFactory(
                 TunAccessControl(includeUid = listOf(self))
             }
         }
+    }
+
+    private fun resolveSelectedUids(excludeUid: Int): List<Int> {
+        val selectedPackages = store.accessControlPackages.mapNotNull { parseUserPackageSpec(it)?.key }.toSet()
+        if (selectedPackages.isEmpty()) return emptyList()
+        val rootUidMap = RootPackageShell.queryPackageUidMap(selectedPackages)
+        return selectedPackages
+            .mapNotNull { pkgKey -> rootUidMap?.get(pkgKey) ?: resolvePackageUid(pkgKey) }
+            .filter { it != excludeUid }
+            .distinct()
+            .sorted()
     }
 
     /**
@@ -175,13 +180,33 @@ class SessionRuntimeSpecFactory(
         return users
     }
 
-    private fun resolvePackageUid(pkg: String): Int? =
-        runCatching {
-            context.packageManager
-                .getPackageInfo(pkg, 0)
-                .applicationInfo
-                ?.uid
-        }.getOrNull()
+    private fun resolvePackageUid(pkgKey: String): Int? {
+        val spec = parseUserPackageSpec(pkgKey) ?: return null
+        if (spec.userId == currentAndroidUserId()) {
+            return runCatching {
+                context.packageManager.getPackageInfo(spec.packageName, 0).applicationInfo?.uid
+            }
+                .getOrNull()
+        }
+        val userHandle = userHandleForUserId(spec.userId)
+        val profileUid = runCatching {
+            context.getSystemService(LauncherApps::class.java)?.getApplicationInfo(spec.packageName, 0, userHandle)?.uid
+        }
+            .getOrNull()
+        if (profileUid != null) return profileUid
+
+        val baseUid =
+            runCatching {
+                context.packageManager
+                    .getApplicationInfo(
+                        spec.packageName,
+                        PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_UNINSTALLED_PACKAGES.toLong()),
+                    )
+                    .uid
+            }
+                .getOrNull() ?: return null
+        return spec.userId * ANDROID_PER_USER_UID_RANGE + (baseUid % ANDROID_PER_USER_UID_RANGE)
+    }
 
     private data class TunAccessControl(
         val includeUid: List<Int> = emptyList(),
