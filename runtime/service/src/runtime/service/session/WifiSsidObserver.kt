@@ -93,7 +93,9 @@ class WifiSsidObserver(
                 }
             }
         if (shouldUnregister) {
-            runCatching { connectivity?.unregisterNetworkCallback(callback) }
+            try {
+                connectivity?.unregisterNetworkCallback(callback)
+            } catch (_: Throwable) {}
         }
     }
 
@@ -155,6 +157,7 @@ class WifiSsidObserver(
         emit(observation)
     }
 
+    @Suppress("DEPRECATION")
     private fun emitInitialObservation() {
         val wifiNetwork =
             connectivity?.allNetworks?.firstOrNull { network ->
@@ -165,14 +168,9 @@ class WifiSsidObserver(
             return
         }
 
+        val wifiInfo = connectivity.getNetworkCapabilities(wifiNetwork)?.transportInfo as? WifiInfo
         val observation =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val wifiInfo = connectivity.getNetworkCapabilities(wifiNetwork)?.transportInfo as? WifiInfo
-                normalizeSsid(wifiInfo?.ssid)?.let(WifiSsidObservation::Connected) ?: WifiSsidObservation.Unavailable
-            } else {
-                normalizeSsid(wifiManager?.connectionInfo?.ssid)?.let(WifiSsidObservation::Connected)
-                    ?: WifiSsidObservation.Unavailable
-            }
+            normalizeSsid(wifiInfo?.ssid)?.let(WifiSsidObservation::Connected) ?: WifiSsidObservation.Unavailable
         emit(observation)
     }
 

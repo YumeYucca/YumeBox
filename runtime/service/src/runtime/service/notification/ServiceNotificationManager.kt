@@ -134,7 +134,9 @@ class ServiceNotificationManager(
         released = true
         islandShown = false
         lastFrame = null
-        runCatching { notificationManager.cancel(config.notificationId) }
+        try {
+            notificationManager.cancel(config.notificationId)
+        } catch (_: Throwable) {}
     }
 
     private sealed interface NoticeFrame {

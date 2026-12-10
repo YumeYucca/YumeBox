@@ -142,7 +142,9 @@ class WebViewActivity : ComponentActivity() {
         // The picker result can never arrive once this instance is gone, and a pending callback keeps
         // the WebView (and through it this Activity) reachable. Answering with null aborts the page's
         // outstanding <input type=file> request exactly as the user cancelling the picker would.
-        runCatching { filePathCallback?.onReceiveValue(null) }
+        try {
+            filePathCallback?.onReceiveValue(null)
+        } catch (_: Throwable) {}
         filePathCallback = null
         super.onDestroy()
     }

@@ -154,7 +154,9 @@ class CompiledConfigPipeline(
                 )
             }
         if (content.isBlank()) {
-            runCatching { file.delete() }
+            try {
+                file.delete()
+            } catch (_: Throwable) {}
             return null
         }
         return file

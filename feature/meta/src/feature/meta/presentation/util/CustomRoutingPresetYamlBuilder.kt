@@ -47,16 +47,15 @@ fun buildPresetTemplateYaml(selection: OverridePresetTemplateSelection): String 
             }
 
     val yamlContent = YamlCodec.dumpMap(document)
-    runCatching {
+    try {
         YamlCodec.validate(yamlContent)
         YamlCodec.loadMap(yamlContent)
+    } catch (error: Throwable) {
+        throw IllegalStateException(
+            "Custom routing YAML self-check failed: ${error.message}",
+            error,
+        )
     }
-        .getOrElse { error ->
-            throw IllegalStateException(
-                "Custom routing YAML self-check failed: ${error.message}",
-                error,
-            )
-        }
     return yamlContent
 }
 

@@ -73,7 +73,7 @@ class App : Application() {
     private fun installCrashDump() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching {
+            try {
                 val report = buildString {
                     appendLine("thread: ${thread.name}")
                     appendLine("version: ${BuildInfo.BASE_VERSION} (${BuildInfo.VERSION_CODE})")
@@ -87,9 +87,11 @@ class App : Application() {
                 android.util.Log.e("YumeBoxCrash", report)
                 val name = "crash-${System.currentTimeMillis()}.txt"
                 listOfNotNull(getExternalFilesDir(null), cacheDir, filesDir).forEach { dir ->
-                    runCatching { File(dir, name).writeText(report) }
+                    try {
+                        File(dir, name).writeText(report)
+                    } catch (_: Throwable) {}
                 }
-            }
+            } catch (_: Throwable) {}
             previous?.uncaughtException(thread, error)
         }
     }

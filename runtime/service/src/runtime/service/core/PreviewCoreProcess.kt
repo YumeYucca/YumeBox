@@ -63,7 +63,9 @@ class PreviewCoreProcess(
                         // post-start RPC are ever sent to this process.
                     }
                 } catch (error: Throwable) {
-                    runCatching { proc.kill() }
+                    try {
+                        proc.kill()
+                    } catch (_: Throwable) {}
                     waitUntilExited(proc.pid, PREVIEW_STOP_GRACE_MS)
                     throw IllegalStateException("preview config handoff failed", error)
                 }
@@ -145,9 +147,13 @@ class PreviewCoreProcess(
         }
 
         private fun reap(process: NativeProcess) {
-            runCatching { process.terminate() }
+            try {
+                process.terminate()
+            } catch (_: Throwable) {}
             if (waitUntilExited(process.pid, PREVIEW_STOP_GRACE_MS)) return
-            runCatching { process.kill() }
+            try {
+                process.kill()
+            } catch (_: Throwable) {}
             waitUntilExited(process.pid, PREVIEW_STOP_KILL_WAIT_MS)
         }
 

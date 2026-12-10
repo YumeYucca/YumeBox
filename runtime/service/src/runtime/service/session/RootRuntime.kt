@@ -73,7 +73,9 @@ internal object RootRuntime {
         } catch (error: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) {
                 if (RootDaemonState.load()?.pid != previousPid) {
-                    runCatching { CoreProcess.stopRoot() }
+                    try {
+                        CoreProcess.stopRoot()
+                    } catch (_: Throwable) {}
                 }
             }
             if (error !is CancellationException) {

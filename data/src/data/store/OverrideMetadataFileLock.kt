@@ -105,7 +105,9 @@ internal object OverrideMetadataIO {
                 Files.move(tmpPath, targetPath, StandardCopyOption.REPLACE_EXISTING)
             }
         } catch (error: Exception) {
-            runCatching { tmp.delete() }
+            try {
+                tmp.delete()
+            } catch (_: Throwable) {}
             throw error
         }
     }

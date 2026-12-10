@@ -110,15 +110,6 @@ fun SettingsListItem(
     ) {
         ListItem(
             modifier = Modifier.clickable(onClick = onClick),
-            headlineContent = {
-                Text(
-                    text = title,
-                    color = colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
             leadingContent = {
                 Icon(
                     imageVector = icon,
@@ -148,6 +139,14 @@ fun SettingsListItem(
                     leadingIconColor = titleColor,
                     trailingIconColor = colorScheme.onSurfaceVariantActions,
                 ),
-        )
+        ) {
+            Text(
+                text = title,
+                color = colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

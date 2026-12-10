@@ -70,16 +70,22 @@ class StatusProvider : ContentProvider() {
     override fun getType(uri: Uri): String? = throw IllegalArgumentException("Stub!")
 
     override fun onCreate(): Boolean {
-        runCatching {
-            val app = context?.applicationContext as? Application ?: return@runCatching
+        try {
+            val app = context?.applicationContext as? Application ?: return true
             initializeServiceGlobal(app)
             MMKV.initialize(app)
             // A store first created by the root uid would be root-owned and unusable by the app.
             listOf("service", "network_settings", "profiles", "root_tun_state").forEach { id ->
-                runCatching { MMKV.mmkvWithID(id, MMKV.MULTI_PROCESS_MODE) }
+                try {
+                    MMKV.mmkvWithID(id, MMKV.MULTI_PROCESS_MODE)
+                } catch (_: Throwable) {}
             }
-            legacyRuntimeFiles.forEach { name -> runCatching { app.filesDir.resolve(name).delete() } }
-        }
+            legacyRuntimeFiles.forEach { name ->
+                try {
+                    app.filesDir.resolve(name).delete()
+                } catch (_: Throwable) {}
+            }
+        } catch (_: Throwable) {}
         return true
     }
 

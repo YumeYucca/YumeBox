@@ -124,7 +124,9 @@ class VpnTunTransport(
                 addRoute(NET_ANY, 0)
                 if (ipv6) addRoute(NET_ANY6, 0)
                 excludes.map(::parseCIDR).forEach {
-                    runCatching { excludeRoute(IpPrefix(InetAddress.getByName(it.ip), it.prefix)) }
+                    try {
+                        excludeRoute(IpPrefix(InetAddress.getByName(it.ip), it.prefix))
+                    } catch (_: Throwable) {}
                 }
             }
             excludes.isNotEmpty() -> {
@@ -165,10 +167,18 @@ class VpnTunTransport(
             AccessControlMode.RejectAll -> Unit
 
             AccessControlMode.AcceptSelected ->
-                (currentUserPackages + self).forEach { runCatching { addAllowedApplication(it) } }
+                (currentUserPackages + self).forEach {
+                    try {
+                        addAllowedApplication(it)
+                    } catch (_: Throwable) {}
+                }
 
             AccessControlMode.RejectSelected -> {
-                (currentUserPackages - self).forEach { runCatching { addDisallowedApplication(it) } }
+                (currentUserPackages - self).forEach {
+                    try {
+                        addDisallowedApplication(it)
+                    } catch (_: Throwable) {}
+                }
             }
         }
     }
@@ -189,7 +199,11 @@ class VpnTunTransport(
 
     /** Blocking: SIGTERM with a grace period, then SIGKILL. */
     fun stop() {
-        underlyingNetworkCallback?.let { callback -> runCatching { connectivity?.unregisterNetworkCallback(callback) } }
+        underlyingNetworkCallback?.let { callback ->
+            try {
+                connectivity?.unregisterNetworkCallback(callback)
+            } catch (_: Throwable) {}
+        }
         underlyingNetworkCallback = null
         core.stop()
     }

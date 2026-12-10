@@ -224,18 +224,14 @@ fun MoeHomePage(
     val handleProxyAction: () -> Unit = {
         val profile = screen.recommendedProfile
         when {
-            screen.isRemoteController -> {
-                Unit
-            }
+            screen.isRemoteController -> {}
 
             screen.controlState == HomeProxyControlState.Running -> {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                 scope.launch { homeViewModel.stopProxy() }
             }
 
-            !screen.controlState.canInteract -> {
-                Unit
-            }
+            !screen.controlState.canInteract -> {}
 
             profile == null || !screen.hasEnabledProfile -> {
                 context.toast(YumeTxt.ProfilesVM.Error.ProfileNotExist, Toast.LENGTH_SHORT)

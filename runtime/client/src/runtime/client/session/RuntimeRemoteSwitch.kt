@@ -171,7 +171,7 @@ internal class RuntimeRemoteSwitch(
             }
             return
         }
-        Timber.i("Controller fallback: resuming local runtime owner=${paused?.ownerName} mode=$pausedMode")
+        Timber.i("Controller fallback: resuming local runtime owner=${paused.ownerName} mode=$pausedMode")
         runCatching { startLocal(pausedMode) }
             .onFailure { error ->
                 if (error is CancellationException) throw error

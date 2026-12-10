@@ -142,9 +142,13 @@ class CoreProcess(
                     }
                 }
             }
-        runCatching { ParcelFileDescriptor.adoptFd(tunFd).close() }
+        try {
+            ParcelFileDescriptor.adoptFd(tunFd).close()
+        } catch (_: Throwable) {}
         handoff.getOrElse { error ->
-            runCatching { proc.kill() }
+            try {
+                proc.kill()
+            } catch (_: Throwable) {}
             stopOwnerQueryLoop()
             if (running === proc) running = null
             current = null
@@ -188,7 +192,9 @@ class CoreProcess(
                 }
             } finally {
                 if (ownerChannel === channel) ownerChannel = null
-                runCatching { channel.close() }
+                try {
+                    channel.close()
+                } catch (_: Throwable) {}
             }
         }.apply {
             name = "Core-SocketOwner"
@@ -211,7 +217,9 @@ class CoreProcess(
         }
 
     private fun closeReceivedFd(fd: Int) {
-        runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
+        try {
+            ParcelFileDescriptor.adoptFd(fd).close()
+        } catch (_: Throwable) {}
     }
 
     private fun resolveOwnerQuery(
@@ -312,7 +320,9 @@ class CoreProcess(
             // No reader turned up: open one ourselves to release the blocked writer thread. The
             // dead daemon then surfaces via the startup probe (core.log shows the read failure).
             Timber.tag(TAG).w("root config handoff timed out; core likely died on launch")
-            runCatching { FileInputStream(fifo).use { it.readBytes() } }
+            try {
+                FileInputStream(fifo).use { it.readBytes() }
+            } catch (_: Throwable) {}
         }
         fifo.delete()
 
@@ -412,10 +422,14 @@ class CoreProcess(
      * here, which bypassed that flush and lost every selected node on restart.
      */
     private fun stopVpnProcess(process: NativeProcess) {
-        runCatching { process.terminate() }
+        try {
+            process.terminate()
+        } catch (_: Throwable) {}
         if (waitVpnExit(process.pid, VPN_STOP_GRACE_MS)) return
         Timber.tag(TAG).w("VPN core did not exit after SIGTERM; sending SIGKILL")
-        runCatching { process.kill() }
+        try {
+            process.kill()
+        } catch (_: Throwable) {}
         if (!waitVpnExit(process.pid, VPN_STOP_KILL_WAIT_MS)) {
             Timber.tag(TAG).w("VPN core %d still alive after SIGKILL", process.pid)
         }
@@ -424,7 +438,9 @@ class CoreProcess(
     private fun stopOwnerQueryLoop() {
         val channel = ownerChannel
         ownerChannel = null
-        runCatching { channel?.close() }
+        try {
+            channel?.close()
+        } catch (_: Throwable) {}
     }
 
     /**
@@ -484,7 +500,9 @@ class CoreProcess(
         fun killRunning() =
             withLifecycleLock {
                 val child = running ?: return@withLifecycleLock
-                runCatching { child.kill() }
+                try {
+                    child.kill()
+                } catch (_: Throwable) {}
                 if (waitVpnExit(child.pid, VPN_STOP_KILL_WAIT_MS)) {
                     if (running === child) running = null
                 } else {

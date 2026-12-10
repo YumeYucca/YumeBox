@@ -235,7 +235,9 @@ object RuntimeCoordinator : RuntimeControl {
         if (rootMode != null) {
             val launchedAt = RootDaemonState.load()?.launchedAt?.takeIf { it > 0L }
             publish(RuntimeOwner.RootDaemon, rootMode, RuntimePhase.Running, startedAt = launchedAt)
-            runCatching { RootForegroundService.start(context) }
+            try {
+                RootForegroundService.start(context)
+            } catch (_: Throwable) {}
             onRunning(RuntimeOwner.RootDaemon)
             return
         }
@@ -450,9 +452,7 @@ object RuntimeCoordinator : RuntimeControl {
                 }
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 
@@ -558,9 +558,7 @@ object RuntimeCoordinator : RuntimeControl {
                 }
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 
@@ -690,11 +688,11 @@ object RuntimeCoordinator : RuntimeControl {
 
     /** The QS tile only re-reads state while listening; ask the system to bind it now. */
     private fun requestTileRefresh() {
-        runCatching {
+        try {
             TileService.requestListeningState(
                 context,
                 ComponentName(context, ProxyTileService::class.java),
             )
-        }
+        } catch (_: Throwable) {}
     }
 }

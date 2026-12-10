@@ -58,7 +58,9 @@ class UnixDomainSocket(private val path: String) : Socket(null as SocketImpl?) {
             connection = conn
             connected = true
         } catch (error: Throwable) {
-            runCatching { conn.close() }
+            try {
+                conn.close()
+            } catch (_: Throwable) {}
             throw error
         }
     }
@@ -81,7 +83,11 @@ class UnixDomainSocket(private val path: String) : Socket(null as SocketImpl?) {
     override fun close() {
         if (closed) return
         closed = true
-        connection?.let { conn -> runCatching { conn.close() } }
+        connection?.let { conn ->
+            try {
+                conn.close()
+            } catch (_: Throwable) {}
+        }
         connection = null
     }
 

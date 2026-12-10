@@ -63,7 +63,9 @@ object WifiSsidScanner {
 
                 fun finish(result: WifiSsidScanResult) {
                     if (registered) {
-                        runCatching { appContext.unregisterReceiver(receiver) }
+                        try {
+                            appContext.unregisterReceiver(receiver)
+                        } catch (_: Throwable) {}
                         registered = false
                     }
                     if (continuation.isActive) continuation.resume(result)
@@ -89,7 +91,11 @@ object WifiSsidScanner {
                     .onFailure { finish(WifiSsidScanResult.Unavailable) }
 
                 continuation.invokeOnCancellation {
-                    if (registered) runCatching { appContext.unregisterReceiver(receiver) }
+                    if (registered) {
+                        try {
+                            appContext.unregisterReceiver(receiver)
+                        } catch (_: Throwable) {}
+                    }
                 }
             }
         }

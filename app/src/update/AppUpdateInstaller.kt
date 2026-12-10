@@ -101,13 +101,13 @@ internal object AppUpdateInstaller {
 
     /** Avoids MediaStore's auto-renamed duplicates when the same version is downloaded twice. */
     private fun deleteExistingEntry(resolver: ContentResolver, displayName: String) {
-        runCatching {
+        try {
             resolver.delete(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                 "${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
                 arrayOf(displayName),
             )
-        }
+        } catch (_: Throwable) {}
     }
 
     private fun launchInstaller(context: Context, uri: Uri): Boolean = runCatching {

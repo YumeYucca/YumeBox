@@ -198,11 +198,11 @@ private fun createWebView(
                     val uri = request.url
                     val scheme = uri.scheme?.lowercase(Locale.US)
                     if (scheme == "http" || scheme == "https") {
-                        runCatching {
+                        try {
                             context.startActivity(
                                 Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
-                        }
+                        } catch (_: Throwable) {}
                     }
                     return true
                 }

@@ -132,7 +132,9 @@ class ProvidersController(
                 )
             }
         } finally {
-            runCatching { temporary.delete() }
+            try {
+                temporary.delete()
+            } catch (_: Throwable) {}
         }
     }
 

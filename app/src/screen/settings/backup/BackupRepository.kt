@@ -67,13 +67,13 @@ internal constructor(
                     applyBackup(extracted, strategy, currentPayload)
                     notifyRestored()
                 } catch (error: Exception) {
-                    runCatching {
+                    try {
                         val stagingDir = freshCacheDir("backup-rollback")
                         rollbackDir = stagingDir
                         rollbackFile.inputStream().use { input ->
                             archiveManager.readArchive(input, stagingDir).also { rollback -> applyBackup(rollback) }
                         }
-                    }
+                    } catch (_: Throwable) {}
                     throw error
                 }
             } finally {
@@ -174,7 +174,9 @@ internal constructor(
         // Swallowing cancellation here would let the restore carry on overwriting files after the
         // caller was cancelled; only a genuine stop failure is best-effort.
         runCatching { proxyFacade.stopProxy() }.onFailure { error -> if (error is CancellationException) throw error }
-        runCatching { SubStoreServiceController.stopService(application) }
+        try {
+            SubStoreServiceController.stopService(application)
+        } catch (_: Throwable) {}
     }
 
     private suspend fun notifyRestored() {

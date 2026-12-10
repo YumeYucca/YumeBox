@@ -136,7 +136,7 @@ internal object RemoteBackendSecretCipher {
         }
 
     private fun generateKey(keyStore: KeyStore): SecretKey {
-        runCatching {
+        try {
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
                 init(
                     KeyGenParameterSpec.Builder(
@@ -150,11 +150,10 @@ internal object RemoteBackendSecretCipher {
                 )
                 generateKey()
             }
+        } catch (generationError: Throwable) {
+            // Another process may have created the alias between getKey and generateKey.
+            return (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: throw generationError
         }
-            .getOrElse { generationError ->
-                // Another process may have created the alias between getKey and generateKey.
-                (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: throw generationError
-            }
         return (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: error("Android Keystore did not retain $KEY_ALIAS")
     }
 }

@@ -120,12 +120,12 @@ object RuntimeLog {
     private fun startNewFile(context: Context) {
         val appContext = context.appContextOrSelf
         synchronized(lock) {
-            runCatching {
+            try {
                 clearPreviousLogs(appContext)
                 val file = file(appContext)
                 file.parentFile?.mkdirs()
                 file.createNewFile()
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -197,11 +197,11 @@ object RuntimeLog {
         val appContext = context.appContextOrSelf
         val normalized = "${line.trimEnd()}\n"
         synchronized(lock) {
-            runCatching {
+            try {
                 val file = file(appContext)
                 file.parentFile?.mkdirs()
                 file.appendText(normalized, StandardCharsets.UTF_8)
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -211,8 +211,16 @@ object RuntimeLog {
             .listFiles { file ->
                 file.isFile && file.name.startsWith(OLD_FILE_PREFIX) && file.extension == FILE_EXTENSION
             }
-            ?.forEach { runCatching { it.delete() } }
-        LEGACY_FILE_NAMES.forEach { name -> runCatching { File(context.filesDir, name).delete() } }
+            ?.forEach {
+                try {
+                    it.delete()
+                } catch (_: Throwable) {}
+            }
+        LEGACY_FILE_NAMES.forEach { name ->
+            try {
+                File(context.filesDir, name).delete()
+            } catch (_: Throwable) {}
+        }
     }
 
     const val FILE_NAME = "runtime.log"

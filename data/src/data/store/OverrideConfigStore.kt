@@ -417,7 +417,9 @@ class OverrideConfigStore(
             if (keepExtension != null && extension == keepExtension) {
                 return@forEach
             }
-            runCatching { configsDir.resolve("$id.$extension").delete() }
+            try {
+                configsDir.resolve("$id.$extension").delete()
+            } catch (_: Throwable) {}
         }
     }
 

@@ -324,13 +324,13 @@ private fun openLiveUpdatesSettings(context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val opened = runCatching { context.startActivity(intent) }.isSuccess
     if (opened) return
-    runCatching {
+    try {
         context.startActivity(
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-    }
+    } catch (_: Throwable) {}
 }
 
 /** HyperOS-only section: Super Island switch and the Shizuku access row. */

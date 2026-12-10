@@ -170,12 +170,12 @@ fun MoeWallpaperCropScreen(
     val wallpaperPickerLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             uri ?: return@rememberLauncherForActivityResult
-            runCatching {
+            try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
-            }
+            } catch (_: Throwable) {}
             wallpaperSource = uri.toString()
             followSystemWallpaper = false
             zoom = 1f

@@ -292,8 +292,8 @@ class MainActivity : FragmentActivity() {
 
     @Suppress("DEPRECATION")
     private fun applyExcludeFromRecents(exclude: Boolean) {
-        runCatching {
-            val am = getSystemService(ActivityManager::class.java) ?: return@runCatching
+        try {
+            val am = getSystemService(ActivityManager::class.java) ?: return
             val currentTaskId = taskId
             val task =
                 am.appTasks.firstOrNull { appTask: ActivityManager.AppTask ->
@@ -305,7 +305,7 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             task?.setExcludeFromRecents(exclude)
-        }
+        } catch (_: Throwable) {}
     }
 }
 
