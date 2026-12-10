@@ -30,16 +30,14 @@ import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.model.BuiltInOverrideCatalog
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.data.store.BuiltInOverrideFileStore
+import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.io.File
-import java.security.MessageDigest
 
-class CompiledConfigPipeline(
-    private val context: Context,
-) {
+class CompiledConfigPipeline(private val context: Context) {
     private val builtInOverrideFiles = BuiltInOverrideFileStore(context)
 
     /** The profile's user override chain, then its runtime-internal override if one exists. */
@@ -75,21 +73,20 @@ class CompiledConfigPipeline(
                 PersistedJson.decodeFromString(
                     CompileResult.serializer(),
                     Compiler.nativeCompile(
-                        PersistedJson.encodeToString(CompileRequest.serializer(), buildRequest(spec)),
+                        PersistedJson.encodeToString(CompileRequest.serializer(), buildRequest(spec))
                     ),
                 )
             check(result.success) { result.error ?: "override compile failed" }
             result
         }
 
-    fun extractProxyGroupNames(finalYaml: String): List<String> =
-        runCatching {
-            YamlCodec
-                .decode(CompiledGroupConfig.serializer(), finalYaml)
-                .proxyGroups
-                .map { it.name.trim() }
-                .filter { it.isNotEmpty() }
-        }.getOrDefault(emptyList())
+    fun extractProxyGroupNames(finalYaml: String): List<String> = runCatching {
+        YamlCodec.decode(CompiledGroupConfig.serializer(), finalYaml)
+            .proxyGroups
+            .map { it.name.trim() }
+            .filter { it.isNotEmpty() }
+    }
+        .getOrDefault(emptyList())
 
     private fun buildRequest(spec: RuntimeSpec): CompileRequest {
         val profileDir = File(spec.profileDir)
@@ -123,10 +120,7 @@ class CompiledConfigPipeline(
             }
         }
         val expectedExtension =
-            metadataIndex.configs[overrideId]
-                ?.contentType
-                ?.let(OverrideContentType::fromExtension)
-                ?.extension
+            metadataIndex.configs[overrideId]?.contentType?.let(OverrideContentType::fromExtension)?.extension
         if (expectedExtension != null) {
             val expectedFile = overridesDir.resolve("configs/$overrideId.$expectedExtension")
             if (expectedFile.exists()) return expectedFile
@@ -144,13 +138,13 @@ class CompiledConfigPipeline(
     ): File? {
         val file = overridesDir.resolve("configs/$INTERNAL_RUNTIME_PREFIX-profile-$profileUuid.yaml")
         if (!file.exists()) return null
-        val content =
-            runCatching {
-                file.readText()
-            }.getOrElse {
+        val content = runCatching {
+            file.readText()
+        }
+            .getOrElse {
                 error(
                     "Runtime override file unreadable id=${profileUuid.sha256Short()} " +
-                        "reason=${it.message.safeNativeDiagnostic()}",
+                        "reason=${it.message.safeNativeDiagnostic()}"
                 )
             }
         if (content.isBlank()) {
@@ -180,12 +174,10 @@ class CompiledConfigPipeline(
 
     @Serializable
     private data class CompiledGroupConfig(
-        @SerialName("proxy-groups") val proxyGroups: List<CompiledProxyGroup> = emptyList(),
+        @SerialName("proxy-groups") val proxyGroups: List<CompiledProxyGroup> = emptyList()
     )
 
-    @Serializable private data class CompiledProxyGroup(
-        val name: String = "",
-    )
+    @Serializable private data class CompiledProxyGroup(val name: String = "")
 
     @Serializable
     private data class MetadataIndexPayload(
@@ -193,9 +185,7 @@ class CompiledConfigPipeline(
         val profileChains: Map<String, ProfileChainPayload> = emptyMap(),
     )
 
-    @Serializable private data class ConfigMetadataPayload(
-        val contentType: String = "yaml",
-    )
+    @Serializable private data class ConfigMetadataPayload(val contentType: String = "yaml")
 
     @Serializable
     private data class ProfileChainPayload(

@@ -179,10 +179,14 @@ class ServiceNotificationManager(
         val core = CoreProcess.controller(service)
         val now = runCatching {
             core.queryTrafficNow()
-        }.onFailure { error -> if (error is CancellationException) throw error }.getOrDefault(0L)
+        }
+            .onFailure { error -> if (error is CancellationException) throw error }
+            .getOrDefault(0L)
         val total = runCatching {
             core.queryTrafficTotal()
-        }.onFailure { error -> if (error is CancellationException) throw error }.getOrDefault(0L)
+        }
+            .onFailure { error -> if (error is CancellationException) throw error }
+            .getOrDefault(0L)
         val displaySettings =
             NotificationDisplaySettings(
                 firstLine = appSettings.notificationFirstLine.value,

@@ -29,9 +29,7 @@ import kotlinx.serialization.Serializable
  * core. [secret] is sent as a `Authorization: Bearer <secret>` header (blank = no auth configured).
  */
 @Serializable
-enum class RemoteProtocol(
-    val scheme: String,
-) {
+enum class RemoteProtocol(val scheme: String) {
     HTTP("http"),
     HTTPS("https"),
 }
@@ -58,9 +56,6 @@ data class RemoteBackend(
         get() = name.ifBlank { "$host:$port" }
 
     companion object {
-        fun newId(): String =
-            java.util.UUID
-                .randomUUID()
-                .toString()
+        fun newId(): String = java.util.UUID.randomUUID().toString()
     }
 }

@@ -76,6 +76,7 @@ internal class RuntimeEventBridge(
                 filter,
                 ContextCompat.RECEIVER_NOT_EXPORTED,
             )
-        }.onFailure { error -> Timber.w(error, "Failed to register service event receiver") }
+        }
+            .onFailure { error -> Timber.w(error, "Failed to register service event receiver") }
     }
 }

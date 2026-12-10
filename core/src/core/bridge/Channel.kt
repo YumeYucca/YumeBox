@@ -124,7 +124,6 @@ class Channel(private val fd: Int) : Closeable {
             attachFd: Int,
         ): Int
 
-        @JvmStatic
-        private external fun nativeShutdown(fd: Int)
+        @JvmStatic private external fun nativeShutdown(fd: Int)
     }
 }

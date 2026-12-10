@@ -158,7 +158,8 @@ fun resourceAars(root: File, tools: AndroidTools): List<ResourceAar> {
             }
     val serialized = buildJsonObject {
         headers.toSortedMap().forEach { (path, content) -> put(path, content) }
-    }.toString()
+    }
+        .toString()
     val index = root.resolve(".kotlin/yumebox/resource-symbols.json")
     if (!index.isFile || index.readText() != serialized) index.writeText(serialized)
     return result

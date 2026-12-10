@@ -177,7 +177,8 @@ private fun parseContentDispositionFilename(contentDisposition: String?): String
                     val encoded = match.groupValues[3].trim().trim('"', '\'')
                     val safeCharset = runCatching {
                         java.nio.charset.Charset.forName(charset).name()
-                    }.getOrDefault("UTF-8")
+                    }
+                        .getOrDefault("UTF-8")
                     URLDecoder.decode(encoded, safeCharset).trim()
                 }
             } else {

@@ -22,8 +22,8 @@ package com.github.yumeyucca.yumebox.runtime.service.profile
 
 import android.content.Context
 import android.net.Uri
-import timber.log.Timber
 import java.io.File
+import timber.log.Timber
 
 /**
  * Materialize a local profile's config.yaml into [stagingDir], matching the old native `FetchAndValid(force=true)` path
@@ -47,37 +47,37 @@ internal fun materializeLocalConfig(
         return
     }
 
-    val reloaded =
-        runCatching {
-            stagingDir.mkdirs()
-            temporary.delete()
-            when {
-                source.startsWith("content:", ignoreCase = true) || source.startsWith("file:", ignoreCase = true) -> {
-                    val uri = Uri.parse(source)
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        temporary.outputStream().use { output -> input.copyTo(output) }
-                        true
-                    } ?: false
-                }
-
-                File(source).isFile -> {
-                    File(source).inputStream().use { input ->
-                        temporary.outputStream().use { output -> input.copyTo(output) }
-                    }
+    val reloaded = runCatching {
+        stagingDir.mkdirs()
+        temporary.delete()
+        when {
+            source.startsWith("content:", ignoreCase = true) || source.startsWith("file:", ignoreCase = true) -> {
+                val uri = Uri.parse(source)
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    temporary.outputStream().use { output -> input.copyTo(output) }
                     true
-                }
-
-                else -> {
-                    false
-                }
-            }.also { copied ->
-                if (copied) {
-                    check(temporary.isFile && temporary.length() > 0L) { "Local profile source is empty: $source" }
-                    temporary.copyTo(config, overwrite = true)
-                }
+                } ?: false
             }
-        }.onFailure { error -> Timber.w(error, "Failed to re-read local profile source: %s", source) }
-            .getOrDefault(false)
+
+            File(source).isFile -> {
+                File(source).inputStream().use { input ->
+                    temporary.outputStream().use { output -> input.copyTo(output) }
+                }
+                true
+            }
+
+            else -> {
+                false
+            }
+        }.also { copied ->
+            if (copied) {
+                check(temporary.isFile && temporary.length() > 0L) { "Local profile source is empty: $source" }
+                temporary.copyTo(config, overwrite = true)
+            }
+        }
+    }
+        .onFailure { error -> Timber.w(error, "Failed to re-read local profile source: %s", source) }
+        .getOrDefault(false)
     temporary.delete()
 
     if (!reloaded && (!config.isFile || config.length() <= 0L)) {

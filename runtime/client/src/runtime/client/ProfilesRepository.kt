@@ -25,15 +25,13 @@ import android.content.Intent
 import com.github.yumeyucca.yumebox.core.data.RepositoryUtils.safeApiCall
 import com.github.yumeyucca.yumebox.runtime.api.*
 import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
+import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.util.*
 
 /** Profile CRUD via `RuntimeAccess` / `ProfileApi`. */
-class ProfilesRepository(
-    private val context: Context,
-) {
+class ProfilesRepository(private val context: Context) {
     private val appContext = context.appContextOrSelf
 
     suspend fun createProfile(
@@ -132,8 +130,7 @@ class ProfilesRepository(
         apiCall("patchProfile") {
             Timber.d("Patching profile: uuid=$uuid")
             RuntimeAccess.connect(context)
-            RuntimeAccess
-                .profile()
+            RuntimeAccess.profile()
                 .patch(
                     uuid = uuid,
                     name = patch.name,
@@ -153,7 +150,7 @@ class ProfilesRepository(
 
     private fun notifyRuntimeOverrideChanged() {
         appContext.sendBroadcast(
-            Intent(Intents.actionOverrideChanged(appContext.packageName)).setPackage(appContext.packageName),
+            Intent(Intents.actionOverrideChanged(appContext.packageName)).setPackage(appContext.packageName)
         )
     }
 

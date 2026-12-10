@@ -20,9 +20,9 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.root
 
+import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
 import com.github.yumeyucca.yumebox.common.util.formatUserPackageKey
 import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
-import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
 import com.github.yumeyucca.yumebox.common.util.uidToAndroidUserId
 import com.topjohnwu.superuser.Shell
 

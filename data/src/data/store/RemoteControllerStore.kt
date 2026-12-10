@@ -44,9 +44,7 @@ data class PausedLocalRuntime(
  * [controllerEnabled] is the user preference. The app only takes over as a remote controller when [isActive] is true
  * (preference on, backend selected, and the backend is currently attached).
  */
-class RemoteControllerStore(
-    externalMmkv: MMKV,
-) : MMKVPreference(externalMmkv = externalMmkv) {
+class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
     private val backendCodec = RemoteBackendStorageCodec()
 
     /**

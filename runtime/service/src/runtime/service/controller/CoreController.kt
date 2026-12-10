@@ -40,11 +40,11 @@ import io.ktor.http.*
 import io.ktor.http.content.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.utils.io.*
+import java.time.Instant
 import kotlinx.coroutines.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import timber.log.Timber
-import java.time.Instant
 
 /** [CoreApi] over mihomo REST: local unix socket and/or remote TCP backend. */
 class CoreController(
@@ -68,30 +68,28 @@ class CoreController(
 
     @Volatile private var providerSnapshotJob: Deferred<ProviderSnapshot>? = null
 
-    private val clientDelegate =
-        lazy {
-            HttpClient(OkHttp) {
-                expectSuccess = true
-                install(ContentNegotiation) { json(LenientJson) }
-                install(HttpTimeout) {
-                    connectTimeoutMillis = CONNECT_TIMEOUT_MS
-                    socketTimeoutMillis = REQUEST_TIMEOUT_MS
-                    requestTimeoutMillis = REQUEST_TIMEOUT_MS
-                }
-                local?.let { target -> engine { config { socketFactory(UnixSocketFactory(target.socketPath)) } } }
+    private val clientDelegate = lazy {
+        HttpClient(OkHttp) {
+            expectSuccess = true
+            install(ContentNegotiation) { json(LenientJson) }
+            install(HttpTimeout) {
+                connectTimeoutMillis = CONNECT_TIMEOUT_MS
+                socketTimeoutMillis = REQUEST_TIMEOUT_MS
+                requestTimeoutMillis = REQUEST_TIMEOUT_MS
             }
+            local?.let { target -> engine { config { socketFactory(UnixSocketFactory(target.socketPath)) } } }
         }
+    }
     private val client: HttpClient by clientDelegate
 
-    private val logStreamDelegate =
-        lazy {
-            CoreControllerLogStream(
-                client = client,
-                json = json,
-                logUrl = { buildUrl("logs", query = LOG_QUERY) },
-                applyAuth = { applyAuth() },
-            )
-        }
+    private val logStreamDelegate = lazy {
+        CoreControllerLogStream(
+            client = client,
+            json = json,
+            logUrl = { buildUrl("logs", query = LOG_QUERY) },
+            applyAuth = { applyAuth() },
+        )
+    }
     private val logStream by logStreamDelegate
 
     /**
@@ -146,7 +144,8 @@ class CoreController(
             .apply {
                 appendPathSegments(*pathSegments)
                 query.forEach { (key, value) -> parameters.append(key, value) }
-            }.buildString()
+            }
+            .buildString()
     }
 
     private suspend fun request(
@@ -200,7 +199,8 @@ class CoreController(
     }
 
     /** Encode free-form JSON body without relying on erased Map serializers. */
-    private inline fun <reified T> jsonBody(value: T): TextContent = TextContent(json.encodeToString(value), ContentType.Application.Json)
+    private inline fun <reified T> jsonBody(value: T): TextContent =
+        TextContent(json.encodeToString(value), ContentType.Application.Json)
 
     /** `GET /configs`: answers as soon as the controller listens. */
     internal suspend fun queryTunnelState(): TunnelState {
@@ -233,7 +233,8 @@ class CoreController(
                     val line = response.bodyAsChannel().readLine()
                     line?.let { json.decodeFromString<RawTraffic>(it) }
                 }
-        }.onFailure { error -> if (error is CancellationException) throw error }
+        }
+            .onFailure { error -> if (error is CancellationException) throw error }
             .getOrNull()
             ?.also { sample -> trafficSampleCache = TimedTrafficSample(sample, System.nanoTime()) }
     }
@@ -247,11 +248,10 @@ class CoreController(
                 json.decodeFromString<ConnectionSnapshot>(line)
             }
 
-    override suspend fun queryAllProxyGroups(): List<ProxyGroup> =
-        withGroupQueryTimeout {
-            val nodes = fetchProxies()
-            orderGroups(fetchGroups(), nodes).map { buildGroup(it, nodes, ProxySort.Default) }
-        }
+    override suspend fun queryAllProxyGroups(): List<ProxyGroup> = withGroupQueryTimeout {
+        val nodes = fetchProxies()
+        orderGroups(fetchGroups(), nodes).map { buildGroup(it, nodes, ProxySort.Default) }
+    }
 
     private suspend fun <T> withGroupQueryTimeout(block: suspend () -> T): T =
         if (local != null) {
@@ -298,15 +298,13 @@ class CoreController(
      * The two fetches run concurrently and the provider half is bounded (see [providerSnapshot]), so this never
      * reintroduces the startup regression that made group queries wait on provider initialization.
      */
-    private suspend fun fetchProxies(): Map<String, RawProxy> =
-        coroutineScope {
-            val direct =
-                async {
-                    val raw = request(HttpMethod.Get, "proxies").bodyAsText()
-                    json.decodeFromString<RawProxiesResponse>(raw).proxies
-                }
-            providerSnapshot().nodes + direct.await()
+    private suspend fun fetchProxies(): Map<String, RawProxy> = coroutineScope {
+        val direct = async {
+            val raw = request(HttpMethod.Get, "proxies").bodyAsText()
+            json.decodeFromString<RawProxiesResponse>(raw).proxies
         }
+        providerSnapshot().nodes + direct.await()
+    }
 
     /**
      * Best-effort snapshot of the nodes served by proxy providers, keyed by node name.
@@ -346,8 +344,10 @@ class CoreController(
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         Timber.d(error, "provider node snapshot unavailable")
-                    }.getOrElse { providerSnapshotCache?.snapshot ?: ProviderSnapshot.Empty }
-            }.also { providerSnapshotJob = it }
+                    }
+                    .getOrElse { providerSnapshotCache?.snapshot ?: ProviderSnapshot.Empty }
+            }
+            .also { providerSnapshotJob = it }
     }
 
     private suspend fun fetchProviderSnapshot(): ProviderSnapshot {
@@ -414,20 +414,22 @@ class CoreController(
         refreshProviderSnapshot()
     }
 
-    override suspend fun healthCheck(group: String): Map<String, Int> =
-        runCatching {
-            request(
+    override suspend fun healthCheck(group: String): Map<String, Int> = runCatching {
+        request(
                 HttpMethod.Get,
                 "group",
                 group,
                 "delay",
                 query = delayQuery,
-            ).bodyAsText()
-                .let { raw -> json.decodeFromString<Map<String, Int>>(raw) }
-        }.onFailure { error ->
+            )
+            .bodyAsText()
+            .let { raw -> json.decodeFromString<Map<String, Int>>(raw) }
+    }
+        .onFailure { error ->
             if (error is CancellationException) throw error
             Timber.d(error, "Group delay test failed: %s", group)
-        }.getOrDefault(emptyMap())
+        }
+        .getOrDefault(emptyMap())
 
     override suspend fun healthCheckProxy(proxyName: String): Int {
         readDelay("proxies", proxyName, "delay")?.let {
@@ -438,9 +440,10 @@ class CoreController(
         val owner =
             providerSnapshot().owners[proxyName]
                 ?: providerSnapshot(
-                    waitMillis = PROVIDER_DELAY_OWNER_WAIT_MS,
-                    forceRefresh = true,
-                ).owners[proxyName]
+                        waitMillis = PROVIDER_DELAY_OWNER_WAIT_MS,
+                        forceRefresh = true,
+                    )
+                    .owners[proxyName]
                 ?: return -1
         return readDelay("providers", "proxies", owner, proxyName, "healthcheck") ?: -1
     }
@@ -605,7 +608,7 @@ class CoreController(
                         compareBy(
                             { if (it.delay > 0) 0 else 1 },
                             { if (it.delay > 0) it.delay else Int.MAX_VALUE },
-                        ),
+                        )
                     )
                 }
             }

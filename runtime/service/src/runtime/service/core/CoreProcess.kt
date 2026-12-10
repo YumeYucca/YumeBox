@@ -36,7 +36,6 @@ import com.github.yumeyucca.yumebox.runtime.service.controller.CoreController
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
 import com.topjohnwu.superuser.Shell
-import timber.log.Timber
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -51,6 +50,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
+import timber.log.Timber
 
 /** The running core's UNIX REST controller: socket path + bearer secret. */
 data class CoreEndpoint(
@@ -73,9 +73,7 @@ data class VpnTunnel(
  * Egress: in VPN mode the app's own UID stays inside the tunnel so regular app requests are proxied, while each
  * outbound core socket is exempted individually via `SCM_RIGHTS` + [VpnService.protect].
  */
-class CoreProcess(
-    private val context: Context,
-) {
+class CoreProcess(private val context: Context) {
     @Volatile private var ownerChannel: Channel? = null
     @Volatile private var ownerExecutor: ExecutorService? = null
 
@@ -87,12 +85,11 @@ class CoreProcess(
         config: String,
         stack: String,
         openTunnel: () -> VpnTunnel,
-    ): CoreEndpoint =
-        withLifecycleLock {
-            reapBeforeLaunch()
-            val tunnel = openTunnel()
-            launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, stack)
-        }
+    ): CoreEndpoint = withLifecycleLock {
+        reapBeforeLaunch()
+        val tunnel = openTunnel()
+        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, stack)
+    }
 
     private fun launchVpn(
         tunFd: Int,
@@ -130,27 +127,26 @@ class CoreProcess(
 
             // Stream config over the socketpair (in memory), then the TUN fd as a terminating
             // SCM_RIGHTS message. The core dups the fd; the app closes its own copy in finally.
-            val handoff =
-                runCatching {
-                    val channel = Channel(proc.channelFd)
-                    var ownershipRpcStarted = false
-                    try {
-                        val bytes = config.toByteArray(Charsets.UTF_8)
-                        var offset = 0
-                        while (offset < bytes.size) {
-                            val len = minOf(CHUNK, bytes.size - offset)
-                            channel.writeMessage(bytes, offset, len)
-                            offset += len
-                        }
-                        channel.writeMessage(END, 0, END.size, attachFd = tunFd)
-                        startOwnerQueryLoop(channel)
-                        ownershipRpcStarted = true
-                    } finally {
-                        if (!ownershipRpcStarted) {
-                            channel.close()
-                        }
+            val handoff = runCatching {
+                val channel = Channel(proc.channelFd)
+                var ownershipRpcStarted = false
+                try {
+                    val bytes = config.toByteArray(Charsets.UTF_8)
+                    var offset = 0
+                    while (offset < bytes.size) {
+                        val len = minOf(CHUNK, bytes.size - offset)
+                        channel.writeMessage(bytes, offset, len)
+                        offset += len
+                    }
+                    channel.writeMessage(END, 0, END.size, attachFd = tunFd)
+                    startOwnerQueryLoop(channel)
+                    ownershipRpcStarted = true
+                } finally {
+                    if (!ownershipRpcStarted) {
+                        channel.close()
                     }
                 }
+            }
             handoff.getOrElse { error ->
                 try {
                     proc.kill()
@@ -171,13 +167,14 @@ class CoreProcess(
         val resolver = SocketOwnerResolver(context)
         val ownerPool =
             ThreadPoolExecutor(
-                OWNER_POOL_SIZE,
-                OWNER_POOL_SIZE,
-                OWNER_KEEP_ALIVE_SECONDS,
-                TimeUnit.SECONDS,
-                ArrayBlockingQueue(OWNER_QUEUE_CAPACITY),
-                daemonThreadFactory("Core-Owner"),
-            ).apply { allowCoreThreadTimeOut(true) }
+                    OWNER_POOL_SIZE,
+                    OWNER_POOL_SIZE,
+                    OWNER_KEEP_ALIVE_SECONDS,
+                    TimeUnit.SECONDS,
+                    ArrayBlockingQueue(OWNER_QUEUE_CAPACITY),
+                    daemonThreadFactory("Core-Owner"),
+                )
+                .apply { allowCoreThreadTimeOut(true) }
         ownerChannel = channel
         ownerExecutor = ownerPool
 
@@ -198,7 +195,13 @@ class CoreProcess(
                         // VpnService.protect talks directly to netd's fwmarkd socket: handle inline
                         // with zero heap allocation, zero thread hop, and no queued-fd leak window.
                         OP_PROTECT -> {
-                            val ok = if (attachedFd >= 0) protectCoreSocket(attachedFd) else false
+                            val ok =
+                                if (result.count == RPC_HEADER_SIZE && attachedFd >= 0) {
+                                    protectCoreSocket(attachedFd)
+                                } else {
+                                    if (attachedFd >= 0) closeReceivedFd(attachedFd)
+                                    false
+                                }
                             writeInlineStatus(channel, statusReply, reqId, if (ok) STATUS_OK else STATUS_FAILED)
                         }
 
@@ -239,11 +242,12 @@ class CoreProcess(
                     channel.close()
                 } catch (_: Throwable) {}
             }
-        }.apply {
-            name = "Core-SocketOwner"
-            isDaemon = true
-            start()
         }
+            .apply {
+                name = "Core-SocketOwner"
+                isDaemon = true
+                start()
+            }
     }
 
     private fun writeInlineStatus(channel: Channel, scratch: ByteArray, reqId: Int, status: Byte) {
@@ -359,11 +363,10 @@ class CoreProcess(
     fun startRoot(
         mode: String,
         config: String,
-    ): CoreEndpoint =
-        withLifecycleLock {
-            reapBeforeLaunch()
-            launchRoot(mode, config)
-        }
+    ): CoreEndpoint = withLifecycleLock {
+        reapBeforeLaunch()
+        launchRoot(mode, config)
+    }
 
     private fun launchRoot(
         mode: String,
@@ -395,11 +398,7 @@ class CoreProcess(
 
         Timber.tag(TAG).i("launch root core, mode=%s", mode)
         val result = Shell.cmd(command).exec()
-        val pid =
-            result.out
-                .asSequence()
-                .mapNotNull { it.trim().toIntOrNull() }
-                .firstOrNull()
+        val pid = result.out.asSequence().mapNotNull { it.trim().toIntOrNull() }.firstOrNull()
         if (!(result.isSuccess && pid != null && pid > 0)) {
             fifo.delete()
             error("root core launch failed (success=${result.isSuccess} out=${result.out})")
@@ -408,12 +407,13 @@ class CoreProcess(
         // Feed the config into the pipe; the core's ReadFile blocks until we open+write. Run it on
         // a daemon thread with a timeout so a core that died on launch (no reader) can't block the
         // caller forever; then unlink the pipe node (it holds nothing at rest either way).
-        val writer =
-            Thread {
-                runCatching {
-                    FileOutputStream(fifo).use { it.write(config.toByteArray(Charsets.UTF_8)) }
-                }.onFailure { Timber.tag(TAG).w(it, "root config pipe write failed") }
-            }.apply {
+        val writer = Thread {
+            runCatching {
+                FileOutputStream(fifo).use { it.write(config.toByteArray(Charsets.UTF_8)) }
+            }
+                .onFailure { Timber.tag(TAG).w(it, "root config pipe write failed") }
+        }
+            .apply {
                 isDaemon = true
                 start()
             }
@@ -464,14 +464,14 @@ class CoreProcess(
 
         if (cache.exists()) {
             val uid = context.applicationInfo.uid
-            val repaired =
-                runCatching {
-                    Shell
-                        .cmd(
-                            "chown $uid:$uid ${quote(cache.absolutePath)} && " + "chmod 0600 ${quote(cache.absolutePath)}",
-                        ).exec()
-                        .isSuccess
-                }.getOrDefault(false)
+            val repaired = runCatching {
+                Shell.cmd(
+                        "chown $uid:$uid ${quote(cache.absolutePath)} && " + "chmod 0600 ${quote(cache.absolutePath)}"
+                    )
+                    .exec()
+                    .isSuccess
+            }
+                .getOrDefault(false)
             if (repaired && cache.canRead() && cache.canWrite()) {
                 Timber.tag(TAG).i("restored selector cache ownership to app uid=%d", uid)
                 return
@@ -489,18 +489,17 @@ class CoreProcess(
         check(cache.canRead() && cache.canWrite()) { "Selector cache is not accessible to app" }
     }
 
-    fun stop() =
-        withLifecycleLock {
-            val child = running
-            if (child != null) {
-                stopVpnProcess(child)
-                if (!isVpnProcessAlive(child.pid)) {
-                    if (running === child) running = null
-                    current = null
-                }
+    fun stop() = withLifecycleLock {
+        val child = running
+        if (child != null) {
+            stopVpnProcess(child)
+            if (!isVpnProcessAlive(child.pid)) {
+                if (running === child) running = null
+                current = null
             }
-            stopOwnerQueryLoop()
         }
+        stopOwnerQueryLoop()
+    }
 
     /**
      * The previous core must be gone before a new one is forked. VPN and root share tun, routes and the controller
@@ -594,25 +593,24 @@ class CoreProcess(
             timeoutMs: Long,
         ): Boolean = awaitProcessGone(timeoutMs, VPN_STOP_POLL_MS) { isVpnProcessAlive(pid) }
 
-        private fun isVpnProcessAlive(pid: Int): Boolean =
-            runCatching {
-                Os.kill(pid, 0)
-                true
-            }.getOrDefault(false)
+        private fun isVpnProcessAlive(pid: Int): Boolean = runCatching {
+            Os.kill(pid, 0)
+            true
+        }
+            .getOrDefault(false)
 
         /** Last-resort SIGKILL of the VPN child after its normal SIGTERM shutdown timed out. */
-        fun killRunning() =
-            withLifecycleLock {
-                val child = running ?: return@withLifecycleLock
-                try {
-                    child.kill()
-                } catch (_: Throwable) {}
-                if (waitVpnExit(child.pid, VPN_STOP_KILL_WAIT_MS)) {
-                    if (running === child) running = null
-                } else {
-                    Timber.tag(TAG).w("VPN core %d still alive after SIGKILL", child.pid)
-                }
+        fun killRunning() = withLifecycleLock {
+            val child = running ?: return@withLifecycleLock
+            try {
+                child.kill()
+            } catch (_: Throwable) {}
+            if (waitVpnExit(child.pid, VPN_STOP_KILL_WAIT_MS)) {
+                if (running === child) running = null
+            } else {
+                Timber.tag(TAG).w("VPN core %d still alive after SIGKILL", child.pid)
             }
+        }
 
         /** True when a VPN child or a live root record already owns tun, routes and the socket. */
         internal fun realCoreReserved(): Boolean = isLocalCoreAlive() || RootDaemonProbe.trackedAlive()
@@ -621,49 +619,48 @@ class CoreProcess(
         fun isLocalCoreAlive(): Boolean = running?.pid?.let(::isVpnProcessAlive) == true
 
         /** Last non-blank line of `<runtimeHome>/core.log`. */
-        fun coreLogTail(context: Context): String? =
-            runCatching {
-                context.runtimeHomeDir
-                    .resolve(CORE_LOG)
-                    .takeIf { it.exists() }
-                    ?.readLines()
-                    ?.lastOrNull { it.isNotBlank() }
-                    ?.trim()
-                    ?.take(300)
-            }.getOrNull()
+        fun coreLogTail(context: Context): String? = runCatching {
+            context.runtimeHomeDir
+                .resolve(CORE_LOG)
+                .takeIf { it.exists() }
+                ?.readLines()
+                ?.lastOrNull { it.isNotBlank() }
+                ?.trim()
+                ?.take(300)
+        }
+            .getOrNull()
 
         /** Full `core.log` (Go already pins log-level=error + boot markers). */
-        fun coreDiagnosticLog(context: Context): String =
-            runCatching {
-                val file = context.runtimeHomeDir.resolve(CORE_LOG)
-                if (!file.exists()) return@runCatching ""
-                file.readText().trimEnd()
-            }.getOrDefault("")
+        fun coreDiagnosticLog(context: Context): String = runCatching {
+            val file = context.runtimeHomeDir.resolve(CORE_LOG)
+            if (!file.exists()) return@runCatching ""
+            file.readText().trimEnd()
+        }
+            .getOrDefault("")
 
         /**
          * Reattach to a live root daemon after an app restart: probe liveness and republish [current] from the
          * persisted secret without relaunching. Returns the mode, or null (clearing stale state).
          */
-        fun reconnectRoot(context: Context): String? =
-            withLifecycleLock {
-                val record = RootDaemonState.load() ?: return@withLifecycleLock null
-                when (RootDaemonProbe.identity(record)) {
-                    null -> {
-                        null
-                    }
+        fun reconnectRoot(context: Context): String? = withLifecycleLock {
+            val record = RootDaemonState.load() ?: return@withLifecycleLock null
+            when (RootDaemonProbe.identity(record)) {
+                null -> {
+                    null
+                }
 
-                    false -> {
-                        RootDaemonProbe.discard()
-                        null
-                    }
+                false -> {
+                    RootDaemonProbe.discard()
+                    null
+                }
 
-                    true -> {
-                        RootDaemonProbe.commit(record)
-                        current = CoreEndpoint(context.runtimeHomeDir.resolve(SOCK).absolutePath, record.secret)
-                        record.mode
-                    }
+                true -> {
+                    RootDaemonProbe.commit(record)
+                    current = CoreEndpoint(context.runtimeHomeDir.resolve(SOCK).absolutePath, record.secret)
+                    record.mode
                 }
             }
+        }
 
         /** Stop the root daemon and return only after that pid is gone. */
         fun stopRoot() = withLifecycleLock { reapRootDaemon() }
@@ -724,12 +721,13 @@ class CoreProcess(
         private fun sharedController(context: Context): CoreController =
             controller
                 ?: CoreController(
-                    local =
-                        CoreController.Local(
-                            socketPath = context.runtimeHomeDir.resolve(SOCK).absolutePath,
-                            secret = { current?.secret.orEmpty() },
-                        ),
-                ).also { controller = it }
+                        local =
+                            CoreController.Local(
+                                socketPath = context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                                secret = { current?.secret.orEmpty() },
+                            )
+                    )
+                    .also { controller = it }
 
         private const val TAG = "CoreProcess"
         private const val CHUNK = 32 * 1024

@@ -30,11 +30,7 @@ package com.github.yumeyucca.yumebox.runtime.service.core
  */
 internal fun controllerSecretFromConfig(yaml: String): String {
     val raw =
-        yaml
-            .lineSequence()
-            .firstOrNull { it.trimStart().startsWith("secret:") }
-            ?.substringAfter("secret:")
-            ?.trim()
+        yaml.lineSequence().firstOrNull { it.trimStart().startsWith("secret:") }?.substringAfter("secret:")?.trim()
             ?: return ""
     return raw.trim('"', '\'').trim()
 }

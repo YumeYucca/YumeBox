@@ -49,6 +49,8 @@ import com.github.yumeyucca.yumebox.runtime.service.session.ConnectionTracker
 import com.github.yumeyucca.yumebox.runtime.service.session.ReloadRejectedException
 import com.github.yumeyucca.yumebox.runtime.service.session.RootRuntime
 import com.github.yumeyucca.yumebox.runtime.service.session.SessionRuntimeSpecFactory
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -71,8 +73,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The single owner of the local core lifecycle, in-process for every caller (UI, tile, boot, Wi-Fi automation, config
@@ -154,7 +154,8 @@ object RuntimeCoordinator : RuntimeControl {
                     bootstrapLocked()
                     block()
                 }
-            }.await()
+            }
+            .await()
 
     // ---- TunService callbacks (main thread) ----
 
@@ -224,14 +225,16 @@ object RuntimeCoordinator : RuntimeControl {
             }
         val rootMode =
             withContext(Dispatchers.IO) {
-                runCatching { CoreProcess.reconnectRoot(context) }
-                    .onFailure { error ->
-                        // A cancelled probe is not a failed root daemon: swallowing it here would
-                        // publish RuntimePhase.Failed for the whole service on a plain cancellation.
-                        if (error is CancellationException) throw error
-                        Timber.tag(TAG).w(error, "Root daemon reconnect probe failed")
-                    }.getOrNull()
-            }?.let(RunMode::fromCoreArg)
+                    runCatching { CoreProcess.reconnectRoot(context) }
+                        .onFailure { error ->
+                            // A cancelled probe is not a failed root daemon: swallowing it here would
+                            // publish RuntimePhase.Failed for the whole service on a plain cancellation.
+                            if (error is CancellationException) throw error
+                            Timber.tag(TAG).w(error, "Root daemon reconnect probe failed")
+                        }
+                        .getOrNull()
+                }
+                ?.let(RunMode::fromCoreArg)
         if (rootMode != null) {
             val launchedAt = RootDaemonState.load()?.launchedAt?.takeIf { it > 0L }
             publish(RuntimeOwner.RootDaemon, rootMode, RuntimePhase.Running, startedAt = launchedAt)
@@ -258,8 +261,7 @@ object RuntimeCoordinator : RuntimeControl {
         val previous = _state.value
         if (previous.phase == RuntimePhase.Running && previous.mode == mode) return
         if (RemoteControllerStore.isActive()) {
-            RuntimeLog
-                .writer(context, mode)
+            RuntimeLog.writer(context, mode)
                 .i(RuntimeLog.Type.Launcher, "skipped: remote controller active source=$source")
             return
         }
@@ -298,7 +300,7 @@ object RuntimeCoordinator : RuntimeControl {
                 phase = RuntimePhase.Starting,
                 startedAt = startedAt,
                 reloading = reloading,
-            ),
+            )
         )
         try {
             when (owner) {
@@ -321,9 +323,7 @@ object RuntimeCoordinator : RuntimeControl {
                 }
             }
             throw error
-        } catch (
-            @Suppress("TooGenericExceptionCaught") error: Exception,
-        ) {
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             val message = error.message?.takeIf(String::isNotBlank) ?: "runtime start failed"
             if (!keepServingRoot(swapsRoot, previous, lastError = message)) {
                 teardownQuietly(owner)
@@ -356,8 +356,7 @@ object RuntimeCoordinator : RuntimeControl {
     }
 
     private suspend fun startVpnLocked(source: RuntimeStartSource) {
-        RuntimeLog
-            .writer(context, RuntimeLog.Source.LocalTun)
+        RuntimeLog.writer(context, RuntimeLog.Source.LocalTun)
             .beginSession(RuntimeLog.Type.Launcher, "request start source=$source mode=VpnService")
         val service = vpnService ?: awaitVpnService()
         activeVpn = service
@@ -396,9 +395,7 @@ object RuntimeCoordinator : RuntimeControl {
             // would claim a disconnect that did not happen. Propagate and leave the phase at
             // Stopping — the caller that cancelled is the only one who can still observe it.
             throw error
-        } catch (
-            @Suppress("TooGenericExceptionCaught") error: Exception,
-        ) {
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             // The core is still serving. Idle here would claim a disconnect that never happened,
             // so the failure channel owns the terminal phase and the caller sees the error.
             val message = STOP_FAILED + ": " + (error.message ?: error.javaClass.simpleName)
@@ -438,9 +435,7 @@ object RuntimeCoordinator : RuntimeControl {
                     )
                 } catch (error: CancellationException) {
                     throw error
-                } catch (
-                    @Suppress("TooGenericExceptionCaught") error: Exception,
-                ) {
+                } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                     Timber.tag(TAG).w(error, "Root reload failed")
                 } finally {
                     // launchLocked raises the flag with its Starting publish and lowers it again when
@@ -474,9 +469,7 @@ object RuntimeCoordinator : RuntimeControl {
             publish(current.copy(reloading = false, lastError = error.message))
         } catch (error: CancellationException) {
             throw error
-        } catch (
-            @Suppress("TooGenericExceptionCaught") error: Exception,
-        ) {
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             Timber.tag(TAG).e(error, "VPN reload failed and nothing is serving")
             teardownQuietly(RuntimeOwner.VpnService)
             fail(mode, error.message ?: "runtime reload failed")
@@ -572,9 +565,7 @@ object RuntimeCoordinator : RuntimeControl {
             withContext(NonCancellable) { teardownLocked(owner) }
         } catch (error: CancellationException) {
             throw error
-        } catch (
-            @Suppress("TooGenericExceptionCaught") error: Exception,
-        ) {
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             Timber.tag(TAG).e(error, "Teardown of %s failed", owner)
         }
     }
@@ -623,7 +614,7 @@ object RuntimeCoordinator : RuntimeControl {
                 phase = phase,
                 startedAt = startedAt,
                 lastError = lastError,
-            ),
+            )
         )
     }
 
@@ -641,8 +632,7 @@ object RuntimeCoordinator : RuntimeControl {
             RunMode.VpnService -> RuntimeOwner.VpnService
 
             RunMode.Tun,
-            RunMode.Ebpf,
-            -> RuntimeOwner.RootDaemon
+            RunMode.Ebpf -> RuntimeOwner.RootDaemon
         }
 
     // ---- config changes ----
@@ -675,15 +665,14 @@ object RuntimeCoordinator : RuntimeControl {
     private fun scheduleReload(changedAt: Long) {
         if (!_state.value.active) return
         reloadJob?.cancel()
-        reloadJob =
-            scope.launch {
-                delay(RELOAD_DEBOUNCE_MS)
-                runCatching { runOp { reloadLocked(changedAt) } }
-                    .onFailure { error ->
-                        if (error is CancellationException) throw error
-                        Timber.tag(TAG).w(error, "Config reload failed")
-                    }
-            }
+        reloadJob = scope.launch {
+            delay(RELOAD_DEBOUNCE_MS)
+            runCatching { runOp { reloadLocked(changedAt) } }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Timber.tag(TAG).w(error, "Config reload failed")
+                }
+        }
     }
 
     /** The QS tile only re-reads state while listening; ask the system to bind it now. */

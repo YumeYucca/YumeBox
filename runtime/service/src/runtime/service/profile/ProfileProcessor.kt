@@ -28,13 +28,13 @@ import com.github.yumeyucca.yumebox.runtime.api.ProviderPrefetchReport
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
 import com.github.yumeyucca.yumebox.runtime.service.util.sendProfileChanged
+import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.util.*
 
 /**
  * Orchestrates profile update/delete: locks, staging commit/rollback, subscription fetch, and best-effort external
@@ -59,25 +59,24 @@ object ProfileProcessor {
             processLock.withLock {
                 val targetDir = context.importedDir.resolve(uuid.toString())
                 val stagingDir = context.cacheDir.resolve("profile-staging").resolve(uuid.toString())
-                val snapshot =
-                    profileLock.withLock {
-                        val imported =
-                            ImportedDao.queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
+                val snapshot = profileLock.withLock {
+                    val imported =
+                        ImportedDao.queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
 
-                        stagingDir.deleteRecursively()
-                        stagingDir.mkdirs()
+                    stagingDir.deleteRecursively()
+                    stagingDir.mkdirs()
 
-                        if (targetDir.exists()) {
-                            targetDir.copyRecursively(stagingDir, overwrite = true)
-                        }
-
-                        UpdateSnapshot(
-                            imported = imported,
-                            // Sentinel "this profile already committed a config", used below to
-                            // decide whether a failed update may roll back (delete) it.
-                            hasCommittedConfig = targetDir.resolve("config.yaml").isFile,
-                        )
+                    if (targetDir.exists()) {
+                        targetDir.copyRecursively(stagingDir, overwrite = true)
                     }
+
+                    UpdateSnapshot(
+                        imported = imported,
+                        // Sentinel "this profile already committed a config", used below to
+                        // decide whether a failed update may roll back (delete) it.
+                        hasCommittedConfig = targetDir.resolve("config.yaml").isFile,
+                    )
+                }
 
                 var cb = callback
                 var subInfo: SubscriptionInfo? = null
@@ -199,7 +198,7 @@ object ProfileProcessor {
                     val errorMessage = error.message ?: ""
                     if (
                         errorMessage.contains("no identities specified") ||
-                        errorMessage.contains("decrypt config error")
+                            errorMessage.contains("decrypt config error")
                     ) {
                         throw IllegalArgumentException(
                             "This config is encrypted with age. Please provide the age secret key when importing the config.",

@@ -32,14 +32,12 @@ import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.util.directoryLastModified
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
 import com.github.yumeyucca.yumebox.runtime.service.util.sendProfileChanged
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.util.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-class ProfileService(
-    private val context: Context,
-) : ProfileApi {
+class ProfileService(private val context: Context) : ProfileApi {
     private val store = ServiceStore()
 
     override suspend fun create(
@@ -179,11 +177,10 @@ class ProfileService(
         val existing = ImportedDao.queryAllUUIDs()
         val existingSet = existing.toSet()
 
-        val normalized =
-            buildList {
-                uuids.forEach { uuid -> if (uuid in existingSet && uuid !in this) add(uuid) }
-                existing.forEach { uuid -> if (uuid !in this) add(uuid) }
-            }
+        val normalized = buildList {
+            uuids.forEach { uuid -> if (uuid in existingSet && uuid !in this) add(uuid) }
+            existing.forEach { uuid -> if (uuid !in this) add(uuid) }
+        }
 
         ProfileStore.saveProfileOrder(normalized)
     }
@@ -210,7 +207,8 @@ class ProfileService(
         )
     }
 
-    private fun resolveUpdatedAt(uuid: UUID): Long = context.importedDir.resolve(uuid.toString()).directoryLastModified ?: -1
+    private fun resolveUpdatedAt(uuid: UUID): Long =
+        context.importedDir.resolve(uuid.toString()).directoryLastModified ?: -1
 
     private fun normalizeAgeSecretKey(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }
 }

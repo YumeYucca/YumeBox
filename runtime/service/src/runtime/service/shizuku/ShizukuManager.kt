@@ -141,7 +141,9 @@ object ShizukuManager {
 
     fun hasPermission(): Boolean = runCatching {
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-    }.onFailure { error -> Log.w(TAG, "Shizuku permission check failed", error) }.getOrDefault(false)
+    }
+        .onFailure { error -> Log.w(TAG, "Shizuku permission check failed", error) }
+        .getOrDefault(false)
 
     fun requestPermission(callback: (Boolean) -> Unit) {
         if (!isRunning()) {

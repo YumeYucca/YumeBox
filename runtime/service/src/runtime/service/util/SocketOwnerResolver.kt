@@ -30,7 +30,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 class SocketOwnerResolver(context: Context) {
     data class OwnerResult(val uid: Int, val packageName: String) {
-        val isFound: Boolean get() = uid >= 0
+        val isFound: Boolean
+            get() = uid >= 0
     }
 
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)

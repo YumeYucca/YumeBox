@@ -304,7 +304,9 @@ class OverrideConfigStore(
 
     private fun File.readTextOrNull(): String? = runCatching {
         readText()
-    }.onFailure { Timber.w(it, "Failed to read override file: %s", absolutePath) }.getOrNull()
+    }
+        .onFailure { Timber.w(it, "Failed to read override file: %s", absolutePath) }
+        .getOrNull()
 
     private fun loadUserConfigs(): List<OverrideConfig> {
         // Never short-circuit on a missing configsDir — imported overrides live in metadata and

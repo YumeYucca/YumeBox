@@ -20,7 +20,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.copyTo
 import java.io.File
-import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +39,8 @@ object KernelManager {
     private const val CORE_METADATA_SUFFIX = ".json"
     private const val ACTIVE_FILE = "active-kernel"
     private const val ABI = "arm64-v8a"
-    private const val SHELL_ABI = 1
+    private const val LEGACY_SHELL_ABI = 1
+    private const val SHELL_ABI = 2
     private const val MAX_KERNEL_BYTES = 128L * 1024 * 1024
     private const val CAPABILITY_EBPF = "ebpf"
     private const val LEGACY_EBPF_ID = "ebpf"
@@ -90,6 +90,7 @@ object KernelManager {
         val name: String,
         val version: String,
         val commit: String,
+        val shellAbi: Int = LEGACY_SHELL_ABI,
         val capabilities: Set<String> = emptySet(),
     )
 
@@ -106,9 +107,10 @@ object KernelManager {
     suspend fun install(context: Context, kernel: Kernel): File = installMutex.withLock {
         withContext(Dispatchers.IO) {
             validateKernel(kernel)
-            val directory = libraryDirectory(context).apply {
-                check(isDirectory || mkdirs()) { "Unable to create kernel directory: $this" }
-            }
+            val directory =
+                libraryDirectory(context).apply {
+                    check(isDirectory || mkdirs()) { "Unable to create kernel directory: $this" }
+                }
             val archive = File(directory, "$CORE_FILE_PREFIX${kernel.id}.so.xz.download")
             try {
                 download(kernel, archive)
@@ -135,8 +137,7 @@ object KernelManager {
             if (metadata.exists()) check(metadata.delete()) { "Unable to replace kernel metadata" }
             replace(target, expanded)
             verifiedCores.remove(target.absolutePath)
-            runCatching { writeInstalledKernel(context, kernel) }
-                .onFailure { Timber.tag("KernelManager").w(it, "Unable to save installed kernel version") }
+            writeInstalledKernel(context, kernel)
         } finally {
             verifiedCores.remove(expanded.absolutePath)
             expanded.delete()
@@ -156,7 +157,7 @@ object KernelManager {
     fun activate(context: Context, id: String) {
         require(id == BUNDLED_ALPHA_ID || isKernelId(id)) { "Invalid kernel id" }
         if (id != BUNDLED_ALPHA_ID) {
-            check(isAndroidArm64Core(libraryFile(context, id))) { "Kernel is not downloaded or is invalid" }
+            check(isInstalled(context, id)) { "Kernel is not downloaded or is invalid" }
         }
         val directory = libraryDirectory(context).apply { mkdirs() }
         val marker = File(directory, ACTIVE_FILE)
@@ -191,31 +192,15 @@ object KernelManager {
         activeKernelId(context).takeIf { it != BUNDLED_ALPHA_ID }?.let { libraryFile(context, it).takeIf(File::isFile) }
 
     fun isInstalled(context: Context, id: String): Boolean =
-        id == BUNDLED_ALPHA_ID || (isKernelId(id) && libraryFile(context, id).let(::isAndroidArm64Core))
+        id == BUNDLED_ALPHA_ID ||
+            (isKernelId(id) &&
+                readInstalledKernel(context, id) != null &&
+                libraryFile(context, id).let(::isAndroidArm64Core))
 
     /** Returns the source commit tied to the installed file, never the latest remote commit. */
     fun installedCommit(context: Context, id: String): String? {
         if (id == BUNDLED_ALPHA_ID || !isInstalled(context, id)) return null
-        readInstalledKernel(context, id)?.let {
-            return it.commit
-        }
-
-        // Kernels installed before metadata support still contain the build-stamped version.
-        val commit = readEmbeddedCommit(libraryFile(context, id), id) ?: return null
-        runCatching {
-            writeInstalledKernel(
-                context,
-                InstalledKernel(
-                    id = id,
-                    name = id,
-                    version = "$id-$commit",
-                    commit = commit,
-                    capabilities = if (id == LEGACY_EBPF_ID) setOf(CAPABILITY_EBPF) else emptySet(),
-                ),
-            )
-        }
-            .onFailure { Timber.tag("KernelManager").w(it, "Unable to cache embedded kernel version") }
-        return commit
+        return readInstalledKernel(context, id)?.commit
     }
 
     private suspend fun download(kernel: Kernel, target: File) {
@@ -275,17 +260,20 @@ object KernelManager {
         json.decodeFromString<InstalledKernel>(metadataFile(context, id).readText())
     }
         .getOrNull()
-        ?.takeIf { metadata -> metadata.id == id && metadata.commit.matches(Regex("[0-9a-f]{6,40}")) }
+        ?.takeIf { metadata ->
+            metadata.id == id && metadata.shellAbi == SHELL_ABI && metadata.commit.matches(Regex("[0-9a-f]{6,40}"))
+        }
 
     private fun writeInstalledKernel(context: Context, kernel: Kernel) =
         writeInstalledKernel(
             context,
             InstalledKernel(
-                kernel.id,
-                kernel.name,
-                kernel.version,
-                kernel.commit,
-                kernel.capabilities,
+                id = kernel.id,
+                name = kernel.name,
+                version = kernel.version,
+                commit = kernel.commit,
+                shellAbi = kernel.shellAbi,
+                capabilities = kernel.capabilities,
             ),
         )
 
@@ -296,32 +284,6 @@ object KernelManager {
         if (target.exists()) check(target.delete()) { "Unable to replace kernel metadata" }
         check(pending.renameTo(target)) { "Unable to install kernel metadata" }
     }
-
-    private fun readEmbeddedCommit(file: File, id: String): String? = runCatching {
-        val versionPattern =
-            when (id) {
-                "alpha" -> Regex("(?i)alpha-([0-9a-f]{6,40})")
-                "meta" -> Regex("(?i)meta-([0-9a-f]{6,40})")
-                "smart" -> Regex("(?i)(?:alpha-smart|smart(?:-smart)?)-([0-9a-f]{6,40})")
-                else -> return null
-            }
-        val buffer = ByteArray(64 * 1024)
-        var carry = ""
-        file.inputStream().buffered().use { input ->
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                val chunk = carry + String(buffer, 0, count, StandardCharsets.ISO_8859_1)
-                versionPattern.find(chunk)?.groupValues?.get(1)?.let {
-                    return it.lowercase()
-                }
-                carry = chunk.takeLast(80)
-            }
-        }
-        null
-    }
-        .onFailure { Timber.tag("KernelManager").w(it, "Unable to read embedded kernel version") }
-        .getOrNull()
 
     /**
      * [isInstalled] is called from composition and from non-suspend settings code, while this check reads the whole
