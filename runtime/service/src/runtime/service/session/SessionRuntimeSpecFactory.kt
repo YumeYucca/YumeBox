@@ -156,14 +156,27 @@ class SessionRuntimeSpecFactory(
     }
 
     private fun resolveSelectedUids(excludeUid: Int): List<Int> {
-        val selectedPackages = store.accessControlPackages.mapNotNull { parseUserPackageSpec(it)?.key }.toSet()
+        val selectedPackages =
+            store.accessControlPackages
+                .mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }
+                .toSet()
         if (selectedPackages.isEmpty()) return emptyList()
         val rootUidMap = RootPackageShell.queryPackageUidMap(selectedPackages)
-        return selectedPackages
-            .mapNotNull { pkgKey -> rootUidMap?.get(pkgKey) ?: resolvePackageUid(pkgKey) }
-            .filter { it != excludeUid }
-            .distinct()
-            .sorted()
+        val resolvedUids = ArrayList<Int>(selectedPackages.size)
+        val unresolvedPackages = ArrayList<String>()
+        for (pkgKey in selectedPackages) {
+            val uid = rootUidMap?.get(pkgKey) ?: resolvePackageUid(pkgKey)
+            if (uid == null) {
+                unresolvedPackages += pkgKey
+            } else if (uid != excludeUid) {
+                resolvedUids += uid
+            }
+        }
+        check(unresolvedPackages.isEmpty()) {
+            "Unable to resolve access-control UID(s) for ${unresolvedPackages.sorted().joinToString()}; " +
+                "grant root access or remove stale selections."
+        }
+        return resolvedUids.distinct().sorted()
     }
 
     /**
@@ -181,7 +194,7 @@ class SessionRuntimeSpecFactory(
     }
 
     private fun resolvePackageUid(pkgKey: String): Int? {
-        val spec = parseUserPackageSpec(pkgKey) ?: return null
+        val spec = parseUserPackageSpec(pkgKey, currentAndroidUserId()) ?: return null
         if (spec.userId == currentAndroidUserId()) {
             return runCatching {
                 context.packageManager.getPackageInfo(spec.packageName, 0).applicationInfo?.uid

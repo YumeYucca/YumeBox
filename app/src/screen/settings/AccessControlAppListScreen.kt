@@ -54,6 +54,7 @@ fun AccessControlAppListScreen() {
     val filteredApps by viewModel.filteredApps.collectAsState()
 
     LaunchedEffect(viewModel) { viewModel.refreshSelection() }
+    CollectAccessControlErrors(viewModel)
 
     val mainListState = rememberLazyListState()
     val backdrop = LocalTopBarBackdrop.current

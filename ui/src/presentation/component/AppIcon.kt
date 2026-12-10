@@ -52,10 +52,11 @@ import kotlinx.coroutines.withContext
  * cosmetic fallback, so callers draw their own placeholder instead of failing.
  */
 fun resolveAppIconBitmap(context: Context, packageName: String?, sizePx: Int): ImageBitmap? {
-    val spec = packageName?.let(::parseUserPackageSpec) ?: return null
+    val currentUserId = currentAndroidUserId()
+    val spec = packageName?.let { parseUserPackageSpec(it, currentUserId) } ?: return null
     if (sizePx <= 0) return null
     return runCatching {
-        if (spec.userId == currentAndroidUserId()) {
+        if (spec.userId == 0 && currentUserId == 0) {
             context.packageManager
                 .getApplicationIcon(spec.packageName)
                 .toBitmap(width = sizePx, height = sizePx)
@@ -82,6 +83,7 @@ private fun resolveOtherUserIconBitmap(
     val baseDrawable =
         loadUnbadgedAppDrawable(pm, launcherApps, packageName, userHandle, isAccessibleProfile) ?: return null
     val baseBitmap = baseDrawable.toBitmap(width = sizePx, height = sizePx, config = Bitmap.Config.ARGB_8888)
+    if (userId == 0) return baseBitmap
 
     if (isAccessibleProfile && launcherApps != null) {
         val launcherBadged =

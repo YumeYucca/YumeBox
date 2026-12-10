@@ -24,6 +24,8 @@ import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import timber.log.Timber
 
 /** Merges a burst of package/mode edits into a single proxy restart. */
@@ -36,6 +38,8 @@ class AccessControlController(
     private val restartProxy: suspend (RunMode) -> Unit,
     private val beforeRestart: suspend (RunMode) -> Unit = {},
 ) {
+    private val _applyErrors = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val applyErrors = _applyErrors.asSharedFlow()
     private val restarter =
         DebouncedProxyRestarter(
             timerName = "access_control_apply_packages",
@@ -68,8 +72,9 @@ class AccessControlController(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                // Best-effort restart: a failed apply keeps the current session running.
+                // Keep the existing session rather than applying a partial UID list; surface the failure to the UI.
                 Timber.e(error, "Access control change could not be applied")
+                _applyErrors.tryEmit(error.message ?: "Access control changes could not be applied.")
             }
         }
     }

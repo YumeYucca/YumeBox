@@ -54,12 +54,13 @@ data class UserPackageSpec(
 fun formatUserPackageKey(packageName: String, userId: Int): String =
     if (userId <= 0) packageName else "$packageName#$userId"
 
-fun parseUserPackageSpec(raw: String): UserPackageSpec? {
+/** Bare legacy names resolve to [legacyUserId]; use the calling Android user for persisted selections. */
+fun parseUserPackageSpec(raw: String, legacyUserId: Int = 0): UserPackageSpec? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return null
     val separatorIndex = trimmed.indexOf('#')
     if (separatorIndex < 0) {
-        return UserPackageSpec(packageName = trimmed, userId = 0)
+        return UserPackageSpec(packageName = trimmed, userId = legacyUserId.coerceIn(0, MAX_ANDROID_USER_ID))
     }
     val packageName = trimmed.substring(0, separatorIndex).trim()
     val userPart = trimmed.substring(separatorIndex + 1).trim()
