@@ -96,8 +96,7 @@ internal fun ProfileSourceField(
 
         // External profiles carry their own source: no URL row, no file picker.
         Profile.Type.External,
-        null,
-        -> {}
+        null -> {}
     }
 }
 

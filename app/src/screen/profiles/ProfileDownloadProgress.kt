@@ -62,14 +62,13 @@ internal fun DownloadProgressContent(
     val isCompleted = downloadProgress?.isCompleted == true
     Column(
         modifier =
-            Modifier
-                .fillMaxWidth()
+            Modifier.fillMaxWidth()
                 .height(
                     if (isCompleted) {
                         downloadCompleteSheetContentHeight
                     } else {
                         stableSheetHeight ?: downloadSheetContentHeight
-                    },
+                    }
                 ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(UiDp.dp16, Alignment.CenterVertically),
@@ -87,8 +86,7 @@ internal fun DownloadProgressContent(
                     contentDescription = YumeTxt.ProfilesPage.Sheet.Complete,
                     tint = MiuixTheme.colorScheme.onPrimary,
                     modifier =
-                        Modifier
-                            .fillMaxSize()
+                        Modifier.fillMaxSize()
                             .clip(RoundedCornerShape(UiDp.dp16))
                             .background(MiuixTheme.colorScheme.primary)
                             .padding(UiDp.dp10),

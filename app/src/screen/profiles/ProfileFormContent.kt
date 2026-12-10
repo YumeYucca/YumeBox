@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntSize
@@ -47,10 +46,6 @@ import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreferen
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.ProfileImportType
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.FileText
-import io.github.yumeyucca.lucide.lucide.Link
-import io.github.yumeyucca.lucide.lucide.QrCode
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -233,13 +228,6 @@ private fun ProfileImportType.spinnerTitle(): String =
         ProfileImportType.Qr -> YumeTxt.ProfilesPage.Type.QrScan
     }
 
-private fun ProfileImportType.spinnerIcon(): ImageVector =
-    when (this) {
-        ProfileImportType.Url -> Lucide.Link
-        ProfileImportType.LocalFile -> Lucide.FileText
-        ProfileImportType.Qr -> Lucide.QrCode
-    }
-
 // The QR scanner yields a subscription URL, so only the two manual types differ here.
 private fun ProfileImportType.sourceProfileType(): Profile.Type =
     when (this) {
@@ -253,6 +241,5 @@ private fun profileImportTypeOptions(): List<GlassDropdownOption<ProfileImportTy
         GlassDropdownOption(
             value = type,
             label = type.spinnerTitle(),
-            icon = type.spinnerIcon(),
         )
     }

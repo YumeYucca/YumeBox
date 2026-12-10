@@ -29,7 +29,10 @@ import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun ProfilesPager(mainInnerPadding: PaddingValues) {
+fun ProfilesPager(
+    mainInnerPadding: PaddingValues,
+    isActive: Boolean,
+) {
     val profilesViewModel = koinViewModel<ProfilesViewModel>()
     val homeViewModel = koinViewModel<HomeViewModel>()
     val profiles by profilesViewModel.profiles.collectAsState()
@@ -45,6 +48,7 @@ fun ProfilesPager(mainInnerPadding: PaddingValues) {
 
     ProfilesPageContent(
         mainInnerPadding = mainInnerPadding,
+        isActive = isActive,
         profiles = profiles,
         state = dialogs,
         profilesViewModel = profilesViewModel,

@@ -122,8 +122,7 @@ private fun ProfileLinkList(
             links.forEachIndexed { index, link ->
                 Row(
                     modifier =
-                        Modifier
-                            .fillMaxWidth()
+                        Modifier.fillMaxWidth()
                             .clickable { onOpen(link) }
                             .padding(horizontal = spacing.space16, vertical = spacing.space12),
                     horizontalArrangement = Arrangement.SpaceBetween,

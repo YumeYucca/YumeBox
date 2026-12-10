@@ -26,6 +26,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.common.util.formatDateTime
 import com.github.yumeyucca.yumebox.common.util.toast
@@ -39,7 +40,7 @@ import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewRequest
 import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewSlot
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalConfigPreviewSlot
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.readDisplaySize
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -117,22 +119,24 @@ private fun ProfileEditTopActions(
     onOpenConfig: () -> Unit,
     onSave: () -> Unit,
 ) {
-    GlassTopActionPill(
-        actions =
-            listOf(
-                GlassTopAction(
-                    icon = Yume.Edit,
-                    contentDescription = YumeTxt.ProfilesPage.SettingsDialog.OpenConfig,
-                    onClick = onOpenConfig,
-                ),
-                GlassTopAction(
-                    icon = Yume.Check,
-                    contentDescription = YumeTxt.ProfilesPage.Button.Confirm,
-                    onClick = onSave,
-                ),
-            ),
-        backdrop = LocalTopBarBackdrop.current,
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
+        GlassIconButton(onClick = onOpenConfig) {
+            Icon(
+                imageVector = Yume.Edit,
+                contentDescription = YumeTxt.ProfilesPage.SettingsDialog.OpenConfig,
+                modifier = Modifier.size(UiDp.dp22),
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+        GlassIconButton(onClick = onSave) {
+            Icon(
+                imageVector = Yume.Check,
+                contentDescription = YumeTxt.ProfilesPage.Button.Confirm,
+                modifier = Modifier.size(UiDp.dp22),
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    }
 }
 
 /** The profile's on/off switch; [profile] stays null until the list has the row. */
@@ -251,16 +255,16 @@ private fun openProfileConfigInEditor(
         scope.launch {
             val content =
                 withContext(Dispatchers.IO) {
-                    readProfileConfigFile(
-                        targetFile = configFile,
-                        missingMessage =
-                            YumeTxt.ProfilesPage.SettingsDialog.ConfigMissing
-                                .format(configFile.absolutePath),
-                    )
-                }.getOrElse { error ->
-                    context.toast(error.message.orEmpty())
-                    return@launch
-                }
+                        readProfileConfigFile(
+                            targetFile = configFile,
+                            missingMessage =
+                                YumeTxt.ProfilesPage.SettingsDialog.ConfigMissing.format(configFile.absolutePath),
+                        )
+                    }
+                    .getOrElse { error ->
+                        context.toast(error.message.orEmpty())
+                        return@launch
+                    }
             val previewId =
                 configPreviewSlot.put(
                     ConfigPreviewRequest(
@@ -276,7 +280,7 @@ private fun openProfileConfigInEditor(
                                     )
                                 }
                         },
-                    ),
+                    )
                 )
             navigator.push(Route.OverrideConfigPreview(previewId))
         }
@@ -329,4 +333,5 @@ private fun ProfileInfoRow(
     )
 }
 
-private fun formatUpdatedAt(timestamp: Long): String = if (timestamp <= 0L) "—" else formatDateTime(timestamp, "yyyy-MM-dd HH:mm")
+private fun formatUpdatedAt(timestamp: Long): String =
+    if (timestamp <= 0L) "—" else formatDateTime(timestamp, "yyyy-MM-dd HH:mm")

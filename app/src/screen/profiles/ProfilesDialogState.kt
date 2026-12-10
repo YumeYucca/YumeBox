@@ -38,11 +38,6 @@ internal class ProfilesDialogState {
     val showAdd: Boolean
         get() = addRequest != null
 
-    var showSortSheet by mutableStateOf(false)
-
-    /** Bumped when the sort sheet commits a new order, so the page can return to the top. */
-    var sortCommitCount by mutableStateOf(0)
-
     /**
      * Whether the delete dialog is still on screen. It is kept apart from [deleteTarget] because the dialog must keep
      * rendering the profile while it animates out: this flag flips first, the payload is cleared once the exit

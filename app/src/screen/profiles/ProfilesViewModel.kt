@@ -36,19 +36,20 @@ import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.runtime.api.ProfileUpdateReport
 import com.github.yumeyucca.yumebox.runtime.client.ProfilePatch
 import com.github.yumeyucca.yumebox.runtime.client.ProfilesRepository
+import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.util.*
 
 class ProfilesViewModel(
     application: Application,
     private val profilesRepository: ProfilesRepository,
     profileLinksStorage: ProfileLinksStore,
-) : AndroidContractStateViewModel<ProfilesUiState, Nothing>(
+) :
+    AndroidContractStateViewModel<ProfilesUiState, Nothing>(
         application,
         ProfilesUiState(),
     ) {
@@ -83,10 +84,7 @@ class ProfilesViewModel(
                 if (error is CancellationException) throw error
                 if (generation != refreshGeneration) return@launch
                 Timber.e(error, "Failed to refresh profiles")
-                showError(
-                    YumeTxt.ProfilesVM.Message.UpdateFailed
-                        .format(error.message ?: "Unknown"),
-                )
+                showError(YumeTxt.ProfilesVM.Message.UpdateFailed.format(error.message ?: "Unknown"))
             } finally {
                 if (generation == refreshGeneration) setLoading(false)
             }
@@ -113,10 +111,9 @@ class ProfilesViewModel(
                 _downloadProgress.value = DownloadProgress(message = YumeTxt.ProfilesVM.Progress.Preparing)
                 // File imports must persist the content/file URI as source so ProfileProcessor can
                 // re-materialize config.yaml and prefetch proxy/rule providers on update.
-                val resolvedSource =
-                    source.ifBlank {
-                        if (type == Profile.Type.File) fileUri?.toString().orEmpty() else ""
-                    }
+                val resolvedSource = source.ifBlank {
+                    if (type == Profile.Type.File) fileUri?.toString().orEmpty() else ""
+                }
                 val uuid = profilesRepository.createProfile(type, name, resolvedSource, ageSecretKey)
                 createdUuid = uuid
 
@@ -149,10 +146,7 @@ class ProfilesViewModel(
                         }
                 }
                 refreshProfiles()
-                showError(
-                    YumeTxt.ProfilesVM.Message.AddFailed
-                        .format(error.message ?: "Unknown"),
-                )
+                showError(YumeTxt.ProfilesVM.Message.AddFailed.format(error.message ?: "Unknown"))
                 _downloadProgress.value = null
             } finally {
                 setLoading(false)
@@ -173,10 +167,7 @@ class ProfilesViewModel(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.e(error, "Failed to delete profile")
-                showError(
-                    YumeTxt.ProfilesVM.Message.DeleteFailed
-                        .format(error.message ?: "Unknown"),
-                )
+                showError(YumeTxt.ProfilesVM.Message.DeleteFailed.format(error.message ?: "Unknown"))
             } finally {
                 setLoading(false)
             }
@@ -193,10 +184,7 @@ class ProfilesViewModel(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.e(error, "Failed to update profile")
-                showError(
-                    YumeTxt.ProfilesVM.Message.UpdateFailed
-                        .format(error.message ?: "Unknown"),
-                )
+                showError(YumeTxt.ProfilesVM.Message.UpdateFailed.format(error.message ?: "Unknown"))
                 _downloadProgress.value = null
             } finally {
                 setLoading(false)
@@ -229,22 +217,14 @@ class ProfilesViewModel(
                 if (reimport) {
                     importProfile(uuid)
                 } else {
-                    patch?.let {
-                        showMessage(
-                            YumeTxt.ProfilesVM.Message.ProfileUpdated
-                                .format(it.name),
-                        )
-                    }
+                    patch?.let { showMessage(YumeTxt.ProfilesVM.Message.ProfileUpdated.format(it.name)) }
                     refreshProfiles()
                 }
                 Timber.i("Profile edits applied: $uuid")
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.e(error, "Failed to apply profile edits")
-                showError(
-                    YumeTxt.ProfilesVM.Message.UpdateFailed
-                        .format(error.message ?: "Unknown"),
-                )
+                showError(YumeTxt.ProfilesVM.Message.UpdateFailed.format(error.message ?: "Unknown"))
                 _downloadProgress.value = null
                 refreshProfiles()
             } finally {
@@ -347,20 +327,14 @@ class ProfilesViewModel(
                             else -> item
                         }
                     }
-                showMessage(
-                    YumeTxt.ProfilesVM.Message.ProfileUpdated
-                        .format(profile.name),
-                )
+                showMessage(YumeTxt.ProfilesVM.Message.ProfileUpdated.format(profile.name))
                 refreshProfiles()
                 Timber.d("Profile active set: $uuid, active=$active")
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.e(error, "Failed to toggle profile")
                 refreshProfiles()
-                showError(
-                    YumeTxt.ProfilesVM.Message.ToggleFailed
-                        .format(error.message ?: "Unknown"),
-                )
+                showError(YumeTxt.ProfilesVM.Message.ToggleFailed.format(error.message ?: "Unknown"))
             }
         }
     }
@@ -401,11 +375,9 @@ class ProfilesViewModel(
             return YumeTxt.ProfilesVM.Message.ProvidersUndiscovered
         }
         return if (isCreate) {
-            YumeTxt.ProfilesVM.Message.ProfileAdded
-                .format(displayName)
+            YumeTxt.ProfilesVM.Message.ProfileAdded.format(displayName)
         } else {
-            YumeTxt.ProfilesVM.Message.ProfileUpdated
-                .format(displayName)
+            YumeTxt.ProfilesVM.Message.ProfileUpdated.format(displayName)
         }
     }
 

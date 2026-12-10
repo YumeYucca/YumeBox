@@ -55,7 +55,8 @@ internal fun rememberProfileConfigFilePicker(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
-            }.onFailure { error -> Timber.w(error, "Persist profile source permission failed: %s", uri) }
+            }
+                .onFailure { error -> Timber.w(error, "Persist profile source permission failed: %s", uri) }
             onFileSelected(uri, fileName)
         }
     return { file.launch(arrayOf("*/*")) }
@@ -83,10 +84,7 @@ internal fun rememberQrImagePicker(
                     }
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    context.toast(
-                        YumeTxt.ProfilesPage.QrScanner.RecognizeError
-                            .format(error.message ?: ""),
-                    )
+                    context.toast(YumeTxt.ProfilesPage.QrScanner.RecognizeError.format(error.message ?: ""))
                 }
             }
         }

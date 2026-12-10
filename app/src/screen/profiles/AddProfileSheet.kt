@@ -50,14 +50,15 @@ internal fun AddProfileSheet(
     form: ProfileAddFormState,
     onDismiss: () -> Unit,
     importUrl: String? = null,
-    onAddProfile: (
-        name: String,
-        source: String,
-        type: Profile.Type,
-        interval: Long,
-        fileUri: Uri?,
-        ageSecretKey: String,
-    ) -> Unit,
+    onAddProfile:
+        (
+            name: String,
+            source: String,
+            type: Profile.Type,
+            interval: Long,
+            fileUri: Uri?,
+            ageSecretKey: String,
+        ) -> Unit,
     downloadProgress: DownloadProgress?,
     onDownloadComplete: () -> Unit,
 ) {
@@ -99,7 +100,7 @@ internal fun AddProfileSheet(
     }
     var hasCameraPermission by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -145,7 +146,7 @@ internal fun AddProfileSheet(
                         profileNameFromConfigFileName(
                             fileName,
                             YumeTxt.ProfilesPage.Input.NewProfile,
-                        ),
+                        )
                     )
                 }
             },

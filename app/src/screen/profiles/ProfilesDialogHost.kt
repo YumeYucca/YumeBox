@@ -52,16 +52,6 @@ internal fun ProfilesDialogHost(
         }
     }
 
-    ProfilesSortSheet(
-        show = state.showSortSheet,
-        profiles = profiles,
-        onOrderCommitted = { ordered ->
-            profilesViewModel.commitProfileOrder(ordered.map { it.uuid })
-            state.sortCommitCount++
-        },
-        onDismiss = { state.showSortSheet = false },
-    )
-
     AddProfileSheet(
         show = state.showAdd,
         form = state.addForm,

@@ -38,8 +38,6 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
 import com.github.yumeyucca.yumebox.presentation.icon.yume.List
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
@@ -139,7 +137,6 @@ private fun ProfileOverrideRowList(
                     GlassDropdownOption(
                         value = config.id,
                         label = config.name,
-                        icon = if (draft.isAttached(config.id)) Yume.Check else Yume.BadgePlus,
                     )
                 },
             selected = null,

@@ -24,11 +24,11 @@ import android.app.Application
 import android.net.Uri
 import com.github.yumeyucca.yumebox.App
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import java.io.File
+import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
-import java.util.*
 
 internal fun importedProfileDir(profile: Profile): File = App.instance.filesDir.importedProfileDir(profile.uuid)
 

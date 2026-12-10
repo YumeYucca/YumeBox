@@ -142,11 +142,12 @@ internal class ProfileEditDraft internal constructor() {
             withContext(Dispatchers.IO) {
                 runCatching {
                     importedConfigFile(profile).takeIf { it.exists() }?.length()
-                }.getOrElse { error ->
-                    if (error is CancellationException) throw error
-                    Timber.w(error, "Could not read the config file size of %s", profile.uuid)
-                    null
                 }
+                    .getOrElse { error ->
+                        if (error is CancellationException) throw error
+                        Timber.w(error, "Could not read the config file size of %s", profile.uuid)
+                        null
+                    }
             }
     }
 
