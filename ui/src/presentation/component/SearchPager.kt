@@ -18,26 +18,25 @@
  *
  */
 
+@file:Suppress("FunctionName")
+
 package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,80 +44,109 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.LayerOutsets
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.max
-import androidx.compose.ui.unit.takeOrElse
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Search-bar padding trio threaded from the screen; unspecified fields fall back to theme values. */
-data class SearchBarPadding(
-    val top: Dp = Dp.Unspecified,
-    val start: Dp = Dp.Unspecified,
-    val end: Dp = Dp.Unspecified,
-)
+private const val SEARCH_TOP_BAR_BLUR_RADIUS = 50f
+private const val SEARCH_TRANSITION_MILLIS = 400L
+private val SEARCH_SHADOW_OUTSET = 48.dp
+
+// Same curve as the Miuix glass demo: a lightly damped spring evaluated across the 400ms animator.
+private val SearchModeEasing: Easing = run {
+    val omega = 2.0 * PI / 0.75f
+    val stiffness = (omega * omega).toFloat()
+    val damping = (0.98f * 2.0 * omega).toFloat()
+    val decay = -damping / 2f
+    val frequency = sqrt(-(damping.toDouble() * damping - stiffness.toDouble() * 4)).toFloat() / 2f
+    val sineCoefficient = decay / frequency
+    Easing { fraction ->
+        (1.0 +
+                exp((decay * fraction).toDouble()) *
+                (-cos((frequency * fraction).toDouble()) + sineCoefficient * sin((frequency * fraction).toDouble())))
+            .toFloat()
+    }
+}
 
 /**
- * Presentation state of one screen's search overlay.
+ * Presentation state of one screen's glass search mode (the Miuix glass demo's behaviour).
  *
- * The bar is *controlled*: the query stays where the screen already keeps it (a `ViewModel` or a `rememberSaveable`),
- * and this class only owns what no caller can know from the query itself — the expand/collapse phase and where the
- * collapsed bar sits inside the window, which is what the overlay animates from.
+ * Search is opened from a glass button in the route's top bar ([TopBar]'s `search` parameter). The top bar fades, shrinks
+ * and blurs away while a pill input and a round cancel button spring in over it ([SearchPager] / [SearchBarOverlay]).
  *
- * The previous model was a `SearchStatus` data class copied by the screen on every keystroke and every animation tick;
- * because the phase lived in the screen and the query lived in the `ViewModel`, a `rememberSyncedSearchStatus` adapter
- * had to write each value back to the other, and each screen re-derived the same result status by hand.
+ * The query is *controlled*: it stays where the screen already keeps it (a `ViewModel` or a `rememberSaveable`); this
+ * class only owns the expand/collapse phase.
  */
 @Stable
 class SearchPagerState internal constructor() {
     internal var phase by mutableStateOf(SearchPagerPhase.Collapsed)
         private set
 
-    internal var collapsedBarTop by mutableStateOf(UiDp.dp0)
-        private set
-
-    /**
-     * Whether the page content and the collapsed bar belong in composition. True while collapsing so the list is
-     * already in place underneath the fading overlay.
-     */
+    /** Whether the page content belongs in composition: always, except once the overlay has fully settled open. */
     val keepsPageMounted: Boolean
-        get() = phase == SearchPagerPhase.Collapsed || phase == SearchPagerPhase.Collapsing
+        get() = phase != SearchPagerPhase.Expanded
 
     val isCollapsed: Boolean
         get() = phase == SearchPagerPhase.Collapsed
@@ -131,18 +159,14 @@ class SearchPagerState internal constructor() {
     val wantsOverlay: Boolean
         get() = phase == SearchPagerPhase.Expanded || phase == SearchPagerPhase.Expanding
 
-    /** Opens the overlay from the collapsed bar. */
+    /** Opens search mode from the top bar's search button. */
     fun expand() {
-        if (keepsPageMounted) phase = SearchPagerPhase.Expanding
+        if (isCollapsed || phase == SearchPagerPhase.Collapsing) phase = SearchPagerPhase.Expanding
     }
 
-    /** Starts closing the overlay, from a gesture, a Back press or a navigation request. */
+    /** Starts closing search mode, from the cancel button, a Back press or a navigation request. */
     fun collapse() {
         if (wantsOverlay) phase = SearchPagerPhase.Collapsing
-    }
-
-    internal fun reportCollapsedBarTop(top: Dp) {
-        if (collapsedBarTop != top) collapsedBarTop = top
     }
 
     /** Settles the running transition; returns true when the overlay has finished collapsing. */
@@ -169,91 +193,102 @@ internal enum class SearchPagerPhase {
     Collapsing,
 }
 
-internal enum class SearchResultStatus {
-    DEFAULT,
-    EMPTY,
-    SHOW,
-}
-
 @Composable fun rememberSearchPagerState(): SearchPagerState = remember { SearchPagerState() }
 
-/**
- * Collapsed search bar for a Scaffold top bar.
- *
- * Owns the three things every screen used to repeat around this bar: fading it out while the overlay is open, reporting
- * its window position so the overlay can animate from it, and turning a tap into [SearchPagerState.expand].
- */
+/** The top bar's glass search button; opens [SearchPagerState]'s overlay. */
 @Composable
-fun SearchPagerState.CollapsedBar(
-    label: String,
-    topPadding: Dp,
-    startPadding: Dp,
-    endPadding: Dp,
-    modifier: Modifier = Modifier,
-) {
-    val spacing = AppTheme.spacing
-    val density = LocalDensity.current
-    Box(
-        modifier =
-            modifier
-                .alpha(if (keepsPageMounted) 1f else 0f)
-                .onGloballyPositioned { coordinates ->
-                    reportCollapsedBarTop(with(density) { coordinates.positionInWindow().y.toDp() })
-                }
-                .then(
-                    if (isCollapsed) {
-                        Modifier.pointerInput(phase) { detectTapGestures { expand() } }
-                    } else {
-                        Modifier
-                    }
-                )
-    ) {
-        InputField(
-            query = "",
-            onQueryChange = {},
-            label = label,
-            leadingIcon = {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
-                    contentDescription = label,
-                    modifier =
-                        Modifier.size(AppTheme.sizes.searchIconTouchTarget)
-                            .padding(start = spacing.space16, end = spacing.space8),
-                    tint = colorScheme.onSurfaceVariantSummary,
-                )
-            },
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(start = startPadding, end = endPadding)
-                    .padding(top = topPadding, bottom = AppTheme.sizes.searchBarBottomPadding),
-            onSearch = {},
-            enabled = false,
-            expanded = false,
-            onExpandedChange = {},
+fun SearchPagerState.SearchActionButton() {
+    GlassIconButton(onClick = ::expand) {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+            contentDescription = YumeTxt.Component.Editor.Action.Search,
+            tint = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.size(UiDp.dp22),
         )
     }
 }
 
-/**
- * Fades a route's top bar in and out with the search overlay.
- *
- * The wrapper only animates `alpha`: it must not paint a surface of its own, or the glass top bar underneath loses its
- * band and its frosted controls. Leave the chrome to the bar (see
- * [com.github.yumeyucca.yumebox.presentation.component.TopBar]).
- */
+/** Bar opacity while search is open; shared with any independently drawn background of the bar. */
 @Composable
-fun SearchPagerState.TopAppBarAnim(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val visible = keepsPageMounted
-    val alpha by
+internal fun rememberSearchBarAlpha(expanded: Boolean): State<Float> {
+    val transition = updateTransition(expanded, label = "searchTopBarOpacity")
+    return transition.animateFloat(
+        transitionSpec = {
+            tween(
+                150,
+                easing =
+                    if (targetState) CubicBezierEasing(0f, 0f, 0.67f, 1f) else CubicBezierEasing(0.26f, 0f, 0.6f, 0.2f),
+            )
+        },
+        label = "searchTopBarAlpha",
+    ) {
+        if (it) 0f else 1f
+    }
+}
+
+/** The top bar fades, shrinks to 0.9 and blurs while search mode is entered. */
+@Composable
+internal fun Modifier.searchBarTransition(expanded: Boolean, barAlpha: () -> Float): Modifier {
+    val density = LocalDensity.current
+    val layerOutsets =
+        remember(density) {
+            // Fixed halo so the glass shadows and the maximum blur are never clipped during the offscreen fade.
+            val outset = SEARCH_SHADOW_OUTSET + with(density) { (SEARCH_TOP_BAR_BLUR_RADIUS * 3f).toDp() }
+            LayerOutsets(left = outset, top = outset, right = outset, bottom = outset)
+        }
+    val transition = updateTransition(expanded, label = "searchTopBar")
+    val scale =
+        transition.animateFloat(
+            transitionSpec = { tween(SEARCH_TRANSITION_MILLIS.toInt(), easing = SearchModeEasing) },
+            label = "searchTopBarScale",
+        ) {
+            if (it) 0.9f else 1f
+        }
+    val blur =
+        transition.animateFloat(
+            transitionSpec = { tween(if (targetState) 150 else 120, easing = LinearEasing) },
+            label = "searchTopBarBlur",
+        ) {
+            if (it) SEARCH_TOP_BAR_BLUR_RADIUS else 0f
+        }
+    return graphicsLayer {
+        outsets = layerOutsets
+        scaleX = scale.value
+        scaleY = scale.value
+        alpha = barAlpha()
+        renderEffect = if (blur.value > 0.5f) BlurEffect(blur.value, blur.value, TileMode.Decal) else null
+    }
+}
+
+/** The title containers are revealed again once the exit progress crosses 0.8. */
+@Composable
+internal fun rememberSearchTitleAlpha(expanded: Boolean, collapsed: Boolean): () -> Float {
+    val transition = updateTransition(expanded, label = "searchTitlePhase")
+    val progress =
+        transition.animateFloat(
+            transitionSpec = { tween(SEARCH_TRANSITION_MILLIS.toInt(), easing = SearchModeEasing) },
+            label = "searchTitleExitProgress",
+        ) {
+            if (it) 0f else 1f
+        }
+    val reveal by remember(expanded, progress) { derivedStateOf { expanded || progress.value > 0.8f } }
+    val response = if (collapsed) 0.15f else 0.6f
+    val titleAlpha =
         animateFloatAsState(
-            targetValue = if (visible) 1f else 0f,
-            animationSpec = tween(if (visible) 550 else 0, easing = FastOutSlowInEasing),
-            label = "SearchTopBarAlpha",
+            targetValue = if (reveal) 1f else 0f,
+            animationSpec =
+                if (reveal && !expanded) {
+                    spring(
+                        dampingRatio = 1f,
+                        stiffness = (2 * PI / response).let { (it * it).toFloat() },
+                        visibilityThreshold = 0.001f,
+                    )
+                } else {
+                    snap()
+                },
+            label = "searchTitleAlpha",
         )
-    Box(modifier = modifier.fillMaxWidth().alpha(alpha)) { content() }
+    return remember(titleAlpha) { { titleAlpha.value } }
 }
 
 /**
@@ -285,29 +320,18 @@ fun SearchPagerState.SearchResults(
         state = state,
         modifier = modifier.fillMaxSize(),
         contentPadding =
-            PaddingValues(
-                start = start,
-                end = end,
-                top = spacing.space6,
-                bottom = maxOf(bottom, imeBottomPadding),
-            ),
+            PaddingValues(start = start, end = end, top = spacing.space6, bottom = maxOf(bottom, imeBottomPadding)),
         content = content,
     )
 }
 
 /**
- * Expandable search overlay. Callers must keep this composed always (do not `if (!isCollapsed)`) so expand/collapse
- * animations stay continuous.
+ * Search mode that replaces the page with its own results. Callers must keep this composed always (do not
+ * `if (!isCollapsed)`) so the enter/exit transition keeps its state.
  *
- * When settled collapsed it is zero-size, without zIndex or pointer input, so it never covers the page. While expanding
- * / expanded / collapsing it is a full-screen dim plus the bar.
- *
- * Must be placed as a **full-window sibling** of the page `Scaffold`, not inside its content — `topPadding` animates
- * relative to the window top (status bars), matching the collapsed bar's reported position.
- *
- * `query`/`onQueryChange` are the caller's own search text: the overlay never holds a second copy, so a locale switch,
- * a restored state or a `ViewModel` update all reach the field unchanged. `hasResults` is the caller's filtered result
- * — the empty state is picked here instead of by each screen deriving a status from the same two values.
+ * Must be placed as a **full-window sibling** of the page `Scaffold`. `query`/`onQueryChange` are the caller's own
+ * search text: the overlay never holds a second copy. `hasResults` is the caller's filtered result — the empty state
+ * is picked here instead of by each screen deriving a status from the same two values.
  */
 @Composable
 fun SearchPagerState.SearchPager(
@@ -317,240 +341,227 @@ fun SearchPagerState.SearchPager(
     hasResults: Boolean,
     defaultResult: @Composable () -> Unit = {},
     emptyResult: @Composable () -> Unit = {},
-    padding: SearchBarPadding = SearchBarPadding(),
     result: @Composable () -> Unit,
 ) {
-    val spacing = AppTheme.spacing
-    val componentSizes = AppTheme.sizes
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val resolvedPadding =
-        SearchBarPadding(
-            top = padding.top.takeOrElse { componentSizes.searchBarTopPadding },
-            start = padding.start.takeOrElse { spacing.space0 },
-            end = padding.end.takeOrElse { spacing.space0 },
-        )
-    val systemBarsPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+    SearchOverlay(label = label, query = query, onQueryChange = onQueryChange, coversPage = true) {
+        when {
+            query.isBlank() -> defaultResult()
+            !hasResults -> emptyResult()
+            else -> result()
+        }
+    }
+}
 
-    fun dismissSearch() {
+/**
+ * Search mode for pages that filter their own list in place: only the pill and the cancel button are drawn, the page
+ * underneath stays visible and interactive.
+ */
+@Composable
+fun SearchPagerState.SearchBarOverlay(
+    label: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    SearchOverlay(label = label, query = query, onQueryChange = onQueryChange, coversPage = false) {}
+}
+
+@Composable
+private fun SearchPagerState.SearchOverlay(
+    label: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    coversPage: Boolean,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val expanded = wantsOverlay
+    val transition = updateTransition(expanded, label = "searchPager")
+    val progress =
+        transition.animateFloat(
+            transitionSpec = { tween(SEARCH_TRANSITION_MILLIS.toInt(), easing = SearchModeEasing) },
+            label = "searchPagerGeometry",
+        ) {
+            if (it) 1f else 0f
+        }
+    val cancelAlpha =
+        transition.animateFloat(
+            transitionSpec = { tween(150, delayMillis = if (targetState) 100 else 0, easing = LinearEasing) },
+            label = "searchPagerCancelMaterial",
+        ) {
+            if (it) 1f else 0f
+        }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val direction = LocalLayoutDirection.current
+    val statusBarHeight = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+
+    fun dismiss() {
         focusManager.clearFocus(force = true)
-        keyboardController?.hide()
-        onQueryChange("")
+        keyboard?.hide()
         collapse()
     }
 
-    val topPadding by
-        animateDpAsState(
-            targetValue =
-                if (wantsOverlay) {
-                    systemBarsPadding + componentSizes.listItemVerticalMinimal
-                } else {
-                    max(collapsedBarTop, spacing.space0)
-                },
-            animationSpec = tween(300, easing = LinearOutSlowInEasing),
-            label = "SearchTopPadding",
-            finishedListener = { if (settle()) onQueryChange("") },
-        )
-    val overlayAlpha by
-        animateFloatAsState(
-            targetValue = if (wantsOverlay) 1f else 0f,
-            animationSpec = tween(300, easing = LinearOutSlowInEasing),
-            label = "SearchOverlayAlpha",
-        )
-
-    BackHandler(enabled = showsOverlay) { dismissSearch() }
-
-    // Never early-return: remounting drops the animate* state and the bar "flies".
-    // Collapsed: size 0, no elevation. Active: full-screen overlay above the page.
-    Column(
-        modifier =
-            if (showsOverlay) {
-                Modifier.fillMaxSize()
-                    .zIndex(5f)
-                    .background(colorScheme.surface.copy(alpha = overlayAlpha))
-                    .pointerInput(phase) {}
-            } else {
-                Modifier.size(UiDp.dp0)
-            }
-    ) {
-        if (showsOverlay) {
-            SearchPagerTopRow(
-                state = this@SearchPager,
-                query = query,
-                onQueryChange = onQueryChange,
-                onDismiss = ::dismissSearch,
-                topPadding = topPadding,
-                barPadding = resolvedPadding,
-                label = label,
-            )
-            SearchPagerResultsLayer(
-                visible = phase == SearchPagerPhase.Expanded,
-                resultStatus =
-                    when {
-                        query.isBlank() -> SearchResultStatus.DEFAULT
-                        !hasResults -> SearchResultStatus.EMPTY
-                        else -> SearchResultStatus.SHOW
-                    },
-                defaultResult = defaultResult,
-                emptyResult = emptyResult,
-                result = result,
-            )
+    LaunchedEffect(phase) {
+        if (phase == SearchPagerPhase.Expanding || phase == SearchPagerPhase.Collapsing) {
+            delay(SEARCH_TRANSITION_MILLIS)
+            if (settle()) currentOnQueryChange("")
         }
     }
-}
-
-@Composable
-private fun SearchPagerTopRow(
-    state: SearchPagerState,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    topPadding: Dp,
-    barPadding: SearchBarPadding,
-    label: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = topPadding).background(colorScheme.surface),
-        horizontalArrangement = Arrangement.Start,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SearchBar(
-            query = query,
-            onQueryChange = onQueryChange,
-            onDismiss = onDismiss,
-            label = label,
-            wantsOverlay = state.wantsOverlay,
-            padding = barPadding,
-            modifier = Modifier.weight(1f),
-        )
-        SearchPagerCancelButton(
-            visible = state.wantsOverlay,
-            clickable = state.phase == SearchPagerPhase.Expanded,
-            onDismiss = onDismiss,
-            searchBarTopPadding = barPadding.top,
-        )
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            runCatching { focusRequester.requestFocus() }
+            keyboard?.show()
+        } else if (showsOverlay) {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        }
     }
-}
 
-@Composable
-private fun SearchPagerCancelButton(
-    visible: Boolean,
-    clickable: Boolean,
-    onDismiss: () -> Unit,
-    searchBarTopPadding: Dp,
-) {
-    val spacing = AppTheme.spacing
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + expandHorizontally(),
-        exit = fadeOut() + shrinkHorizontally(),
-    ) {
-        Text(
-            text = YumeTxt.Component.Button.Cancel,
-            fontWeight = FontWeight.Bold,
-            color = colorScheme.primary,
-            modifier =
-                Modifier.padding(
-                        start = spacing.space4,
-                        end = spacing.space16,
-                        top = searchBarTopPadding,
-                        bottom = spacing.space6,
+    BackHandler(enabled = wantsOverlay) { dismiss() }
+
+    // Never early-return before the transition above: remounting would drop its state and the bar "flies".
+    if (!showsOverlay) return
+
+    val colors = MiuixTheme.colorScheme
+    Box(modifier = Modifier.fillMaxSize().zIndex(5f)) {
+        if (coversPage) {
+            // Swallow every touch around the controls until the exit has finished, scrim included.
+            Box(
+                modifier =
+                    Modifier.matchParentSize()
+                        .drawBehind { drawRect(colors.surface, alpha = progress.value) }
+                        .clickable(interactionSource = null, indication = null) { keyboard?.hide() }
+            )
+        }
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .graphicsLayer { alpha = progress.value }
+                        .background(colors.surface)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+            ) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding, vertical = 4.dp)
+                            // The bar's own inset slides in from above the status bar.
+                            .graphicsLayer { translationY = -statusBarHeight * (1f - progress.value) }
+                ) {
+                    SearchField(
+                        label = label,
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        enabled = expanded,
+                        focusRequester = focusRequester,
+                        onDone = { keyboard?.hide() },
+                        endSpace = { 54.dp.toPx() * progress.value },
                     )
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        enabled = clickable,
-                        onClick = onDismiss,
-                    ),
-        )
-    }
-}
-
-@Composable
-private fun SearchPagerResultsLayer(
-    visible: Boolean,
-    resultStatus: SearchResultStatus,
-    defaultResult: @Composable () -> Unit,
-    emptyResult: @Composable () -> Unit,
-    result: @Composable () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        modifier = Modifier.fillMaxSize().zIndex(1f),
-        enter = fadeIn(),
-        exit = fadeOut(),
-    ) {
-        when (resultStatus) {
-            SearchResultStatus.DEFAULT -> defaultResult()
-            SearchResultStatus.EMPTY -> emptyResult()
-            SearchResultStatus.SHOW -> result()
+                    Box(
+                        modifier =
+                            Modifier.align(Alignment.CenterEnd).graphicsLayer {
+                                val fraction = progress.value
+                                translationX =
+                                    66.dp.toPx() * (1f - fraction) * if (direction == LayoutDirection.Ltr) 1f else -1f
+                                scaleX = fraction
+                                scaleY = fraction
+                                alpha = cancelAlpha.value
+                                val blur = SEARCH_TOP_BAR_BLUR_RADIUS * (1f - cancelAlpha.value)
+                                renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+                            }
+                    ) {
+                        IconButton(
+                            onClick = ::dismiss,
+                            enabled = expanded,
+                            modifier = Modifier.size(44.dp).background(colors.surfaceContainerHigh, CircleShape),
+                        ) {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                contentDescription = YumeTxt.Component.Button.Cancel,
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = progress.value },
+                content = content,
+            )
         }
     }
 }
 
 @Composable
-private fun SearchBar(
+private fun SearchField(
+    label: String,
     query: String,
     onQueryChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    label: String,
-    wantsOverlay: Boolean,
-    padding: SearchBarPadding,
-    modifier: Modifier = Modifier,
+    enabled: Boolean,
+    focusRequester: FocusRequester,
+    onDone: () -> Unit,
+    endSpace: Density.() -> Float,
 ) {
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    InputField(
-        query = query,
-        onQueryChange = onQueryChange,
-        label = label,
+    val colors = MiuixTheme.colorScheme
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        enabled = enabled,
+        singleLine = true,
+        textStyle = MiuixTheme.textStyles.body1.copy(color = colors.onSurface),
+        cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(start = padding.start, end = padding.end)
-                .padding(top = padding.top, bottom = AppTheme.sizes.searchBarBottomPadding)
-                .heightIn(min = AppTheme.sizes.searchFieldMinHeight),
-        leadingIcon = { SearchBarLeadingIcon() },
-        trailingIcon = { SearchBarClearButton(searchText = query, onClear = { onQueryChange("") }) },
-        onSearch = {
-            focusManager.clearFocus(force = true)
-            keyboardController?.hide()
+            Modifier.fillMaxWidth()
+                .layout { measurable, constraints ->
+                    // The pill leaves room for the cancel button as it grows in.
+                    val width = (constraints.maxWidth - endSpace().toInt()).coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+                }
+                .height(44.dp)
+                .focusRequester(focusRequester),
+        decorationBox = { field ->
+            Row(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .background(colors.surfaceContainerHigh, CircleShape)
+                        .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = colors.disabledOnSurface,
+                )
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) {
+                        Text(text = label, color = colors.disabledOnSurface, style = MiuixTheme.textStyles.body1)
+                    }
+                    field()
+                }
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            onQueryChange("")
+                            focusRequester.requestFocus()
+                        },
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.SearchBoxClear),
+                            contentDescription = YumeTxt.Component.Button.Clear,
+                            modifier = Modifier.size(16.dp),
+                            tint = colors.disabledOnSurface,
+                        )
+                    }
+                }
+            }
         },
-        expanded = wantsOverlay,
-        onExpandedChange = { expanded -> if (!expanded && wantsOverlay) onDismiss() },
     )
-}
-
-@Composable
-private fun SearchBarLeadingIcon() {
-    Icon(
-        painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
-        contentDescription = YumeTxt.Component.Editor.Action.Search,
-        modifier =
-            Modifier.size(AppTheme.sizes.searchIconTouchTarget)
-                .padding(start = AppTheme.spacing.space16, end = AppTheme.spacing.space8),
-        tint = colorScheme.onSurfaceVariantSummary,
-    )
-}
-
-@Composable
-private fun SearchBarClearButton(
-    searchText: String,
-    onClear: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = searchText.isNotEmpty(),
-        enter = fadeIn() + scaleIn(),
-        exit = fadeOut() + scaleOut(),
-    ) {
-        Icon(
-            painter = rememberSymbolPainter(MiuixIcons.Symbol.SearchBoxClear),
-            contentDescription = YumeTxt.Component.Button.Clear,
-            tint = colorScheme.onSurface,
-            modifier =
-                Modifier.size(AppTheme.sizes.searchIconTouchTarget)
-                    .padding(start = AppTheme.spacing.space8, end = AppTheme.spacing.space16)
-                    .clickable(interactionSource = null, indication = null, onClick = onClear),
-        )
-    }
 }

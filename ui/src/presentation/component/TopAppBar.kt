@@ -22,15 +22,19 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -53,16 +57,40 @@ fun TopBar(
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    search: SearchPagerState? = null,
     bottomContent: @Composable () -> Unit = {},
 ) {
+    // With a [search] state the bar gets the glass search entrance: a search button, and the bar fading, shrinking
+    // and blurring away while the overlay's pill springs in (see [SearchPager]).
+    val searchExpanded = search?.wantsOverlay == true
+    val searchBarAlpha = rememberSearchBarAlpha(searchExpanded)
+    val barState = scrollBehavior.state
+    val barCollapsed by remember(barState) { derivedStateOf { barState.heightOffset == barState.heightOffsetLimit } }
+    val searchTitleAlpha = rememberSearchTitleAlpha(searchExpanded, barCollapsed)
     GlassTopAppBar(
         title = title,
         modifier = modifier,
+        contentModifier =
+            if (search != null) {
+                Modifier.searchBarTransition(searchExpanded, barAlpha = { searchBarAlpha.value })
+            } else {
+                Modifier
+            },
+        titleAlpha = if (search != null) searchTitleAlpha else { { 1f } },
         backdrop = LocalTopBarBackdrop.current,
         scrollBehavior = scrollBehavior,
         bandBrush = GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface),
         navigationIcon = navigationIcon,
-        actions = actions,
+        actions = {
+            if (search != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
+                    search.SearchActionButton()
+                    actions()
+                }
+            } else {
+                actions()
+            }
+        },
         bottomContent = bottomContent,
     )
 }
