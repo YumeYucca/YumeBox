@@ -40,34 +40,32 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
  */
 @Stable
 class SelectedGroupController
-    internal constructor(
-        private val nameState: State<String?>,
-        private val onSelect: (String?) -> Unit,
-    ) {
-        val name: String?
-            get() = nameState.value
+internal constructor(
+    private val nameState: State<String?>,
+    private val onSelect: (String?) -> Unit,
+) {
+    val name: String?
+        get() = nameState.value
 
-        /** 选中 [name];传 `null` 表示清空选中。 */
-        fun select(name: String?) {
-            onSelect(name)
-        }
-
-        fun selectGroup(group: ProxyGroupInfo) {
-            select(group.name)
-        }
-
-        fun clear() {
-            select(null)
-        }
+    /** 选中 [name];传 `null` 表示清空选中。 */
+    fun select(name: String?) {
+        onSelect(name)
     }
+
+    fun selectGroup(group: ProxyGroupInfo) {
+        select(group.name)
+    }
+
+    fun clear() {
+        select(null)
+    }
+}
 
 /** 页面自己保存选中项(手机分栏、sheet)。 */
 @Composable
 fun rememberSelectedGroupController(): SelectedGroupController {
     val nameState = rememberSaveable { mutableStateOf<String?>(null) }
-    return remember(nameState) {
-        SelectedGroupController(nameState) { next -> nameState.value = next }
-    }
+    return remember(nameState) { SelectedGroupController(nameState) { next -> nameState.value = next } }
 }
 
 /** 选中项由调用方托管(分栏 shell 共享 ViewModel)。 */

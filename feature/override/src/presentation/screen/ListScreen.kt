@@ -40,14 +40,18 @@ import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.Over
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.lucide.Download
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -70,6 +74,14 @@ fun OverrideListScreen(
     var selectedSectionIndex by rememberSaveable { mutableIntStateOf(0) }
     val builtInItems = remember(builtInConfigs, usageCountMap) { builtInConfigs.toListItems(usageCountMap) }
     val userItems = remember(userConfigs, usageCountMap) { userConfigs.toListItems(usageCountMap) }
+    // Each card's panel is anchored from the page root: the menu layers are page-sized, and an anchor measured inside a
+    // LazyColumn item would be clipped by the list.
+    val actionsMenuAnchors = mutableMapOf<String, GlassPopupAnchor>()
+    (builtInItems + userItems).forEach { item ->
+        key(item.config.id) { actionsMenuAnchors[item.config.id] = rememberGlassPopupAnchor() }
+    }
+    var showActionsMenu by remember { mutableStateOf(false) }
+    var actionsTarget by remember { mutableStateOf<OverrideActionTarget?>(null) }
     // One tab row always sits above the cards, so both sections start at index 1.
     val userListIndexOffset = 1
     val reorderState =
@@ -109,6 +121,21 @@ fun OverrideListScreen(
         exportConfigLauncher.launch("${config.name}.${config.contentType.extension}")
     }
 
+    val openActionsMenu: (OverrideConfigListItem, Boolean) -> Unit = { item, isBuiltIn ->
+        val config = item.config
+        actionsTarget =
+            OverrideActionTarget(
+                anchor = actionsMenuAnchors.getValue(config.id),
+                isBuiltIn = isBuiltIn,
+                isInUse = item.isInUse,
+                onEdit = { onOpenCodeEditor(config) },
+                onRename = { dialog = OverrideListDialog.Rename(config) },
+                onExport = { exportConfig(config) },
+                onDelete = if (isBuiltIn) null else ({ viewModel.deleteConfig(config.id) }),
+            )
+        showActionsMenu = true
+    }
+
     // Configs can be edited elsewhere (routing presets, the code editor), so the counts and the
     // rule-usage map are re-read whenever this list comes back to the foreground.
     LifecycleResumeEffect(viewModel) {
@@ -143,111 +170,121 @@ fun OverrideListScreen(
         viewModel.consumePendingRevealConfig(targetId)
     }
 
-    GlassScaffold(
-        topBar = {
-            TopBar(
-                title = YumeTxt.Override.Title,
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    GlassTopActionPill(
-                        actions =
-                            listOf(
-                                GlassTopAction(
-                                    icon = Yume.BadgePlus,
+    Box(modifier = Modifier.fillMaxSize()) {
+        GlassScaffold(
+            topBar = {
+                TopBar(
+                    title = YumeTxt.Override.Title,
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
+                            GlassIconButton(
+                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.CreateNew) }
+                            ) {
+                                Icon(
+                                    imageVector = Yume.BadgePlus,
                                     contentDescription = YumeTxt.Override.Action.Create,
-                                    onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.CreateNew) },
-                                ),
-                                GlassTopAction(
-                                    icon = Lucide.Download,
+                                    modifier = Modifier.size(UiDp.dp22),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                            GlassIconButton(
+                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.LocalFile) }
+                            ) {
+                                Icon(
+                                    imageVector = Lucide.Download,
                                     contentDescription = YumeTxt.Override.Action.NetworkImport,
-                                    onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.LocalFile) },
-                                ),
-                            ),
-                        backdrop = LocalTopBarBackdrop.current,
-                    )
-                },
-            )
-        }
-    ) { paddingValues ->
-        StandalonePageList(
-            scrollBehavior = scrollBehavior,
-            scaffoldPadding = paddingValues,
-            lazyListState = listState,
-        ) {
-            stickySegmentedTabs(
-                key = "__override_sections__",
-                tabs =
-                    listOf(
-                        YumeTxt.Override.Section.BuiltIn,
-                        YumeTxt.Override.Section.User,
-                    ),
-                selectedTabIndex = selectedSectionIndex,
-                onTabSelected = { selectedSectionIndex = it },
-                tabHeight = UiDp.dp42,
-            )
+                                    modifier = Modifier.size(UiDp.dp22),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+        ) { paddingValues ->
+            StandalonePageList(
+                scrollBehavior = scrollBehavior,
+                scaffoldPadding = paddingValues,
+                lazyListState = listState,
+            ) {
+                stickySegmentedTabs(
+                    key = "__override_sections__",
+                    tabs =
+                        listOf(
+                            YumeTxt.Override.Section.BuiltIn,
+                            YumeTxt.Override.Section.User,
+                        ),
+                    selectedTabIndex = selectedSectionIndex,
+                    onTabSelected = { selectedSectionIndex = it },
+                    tabHeight = UiDp.dp42,
+                )
 
-            if (selectedSectionIndex == 0) {
-                items(
-                    items = builtInItems,
-                    key = { it.config.id },
-                    contentType = { "override-builtin-card" },
-                ) { item ->
-                    OverrideCardSlot(
-                        item = item,
-                        isBuiltIn = true,
-                        isDragging = false,
-                        onExport = exportConfig,
-                        onEdit = onOpenCodeEditor,
-                        onRename = { dialog = OverrideListDialog.Rename(it) },
-                        onDelete = null,
-                    )
-                }
-            } else {
-                items(
-                    items = userItems,
-                    key = { it.config.id },
-                    contentType = { "override-config-card" },
-                ) { item ->
-                    ReorderableItem(state = reorderState, key = item.config.id) { isDragging ->
+                if (selectedSectionIndex == 0) {
+                    items(
+                        items = builtInItems,
+                        key = { it.config.id },
+                        contentType = { "override-builtin-card" },
+                    ) { item ->
                         OverrideCardSlot(
                             item = item,
-                            isBuiltIn = false,
-                            isDragging = isDragging,
-                            onExport = exportConfig,
-                            onEdit = onOpenCodeEditor,
-                            onRename = { dialog = OverrideListDialog.Rename(it) },
-                            onDelete = { viewModel.deleteConfig(it.id) },
-                            modifier = Modifier.longPressDraggableHandle(),
+                            isBuiltIn = true,
+                            isDragging = false,
+                            actionsMenuAnchor = actionsMenuAnchors.getValue(item.config.id),
+                            onActionsClick = { openActionsMenu(item, true) },
                         )
+                    }
+                } else {
+                    items(
+                        items = userItems,
+                        key = { it.config.id },
+                        contentType = { "override-config-card" },
+                    ) { item ->
+                        ReorderableItem(state = reorderState, key = item.config.id) { isDragging ->
+                            OverrideCardSlot(
+                                item = item,
+                                isBuiltIn = false,
+                                isDragging = isDragging,
+                                actionsMenuAnchor = actionsMenuAnchors.getValue(item.config.id),
+                                onActionsClick = { openActionsMenu(item, false) },
+                                modifier = Modifier.longPressDraggableHandle(),
+                            )
+                        }
                     }
                 }
             }
+
+            val createDialog = dialog as? OverrideListDialog.Create
+            CreateConfigDialog(
+                show = createDialog != null,
+                initialMode = createDialog?.mode ?: OverrideConfigInputMode.CreateNew,
+                onConfirmCreate = { name, contentType ->
+                    viewModel.createConfig(name = name, contentType = contentType)
+                    dialog = null
+                },
+                onConfirmImport = { content, sourceName ->
+                    viewModel.importConfig(content = content, sourceName = sourceName)
+                },
+                onConfirmNetworkImport = viewModel::importConfigFromUrl,
+                onDismiss = { dialog = null },
+            )
+
+            val renameDialog = dialog as? OverrideListDialog.Rename
+            RenameConfigDialog(
+                show = renameDialog != null,
+                config = renameDialog?.config,
+                onConfirm = { newName ->
+                    renameDialog?.config?.id?.let { id -> viewModel.renameConfig(id, newName) }
+                    dialog = null
+                },
+                onDismiss = { dialog = null },
+            )
         }
 
-        val createDialog = dialog as? OverrideListDialog.Create
-        CreateConfigDialog(
-            show = createDialog != null,
-            initialMode = createDialog?.mode ?: OverrideConfigInputMode.CreateNew,
-            onConfirmCreate = { name, contentType ->
-                viewModel.createConfig(name = name, contentType = contentType)
-                dialog = null
-            },
-            onConfirmImport = { content, sourceName ->
-                viewModel.importConfig(content = content, sourceName = sourceName)
-            },
-            onConfirmNetworkImport = viewModel::importConfigFromUrl,
-            onDismiss = { dialog = null },
-        )
-
-        val renameDialog = dialog as? OverrideListDialog.Rename
-        RenameConfigDialog(
-            show = renameDialog != null,
-            config = renameDialog?.config,
-            onConfirm = { newName ->
-                renameDialog?.config?.id?.let { id -> viewModel.renameConfig(id, newName) }
-                dialog = null
-            },
-            onDismiss = { dialog = null },
+        OverrideConfigActionsMenu(
+            show = showActionsMenu,
+            onDismiss = { showActionsMenu = false },
+            target = actionsTarget,
         )
     }
 }
@@ -265,22 +302,17 @@ private fun OverrideCardSlot(
     item: OverrideConfigListItem,
     isBuiltIn: Boolean,
     isDragging: Boolean,
-    onExport: (OverrideConfig) -> Unit,
-    onEdit: (OverrideConfig) -> Unit,
-    onRename: (OverrideConfig) -> Unit,
-    onDelete: ((OverrideConfig) -> Unit)?,
+    actionsMenuAnchor: GlassPopupAnchor,
+    onActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val config = item.config
     OverrideConfigCard(
-        config = config,
+        config = item.config,
         isDragging = isDragging,
         isInUse = item.isInUse,
         isBuiltIn = isBuiltIn,
-        onExport = { onExport(config) },
-        onEdit = { onEdit(config) },
-        onRename = { onRename(config) },
-        onDelete = onDelete?.let { delete -> { delete(config) } },
+        actionsMenuAnchor = actionsMenuAnchor,
+        onActionsClick = onActionsClick,
         modifier = modifier,
     )
 }

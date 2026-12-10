@@ -70,7 +70,7 @@ internal fun ProxyContent(
     }
 }
 
-/** 节点列表页的取值。三种宿主(分组 tab 分页、手机分栏、分栏右页)共用同一份, 每个调用点只 copy 自己不同的几项,不再各自摆 15 个参数。 */
+/** 节点列表页的取值。两种宿主(手机分栏、分栏右页)共用同一份, 每个调用点只 copy 自己不同的几项,不再各自摆十几个参数。 */
 @Immutable
 internal data class ProxyNodePageState(
     val sortMode: ProxySortMode,

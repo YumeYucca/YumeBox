@@ -134,8 +134,7 @@ internal fun ProxyNodePage(
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
             modifier =
-                Modifier
-                    .fillMaxSize()
+                Modifier.fillMaxSize()
                     .overScrollVertical()
                     .scrollEndHaptic()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),

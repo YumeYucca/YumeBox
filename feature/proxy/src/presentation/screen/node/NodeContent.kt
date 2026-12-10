@@ -36,7 +36,6 @@ import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.normalizeProxySheetHeightFraction
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.isSelectable
-import com.github.yumeyucca.yumebox.presentation.component.FloatingSheetHeaderDefaults
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.isAtTop
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyDelayTestProgress
@@ -44,17 +43,8 @@ import kotlinx.coroutines.flow.StateFlow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
-// sheet 内的分组/节点列表内边距:库层标题行留空后,内容从卡片顶 + 42dp 开始,
-// 再让出 34dp,首行正好落在 76dp 悬浮带的下沿。
-// 水平 16dp 是内容自己的内缩——标题带和两侧圆钮是满卡片宽,所以 sheet 的库层 insideMargin
-// 水平值已置 0,由这里补上。
-val NodeSheetContentPadding =
-    PaddingValues(
-        start = UiDp.dp16,
-        end = UiDp.dp16,
-        top = FloatingSheetHeaderDefaults.ContentTopInset,
-        bottom = UiDp.dp16,
-    )
+// sheet 内列表只留底部呼吸位:首行就在库的标题行下面,水平内缩由 sheet 的 insideMargin 给。
+val NodeSheetContentPadding = PaddingValues(bottom = UiDp.dp16)
 
 /** 节点行的唯一点击语义:可选中分组点击即选中;不可选中的分组(自动选择/负载均衡)没有可选 目标,点击改测速。分组页、sheet 页和多列网格共用这一份,不再各写一遍 if。 */
 internal fun nodeClickHandler(

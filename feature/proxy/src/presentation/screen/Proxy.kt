@@ -34,12 +34,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -48,23 +51,28 @@ import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
+import com.github.yumeyucca.yumebox.presentation.component.BottomBarTrailingAction
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.LocalDetailNavigator
+import com.github.yumeyucca.yumebox.presentation.component.rememberSurfaceBackdrop
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeActionsMenu
-import com.github.yumeyucca.yumebox.presentation.screen.node.NodeLayoutActions
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeMenuActions
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSearchActions
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
+import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.rememberSavedGridState
-import com.github.yumeyucca.yumebox.presentation.util.rememberSavedListState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class ProxyPageMode {
@@ -120,11 +128,7 @@ private fun ProxyPageShell(
     val sortMode by proxyViewModel.sortMode.collectAsState()
     val uiSelectedGroupName by proxyViewModel.uiSelectedGroupName.collectAsState()
     val nodeSearchVisible by proxyViewModel.nodeSearchVisible.collectAsState()
-    val compactTwoColumnNodes by proxyViewModel.compactTwoColumnNodes.collectAsState()
-    val splitTwoColumnNodes by proxyViewModel.splitTwoColumnNodes.collectAsState()
-    val groupTabsMode by proxyViewModel.groupTabsMode.collectAsState()
     val scrollBehavior = MiuixScrollBehavior(snapAnimationSpec = null)
-    val coroutineScope = rememberCoroutineScope()
 
     // Which selection the page uses is decided by pane: the phone split keeps its own,
     // while the split shell shares it with the left side through the ViewModel.
@@ -144,12 +148,6 @@ private fun ProxyPageShell(
             proxyViewModel = proxyViewModel,
             proxyGroups = proxyGroups,
             nodeSearchVisible = nodeSearchVisible,
-            twoColumnNodes =
-                if (pane == ProxyPageMode.Compact) compactTwoColumnNodes else splitTwoColumnNodes,
-            onTwoColumnNodesChange =
-                if (pane == ProxyPageMode.Compact) proxyViewModel::setCompactTwoColumnNodes else proxyViewModel::setSplitTwoColumnNodes,
-            groupTabsMode = groupTabsMode,
-            onGroupTabsModeChange = proxyViewModel::setGroupTabsMode,
             selectionController = selectionController,
         )
     val activeScrollSurface = state.activeScrollSurface
@@ -162,30 +160,19 @@ private fun ProxyPageShell(
             rampPx = with(density) { UiDp.dp32.toPx() },
         )
     }
-    // The group-tab branch uses the pager state as non-null, so bind it to a local
-    // val before that branch.
-    val tabbedPagerState = state.tabbedPagerState
 
-    val tabs =
-        when {
-            state.groupTabsMode -> state.visibleProxyGroups.map { it.name }
-            pane == ProxyPageMode.SplitDetail -> emptyList()
-            else -> state.proxyListTabs
-        }
-    val selectedTabIndex = state.tabbedPagerState?.currentPage ?: state.proxyListTabIndex
+    val tabs = if (pane == ProxyPageMode.SplitDetail) emptyList() else state.proxyListTabs
+    val selectedTabIndex = state.proxyListTabIndex
     val searchAvailable =
         when (pane) {
             ProxyPageMode.SplitDetail -> state.selectedNodeGroup != null
-
-            ProxyPageMode.Compact,
-            ProxyPageMode.SplitMaster,
-            -> state.selectedGroupName != null
+            ProxyPageMode.Compact -> state.selectedGroupName != null
+            ProxyPageMode.SplitMaster -> false
         }
     // What can appear in the "More" menu is decided once, here; the top bar only
     // lays it out and owns the anchor.
     val nodeMenuActions =
         buildNodeMenuActions(
-            pane = pane,
             sortMode = sortMode,
             onSortSelected = proxyViewModel::setSortMode,
             state = state,
@@ -193,82 +180,81 @@ private fun ProxyPageShell(
             nodeSearchVisible = nodeSearchVisible,
             onOpenRouting = onOpenRouting,
         )
-    // Top bar speed-test button: always tests all nodes (the group page and the node
-    // page are no longer distinguished).
+    // Speed-testing is the page's own command, so it lives in the navigation bar's trailing
+    // slot; the top bar keeps only its menu.
     val testAllNodes: () -> Unit = { proxyViewModel.testDelay() }
+    // The menu lives at the page root, the way Miuix composes its own: the bar clips its
+    // contents and the panel layers are page-sized.
+    var menuExpanded by remember { mutableStateOf(false) }
+    val menuAnchor = rememberGlassPopupAnchor()
+    val menuBackdrop = rememberSurfaceBackdrop(MiuixTheme.colorScheme.surface)
+
+    BottomBarTrailingAction(isActive = isActive && pane != ProxyPageMode.SplitDetail, onClick = testAllNodes) {
+        Icon(
+            imageVector = Yume.Speed,
+            contentDescription = YumeTxt.Proxy.Action.Test,
+            modifier = Modifier.size(UiDp.dp24),
+            tint = MiuixTheme.colorScheme.onSurface,
+        )
+    }
 
     ProvideProxyDelayFlows(proxyViewModel) {
-        GlassScaffold(
-            topBar = {
-                ProxyTopBarSection(
-                    scrollBehavior = scrollBehavior,
-                    onTestAllNodes = testAllNodes,
-                    nodeMenuActions = nodeMenuActions,
-                )
-            },
-            contentOverlay = { scaffoldPadding ->
-                if (tabs.isNotEmpty()) {
-                    ProxyTabsOverlay(
-                        tabs = tabs,
-                        selectedTabIndex = selectedTabIndex,
-                        groupTabsMode = state.groupTabsMode,
-                        tabCollapseState = state.tabCollapseState,
-                        topPadding = scaffoldPadding.calculateTopPadding() + UiDp.dp20,
-                        onTabSelected = { index ->
-                            if (state.groupTabsMode) {
-                                tabbedPagerState?.let { pagerState ->
-                                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                                }
-                            } else {
-                                state.selectProxyListTab(index)
-                            }
-                        },
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassScaffold(
+                modifier = Modifier.layerBackdrop(menuBackdrop),
+                topBar = {
+                    ProxyTopBar(
+                        title = YumeTxt.Proxy.Title,
+                        scrollBehavior = scrollBehavior,
+                        menuAnchor = menuAnchor,
+                        onMenuClick = { menuExpanded = !menuExpanded },
+                    )
+                },
+                contentOverlay = { scaffoldPadding ->
+                    if (tabs.isNotEmpty()) {
+                        ProxyTabsOverlay(
+                            tabs = tabs,
+                            selectedTabIndex = selectedTabIndex,
+                            tabCollapseState = state.tabCollapseState,
+                            topPadding = scaffoldPadding.calculateTopPadding() + UiDp.dp20,
+                            onTabSelected = state::selectProxyListTab,
+                        )
+                    }
+                },
+            ) { scaffoldPadding ->
+                // The strategy page (split left side) and the phone split's group page render
+                // the same list.
+                val groupListContent: @Composable () -> Unit = {
+                    ProxyContent(
+                        proxyGroups = state.displayedProxyGroups,
+                        scrollBehavior = scrollBehavior,
+                        innerPadding = scaffoldPadding,
+                        mainInnerPadding = mainInnerPadding,
+                        testingGroupNames = delayTests.groupNames,
+                        onGroupClick = selectionController::selectGroup,
+                        onGroupTest = { group -> proxyViewModel.testDelay(group.name) },
+                        listState = state.groupListState,
+                        topOverlayInset = state.categoryTabInset,
                     )
                 }
-            },
-        ) { scaffoldPadding ->
-            // The strategy page (split left side) and the phone split's group page render
-            // the same list.
-            val groupListContent: @Composable () -> Unit = {
-                ProxyContent(
-                    proxyGroups = state.displayedProxyGroups,
-                    scrollBehavior = scrollBehavior,
-                    innerPadding = scaffoldPadding,
-                    mainInnerPadding = mainInnerPadding,
-                    testingGroupNames = delayTests.groupNames,
-                    onGroupClick = selectionController::selectGroup,
-                    onGroupTest = { group -> proxyViewModel.testDelay(group.name) },
-                    listState = state.groupListState,
-                    topOverlayInset = state.categoryTabInset,
-                )
-            }
-            // Values shared by all three node-page hosts; each call site copies only the
-            // entries it changes.
-            val nodePage =
-                ProxyNodePageState(
-                    sortMode = sortMode,
-                    testingGroupNames = delayTests.groupNames,
-                    testingProxyNames = delayTests.proxyNames,
-                    mainInnerPadding = mainInnerPadding,
-                    outerInnerPadding = scaffoldPadding,
-                    scrollBehavior = scrollBehavior,
-                    listState = state.nodeListState,
-                    gridState = state.nodeGridState,
-                    twoColumnNodes = state.twoColumnNodes,
-                    searchQuery = state.nodeSearchQuery,
-                    searchVisible = nodeSearchVisible,
-                )
-            val onSearchQueryChange: (String) -> Unit = { state.nodeSearchQuery = it }
-            Box(modifier = Modifier.fillMaxSize().nestedScroll(state.tabCollapseState.nestedScrollConnection)) {
-                if (state.groupTabsMode && tabbedPagerState != null) {
-                    ProxyGroupTabsPane(
-                        state = state,
-                        pagerState = tabbedPagerState,
-                        nodePage = nodePage,
-                        proxyViewModel = proxyViewModel,
-                        onSearchQueryChange = onSearchQueryChange,
+                // Values shared by the node-page hosts; each call site copies only the entries
+                // it changes.
+                val nodePage =
+                    ProxyNodePageState(
+                        sortMode = sortMode,
+                        testingGroupNames = delayTests.groupNames,
+                        testingProxyNames = delayTests.proxyNames,
+                        mainInnerPadding = mainInnerPadding,
+                        outerInnerPadding = scaffoldPadding,
+                        scrollBehavior = scrollBehavior,
+                        listState = state.nodeListState,
+                        gridState = null,
+                        twoColumnNodes = state.twoColumnNodes,
+                        searchQuery = state.nodeSearchQuery,
+                        searchVisible = nodeSearchVisible,
                     )
-                } else {
+                val onSearchQueryChange: (String) -> Unit = { state.nodeSearchQuery = it }
+                Box(modifier = Modifier.fillMaxSize().nestedScroll(state.tabCollapseState.nestedScrollConnection)) {
                     when (pane) {
                         ProxyPageMode.SplitMaster -> {
                             if (proxyGroups.isNotEmpty()) {
@@ -299,40 +285,26 @@ private fun ProxyPageShell(
                     }
                 }
             }
+            CompositionLocalProvider(LocalTopBarBackdrop provides menuBackdrop) {
+                NodeActionsMenu(
+                    show = menuExpanded,
+                    onDismiss = { menuExpanded = false },
+                    actions = nodeMenuActions,
+                    anchor = menuAnchor,
+                )
+            }
         }
     }
 }
 
-@Composable
-private fun ProxyTopBarSection(
-    scrollBehavior: ScrollBehavior,
-    onTestAllNodes: () -> Unit,
-    nodeMenuActions: NodeMenuActions,
-) {
-    ProxyTopBar(
-        title = YumeTxt.Proxy.Title,
-        scrollBehavior = scrollBehavior,
-        onTestAllNodes = onTestAllNodes,
-        menu = { popup ->
-            NodeActionsMenu(
-                show = popup.expanded,
-                onDismiss = popup::dismiss,
-                actions = nodeMenuActions,
-                anchor = popup.anchor,
-            )
-        },
-    )
-}
-
 /**
- * Collapsing group-tab overlay. The call site decides whether the slot emits at all, so an empty [tabs] list never gets
- * here.
+ * Collapsing category-tab overlay. The call site decides whether the slot emits at all, so an empty [tabs] list never
+ * gets here.
  */
 @Composable
 private fun ProxyTabsOverlay(
     tabs: List<String>,
     selectedTabIndex: Int,
-    groupTabsMode: Boolean,
     tabCollapseState: ProxyTabScrollState,
     topPadding: Dp,
     onTabSelected: (Int) -> Unit,
@@ -343,45 +315,7 @@ private fun ProxyTabsOverlay(
         onTabSelected = onTabSelected,
         topPadding = topPadding,
         collapseState = tabCollapseState,
-        scrollable = groupTabsMode,
     )
-}
-
-/**
- * Group-tab host: one swipeable [ProxyNodePage] per visible group, each keeping its own saved list/grid state,
- * registered back into [ProxyPageState] for the following recompositions.
- */
-@Composable
-private fun ProxyGroupTabsPane(
-    state: ProxyPageState,
-    pagerState: PagerState,
-    nodePage: ProxyNodePageState,
-    proxyViewModel: ProxyViewModel,
-    onSearchQueryChange: (String) -> Unit,
-) {
-    ProxyGroupTabPager(
-        groups = state.visibleProxyGroups,
-        pagerState = pagerState,
-    ) { pageGroup ->
-        val pageListState = rememberSavedListState(pageGroup.name)
-        val pageGridState = rememberSavedGridState(pageGroup.name)
-        LaunchedEffect(pageGroup.name, pageListState, pageGridState) {
-            state.groupTabListStates[pageGroup.name] = pageListState
-            state.groupTabGridStates[pageGroup.name] = pageGridState
-        }
-        ProxyNodePage(
-            page =
-                nodePage.copy(
-                    group = pageGroup,
-                    listState = pageListState,
-                    gridState = pageGridState,
-                    topOverlayInset = ProxyTabBandInset,
-                ),
-            proxyViewModel = proxyViewModel,
-            onSearchQueryChange = onSearchQueryChange,
-            onTestDelay = { proxyViewModel.testDelay(pageGroup.name) },
-        )
-    }
 }
 
 /**
@@ -451,13 +385,16 @@ private fun ProxySplitDetailNodesPane(
         // Keyed on the group actually rendered: [groupName] is null while the
         // shell has not selected one, and keying on that would let every group
         // share one saved scroll position.
-        val pageListState = rememberSavedListState(pageGroup?.name)
         val pageGridState = rememberSavedGridState(pageGroup?.name)
+        LaunchedEffect(activeGroupName, groupName, pageGridState) {
+            if (groupName == activeGroupName) {
+                state.updateSplitDetailGridState(pageGridState)
+            }
+        }
         ProxyNodePage(
             page =
                 nodePage.copy(
                     group = pageGroup,
-                    listState = pageListState,
                     gridState = pageGridState,
                 ),
             proxyViewModel = proxyViewModel,
@@ -468,12 +405,10 @@ private fun ProxySplitDetailNodesPane(
 }
 
 /**
- * Contents of the "More" menu: sorting is always there, layout only appears on the side that has a node list, and
- * search only on a group page that can search. It is a function so the shell is left with wiring only — reading this
- * one expression tells you what the menu holds.
+ * Contents of the "More" menu: sorting is always there, and search only on a group page that can search. It is a
+ * function so the shell is left with wiring only — reading this one expression tells you what the menu holds.
  */
 private fun buildNodeMenuActions(
-    pane: ProxyPageMode,
     sortMode: ProxySortMode,
     onSortSelected: (ProxySortMode) -> Unit,
     state: ProxyPageState,
@@ -484,18 +419,6 @@ private fun buildNodeMenuActions(
     NodeMenuActions(
         sortMode = sortMode,
         onSortSelected = onSortSelected,
-        layout =
-            if (pane == ProxyPageMode.SplitMaster) {
-                // The split left side only has a group list, so there is no node list to lay out.
-                null
-            } else {
-                NodeLayoutActions(
-                    twoColumnNodes = state.twoColumnNodes,
-                    onTwoColumnNodesChange = { state.twoColumnNodes = it },
-                    groupTabsMode = state.groupTabsMode,
-                    onGroupTabsModeChange = { state.groupTabsMode = it },
-                )
-            },
         routing = onOpenRouting,
         search =
             if (searchAvailable) {
@@ -509,18 +432,14 @@ private fun buildNodeMenuActions(
 private fun proxyGroupContentTransform(forward: Boolean): ContentTransform {
     val enterMillis = if (forward) 380 else 340
     val exitMillis = if (forward) 340 else 380
-    return (
-        slideInHorizontally(
-            animationSpec = tween(durationMillis = enterMillis, easing = AnimationSpecs.Legacy),
-            initialOffsetX = { width -> if (forward) width else -width / 3 },
-        ) + fadeIn(animationSpec = tween(durationMillis = 180, easing = AnimationSpecs.Legacy))
-    ) togetherWith
-        (
-            slideOutHorizontally(
-                animationSpec = tween(durationMillis = exitMillis, easing = AnimationSpecs.Legacy),
-                targetOffsetX = { width -> if (forward) -width / 3 else width },
-            ) + fadeOut(animationSpec = tween(durationMillis = 160, easing = AnimationSpecs.Legacy))
-        )
+    return (slideInHorizontally(
+        animationSpec = tween(durationMillis = enterMillis, easing = AnimationSpecs.Legacy),
+        initialOffsetX = { width -> if (forward) width else -width / 3 },
+    ) + fadeIn(animationSpec = tween(durationMillis = 180, easing = AnimationSpecs.Legacy))) togetherWith
+        (slideOutHorizontally(
+            animationSpec = tween(durationMillis = exitMillis, easing = AnimationSpecs.Legacy),
+            targetOffsetX = { width -> if (forward) -width / 3 else width },
+        ) + fadeOut(animationSpec = tween(durationMillis = 160, easing = AnimationSpecs.Legacy)))
 }
 
 private suspend fun ScrollBehavior.syncFromScrollSurface(

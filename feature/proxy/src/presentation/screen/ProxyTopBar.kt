@@ -20,95 +20,59 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.BottomBarDestination
-import com.github.yumeyucca.yumebox.presentation.component.GlassTopAction
-import com.github.yumeyucca.yumebox.presentation.component.GlassTopActionPill
-import com.github.yumeyucca.yumebox.presentation.component.GlassTopIconButton
-import com.github.yumeyucca.yumebox.presentation.component.LocalHandlePageChange
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.House
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 顶栏"更多"弹窗的锚点与展开态。
+ * 顶栏只做 chrome:"更多"按钮带着页面根提供的 [menuAnchor],弹窗本体由页面根组合(顶栏会裁掉自己的内容)。
  *
- * 锚点必须由顶栏持有(它贴在胶囊里的排序钮上),菜单内容则由调用方按 [ProxyTopBar] 的 menu 槽组合;这样顶栏不再逐个转发菜单数据,只做 chrome。
+ * 测速等页面命令在导航栏尾部的独立操作里,顶栏只留这一枚菜单触发钮。
  */
-@Stable
-internal class ProxyMenuState internal constructor(internal val anchor: GlassPopupAnchor) {
-    var expanded by mutableStateOf(false)
-        private set
-
-    fun toggle() {
-        expanded = !expanded
-    }
-
-    fun dismiss() {
-        expanded = false
-    }
-}
-
 @Composable
 internal fun ProxyTopBar(
     title: String,
     scrollBehavior: ScrollBehavior,
-    // 测试全部节点;顶栏 chrome 在分组页/节点页不再区分,统一为这一个胶囊。
-    onTestAllNodes: () -> Unit,
-    // 弹窗锚点与展开态留在顶栏,菜单里有什么由调用方决定。
-    menu: @Composable (ProxyMenuState) -> Unit,
+    // 菜单的锚点与展开态留在页面根,这里只负责触发。
+    menuAnchor: GlassPopupAnchor,
+    onMenuClick: () -> Unit,
 ) {
-    val backdrop = LocalTopBarBackdrop.current
-    val menuAnchor = rememberGlassPopupAnchor()
-    val menuState = remember(menuAnchor) { ProxyMenuState(menuAnchor) }
     TopBar(
         title = title,
         scrollBehavior = scrollBehavior,
-        navigationIcon = {
-            // 左侧玻璃圆钮:首页图标,点击切回首页 tab(与底栏 Home 同一入口)。
-            val handlePageChange = LocalHandlePageChange.current
-            GlassTopIconButton(
-                action =
-                    GlassTopAction(
-                        icon = Yume.House,
-                        contentDescription = YumeTxt.Component.BottomBar.Home,
-                        onClick = { handlePageChange(BottomBarDestination.Home) },
-                    ),
-                backdrop = backdrop,
-            )
-        },
-        // 测速与更多保持在同一个玻璃胶囊里，弹窗只由右侧更多按钮触发。
         actions = {
-            GlassTopActionPill(
-                actions =
-                    listOf(
-                        GlassTopAction(
-                            icon = Yume.Speed,
-                            contentDescription = YumeTxt.Proxy.Action.Test,
-                            onClick = onTestAllNodes,
-                        ),
-                        GlassTopAction(
-                            icon = Yume.ListChevronsUpDown,
-                            contentDescription = YumeTxt.Proxy.Action.Sort,
-                            onClick = menuState::toggle,
-                            anchor = menuAnchor,
-                            popup = { menu(menuState) },
-                        ),
+            GlassIconButton(
+                onClick = onMenuClick,
+                modifier =
+                    Modifier.glassPopupAnchor(
+                        anchor = menuAnchor,
+                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                        floating = true,
                     ),
-                backdrop = backdrop,
-            )
+            ) {
+                Icon(
+                    imageVector = Yume.ListChevronsUpDown,
+                    contentDescription = YumeTxt.Proxy.Action.Sort,
+                    modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(menuAnchor),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
         },
     )
 }

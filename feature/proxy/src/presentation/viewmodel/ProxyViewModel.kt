@@ -97,27 +97,6 @@ class ProxyViewModel(
             false,
         )
 
-    val compactTwoColumnNodes: StateFlow<Boolean> =
-        proxyDisplaySettingsStore.compactTwoColumnNodes.state.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            false,
-        )
-
-    val splitTwoColumnNodes: StateFlow<Boolean> =
-        proxyDisplaySettingsStore.splitTwoColumnNodes.state.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            true,
-        )
-
-    val groupTabsMode: StateFlow<Boolean> =
-        proxyDisplaySettingsStore.groupTabsMode.state.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            false,
-        )
-
     val proxyGroups: StateFlow<List<ProxyGroupInfo>> =
         proxyFacade.proxyGroups
             .map { groups -> groups.filterNot(ProxyGroupInfo::hidden) }
@@ -194,14 +173,13 @@ class ProxyViewModel(
                         _delayTestProgress.value = next
                     }
                 }
-                val result =
-                    runCatching {
-                        if (groupName != null) {
-                            proxyFacade.healthCheck(groupName, onProgress)
-                        } else {
-                            proxyFacade.healthCheckAll(onProgress)
-                        }
+                val result = runCatching {
+                    if (groupName != null) {
+                        proxyFacade.healthCheck(groupName, onProgress)
+                    } else {
+                        proxyFacade.healthCheckAll(onProgress)
                     }
+                }
 
                 if (testingTargets.isNotEmpty()) {
                     _delayTests.update { it.copy(groupNames = it.groupNames - testingTargets) }
@@ -211,10 +189,7 @@ class ProxyViewModel(
 
                 result.exceptionOrNull()?.let { error ->
                     if (error is CancellationException) throw error
-                    showError(
-                        YumeTxt.Proxy.Testing.Failed
-                            .format(error.message),
-                    )
+                    showError(YumeTxt.Proxy.Testing.Failed.format(error.message))
                 }
             } finally {
                 groupDelayTestInProgress = false
@@ -230,34 +205,14 @@ class ProxyViewModel(
         proxyDisplaySettingsStore.nodeSearchVisible.set(visible)
     }
 
-    fun setCompactTwoColumnNodes(twoColumn: Boolean) {
-        proxyDisplaySettingsStore.compactTwoColumnNodes.set(twoColumn)
-    }
-
-    fun setSplitTwoColumnNodes(twoColumn: Boolean) {
-        proxyDisplaySettingsStore.splitTwoColumnNodes.set(twoColumn)
-    }
-
-    fun setGroupTabsMode(enabled: Boolean) {
-        proxyDisplaySettingsStore.groupTabsMode.set(enabled)
-    }
-
     fun selectProxy(
         groupName: String,
         proxyName: String,
     ) {
-        launchGuarded(onFailure = { error ->
-            showError(
-                YumeTxt.Proxy.Selection.Error
-                    .format(error.message),
-            )
-        }) {
+        launchGuarded(onFailure = { error -> showError(YumeTxt.Proxy.Selection.Error.format(error.message)) }) {
             val success = proxyFacade.selectProxy(groupName, proxyName)
             if (success) {
-                showMessage(
-                    YumeTxt.Proxy.Selection.Switched
-                        .format(proxyName),
-                )
+                showMessage(YumeTxt.Proxy.Selection.Switched.format(proxyName))
             } else {
                 showError(YumeTxt.Proxy.Selection.Failed)
             }
@@ -268,21 +223,15 @@ class ProxyViewModel(
         // Claim the name atomically: the observed set is both the spinner source and the
         // "already in flight" guard, so a second tap on the same node while its test runs is still
         // dropped instead of queueing a duplicate health check.
-        val previous =
-            _delayTests.getAndUpdate { state ->
-                if (proxyName in state.proxyNames) {
-                    state
-                } else {
-                    state.copy(proxyNames = state.proxyNames + proxyName)
-                }
+        val previous = _delayTests.getAndUpdate { state ->
+            if (proxyName in state.proxyNames) {
+                state
+            } else {
+                state.copy(proxyNames = state.proxyNames + proxyName)
             }
+        }
         if (proxyName in previous.proxyNames) return
-        launchGuarded(onFailure = { error ->
-            showError(
-                YumeTxt.Proxy.Testing.Failed
-                    .format(error.message),
-            )
-        }) {
+        launchGuarded(onFailure = { error -> showError(YumeTxt.Proxy.Testing.Failed.format(error.message)) }) {
             try {
                 proxyFacade.healthCheckProxy(proxyName)
             } finally {
@@ -334,12 +283,8 @@ class ProxyViewModel(
     }
 
     sealed interface ProxyUiEffect {
-        data class ShowMessage(
-            val message: String,
-        ) : ProxyUiEffect
+        data class ShowMessage(val message: String) : ProxyUiEffect
 
-        data class ShowError(
-            val message: String,
-        ) : ProxyUiEffect
+        data class ShowError(val message: String) : ProxyUiEffect
     }
 }

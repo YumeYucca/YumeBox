@@ -45,14 +45,19 @@ import com.github.yumeyucca.yumebox.core.model.Provider
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
 import org.koin.androidx.compose.koinViewModel
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
@@ -148,53 +153,124 @@ fun ProvidersContent(
         }
 
     var selectedSectionIndex by rememberSaveable { mutableStateOf(0) }
-
-    if (!isRunning) {
-        CenteredText(
-            firstLine = YumeTxt.Providers.Empty.NotRunning,
-            secondLine = YumeTxt.Providers.Empty.NotRunningHint,
-        )
-    } else if (providers.isEmpty() && !uiState.isLoading) {
-        CenteredText(
-            firstLine = YumeTxt.Providers.Empty.NoProviders,
-            secondLine = YumeTxt.Providers.Empty.NoProvidersHint,
-        )
-    } else {
-        val showProviderTabs = sections.size >= 2
-        val activeSectionIndex = if (showProviderTabs) selectedSectionIndex.coerceIn(0, sections.lastIndex) else 0
-        // A provider refresh can drop a section; keep the stored index inside the list instead of
-        // leaving a value that only looks right while it is being read.
-        LaunchedEffect(sections.size, activeSectionIndex) {
-            if (showProviderTabs && selectedSectionIndex != activeSectionIndex) {
-                selectedSectionIndex = activeSectionIndex
-            }
-        }
-        // The tab row already names the visible section, so that section drops its own header.
-        val visibleSections = if (showProviderTabs) listOf(sections[activeSectionIndex]) else sections
-        ScreenLazyColumn(
-            scrollBehavior = scrollBehavior,
-            innerPadding = contentPadding,
-            lazyListState = listState,
-        ) {
-            if (showProviderTabs) {
-                stickySegmentedTabs(
-                    key = "__provider_tabs__",
-                    tabs = sections.map { it.title },
-                    selectedTabIndex = activeSectionIndex,
-                    onTabSelected = { selectedSectionIndex = it },
-                )
-            }
-            visibleSections.forEach { section ->
-                providerSection(
-                    section = section,
-                    showTitle = !showProviderTabs,
-                    isUpdating = { key -> uiState.updatingProviders.contains(key) },
-                    onUpdate = { provider -> viewModel.updateProvider(provider) },
-                    onUpload = requestUpload,
-                )
-            }
-        }
+    // The edit menu lives at the page root, where its panel layers can span the page; each row
+    // registers the anchor it opened from, so the panel grows out of that button.
+    var menuProvider by remember { mutableStateOf<Provider?>(null) }
+    val initialMenuAnchor = rememberGlassPopupAnchor()
+    var menuAnchor by remember { mutableStateOf(initialMenuAnchor) }
+    // A refresh can drop the row the menu belongs to; the old in-row popup went with the card.
+    LaunchedEffect(providers, menuProvider) {
+        val provider = menuProvider ?: return@LaunchedEffect
+        if (providers.none { providerKey(it) == providerKey(provider) }) menuProvider = null
     }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (!isRunning) {
+            CenteredText(
+                firstLine = YumeTxt.Providers.Empty.NotRunning,
+                secondLine = YumeTxt.Providers.Empty.NotRunningHint,
+            )
+        } else if (providers.isEmpty() && !uiState.isLoading) {
+            CenteredText(
+                firstLine = YumeTxt.Providers.Empty.NoProviders,
+                secondLine = YumeTxt.Providers.Empty.NoProvidersHint,
+            )
+        } else {
+            val showProviderTabs = sections.size >= 2
+            val activeSectionIndex = if (showProviderTabs) selectedSectionIndex.coerceIn(0, sections.lastIndex) else 0
+            // A provider refresh can drop a section; keep the stored index inside the list instead of
+            // leaving a value that only looks right while it is being read.
+            LaunchedEffect(sections.size, activeSectionIndex) {
+                if (showProviderTabs && selectedSectionIndex != activeSectionIndex) {
+                    selectedSectionIndex = activeSectionIndex
+                }
+            }
+            // The tab row already names the visible section, so that section drops its own header.
+            val visibleSections = if (showProviderTabs) listOf(sections[activeSectionIndex]) else sections
+            ScreenLazyColumn(
+                scrollBehavior = scrollBehavior,
+                innerPadding = contentPadding,
+                lazyListState = listState,
+            ) {
+                if (showProviderTabs) {
+                    stickySegmentedTabs(
+                        key = "__provider_tabs__",
+                        tabs = sections.map { it.title },
+                        selectedTabIndex = activeSectionIndex,
+                        onTabSelected = { selectedSectionIndex = it },
+                    )
+                }
+                visibleSections.forEach { section ->
+                    providerSection(
+                        section = section,
+                        showTitle = !showProviderTabs,
+                        isUpdating = { key -> uiState.updatingProviders.contains(key) },
+                        onUpdate = { provider -> viewModel.updateProvider(provider) },
+                        onUpload = requestUpload,
+                        onOpenMenu = { provider, anchor ->
+                            menuAnchor = anchor
+                            menuProvider = provider
+                        },
+                    )
+                }
+            }
+        }
+
+        ProviderActionsMenu(
+            provider = menuProvider,
+            anchor = menuAnchor,
+            onDismiss = { menuProvider = null },
+            onUpdate = { provider ->
+                menuProvider = null
+                viewModel.updateProvider(provider)
+            },
+            onUpload = { provider ->
+                menuProvider = null
+                requestUpload(provider)
+            },
+        )
+    }
+}
+
+/** Update/upload rows for the provider that opened the menu, composed by the page root. */
+@Composable
+private fun BoxScope.ProviderActionsMenu(
+    provider: Provider?,
+    anchor: GlassPopupAnchor,
+    onDismiss: () -> Unit,
+    onUpdate: (Provider) -> Unit,
+    onUpload: (Provider) -> Unit,
+) {
+    GlassIconDropdownMenu(
+        show = provider != null,
+        onDismissRequest = onDismiss,
+        anchor = anchor,
+        anchorContent = {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
+                contentDescription = null,
+                modifier = Modifier.size(UiDp.dp20),
+                tint = MiuixTheme.colorScheme.primary,
+            )
+        },
+        entries =
+            listOf(
+                DropdownEntry(
+                    items =
+                        listOf(
+                            DropdownItem(
+                                text = YumeTxt.Providers.Action.Update,
+                                onClick = { provider?.let(onUpdate) },
+                            ),
+                            DropdownItem(
+                                text = YumeTxt.Providers.Action.Upload,
+                                onClick = { provider?.let(onUpload) },
+                            ),
+                        )
+                )
+            ),
+        backdrop = glassSurfaceBackdrop(),
+    )
 }
 
 @Suppress("KotlinConstantConditions")
@@ -204,8 +280,8 @@ private fun ProviderCard(
     isUpdating: Boolean,
     onUpdate: () -> Unit,
     onUpload: () -> Unit,
+    onOpenMenu: (GlassPopupAnchor) -> Unit,
 ) {
-    val showPopup = remember { mutableStateOf(false) }
     val colorScheme = MiuixTheme.colorScheme
     val updateBg = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.1f) }
     val updateTint = remember(colorScheme) { colorScheme.primary }
@@ -262,76 +338,50 @@ private fun ProviderCard(
                 // fires it straight away, one that offers both grows this menu out of the button.
                 val hasActionMenu = canUpdate && canUpload
                 val actionAnchor = rememberGlassPopupAnchor()
-                Box {
-                    IconButton(
-                        modifier =
-                            Modifier.glassPopupAnchor(
-                                anchor = actionAnchor,
-                                cornerRadius = UiDp.dp35 / 2,
-                                floating = false,
-                            ),
-                        backgroundColor = updateBg,
-                        minHeight = UiDp.dp35,
-                        minWidth = UiDp.dp35,
-                        enabled = !isUpdating,
-                        onClick = {
-                            when {
-                                hasActionMenu -> showPopup.value = true
-                                canUpdate -> onUpdate()
-                                else -> onUpload()
-                            }
-                        },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = UiDp.dp10),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(UiDp.dp2),
-                        ) {
-                            Icon(
-                                modifier = Modifier.size(UiDp.dp20).glassPopupAnchorContent(actionAnchor),
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
-                                tint = updateTint,
-                                contentDescription = YumeTxt.Providers.Action.Operation,
-                            )
-                            Text(
-                                modifier = Modifier.padding(end = UiDp.dp3),
-                                text =
-                                    if (hasActionMenu) {
-                                        YumeTxt.Providers.Action.Operation
-                                    } else if (canUpdate) {
-                                        YumeTxt.Providers.Action.Update
-                                    } else {
-                                        YumeTxt.Providers.Action.Upload
-                                    },
-                                color = updateTint,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 15.sp,
-                            )
-                        }
-                    }
-
-                    if (hasActionMenu) {
-                        GlassPopupHost(
-                            show = showPopup.value,
-                            onDismissRequest = { showPopup.value = false },
+                IconButton(
+                    modifier =
+                        Modifier.glassPopupAnchor(
                             anchor = actionAnchor,
-                            anchorContent = { GlassTopActionAnchorIcon(MiuixIcons.Symbol.Edit) },
-                        ) {
-                            GlassMenuItem(
-                                text = YumeTxt.Providers.Action.Update,
-                                onClick = {
-                                    showPopup.value = false
-                                    onUpdate()
-                                },
-                            )
-                            GlassMenuItem(
-                                text = YumeTxt.Providers.Action.Upload,
-                                onClick = {
-                                    showPopup.value = false
-                                    onUpload()
-                                },
-                            )
+                            cornerRadius = UiDp.dp35 / 2,
+                            floating = true,
+                        ),
+                    backgroundColor = updateBg,
+                    minHeight = UiDp.dp35,
+                    minWidth = UiDp.dp35,
+                    enabled = !isUpdating,
+                    onClick = {
+                        when {
+                            hasActionMenu -> onOpenMenu(actionAnchor)
+                            canUpdate -> onUpdate()
+                            else -> onUpload()
                         }
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = UiDp.dp10),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(UiDp.dp2),
+                    ) {
+                        Icon(
+                            modifier = Modifier.size(UiDp.dp20).glassPopupAnchorContent(actionAnchor),
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
+                            tint = updateTint,
+                            contentDescription = YumeTxt.Providers.Action.Operation,
+                        )
+                        Text(
+                            modifier = Modifier.padding(end = UiDp.dp3),
+                            text =
+                                if (hasActionMenu) {
+                                    YumeTxt.Providers.Action.Operation
+                                } else if (canUpdate) {
+                                    YumeTxt.Providers.Action.Update
+                                } else {
+                                    YumeTxt.Providers.Action.Upload
+                                },
+                            color = updateTint,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.sp,
+                        )
                     }
                 }
             }
@@ -344,6 +394,7 @@ private fun LazyListScope.providerSection(
     isUpdating: (String) -> Boolean,
     onUpdate: (Provider) -> Unit,
     onUpload: (Provider) -> Unit,
+    onOpenMenu: (Provider, GlassPopupAnchor) -> Unit,
     showTitle: Boolean = true,
 ) {
     if (showTitle) {
@@ -359,6 +410,7 @@ private fun LazyListScope.providerSection(
             isUpdating = isUpdating(providerKey(provider)),
             onUpdate = { onUpdate(provider) },
             onUpload = { onUpload(provider) },
+            onOpenMenu = { anchor -> onOpenMenu(provider, anchor) },
         )
     }
 }

@@ -30,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.feature.editor.editor.CodeEditor
 import com.github.yumeyucca.yumebox.feature.editor.editor.CodeEditorState
+import com.github.yumeyucca.yumebox.feature.editor.editor.SelectionMenuHost
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 
 /**
  * The editing surface every editor screen shows: the code field filling the scaffold body below the top bar, insets
@@ -48,11 +50,14 @@ internal fun EditorSurface(
     paddingValues: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
+    val selectionMenuAnchor = rememberGlassPopupAnchor()
     Box(modifier = modifier.editorBodyInsets(paddingValues)) {
         CodeEditor(
             state = state,
+            selectionMenuAnchor = selectionMenuAnchor,
             modifier = Modifier.fillMaxSize(),
             onTextChange = onTextChange,
         )
+        SelectionMenuHost(controller = state.selectionMenu, anchor = selectionMenuAnchor)
     }
 }

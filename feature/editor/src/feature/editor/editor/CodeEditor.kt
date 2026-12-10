@@ -46,18 +46,20 @@ import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import io.github.rosemoe.sora.widget.subscribeAlways
 import timber.log.Timber
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 
 @Suppress("TooGenericExceptionCaught")
 @Composable
 fun CodeEditor(
     state: CodeEditorState,
+    selectionMenuAnchor: GlassPopupAnchor,
     modifier: Modifier = Modifier,
     fontSizeSp: Float = DefaultEditorFontSizeSp,
     onScroll: ((Int) -> Unit)? = null,
     onTextChange: ((String) -> Unit)? = null,
 ) {
     val editorRef = remember { mutableStateOf<CodeEditor?>(null) }
-    val selectionMenuController = remember { SelectionMenuController() }
+    val selectionMenuController = state.selectionMenu
 
     DisposableEffect(Unit) {
         onDispose {
@@ -121,18 +123,7 @@ fun CodeEditor(
         )
 
         selectionMenuController.state?.let { menuState ->
-            key(menuState) {
-                TextSelectionActionsMenu(
-                    state = menuState,
-                    show = selectionMenuController.isVisible,
-                    onDismiss = selectionMenuController::dismiss,
-                    onDismissFinished = selectionMenuController::finishDismiss,
-                    onAction = { action ->
-                        selectionMenuController.dismissForAction()
-                        menuState.editor.performSelectionAction(action)
-                    },
-                )
-            }
+            key(menuState) { SelectionActionsAnchor(menuState, selectionMenuAnchor) }
         }
     }
 }

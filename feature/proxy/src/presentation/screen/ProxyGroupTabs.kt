@@ -20,34 +20,23 @@
 package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
-import com.github.yumeyucca.yumebox.presentation.component.LocalMainPagerState
-import com.github.yumeyucca.yumebox.presentation.component.NoOpNestedScrollConnection
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
-import com.github.yumeyucca.yumebox.presentation.component.rememberNestedPagerHandoffConnection
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
@@ -88,72 +77,12 @@ internal class ProxyTabScrollState internal constructor() {
 @Composable internal fun rememberProxyTabScrollState(): ProxyTabScrollState = remember { ProxyTabScrollState() }
 
 @Composable
-internal fun rememberProxyGroupPagerState(
-    groups: List<ProxyGroupInfo>,
-    selectedGroupName: String?,
-    onGroupSelected: (ProxyGroupInfo) -> Unit,
-): PagerState {
-    val initialPage = groups.indexOfFirst { group -> group.name == selectedGroupName }.coerceAtLeast(0)
-    val pagerState =
-        rememberPagerState(
-            initialPage = initialPage,
-            pageCount = { groups.size },
-        )
-    val latestOnGroupSelected by rememberUpdatedState(onGroupSelected)
-
-    // Keyed on the page only: a refreshed group list keeps the same page index, and if the list
-    // was re-ordered the group at that index is no longer the one the user picked. Re-selecting
-    // here would overwrite the user's choice with whatever now sits at that index; the effect
-    // below is what realigns the pager after a list change.
-    LaunchedEffect(pagerState.currentPage) { groups.getOrNull(pagerState.currentPage)?.let(latestOnGroupSelected) }
-    LaunchedEffect(selectedGroupName, groups, pagerState.isScrollInProgress) {
-        val selectedIndex = groups.indexOfFirst { group -> group.name == selectedGroupName }
-        if (selectedIndex >= 0 && selectedIndex != pagerState.currentPage && !pagerState.isScrollInProgress) {
-            pagerState.animateScrollToPage(selectedIndex)
-        }
-    }
-
-    return pagerState
-}
-
-@Composable
-internal fun ProxyGroupTabPager(
-    groups: List<ProxyGroupInfo>,
-    pagerState: PagerState,
-    modifier: Modifier = Modifier,
-    pageContent: @Composable (ProxyGroupInfo) -> Unit,
-) {
-    if (groups.isEmpty()) return
-    val parentPagerState = LocalMainPagerState.current.pagerState
-    val handoffConnection =
-        rememberNestedPagerHandoffConnection(
-            parentState = parentPagerState,
-            childState = pagerState,
-        )
-
-    HorizontalPager(
-        state = pagerState,
-        modifier = modifier.fillMaxSize().nestedScroll(handoffConnection),
-        beyondViewportPageCount = 0,
-        userScrollEnabled = true,
-        pageNestedScrollConnection = NoOpNestedScrollConnection,
-        overscrollEffect = null,
-    ) { page ->
-        val group = groups.getOrNull(page)
-        if (group != null) {
-            pageContent(group)
-        }
-    }
-}
-
-@Composable
 internal fun ProxyCollapsingTabs(
     tabs: List<String>,
     selectedTabIndex: Int,
     onTabSelected: (Int) -> Unit,
     topPadding: Dp,
     collapseState: ProxyTabScrollState,
-    scrollable: Boolean = false,
 ) {
     if (tabs.isEmpty()) return
     val density = LocalDensity.current
@@ -172,7 +101,6 @@ internal fun ProxyCollapsingTabs(
             modifier = Modifier.fillMaxWidth(),
             tabHeight = UiDp.dp42,
             backdrop = LocalTopBarBackdrop.current,
-            scrollable = scrollable,
         )
     }
 }

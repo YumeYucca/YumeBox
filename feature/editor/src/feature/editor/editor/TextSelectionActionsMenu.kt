@@ -20,34 +20,29 @@
 package com.github.yumeyucca.yumebox.feature.editor.editor
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.GlassMenuItem
-import com.github.yumeyucca.yumebox.presentation.component.GlassPopupHost
-import com.github.yumeyucca.yumebox.presentation.component.GlassPopupMenuSizing
-import com.github.yumeyucca.yumebox.presentation.component.fixedWidth
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.rosemoe.sora.widget.CodeEditor
-import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.ClipboardPaste
-import io.github.yumeyucca.lucide.lucide.Copy
-import io.github.yumeyucca.lucide.lucide.Scissors
-import io.github.yumeyucca.lucide.lucide.TextCursor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 
 internal enum class SelectionAction {
     Cut,
@@ -86,10 +81,6 @@ internal class SelectionMenuController {
 
     fun dismiss() {
         isVisible = false
-    }
-
-    fun finishDismiss() {
-        if (!isVisible) state = null
     }
 
     fun clear() {
@@ -152,65 +143,108 @@ internal fun CodeEditor.performSelectionAction(action: SelectionAction) {
     }
 }
 
+/**
+ * Places the panel's anchor at the caret.
+ *
+ * The caret offsets are editor-local, so this node has to sit in the editor's own layout; only the panel itself is
+ * hoisted to the page root by [SelectionMenuHost].
+ */
 @Composable
-internal fun TextSelectionActionsMenu(
+internal fun SelectionActionsAnchor(
+    state: SelectionMenuState,
+    anchor: GlassPopupAnchor,
+) {
+    Box(
+        modifier =
+            Modifier.offset { IntOffset(state.anchorX, state.anchorY) }
+                .size(1.dp)
+                .glassPopupAnchor(
+                    anchor = anchor,
+                    cornerRadius = 1.dp,
+                    floating = true,
+                )
+                .glassPopupAnchorContent(anchor)
+    )
+}
+
+/**
+ * The text selection actions, composed where the page draws its other root-level panels.
+ *
+ * The rows follow the selection: copy is always offered, the rest only when the editor can perform them.
+ */
+@Composable
+internal fun BoxScope.SelectionMenuHost(
+    controller: SelectionMenuController,
+    anchor: GlassPopupAnchor,
+) {
+    controller.state?.let { menuState ->
+        TextSelectionActionsMenu(
+            state = menuState,
+            show = controller.isVisible,
+            anchor = anchor,
+            onDismiss = controller::dismiss,
+            onAction = { action ->
+                controller.dismissForAction()
+                menuState.editor.performSelectionAction(action)
+            },
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.TextSelectionActionsMenu(
     state: SelectionMenuState,
     show: Boolean,
+    anchor: GlassPopupAnchor,
     onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
     onAction: (SelectionAction) -> Unit,
 ) {
-    val anchor = rememberGlassPopupAnchor()
-
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            modifier =
-                Modifier.offset { IntOffset(state.anchorX, state.anchorY) }
-                    .size(1.dp)
-                    .glassPopupAnchor(
-                        anchor = anchor,
-                        cornerRadius = 1.dp,
-                        floating = true,
-                    )
-                    .glassPopupAnchorContent(anchor)
-        )
-
-        GlassPopupHost(
-            show = show,
-            onDismissRequest = onDismiss,
-            anchor = anchor,
-            anchorContent = { Box(Modifier.size(1.dp)) },
-            backdrop = LocalTopBarBackdrop.current,
-            sizing = GlassPopupMenuSizing.fixedWidth(150.dp),
-            dismissOnBack = true,
-            onDismissFinished = onDismissFinished,
-        ) {
-            if (state.canCut) {
-                GlassMenuItem(
-                    text = YumeTxt.Editor.Action.Cut,
-                    icon = Lucide.Scissors,
-                    onClick = { onAction(SelectionAction.Cut) },
+    val entries =
+        remember(state.canCut, state.canPaste, state.canSelectAll, onAction) {
+            listOf(
+                DropdownEntry(
+                    items =
+                        buildList {
+                            if (state.canCut) {
+                                add(
+                                    DropdownItem(
+                                        text = YumeTxt.Editor.Action.Cut,
+                                        onClick = { onAction(SelectionAction.Cut) },
+                                    )
+                                )
+                            }
+                            add(
+                                DropdownItem(
+                                    text = YumeTxt.Editor.Action.Copy,
+                                    onClick = { onAction(SelectionAction.Copy) },
+                                )
+                            )
+                            if (state.canPaste) {
+                                add(
+                                    DropdownItem(
+                                        text = YumeTxt.Editor.Action.Paste,
+                                        onClick = { onAction(SelectionAction.Paste) },
+                                    )
+                                )
+                            }
+                            if (state.canSelectAll) {
+                                add(
+                                    DropdownItem(
+                                        text = YumeTxt.Editor.Action.SelectAll,
+                                        onClick = { onAction(SelectionAction.SelectAll) },
+                                    )
+                                )
+                            }
+                        }
                 )
-            }
-            GlassMenuItem(
-                text = YumeTxt.Editor.Action.Copy,
-                icon = Lucide.Copy,
-                onClick = { onAction(SelectionAction.Copy) },
             )
-            if (state.canPaste) {
-                GlassMenuItem(
-                    text = YumeTxt.Editor.Action.Paste,
-                    icon = Lucide.ClipboardPaste,
-                    onClick = { onAction(SelectionAction.Paste) },
-                )
-            }
-            if (state.canSelectAll) {
-                GlassMenuItem(
-                    text = YumeTxt.Editor.Action.SelectAll,
-                    icon = Lucide.TextCursor,
-                    onClick = { onAction(SelectionAction.SelectAll) },
-                )
-            }
         }
-    }
+    GlassIconDropdownMenu(
+        show = show,
+        onDismissRequest = onDismiss,
+        anchor = anchor,
+        anchorContent = { Box(Modifier.size(1.dp)) },
+        entries = entries,
+        backdrop = glassSurfaceBackdrop(),
+    )
 }

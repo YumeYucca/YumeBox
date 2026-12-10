@@ -38,8 +38,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.Spacing
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.TextCursorInput
+import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.glass.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -52,16 +51,10 @@ internal fun OverrideConfigCard(
     isDragging: Boolean,
     isInUse: Boolean,
     isBuiltIn: Boolean,
-    onExport: () -> Unit,
-    onEdit: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: (() -> Unit)?,
+    actionsMenuAnchor: GlassPopupAnchor,
+    onActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var actionsOpen by remember(config.id) { mutableStateOf(false) }
-    var actionsMounted by remember(config.id) { mutableStateOf(false) }
-    val actionsMenuAnchor = rememberGlassPopupAnchor()
-
     AppCard(
         modifier =
             Modifier.fillMaxWidth()
@@ -69,10 +62,7 @@ internal fun OverrideConfigCard(
                 .then(modifier)
                 .alpha(if (isDragging) 0.92f else 1f),
         insideMargin = PaddingValues(UiDp.dp16),
-        onClick = {
-            actionsMounted = true
-            actionsOpen = true
-        },
+        onClick = onActionsClick,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -109,85 +99,67 @@ internal fun OverrideConfigCard(
                         floating = true,
                     )
             ) {
-                OverrideConfigStatusBadge(isBuiltIn = isBuiltIn, isInUse = isInUse)
+                OverrideConfigStatusBadge(
+                    isBuiltIn = isBuiltIn,
+                    isInUse = isInUse,
+                    modifier = Modifier.glassPopupAnchorContent(actionsMenuAnchor),
+                )
             }
         }
     }
-
-    if (actionsMounted) {
-        OverrideConfigActionsMenu(
-            show = actionsOpen,
-            isInUse = isInUse,
-            isBuiltIn = isBuiltIn,
-            onDismiss = { actionsOpen = false },
-            onDismissFinished = { actionsMounted = false },
-            anchor = actionsMenuAnchor,
-            onEdit = onEdit,
-            onRename = onRename,
-            onExport = onExport,
-            onDelete = onDelete,
-        )
-    }
 }
 
+/** What the page-root actions menu acts on, captured when a card's badge is tapped. */
+internal data class OverrideActionTarget(
+    val anchor: GlassPopupAnchor,
+    val isBuiltIn: Boolean,
+    val isInUse: Boolean,
+    val onEdit: () -> Unit,
+    val onRename: () -> Unit,
+    val onExport: () -> Unit,
+    val onDelete: (() -> Unit)?,
+)
+
+/**
+ * The card actions menu, composed by the page root so its page-sized layers are not clipped by the list.
+ *
+ * Rows are [DropdownItem]s; the badge the panel morphs from is the card's own trailing control, reached through the
+ * anchor captured in [target]. The menu stays composed for the page's lifetime so its collapse can play out.
+ */
 @Composable
-private fun OverrideConfigActionsMenu(
+internal fun BoxScope.OverrideConfigActionsMenu(
     show: Boolean,
-    isInUse: Boolean,
-    isBuiltIn: Boolean,
     onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
-    anchor: GlassPopupAnchor,
-    onEdit: () -> Unit,
-    onRename: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: (() -> Unit)?,
+    target: OverrideActionTarget?,
 ) {
-    GlassPopupHost(
+    val fallbackAnchor = rememberGlassPopupAnchor()
+    val entries =
+        remember(target) {
+            val actions = target ?: return@remember emptyList<DropdownEntry>()
+            listOf(
+                DropdownEntry(
+                    items =
+                        buildList {
+                            add(DropdownItem(text = YumeTxt.Override.Card.Edit, onClick = actions.onEdit))
+                            if (!actions.isBuiltIn) {
+                                add(DropdownItem(text = YumeTxt.Override.Card.Rename, onClick = actions.onRename))
+                            }
+                            add(DropdownItem(text = YumeTxt.Override.Card.Export, onClick = actions.onExport))
+                            actions.onDelete?.let { delete ->
+                                add(DropdownItem(text = YumeTxt.Override.Card.Delete, onClick = delete))
+                            }
+                        }
+                )
+            )
+        }
+    GlassIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
-        anchor = anchor,
-        anchorContent = { OverrideConfigStatusBadge(isBuiltIn = isBuiltIn, isInUse = isInUse) },
-        onDismissFinished = onDismissFinished,
-    ) {
-        GlassMenuItem(
-            text = YumeTxt.Override.Card.Edit,
-            icon = Yume.Edit,
-            onClick = {
-                onDismiss()
-                onEdit()
-            },
-        )
-        if (!isBuiltIn) {
-            GlassMenuItem(
-                text = YumeTxt.Override.Card.Rename,
-                icon = Lucide.TextCursorInput,
-                onClick = {
-                    onDismiss()
-                    onRename()
-                },
-            )
-        }
-        GlassMenuItem(
-            text = YumeTxt.Override.Card.Export,
-            icon = Yume.Share,
-            onClick = {
-                onDismiss()
-                onExport()
-            },
-        )
-        if (onDelete != null) {
-            GlassMenuItem(
-                text = YumeTxt.Override.Card.Delete,
-                icon = Yume.Delete,
-                contentColor = AppTheme.colors.status.destructive,
-                onClick = {
-                    onDismiss()
-                    onDelete()
-                },
-            )
-        }
-    }
+        anchor = target?.anchor ?: fallbackAnchor,
+        anchorContent = { target?.let { OverrideConfigStatusBadge(isBuiltIn = it.isBuiltIn, isInUse = it.isInUse) } },
+        entries = entries,
+        backdrop = glassSurfaceBackdrop(),
+    )
 }
 
 /** The single badge the card and its menu anchor share: built-in wins over in-use. */
@@ -195,6 +167,7 @@ private fun OverrideConfigActionsMenu(
 private fun OverrideConfigStatusBadge(
     isBuiltIn: Boolean,
     isInUse: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val active = isInUse && !isBuiltIn
     val spacing = AppTheme.spacing
@@ -202,7 +175,8 @@ private fun OverrideConfigStatusBadge(
 
     Box(
         modifier =
-            Modifier.size(sizes.statusCapsuleHeight + spacing.space4)
+            modifier
+                .size(sizes.statusCapsuleHeight + spacing.space4)
                 .background(
                     color =
                         if (active) {

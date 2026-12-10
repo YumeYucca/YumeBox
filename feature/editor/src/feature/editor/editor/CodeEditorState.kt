@@ -39,6 +39,9 @@ class CodeEditorState(
     var editor: CodeEditor? by mutableStateOf(null)
         internal set
 
+    /** The text-selection panel: the editor anchors it, the page hosts it. */
+    internal val selectionMenu = SelectionMenuController()
+
     private var canUndoState: Boolean by mutableStateOf(false)
     private var canRedoState: Boolean by mutableStateOf(false)
 
