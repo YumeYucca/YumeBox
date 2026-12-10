@@ -157,26 +157,14 @@ class SessionRuntimeSpecFactory(
 
     private fun resolveSelectedUids(excludeUid: Int): List<Int> {
         val selectedPackages =
-            store.accessControlPackages
-                .mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }
-                .toSet()
+            store.accessControlPackages.mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }.toSet()
         if (selectedPackages.isEmpty()) return emptyList()
         val rootUidMap = RootPackageShell.queryPackageUidMap(selectedPackages)
-        val resolvedUids = ArrayList<Int>(selectedPackages.size)
-        val unresolvedPackages = ArrayList<String>()
-        for (pkgKey in selectedPackages) {
-            val uid = rootUidMap?.get(pkgKey) ?: resolvePackageUid(pkgKey)
-            if (uid == null) {
-                unresolvedPackages += pkgKey
-            } else if (uid != excludeUid) {
-                resolvedUids += uid
-            }
-        }
-        check(unresolvedPackages.isEmpty()) {
-            "Unable to resolve access-control UID(s) for ${unresolvedPackages.sorted().joinToString()}; " +
-                "grant root access or remove stale selections."
-        }
-        return resolvedUids.distinct().sorted()
+        return selectedPackages
+            .mapNotNull { pkgKey -> rootUidMap?.get(pkgKey) ?: resolvePackageUid(pkgKey) }
+            .filter { it != excludeUid }
+            .distinct()
+            .sorted()
     }
 
     /**
