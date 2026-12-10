@@ -132,7 +132,9 @@ internal fun MainScreen(
         // launcher would escape this effect and take the composition down with it.
         val shown = runCatching {
             vpnPermissionLauncher.launch(intent)
-        }.onFailure { Timber.e(it, "Could not show the VPN consent prompt") }.isSuccess
+        }
+            .onFailure { Timber.e(it, "Could not show the VPN consent prompt") }
+            .isSuccess
         homeViewModel.consumeVpnPrepareIntent()
         if (!shown) homeViewModel.onVpnPermissionResult(false)
     }
@@ -175,8 +177,10 @@ internal fun MainScreen(
 
     // `LocalNavigator` is provided once by the route stack that hosts this screen; only the
     // right-pane navigator is page-specific, so it is the one thing installed here.
+    val bottomBarTrailingAction = remember { BottomBarTrailingActionState() }
     CompositionLocalProvider(
         LocalDetailNavigator provides if (usesSplitShell) detailNavigator else null,
+        LocalBottomBarTrailingAction provides bottomBarTrailingAction,
         LocalMainPagerState provides mainPagerState,
         LocalHandlePageChange provides handlePageChange,
         LocalBottomBarScrollBehavior provides bottomBarScrollBehavior,
@@ -276,7 +280,7 @@ internal fun MainRootPageContent(state: MainRootPageState) {
         }
 
         BottomBarDestination.Config -> {
-            ProfilesPager(state.mainInnerPadding)
+            ProfilesPager(mainInnerPadding = state.mainInnerPadding, isActive = state.isActive)
         }
     }
 }

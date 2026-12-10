@@ -102,17 +102,18 @@ class AppSettingsViewModel(
 
     val behaviorSectionState: StateFlow<BehaviorSectionState> =
         combine(automaticRestart.state, autoUpdateCurrentProfileOnStart.state) { restart, autoUpdate ->
-            BehaviorSectionState(
-                automaticRestart = restart,
-                autoUpdateCurrentProfileOnStart = autoUpdate,
+                BehaviorSectionState(
+                    automaticRestart = restart,
+                    autoUpdateCurrentProfileOnStart = autoUpdate,
+                )
+            }
+            .stateInWhileSubscribed(
+                viewModelScope,
+                BehaviorSectionState(
+                    automaticRestart = automaticRestart.value,
+                    autoUpdateCurrentProfileOnStart = autoUpdateCurrentProfileOnStart.value,
+                ),
             )
-        }.stateInWhileSubscribed(
-            viewModelScope,
-            BehaviorSectionState(
-                automaticRestart = automaticRestart.value,
-                autoUpdateCurrentProfileOnStart = autoUpdateCurrentProfileOnStart.value,
-            ),
-        )
 
     data class InterfaceSectionState(
         val themeMode: ThemeMode = ThemeMode.Auto,
@@ -128,55 +129,56 @@ class AppSettingsViewModel(
 
     val interfaceSectionState: StateFlow<InterfaceSectionState> =
         combine(
-            combine(
-                themeMode.state,
-                appLanguage.state,
-                themeSeedColorArgb.state,
-                invertOnPrimaryColors.state,
-                bottomBarAutoHide.state,
-            ) { theme, lang, seed, invert, bottomBar ->
+                combine(
+                    themeMode.state,
+                    appLanguage.state,
+                    themeSeedColorArgb.state,
+                    invertOnPrimaryColors.state,
+                    bottomBarAutoHide.state,
+                ) { theme, lang, seed, invert, bottomBar ->
+                    InterfaceSectionState(
+                        themeMode = theme,
+                        appLanguage = lang,
+                        themeSeedColorArgb = seed,
+                        invertOnPrimaryColors = invert,
+                        bottomBarAutoHide = bottomBar,
+                    )
+                },
+                combine(
+                    topBarBlurEnabled.state,
+                    pageScale.state,
+                    classicHomeEnabled.state,
+                    useSystemWallpaper.state,
+                ) { blur, scale, classic, systemWallpaper ->
+                    InterfaceSectionExtras(
+                        topBarBlurEnabled = blur,
+                        pageScale = scale,
+                        classicHomeEnabled = classic,
+                        useSystemWallpaper = systemWallpaper,
+                    )
+                },
+            ) { base, extra ->
+                base.copy(
+                    topBarBlurEnabled = extra.topBarBlurEnabled,
+                    pageScale = extra.pageScale,
+                    classicHomeEnabled = extra.classicHomeEnabled,
+                    useSystemWallpaper = extra.useSystemWallpaper,
+                )
+            }
+            .stateInWhileSubscribed(
+                viewModelScope,
                 InterfaceSectionState(
-                    themeMode = theme,
-                    appLanguage = lang,
-                    themeSeedColorArgb = seed,
-                    invertOnPrimaryColors = invert,
-                    bottomBarAutoHide = bottomBar,
-                )
-            },
-            combine(
-                topBarBlurEnabled.state,
-                pageScale.state,
-                classicHomeEnabled.state,
-                useSystemWallpaper.state,
-            ) { blur, scale, classic, systemWallpaper ->
-                InterfaceSectionExtras(
-                    topBarBlurEnabled = blur,
-                    pageScale = scale,
-                    classicHomeEnabled = classic,
-                    useSystemWallpaper = systemWallpaper,
-                )
-            },
-        ) { base, extra ->
-            base.copy(
-                topBarBlurEnabled = extra.topBarBlurEnabled,
-                pageScale = extra.pageScale,
-                classicHomeEnabled = extra.classicHomeEnabled,
-                useSystemWallpaper = extra.useSystemWallpaper,
+                    themeMode = themeMode.value,
+                    appLanguage = appLanguage.value,
+                    themeSeedColorArgb = themeSeedColorArgb.value,
+                    invertOnPrimaryColors = invertOnPrimaryColors.value,
+                    bottomBarAutoHide = bottomBarAutoHide.value,
+                    topBarBlurEnabled = topBarBlurEnabled.value,
+                    pageScale = pageScale.value,
+                    classicHomeEnabled = classicHomeEnabled.value,
+                    useSystemWallpaper = useSystemWallpaper.value,
+                ),
             )
-        }.stateInWhileSubscribed(
-            viewModelScope,
-            InterfaceSectionState(
-                themeMode = themeMode.value,
-                appLanguage = appLanguage.value,
-                themeSeedColorArgb = themeSeedColorArgb.value,
-                invertOnPrimaryColors = invertOnPrimaryColors.value,
-                bottomBarAutoHide = bottomBarAutoHide.value,
-                topBarBlurEnabled = topBarBlurEnabled.value,
-                pageScale = pageScale.value,
-                classicHomeEnabled = classicHomeEnabled.value,
-                useSystemWallpaper = useSystemWallpaper.value,
-            ),
-        )
 
     private data class InterfaceSectionExtras(
         val topBarBlurEnabled: Boolean,
@@ -240,7 +242,7 @@ class AppSettingsViewModel(
                                 YumeTxt.AppSettings.ServiceSection.ShizukuReady
                             } else {
                                 YumeTxt.AppSettings.ServiceSection.ShizukuPermissionRequired
-                            },
+                            }
                         )
                     }
                 }
@@ -248,9 +250,7 @@ class AppSettingsViewModel(
         }
     }
 
-    data class PrivacySectionState(
-        val excludeFromRecents: Boolean = false,
-    )
+    data class PrivacySectionState(val excludeFromRecents: Boolean = false)
 
     val privacySectionState: StateFlow<PrivacySectionState> =
         excludeFromRecents.state
@@ -268,23 +268,24 @@ class AppSettingsViewModel(
 
     val networkSectionState: StateFlow<NetworkSectionState> =
         combine(
-            customUserAgent.state,
-            autoCheckUpdate.state,
-            updateChannel.state,
-        ) { userAgent, autoCheck, channel ->
-            NetworkSectionState(
-                autoCheckUpdate = autoCheck,
-                customUserAgent = userAgent,
-                updateChannel = AppUpdateChannel.resolve(channel, BuildInfo.UPDATE_CHANNEL),
+                customUserAgent.state,
+                autoCheckUpdate.state,
+                updateChannel.state,
+            ) { userAgent, autoCheck, channel ->
+                NetworkSectionState(
+                    autoCheckUpdate = autoCheck,
+                    customUserAgent = userAgent,
+                    updateChannel = AppUpdateChannel.resolve(channel, BuildInfo.UPDATE_CHANNEL),
+                )
+            }
+            .stateInWhileSubscribed(
+                viewModelScope,
+                NetworkSectionState(
+                    autoCheckUpdate = autoCheckUpdate.value,
+                    customUserAgent = customUserAgent.value,
+                    updateChannel = AppUpdateChannel.resolve(updateChannel.value, BuildInfo.UPDATE_CHANNEL),
+                ),
             )
-        }.stateInWhileSubscribed(
-            viewModelScope,
-            NetworkSectionState(
-                autoCheckUpdate = autoCheckUpdate.value,
-                customUserAgent = customUserAgent.value,
-                updateChannel = AppUpdateChannel.resolve(updateChannel.value, BuildInfo.UPDATE_CHANNEL),
-            ),
-        )
 
     data class MoeHomeSectionState(
         val themeMode: ThemeMode = ThemeMode.Auto,
@@ -296,29 +297,30 @@ class AppSettingsViewModel(
 
     val moeHomeSectionState: StateFlow<MoeHomeSectionState> =
         combine(
-            themeMode.state,
-            classicHomeEnabled.state,
-            useSystemWallpaper.state,
-            moeHomeQuote.state,
-            moeSidebarExpanded.state,
-        ) { theme, classic, systemWallpaper, quote, sidebar ->
-            MoeHomeSectionState(
-                themeMode = theme,
-                classicHomeEnabled = classic,
-                useSystemWallpaper = systemWallpaper,
-                moeHomeQuote = quote,
-                sidebarExpanded = sidebar,
+                themeMode.state,
+                classicHomeEnabled.state,
+                useSystemWallpaper.state,
+                moeHomeQuote.state,
+                moeSidebarExpanded.state,
+            ) { theme, classic, systemWallpaper, quote, sidebar ->
+                MoeHomeSectionState(
+                    themeMode = theme,
+                    classicHomeEnabled = classic,
+                    useSystemWallpaper = systemWallpaper,
+                    moeHomeQuote = quote,
+                    sidebarExpanded = sidebar,
+                )
+            }
+            .stateInWhileSubscribed(
+                viewModelScope,
+                MoeHomeSectionState(
+                    themeMode = themeMode.value,
+                    classicHomeEnabled = classicHomeEnabled.value,
+                    useSystemWallpaper = useSystemWallpaper.value,
+                    moeHomeQuote = moeHomeQuote.value,
+                    sidebarExpanded = moeSidebarExpanded.value,
+                ),
             )
-        }.stateInWhileSubscribed(
-            viewModelScope,
-            MoeHomeSectionState(
-                themeMode = themeMode.value,
-                classicHomeEnabled = classicHomeEnabled.value,
-                useSystemWallpaper = useSystemWallpaper.value,
-                moeHomeQuote = moeHomeQuote.value,
-                sidebarExpanded = moeSidebarExpanded.value,
-            ),
-        )
 
     fun onThemeModeChange(mode: ThemeMode) = themeMode.set(mode)
 

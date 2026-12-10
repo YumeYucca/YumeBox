@@ -212,8 +212,7 @@ private fun MoeHomePanel(
     val corner = lerpDp(UiDp.dp0, screenCorner, sidebar)
     Box(
         modifier =
-            Modifier
-                .fillMaxSize()
+            Modifier.fillMaxSize()
                 .padding(start = lerpDp(UiDp.dp0, contentStart, sidebar))
                 .background(
                     color = state.contentSurface,
@@ -222,7 +221,7 @@ private fun MoeHomePanel(
                             topStart = corner,
                             bottomStart = corner,
                         ),
-                ),
+                )
     ) {
         MoeHeroCard(
             state = state,
@@ -261,13 +260,15 @@ private fun MoeHeroCard(
                 start = MoeUi.Hero.containerHorizontalInset,
                 end = MoeUi.Hero.containerHorizontalInset,
                 top = geometry.top,
-            ).height(geometry.height)
+            )
+            .height(geometry.height)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { doubleTap.value?.invoke() },
                     onLongPress = { pickWallpaper() },
                 )
-            }.graphicsLayer {
+            }
+            .graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 0f)
                 // At rest the eased term is exactly 0, so the hero sits at scale 1 without a
                 // special case. Derived here rather than in the caller so a page turn only
@@ -276,7 +277,8 @@ private fun MoeHeroCard(
                 val scale = lerpFloat(1f, MoeUi.Hero.pageTurnScale, pageTurn)
                 scaleX = scale
                 scaleY = scale
-            }.squircleClip(geometry.radius),
+            }
+            .squircleClip(geometry.radius)
     ) {
         MoeHeroOverlay(state, headerContent)
     }
@@ -296,8 +298,7 @@ private fun BoxScope.MoeHeroOverlay(
         modifier = Modifier.matchParentSize(),
     )
     Box(
-        Modifier
-            .matchParentSize()
+        Modifier.matchParentSize()
             .background(
                 Brush.verticalGradient(
                     // Fully opaque from 0.92 so the rounded corner band never lets the
@@ -308,15 +309,14 @@ private fun BoxScope.MoeHeroOverlay(
                     0.82f to state.contentSurface.copy(alpha = 0.88f),
                     0.92f to state.contentSurface,
                     1f to state.contentSurface,
-                ),
-            ),
+                )
+            )
     )
     headerContent()
     AnimatedVisibility(
         visible = state.isRunning,
         modifier =
-            Modifier
-                .align(Alignment.BottomStart)
+            Modifier.align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .padding(
                     start = MoeUi.Hero.contentHorizontalInset,

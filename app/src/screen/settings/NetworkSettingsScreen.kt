@@ -27,20 +27,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.PlaneTakeoff
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
-import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.Ghost
-import io.github.yumeyucca.lucide.lucide.MonitorSmartphone
 import org.koin.androidx.compose.koinViewModel
 import top.yukonga.miuix.kmp.basic.*
 
@@ -122,7 +116,6 @@ private fun RunModeSection(
                     GlassDropdownOption(
                         value = mode,
                         label = mode.title,
-                        icon = mode.icon,
                         enabled =
                             when (mode) {
                                 RunMode.VpnService -> true
@@ -218,15 +211,6 @@ private val RunMode.title: String
             RunMode.VpnService -> YumeTxt.NetworkSettings.RunMode.VpnServiceTitle
             RunMode.Tun -> YumeTxt.NetworkSettings.RunMode.TunTitle
             RunMode.Ebpf -> YumeTxt.NetworkSettings.RunMode.EbpfTitle
-        }
-
-/** Leading icon of a run mode inside the mode dropdown. */
-private val RunMode.icon: ImageVector
-    get() =
-        when (this) {
-            RunMode.VpnService -> Yume.PlaneTakeoff
-            RunMode.Tun -> Lucide.MonitorSmartphone
-            RunMode.Ebpf -> Lucide.Ghost
         }
 
 private fun kernelLabel(id: String, commit: String? = null, name: String? = null): String {

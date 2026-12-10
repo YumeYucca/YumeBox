@@ -32,13 +32,12 @@ internal fun SystemWallpaperPreferenceItem(
         }
 
     DisposableEffect(lifecycleOwner, waitingForAccess) {
-        val observer =
-            LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME && waitingForAccess && SystemWallpaperAccess.isGranted(context)) {
-                    waitingForAccess = false
-                    currentOnCheckedChange(true)
-                }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && waitingForAccess && SystemWallpaperAccess.isGranted(context)) {
+                waitingForAccess = false
+                currentOnCheckedChange(true)
             }
+        }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }

@@ -26,9 +26,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -231,7 +233,11 @@ private fun MainPagerHost(
             flingBehavior = pagerFlingBehavior,
             userScrollEnabled = true,
             overscrollEffect = null,
-            pageNestedScrollConnection = NoOpNestedScrollConnection,
+            pageNestedScrollConnection =
+                PagerDefaults.pageNestedScrollConnection(
+                    state = mainPagerState.pagerState,
+                    orientation = Orientation.Horizontal,
+                ),
         ) { page ->
             val destination = tabs.destinationAt(page)
             MainRootPageContent(

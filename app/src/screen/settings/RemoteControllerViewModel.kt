@@ -60,19 +60,20 @@ class RemoteControllerViewModel(
 
     val sectionState: StateFlow<SectionState> =
         combine(controllerEnabled, backends, activeBackendId) { enabled, list, activeId ->
-            SectionState(
-                controllerEnabled = enabled,
-                backends = list,
-                activeBackendId = activeId,
+                SectionState(
+                    controllerEnabled = enabled,
+                    backends = list,
+                    activeBackendId = activeId,
+                )
+            }
+            .stateInWhileSubscribed(
+                viewModelScope,
+                SectionState(
+                    controllerEnabled = store.controllerEnabled.value,
+                    backends = store.backends.value,
+                    activeBackendId = store.activeBackendId.value,
+                ),
             )
-        }.stateInWhileSubscribed(
-            viewModelScope,
-            SectionState(
-                controllerEnabled = store.controllerEnabled.value,
-                backends = store.backends.value,
-                activeBackendId = store.activeBackendId.value,
-            ),
-        )
 
     fun setEnabled(enabled: Boolean) {
         store.controllerEnabled.set(enabled)

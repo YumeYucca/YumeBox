@@ -45,14 +45,20 @@ import com.github.yumeyucca.yumebox.core.model.LogMessage
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.rememberCollapsedTopPadding
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
@@ -72,33 +78,48 @@ private val LogLevelFilter.label: String
             LogLevelFilter.Error -> YumeTxt.Log.Level.Error
         }
 
+/** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
 @Composable
-private fun LogLevelFilterMenu(
+private fun LogLevelFilterGlyph() {
+    Icon(
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
+        contentDescription = null,
+        tint = MiuixTheme.colorScheme.onSurface,
+        modifier = Modifier.size(UiDp.dp22),
+    )
+}
+
+@Composable
+private fun BoxScope.LogLevelFilterMenu(
     show: Boolean,
     onDismiss: () -> Unit,
     levelFilter: LogLevelFilter,
     onSelect: (LogLevelFilter) -> Unit,
     anchor: GlassPopupAnchor,
 ) {
-    GlassPopupHost(
+    val entries =
+        remember(levelFilter, onSelect) {
+            listOf(
+                DropdownEntry(
+                    items =
+                        LogLevelFilter.entries.map { filter ->
+                            DropdownItem(
+                                text = filter.label,
+                                selected = filter == levelFilter,
+                                onClick = { if (filter != levelFilter) onSelect(filter) },
+                            )
+                        }
+                )
+            )
+        }
+    GlassIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
-        anchorContent = { GlassTopActionAnchorIcon(MiuixIcons.Symbol.Filter) },
-    ) {
-        LogLevelFilter.entries.forEach { filter ->
-            GlassMenuItem(
-                text = filter.label,
-                selected = filter == levelFilter,
-                onClick = {
-                    if (filter != levelFilter) {
-                        onSelect(filter)
-                    }
-                    onDismiss()
-                },
-            )
-        }
-    }
+        anchorContent = { LogLevelFilterGlyph() },
+        entries = entries,
+        backdrop = glassSurfaceBackdrop(),
+    )
 }
 
 @Composable
@@ -141,11 +162,8 @@ fun LogScreen(navigator: Navigator) {
                     dynamicTopPadding = dynamicTopPadding,
                     startPadding = listStartPadding,
                     endPadding = listEndPadding,
-                    levelFilter = screen.levelFilter,
-                    onLevelFilterSelected = viewModel::setLevelFilter,
                     levelFilterAnchor = levelFilterAnchor,
-                    showLevelPopup = showLevelPopup,
-                    onShowLevelPopupChange = { showLevelPopup = it },
+                    onLevelFilterClick = { showLevelPopup = true },
                 )
             }
         ) { innerPadding ->
@@ -166,6 +184,14 @@ fun LogScreen(navigator: Navigator) {
             searchListState = searchListState,
             topPadding = dynamicTopPadding,
             bottomPadding = mainLikePadding.calculateBottomPadding(),
+        )
+
+        LogLevelFilterMenu(
+            show = showLevelPopup,
+            onDismiss = { showLevelPopup = false },
+            levelFilter = screen.levelFilter,
+            onSelect = viewModel::setLevelFilter,
+            anchor = levelFilterAnchor,
         )
     }
 }
@@ -246,11 +272,11 @@ private fun LogSearchOverlay(
 }
 
 /**
- * The log page's top bar: the level filter action (with its glass popup) and the search field that rides along with the
- * collapsing bar.
+ * The log page's top bar: the level filter action and the search field that rides along with the collapsing bar.
  *
  * The filter icon is bound to [levelFilterAnchor] here and not at the call site because a `GlassPopupAnchor` only works
  * when the button and the popup agree on it — splitting the two halves across a parameter list is how they drift apart.
+ * The panel itself is composed by the page root: a bar clips its own contents, and the menu layers are page-sized.
  */
 @Composable
 private fun LogTopBar(
@@ -259,41 +285,30 @@ private fun LogTopBar(
     dynamicTopPadding: Dp,
     startPadding: Dp,
     endPadding: Dp,
-    levelFilter: LogLevelFilter,
-    onLevelFilterSelected: (LogLevelFilter) -> Unit,
     levelFilterAnchor: GlassPopupAnchor,
-    showLevelPopup: Boolean,
-    onShowLevelPopupChange: (Boolean) -> Unit,
+    onLevelFilterClick: () -> Unit,
 ) {
     search.TopAppBarAnim {
         TopBar(
             title = YumeTxt.Log.Title,
             scrollBehavior = scrollBehavior,
             actions = {
-                Box(
+                GlassIconButton(
+                    onClick = onLevelFilterClick,
                     modifier =
                         Modifier.glassPopupAnchor(
                             anchor = levelFilterAnchor,
-                            cornerRadius = GlassTopActionDefaults.IconSize / 2,
+                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
                             floating = true,
-                        )
+                        ),
                 ) {
-                    IconButton(onClick = { onShowLevelPopupChange(true) }) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
-                            contentDescription = YumeTxt.Log.Level.Filter,
-                            tint = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.glassPopupAnchorContent(levelFilterAnchor),
-                        )
-                    }
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
+                        contentDescription = YumeTxt.Log.Level.Filter,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(levelFilterAnchor),
+                    )
                 }
-                LogLevelFilterMenu(
-                    show = showLevelPopup,
-                    onDismiss = { onShowLevelPopupChange(false) },
-                    levelFilter = levelFilter,
-                    onSelect = onLevelFilterSelected,
-                    anchor = levelFilterAnchor,
-                )
             },
             bottomContent = {
                 search.CollapsedBar(

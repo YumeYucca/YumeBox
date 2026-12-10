@@ -71,9 +71,7 @@ sealed interface Route {
     data object Log : Route
 
     /** Routing rules and outbound providers: runtime rules from GET /rules (not custom routing). */
-    data class RulesAndProviders(
-        val tab: RulesProvidersTab = RulesProvidersTab.Rules,
-    ) : Route
+    data class RulesAndProviders(val tab: RulesProvidersTab = RulesProvidersTab.Rules) : Route
 
     data object About : Route
 
@@ -88,19 +86,13 @@ sealed interface Route {
      * indistinguishable from the first and could be dropped, leaving the editor unopenable until its page was left and
      * re-entered.
      */
-    data class OverrideConfigPreview(
-        val previewId: Long,
-    ) : Route
+    data class OverrideConfigPreview(val previewId: Long) : Route
 
     /** "编辑配置" page for one profile: profile fields and config-file facts. */
-    data class ProfileEdit(
-        val profileId: String,
-    ) : Route
+    data class ProfileEdit(val profileId: String) : Route
 
     /** "覆写" page for one profile: custom routing and override selection. */
-    data class ProfileOverride(
-        val profileId: String,
-    ) : Route
+    data class ProfileOverride(val profileId: String) : Route
 
     data object Feature : Route
 

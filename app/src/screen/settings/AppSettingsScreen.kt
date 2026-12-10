@@ -56,7 +56,8 @@ fun AppSettingsScreen(navigator: Navigator) {
     val scrollBehavior = MiuixScrollBehavior()
     val viewModel = koinViewModel<AppSettingsViewModel>()
 
-    GlassScaffold(topBar = { TopBar(title = YumeTxt.AppSettings.Title, scrollBehavior = scrollBehavior) }) { innerPadding ->
+    GlassScaffold(topBar = { TopBar(title = YumeTxt.AppSettings.Title, scrollBehavior = scrollBehavior) }) {
+        innerPadding ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,
             scaffoldPadding = innerPadding,
@@ -66,7 +67,7 @@ fun AppSettingsScreen(navigator: Navigator) {
             item { AppThemeColorSettingsSection(viewModel) }
             item {
                 AppNotificationSettingsSection(
-                    onOpenNotificationSettings = { navigator.push(Route.NotificationSettings) },
+                    onOpenNotificationSettings = { navigator.push(Route.NotificationSettings) }
                 )
             }
             item { AppInterfaceSettingsSection(viewModel) }
@@ -239,7 +240,7 @@ private fun AppServiceSettingsSection(viewModel: AppSettingsViewModel) {
                     context.startActivitySafely(
                         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                             data = "package:${context.packageName}".toUri()
-                        },
+                        }
                     )
                 }
             },

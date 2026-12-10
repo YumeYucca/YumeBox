@@ -129,14 +129,13 @@ fun MoeHomePage(
     DisposableEffect(homeViewModel) { onDispose { homeViewModel.setHomeScreenActive(false) } }
 
     DisposableEffect(lifecycleOwner, homeViewModel, isActive) {
-        val observer =
-            LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    homeViewModel.reconcileRuntimeState()
-                    if (isActive) appUpdateViewModel.refresh()
-                    wallpaperRefreshKey++
-                }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                homeViewModel.reconcileRuntimeState()
+                if (isActive) appUpdateViewModel.refresh()
+                wallpaperRefreshKey++
             }
+        }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
@@ -255,7 +254,7 @@ fun MoeHomePage(
                         initialZoom = wallpaperZoom,
                         initialBiasX = wallpaperBiasX,
                         initialBiasY = wallpaperBiasY,
-                    ),
+                    )
                 )
             }
         }

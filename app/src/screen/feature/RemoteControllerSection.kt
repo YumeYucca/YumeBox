@@ -154,7 +154,7 @@ fun RemoteControllerSection(
                             port = port,
                             secret = secret.trim(),
                             protocol = form.protocol,
-                        ),
+                        )
                     )
                 }
                 sheetVisible = false
@@ -186,12 +186,7 @@ private fun BackendEditSheet(
     var port by remember(form) { mutableStateOf(form.port) }
     var secret by remember(form) { mutableStateOf(form.secret) }
 
-    val normalizedHost =
-        host
-            .trim()
-            .removePrefix("http://")
-            .removePrefix("https://")
-            .trimEnd('/')
+    val normalizedHost = host.trim().removePrefix("http://").removePrefix("https://").trimEnd('/')
     val parsedPort = port.trim().toIntOrNull()
     val portValid = parsedPort != null && parsedPort in 1..65535
     val canConfirm = normalizedHost.isNotEmpty() && portValid
@@ -337,8 +332,7 @@ private fun parseHostPortInput(
     currentPort: String,
 ): HostPortInput {
     val endpoint =
-        raw
-            .trim()
+        raw.trim()
             .removePrefix("http://")
             .removePrefix("https://")
             .substringBefore('/')

@@ -220,21 +220,19 @@ fun MoeWallpaperCropScreen(
 
             Box(
                 modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
+                    Modifier.align(Alignment.TopCenter)
                         .offset(y = windowTop)
                         .size(width = windowWidth, height = windowHeight)
-                        .clip(windowShape),
+                        .clip(windowShape)
             ) {
                 Box(
                     modifier =
-                        Modifier
-                            .wrapContentSize(align = Alignment.Center, unbounded = true)
+                        Modifier.wrapContentSize(align = Alignment.Center, unbounded = true)
                             .requiredSize(width = screenWidth, height = screenHeight)
                             .graphicsLayer {
                                 scaleX = previewScale
                                 scaleY = previewScale
-                            },
+                            }
                 ) {
                     CompositionLocalProvider(LocalUseSystemWallpaper provides previewUsesSystemWallpaper) {
                         HomePreview(
@@ -255,16 +253,18 @@ fun MoeWallpaperCropScreen(
                 // Covers the preview so it only pans the picture; the home's own taps stay inert here.
                 Box(
                     modifier =
-                        Modifier
-                            .matchParentSize()
-                            .pointerInput(viewportLayout.maxShiftX, viewportLayout.maxShiftY, previewScale) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    // Window pixels are scaled-down screen pixels.
-                                    biasX = panBias(biasX, dragAmount.x / previewScale, viewportLayout.maxShiftX)
-                                    biasY = panBias(biasY, dragAmount.y / previewScale, viewportLayout.maxShiftY)
-                                }
-                            },
+                        Modifier.matchParentSize().pointerInput(
+                            viewportLayout.maxShiftX,
+                            viewportLayout.maxShiftY,
+                            previewScale,
+                        ) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                // Window pixels are scaled-down screen pixels.
+                                biasX = panBias(biasX, dragAmount.x / previewScale, viewportLayout.maxShiftX)
+                                biasY = panBias(biasY, dragAmount.y / previewScale, viewportLayout.maxShiftY)
+                            }
+                        }
                 )
             }
 
@@ -317,15 +317,14 @@ fun MoeWallpaperCropScreen(
 
             WallpaperEditorToolRow(
                 modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
+                    Modifier.align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(screenHeight - windowTop - windowHeight)
                         .navigationBarsPadding(),
                 hasCustomWallpaper = hasCustomWallpaper,
                 onPickWallpaper = {
                     wallpaperPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 },
                 onClearWallpaper = {
@@ -372,14 +371,14 @@ private fun panBias(bias: Float, delta: Float, maxShift: Float): Float {
 
 /** Reads the picture's pixel size; an unreadable or blank source measures the bundled wallpaper it falls back to. */
 private fun readWallpaperBounds(context: Context, source: String): Pair<Int, Int>? {
-    fun decode(open: () -> java.io.InputStream?): Pair<Int, Int>? =
-        runCatching {
-            open()?.use { input ->
-                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeStream(input, null, options)
-                if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
-            }
-        }.getOrNull()
+    fun decode(open: () -> java.io.InputStream?): Pair<Int, Int>? = runCatching {
+        open()?.use { input ->
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeStream(input, null, options)
+            if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
+        }
+    }
+        .getOrNull()
 
     val custom = if (source.isBlank()) null else decode { context.contentResolver.openInputStream(source.toUri()) }
     return custom ?: decode { context.resources.openRawResource(R.drawable.wallpaper) }
@@ -410,25 +409,23 @@ private fun HomePreview(
             label = "wallpaper_sidebar_preview",
         )
     val settledProgress = remember { mutableFloatStateOf(1f) }
-    val icons =
-        remember {
-            listOf(
-                MoeSidebarIconItem(Yume.Zashboard) {},
-                MoeSidebarIconItem(Yume.PackageCheck) {},
-                MoeSidebarIconItem(Yume.Bolt) {},
-                MoeSidebarIconItem(Yume.Palette) {},
-            )
-        }
-    val actions =
-        remember {
-            MoeHomeActions(
-                toggleSidebar = {},
-                pickWallpaper = {},
-                openSettings = {},
-                toggleProxy = {},
-                openUpdate = {},
-            )
-        }
+    val icons = remember {
+        listOf(
+            MoeSidebarIconItem(Yume.Zashboard) {},
+            MoeSidebarIconItem(Yume.PackageCheck) {},
+            MoeSidebarIconItem(Yume.Bolt) {},
+            MoeSidebarIconItem(Yume.Palette) {},
+        )
+    }
+    val actions = remember {
+        MoeHomeActions(
+            toggleSidebar = {},
+            pickWallpaper = {},
+            openSettings = {},
+            toggleProxy = {},
+            openUpdate = {},
+        )
+    }
     val state =
         MoeHomeLayoutState(
             wallpaperUri = wallpaperUri,
@@ -503,8 +500,7 @@ private fun EditorCapsuleButton(
 ) {
     Box(
         modifier =
-            Modifier
-                .width(84.dp)
+            Modifier.width(84.dp)
                 .height(EditorCapsuleHeight)
                 .clip(CircleShape)
                 .background(container)
@@ -527,12 +523,11 @@ private fun SidebarPreviewSwitch(
 ) {
     BoxWithConstraints(
         modifier =
-            Modifier
-                .width(120.dp)
+            Modifier.width(120.dp)
                 .height(EditorCapsuleHeight)
                 .clip(CircleShape)
                 .background(EditorToolContainer)
-                .padding(3.dp),
+                .padding(3.dp)
     ) {
         val halfWidth = maxWidth / 2
         val thumbOffset by
@@ -543,12 +538,11 @@ private fun SidebarPreviewSwitch(
             )
         Box(
             modifier =
-                Modifier
-                    .offset(x = thumbOffset)
+                Modifier.offset(x = thumbOffset)
                     .width(halfWidth)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.16f)),
+                    .background(Color.White.copy(alpha = 0.16f))
         )
         Row(modifier = Modifier.fillMaxSize()) {
             SidebarPreviewOption(
@@ -608,12 +602,11 @@ private fun WallpaperEditorToolRow(
             Spacer(modifier = Modifier.width(4.dp))
             Box(
                 modifier =
-                    Modifier
-                        .padding(EditorToolButtonPadding)
+                    Modifier.padding(EditorToolButtonPadding)
                         .width(2.dp)
                         .height(36.dp)
                         .clip(CircleShape)
-                        .background(EditorToolContainer),
+                        .background(EditorToolContainer)
             )
             Spacer(modifier = Modifier.width(4.dp))
             EditorToolButton(
@@ -635,8 +628,7 @@ private fun EditorToolButton(
 ) {
     Box(
         modifier =
-            Modifier
-                .padding(EditorToolButtonPadding)
+            Modifier.padding(EditorToolButtonPadding)
                 .size(EditorToolButtonSize)
                 .clip(CircleShape)
                 .background(container)

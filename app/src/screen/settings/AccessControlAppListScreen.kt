@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.AccessControlSortMode
@@ -37,10 +38,14 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -57,11 +62,16 @@ fun AccessControlAppListScreen() {
     CollectAccessControlErrors(viewModel)
 
     val mainListState = rememberLazyListState()
-    val backdrop = LocalTopBarBackdrop.current
     val search = rememberSearchPagerState()
     val dynamicTopPadding by rememberCollapsedTopPadding(scrollBehavior)
     val listStartPadding = spacing.screenHorizontal
     val listEndPadding = spacing.screenHorizontal
+    // Menus live at the page root, the way Miuix composes its own: a bar clips its contents and the panel layers are
+    // page-sized.
+    var showSortMenu by remember { mutableStateOf(false) }
+    var showOperationsMenu by remember { mutableStateOf(false) }
+    val sortMenuAnchor = rememberGlassPopupAnchor()
+    val operationsMenuAnchor = rememberGlassPopupAnchor()
 
     InstalledAppsPermissionRequest(
         needsPermission = uiState.needsMiuiPermission,
@@ -82,10 +92,13 @@ fun AccessControlAppListScreen() {
             scrollBehavior = scrollBehavior,
             uiState = uiState,
             viewModel = viewModel,
-            backdrop = backdrop,
             topPadding = dynamicTopPadding,
             apps = filteredApps,
             listState = mainListState,
+            sortMenuAnchor = sortMenuAnchor,
+            operationsMenuAnchor = operationsMenuAnchor,
+            onSortMenuClick = { showSortMenu = !showSortMenu },
+            onOperationsMenuClick = { showOperationsMenu = !showOperationsMenu },
         )
 
         AccessControlAppListSearch(
@@ -101,7 +114,46 @@ fun AccessControlAppListScreen() {
             uiState = uiState,
             viewModel = viewModel,
         )
+
+        AccessControlSortMenu(
+            show = showSortMenu,
+            onDismiss = { showSortMenu = false },
+            sortMode = uiState.sortMode,
+            onSortSelected = viewModel::onSortModeChange,
+            anchor = sortMenuAnchor,
+            anchorContent = { AccessControlMenuGlyph(Yume.ListChevronsUpDown) },
+        )
+        AccessControlOperationsMenu(
+            show = showOperationsMenu,
+            onDismiss = { showOperationsMenu = false },
+            anchor = operationsMenuAnchor,
+            anchorContent = { AccessControlMenuGlyph(Yume.Bolt) },
+            uiState = uiState,
+            actions =
+                remember(viewModel) {
+                    AccessControlMenuActions(
+                        onShowSystemAppsChange = viewModel::onShowSystemAppsChange,
+                        onSelectedFirstChange = viewModel::onSelectedFirstChange,
+                        onSelectAll = viewModel::selectAll,
+                        onDeselectAll = viewModel::deselectAll,
+                        onInvertSelection = viewModel::invertSelection,
+                        onSelectChinaApps = viewModel::selectChinaAppsInCurrentList,
+                        onSelectNonChinaApps = viewModel::selectNonChinaAppsInCurrentList,
+                    )
+                },
+        )
     }
+}
+
+/** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
+@Composable
+private fun AccessControlMenuGlyph(imageVector: ImageVector) {
+    Icon(
+        imageVector = imageVector,
+        contentDescription = null,
+        modifier = Modifier.size(UiDp.dp22),
+        tint = MiuixTheme.colorScheme.onSurface,
+    )
 }
 
 /** The page scaffold: the animated top bar and the loading-or-list body beneath it. */
@@ -111,25 +163,29 @@ private fun AccessControlAppListScaffold(
     scrollBehavior: ScrollBehavior,
     uiState: AccessControlViewModel.UiState,
     viewModel: AccessControlViewModel,
-    backdrop: LayerBackdrop?,
     topPadding: Dp,
     apps: List<AccessControlViewModel.AppInfo>,
     listState: LazyListState,
+    sortMenuAnchor: GlassPopupAnchor,
+    operationsMenuAnchor: GlassPopupAnchor,
+    onSortMenuClick: () -> Unit,
+    onOperationsMenuClick: () -> Unit,
 ) {
     val startPadding = AppTheme.spacing.screenHorizontal
     val endPadding = AppTheme.spacing.screenHorizontal
 
-    Scaffold(
+    GlassScaffold(
         topBar = {
             AccessControlAppListTopBar(
                 search = search,
                 scrollBehavior = scrollBehavior,
-                uiState = uiState,
-                viewModel = viewModel,
-                backdrop = backdrop,
                 topPadding = topPadding,
                 startPadding = startPadding,
                 endPadding = endPadding,
+                sortMenuAnchor = sortMenuAnchor,
+                operationsMenuAnchor = operationsMenuAnchor,
+                onSortMenuClick = onSortMenuClick,
+                onOperationsMenuClick = onOperationsMenuClick,
             )
         }
     ) { innerPadding ->
@@ -165,12 +221,13 @@ private fun AccessControlAppListScaffold(
 private fun AccessControlAppListTopBar(
     search: SearchPagerState,
     scrollBehavior: ScrollBehavior,
-    uiState: AccessControlViewModel.UiState,
-    viewModel: AccessControlViewModel,
-    backdrop: LayerBackdrop?,
     topPadding: Dp,
     startPadding: Dp,
     endPadding: Dp,
+    sortMenuAnchor: GlassPopupAnchor,
+    operationsMenuAnchor: GlassPopupAnchor,
+    onSortMenuClick: () -> Unit,
+    onOperationsMenuClick: () -> Unit,
 ) {
     search.TopAppBarAnim {
         TopBar(
@@ -178,9 +235,10 @@ private fun AccessControlAppListTopBar(
             scrollBehavior = scrollBehavior,
             actions = {
                 AccessControlAppListTopActions(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    backdrop = backdrop,
+                    sortMenuAnchor = sortMenuAnchor,
+                    operationsMenuAnchor = operationsMenuAnchor,
+                    onSortMenuClick = onSortMenuClick,
+                    onOperationsMenuClick = onOperationsMenuClick,
                 )
             },
             bottomContent = {
@@ -196,70 +254,51 @@ private fun AccessControlAppListTopBar(
 }
 
 /**
- * Sort and batch-operation buttons, sharing one glass pill.
+ * Sort and batch-operation buttons, each Miuix's own [GlassIconButton] carrying the menu it opens.
  *
- * The two popup flags and their anchors belong to the menus they open, so they are remembered here instead of by the
- * screen.
+ * The panels are composed by the page root instead: a bar clips its own contents, and the menu layers are page-sized.
  */
 @Composable
 private fun AccessControlAppListTopActions(
-    uiState: AccessControlViewModel.UiState,
-    viewModel: AccessControlViewModel,
-    backdrop: LayerBackdrop?,
+    sortMenuAnchor: GlassPopupAnchor,
+    operationsMenuAnchor: GlassPopupAnchor,
+    onSortMenuClick: () -> Unit,
+    onOperationsMenuClick: () -> Unit,
 ) {
-    var showActionsMenu by remember { mutableStateOf(false) }
-    val actionsMenuAnchor = rememberGlassPopupAnchor()
-    var showSortMenu by remember { mutableStateOf(false) }
-    val sortMenuAnchor = rememberGlassPopupAnchor()
-
-    // 与节点页一致：剩余两个操作收进同一枚玻璃胶囊。
-    GlassTopActionPill(
-        actions =
-            listOf(
-                GlassTopAction(
-                    icon = Yume.ListChevronsUpDown,
-                    contentDescription = YumeTxt.AccessControl.Settings.SortMode,
-                    onClick = { showSortMenu = !showSortMenu },
+    Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
+        GlassIconButton(
+            onClick = onSortMenuClick,
+            modifier =
+                Modifier.glassPopupAnchor(
                     anchor = sortMenuAnchor,
-                    popup = {
-                        AccessControlSortMenu(
-                            show = showSortMenu,
-                            onDismiss = { showSortMenu = false },
-                            sortMode = uiState.sortMode,
-                            onSortSelected = viewModel::onSortModeChange,
-                            anchor = sortMenuAnchor,
-                        )
-                    },
+                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                    floating = true,
                 ),
-                GlassTopAction(
-                    icon = Yume.Bolt,
-                    contentDescription = YumeTxt.AccessControl.Settings.Title,
-                    onClick = { showActionsMenu = !showActionsMenu },
-                    anchor = actionsMenuAnchor,
-                    popup = {
-                        AccessControlOperationsMenu(
-                            showPopup = showActionsMenu,
-                            onShowPopupChange = { showActionsMenu = it },
-                            anchor = actionsMenuAnchor,
-                            uiState = uiState,
-                            actions =
-                                remember(viewModel) {
-                                    AccessControlMenuActions(
-                                        onShowSystemAppsChange = viewModel::onShowSystemAppsChange,
-                                        onSelectedFirstChange = viewModel::onSelectedFirstChange,
-                                        onSelectAll = viewModel::selectAll,
-                                        onDeselectAll = viewModel::deselectAll,
-                                        onInvertSelection = viewModel::invertSelection,
-                                        onSelectChinaApps = viewModel::selectChinaAppsInCurrentList,
-                                        onSelectNonChinaApps = viewModel::selectNonChinaAppsInCurrentList,
-                                    )
-                                },
-                        )
-                    },
+        ) {
+            Icon(
+                imageVector = Yume.ListChevronsUpDown,
+                contentDescription = YumeTxt.AccessControl.Settings.SortMode,
+                modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(sortMenuAnchor),
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+        GlassIconButton(
+            onClick = onOperationsMenuClick,
+            modifier =
+                Modifier.glassPopupAnchor(
+                    anchor = operationsMenuAnchor,
+                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                    floating = true,
                 ),
-            ),
-        backdrop = backdrop,
-    )
+        ) {
+            Icon(
+                imageVector = Yume.Bolt,
+                contentDescription = YumeTxt.AccessControl.Settings.Title,
+                modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(operationsMenuAnchor),
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    }
 }
 
 /** Re-anchors the main list at its top whenever the row order changes. */

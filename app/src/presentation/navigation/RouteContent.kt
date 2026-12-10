@@ -43,8 +43,7 @@ internal fun RouteContent(
     navigator: Navigator,
 ) {
     // TEMPORARY DIAGNOSTIC: names the page being composed when a crash happens.
-    com.github.yumeyucca.yumebox.presentation.component.NavTrace
-        .record("compose $route")
+    com.github.yumeyucca.yumebox.presentation.component.NavTrace.record("compose $route")
     when (route) {
         Route.Main -> {
             val args = LocalMainRouteArgs.current

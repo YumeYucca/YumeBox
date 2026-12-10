@@ -37,11 +37,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.presentation.theme.*
+import java.util.*
+import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.*
-import kotlin.math.abs
 
 private val moeSpacing = AppTheme.spacing
 private val moeRadii = AppTheme.radii
@@ -55,7 +55,8 @@ internal object MoeUi {
         private val fallbackPanelCorner = UiDp.dp24
 
         /** Panel radius: the real screen corner once it is readable, a stable default otherwise. */
-        fun panelCorner(systemCorner: Dp): Dp = if (systemCorner < minimumSystemCorner) fallbackPanelCorner else systemCorner
+        fun panelCorner(systemCorner: Dp): Dp =
+            if (systemCorner < minimumSystemCorner) fallbackPanelCorner else systemCorner
 
         /** Hero corner follows the device corner, pulled in slightly like the Moe panel's radius. */
         fun heroCornerRadius(deviceCorner: Dp): Dp = (deviceCorner - moeSpacing.space2).coerceAtLeast(UiDp.dp14)
@@ -204,14 +205,9 @@ private fun MoeSidebarIconRail(icons: List<MoeSidebarIconItem>) {
 private fun MoeSidebarIconItemView(item: MoeSidebarIconItem) {
     Box(
         modifier =
-            Modifier
-                .size(MoeUi.Sidebar.iconHitSize)
+            Modifier.size(MoeUi.Sidebar.iconHitSize)
                 .clickable(
-                    interactionSource =
-                        remember {
-                            androidx.compose.foundation.interaction
-                                .MutableInteractionSource()
-                        },
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     indication = null,
                     onClick = item.onClick,
                 ),
@@ -272,8 +268,7 @@ private fun MoeBatteryCapsule(percent: Int?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier =
-                Modifier
-                    .width(MoeUi.Sidebar.batteryWidth)
+                Modifier.width(MoeUi.Sidebar.batteryWidth)
                     .height(MoeUi.Sidebar.batteryHeight)
                     .clip(RoundedCornerShape(moeRadii.full))
                     .background(Color.White.copy(alpha = 0.36f))
@@ -282,20 +277,18 @@ private fun MoeBatteryCapsule(percent: Int?) {
         ) {
             Box(
                 modifier =
-                    Modifier
-                        .fillMaxWidth(fillFraction)
+                    Modifier.fillMaxWidth(fillFraction)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(moeRadii.full))
-                        .background(Color.White.copy(alpha = 0.86f)),
+                        .background(Color.White.copy(alpha = 0.86f))
             )
         }
         Box(
             modifier =
-                Modifier
-                    .width(MoeUi.Sidebar.batteryKnobWidth)
+                Modifier.width(MoeUi.Sidebar.batteryKnobWidth)
                     .height(MoeUi.Sidebar.batteryHeight * 0.46f)
                     .clip(RoundedCornerShape(moeRadii.full))
-                    .background(Color.White.copy(alpha = 0.54f)),
+                    .background(Color.White.copy(alpha = 0.54f))
         )
     }
 }
@@ -304,10 +297,9 @@ private fun MoeBatteryCapsule(percent: Int?) {
 private fun MoeSidebarDivider() {
     Box(
         modifier =
-            Modifier
-                .width(MoeUi.Sidebar.dividerWidth)
+            Modifier.width(MoeUi.Sidebar.dividerWidth)
                 .height(MoeUi.Sidebar.dividerHeight)
-                .background(Color.White.copy(alpha = MoeUi.Sidebar.dividerAlpha)),
+                .background(Color.White.copy(alpha = MoeUi.Sidebar.dividerAlpha))
     )
 }
 

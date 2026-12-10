@@ -39,7 +39,6 @@ import io.github.yumeyucca.lucide.lucide.FileBracesCorner
 import io.github.yumeyucca.lucide.lucide.ShieldCheck
 import io.github.yumeyucca.lucide.lucide.WifiPen
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -77,7 +76,7 @@ private fun SettingsMasterList(
     versionInfo: String,
     onOpen: (Route) -> Unit,
 ) {
-    Scaffold(topBar = { SmallTopBar(title = YumeTxt.Settings.Title, scrollBehavior = scrollBehavior) }) { innerPadding
+    GlassScaffold(topBar = { TopBar(title = YumeTxt.Settings.Title, scrollBehavior = scrollBehavior) }) { innerPadding
         ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,

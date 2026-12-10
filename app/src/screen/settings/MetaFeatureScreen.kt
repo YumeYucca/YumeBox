@@ -44,7 +44,6 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
 
 private data class GeoFileStatus(
     val item: GeoXItem,
@@ -92,7 +91,7 @@ fun MetaFeatureScreen(navigator: Navigator) {
     val lastUpdatedText = remember(lastUpdated) { formatGeoLastUpdated(lastUpdated) }
     var ageKeyDialog by remember { mutableStateOf<AgeKeyDialog>(AgeKeyDialog.Closed(hybrid = false)) }
 
-    Scaffold(
+    GlassScaffold(
         topBar = {
             TopBar(
                 title = YumeTxt.Settings.UiSettings.MetaFeatures,
