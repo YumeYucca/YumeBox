@@ -374,8 +374,12 @@ Java_com_github_yumeyucca_yumebox_core_bridge_Channel_nativeReadMessage(
     message.msg_control = control.buf;
     message.msg_controllen = sizeof(control.buf);
 
-    ssize_t count = recvmsg(fd, &message, 0);
-    int saved_errno = errno;
+    ssize_t count;
+    int saved_errno;
+    do {
+        count = recvmsg(fd, &message, MSG_CMSG_CLOEXEC);
+        saved_errno = errno;
+    } while (count < 0 && saved_errno == EINTR);
 
     jint received_fd = -1;
     if (count > 0) {
@@ -459,8 +463,12 @@ Java_com_github_yumeyucca_yumebox_core_bridge_Channel_nativeWriteMessage(
         memcpy(CMSG_DATA(cmsg), &raw, sizeof(int));
     }
 
-    ssize_t count = sendmsg(fd, &message, 0);
-    int saved_errno = errno;
+    ssize_t count;
+    int saved_errno;
+    do {
+        count = sendmsg(fd, &message, MSG_NOSIGNAL);
+        saved_errno = errno;
+    } while (count < 0 && saved_errno == EINTR);
     if (data != scratch) {
         free(data);
     }
@@ -470,6 +478,14 @@ Java_com_github_yumeyucca_yumebox_core_bridge_Channel_nativeWriteMessage(
         return -1;
     }
     return (jint)count;
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_yumeyucca_yumebox_core_bridge_Channel_nativeShutdown(
+        JNIEnv *env, jclass clazz, jint fd) {
+    (void)env;
+    (void)clazz;
+    shutdown(fd, SHUT_RDWR);
 }
 
 // ---- UnixSocket — the mihomo external controller connection ----

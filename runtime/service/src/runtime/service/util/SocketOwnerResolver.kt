@@ -24,55 +24,58 @@ package com.github.yumeyucca.yumebox.runtime.service.util
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Build
-import androidx.annotation.RequiresApi
+import android.os.Process
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 
 class SocketOwnerResolver(context: Context) {
+    data class OwnerResult(val uid: Int, val packageName: String) {
+        val isFound: Boolean get() = uid >= 0
+    }
+
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val packageManager = context.packageManager
     private val packageCache = ConcurrentHashMap<Int, String>()
 
-    fun queryOwner(protocol: Int, source: InetSocketAddress, target: InetSocketAddress): String {
-        if (Build.VERSION.SDK_INT < 29) {
-            return encode(-1, "")
-        }
-
+    fun resolveOwner(protocol: Int, source: InetSocketAddress, target: InetSocketAddress): OwnerResult {
         val uid = resolveUid(protocol, source, target)
         if (uid < 0) {
-            return encode(-1, "")
+            return UNKNOWN
         }
-
-        return encode(uid, resolvePackageName(uid))
+        return OwnerResult(uid, resolvePackageName(uid))
     }
 
-    private fun encode(uid: Int, packageName: String): String = "$uid\t$packageName"
-
-    @RequiresApi(29)
     private fun resolveUid(
         protocol: Int,
         source: InetSocketAddress,
         target: InetSocketAddress,
-    ): Int = runCatching {
-        connectivity?.getConnectionOwnerUid(protocol, source, target) ?: -1
-    }
-        .getOrDefault(-1)
+    ): Int =
+        try {
+            connectivity?.getConnectionOwnerUid(protocol, source, target) ?: Process.INVALID_UID
+        } catch (_: Throwable) {
+            Process.INVALID_UID
+        }
 
     private fun resolvePackageName(uid: Int): String {
         packageCache[uid]?.let {
             return it
         }
 
-        val packageName = runCatching {
-            packageManager.getPackagesForUid(uid)?.firstOrNull().orEmpty()
-        }
-            .getOrElse { "" }
+        val packageName =
+            try {
+                packageManager.getPackagesForUid(uid)?.firstOrNull().orEmpty()
+            } catch (_: Throwable) {
+                ""
+            }
 
         if (packageName.isNotEmpty()) {
             packageCache[uid] = packageName
         }
 
         return packageName
+    }
+
+    companion object {
+        val UNKNOWN = OwnerResult(uid = Process.INVALID_UID, packageName = "")
     }
 }

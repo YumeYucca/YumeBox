@@ -1,21 +1,26 @@
 package main
 
 import (
-	"bytes"
+	"encoding/binary"
 	"fmt"
+	"net"
 	"os"
-	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 )
 
-// The client half of the launcher socketpair: config + TUN fd inbound at startup, then socket
-// owner and VpnService.protect RPCs for the rest of the session. The other half is CoreProcess.kt.
+// The client half of the launcher socketpair: config + TUN fd inbound at startup, then multiplexed
+// socket owner and VpnService.protect RPCs for the rest of the session. The other half is CoreProcess.kt.
 const (
 	setupBufSize      = 64 * 1024 // >= the launcher's write chunk (CHUNK)
 	ownerReplyBufSize = 4096      // == the launcher's reply buffer (OWNER_QUERY_BUFFER_SIZE)
-	protectRequest    = "protect"
-	protectReply      = "protected"
+
+	opProtect    byte = 0x01
+	opOwnerQuery byte = 0x02
+
+	statusFailed byte = 0x00
+	statusOk     byte = 0x01
 )
 
 // readSetup drains the config; the launcher terminates it with the TUN fd via SCM_RIGHTS.
@@ -25,14 +30,21 @@ func readSetup(channelFd int) ([]byte, int, error) {
 	oob := make([]byte, syscall.CmsgSpace(4)) // room for exactly one descriptor
 	for {
 		n, oobn, flags, _, err := syscall.Recvmsg(channelFd, buf, oob, 0)
+		if err == syscall.EINTR {
+			continue
+		}
 		if err != nil {
 			return nil, -1, err
 		}
+		fd := parseRightsFd(oob[:oobn])
 		// SEQPACKET discards what does not fit; MSG_CTRUNC means the TUN fd itself is gone.
 		if flags&(syscall.MSG_TRUNC|syscall.MSG_CTRUNC) != 0 {
+			if fd >= 0 {
+				_ = syscall.Close(fd)
+			}
 			return nil, -1, fmt.Errorf("setup datagram truncated (flags=%#x, %d of %d bytes)", flags, n, len(buf))
 		}
-		if fd := parseRightsFd(oob[:oobn]); fd >= 0 {
+		if fd >= 0 {
 			return payload, fd, nil
 		}
 		if n == 0 {
@@ -52,6 +64,9 @@ func readPreviewSetup(channelFd int) ([]byte, error) {
 	buf := make([]byte, setupBufSize)
 	for {
 		n, _, flags, _, err := syscall.Recvmsg(channelFd, buf, nil, 0)
+		if err == syscall.EINTR {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -67,65 +82,147 @@ func readPreviewSetup(channelFd int) ([]byte, error) {
 
 type launcherRPC struct {
 	fd      int
-	mutex   sync.Mutex
+	nextID  atomic.Uint32
+	writeMu sync.Mutex
+	mu      sync.Mutex
 	broken  bool
+	pending map[uint32]chan []byte
+	done    chan struct{}
 	logOnce sync.Once
-	reply   []byte
 }
 
 func newLauncherRPC(fd int) *launcherRPC {
 	if fd < 0 {
 		return nil
 	}
-	return &launcherRPC{fd: fd, reply: make([]byte, ownerReplyBufSize)}
+	rpc := &launcherRPC{
+		fd:      fd,
+		pending: make(map[uint32]chan []byte),
+		done:    make(chan struct{}),
+	}
+	go rpc.readLoop()
+	return rpc
 }
 
-// request serializes every round trip so the reply always matches its request on SOCK_SEQPACKET.
-func (rpc *launcherRPC) request(request []byte, attachedFd int) ([]byte, error) {
-	rpc.mutex.Lock()
-	defer rpc.mutex.Unlock()
-	if rpc.broken {
-		return nil, fmt.Errorf("launcher RPC channel is closed")
-	}
-	if err := sendRequest(rpc.fd, request, attachedFd); err != nil {
-		return nil, err
-	}
+func (rpc *launcherRPC) readLoop() {
+	buf := make([]byte, ownerReplyBufSize)
+	defer func() {
+		rpc.mu.Lock()
+		rpc.broken = true
+		for id, ch := range rpc.pending {
+			delete(rpc.pending, id)
+			close(ch)
+		}
+		rpc.mu.Unlock()
+		close(rpc.done)
+	}()
+
 	for {
-		n, _, _, _, err := syscall.Recvmsg(rpc.fd, rpc.reply, nil, 0)
+		n, _, flags, _, err := syscall.Recvmsg(rpc.fd, buf, nil, 0)
 		if err == syscall.EINTR {
 			continue
 		}
 		if err != nil || n <= 0 {
-			rpc.broken = true
-			return nil, fmt.Errorf("launcher RPC read (err=%v n=%d)", err, n)
+			return
 		}
-		return append([]byte(nil), rpc.reply[:n]...), nil
+		if n < 4 {
+			continue
+		}
+		reqID := binary.BigEndian.Uint32(buf[:4])
+		var payload []byte
+		if flags&(syscall.MSG_TRUNC|syscall.MSG_CTRUNC) == 0 && n >= 5 {
+			payload = append([]byte(nil), buf[4:n]...)
+		}
+
+		rpc.mu.Lock()
+		ch, ok := rpc.pending[reqID]
+		if ok {
+			delete(rpc.pending, reqID)
+		}
+		rpc.mu.Unlock()
+
+		if ok {
+			if payload != nil {
+				ch <- payload
+			}
+			close(ch)
+		}
 	}
 }
 
-// socketOwnerQuery asks the launcher which app owns a connection. Wire format: request
-// "<ipproto>\t<src>\t<dst>", reply "<uid>\t<package>", "-1\t" = unknown.
+// request sends a reqID-tagged datagram and waits for its matching reply without holding the write
+// lock, allowing protect() and owner queries to run concurrently across both processes.
+func (rpc *launcherRPC) request(reqID uint32, request []byte, attachedFd int) ([]byte, error) {
+	ch := make(chan []byte, 1)
+
+	rpc.mu.Lock()
+	if rpc.broken {
+		rpc.mu.Unlock()
+		return nil, fmt.Errorf("launcher RPC channel is closed")
+	}
+	rpc.pending[reqID] = ch
+	rpc.mu.Unlock()
+
+	rpc.writeMu.Lock()
+	err := sendRequest(rpc.fd, request, attachedFd)
+	rpc.writeMu.Unlock()
+	if err != nil {
+		rpc.mu.Lock()
+		delete(rpc.pending, reqID)
+		rpc.mu.Unlock()
+		return nil, err
+	}
+
+	select {
+	case reply, ok := <-ch:
+		if !ok {
+			return nil, fmt.Errorf("launcher RPC channel closed")
+		}
+		return reply, nil
+	case <-rpc.done:
+		return nil, fmt.Errorf("launcher RPC channel closed")
+	}
+}
+
+// socketOwnerQuery asks the launcher which app owns a connection using a compact binary frame:
+// [4B reqId][1B op=0x02][1B proto][1B srcLen][srcIP][2B srcPort][1B dstLen][dstIP][2B dstPort].
 func socketOwnerQuery(rpc *launcherRPC) ownerQuery {
 	if rpc == nil {
 		return nil
 	}
 
-	report := func(err error, n int) {
+	report := func(err error) {
 		rpc.logOnce.Do(func() {
-			fmt.Fprintf(os.Stderr, "socket-owner RPC failed (err=%v n=%d); per-app rules fall back to /proc/net\n", err, n)
+			fmt.Fprintf(os.Stderr, "socket-owner RPC failed (err=%v); per-app owner lookup disabled\n", err)
 		})
 	}
 
-	return func(protocol int, source, target string) (int, string) {
-		request := strconv.AppendInt(make([]byte, 0, 128), int64(protocol), 10)
-		request = append(request, '\t')
-		request = append(request, source...)
-		request = append(request, '\t')
-		request = append(request, target...)
+	return func(protocol int, source, target net.Addr) (int, string) {
+		srcIP, srcPort, ok := extractIPPort(source)
+		if !ok {
+			return -1, ""
+		}
+		dstIP, dstPort, ok := extractIPPort(target)
+		if !ok || len(srcIP) != len(dstIP) {
+			return -1, ""
+		}
 
-		reply, err := rpc.request(request, -1)
+		reqID := rpc.nextID.Add(1)
+		// Max size: 4 (reqId) + 1 (op) + 1 (proto) + 1 + 16 + 2 + 1 + 16 + 2 = 44 bytes
+		var stackBuf [44]byte
+		buf := stackBuf[:0]
+		buf = binary.BigEndian.AppendUint32(buf, reqID)
+		buf = append(buf, opOwnerQuery, byte(protocol))
+		buf = append(buf, byte(len(srcIP)))
+		buf = append(buf, srcIP...)
+		buf = binary.BigEndian.AppendUint16(buf, srcPort)
+		buf = append(buf, byte(len(dstIP)))
+		buf = append(buf, dstIP...)
+		buf = binary.BigEndian.AppendUint16(buf, dstPort)
+
+		reply, err := rpc.request(reqID, buf, -1)
 		if err != nil {
-			report(err, 0)
+			report(err)
 			return -1, ""
 		}
 		return decodeSocketOwner(reply)
@@ -137,11 +234,16 @@ func (rpc *launcherRPC) protect(fd int) error {
 	if rpc == nil {
 		return fmt.Errorf("VpnService launcher is unavailable")
 	}
-	reply, err := rpc.request([]byte(protectRequest), fd)
+	reqID := rpc.nextID.Add(1)
+	var req [5]byte
+	binary.BigEndian.PutUint32(req[:4], reqID)
+	req[4] = opProtect
+
+	reply, err := rpc.request(reqID, req[:], fd)
 	if err != nil {
 		return err
 	}
-	if string(reply) != protectReply {
+	if len(reply) < 1 || reply[0] != statusOk {
 		return fmt.Errorf("VpnService rejected socket")
 	}
 	return nil
@@ -161,16 +263,41 @@ func sendRequest(fd int, request []byte, attachedFd int) error {
 	}
 }
 
+func extractIPPort(addr net.Addr) ([]byte, uint16, bool) {
+	var ip net.IP
+	var port int
+	switch v := addr.(type) {
+	case *net.TCPAddr:
+		if v == nil || v.IP == nil {
+			return nil, 0, false
+		}
+		ip, port = v.IP, v.Port
+	case *net.UDPAddr:
+		if v == nil || v.IP == nil {
+			return nil, 0, false
+		}
+		ip, port = v.IP, v.Port
+	default:
+		return nil, 0, false
+	}
+	if port <= 0 || port > 65535 {
+		return nil, 0, false
+	}
+	if ip4 := ip.To4(); ip4 != nil {
+		return ip4, uint16(port), true
+	}
+	if ip16 := ip.To16(); ip16 != nil {
+		return ip16, uint16(port), true
+	}
+	return nil, 0, false
+}
+
 func decodeSocketOwner(reply []byte) (int, string) {
-	uidPart, pkg, found := bytes.Cut(reply, []byte{'\t'})
-	if !found {
+	if len(reply) < 5 || reply[0] != statusOk {
 		return -1, ""
 	}
-	uid, err := strconv.Atoi(string(uidPart))
-	if err != nil {
-		uid = -1 // an unparsable uid still yields the package, if any
-	}
-	return uid, string(pkg)
+	uid := int(int32(binary.BigEndian.Uint32(reply[1:5])))
+	return uid, string(reply[5:])
 }
 
 func parseRightsFd(oob []byte) int {

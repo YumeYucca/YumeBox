@@ -22,12 +22,7 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.net.ConnectivityManager
 import android.net.IpPrefix
-import android.net.LinkProperties
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
@@ -50,8 +45,6 @@ class VpnTunTransport(
 ) {
     private val log = RuntimeLog.writer(vpnService, RuntimeLog.Source.LocalTun)
     private val core = CoreProcess(vpnService)
-    private val connectivity = vpnService.getSystemService(ConnectivityManager::class.java)
-    private var underlyingNetworkCallback: ConnectivityManager.NetworkCallback? = null
 
     /** Blocking: reaps any previous core, establishes the tun and forks the child with [runtime]. */
     fun start(runtime: LoadedRuntime) {
@@ -61,7 +54,6 @@ class VpnTunTransport(
             stack = store.tunStack.forVpnService().toCoreStack(),
             openTunnel = { openTunnel(runtime.config) },
         )
-        trackUnderlyingNetworks()
         log.i(RuntimeLog.Type.Transport, "success: tun attached and core launched")
     }
 
@@ -94,14 +86,11 @@ class VpnTunTransport(
                 )
             )
             if (store.allowBypass) allowBypass()
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                setMetered(false)
-                // Apps that honour the system proxy rather than only the tun still reach the core.
-                if (store.systemProxy) {
-                    httpProxyPort(config)?.let { port ->
-                        setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port, httpProxyExclusionList))
-                    }
+            setMetered(false)
+            // Apps that honour the system proxy rather than only the tun still reach the core.
+            if (store.systemProxy) {
+                httpProxyPort(config)?.let { port ->
+                    setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port, httpProxyExclusionList))
                 }
             }
 
@@ -199,48 +188,7 @@ class VpnTunTransport(
 
     /** Blocking: SIGTERM with a grace period, then SIGKILL. */
     fun stop() {
-        underlyingNetworkCallback?.let { callback ->
-            try {
-                connectivity?.unregisterNetworkCallback(callback)
-            } catch (_: Throwable) {}
-        }
-        underlyingNetworkCallback = null
         core.stop()
-    }
-
-    /**
-     * Before API 29 a VPN does not follow default-network switches on its own; re-declaring "use the default network"
-     * on every change keeps the tun's egress from sticking to a dead link.
-     */
-    private fun trackUnderlyingNetworks() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || underlyingNetworkCallback != null) {
-            return
-        }
-        val callback =
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) = resetUnderlyingNetworks()
-
-                override fun onLosing(network: Network, maxMsToLive: Int) = resetUnderlyingNetworks()
-
-                override fun onLost(network: Network) = resetUnderlyingNetworks()
-
-                override fun onLinkPropertiesChanged(
-                    network: Network,
-                    linkProperties: LinkProperties,
-                ) = resetUnderlyingNetworks()
-            }
-        val request =
-            NetworkRequest.Builder()
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-                .build()
-        runCatching { connectivity?.registerNetworkCallback(request, callback) }
-            .onSuccess { underlyingNetworkCallback = callback }
-    }
-
-    private fun resetUnderlyingNetworks() {
-        vpnService.setUnderlyingNetworks(null)
     }
 
     private companion object {

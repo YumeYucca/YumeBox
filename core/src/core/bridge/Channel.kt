@@ -35,42 +35,62 @@ import java.io.Closeable
  */
 @Keep
 class Channel(private val fd: Int) : Closeable {
+    @Volatile private var closing = false
     @Volatile private var closed = false
+    private val readLock = Any()
+    private val writeLock = Any()
+    private val closeLock = Any()
+    private val fdHolder = IntArray(1)
 
     /**
      * Read one datagram into [buffer] at [offset]/[length]. Returns the number of bytes read (0 means the peer closed
      * the channel). If the peer attached a descriptor, it is returned; otherwise the returned fd is -1.
      */
-    @Synchronized
     fun readMessage(buffer: ByteArray, offset: Int, length: Int): ReadResult {
-        requireOpen()
         requireSlice(buffer, offset, length)
-        val fdHolder = intArrayOf(-1)
-        val count = nativeReadMessage(fd, buffer, offset, length, fdHolder)
-        return ReadResult(count = count, fd = fdHolder[0])
+        synchronized(readLock) {
+            requireOpen()
+            fdHolder[0] = -1
+            val count = nativeReadMessage(fd, buffer, offset, length, fdHolder)
+            return ReadResult(count = count, fd = fdHolder[0])
+        }
     }
 
     /**
      * Write one datagram from [buffer] at [offset]/[length], optionally attaching [attachFd] via SCM_RIGHTS (pass -1
      * for no descriptor). Returns the number of bytes written.
      */
-    @Synchronized
     fun writeMessage(buffer: ByteArray, offset: Int, length: Int, attachFd: Int = -1): Int {
-        requireOpen()
         requireSlice(buffer, offset, length)
-        return nativeWriteMessage(fd, buffer, offset, length, attachFd)
+        synchronized(writeLock) {
+            requireOpen()
+            return nativeWriteMessage(fd, buffer, offset, length, attachFd)
+        }
     }
 
-    /** Close the channel fd once. Signals EOF to the peer. */
-    @Synchronized
+    /**
+     * Two-phase close: [nativeShutdown] wakes any thread blocked in `recvmsg`/`sendmsg` while [fd] is still valid, and
+     * acquiring [readLock] + [writeLock] before closing [fd] prevents descriptor-number reuse races with in-flight JNI
+     * calls.
+     */
     override fun close() {
-        if (closed) return
-        closed = true
-        android.os.ParcelFileDescriptor.adoptFd(fd).close()
+        synchronized(closeLock) {
+            if (closing) return
+            closing = true
+        }
+        nativeShutdown(fd)
+        synchronized(readLock) {
+            synchronized(writeLock) {
+                if (!closed) {
+                    closed = true
+                    android.os.ParcelFileDescriptor.adoptFd(fd).close()
+                }
+            }
+        }
     }
 
     private fun requireOpen() {
-        check(!closed) { "Channel is closed" }
+        check(!closing && !closed) { "Channel is closed" }
     }
 
     private fun requireSlice(buffer: ByteArray, offset: Int, length: Int) {
@@ -103,5 +123,8 @@ class Channel(private val fd: Int) : Closeable {
             length: Int,
             attachFd: Int,
         ): Int
+
+        @JvmStatic
+        private external fun nativeShutdown(fd: Int)
     }
 }

@@ -43,6 +43,13 @@ import java.io.FileOutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.*
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 
 /** The running core's UNIX REST controller: socket path + bearer secret. */
@@ -63,13 +70,14 @@ data class VpnTunnel(
  * nativeLibraryDir and dlopens the compressed `libmihomocore.so` payload, then the existing socketpair and REST
  * protocols operate unchanged.
  *
- * Egress: the tun uses a userspace stack (gVisor or MIPS), so excluding the app's own uid from the VpnService tunnel
- * keeps the core's egress off it — no per-socket protect needed.
+ * Egress: in VPN mode the app's own UID stays inside the tunnel so regular app requests are proxied, while each
+ * outbound core socket is exempted individually via `SCM_RIGHTS` + [VpnService.protect].
  */
 class CoreProcess(
     private val context: Context,
 ) {
-    private var ownerChannel: Channel? = null
+    @Volatile private var ownerChannel: Channel? = null
+    @Volatile private var ownerExecutor: ExecutorService? = null
 
     /**
      * Reap any live core, then open the tun, then fork. The tun is created inside the lifecycle lock so a root daemon
@@ -93,98 +101,131 @@ class CoreProcess(
         config: String,
         stack: String,
     ): CoreEndpoint {
-        val home = prepareHome(clearCoreLog = true)
-        val sock = File(home, SOCK).absolutePath
-        // The profile's own `secret:` is the only bearer; it stays out of argv either way.
-        val secret = controllerSecretFromConfig(config)
+        try {
+            val home = prepareHome(clearCoreLog = true)
+            val sock = File(home, SOCK).absolutePath
+            // The profile's own `secret:` is the only bearer; it stays out of argv either way.
+            val secret = controllerSecretFromConfig(config)
 
-        val args =
-            arrayOf(
-                "--home",
-                home.absolutePath,
-                "--controller",
-                sock,
-                "--gateway",
-                gateway,
-                "--dns",
-                dns,
-                "--stack",
-                stack,
-                "--mode",
-                "vpn",
-                "--sdk",
-                Build.VERSION.SDK_INT.toString(),
-            )
-        Timber.tag(TAG).i("launch core, tunFd=%d", tunFd)
-        val proc = spawn(home, args)
-        running = proc
+            val args =
+                arrayOf(
+                    "--home",
+                    home.absolutePath,
+                    "--controller",
+                    sock,
+                    "--gateway",
+                    gateway,
+                    "--dns",
+                    dns,
+                    "--stack",
+                    stack,
+                    "--mode",
+                    "vpn",
+                    "--sdk",
+                    Build.VERSION.SDK_INT.toString(),
+                )
+            Timber.tag(TAG).i("launch core, tunFd=%d", tunFd)
+            val proc = spawn(home, args)
+            running = proc
 
-        // Stream config over the socketpair (in memory), then the TUN fd as a terminating
-        // SCM_RIGHTS message. The core dups the fd; the app closes its own copy.
-        val handoff =
-            runCatching {
-                val channel = Channel(proc.channelFd)
-                var ownershipRpcStarted = false
-                try {
-                    val bytes = config.toByteArray(Charsets.UTF_8)
-                    var offset = 0
-                    while (offset < bytes.size) {
-                        val len = minOf(CHUNK, bytes.size - offset)
-                        channel.writeMessage(bytes, offset, len)
-                        offset += len
-                    }
-                    channel.writeMessage(END, 0, END.size, attachFd = tunFd)
-                    startOwnerQueryLoop(channel)
-                    ownershipRpcStarted = true
-                } finally {
-                    if (!ownershipRpcStarted) {
-                        channel.close()
+            // Stream config over the socketpair (in memory), then the TUN fd as a terminating
+            // SCM_RIGHTS message. The core dups the fd; the app closes its own copy in finally.
+            val handoff =
+                runCatching {
+                    val channel = Channel(proc.channelFd)
+                    var ownershipRpcStarted = false
+                    try {
+                        val bytes = config.toByteArray(Charsets.UTF_8)
+                        var offset = 0
+                        while (offset < bytes.size) {
+                            val len = minOf(CHUNK, bytes.size - offset)
+                            channel.writeMessage(bytes, offset, len)
+                            offset += len
+                        }
+                        channel.writeMessage(END, 0, END.size, attachFd = tunFd)
+                        startOwnerQueryLoop(channel)
+                        ownershipRpcStarted = true
+                    } finally {
+                        if (!ownershipRpcStarted) {
+                            channel.close()
+                        }
                     }
                 }
+            handoff.getOrElse { error ->
+                try {
+                    proc.kill()
+                } catch (_: Throwable) {}
+                stopOwnerQueryLoop()
+                if (running === proc) running = null
+                current = null
+                throw IllegalStateException("config/fd handoff failed", error)
             }
-        try {
-            ParcelFileDescriptor.adoptFd(tunFd).close()
-        } catch (_: Throwable) {}
-        handoff.getOrElse { error ->
-            try {
-                proc.kill()
-            } catch (_: Throwable) {}
-            stopOwnerQueryLoop()
-            if (running === proc) running = null
-            current = null
-            throw IllegalStateException("config/fd handoff failed", error)
-        }
 
-        return CoreEndpoint(sock, secret).also { current = it }
+            return CoreEndpoint(sock, secret).also { current = it }
+        } finally {
+            closeReceivedFd(tunFd)
+        }
     }
 
     private fun startOwnerQueryLoop(channel: Channel) {
         val resolver = SocketOwnerResolver(context)
+        val ownerPool =
+            ThreadPoolExecutor(
+                OWNER_POOL_SIZE,
+                OWNER_POOL_SIZE,
+                OWNER_KEEP_ALIVE_SECONDS,
+                TimeUnit.SECONDS,
+                ArrayBlockingQueue(OWNER_QUEUE_CAPACITY),
+                daemonThreadFactory("Core-Owner"),
+            ).apply { allowCoreThreadTimeOut(true) }
         ownerChannel = channel
+        ownerExecutor = ownerPool
+
         Thread {
             val buffer = ByteArray(OWNER_QUERY_BUFFER_SIZE)
+            val statusReply = ByteArray(RPC_HEADER_SIZE)
             try {
                 while (true) {
                     val result = channel.readMessage(buffer, 0, buffer.size)
                     if (result.count <= 0) break
-                    val request = buffer.decodeToString(0, result.count)
-                    val response =
-                        when {
-                            result.fd < 0 -> {
-                                resolveOwnerQuery(resolver, request)
-                            }
+                    if (result.count < RPC_HEADER_SIZE) {
+                        if (result.fd >= 0) closeReceivedFd(result.fd)
+                        continue
+                    }
+                    val reqId = readIntBE(buffer, 0)
+                    val attachedFd = result.fd
+                    when (buffer[4]) {
+                        // VpnService.protect talks directly to netd's fwmarkd socket: handle inline
+                        // with zero heap allocation, zero thread hop, and no queued-fd leak window.
+                        OP_PROTECT -> {
+                            val ok = if (attachedFd >= 0) protectCoreSocket(attachedFd) else false
+                            writeInlineStatus(channel, statusReply, reqId, if (ok) STATUS_OK else STATUS_FAILED)
+                        }
 
-                            request == PROTECT_SOCKET_REQUEST -> {
-                                protectCoreSocket(result.fd)
-                            }
-
-                            else -> {
-                                closeReceivedFd(result.fd)
-                                PROTECT_SOCKET_DENIED
+                        // ConnectivityManager / PackageManager queries cross Binder into system_server:
+                        // offload to the bounded pool so slow owner lookups never stall protect().
+                        OP_OWNER_QUERY -> {
+                            if (attachedFd >= 0) closeReceivedFd(attachedFd)
+                            val parsed = parseBinaryOwnerRequest(buffer, result.count)
+                            if (parsed == null) {
+                                writeInlineStatus(channel, statusReply, reqId, STATUS_FAILED)
+                            } else {
+                                try {
+                                    ownerPool.execute {
+                                        val reply = resolveOwnerReply(resolver, reqId, parsed)
+                                        writeRpcFrame(channel, reply)
+                                    }
+                                } catch (_: RejectedExecutionException) {
+                                    writeInlineStatus(channel, statusReply, reqId, STATUS_FAILED)
+                                }
                             }
                         }
-                    val responseBytes = response.toByteArray(Charsets.UTF_8)
-                    channel.writeMessage(responseBytes, 0, responseBytes.size)
+
+                        else -> {
+                            if (attachedFd >= 0) closeReceivedFd(attachedFd)
+                            writeInlineStatus(channel, statusReply, reqId, STATUS_FAILED)
+                        }
+                    }
                 }
             } catch (error: Throwable) {
                 if (ownerChannel === channel && isLocalCoreAlive()) {
@@ -192,6 +233,8 @@ class CoreProcess(
                 }
             } finally {
                 if (ownerChannel === channel) ownerChannel = null
+                if (ownerExecutor === ownerPool) ownerExecutor = null
+                ownerPool.shutdownNow()
                 try {
                     channel.close()
                 } catch (_: Throwable) {}
@@ -203,15 +246,26 @@ class CoreProcess(
         }
     }
 
-    /** Protect only the child core's socket; regular app traffic must remain inside the VPN. */
-    private fun protectCoreSocket(fd: Int): String =
+    private fun writeInlineStatus(channel: Channel, scratch: ByteArray, reqId: Int, status: Byte) {
+        putIntBE(scratch, 0, reqId)
+        scratch[4] = status
+        writeRpcFrame(channel, scratch)
+    }
+
+    private fun writeRpcFrame(channel: Channel, frame: ByteArray) {
         try {
-            if ((context as? VpnService)?.protect(fd) == true) {
-                PROTECT_SOCKET_OK
-            } else {
+            channel.writeMessage(frame, 0, frame.size)
+        } catch (_: Throwable) {}
+    }
+
+    /** Protect only the child core's socket; regular app traffic must remain inside the VPN. */
+    private fun protectCoreSocket(fd: Int): Boolean =
+        try {
+            val protected = (context as? VpnService)?.protect(fd) == true
+            if (!protected) {
                 Timber.tag(TAG).w("VpnService refused core socket protection")
-                PROTECT_SOCKET_DENIED
             }
+            protected
         } finally {
             closeReceivedFd(fd)
         }
@@ -222,32 +276,80 @@ class CoreProcess(
         } catch (_: Throwable) {}
     }
 
-    private fun resolveOwnerQuery(
+    private fun resolveOwnerReply(
         resolver: SocketOwnerResolver,
-        request: String,
-    ): String {
-        val fields = request.split('\t', limit = 3)
-        if (fields.size != 3) return UNKNOWN_SOCKET_OWNER
-        val protocol = fields[0].toIntOrNull() ?: return UNKNOWN_SOCKET_OWNER
-        val source = parseSocketAddress(fields[1]) ?: return UNKNOWN_SOCKET_OWNER
-        val target = parseSocketAddress(fields[2]) ?: return UNKNOWN_SOCKET_OWNER
-        return resolver.queryOwner(protocol, source, target)
+        reqId: Int,
+        request: ParsedOwnerRequest,
+    ): ByteArray {
+        val result = resolver.resolveOwner(request.protocol, request.source, request.target)
+        if (!result.isFound) {
+            val reply = ByteArray(RPC_HEADER_SIZE)
+            putIntBE(reply, 0, reqId)
+            reply[4] = STATUS_FAILED
+            return reply
+        }
+
+        val pkgBytes = result.packageName.toByteArray(Charsets.UTF_8)
+        val reply = ByteArray(9 + pkgBytes.size)
+        putIntBE(reply, 0, reqId)
+        reply[4] = STATUS_OK
+        putIntBE(reply, 5, result.uid)
+        pkgBytes.copyInto(reply, destinationOffset = 9)
+        return reply
     }
 
-    private fun parseSocketAddress(value: String): InetSocketAddress? =
-        runCatching {
-            val (host, portText) =
-                if (value.startsWith('[')) {
-                    val closingBracket = value.indexOf(']')
-                    require(closingBracket > 1 && value.getOrNull(closingBracket + 1) == ':')
-                    value.substring(1, closingBracket) to value.substring(closingBracket + 2)
-                } else {
-                    val separator = value.lastIndexOf(':')
-                    require(separator > 0)
-                    value.substring(0, separator) to value.substring(separator + 1)
-                }
-            InetSocketAddress(InetAddress.getByName(host), portText.toInt())
-        }.getOrNull()
+    private class ParsedOwnerRequest(
+        val protocol: Int,
+        val source: InetSocketAddress,
+        val target: InetSocketAddress,
+    )
+
+    private fun parseBinaryOwnerRequest(buffer: ByteArray, length: Int): ParsedOwnerRequest? {
+        // [4B reqId][1B op][1B proto][1B srcLen][srcIP][2B srcPort][1B dstLen][dstIP][2B dstPort]
+        if (length < 13) return null
+        val protocol = buffer[5].toInt() and 0xFF
+        var offset = 6
+
+        val srcLen = buffer[offset++].toInt() and 0xFF
+        if ((srcLen != 4 && srcLen != 16) || offset + srcLen + 3 > length) return null
+        val srcIp = InetAddress.getByAddress(buffer.copyOfRange(offset, offset + srcLen))
+        offset += srcLen
+        val srcPort = ((buffer[offset++].toInt() and 0xFF) shl 8) or (buffer[offset++].toInt() and 0xFF)
+
+        val dstLen = buffer[offset++].toInt() and 0xFF
+        // ConnectivityManager.getConnectionOwnerUid requires identical address families and non-zero ports.
+        if (dstLen != srcLen || offset + dstLen + 2 > length) return null
+        val dstIp = InetAddress.getByAddress(buffer.copyOfRange(offset, offset + dstLen))
+        offset += dstLen
+        val dstPort = ((buffer[offset++].toInt() and 0xFF) shl 8) or (buffer[offset].toInt() and 0xFF)
+        if (srcPort <= 0 || dstPort <= 0) return null
+
+        return ParsedOwnerRequest(
+            protocol = protocol,
+            source = InetSocketAddress(srcIp, srcPort),
+            target = InetSocketAddress(dstIp, dstPort),
+        )
+    }
+
+    private fun readIntBE(buf: ByteArray, offset: Int): Int =
+        ((buf[offset].toInt() and 0xFF) shl 24) or
+            ((buf[offset + 1].toInt() and 0xFF) shl 16) or
+            ((buf[offset + 2].toInt() and 0xFF) shl 8) or
+            (buf[offset + 3].toInt() and 0xFF)
+
+    private fun putIntBE(buf: ByteArray, offset: Int, value: Int) {
+        buf[offset] = (value ushr 24).toByte()
+        buf[offset + 1] = (value ushr 16).toByte()
+        buf[offset + 2] = (value ushr 8).toByte()
+        buf[offset + 3] = value.toByte()
+    }
+
+    private fun daemonThreadFactory(prefix: String): ThreadFactory {
+        val index = AtomicInteger(1)
+        return ThreadFactory { runnable ->
+            Thread(runnable, "$prefix-${index.getAndIncrement()}").apply { isDaemon = true }
+        }
+    }
 
     /**
      * Launch the core as a detached ROOT Tun daemon via `su`: it runs in the root SELinux domain (free to open a kernel
@@ -438,6 +540,8 @@ class CoreProcess(
     private fun stopOwnerQueryLoop() {
         val channel = ownerChannel
         ownerChannel = null
+        ownerExecutor?.shutdownNow()
+        ownerExecutor = null
         try {
             channel?.close()
         } catch (_: Throwable) {}
@@ -630,10 +734,14 @@ class CoreProcess(
         private const val TAG = "CoreProcess"
         private const val CHUNK = 32 * 1024
         private const val OWNER_QUERY_BUFFER_SIZE = 4096
-        private const val UNKNOWN_SOCKET_OWNER = "-1\t"
-        private const val PROTECT_SOCKET_REQUEST = "protect"
-        private const val PROTECT_SOCKET_OK = "protected"
-        private const val PROTECT_SOCKET_DENIED = "denied"
+        private const val RPC_HEADER_SIZE = 5
+        private const val OP_PROTECT: Byte = 0x01
+        private const val OP_OWNER_QUERY: Byte = 0x02
+        private const val STATUS_FAILED: Byte = 0x00
+        private const val STATUS_OK: Byte = 0x01
+        private const val OWNER_POOL_SIZE = 4
+        private const val OWNER_QUEUE_CAPACITY = 64
+        private const val OWNER_KEEP_ALIVE_SECONDS = 30L
         private val END = byteArrayOf(1)
     }
 }

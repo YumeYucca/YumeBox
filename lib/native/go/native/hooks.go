@@ -12,7 +12,7 @@ import (
 )
 
 // ownerQuery resolves a connection to (uid, package), or (-1, "") when unknown; nil in root modes.
-type ownerQuery func(protocol int, source, target string) (uid int, pkg string)
+type ownerQuery func(protocol int, source, target net.Addr) (uid int, pkg string)
 
 // installHooks points mihomo's process-global hooks at this host. vpnHosted marks the VpnService
 // child; the root daemon is far less constrained and keeps more of mihomo's own socket path.
@@ -76,25 +76,10 @@ func socketOwner(sdk int, query ownerQuery, source, target net.Addr) (int, strin
 	// Android 10+ hides /proc/net from the app UID. In VPN mode the launcher query is the only
 	// valid owner source; falling back to /proc merely emits a permission error and finds nothing.
 	if query != nil && sdk >= 29 {
-		if addrUsable(target) {
-			if uid, pkg := query(protocol, source.String(), target.String()); uid >= 0 || pkg != "" {
-				return uid, pkg
-			}
+		if uid, pkg := query(protocol, source, target); uid >= 0 || pkg != "" {
+			return uid, pkg
 		}
 		return -1, ""
 	}
 	return procNetUID(source), ""
-}
-
-// Rejects a typed nil boxed in net.Addr and hostname-only addresses: the launcher would reject
-// both, so the IPC round trip would be wasted.
-func addrUsable(addr net.Addr) bool {
-	switch value := addr.(type) {
-	case *net.TCPAddr:
-		return value != nil && value.IP != nil
-	case *net.UDPAddr:
-		return value != nil && value.IP != nil
-	default:
-		return addr != nil
-	}
 }
