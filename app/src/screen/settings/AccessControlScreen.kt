@@ -158,7 +158,7 @@ private fun importStrategyLabel(strategy: AccessControlImportStrategy): String =
 internal fun CollectAccessControlErrors(viewModel: AccessControlViewModel) {
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
+        viewModel.effect.collect { effect ->
             when (effect) {
                 is AccessControlViewModel.AccessControlUiEffect.ShowError ->
                     Toast.makeText(context, effect.message, Toast.LENGTH_LONG).show()
