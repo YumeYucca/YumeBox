@@ -31,8 +31,8 @@ import androidx.compose.ui.graphics.Shape
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 /**
  * Captured page backdrop feeding every glass surface (bottom bar, Moe sidebar). Hosts attach
@@ -55,11 +55,11 @@ val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 val LocalTopBarBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
- * The backdrop an anchored glass surface should sample: the page's shared backdrop when the host provides one, else the
- * top bar's. Floating menus ask this instead of spelling the fallback themselves, so "page backdrop first, bar backdrop
- * second" stays one rule.
+ * The backdrop an anchored glass surface should sample: prefer the route's body capture, whose consumer is placed in
+ * `GlassScaffold.contentOverlay` outside that capture; use the shared main-page capture only when no route backdrop is
+ * available. Floating menus use this to follow Miuix's sibling-overlay sampling pattern.
  */
-@Composable fun glassSurfaceBackdrop(): LayerBackdrop? = LocalGlassBackdrop.current ?: LocalTopBarBackdrop.current
+@Composable fun glassSurfaceBackdrop(): LayerBackdrop? = LocalTopBarBackdrop.current ?: LocalGlassBackdrop.current
 
 /**
  * Blur & glass plumbing on top of `miuix-blur`. Device without RuntimeShader (Android < 33) render every glass surface

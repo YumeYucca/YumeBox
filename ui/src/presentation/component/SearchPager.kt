@@ -234,6 +234,13 @@ fun SearchPagerState.CollapsedBar(
     }
 }
 
+/**
+ * Fades a route's top bar in and out with the search overlay.
+ *
+ * The wrapper only animates `alpha`: it must not paint a surface of its own, or the glass top bar underneath loses its
+ * band and its frosted controls. Leave the chrome to the bar (see
+ * [com.github.yumeyucca.yumebox.presentation.component.TopBar]).
+ */
 @Composable
 fun SearchPagerState.TopAppBarAnim(
     modifier: Modifier = Modifier,
@@ -246,7 +253,7 @@ fun SearchPagerState.TopAppBarAnim(
             animationSpec = tween(if (visible) 550 else 0, easing = FastOutSlowInEasing),
             label = "SearchTopBarAlpha",
         )
-    Box(modifier = modifier.fillMaxWidth().background(colorScheme.surface).alpha(alpha)) { content() }
+    Box(modifier = modifier.fillMaxWidth().alpha(alpha)) { content() }
 }
 
 /**

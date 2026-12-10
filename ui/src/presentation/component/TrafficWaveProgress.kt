@@ -45,9 +45,9 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.PI
 import kotlin.math.sin
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun TrafficWaveProgress(
@@ -85,7 +85,7 @@ internal fun TrafficWaveProgress(
         modifier =
             modifier.height(UiDp.dp12).semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(current = animatedRatio, range = 0f..1f)
-            },
+            }
     ) {
         val strokePx = UiDp.dp4.toPx()
         val gapPx = UiDp.dp8.toPx()

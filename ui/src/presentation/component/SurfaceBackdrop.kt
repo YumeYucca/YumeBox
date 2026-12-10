@@ -36,6 +36,4 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
  */
 @Composable
 fun rememberSurfaceBackdrop(containerColor: Color): LayerBackdrop =
-    key(containerColor) {
-        rememberLayerBackdrop(backgroundColor = containerColor)
-    }
+    key(containerColor) { rememberLayerBackdrop(backgroundColor = containerColor) }

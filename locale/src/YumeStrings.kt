@@ -230,9 +230,7 @@ public data class YumeStrings_AppSettings_Notification(
     public val LineHidden: String,
 )
 
-public data class YumeStrings_AppSettings_Privacy(
-    public val HideFromRecentsTitle: String,
-)
+public data class YumeStrings_AppSettings_Privacy(public val HideFromRecentsTitle: String)
 
 public data class YumeStrings_AppSettings_Appearance(
     public val ThemeSummary: String,
@@ -266,17 +264,11 @@ public data class YumeStrings_AppSettings_Network(
     public val UserAgentTitle: String,
 )
 
-public data class YumeStrings_AppSettings_WarningDialog(
-    public val Title: String,
-)
+public data class YumeStrings_AppSettings_WarningDialog(public val Title: String)
 
-public data class YumeStrings_AppSettings_EditDialog(
-    public val UserAgentTitle: String,
-)
+public data class YumeStrings_AppSettings_EditDialog(public val UserAgentTitle: String)
 
-public data class YumeStrings_AppSettings_Button(
-    public val Apply: String,
-)
+public data class YumeStrings_AppSettings_Button(public val Apply: String)
 
 public data class YumeStrings_AppSettings(
     public val Title: String,
@@ -329,9 +321,7 @@ public data class YumeStrings_Component_ProfileCard(
     public val DaysAgo: String,
 )
 
-public data class YumeStrings_Component_WebView(
-    public val InvalidUrl: String,
-)
+public data class YumeStrings_Component_WebView(public val InvalidUrl: String)
 
 public data class YumeStrings_Component_Selector(
     public val NotModify: String,
@@ -343,9 +333,7 @@ public data class YumeStrings_Component_Selector(
     public val Merge: String,
 )
 
-public data class YumeStrings_Component_Navigation(
-    public val Back: String,
-)
+public data class YumeStrings_Component_Navigation(public val Back: String)
 
 public data class YumeStrings_Component_Message(
     public val Confirm: String,
@@ -361,13 +349,9 @@ public data class YumeStrings_Component_Button(
     public val Copy: String,
 )
 
-public data class YumeStrings_Component_Flag(
-    public val ContentDescription: String,
-)
+public data class YumeStrings_Component_Flag(public val ContentDescription: String)
 
-public data class YumeStrings_Component_Loading(
-    public val Starting: String,
-)
+public data class YumeStrings_Component_Loading(public val Starting: String)
 
 public data class YumeStrings_Component_ConfigInput(
     public val PortLabel: String,
@@ -381,9 +365,7 @@ public data class YumeStrings_Component_BottomBar(
     public val Setting: String,
 )
 
-public data class YumeStrings_Component_Editor_Action(
-    public val Search: String,
-)
+public data class YumeStrings_Component_Editor_Action(public val Search: String)
 
 public data class YumeStrings_Component_Editor_Dialog(
     public val AddTitle: String,
@@ -676,9 +658,7 @@ public data class YumeStrings_Home_Control(
     public val Stop: String,
 )
 
-public data class YumeStrings_Home_NodeInfo(
-    public val DelayValue: String,
-)
+public data class YumeStrings_Home_NodeInfo(public val DelayValue: String)
 
 public data class YumeStrings_Home_Traffic(
     public val UpShort: String,
@@ -749,9 +729,7 @@ public data class YumeStrings_Log_Level(
     public val Filter: String,
 )
 
-public data class YumeStrings_Log_Action(
-    public val Copied: String,
-)
+public data class YumeStrings_Log_Action(public val Copied: String)
 
 public data class YumeStrings_Log_Empty(
     public val Connecting: String,
@@ -1008,13 +986,9 @@ public data class YumeStrings_Onboarding_Navigation(
     public val Start: String,
 )
 
-public data class YumeStrings_Onboarding_Welcome(
-    public val Tagline: String,
-)
+public data class YumeStrings_Onboarding_Welcome(public val Tagline: String)
 
-public data class YumeStrings_Onboarding_Permission_Common(
-    public val Granted: String,
-)
+public data class YumeStrings_Onboarding_Permission_Common(public val Granted: String)
 
 public data class YumeStrings_Onboarding_Permission_Notification(
     public val Title: String,
@@ -1035,9 +1009,7 @@ public data class YumeStrings_Onboarding_Permission(
     public val AppList: YumeStrings_Onboarding_Permission_AppList,
 )
 
-public data class YumeStrings_Onboarding_Privacy_Accept(
-    public val Title: String,
-)
+public data class YumeStrings_Onboarding_Privacy_Accept(public val Title: String)
 
 public data class YumeStrings_Onboarding_Privacy(
     public val Title: String,
@@ -1094,9 +1066,7 @@ public data class YumeStrings_Onboarding(
 
 // ==================== OpenSourceLicenses ====================
 
-public data class YumeStrings_OpenSourceLicenses_LicenseSheet(
-    public val NoContent: String,
-)
+public data class YumeStrings_OpenSourceLicenses_LicenseSheet(public val NoContent: String)
 
 public data class YumeStrings_OpenSourceLicenses(
     public val Title: String,
@@ -1214,9 +1184,7 @@ public data class YumeStrings_Override_Save(
     public val Failed: String,
 )
 
-public data class YumeStrings_Override_Label(
-    public val RulesReplace: String,
-)
+public data class YumeStrings_Override_Label(public val RulesReplace: String)
 
 public data class YumeStrings_Override(
     public val Title: String,
@@ -1280,9 +1248,7 @@ public data class YumeStrings_ProfilesPage_QrScanner(
     public val RecognizeError: String,
 )
 
-public data class YumeStrings_ProfilesPage_Message(
-    public val UnknownFile: String,
-)
+public data class YumeStrings_ProfilesPage_Message(public val UnknownFile: String)
 
 public data class YumeStrings_ProfilesPage_Validation(
     public val EnterUrl: String,
@@ -1290,9 +1256,7 @@ public data class YumeStrings_ProfilesPage_Validation(
     public val YamlOnly: String,
 )
 
-public data class YumeStrings_ProfilesPage_Progress(
-    public val Downloading: String,
-)
+public data class YumeStrings_ProfilesPage_Progress(public val Downloading: String)
 
 public data class YumeStrings_ProfilesPage_Button(
     public val Cancel: String,
@@ -1305,9 +1269,7 @@ public data class YumeStrings_ProfilesPage_DeleteDialog(
     public val Confirm: String,
 )
 
-public data class YumeStrings_ProfilesPage_EditDialog(
-    public val Title: String,
-)
+public data class YumeStrings_ProfilesPage_EditDialog(public val Title: String)
 
 public data class YumeStrings_ProfilesPage_LinkSettings_Validation(
     public val EnterName: String,
@@ -1408,9 +1370,7 @@ public data class YumeStrings_ProfilesVM_Progress(
     public val ImportComplete: String,
 )
 
-public data class YumeStrings_ProfilesVM_Error(
-    public val ProfileNotExist: String,
-)
+public data class YumeStrings_ProfilesVM_Error(public val ProfileNotExist: String)
 
 public data class YumeStrings_ProfilesVM(
     public val Message: YumeStrings_ProfilesVM_Message,
@@ -1467,9 +1427,7 @@ public data class YumeStrings_Providers(
 
 // ==================== Proxy ====================
 
-public data class YumeStrings_Proxy_Mode(
-    public val Direct: String,
-)
+public data class YumeStrings_Proxy_Mode(public val Direct: String)
 
 public data class YumeStrings_Proxy_Tab(
     public val Policy: String,
@@ -1480,8 +1438,6 @@ public data class YumeStrings_Proxy_Action(
     public val Panel: String,
     public val Test: String,
     public val Sort: String,
-    public val Layout: String,
-    public val TabsMode: String,
     public val SearchNodes: String,
     public val More: String,
 )
@@ -1519,8 +1475,6 @@ public data class YumeStrings_Proxy_SortMode(
 )
 
 public data class YumeStrings_Proxy_DisplayMode(
-    public val Single: String,
-    public val Double: String,
     public val SingleDetailed: String,
     public val SingleSimple: String,
     public val DoubleDetailed: String,
@@ -1547,9 +1501,7 @@ public data class YumeStrings_Rules_Label(
     public val HitRate: String,
 )
 
-public data class YumeStrings_Rules_Message(
-    public val ToggleFailed: String,
-)
+public data class YumeStrings_Rules_Message(public val ToggleFailed: String)
 
 public data class YumeStrings_Rules_Empty(
     public val Loading: String,
@@ -1639,9 +1591,7 @@ public data class YumeStrings_Settings_More(
     public val AboutSummary: String,
 )
 
-public data class YumeStrings_Settings_Error(
-    public val WebviewFailed: String,
-)
+public data class YumeStrings_Settings_Error(public val WebviewFailed: String)
 
 public data class YumeStrings_Settings(
     public val Title: String,
@@ -1665,9 +1615,7 @@ public data class YumeStrings_TrafficStatistics_Summary(
     public val DayTrafficTip: String,
 )
 
-public data class YumeStrings_TrafficStatistics_Donut(
-    public val Other: String,
-)
+public data class YumeStrings_TrafficStatistics_Donut(public val Other: String)
 
 public data class YumeStrings_TrafficStatistics_Action(
     public val Clear: String,
@@ -1716,10 +1664,6 @@ public data class YumeStrings_TrafficStatistics(
 
 // ==================== Util ====================
 
-public data class YumeStrings_Util_Error(
-    public val UnknownError: String,
-)
+public data class YumeStrings_Util_Error(public val UnknownError: String)
 
-public data class YumeStrings_Util(
-    public val Error: YumeStrings_Util_Error,
-)
+public data class YumeStrings_Util(public val Error: YumeStrings_Util_Error)

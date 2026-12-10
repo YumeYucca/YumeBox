@@ -37,14 +37,14 @@ val Yume.ListCollapse: ImageVector
             return listCollapseVector!!
         }
         listCollapseVector =
-            ImageVector
-                .Builder(
+            ImageVector.Builder(
                     name = "ListCollapse",
                     defaultWidth = 24.dp,
                     defaultHeight = 24.dp,
                     viewportWidth = 24f,
                     viewportHeight = 24f,
-                ).apply {
+                )
+                .apply {
                     path(
                         stroke = SolidColor(Color.Black),
                         strokeLineWidth = 2f,
@@ -92,10 +92,10 @@ val Yume.ListCollapse: ImageVector
                         lineToRelative(3f, -3f)
                         lineToRelative(-3f, -3f)
                     }
-                }.build()
+                }
+                .build()
 
         return listCollapseVector!!
     }
 
-@Suppress("ObjectPropertyName")
-private var listCollapseVector: ImageVector? = null
+@Suppress("ObjectPropertyName") private var listCollapseVector: ImageVector? = null

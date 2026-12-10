@@ -37,14 +37,14 @@ val Yume.chevron: ImageVector
             return chevronVector!!
         }
         chevronVector =
-            ImageVector
-                .Builder(
+            ImageVector.Builder(
                     name = "IconName",
                     defaultWidth = 24.dp,
                     defaultHeight = 24.dp,
                     viewportWidth = 24f,
                     viewportHeight = 24f,
-                ).apply {
+                )
+                .apply {
                     path(
                         stroke = SolidColor(Color.Black),
                         strokeLineWidth = 2f,
@@ -55,10 +55,10 @@ val Yume.chevron: ImageVector
                         lineToRelative(6f, -6f)
                         lineToRelative(-6f, -6f)
                     }
-                }.build()
+                }
+                .build()
 
         return chevronVector!!
     }
 
-@Suppress("ObjectPropertyName")
-private var chevronVector: ImageVector? = null
+@Suppress("ObjectPropertyName") private var chevronVector: ImageVector? = null

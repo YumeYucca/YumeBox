@@ -10200,32 +10200,6 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val Layout: String
-                get() = YumeLocaleManager.activeStrings.Proxy.Action.Layout
-
-            @androidx.compose.runtime.Composable
-            public fun Layout(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Action.Layout
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Proxy.Action.Layout,
-                        *args,
-                    )
-
-            public val TabsMode: String
-                get() = YumeLocaleManager.activeStrings.Proxy.Action.TabsMode
-
-            @androidx.compose.runtime.Composable
-            public fun TabsMode(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Action.TabsMode
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Proxy.Action.TabsMode,
-                        *args,
-                    )
-
             public val SearchNodes: String
                 get() = YumeLocaleManager.activeStrings.Proxy.Action.SearchNodes
 
@@ -10485,32 +10459,6 @@ public object YumeTxt {
         }
 
         public object DisplayMode {
-            public val Single: String
-                get() = YumeLocaleManager.activeStrings.Proxy.DisplayMode.Single
-
-            @androidx.compose.runtime.Composable
-            public fun Single(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.DisplayMode.Single
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Proxy.DisplayMode.Single,
-                        *args,
-                    )
-
-            public val Double: String
-                get() = YumeLocaleManager.activeStrings.Proxy.DisplayMode.Double
-
-            @androidx.compose.runtime.Composable
-            public fun Double(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.DisplayMode.Double
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Proxy.DisplayMode.Double,
-                        *args,
-                    )
-
             public val SingleDetailed: String
                 get() = YumeLocaleManager.activeStrings.Proxy.DisplayMode.SingleDetailed
 

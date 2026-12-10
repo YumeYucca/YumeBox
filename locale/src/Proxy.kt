@@ -14,8 +14,6 @@ internal val ZhHansYumeStrings_Proxy: YumeStrings_Proxy =
                 Panel = "面板",
                 Test = "测试",
                 Sort = "排序",
-                Layout = "布局",
-                TabsMode = "标签页模式",
                 SearchNodes = "搜索节点",
                 More = "更多",
             ),
@@ -53,8 +51,6 @@ internal val ZhHansYumeStrings_Proxy: YumeStrings_Proxy =
             ),
         DisplayMode =
             YumeStrings_Proxy_DisplayMode(
-                Single = "单列",
-                Double = "双列",
                 SingleDetailed = "单列详细",
                 SingleSimple = "单列简洁",
                 DoubleDetailed = "双列详细",
@@ -76,8 +72,6 @@ internal val ZhYumeStrings_Proxy: YumeStrings_Proxy =
                 Panel = "面板",
                 Test = "測試",
                 Sort = "排序",
-                Layout = "佈局",
-                TabsMode = "標籤頁模式",
                 SearchNodes = "搜尋節點",
                 More = "更多",
             ),
@@ -115,8 +109,6 @@ internal val ZhYumeStrings_Proxy: YumeStrings_Proxy =
             ),
         DisplayMode =
             YumeStrings_Proxy_DisplayMode(
-                Single = "單欄",
-                Double = "雙欄",
                 SingleDetailed = "單欄詳細",
                 SingleSimple = "單欄簡潔",
                 DoubleDetailed = "雙欄詳細",
@@ -138,8 +130,6 @@ internal val EnYumeStrings_Proxy: YumeStrings_Proxy =
                 Panel = "Panel",
                 Test = "Test",
                 Sort = "Sort",
-                Layout = "Layout",
-                TabsMode = "Tab mode",
                 SearchNodes = "Search nodes",
                 More = "More",
             ),
@@ -177,8 +167,6 @@ internal val EnYumeStrings_Proxy: YumeStrings_Proxy =
             ),
         DisplayMode =
             YumeStrings_Proxy_DisplayMode(
-                Single = "Single Column",
-                Double = "Two Columns",
                 SingleDetailed = "Single Detailed",
                 SingleSimple = "Single Simple",
                 DoubleDetailed = "Double Detailed",
@@ -200,8 +188,6 @@ internal val JaYumeStrings_Proxy: YumeStrings_Proxy =
                 Panel = "パネル",
                 Test = "テスト",
                 Sort = "並び替え",
-                Layout = "レイアウト",
-                TabsMode = "タブモード",
                 SearchNodes = "ノードを検索",
                 More = "その他",
             ),
@@ -239,8 +225,6 @@ internal val JaYumeStrings_Proxy: YumeStrings_Proxy =
             ),
         DisplayMode =
             YumeStrings_Proxy_DisplayMode(
-                Single = "1列",
-                Double = "2列",
                 SingleDetailed = "1列・詳細",
                 SingleSimple = "1列・簡易",
                 DoubleDetailed = "2列・詳細",
@@ -262,8 +246,6 @@ internal val RuYumeStrings_Proxy: YumeStrings_Proxy =
                 Panel = "Панель",
                 Test = "Тест",
                 Sort = "Сортировка",
-                Layout = "Макет",
-                TabsMode = "Режим вкладок",
                 SearchNodes = "Поиск узлов",
                 More = "Ещё",
             ),
@@ -301,8 +283,6 @@ internal val RuYumeStrings_Proxy: YumeStrings_Proxy =
             ),
         DisplayMode =
             YumeStrings_Proxy_DisplayMode(
-                Single = "1 колонка",
-                Double = "2 колонки",
                 SingleDetailed = "1 колонка, подробно",
                 SingleSimple = "1 колонка, кратко",
                 DoubleDetailed = "2 колонки, подробно",
