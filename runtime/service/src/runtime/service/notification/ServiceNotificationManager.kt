@@ -26,6 +26,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
@@ -280,11 +281,26 @@ class ServiceNotificationManager(
                 service,
                 0,
                 Intent().apply {
-                    component = Components.PROXY_SHEET_ACTIVITY
+                    component = Components.MAIN_ACTIVITY
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                            Intent.FLAG_ACTIVITY_NO_ANIMATION
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        val selectNodeIntent =
+            PendingIntent.getActivity(
+                service,
+                1,
+                Intent().apply {
+                    component = Components.MAIN_ACTIVITY
+                    data = Uri.parse(Components.PROXY_PAGE_DEEP_LINK)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
                     )
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -318,7 +334,7 @@ class ServiceNotificationManager(
             builder.addAction(
                 0,
                 whiteActionLabel(YumeTxt.Service.Notification.SelectNode),
-                contentIntent,
+                selectNodeIntent,
             )
         }
         // Promoted cards hide the timestamp; standard notifications keep it.

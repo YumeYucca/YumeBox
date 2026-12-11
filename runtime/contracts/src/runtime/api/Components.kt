@@ -28,6 +28,7 @@ import android.content.ComponentName
  * consumers run.
  */
 object Components {
+    const val PROXY_PAGE_DEEP_LINK = "yumebox://page/proxy"
+
     lateinit var MAIN_ACTIVITY: ComponentName
-    lateinit var PROXY_SHEET_ACTIVITY: ComponentName
 }

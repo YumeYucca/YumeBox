@@ -76,11 +76,11 @@ class VpnTunTransport(
                     vpnService,
                     R.id.nf_vpn_status,
                     Intent()
-                        .setComponent(Components.PROXY_SHEET_ACTIVITY)
+                        .setComponent(Components.MAIN_ACTIVITY)
                         .addFlags(
                             Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                                Intent.FLAG_ACTIVITY_NO_ANIMATION
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
                         ),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
