@@ -64,9 +64,6 @@ data class BackupPayload(
 data class AppSettingsBackup(
     val themeMode: ThemeMode = ThemeMode.Auto,
     val appLanguage: AppLanguage = AppLanguage.System,
-    val colorTheme: AppColorTheme = AppColorTheme.ClassicMonochrome,
-    val themeAccentColorArgb: Long = 0xFF016888L,
-    val invertOnPrimaryColors: Boolean = false,
     val homePreviewGuideShown: Boolean = false,
     val automaticRestart: Boolean = false,
     val autoUpdateCurrentProfileOnStart: Boolean = true,

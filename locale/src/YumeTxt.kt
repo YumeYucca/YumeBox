@@ -1185,71 +1185,6 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val ColorThemeTitle: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeTitle
-
-            @androidx.compose.runtime.Composable
-            public fun ColorThemeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeTitle
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeTitle,
-                        *args,
-                    )
-
-            public val ColorThemePickerTitle: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemePickerTitle
-
-            @androidx.compose.runtime.Composable
-            public fun ColorThemePickerTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemePickerTitle
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemePickerTitle,
-                        *args,
-                    )
-
-            public val ColorThemeCodeLabel: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeCodeLabel
-
-            @androidx.compose.runtime.Composable
-            public fun ColorThemeCodeLabel(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeCodeLabel
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeCodeLabel,
-                        *args,
-                    )
-
-            public val ColorThemeCustomSummary: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeCustomSummary
-
-            @androidx.compose.runtime.Composable
-            public fun ColorThemeCustomSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeCustomSummary
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.ColorThemeCustomSummary,
-                        *args,
-                    )
-
-            public val ThemeColorPolarityInvertTitle: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeColorPolarityInvertTitle
-
-            @androidx.compose.runtime.Composable
-            public fun ThemeColorPolarityInvertTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeColorPolarityInvertTitle
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeColorPolarityInvertTitle,
-                        *args,
-                    )
-
             public val TopBarBlurTitle: String
                 get() = YumeLocaleManager.activeStrings.AppSettings.Interface.TopBarBlurTitle
 
@@ -1499,19 +1434,6 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.AppSettings.Appearance.ThemeSummary,
-                        *args,
-                    )
-
-            public val ColorSummary: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Appearance.ColorSummary
-
-            @androidx.compose.runtime.Composable
-            public fun ColorSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.ColorSummary
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Appearance.ColorSummary,
                         *args,
                     )
 

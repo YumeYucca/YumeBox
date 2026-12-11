@@ -34,7 +34,3 @@ enum class AppLanguage {
     Ja,
     Ru,
 }
-
-enum class AppColorTheme {
-    ClassicMonochrome
-}

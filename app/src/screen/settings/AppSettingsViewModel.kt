@@ -32,7 +32,6 @@ import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.util.moeWallpaperFile
 import com.github.yumeyucca.yumebox.data.controller.AppSettingsController
-import com.github.yumeyucca.yumebox.data.model.AppColorTheme
 import com.github.yumeyucca.yumebox.data.model.AppLanguage
 import com.github.yumeyucca.yumebox.data.model.NotificationLineContent
 import com.github.yumeyucca.yumebox.data.model.ThemeMode
@@ -59,9 +58,6 @@ class AppSettingsViewModel(
 ) : ViewModel() {
     val themeMode: Preference<ThemeMode> = settings.themeMode
     val appLanguage: Preference<AppLanguage> = settings.appLanguage
-    val colorTheme: Preference<AppColorTheme> = settings.colorTheme
-    val themeSeedColorArgb: Preference<Long> = settings.themeAccentColorArgb
-    val invertOnPrimaryColors: Preference<Boolean> = settings.invertOnPrimaryColors
     val automaticRestart: Preference<Boolean> = settings.automaticRestart
     val autoUpdateCurrentProfileOnStart: Preference<Boolean> = settings.autoUpdateCurrentProfileOnStart
     val excludeFromRecents: Preference<Boolean> = settings.excludeFromRecents
@@ -117,8 +113,6 @@ class AppSettingsViewModel(
     data class InterfaceSectionState(
         val themeMode: ThemeMode = ThemeMode.Auto,
         val appLanguage: AppLanguage = AppLanguage.System,
-        val themeSeedColorArgb: Long = 0L,
-        val invertOnPrimaryColors: Boolean = false,
         val topBarBlurEnabled: Boolean = false,
         val pageScale: Float = 1f,
         val classicHomeEnabled: Boolean = false,
@@ -127,18 +121,8 @@ class AppSettingsViewModel(
 
     val interfaceSectionState: StateFlow<InterfaceSectionState> =
         combine(
-                combine(
-                    themeMode.state,
-                    appLanguage.state,
-                    themeSeedColorArgb.state,
-                    invertOnPrimaryColors.state,
-                ) { theme, lang, seed, invert ->
-                    InterfaceSectionState(
-                        themeMode = theme,
-                        appLanguage = lang,
-                        themeSeedColorArgb = seed,
-                        invertOnPrimaryColors = invert,
-                    )
+                combine(themeMode.state, appLanguage.state) { theme, lang ->
+                    InterfaceSectionState(themeMode = theme, appLanguage = lang)
                 },
                 combine(
                     topBarBlurEnabled.state,
@@ -166,8 +150,6 @@ class AppSettingsViewModel(
                 InterfaceSectionState(
                     themeMode = themeMode.value,
                     appLanguage = appLanguage.value,
-                    themeSeedColorArgb = themeSeedColorArgb.value,
-                    invertOnPrimaryColors = invertOnPrimaryColors.value,
                     topBarBlurEnabled = topBarBlurEnabled.value,
                     pageScale = pageScale.value,
                     classicHomeEnabled = classicHomeEnabled.value,
@@ -320,10 +302,6 @@ class AppSettingsViewModel(
     fun onThemeModeChange(mode: ThemeMode) = themeMode.set(mode)
 
     fun onAppLanguageChange(language: AppLanguage) = controller.applyAppLanguage(language)
-
-    fun onThemeSeedColorChange(argb: Long) = themeSeedColorArgb.set(argb)
-
-    fun onInvertOnPrimaryColorsChange(enabled: Boolean) = invertOnPrimaryColors.set(enabled)
 
     fun onTopBarBlurEnabledChange(enabled: Boolean) = topBarBlurEnabled.set(enabled)
 

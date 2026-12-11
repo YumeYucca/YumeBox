@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.ColorPicker
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Slider
@@ -100,15 +99,6 @@ fun AppSlider(
         hapticEffect =
             if (hapticFeedback) SliderDefaults.SliderHapticEffect.Step else SliderDefaults.SliderHapticEffect.Edge,
     )
-}
-
-@Composable
-fun AppColorPicker(
-    color: Color,
-    onColorChanged: (Color) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ColorPicker(color = color, onColorChanged = onColorChanged, modifier = modifier)
 }
 
 @Composable

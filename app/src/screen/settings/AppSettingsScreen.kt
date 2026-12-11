@@ -46,7 +46,6 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.label
-import com.github.yumeyucca.yumebox.screen.settings.component.ThemeColorPickerItem
 import com.github.yumeyucca.yumebox.update.AppUpdateChannel
 import org.koin.androidx.compose.koinViewModel
 
@@ -63,7 +62,6 @@ fun AppSettingsScreen(navigator: Navigator) {
         ) {
             item { AppBehaviorSettingsSection(viewModel) }
             item { AppThemeModeSettingsSection(viewModel) }
-            item { AppThemeColorSettingsSection(viewModel) }
             item {
                 AppNotificationSettingsSection(
                     onOpenNotificationSettings = { navigator.push(Route.NotificationSettings) }
@@ -113,25 +111,6 @@ private fun AppThemeModeSettingsSection(viewModel: AppSettingsViewModel) {
         )
     }
     SectionSummary(YumeTxt.AppSettings.Appearance.ThemeSummary)
-}
-
-@Composable
-private fun AppThemeColorSettingsSection(viewModel: AppSettingsViewModel) {
-    val section by viewModel.interfaceSectionState.collectAsState()
-
-    Title(YumeTxt.AppSettings.Interface.ColorThemeTitle)
-    AppCard {
-        PreferenceSwitchItem(
-            title = YumeTxt.AppSettings.Interface.ThemeColorPolarityInvertTitle,
-            checked = section.invertOnPrimaryColors,
-            onCheckedChange = viewModel::onInvertOnPrimaryColorsChange,
-        )
-        ThemeColorPickerItem(
-            themeSeedColorArgb = section.themeSeedColorArgb,
-            onThemeSeedColorChange = viewModel::onThemeSeedColorChange,
-        )
-    }
-    SectionSummary(YumeTxt.AppSettings.Appearance.ColorSummary)
 }
 
 @Composable
