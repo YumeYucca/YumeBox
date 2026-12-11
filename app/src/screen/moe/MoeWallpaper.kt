@@ -18,7 +18,6 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color as AndroidColor
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,10 +43,7 @@ import com.github.panpf.sketch.resize.Scale
 import com.github.panpf.sketch.util.Size
 import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
-import com.github.yumeyucca.yumebox.presentation.theme.isDarkSurface
 import java.io.File
-import java.io.InputStream
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -186,101 +182,4 @@ private fun copySystemWallpaper(context: Context): String {
             "file://${target.absolutePath}"
         }
         .getOrDefault("")
-}
-
-@Composable
-internal fun rememberMoeWallpaperAccentColor(
-    wallpaperUri: String,
-    surface: Color,
-    fallback: Color,
-): Color {
-    val context = LocalContext.current
-    val useSystemWallpaper = LocalUseSystemWallpaper.current
-    val wallpaperRefreshKey = LocalWallpaperRefreshKey.current
-    val accentKey = listOf(wallpaperUri, useSystemWallpaper, wallpaperRefreshKey, surface, fallback)
-    val surfaceIsDark = isDarkSurface(surface)
-    val accent by
-        produceState(fallback, accentKey) {
-            value =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                            val sourceUri = if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
-                            val model = resolveWallpaperModel(context, sourceUri)
-                            decodeWallpaperAccentSample(context, model)?.let { bitmap ->
-                                wallpaperAccentColor(bitmap, surfaceIsDark, fallback)
-                            } ?: fallback
-                        }
-                        .getOrDefault(fallback)
-                }
-        }
-    return accent
-}
-
-private fun decodeWallpaperAccentSample(context: Context, model: String): Bitmap? = runCatching {
-    openWallpaperStream(context, model)?.use { input ->
-        BitmapFactory.decodeStream(
-            input,
-            null,
-            BitmapFactory.Options().apply {
-                inSampleSize = 8
-                inPreferredConfig = Bitmap.Config.RGB_565
-            },
-        )
-    }
-}
-    .getOrNull()
-
-private fun openWallpaperStream(context: Context, model: String): InputStream? {
-    fun bundled(): InputStream? = runCatching { context.resources.openRawResource(R.drawable.wallpaper) }.getOrNull()
-
-    if (model.isBlank()) return bundled()
-    val direct =
-        if (model.startsWith("file://")) {
-            runCatching { File(model.removePrefix("file://")).inputStream() }.getOrNull()
-        } else {
-            runCatching { context.contentResolver.openInputStream(model.toUri()) }.getOrNull()
-        }
-    return direct ?: bundled()
-}
-
-private fun wallpaperAccentColor(bitmap: Bitmap, surfaceIsDark: Boolean, fallback: Color): Color {
-    val pixels = IntArray(bitmap.width * bitmap.height)
-    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-    var sumR = 0.0
-    var sumG = 0.0
-    var sumB = 0.0
-    var totalWeight = 0.0
-    for (argb in pixels) {
-        if ((argb ushr 24) < 96) continue
-        val red = (argb shr 16) and 0xFF
-        val green = (argb shr 8) and 0xFF
-        val blue = argb and 0xFF
-        val max = maxOf(red, green, blue)
-        val min = minOf(red, green, blue)
-        val value = max / 255f
-        if (value < 0.06f || value > 0.97f) continue
-        val saturation = if (max == 0) 0f else (max - min).toFloat() / max
-        val weight = 0.2f + saturation * 2f
-        sumR += red * weight
-        sumG += green * weight
-        sumB += blue * weight
-        totalWeight += weight
-    }
-    if (totalWeight <= 0.0) return fallback
-    val hsv = FloatArray(3)
-    AndroidColor.RGBToHSV(
-        (sumR / totalWeight).roundToInt(),
-        (sumG / totalWeight).roundToInt(),
-        (sumB / totalWeight).roundToInt(),
-        hsv,
-    )
-    if (hsv[1] < 0.10f) return fallback
-    hsv[1] = hsv[1].coerceIn(0.42f, 0.88f)
-    hsv[2] =
-        if (surfaceIsDark) {
-            hsv[2].coerceIn(0.66f, 0.94f)
-        } else {
-            hsv[2].coerceIn(0.32f, 0.58f)
-        }
-    return Color(AndroidColor.HSVToColor(hsv))
 }
