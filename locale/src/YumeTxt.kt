@@ -1263,19 +1263,6 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val AutoHideNavbarTitle: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.AutoHideNavbarTitle
-
-            @androidx.compose.runtime.Composable
-            public fun AutoHideNavbarTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.AutoHideNavbarTitle
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.AutoHideNavbarTitle,
-                        *args,
-                    )
-
             public val PageScaleTitle: String
                 get() = YumeLocaleManager.activeStrings.AppSettings.Interface.PageScaleTitle
 

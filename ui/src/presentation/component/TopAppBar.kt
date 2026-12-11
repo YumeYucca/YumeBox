@@ -76,7 +76,11 @@ fun TopBar(
             } else {
                 Modifier
             },
-        titleAlpha = if (search != null) searchTitleAlpha else { { 1f } },
+        titleAlpha =
+            if (search != null) searchTitleAlpha
+            else {
+                { 1f }
+            },
         backdrop = LocalTopBarBackdrop.current,
         scrollBehavior = scrollBehavior,
         bandBrush = GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface),

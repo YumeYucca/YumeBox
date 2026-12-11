@@ -55,11 +55,27 @@ val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 val LocalTopBarBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
- * The backdrop an anchored glass surface should sample: prefer the route's body capture, whose consumer is placed in
- * `GlassScaffold.contentOverlay` outside that capture; use the shared main-page capture only when no route backdrop is
- * available. Floating menus use this to follow Miuix's sibling-overlay sampling pattern.
+ * Backdrop captured by a root pane [top.yukonga.miuix.kmp.basic.Scaffold] (such as `MainContentHost`'s single-pane or
+ * dual-pane shells) over the full pane body including floating bars, strictly outside the root Scaffold's popup host.
+ * Overlays with `renderInRootScaffold = true` sample this so sheets covering the bottom bar stay aligned with the host
+ * that actually renders them.
  */
-@Composable fun glassSurfaceBackdrop(): LayerBackdrop? = LocalTopBarBackdrop.current ?: LocalGlassBackdrop.current
+val LocalRootOverlayBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * Backdrop for glass overlays (bottom sheets, dropdown popups, anchored menus). Prefer the active overlay backdrop
+ * (e.g. a page-root capture outside `GlassScaffold`, a sheet's inner content capture, or the root pane capture) before
+ * falling back to route or main-pager captures.
+ */
+val LocalOverlayBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * The backdrop an anchored glass surface or overlay should sample: prefer the dedicated overlay capture, then the
+ * route's body capture, and finally the shared main-page capture.
+ */
+@Composable
+fun glassSurfaceBackdrop(): LayerBackdrop? =
+    LocalOverlayBackdrop.current ?: LocalTopBarBackdrop.current ?: LocalGlassBackdrop.current
 
 /**
  * Blur & glass plumbing on top of `miuix-blur`. Device without RuntimeShader (Android < 33) render every glass surface

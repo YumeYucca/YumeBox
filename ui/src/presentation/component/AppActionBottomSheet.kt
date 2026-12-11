@@ -22,24 +22,25 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Ok
@@ -134,49 +135,47 @@ fun AppActionBottomSheet(
     defaultWindowInsetsPadding: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val sheetColor = AppBottomSheetDefaults.backgroundColor()
     // Dual-pane shell: each pane has its own root Scaffold. Rendering in that root lets sheets
     // cover the floating bottom bar while staying inside the left (or right) pane bounds.
     val inSplitShell = LocalDetailNavigator.current != null
     // Fill the pane Scaffold width rather than a centered phone card.
     val sheetMaxWidth = if (inSplitShell) Dp.Infinity else BottomSheetDefaults.maxWidth
-    // Glass children inside the content sample the sheet surface, so it has to be recorded here.
-    val sheetContentBackdrop = rememberSurfaceBackdrop(containerColor = sheetColor)
+    val scrollState = rememberScrollState()
 
-    // The panel does not sample the page (backdrop = null): it paints the opaque container colour,
-    // which is what the reference sheet does ("弹窗本体不做壁纸玻璃模糊，纯实色").
+    // Keep the sheet body transparent so GlassBottomSheet's frosted material stays continuous
+    // edge-to-edge, with progressiveBlur floating the header over scrolling content like the
+    // official Miuix GlassBottomSheetDemo.
     GlassBottomSheet(
         show = show,
         modifier = modifier,
-        backdrop = null,
-        containerColor = sheetColor,
+        backdrop = glassSurfaceBackdrop(),
+        progressiveBlur = true,
+        scrollOffset = { scrollState.value.toFloat() },
         title = title,
-        startAction = startAction,
-        endAction = endAction,
+        startAction = startAction?.let { action -> { Box(Modifier.padding(start = UiDp.dp12)) { action() } } },
+        endAction = endAction?.let { action -> { Box(Modifier.padding(end = UiDp.dp12)) { action() } } },
         cornerRadius = BottomSheetDefaults.cornerRadius,
         sheetMaxWidth = sheetMaxWidth,
-        insideMargin = insideMargin,
+        insideMargin = DpSize(0.dp, 0.dp),
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
         dragHandleColor = AppBottomSheetDefaults.dragHandleColor(),
-    ) {
-        CompositionLocalProvider(LocalGlassBackdrop provides sheetContentBackdrop) {
-            // The content column scrolls itself and wraps up to the sheet's max height. The sheet
-            // column is not scrollable, so a tall non-lazy form (add profile, settings) would
-            // otherwise be clipped with no way to reach the cut-off fields — especially with the IME
-            // consuming half the window. The horizontal inset is the library's [insideMargin].
-            Column(
-                modifier =
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).layerBackdrop(sheetContentBackdrop)
-            ) {
-                content()
-            }
+    ) { innerPadding ->
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(innerPadding)
+                    .padding(horizontal = insideMargin.width)
+                    .padding(bottom = insideMargin.height)
+        ) {
+            content()
         }
     }
 }
 
-/** A sheet side action using Miuix's standard icon button and symbol. */
+/** A sheet side action using Miuix's GlassIconButton so it inherits the sheet header's glass material. */
 @Composable
 fun SheetHeaderIconButton(
     icon: VariableSymbol,
@@ -186,17 +185,15 @@ fun SheetHeaderIconButton(
     tint: Color = Color.Unspecified,
     iconModifier: Modifier = Modifier,
 ) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-    ) {
+    GlassIconButton(onClick = { if (enabled) onClick() }) {
         Icon(
             painter = rememberSymbolPainter(icon),
             contentDescription = contentDescription,
             modifier = iconModifier,
-            tint = (if (tint == Color.Unspecified) MiuixTheme.colorScheme.onBackground else tint).let {
-                if (enabled) it else it.copy(alpha = it.alpha * AppTheme.opacity.disabled)
-            },
+            tint =
+                (if (tint == Color.Unspecified) MiuixTheme.colorScheme.onSurface else tint).let {
+                    if (enabled) it else it.copy(alpha = it.alpha * AppTheme.opacity.disabled)
+                },
         )
     }
 }

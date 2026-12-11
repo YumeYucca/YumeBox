@@ -53,12 +53,6 @@ fun ScreenLazyColumn(
     content: LazyListScope.() -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    // One wiring, two halves: the behaviour drives the bar's visibility from this list's scroll
-    // position, so both the tracked state and the connection come from the same value.
-    val bottomBarScrollBehavior = LocalBottomBarScrollBehavior.current
-    if (bottomBarScrollBehavior != null) {
-        bottomBarScrollBehavior.ShowBottomBarWhenScrolledToTop(lazyListState)
-    }
     val resolvedContentPadding =
         // `layoutDirection` is a key: the block converts the padding's start/end to left/right, so an
         // RTL switch has to recompute it.
@@ -78,14 +72,7 @@ fun ScreenLazyColumn(
                 .fillMaxSize()
                 .overScrollVertical()
                 .scrollEndHaptic()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .let { mod ->
-                    if (bottomBarScrollBehavior != null) {
-                        mod.nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
-                    } else {
-                        mod
-                    }
-                },
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = resolvedContentPadding,
         overscrollEffect = null,
         content = content,

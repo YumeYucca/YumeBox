@@ -125,7 +125,8 @@ private val SearchModeEasing: Easing = run {
     Easing { fraction ->
         (1.0 +
                 exp((decay * fraction).toDouble()) *
-                (-cos((frequency * fraction).toDouble()) + sineCoefficient * sin((frequency * fraction).toDouble())))
+                    (-cos((frequency * fraction).toDouble()) +
+                        sineCoefficient * sin((frequency * fraction).toDouble())))
             .toFloat()
     }
 }
@@ -133,8 +134,9 @@ private val SearchModeEasing: Easing = run {
 /**
  * Presentation state of one screen's glass search mode (the Miuix glass demo's behaviour).
  *
- * Search is opened from a glass button in the route's top bar ([TopBar]'s `search` parameter). The top bar fades, shrinks
- * and blurs away while a pill input and a round cancel button spring in over it ([SearchPager] / [SearchBarOverlay]).
+ * Search is opened from a glass button in the route's top bar ([TopBar]'s `search` parameter). The top bar fades,
+ * shrinks and blurs away while a pill input and a round cancel button spring in over it ([SearchPager] /
+ * [SearchBarOverlay]).
  *
  * The query is *controlled*: it stays where the screen already keeps it (a `ViewModel` or a `rememberSaveable`); this
  * class only owns the expand/collapse phase.
@@ -326,12 +328,12 @@ fun SearchPagerState.SearchResults(
 }
 
 /**
- * Search mode that replaces the page with its own results. Callers must keep this composed always (do not
- * `if (!isCollapsed)`) so the enter/exit transition keeps its state.
+ * Search mode that replaces the page with its own results. Callers must keep this composed always (do not `if
+ * (!isCollapsed)`) so the enter/exit transition keeps its state.
  *
  * Must be placed as a **full-window sibling** of the page `Scaffold`. `query`/`onQueryChange` are the caller's own
- * search text: the overlay never holds a second copy. `hasResults` is the caller's filtered result — the empty state
- * is picked here instead of by each screen deriving a status from the same two values.
+ * search text: the overlay never holds a second copy. `hasResults` is the caller's filtered result — the empty state is
+ * picked here instead of by each screen deriving a status from the same two values.
  */
 @Composable
 fun SearchPagerState.SearchPager(

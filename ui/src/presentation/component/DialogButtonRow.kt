@@ -31,6 +31,7 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun DialogButtonRow(
@@ -40,6 +41,7 @@ fun DialogButtonRow(
     cancelText: String = YumeTxt.Component.Button.Cancel,
     confirmText: String = YumeTxt.Component.Button.Confirm,
     confirmEnabled: Boolean = true,
+    confirmColor: androidx.compose.ui.graphics.Color? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -51,7 +53,8 @@ fun DialogButtonRow(
             onClick = onConfirm,
             modifier = Modifier.weight(1f),
             enabled = confirmEnabled,
-            colors = ButtonDefaults.textButtonColorsPrimary(),
+            colors =
+                ButtonDefaults.textButtonColorsPrimary(textColor = confirmColor ?: MiuixTheme.colorScheme.onPrimary),
         )
     }
 }

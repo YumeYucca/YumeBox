@@ -22,8 +22,6 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,18 +36,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference as MiuixGlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorRow
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -68,12 +71,12 @@ data class GlassDropdownOption<T>(
 )
 
 /**
- * A standard [BasicComponent] row with Miuix's own [GlassDropdownPopup] — the dropdown opening, which arcs out of the
- * row's value instead of growing from its corner.
+ * A standard [BasicComponent] row with Miuix's own dropdown popup — the dropdown opening, which arcs out of the row's
+ * value instead of growing from its corner.
  *
  * Composition follows the library's `GlassDropdownPreference`: the row reports its value through
- * [glassPopupAnchorValue] so the panel stands that value down while it is open, the popup is hosted by [PopupLayout] in
- * the root scaffold, and the rows are the library's [GlassPopupItem].
+ * [glassPopupAnchorValue] so the panel stands that value down while it is open, the popup is the public
+ * [GlassDropdownPopup] hosted by [PopupLayout] in the root scaffold, and the rows are the library's [GlassPopupItem].
  *
  * The library's preference takes bare labels, so this row keeps the app's typed options: each option carries its
  * [GlassDropdownOption.value] and [GlassDropdownOption.enabled], which the library signature has no room for.
@@ -97,6 +100,23 @@ fun <T> GlassDropdownPreference(
 ) {
     val selectedIndex = options.indexOfFirst { it.value == selected }
     val rowEnabled = enabled && options.isNotEmpty()
+    val sizing = maxHeight?.let { GlassPopupSizing(maxHeight = it) } ?: GlassPopupSizing()
+
+    if (options.all { it.enabled }) {
+        MiuixGlassDropdownPreference(
+            title = title,
+            items = options.map { it.label },
+            selectedIndex = selectedIndex,
+            onSelectedIndexChange = { index -> options.getOrNull(index)?.let { onSelected(it.value) } },
+            backdrop = glassSurfaceBackdrop(),
+            modifier = modifier,
+            enabled = rowEnabled,
+            summary = summary,
+            sizing = sizing,
+        )
+        return
+    }
+
     val selectedLabel = options.getOrNull(selectedIndex)?.label.orEmpty()
     val actionColor =
         if (rowEnabled) {
@@ -105,16 +125,21 @@ fun <T> GlassDropdownPreference(
             MiuixTheme.colorScheme.disabledOnSecondaryVariant
         }
     val anchor = rememberGlassPopupAnchor()
-    // One state drives both flags: the row's open state and the overlay's visibility, so the overlay unmounts once its
-    // exit has played instead of holding an invisible layer over the page.
-    val popupVisible = remember { mutableStateOf(false) }
-    var expanded by popupVisible
+    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    var expanded by remember { mutableStateOf(false) }
+    val mounted = remember { mutableStateOf(false) }
     val hapticFeedback = LocalHapticFeedback.current
 
     LaunchedEffect(rowEnabled) { if (!rowEnabled) expanded = false }
+    LaunchedEffect(expanded, rowEnabled, mounted.value) {
+        if ((!expanded || !rowEnabled) && mounted.value) {
+            delay(360L)
+            mounted.value = false
+        }
+    }
 
     BasicComponent(
-        modifier = modifier,
+        modifier = modifier.glassPopupAnchorRow(anchor).onGloballyPositioned { rowBounds = it.boundsInWindow() },
         title = title,
         summary = summary,
         endActions = {
@@ -137,28 +162,33 @@ fun <T> GlassDropdownPreference(
         },
         onClick = {
             expanded = !expanded
-            if (expanded) hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
+            if (expanded) {
+                mounted.value = true
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
+            }
         },
         role = Role.DropdownList,
         holdDownState = expanded,
         enabled = rowEnabled,
     )
 
+    if (!mounted.value) return
+
     PopupLayout(
-        visible = popupVisible,
+        visible = mounted,
         enterTransition = EnterTransition.None,
-        exitTransition = GlassDropdownExitTransition,
+        exitTransition = ExitTransition.None,
         enableWindowDim = false,
         enableBackHandler = false,
     ) {
         Box(Modifier.fillMaxSize()) {
             GlassDropdownPopup(
-                show = expanded,
+                show = expanded && rowEnabled,
                 onDismissRequest = { expanded = false },
-                anchorBounds = Rect.Zero,
+                anchorBounds = rowBounds,
                 backdrop = glassSurfaceBackdrop(),
                 anchor = anchor,
-                sizing = maxHeight?.let { GlassPopupSizing(maxHeight = it) } ?: GlassPopupSizing(),
+                sizing = sizing,
             ) {
                 options.forEachIndexed { index, option ->
                     GlassPopupItem(
@@ -176,11 +206,3 @@ fun <T> GlassDropdownPreference(
         }
     }
 }
-
-/**
- * The overlay's own exit: the public `GlassDropdownPopup` has no dismissal-finished callback, so the host fades the
- * whole overlay out to unmount it instead of waiting for a signal the API does not expose.
- */
-private val GlassDropdownExitTransition: ExitTransition = fadeOut(animationSpec = tween(GlassDropdownExitMillis))
-
-private const val GlassDropdownExitMillis = 120

@@ -24,13 +24,14 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * One row the card's menu can run. Sealed rather than a lambda per row so the page hands the whole menu back through a
@@ -47,118 +48,86 @@ sealed interface ProfileAction {
 
     data object Update : ProfileAction
 
-    data object ShareFile : ProfileAction
-
-    data object ShareLink : ProfileAction
-
     data object Delete : ProfileAction
 }
 
 /**
- * A profile's action menu, Miuix's own [GlassIconDropdownMenu].
+ * A profile's action menu.
  *
  * The page composes it at its root — the menu draws page-sized layers, and the card it belongs to sits inside a
  * scrolling list that would clip them. The panel morphs out of the profile's enable pill, which is the same switch the
  * card registers as [anchor].
+ *
+ * Subscription type is one row: a local profile is a file, a remote profile is a link. There is no share submenu.
+ * [GlassIconDropdownMenu] cannot color one row, so the delete label is a [GlassPopupItem] with the error color.
  */
 @Composable
 fun BoxScope.ProfileActionsMenu(
     show: Boolean,
     onDismiss: () -> Unit,
     anchor: GlassPopupAnchor,
-    profile: Profile,
+    profile: Profile?,
     isDownloading: Boolean,
-    onToggleRequest: () -> Unit,
-    onAction: (ProfileAction) -> Unit,
+    onToggleRequest: (Profile) -> Unit,
+    onAction: (Profile, ProfileAction) -> Unit,
 ) {
     val strings = YumeTxt.Component.ProfileCard
     // Rows that mutate the profile wait for an import to finish: it owns the same files.
     val rowsEnabled = !isDownloading
-    val dispatch: (ProfileAction) -> Unit = { action ->
-        onDismiss()
-        onAction(action)
-    }
 
-    val entries =
-        listOf(
-            DropdownEntry(
-                items =
-                    buildList {
-                        add(
-                            DropdownItem(
-                                text = if (profile.active) strings.Disable else strings.Enable,
-                                enabled = rowsEnabled,
-                                onClick = {
-                                    onDismiss()
-                                    onToggleRequest()
-                                },
-                            )
-                        )
-                        add(
-                            DropdownItem(
-                                text = strings.Edit,
-                                enabled = rowsEnabled,
-                                onClick = { dispatch(ProfileAction.Edit) },
-                            )
-                        )
-                        add(
-                            DropdownItem(
-                                text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
-                                enabled = rowsEnabled,
-                                onClick = { dispatch(ProfileAction.OverrideSettings) },
-                            )
-                        )
-                        if (profile.type == Profile.Type.Url) {
-                            add(
-                                DropdownItem(
-                                    text = strings.Update,
-                                    enabled = rowsEnabled,
-                                    onClick = { dispatch(ProfileAction.Update) },
-                                )
-                            )
-                        }
-                        add(
-                            DropdownItem(
-                                text = strings.Share,
-                                enabled = rowsEnabled,
-                                children =
-                                    listOf(
-                                        DropdownItem(
-                                            text = strings.ShareFile,
-                                            enabled = rowsEnabled,
-                                            onClick = { dispatch(ProfileAction.ShareFile) },
-                                        ),
-                                        DropdownItem(
-                                            text = strings.ShareLink,
-                                            enabled = rowsEnabled && profile.type == Profile.Type.Url,
-                                            onClick = { dispatch(ProfileAction.ShareLink) },
-                                        ),
-                                    ),
-                            )
-                        )
-                        add(
-                            DropdownItem(
-                                text = strings.Delete,
-                                enabled = rowsEnabled,
-                                onClick = { dispatch(ProfileAction.Delete) },
-                            )
-                        )
-                    }
-            )
-        )
-
-    GlassIconDropdownMenu(
-        show = show,
+    GlassTransformPopup(
+        show = show && profile != null,
         onDismissRequest = onDismiss,
         anchor = anchor,
-        anchorContent = {
-            ProfileEnabledToggleVisual(
-                isActive = profile.active,
-                enabled = !isDownloading,
-                activeColor = profileActiveColor(profile),
-            )
-        },
-        entries = entries,
         backdrop = glassSurfaceBackdrop(),
-    )
+        anchorAlpha = 0f,
+        anchorContent = {
+            if (profile != null) {
+                ProfileEnabledToggleVisual(
+                    isActive = profile.active,
+                    enabled = !isDownloading,
+                    activeColor = profileActiveColor(profile),
+                )
+            }
+        },
+    ) {
+        val current = profile ?: return@GlassTransformPopup
+        val dispatch: (ProfileAction) -> Unit = { action ->
+            onDismiss()
+            onAction(current, action)
+        }
+        MenuRow(
+            text = if (current.active) strings.Disable else strings.Enable,
+            enabled = rowsEnabled,
+            onClick = {
+                onDismiss()
+                onToggleRequest(current)
+            },
+        )
+        MenuRow(text = strings.Edit, enabled = rowsEnabled, onClick = { dispatch(ProfileAction.Edit) })
+        MenuRow(
+            text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
+            enabled = rowsEnabled,
+            onClick = { dispatch(ProfileAction.OverrideSettings) },
+        )
+        if (current.type == Profile.Type.Url) {
+            MenuRow(text = strings.Update, enabled = rowsEnabled, onClick = { dispatch(ProfileAction.Update) })
+        }
+        MenuRow(
+            text = strings.Delete,
+            enabled = rowsEnabled,
+            contentColor = MiuixTheme.colorScheme.error,
+            onClick = { dispatch(ProfileAction.Delete) },
+        )
+    }
+}
+
+@Composable
+private fun MenuRow(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    contentColor: Color = MiuixTheme.colorScheme.onSurfaceContainer,
+) {
+    GlassPopupItem(text = text, enabled = enabled, contentColor = contentColor, onClick = onClick)
 }

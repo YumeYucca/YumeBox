@@ -43,6 +43,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.horizontalPadding
 import com.github.yumeyucca.yumebox.presentation.util.*
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.glass.*
@@ -147,8 +148,7 @@ fun ProfileCard(
                 modifier =
                     Modifier.glassPopupAnchor(
                             anchor = actionsAnchor,
-                            cornerRadius = 12.dp,
-                            floating = true,
+                            cornerRadius = 14.dp,
                         )
                         .glassPopupAnchorContent(actionsAnchor),
             )
@@ -201,6 +201,7 @@ private fun ProfileTrafficSummary(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (traffic != null) {
+            val usedPercent = (traffic.usedRatio.coerceIn(0f, 1f) * 100f).roundToInt()
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.Bottom,
@@ -223,6 +224,15 @@ private fun ProfileTrafficSummary(
                     color = colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.alignByBaseline(),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "$usedPercent%",
+                    fontSize = 13.sp,
+                    color = if (traffic.lowTraffic) warnColor else colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     modifier = Modifier.alignByBaseline(),
                 )

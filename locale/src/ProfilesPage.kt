@@ -12,7 +12,7 @@ internal val ZhHansYumeStrings_ProfilesPage: YumeStrings_ProfilesPage =
         Empty =
             YumeStrings_ProfilesPage_Empty(
                 NoProfiles = "暂无配置文件",
-                Hint = "点击右上角添加配置",
+                Hint = "点击右下角添加配置",
             ),
         Sheet =
             YumeStrings_ProfilesPage_Sheet(
@@ -139,7 +139,7 @@ internal val ZhYumeStrings_ProfilesPage: YumeStrings_ProfilesPage =
         Empty =
             YumeStrings_ProfilesPage_Empty(
                 NoProfiles = "暫無設定檔",
-                Hint = "點右上角新增設定檔",
+                Hint = "點右下角新增設定檔",
             ),
         Sheet =
             YumeStrings_ProfilesPage_Sheet(
@@ -266,7 +266,7 @@ internal val EnYumeStrings_ProfilesPage: YumeStrings_ProfilesPage =
         Empty =
             YumeStrings_ProfilesPage_Empty(
                 NoProfiles = "No profiles",
-                Hint = "Click top-right to add profile",
+                Hint = "Click bottom-right to add profile",
             ),
         Sheet =
             YumeStrings_ProfilesPage_Sheet(
@@ -393,7 +393,7 @@ internal val JaYumeStrings_ProfilesPage: YumeStrings_ProfilesPage =
         Empty =
             YumeStrings_ProfilesPage_Empty(
                 NoProfiles = "プロファイルがありません",
-                Hint = "右上からプロファイルを追加",
+                Hint = "右下からプロファイルを追加",
             ),
         Sheet =
             YumeStrings_ProfilesPage_Sheet(
@@ -520,7 +520,7 @@ internal val RuYumeStrings_ProfilesPage: YumeStrings_ProfilesPage =
         Empty =
             YumeStrings_ProfilesPage_Empty(
                 NoProfiles = "Нет профилей",
-                Hint = "Нажмите справа сверху, чтобы добавить профиль",
+                Hint = "Нажмите справа снизу, чтобы добавить профиль",
             ),
         Sheet =
             YumeStrings_ProfilesPage_Sheet(

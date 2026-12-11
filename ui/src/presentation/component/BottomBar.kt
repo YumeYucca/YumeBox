@@ -132,7 +132,6 @@ fun BottomBarContent(
     isVisible: Boolean = true,
     destinations: List<BottomBarDestination> = BottomBarDestination.entries,
 ) {
-    val bottomBarScrollBehavior = LocalBottomBarScrollBehavior.current
     val mainPagerState = LocalMainPagerState.current
     val pagerState = mainPagerState.pagerState
     // Tabs exclude Home: the home page owns its chrome and the bar is hidden there anyway, so the
@@ -143,7 +142,6 @@ fun BottomBarContent(
     // optimistically before navigation starts, so the settled page wins until the pager moves.
     val selectedTabIndex =
         (if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage) - 1
-    val bottomBarVisible = isVisible && (bottomBarScrollBehavior?.isBottomBarVisible ?: true)
     // Taps go straight to the pager: it owns the "this page is already showing" rule.
     val onItemClick: (BottomBarDestination) -> Unit = LocalHandlePageChange.current
     val items = remember(tabs) { tabs.map { GlassNavigationItem(icon = it.icon, label = it.label) } }
@@ -179,7 +177,7 @@ fun BottomBarContent(
             selectedIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex),
             onSelect = { index -> tabs.getOrNull(index)?.let(onItemClick) },
             backdrop = LocalGlassBackdrop.current,
-            visible = bottomBarVisible,
+            visible = isVisible,
             modifier = Modifier.widthIn(max = capsuleWidth + actionWidth),
             trailingAction =
                 if (trailingAction != null) {
@@ -196,8 +194,11 @@ fun BottomBarContent(
                                 label = "bottom_bar_action",
                             ) { action ->
                                 Box(
-                                    modifier = if (action === trailingAction) Modifier else Modifier.clearAndSetSemantics { },
-                                ) { action.content() }
+                                    modifier =
+                                        if (action === trailingAction) Modifier else Modifier.clearAndSetSemantics {}
+                                ) {
+                                    action.content()
+                                }
                             }
                         }
                     }
