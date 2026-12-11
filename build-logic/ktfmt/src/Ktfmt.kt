@@ -12,7 +12,6 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
-import org.jetbrains.amper.plugins.TaskAction
 
 /** ktfmt's `kotlinlangStyle()` with the project's 120 column limit. */
 private val KotlinlangStyle =
@@ -65,7 +64,6 @@ private fun kotlinSources(projectRootDir: Path): List<Path> {
  * Formats every Kotlin source of the project with ktfmt. With [write] disabled it only reports the files that differ
  * and fails when there are any.
  */
-@TaskAction
 fun formatKtfmt(
     projectRootDir: String,
     write: Boolean = false,
@@ -97,5 +95,5 @@ fun formatKtfmt(
     }
     val outcome = if (write) "reformatted" else "need formatting"
     println("ktfmt: ${sources.size} files scanned, $changed $outcome, $unparsable unparsable")
-    if (!write && changed > 0) error("ktfmt: $changed file(s) are not formatted; run ./kotlin do formatKtfmt")
+    if (!write && changed > 0) error("ktfmt: $changed file(s) are not formatted; run ./gradlew formatKtfmt")
 }

@@ -25,7 +25,7 @@ keywords:
 | Rust | nightly, rust-src | Configuration compiler |
 | cargo-ndk | latest | Cross-compiles Rust for Android |
 
-The build entry point is the `kotlin` script in the repository root (`kotlin.bat` on Windows). It downloads the required Kotlin Toolchain on first run, so neither Kotlin nor Gradle needs to be installed manually. The minimum supported Android version is 13 (API 33) and only `arm64-v8a` is supported; the NDK version, minimum SDK and ABI are read from `kernel.properties`.
+The build entry point is the Gradle Wrapper in the repository root (`gradlew`, `gradlew.bat` on Windows). The first run downloads Gradle 10. The minimum supported Android version is 13 (API 33) and only `arm64-v8a` is supported; the NDK version, minimum SDK and ABI are read from `kernel.properties`.
 
 ## Prepare the repository
 
@@ -143,7 +143,7 @@ ASN.mmdb.xz
 
 ## Build the APK
 
-The build command is `kotlin run -m packaging`; all `-Pkey=value` arguments go after `--` and are passed to the packaging entry. In PowerShell, arguments containing dots must be single-quoted.
+The build commands are `./gradlew packageDebug` and `./gradlew packageRelease`. In PowerShell, `-P` arguments containing dots must be single-quoted.
 
 ### Debug
 
@@ -151,13 +151,13 @@ Debug is for local installation and testing and does not bundle Geo by default:
 
 <CodeGroup>
   ```bash Linux / macOS
-  sh kotlin run -m packaging -- --build-type=debug
-  sh kotlin run -m packaging -- --build-type=debug -Pgeo.bundle=true
+  ./gradlew packageDebug
+  ./gradlew packageDebug -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
-  .\kotlin.bat run -m packaging -- --build-type=debug
-  .\kotlin.bat run -m packaging -- --build-type=debug '-Pgeo.bundle=true'
+  .\gradlew.bat packageDebug
+  .\gradlew.bat packageDebug '-Pgeo.bundle=true'
   ```
 </CodeGroup>
 
@@ -167,13 +167,13 @@ Release builds the loader DEX and wraps the payload; complete the signing setup 
 
 <CodeGroup>
   ```bash Linux / macOS
-  sh kotlin run -m packaging -- --build-type=release -Pgeo.bundle=false
-  sh kotlin run -m packaging -- --build-type=release -Pgeo.bundle=true
+  ./gradlew packageRelease -Pgeo.bundle=false
+  ./gradlew packageRelease -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
-  .\kotlin.bat run -m packaging -- --build-type=release '-Pgeo.bundle=false'
-  .\kotlin.bat run -m packaging -- --build-type=release '-Pgeo.bundle=true'
+  .\gradlew.bat packageRelease '-Pgeo.bundle=false'
+  .\gradlew.bat packageRelease '-Pgeo.bundle=true'
   ```
 </CodeGroup>
 

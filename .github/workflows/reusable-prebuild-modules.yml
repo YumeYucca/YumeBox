@@ -33,17 +33,15 @@ jobs:
           distribution: zulu
           java-version: "25"
 
-      - name: Cache Kotlin Toolchain
+      - name: Cache Gradle
         uses: actions/cache@v6.1.0
         with:
           path: |
-            ~/.cache/JetBrains/Kotlin
-            .kotlin/yumebox/maven
-            .kotlin/yumebox/gradle-*
-          key: ${{ runner.os }}-toolchain-${{ hashFiles('kotlin', '*module-template.yaml', '**/module.yaml', 'gradle/libs.versions.toml') }}
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            ${{ runner.os }}-toolchain-
-
+            ${{ runner.os }}-gradle-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4.0.4 # v4.0.4
         with:
@@ -56,19 +54,12 @@ jobs:
           echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
           printf 'gpr.user=%s\ngpr.key=%s\n' "${GITHUB_ACTOR}" "${GITHUB_TOKEN}" >> local.properties
 
-      - name: Compile sources & generate resources
+      - name: Compile sources
         shell: bash
         run: |
           set -eu
           build_type="${{ inputs.build_type }}"
-          sh kotlin run --module=packaging -- --build-type="${build_type}" --compile-only \
+          suffix="$(printf '%s' "${build_type}" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')"
+          ./gradlew ":app:assemble${suffix}" ":pack:assemble${suffix}" ":feature:substore:assemble${suffix}" --no-daemon \
             -Pupdate.channel="${{ inputs.channel }}" \
             -Pupdate.baseUrl="${{ vars.R2_PUBLIC_BASE_URL }}"
-
-      - name: Upload Toolchain artifacts
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: toolchain-build-cache-${{ inputs.channel }}
-          path: build/toolchain-*
-          if-no-files-found: error
-          compression-level: 0

@@ -22,7 +22,7 @@ jobs:
         run: |
           set -eu
           ids=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --paginate \
-            --jq '.artifacts[] | select(.name | startswith("native-") or startswith("apk-raw-") or startswith("toolchain-build-cache-")) | .id')
+            --jq '.artifacts[] | select(.name | startswith("native-") or startswith("apk-raw-")) | .id')
           if [ -z "${ids}" ]; then
             echo "No intermediate artifacts to delete."
             exit 0

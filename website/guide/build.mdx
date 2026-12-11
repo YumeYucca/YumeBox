@@ -25,7 +25,7 @@ keywords:
 | Rust | nightly、rust-src | 构建配置编译器 |
 | cargo-ndk | 最新 | 为 Android 编译 Rust |
 
-构建入口是仓库根目录的 `kotlin` 脚本（Windows 为 `kotlin.bat`），首次运行会自动下载所需的 Kotlin Toolchain，无需手动安装 Kotlin 或 Gradle。最低支持 Android 13（API 33），当前仅支持 `arm64-v8a`；NDK 版本、最低 SDK 与 ABI 均读取自 `kernel.properties`。
+构建入口是仓库根目录的 Gradle Wrapper（`gradlew`，Windows 为 `gradlew.bat`）。首次运行会下载 Gradle 10。最低支持 Android 13（API 33），当前仅支持 `arm64-v8a`；NDK 版本、最低 SDK 与 ABI 均读取自 `kernel.properties`。
 
 ## 准备仓库
 
@@ -143,7 +143,7 @@ ASN.mmdb.xz
 
 ## 构建 APK
 
-构建命令为 `kotlin run -m packaging`，所有 `-Pkey=value` 参数放在 `--` 之后传给打包入口；PowerShell 中含点的参数需要用单引号包裹。
+构建命令为 `./gradlew packageDebug` 或 `./gradlew packageRelease`。PowerShell 中含点的 `-P` 参数需要用单引号包裹。
 
 ### Debug
 
@@ -151,13 +151,13 @@ Debug 适合本地安装和调试，默认不内置 Geo：
 
 <CodeGroup>
   ```bash Linux / macOS
-  sh kotlin run -m packaging -- --build-type=debug
-  sh kotlin run -m packaging -- --build-type=debug -Pgeo.bundle=true
+  ./gradlew packageDebug
+  ./gradlew packageDebug -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
-  .\kotlin.bat run -m packaging -- --build-type=debug
-  .\kotlin.bat run -m packaging -- --build-type=debug '-Pgeo.bundle=true'
+  .\gradlew.bat packageDebug
+  .\gradlew.bat packageDebug '-Pgeo.bundle=true'
   ```
 </CodeGroup>
 
@@ -167,13 +167,13 @@ Release 会构建 loader DEX 并封装 payload，需要先完成下文的签名�
 
 <CodeGroup>
   ```bash Linux / macOS
-  sh kotlin run -m packaging -- --build-type=release -Pgeo.bundle=false
-  sh kotlin run -m packaging -- --build-type=release -Pgeo.bundle=true
+  ./gradlew packageRelease -Pgeo.bundle=false
+  ./gradlew packageRelease -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
-  .\kotlin.bat run -m packaging -- --build-type=release '-Pgeo.bundle=false'
-  .\kotlin.bat run -m packaging -- --build-type=release '-Pgeo.bundle=true'
+  .\gradlew.bat packageRelease '-Pgeo.bundle=false'
+  .\gradlew.bat packageRelease '-Pgeo.bundle=true'
   ```
 </CodeGroup>
 

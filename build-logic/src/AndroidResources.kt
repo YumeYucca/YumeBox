@@ -36,13 +36,12 @@ fun androidSdk(root: File): File {
 
 /** Resource-only AARs preserve local library manifests/assets/namespaces missing from 0.13.0's AAR bridge. */
 fun resourceAars(root: File, tools: AndroidTools): List<ResourceAar> {
+    val settings = root.resolve("settings.gradle.kts").readText()
     val modules =
-        root
-            .resolve("project.yaml")
-            .readLines()
-            .takeWhile { it != "plugins:" }
-            .filter { it.startsWith("  - ") }
-            .map { root.resolve(it.removePrefix("  - ")) }
+        Regex("\"([^\"]+)\"")
+            .findAll(settings.substringAfter("include(").substringBefore(")"))
+            .map { root.resolve(it.groupValues[1].replace(':', '/')) }
+            .toList()
     val androidJar =
         listOf("android-37.0", "android-37")
             .map { tools.sdk.resolve("platforms/$it/android.jar") }
@@ -50,15 +49,15 @@ fun resourceAars(root: File, tools: AndroidTools): List<ResourceAar> {
     val headers = linkedMapOf<String, String>()
     val result =
         modules
-            .filter { it.name !in setOf("app", "pack", "api", "packaging", "build-logic", "resource-symbols") }
+            .filter { module -> module.relativeTo(root).invariantSeparatorsPath.substringBefore('/') !in setOf("app", "pack", "api", "packaging", "build-logic", "resource-symbols") }
             .mapNotNull { module ->
                 val manifest = module.resolve("src/AndroidManifest.xml")
                 val resources = module.resolve("res")
                 val assets = module.resolve("assets")
                 if (!manifest.isFile && !resources.isDirectory && !assets.isDirectory) return@mapNotNull null
                 val namespace =
-                    Regex("(?m)^\\s+namespace:\\s*([^\\s#]+)")
-                        .find(module.resolve("module.yaml").readText())
+                    Regex("namespace\\s*=\\s*\"([^\"]+)\"")
+                        .find(module.resolve("build.gradle.kts").takeIf(File::isFile)?.readText().orEmpty())
                         ?.groupValues
                         ?.get(1) ?: error("Missing resource namespace for $module")
                 val inputs =

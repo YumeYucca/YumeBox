@@ -7,9 +7,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.Properties
 import kotlinx.serialization.json.*
-import org.jetbrains.amper.plugins.Input
-import org.jetbrains.amper.plugins.Output
-import org.jetbrains.amper.plugins.TaskAction
+
 
 fun loadProperties(file: File): Properties =
     Properties().apply { if (file.isFile) file.reader(Charsets.UTF_8).use(::load) }
@@ -77,13 +75,12 @@ fun resolveCoreIdentity(root: File, request: Properties): Map<String, String> {
     )
 }
 
-@TaskAction
 fun generateBuildInfo(
-    @Input requestFile: Path,
-    @Input catalogFile: Path,
-    @Input resourceSymbols: Path,
+    requestFile: Path,
+    catalogFile: Path,
+    resourceSymbols: Path,
     namespace: String?,
-    @Output sourceDir: Path,
+    sourceDir: Path,
 ) {
     if (namespace == null) {
         val output = sourceDir.toFile().apply { mkdirs() }
@@ -98,7 +95,7 @@ fun generateBuildInfo(
         return
     }
     require(requestFile.toFile().isFile) {
-        "Build request missing; use kotlin run -m packaging -- --build-type=release"
+        "Build request missing; run .\\gradlew.bat packageRelease or ./gradlew packageRelease"
     }
     val request = loadProperties(requestFile.toFile())
     val plan = requestPlan(request)

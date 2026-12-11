@@ -12,11 +12,31 @@ import java.util.Properties
 import java.util.UUID
 import kotlinx.serialization.json.*
 
+data class CompiledAndroidOutput(val apk: File, val loaderAar: File?, val runtimeCoordinates: List<Coordinate>)
+
+val PackagingPropertyKeys =
+    listOf(
+        "geo.bundle",
+        "build.number",
+        "build.hash",
+        "build.branch",
+        "apk.output.prefix",
+        "apk.output.tail",
+        "apk.output.channel",
+        "core.branch",
+        "core.commit",
+        "update.channel",
+        "update.tag",
+        "update.metaAssetName",
+        "update.baseUrl",
+    )
+
 fun packageApplication(arguments: Array<String>) {
     if (arguments.any { it == "--help" }) {
         println(
-            "kotlin run -m packaging -- --module=app --build-type=release [-Pkey=value] [--compile-only] [--allow-unsigned]"
+            "./gradlew packageRelease [-Pkey=value] [-Pallow.unsigned=true]"
         )
+        println("Compile only: ./gradlew :app:assembleRelease  |  API: ./gradlew :api:publishToMavenLocal -Papi.version=0.1.0")
         return
     }
     val options = linkedMapOf<String, String>()
@@ -56,14 +76,8 @@ fun packageApplication(arguments: Array<String>) {
     require(options.keys.all { it in accepted }) { "Unsupported packaging options: ${options.keys - accepted}" }
     val root =
         generateSequence(File(System.getProperty("user.dir")).canonicalFile) { it.parentFile }
-            .firstOrNull { it.resolve("product.properties").isFile && it.resolve("project.yaml").isFile }
+            .firstOrNull { it.resolve("product.properties").isFile && it.resolve("settings.gradle.kts").isFile }
             ?: error("Run packaging from the YumeBox checkout")
-    val state = root.resolve(".kotlin/yumebox").apply { mkdirs() }
-    FileChannel.open(state.resolve("packaging.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
-        .use { channel -> channel.lock().use { packageLocked(root, state, options, flags) } }
-}
-
-private fun packageLocked(root: File, state: File, options: Map<String, String>, flags: Set<String>) {
     if ("--prepare-api" in flags || "--publish-api" in flags) {
         require(!flags.containsAll(setOf("--prepare-api", "--publish-api")))
         publishApi(root, options, "--publish-api" in flags)
@@ -72,6 +86,29 @@ private fun packageLocked(root: File, state: File, options: Map<String, String>,
     val module = options["module"] ?: "app"
     val variant = options["build-type"] ?: "debug"
     require(module == "app" && variant in setOf("debug", "release")) { "Unsupported module or build type" }
+    val task =
+        if ("--compile-only" in flags) ":app:assemble${variant.replaceFirstChar(Char::uppercaseChar)}"
+        else "package${variant.replaceFirstChar(Char::uppercaseChar)}"
+    val command =
+        (if (System.getProperty("os.name").startsWith("Windows"))
+            listOf("cmd.exe", "/d", "/c", root.resolve("gradlew.bat").path)
+        else listOf("sh", root.resolve("gradlew").path)) +
+            listOf(task, "--no-daemon") +
+            options.filterKeys { it != "module" && it != "build-type" }.map { (key, value) -> "-P$key=$value" } +
+            if ("--allow-unsigned" in flags) listOf("-Pallow.unsigned=true") else emptyList()
+    val process = ProcessBuilder(command).directory(root).inheritIO().start()
+    check(process.waitFor() == 0) { "Gradle $task failed" }
+}
+
+fun packageCompiledApk(root: File, variant: String, allowUnsigned: Boolean, compiled: CompiledAndroidOutput) {
+    val state = root.resolve(".kotlin/yumebox").apply { mkdirs() }
+    FileChannel.open(state.resolve("packaging.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+        .use { channel ->
+            channel.lock().use { packageLocked(root, state, variant, allowUnsigned, compiled) }
+        }
+}
+
+fun writePackagingRequest(root: File, variant: String, options: Map<String, String>): String {
     val request =
         loadProperties(root.resolve("product.properties")).apply {
             options
@@ -80,48 +117,36 @@ private fun packageLocked(root: File, state: File, options: Map<String, String>,
             setProperty("build.type", variant)
         }
     resolveCoreIdentity(root, request).forEach { (key, value) -> request.setProperty(key, value) }
+    return StringWriter()
+        .also { request.store(it, null) }
+        .toString()
+        .lineSequence()
+        .filter { it.isNotEmpty() && !it.startsWith('#') }
+        .sorted()
+        .joinToString(System.lineSeparator(), postfix = System.lineSeparator())
+}
+
+private fun packageLocked(
+    root: File,
+    state: File,
+    variant: String,
+    allowUnsigned: Boolean,
+    compiled: CompiledAndroidOutput,
+) {
+    require(variant in setOf("debug", "release")) { "Unsupported build type" }
+    val request = loadProperties(state.resolve("request-$variant.properties"))
+    require(request.getProperty("build.type") == variant) { "Build request variant does not match $variant" }
     val plan = requestPlan(request)
-    val requestFile = state.resolve("request.properties")
-    val serialized =
-        StringWriter()
-            .also { request.store(it, null) }
-            .toString()
-            .lineSequence()
-            .filter { it.isNotEmpty() && !it.startsWith('#') }
-            .sorted()
-            .joinToString(System.lineSeparator(), postfix = System.lineSeparator())
-    if (!requestFile.isFile || requestFile.readText() != serialized) requestFile.writeText(serialized)
     val maven = MavenFiles(root)
-    println("Packaging $module $variant: ${plan.versionName} (${plan.versionCode}), geo=${plan.geoSegment}")
-    val graphText =
-        toolchain(
-            root,
-            listOf(
-                "--log-level=error",
-                "show",
-                "dependencies",
-                "--module=$module",
-                "--platform-group=android",
-                "--scope=runtime",
-                "--exclude-tests",
-            ),
-            capture = true,
-        )
-    val graph = runtimeGraph(graphText)
+    println("Packaging app $variant: ${plan.versionName} (${plan.versionCode}), geo=${plan.geoSegment}")
+    enforceSecurityFloors(compiled.runtimeCoordinates)
     val tools = AndroidTools(androidSdk(root))
-    val backend = ToolchainBackend(root, graph, resourceAars(root, tools))
     val loader = variant == "release"
-    backend.build(module, variant, loader)
-    if ("--compile-only" in flags) return
     val workspace = state.resolve("runs/${UUID.randomUUID()}").apply { mkdirs() }
-    val raw = backend.apk(module, variant)
-    check(tools.sdk.canonicalFile == backend.sdk(module, variant).canonicalFile) {
-        "Toolchain SDK and packaging SDK differ"
-    }
     val manifest = ApkManifest(tools, workspace)
-    val rewritten = manifest.rewrite(raw, plan, loader, true, request.getProperty("project.name"))
+    val rewritten = manifest.rewrite(compiled.apk, plan, loader, true, request.getProperty("project.name"))
     val additions = linkedMapOf<String, ByteArray>()
-    additions["aboutlibraries.json"] = collectLicenses(root, graph.included, maven)
+    additions["aboutlibraries.json"] = collectLicenses(root, compiled.runtimeCoordinates, maven)
     val nativeRoot = root.resolve("jniLibs/arm64-v8a")
     listOf("libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so", "libcompat.so", "libloader.so")
         .forEach {
@@ -151,10 +176,10 @@ private fun packageLocked(root: File, state: File, options: Map<String, String>,
             (name.startsWith("lib/") && name.substringAfterLast('/').startsWith("libjavet") ||
                 name.endsWith("BundleMRS.7z"))
     }
-    val signing = signingIdentity(root, tools, variant, "--allow-unsigned" in flags)
+    val signing = signingIdentity(root, tools, variant, allowUnsigned)
     val ready = workspace.resolve("ready.apk")
     if (loader) {
-        val loaderArtifact = backend.loaderArtifact(variant)
+        val loaderArtifact = requireNotNull(compiled.loaderAar) { "Release packaging requires the pack AAR" }
         val runtime = maven.artifact("org.lsposed.hiddenapibypass", "hiddenapibypass", "6.2", "aar")
         val dex = workspace.resolve("loader-dex")
         LoaderDexBuilder(tools.sdk, workspace.resolve("loader-work")).build(loaderArtifact, listOf(runtime), 26, dex)
@@ -183,7 +208,7 @@ private fun packageLocked(root: File, state: File, options: Map<String, String>,
         .resolveSibling(output.name + ".json")
         .writeText(
             buildJsonObject {
-                put("module", module)
+                put("module", "app")
                 put("variant", variant)
                 put("geo", plan.geoSegment)
                 put("applicationId", applicationId)
@@ -191,7 +216,7 @@ private fun packageLocked(root: File, state: File, options: Map<String, String>,
                 put("versionName", plan.versionName)
                 put("signed", signing != null)
                 put("sha256", sha256(output))
-                put("toolchain", launcherToolchainVersion(root))
+                put("toolchain", "gradle")
             }
                 .toString()
         )

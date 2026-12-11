@@ -106,23 +106,15 @@ jobs:
           distribution: zulu
           java-version: "25"
 
-      - name: Cache Kotlin Toolchain
+      - name: Cache Gradle
         uses: actions/cache@v6.1.0
         with:
           path: |
-            ~/.cache/JetBrains/Kotlin
-            .kotlin/yumebox/maven
-            .kotlin/yumebox/gradle-*
-          key: ${{ runner.os }}-toolchain-${{ hashFiles('kotlin', '*module-template.yaml', '**/module.yaml', 'gradle/libs.versions.toml') }}
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            ${{ runner.os }}-toolchain-
-
-      - name: Download prebuilt Toolchain artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: toolchain-build-cache-${{ inputs.channel }}
-          path: build
-
+            ${{ runner.os }}-gradle-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4.0.4 # v4.0.4
         with:
@@ -184,7 +176,7 @@ jobs:
             echo "keystore.path=release.keystore" >> signing.properties
           fi
 
-      - name: Package and verify APK with Kotlin Toolchain
+      - name: Package and verify APK
         shell: bash
         env:
           BUILD_NUMBER: ${{ needs.prepare-build.outputs.build_number }}
@@ -193,26 +185,24 @@ jobs:
         run: |
           set -eu
           build_type="${{ inputs.build_type }}"
-
-          common_args=(
-            -Pupdate.channel="${{ inputs.channel }}"
-            -Pupdate.tag="${{ inputs.release_tag }}"
-            -Pupdate.metaAssetName="${{ inputs.meta_asset_name }}"
-            -Pupdate.baseUrl="${{ vars.R2_PUBLIC_BASE_URL }}"
-            -Pbuild.number="${BUILD_NUMBER}"
-            -Pbuild.hash="${BUILD_HASH:0:8}"
-            -Pbuild.branch="${BUILD_BRANCH}"
-            -Papk.output.tail="${{ needs.prepare-build.outputs.apk_name_tail }}"
-            -Papk.output.channel="${{ needs.prepare-build.outputs.channel_segment }}"
-            -Pgeo.bundle="${{ matrix.geo_bundle }}"
-          )
+          suffix="$(printf '%s' "${build_type}" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')"
 
           apk_output_dir="output_apk/${build_type}"
           shopt -s nullglob
           mkdir -p apk-stage
           rm -f apk-stage/*.apk "${apk_output_dir}"/*.apk
 
-          sh kotlin run --module=packaging -- --module="${{ inputs.module }}" --build-type="${build_type}" "${common_args[@]}"
+          ./gradlew "package${suffix}" --no-daemon \
+            -Pupdate.channel="${{ inputs.channel }}" \
+            -Pupdate.tag="${{ inputs.release_tag }}" \
+            -Pupdate.metaAssetName="${{ inputs.meta_asset_name }}" \
+            -Pupdate.baseUrl="${{ vars.R2_PUBLIC_BASE_URL }}" \
+            -Pbuild.number="${BUILD_NUMBER}" \
+            -Pbuild.hash="${BUILD_HASH:0:8}" \
+            -Pbuild.branch="${BUILD_BRANCH}" \
+            -Papk.output.tail="${{ needs.prepare-build.outputs.apk_name_tail }}" \
+            -Papk.output.channel="${{ needs.prepare-build.outputs.channel_segment }}" \
+            -Pgeo.bundle="${{ matrix.geo_bundle }}"
 
           variant_name="${{ matrix.variant }}"
           built_apks=("${apk_output_dir}"/*-${variant_name}-*.apk)

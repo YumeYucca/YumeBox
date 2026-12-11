@@ -30,16 +30,15 @@ jobs:
         with:
           distribution: zulu
           java-version: "25"
-      - name: Cache Kotlin Toolchain
+      - name: Cache Gradle
         uses: actions/cache@v6.1.0
         with:
           path: |
-            ~/.cache/JetBrains/Kotlin
-            .kotlin/yumebox/maven
-            .kotlin/yumebox/gradle-*
-          key: ${{ runner.os }}-toolchain-${{ hashFiles('kotlin', '*module-template.yaml', '**/module.yaml', 'gradle/libs.versions.toml') }}
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            ${{ runner.os }}-toolchain-
+            ${{ runner.os }}-gradle-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4.0.4 # v4.0.4
         with:
@@ -50,12 +49,9 @@ jobs:
         run: |
           echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
           printf 'gpr.user=%s\ngpr.key=%s\n' "${GITHUB_ACTOR}" "${GITHUB_TOKEN}" >> local.properties
-      - name: Generate locale sources
+      - name: Compile locale
         shell: bash
-        run: |
-          set -eu
-          sh kotlin build --module=locale
-          find build -path '*ksp*' -name Strings.kt -size +0c -print -quit | grep -q .
+        run: ./gradlew :locale:compileReleaseKotlin --no-daemon
       - name: 'Qodana Scan'
         uses: JetBrains/qodana-action@v2026.3.1 # v2026.2.2
         env:

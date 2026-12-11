@@ -64,7 +64,15 @@ fun runtimeGraph(text: String): RuntimeGraph {
                 "Ambiguous selected versions for $key: $variants"
             }
         }
-    included.forEach { node ->
+    enforceSecurityFloors(included)
+    return RuntimeGraph(
+        included.sortedWith(compareBy(Coordinate::group, Coordinate::artifact, Coordinate::version)),
+        nodes - included,
+    )
+}
+
+fun enforceSecurityFloors(nodes: Iterable<Coordinate>) {
+    nodes.forEach { node ->
         val minimum =
             when {
                 node.group.startsWith("tools.jackson") -> "3.1.8"
@@ -81,11 +89,7 @@ fun runtimeGraph(text: String): RuntimeGraph {
                 (0 until maxOf(actual.size, floor.size))
                     .map { actual.getOrElse(it) { 0 }.compareTo(floor.getOrElse(it) { 0 }) }
                     .firstOrNull { it != 0 } ?: 0
-            require(comparison >= 0) { "Dependency below security floor: $node; pin at least $minimum in module.yaml" }
+            require(comparison >= 0) { "Dependency below security floor: $node; pin at least $minimum" }
         }
     }
-    return RuntimeGraph(
-        included.sortedWith(compareBy(Coordinate::group, Coordinate::artifact, Coordinate::version)),
-        nodes - included,
-    )
 }
