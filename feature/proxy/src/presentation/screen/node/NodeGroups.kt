@@ -125,7 +125,7 @@ internal fun NodeGroupCard(
                 // separate pressable + clickable pair, which can compete for the same gesture.
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = appappSinkFeedback(),
+                    indication = appSinkFeedback(),
                     onClick = { onClick(group) },
                 )
                 .shadow(

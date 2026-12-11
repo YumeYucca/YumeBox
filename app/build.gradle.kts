@@ -12,6 +12,12 @@ android {
         versionCode = 1
         versionName = "build-input"
     }
+    buildTypes {
+        release {
+            optimization.enable = true
+            vcsInfo.include = false
+        }
+    }
 }
 
 dependencies {

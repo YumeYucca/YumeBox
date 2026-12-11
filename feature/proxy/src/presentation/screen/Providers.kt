@@ -288,8 +288,8 @@ private fun ProviderCard(
     onOpenMenu: (AppPopupAnchor) -> Unit,
 ) {
     val colorScheme = AppTheme.scheme
-    val updateBg = remember(colorScheme) { AppTheme.scheme.accent.copy(alpha = 0.1f) }
-    val updateTint = remember(colorScheme) { AppTheme.scheme.accent }
+    val updateBg = remember(colorScheme) { colorScheme.accent.copy(alpha = 0.1f) }
+    val updateTint = remember(colorScheme) { colorScheme.accent }
     val formattedUpdatedAt = remember(provider.updatedAt) { formatTimestamp(provider.updatedAt) }
 
     AppCard(modifier = Modifier.padding(vertical = UiDp.dp4)) {

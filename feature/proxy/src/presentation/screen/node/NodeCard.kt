@@ -189,7 +189,7 @@ internal fun NodeSelectableCard(
                     if (onClick != null) {
                         it.appPressable(
                             interactionSource = interactionSource,
-                            indication = appappSinkFeedback(),
+                            indication = appSinkFeedback(),
                         )
                     } else {
                         it
@@ -524,7 +524,7 @@ private fun NodeChip(
                     } else {
                         chipModifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = appappSinkFeedback(),
+                            indication = appSinkFeedback(),
                             enabled = enabled,
                             onClick = onClick,
                         )

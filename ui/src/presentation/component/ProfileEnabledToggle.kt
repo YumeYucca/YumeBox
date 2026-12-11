@@ -38,8 +38,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.CircleCheck
-import io.github.yumeyucca.lucide.lucide.CircleDashed
+import io.github.yumeyucca.lucide.CircleCheck
+import io.github.yumeyucca.lucide.CircleDashed
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 

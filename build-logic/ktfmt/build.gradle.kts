@@ -12,7 +12,11 @@ kotlin {
     sourceSets.named("main") { kotlin.setSrcDirs(listOf("src")) }
 }
 
-dependencies { implementation("com.facebook:ktfmt:0.64") }
+dependencies {
+    implementation("com.facebook:ktfmt:0.64") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-compiler-embeddable")
+    }
+}
 
 gradlePlugin {
     plugins {

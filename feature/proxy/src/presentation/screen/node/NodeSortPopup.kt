@@ -38,8 +38,8 @@ import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.ArrowUpDown
-import io.github.yumeyucca.lucide.lucide.Gift
+import io.github.yumeyucca.lucide.ArrowUpDown
+import io.github.yumeyucca.lucide.Gift
 
 internal val NodeSortModes = listOf(ProxySortMode.DEFAULT, ProxySortMode.BY_NAME, ProxySortMode.BY_LATENCY)
 

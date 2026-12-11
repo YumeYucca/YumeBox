@@ -13,8 +13,11 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.android.tools.build:gradle:9.6.0-alpha09")
-    implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+    implementation("com.android.tools.build:gradle:9.6.0-alpha09") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-gradle-plugin")
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-compiler-embeddable")
+    }
+    compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
     implementation("org.tukaani:xz:1.12")
     implementation("com.android.tools.build:aapt2-proto:9.5.3-16666295")
     implementation("com.google.protobuf:protobuf-java:3.25.9")

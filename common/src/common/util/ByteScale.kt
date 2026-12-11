@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.core.util
+package com.github.yumeyucca.yumebox.common.util
 
 /** A byte count scaled down the shared 1024 ladder: [value] in the unit at [rank] (0 = bytes, 1 = K…, 5 = P…). */
 data class ScaledBytes(val value: Double, val rank: Int)

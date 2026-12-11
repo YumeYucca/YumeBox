@@ -44,13 +44,9 @@ class YumeAndroidApplicationPlugin : Plugin<Project> {
 
 private fun Project.configureYumeAndroid(application: Boolean) {
     extensions.configure(CommonExtension::class.java) { android ->
-        android.compileSdk {
-            version =
-                release(37) {
-                    minorApiLevel = 2
-                }
-        }
+        android.compileSdk { version = release(37) { minorApiLevel = 2 } }
         android.buildToolsVersion = "37.0.0"
+        android.ndkVersion = "30.0.16248370"
         android.compileOptions.sourceCompatibility = JavaVersion.toVersion(25)
         android.compileOptions.targetCompatibility = JavaVersion.toVersion(25)
         android.defaultConfig.minSdk = 33
@@ -58,6 +54,7 @@ private fun Project.configureYumeAndroid(application: Boolean) {
             val manifestFile = file("src/AndroidManifest.xml")
             if (manifestFile.isFile) sourceSet.manifest.srcFile(manifestFile)
             sourceSet.kotlin.directories.add("src")
+            sourceSet.java.directories.add("src")
             if (file("res").isDirectory) sourceSet.res.directories.add("res")
             if (file("assets").isDirectory) sourceSet.assets.directories.add("assets")
         }
@@ -86,7 +83,12 @@ private fun Project.configureYumeAndroid(application: Boolean) {
     }
     pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") { addComposeDependencies() }
     if (application) {
-        val desugar = extensions.getByType(VersionCatalogsExtension::class.java).named("libs").findLibrary("desugar-jdk-libs").get()
+        val desugar =
+            extensions
+                .getByType(VersionCatalogsExtension::class.java)
+                .named("libs")
+                .findLibrary("desugar-jdk-libs")
+                .get()
         dependencies.add("coreLibraryDesugaring", desugar)
     }
 }
@@ -141,7 +143,13 @@ abstract class GenerateBuildInfoTask : DefaultTask() {
     @TaskAction
     fun generate() {
         val request = requestFile.get().asFile.toPath()
-        generateBuildInfo(request, catalogFile.get().asFile.toPath(), request, namespace.get(), sourceDir.get().asFile.toPath())
+        generateBuildInfo(
+            request,
+            catalogFile.get().asFile.toPath(),
+            request,
+            namespace.get(),
+            sourceDir.get().asFile.toPath(),
+        )
     }
 }
 
@@ -187,7 +195,14 @@ class YumePackagingPlugin : Plugin<Project> {
                         task.variant.set(variant)
                         task.allowUnsigned.set(allowUnsigned)
                         task.rootPath.set(project.rootDir.absolutePath)
-                        task.apk.set(app.layout.buildDirectory.file("outputs/apk/$variant/app-$variant.apk"))
+                        val signedApk = app.layout.buildDirectory.file("outputs/apk/$variant/app-$variant.apk")
+                        val unsignedApk =
+                            app.layout.buildDirectory.file("outputs/apk/$variant/app-$variant-unsigned.apk")
+                        task.apk.set(
+                            project.providers.provider {
+                                if (signedApk.get().asFile.isFile) signedApk.get() else unsignedApk.get()
+                            }
+                        )
                         task.coordinates.set(
                             app.configurations.named("${variant}RuntimeClasspath").map { configuration ->
                                 configuration.incoming.resolutionResult.allComponents.mapNotNull { component ->
@@ -224,6 +239,7 @@ abstract class PackageApkTask : DefaultTask() {
 
     @get:Input abstract val coordinates: ListProperty<String>
 
+    @TaskAction
     fun pack() {
         packageCompiledApk(
             File(rootPath.get()),
@@ -240,4 +256,3 @@ abstract class PackageApkTask : DefaultTask() {
         )
     }
 }
-

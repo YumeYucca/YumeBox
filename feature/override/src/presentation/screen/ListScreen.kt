@@ -43,7 +43,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.Download
+import io.github.yumeyucca.lucide.Download
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState

@@ -59,8 +59,8 @@ import com.github.yumeyucca.yumebox.presentation.theme.YumeBlur.glassSurface
 import com.github.yumeyucca.yumebox.presentation.theme.isDarkTheme
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.PencilSparkles
-import io.github.yumeyucca.lucide.lucide.Rss
+import io.github.yumeyucca.lucide.PencilSparkles
+import io.github.yumeyucca.lucide.Rss
 
 @Composable
 internal fun MoeSidebarDecoration(

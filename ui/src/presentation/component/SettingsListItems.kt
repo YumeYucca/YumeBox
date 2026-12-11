@@ -12,7 +12,7 @@
  * GNU Affero General Public License for more details.
  *
  * You should have received a copy of the GNU Affero General Public License
- * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *
  * Copyright (c)  YumeYucca 2025 - Present
  *
@@ -22,31 +22,33 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ArrowRight
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val LocalSettingsItemShape = compositionLocalOf<Shape> { RoundedCornerShape(24.dp) }
 
@@ -55,8 +57,8 @@ private val SettingsSegmentInnerRadius = 4.dp
 private val SettingsSegmentGap = 2.dp
 
 /**
- * KSU-style settings group. The separation between rows is intentional whitespace, not a divider: outer rows use 24dp
- * corners and inner rows use 4dp corners.
+ * KSU-style Material 3 settings group. The separation between rows is intentional whitespace, not a divider: outer rows
+ * use 24dp corners and inner rows use 4dp corners.
  */
 @Composable
 fun SettingsSegmentedColumn(
@@ -85,10 +87,12 @@ fun SettingsSegmentedColumn(
 }
 
 /**
- * One-line settings item with a leading icon and trailing chevron.
+ * One-line Material 3 settings item with a leading icon and trailing chevron.
  *
- * The item has no card of its own: its background and shape come from the surrounding segmented column, matching
- * KernelSU's `SegmentedListItem` layout.
+ * The item intentionally has no independent card. Its background and shape are supplied by the surrounding segmented
+ * group, matching KernelSU's `SegmentedListItem` layout.
+ *
+ * The leading icon and the chevron keep the fixed title tone instead of the themed accent: they are chrome, not content.
  */
 @Composable
 fun SettingsListItem(
@@ -98,40 +102,52 @@ fun SettingsListItem(
     modifier: Modifier = Modifier,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(LocalSettingsItemShape.current)
-                .background(AppTheme.scheme.surfaceContainer)
-                .clickable(onClick = onClick)
-                .padding(horizontal = UiDp.dp16, vertical = UiDp.dp12)
+    val colorScheme = MiuixTheme.colorScheme
+    val itemColor = colorScheme.surfaceContainer
+    val titleColor = smallTitleColor()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = LocalSettingsItemShape.current,
+        color = itemColor,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(UiDp.dp12),
+        ListItem(
+            modifier = Modifier.clickable(onClick = onClick),
+            leadingContent = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = titleColor,
+                    modifier = Modifier.size(UiDp.dp24),
+                )
+            },
+            trailingContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
+                ) {
+                    trailingContent?.invoke()
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = titleColor,
+                        modifier = Modifier.size(UiDp.dp24),
+                    )
+                }
+            },
+            colors =
+                ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = colorScheme.onSurface,
+                    leadingIconColor = titleColor,
+                    trailingIconColor = colorScheme.onSurfaceVariantActions,
+                ),
         ) {
-            AppIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = AppTheme.scheme.content,
-                modifier = Modifier.size(UiDp.dp24),
-            )
-            AppText(
+            Text(
                 text = title,
-                modifier = Modifier.weight(1f),
-                color = AppTheme.scheme.content,
+                color = colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-            )
-            trailingContent?.invoke()
-            AppIcon(
-                imageVector = Yume.ArrowRight,
-                contentDescription = null,
-                tint = AppTheme.scheme.tertiaryContent,
-                modifier = Modifier.size(UiDp.dp24),
             )
         }
     }

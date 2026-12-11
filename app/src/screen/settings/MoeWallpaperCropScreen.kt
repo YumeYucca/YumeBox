@@ -84,8 +84,8 @@ import com.github.yumeyucca.yumebox.screen.moe.MoeUi
 import com.github.yumeyucca.yumebox.screen.moe.SystemWallpaperPreferenceItem
 import com.github.yumeyucca.yumebox.screen.moe.formatMoeClock
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.ChevronsLeftRight
-import io.github.yumeyucca.lucide.lucide.ListCollapse
+import io.github.yumeyucca.lucide.ChevronsLeftRight
+import io.github.yumeyucca.lucide.ListCollapse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

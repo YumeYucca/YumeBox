@@ -38,10 +38,10 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.ClipboardPaste
-import io.github.yumeyucca.lucide.lucide.Copy
-import io.github.yumeyucca.lucide.lucide.Scissors
-import io.github.yumeyucca.lucide.lucide.TextCursor
+import io.github.yumeyucca.lucide.ClipboardPaste
+import io.github.yumeyucca.lucide.Copy
+import io.github.yumeyucca.lucide.Scissors
+import io.github.yumeyucca.lucide.TextCursor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt

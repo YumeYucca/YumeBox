@@ -73,7 +73,7 @@ fun ConnectionCard(
                 .border(sizes.nodeCardBorderWidth, AppTheme.scheme.surfaceVariant, shape)
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = appappSinkFeedback(),
+                    indication = appSinkFeedback(),
                     onClick = onClick,
                 )
                 .padding(horizontal = spacing.space16, vertical = spacing.space12),

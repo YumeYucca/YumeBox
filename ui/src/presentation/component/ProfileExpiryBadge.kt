@@ -38,7 +38,7 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.util.ProfileExpiryPreview
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.CalendarCheck2
+import io.github.yumeyucca.lucide.CalendarCheck2
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme

@@ -33,9 +33,9 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.Redo2
-import io.github.yumeyucca.lucide.lucide.RemoveFormatting
-import io.github.yumeyucca.lucide.lucide.Undo2
+import io.github.yumeyucca.lucide.Redo2
+import io.github.yumeyucca.lucide.RemoveFormatting
+import io.github.yumeyucca.lucide.Undo2
 
 private val EditorFontSizes = listOf(12f, 14f, 16f, 18f, 20f, 24f)
 

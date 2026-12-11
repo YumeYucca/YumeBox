@@ -109,7 +109,12 @@ internal fun MoeHomeLayout(
     layout: MoeHomeLayoutMode,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val greetingColor = AppTheme.scheme.accent
+        val greetingColor =
+            rememberMoeWallpaperAccentColor(
+                wallpaperUri = state.wallpaperUri,
+                surface = state.contentSurface,
+                fallback = AppTheme.scheme.accent,
+            )
         // Read the device corner once and floor it once: the panel, its decoration and the hero
         // card all inherit the same radius, so a device that reports a flat corner cannot leave
         // any of them square.

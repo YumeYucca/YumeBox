@@ -22,7 +22,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -145,7 +144,7 @@ fun AppVerticalDivider(
 fun AppSurface(
     modifier: Modifier = Modifier,
     color: Color = AppTheme.scheme.surface,
-    content: @Composable BoxScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
     Surface(modifier = modifier, color = color, content = content)
 }

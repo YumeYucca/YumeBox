@@ -45,7 +45,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.Spacing
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.TextCursorInput
+import io.github.yumeyucca.lucide.TextCursorInput
 
 private val overrideConfigItemGap = Spacing().space12
 

@@ -67,7 +67,7 @@ fun AppGlassDialogButton(
     role: AppGlassDialogButtonRole = AppGlassDialogButtonRole.Normal,
     content: @Composable () -> Unit,
 ) {
-    GlassDialogButton(onClick = onClick, modifier = modifier, role = role, content = content)
+    GlassDialogButton(onClick = onClick, modifier = modifier, role = role, content = { content() })
 }
 
 /**

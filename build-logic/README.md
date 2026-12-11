@@ -1,6 +1,6 @@
 # Gradle packaging
 
-The entry point is the Gradle wrapper. The build uses Gradle 10, Kotlin 2.4.21,
+The entry point is the Gradle wrapper. The build uses Gradle 9.9.3, Kotlin 2.4.21,
 JDK 25 and Android SDK 37 / build-tools 37.0.0. Kotlin sources stay in shallow
 `src/` directories.
 

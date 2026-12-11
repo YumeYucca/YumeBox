@@ -28,8 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppIconBitmap
@@ -65,6 +63,8 @@ private fun AccessControlAppCard(
         applyHorizontalPadding = false,
     ) {
         AppListItem(
+            title = app.label,
+            summary = app.key,
             insideMargin = PaddingValues(horizontal = spacing.space16, vertical = spacing.space12),
             startAction = {
                 AccessControlAppIcon(
@@ -82,23 +82,7 @@ private fun AccessControlAppCard(
                 )
             },
             onClick = { onSelectionChange(!selected) },
-        ) {
-            AppText(
-                text = app.label,
-                fontSize = AppTheme.type.headline1.fontSize,
-                fontWeight = FontWeight.Medium,
-                color = AppTheme.scheme.content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            AppText(
-                text = app.key,
-                fontSize = AppTheme.type.body2.fontSize,
-                color = AppTheme.scheme.secondaryContent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        )
     }
 }
 

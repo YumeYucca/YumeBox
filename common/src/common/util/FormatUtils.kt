@@ -20,7 +20,6 @@
 
 package com.github.yumeyucca.yumebox.common.util
 
-import com.github.yumeyucca.yumebox.core.util.scaleBytes
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

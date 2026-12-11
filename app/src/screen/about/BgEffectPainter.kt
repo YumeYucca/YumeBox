@@ -12,7 +12,7 @@ import kotlin.math.sin
 
 internal class BgEffectPainter {
 
-    val runtimeShader by lazy { appappRuntimeShader(OS3_BG_FRAG).also { initStaticUniforms(it) } }
+    val runtimeShader by lazy { appRuntimeShader(OS3_BG_FRAG).also { initStaticUniforms(it) } }
 
     val brush: Brush
         get() = runtimeShader.appBrush()

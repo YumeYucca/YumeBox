@@ -38,11 +38,11 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.lucide.Archive
-import io.github.yumeyucca.lucide.lucide.Feather
-import io.github.yumeyucca.lucide.lucide.FileBracesCorner
-import io.github.yumeyucca.lucide.lucide.ShieldCheck
-import io.github.yumeyucca.lucide.lucide.WifiPen
+import io.github.yumeyucca.lucide.Archive
+import io.github.yumeyucca.lucide.Feather
+import io.github.yumeyucca.lucide.FileBracesCorner
+import io.github.yumeyucca.lucide.ShieldCheck
+import io.github.yumeyucca.lucide.WifiPen
 
 /** Gutter of every master-list section; the last section drops the bottom gap. */
 private val SettingsSectionModifier =
