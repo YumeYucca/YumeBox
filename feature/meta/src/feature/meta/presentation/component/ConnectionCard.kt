@@ -41,12 +41,10 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.displayTarget
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.networkName
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import java.time.LocalDateTime
 import java.time.ZoneId
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.SinkFeedback
 
 @Composable
 fun ConnectionCard(
@@ -58,7 +56,7 @@ fun ConnectionCard(
     val radii = AppTheme.radii
     val sizes = AppTheme.sizes
     val shape = RoundedCornerShape(radii.radius24)
-    val backgroundColor = MiuixTheme.colorScheme.background
+    val backgroundColor = AppTheme.scheme.background
     val interactionSource = remember { MutableInteractionSource() }
 
     val network = remember(connectionInfo) { connectionInfo.networkName() }
@@ -72,10 +70,10 @@ fun ConnectionCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(backgroundColor)
-                .border(sizes.nodeCardBorderWidth, MiuixTheme.colorScheme.surfaceVariant, shape)
+                .border(sizes.nodeCardBorderWidth, AppTheme.scheme.surfaceVariant, shape)
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = SinkFeedback(),
+                    indication = appappSinkFeedback(),
                     onClick = onClick,
                 )
                 .padding(horizontal = spacing.space16, vertical = spacing.space12),
@@ -88,10 +86,10 @@ fun ConnectionCard(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(spacing.space6),
         ) {
-            Text(
+            AppText(
                 text = displayHost,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurface,
+                style = AppTheme.type.body2,
+                color = AppTheme.scheme.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -119,10 +117,10 @@ fun ConnectionCard(
                     }
                 }
 
-                Text(
+                AppText(
                     text = relativeTime,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = AppTheme.type.footnote1,
+                    color = AppTheme.scheme.secondaryContent,
                     maxLines = 1,
                     textAlign = TextAlign.End,
                     modifier = Modifier.padding(start = spacing.space8),
@@ -135,18 +133,18 @@ fun ConnectionCard(
 @Composable
 private fun ConnectionTagChip(
     label: String,
-    backgroundColor: Color = MiuixTheme.colorScheme.primary,
+    backgroundColor: Color = AppTheme.scheme.accent,
 ) {
     val spacing = AppTheme.spacing
     val radii = AppTheme.radii
     val opacity = AppTheme.opacity
-    Text(
+    AppText(
         text = label,
-        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 10.sp),
+        style = AppTheme.type.footnote1.copy(fontSize = 10.sp),
         color = backgroundColor,
         modifier =
             Modifier.clip(RoundedCornerShape(radii.full))
-                .background(backgroundColor.copy(alpha = opacity.subtle))
+                .background(AppTheme.scheme.background.copy(alpha = opacity.subtle))
                 .padding(horizontal = spacing.space4, vertical = spacing.space2),
     )
 }

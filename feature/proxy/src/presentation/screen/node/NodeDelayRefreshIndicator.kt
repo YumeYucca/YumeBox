@@ -37,14 +37,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyDelayTestProgress
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun GroupDelayRefreshIndicator(
@@ -52,7 +51,7 @@ internal fun GroupDelayRefreshIndicator(
     testingGroupNames: Set<String>,
     progress: StateFlow<ProxyDelayTestProgress?>,
     modifier: Modifier = Modifier,
-    textStyle: TextStyle = MiuixTheme.textStyles.subtitle,
+    textStyle: TextStyle = AppTheme.type.subtitle,
 ) {
     NodeDelayRefreshIndicator(
         visible = groupName in testingGroupNames,
@@ -67,7 +66,7 @@ internal fun NodeDelayRefreshIndicator(
     visible: Boolean,
     progress: StateFlow<ProxyDelayTestProgress?>,
     modifier: Modifier = Modifier,
-    textStyle: TextStyle = MiuixTheme.textStyles.subtitle,
+    textStyle: TextStyle = AppTheme.type.subtitle,
 ) {
     val reveal by
         animateFloatAsState(
@@ -107,7 +106,7 @@ private fun Modifier.revealDown(reveal: Float): Modifier = layout { measurable, 
 
 @Composable
 private fun DelayTestSpinner() {
-    InfiniteProgressIndicator(modifier = Modifier.size(UiDp.dp24))
+    AppProgress(modifier = Modifier.size(UiDp.dp24))
 }
 
 @Composable
@@ -123,9 +122,9 @@ private fun NodeDelayRefreshProgressLine(
         } else {
             YumeTxt.Proxy.Testing.InProgress
         }
-    Text(
+    AppText(
         text = text,
         style = style,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        color = AppTheme.scheme.secondaryContent,
     )
 }

@@ -50,16 +50,13 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.displayedSelectionDelay
 import com.github.yumeyucca.yumebox.domain.model.resolveTerminalProxy
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.chevron
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.SinkFeedback
 
 internal fun LazyListScope.nodeGroupItems(
     groups: List<ProxyGroupInfo>,
@@ -128,7 +125,7 @@ internal fun NodeGroupCard(
                 // separate pressable + clickable pair, which can compete for the same gesture.
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = SinkFeedback(),
+                    indication = appappSinkFeedback(),
                     onClick = { onClick(group) },
                 )
                 .shadow(
@@ -138,7 +135,7 @@ internal fun NodeGroupCard(
                     spotColor = Color.Black.copy(alpha = 0.05f),
                 )
                 .clip(cardShape)
-                .background(MiuixTheme.colorScheme.background)
+                .background(AppTheme.scheme.background)
                 .padding(horizontal = UiDp.dp16, vertical = UiDp.dp10),
         verticalArrangement = Arrangement.spacedBy(UiDp.dp8),
     ) {
@@ -161,23 +158,23 @@ internal fun NodeGroupCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    AppText(
                         text = group.name,
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.onSurface,
+                        style = AppTheme.type.body1,
+                        color = AppTheme.scheme.content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    val primary = MiuixTheme.colorScheme.primary
-                    Text(
+                    val primary = AppTheme.scheme.accent
+                    AppText(
                         text = group.type,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 10.sp),
+                        style = AppTheme.type.footnote1.copy(fontSize = 10.sp),
                         color = primary,
                         modifier =
                             Modifier.padding(start = UiDp.dp8)
                                 .clip(RoundedCornerShape(UiDp.dp100))
-                                .background(primary.copy(alpha = 0.1f))
+                                .background(AppTheme.scheme.accent.copy(alpha = 0.1f))
                                 .padding(horizontal = UiDp.dp8, vertical = UiDp.dp3),
                     )
                 }
@@ -203,10 +200,10 @@ internal fun NodeGroupCard(
                                 countryCode = currentNode.countryCode,
                                 size = UiDp.dp20,
                             )
-                            Text(
+                            AppText(
                                 text = currentNodeName,
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                style = AppTheme.type.body2,
+                                color = AppTheme.scheme.secondaryContent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -235,13 +232,13 @@ private fun GroupDelayLabel(proxyName: String, fallbackDelay: Int) {
     val delay = rememberLiveNodeDelay(proxyName, fallbackDelay)
     val latency = if (delay != 0) nodeLatencyLabel(delay) else null
     if (latency != null) {
-        Text(
+        AppText(
             text = latency.text,
-            style = MiuixTheme.textStyles.footnote1,
+            style = AppTheme.type.footnote1,
             color = latency.color,
         )
     } else {
-        Icon(
+        AppIcon(
             Yume.chevron,
             contentDescription = null,
             modifier = Modifier.size(UiDp.dp18),
@@ -253,7 +250,7 @@ private fun GroupDelayLabel(proxyName: String, fallbackDelay: Int) {
 @Composable
 private fun NodeGroupIcon(iconUri: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val placeholderColorInt = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.10f).toArgb()
+    val placeholderColorInt = AppTheme.scheme.content.copy(alpha = 0.10f).toArgb()
     val request =
         remember(context, iconUri, placeholderColorInt) {
             ImageRequest(context, iconUri) {

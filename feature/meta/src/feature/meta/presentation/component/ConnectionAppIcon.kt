@@ -38,12 +38,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
 import com.github.yumeyucca.yumebox.data.controller.AppIdentityResolver
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppIconBitmap
 import com.github.yumeyucca.yumebox.presentation.theme.AppColors
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import kotlinx.serialization.json.JsonObject
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val CONNECTION_APP_ICON_BITMAP_SIZE = 80
 
@@ -80,7 +79,6 @@ private fun ProtocolFallbackIcon(
     size: Dp = Dp.Unspecified,
 ) {
     val sizes = AppTheme.sizes
-    val neutral = MiuixTheme.colorScheme.onSurface
     val resolvedSize = size.takeOrElse { sizes.connectionLeadingIconSize }
     val protocolColor = getProtocolColor(network)
 
@@ -89,12 +87,14 @@ private fun ProtocolFallbackIcon(
             modifier
                 .size(resolvedSize)
                 .clip(RoundedCornerShape(sizes.connectionLeadingIconCornerRadius))
-                .background(neutral.copy(alpha = AppTheme.opacity.ultraSubtle + AppTheme.opacity.ambientShadow)),
+                .background(
+                    AppTheme.scheme.content.copy(alpha = AppTheme.opacity.ultraSubtle + AppTheme.opacity.ambientShadow)
+                ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        AppText(
             text = network.take(3).uppercase(),
-            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+            style = AppTheme.type.footnote1.copy(fontSize = 12.sp),
             color = protocolColor,
         )
     }

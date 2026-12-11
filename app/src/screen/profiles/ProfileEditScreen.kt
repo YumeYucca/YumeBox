@@ -40,6 +40,7 @@ import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewRequest
 import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewSlot
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalConfigPreviewSlot
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.readDisplaySize
 import com.github.yumeyucca.yumebox.runtime.api.Profile
@@ -49,9 +50,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Standalone "编辑配置" page: profile fields and config-file facts only.
@@ -72,7 +70,7 @@ fun ProfileEditScreen(
     val context = LocalContext.current
     val configPreviewSlot = LocalConfigPreviewSlot.current
     val scope = rememberCoroutineScope()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val pageListState = rememberLazyListState()
 
     val profiles by profilesViewModel.profiles.collectAsState()
@@ -120,20 +118,20 @@ private fun ProfileEditTopActions(
     onSave: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-        GlassIconButton(onClick = onOpenConfig) {
-            Icon(
+        AppGlassIconButton(onClick = onOpenConfig) {
+            AppIcon(
                 imageVector = Yume.Edit,
                 contentDescription = YumeTxt.ProfilesPage.SettingsDialog.OpenConfig,
                 modifier = Modifier.size(UiDp.dp22),
-                tint = MiuixTheme.colorScheme.onSurface,
+                tint = AppTheme.scheme.content,
             )
         }
-        GlassIconButton(onClick = onSave) {
-            Icon(
+        AppGlassIconButton(onClick = onSave) {
+            AppIcon(
                 imageVector = Yume.Check,
                 contentDescription = YumeTxt.ProfilesPage.Button.Confirm,
                 modifier = Modifier.size(UiDp.dp22),
-                tint = MiuixTheme.colorScheme.onSurface,
+                tint = AppTheme.scheme.content,
             )
         }
     }
@@ -327,9 +325,9 @@ private fun ProfileInfoRow(
     title: String,
     value: String,
 ) {
-    BasicComponent(
+    AppListItem(
         title = title,
-        endActions = { Text(text = value, color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+        endActions = { AppText(text = value, color = AppTheme.scheme.tertiaryContent) },
     )
 }
 

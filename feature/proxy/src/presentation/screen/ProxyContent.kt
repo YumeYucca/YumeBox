@@ -28,16 +28,16 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGroupItems
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 
 @Composable
 internal fun ProxyContent(
     proxyGroups: List<ProxyGroupInfo>,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
     mainInnerPadding: PaddingValues,
     onGroupClick: (ProxyGroupInfo) -> Unit,
@@ -78,7 +78,7 @@ internal data class ProxyNodePageState(
     val testingProxyNames: Set<String>,
     val mainInnerPadding: PaddingValues,
     val outerInnerPadding: PaddingValues,
-    val scrollBehavior: ScrollBehavior,
+    val scrollBehavior: AppScrollBehavior,
     val listState: LazyListState,
     val gridState: LazyGridState?,
     val twoColumnNodes: Boolean,

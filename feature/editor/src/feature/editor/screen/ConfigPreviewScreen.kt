@@ -48,6 +48,7 @@ import com.github.yumeyucca.yumebox.feature.editor.editor.DefaultEditorFontSizeS
 import com.github.yumeyucca.yumebox.feature.editor.editor.SelectionMenuHost
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
 import com.github.yumeyucca.yumebox.feature.editor.format.CodeFormatter
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.Navigator
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
@@ -59,16 +60,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ToolbarPosition
-import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ConfigPreviewScreen(
@@ -80,9 +71,9 @@ fun ConfigPreviewScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val scrollBehavior = MiuixScrollBehavior()
-    val actionsAnchor = rememberGlassPopupAnchor()
-    val selectionMenuAnchor = rememberGlassPopupAnchor()
+    val scrollBehavior = rememberAppScrollBehavior()
+    val actionsAnchor = rememberAppPopupAnchor()
+    val selectionMenuAnchor = rememberAppPopupAnchor()
 
     var isSaving by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
@@ -126,7 +117,8 @@ fun ConfigPreviewScreen(
         }
     }
 
-    // Menus live at the page root, the way Miuix composes its own: the bar clips its contents and the panel layers are
+    // Menus live at the page root, the way Miuix composes its own: the bar clips its contents and
+    // the panel layers are
     // page-sized.
     Box(modifier = Modifier.fillMaxSize()) {
         GlassScaffold(
@@ -136,40 +128,40 @@ fun ConfigPreviewScreen(
                     scrollBehavior = scrollBehavior,
                 )
             },
-            floatingToolbarPosition = ToolbarPosition.BottomEnd,
+            floatingToolbarPosition = AppToolbarPosition.BottomEnd,
             floatingToolbar = {
-                GlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
+                AppGlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
                     Row(
                         modifier = Modifier.padding(UiDp.dp4),
                         horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
                     ) {
-                        GlassIconButton(onClick = { if (onSave != null && !isSaving) saveContent() }) {
-                            Icon(
+                        AppGlassIconButton(onClick = { if (onSave != null && !isSaving) saveContent() }) {
+                            AppIcon(
                                 imageVector = Yume.Check,
                                 contentDescription = YumeTxt.Editor.Action.Save,
                                 modifier = Modifier.size(UiDp.dp22),
                                 tint =
                                     if (onSave != null && !isSaving) {
-                                        MiuixTheme.colorScheme.onSurface
+                                        AppTheme.scheme.content
                                     } else {
-                                        MiuixTheme.colorScheme.onSurface.copy(alpha = AppTheme.opacity.muted)
+                                        AppTheme.scheme.content.copy(alpha = AppTheme.opacity.muted)
                                     },
                             )
                         }
-                        GlassIconButton(
+                        AppGlassIconButton(
                             onClick = { showActions = true },
                             modifier =
-                                Modifier.glassPopupAnchor(
+                                Modifier.appPopupAnchor(
                                     anchor = actionsAnchor,
-                                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                    cornerRadius = AppGlassDefaults.ButtonSize / 2,
                                     floating = scrollBehavior.state.contentOffset < -1f,
                                 ),
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = Yume.ListChevronsUpDown,
                                 contentDescription = YumeTxt.Proxy.Action.More,
-                                modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(actionsAnchor),
-                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(actionsAnchor),
+                                tint = AppTheme.scheme.content,
                             )
                         }
                     }
@@ -195,7 +187,10 @@ fun ConfigPreviewScreen(
                     onFontSizeSelected = { fontSizeSp = it },
                 )
 
-                SelectionMenuHost(controller = editorState.selectionMenu, anchor = selectionMenuAnchor)
+                SelectionMenuHost(
+                    controller = editorState.selectionMenu,
+                    anchor = selectionMenuAnchor,
+                )
             },
         ) { paddingValues ->
             Column(modifier = Modifier.editorBodyInsets(paddingValues).padding(bottom = UiDp.dp84)) {

@@ -30,14 +30,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppIconBitmap
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme.spacing
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal fun LazyListScope.accessControlAppItems(
     apps: List<AccessControlViewModel.AppInfo>,
@@ -63,8 +60,11 @@ private fun AccessControlAppCard(
     val componentSizes = AppTheme.sizes
     val iconPx = with(LocalDensity.current) { componentSizes.iconBadgeMedium.roundToPx().coerceAtLeast(80) }
 
-    AppCard(modifier = Modifier.padding(vertical = spacing.space4), applyHorizontalPadding = false) {
-        BasicComponent(
+    AppCard(
+        modifier = Modifier.padding(vertical = spacing.space4),
+        applyHorizontalPadding = false,
+    ) {
+        AppListItem(
             insideMargin = PaddingValues(horizontal = spacing.space16, vertical = spacing.space12),
             startAction = {
                 AccessControlAppIcon(
@@ -76,25 +76,25 @@ private fun AccessControlAppCard(
                 )
             },
             endActions = {
-                Checkbox(
+                AppCheckbox(
                     state = ToggleableState(selected),
                     onClick = { onSelectionChange(!selected) },
                 )
             },
             onClick = { onSelectionChange(!selected) },
         ) {
-            Text(
+            AppText(
                 text = app.label,
-                fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                fontSize = AppTheme.type.headline1.fontSize,
                 fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = AppTheme.scheme.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
+            AppText(
                 text = app.key,
-                fontSize = MiuixTheme.textStyles.body2.fontSize,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = AppTheme.type.body2.fontSize,
+                color = AppTheme.scheme.secondaryContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

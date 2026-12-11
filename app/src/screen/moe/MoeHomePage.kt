@@ -60,6 +60,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Zashboard
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.isDark
 import com.github.yumeyucca.yumebox.presentation.util.findActivity
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
@@ -69,7 +70,6 @@ import com.github.yumeyucca.yumebox.update.AppUpdateDownloadState
 import com.github.yumeyucca.yumebox.update.AppUpdateViewModel
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // The moe home backs its translucent cards with paper white in light mode; the themed surface
 // reads as grey next to the wallpaper.
@@ -185,7 +185,7 @@ fun MoeHomePage(
             if (isRunning) TrafficData.from(screen.trafficNow) else TrafficData.zero
         }
     val isDarkHomeSurface = moe.themeMode.isDark()
-    val contentSurface = if (isDarkHomeSurface) MiuixTheme.colorScheme.surface else MoeHomeSurfaceLight
+    val contentSurface = if (isDarkHomeSurface) AppTheme.scheme.surface else MoeHomeSurfaceLight
     HomeStatusBarAppearance(
         isActive = isActive,
         statusBarSpacing = statusBarSpacing,

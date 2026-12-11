@@ -47,16 +47,13 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStackHost
 import com.github.yumeyucca.yumebox.presentation.screen.ProxyShellNodeDetail
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.LocalOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.LocalRootOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.verticalBounceContentTransform
 import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Hosts the main pager (and optional tablet dual-pane shell).
@@ -83,7 +80,8 @@ internal fun MainContentHost(
     val bottomBarReservedHeight by
         animateDpAsState(
             targetValue = if (bottomBarVisible) visibleBottomBarReservedHeight else UiDp.dp0,
-            // Matches the bar's own hide duration (BottomBar's exit translate): a longer tween would keep
+            // Matches the bar's own hide duration (BottomBar's exit translate): a longer tween
+            // would keep
             // a strip of padding after the bar has already left the screen.
             animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             label = "main_bottom_bar_reserved_height",
@@ -96,14 +94,14 @@ internal fun MainContentHost(
     if (windowLayoutMode.usesSplitShell) {
         DualPaneLayout(
             left = {
-                val surfaceColor = MiuixTheme.colorScheme.surface
-                val leftOverlayBackdrop = rememberLayerBackdrop()
+                val surfaceColor = AppTheme.scheme.surface
+                val leftOverlayBackdrop = rememberAppLayerBackdrop()
                 CompositionLocalProvider(
                     LocalRootOverlayBackdrop provides leftOverlayBackdrop,
                     LocalOverlayBackdrop provides leftOverlayBackdrop,
                 ) {
-                    Scaffold { leftPadding ->
-                        Box(Modifier.fillMaxSize().layerBackdrop(leftOverlayBackdrop).background(surfaceColor)) {
+                    AppScaffold { leftPadding ->
+                        Box(Modifier.fillMaxSize().appLayerBackdrop(leftOverlayBackdrop).background(surfaceColor)) {
                             MainPagerHost(
                                 layoutMode = leftLayoutMode,
                                 mainInnerPadding =
@@ -125,14 +123,14 @@ internal fun MainContentHost(
                 }
             },
             right = {
-                val surfaceColor = MiuixTheme.colorScheme.surface
-                val rightOverlayBackdrop = rememberLayerBackdrop()
+                val surfaceColor = AppTheme.scheme.surface
+                val rightOverlayBackdrop = rememberAppLayerBackdrop()
                 CompositionLocalProvider(
                     LocalGlassBackdrop provides null,
                     LocalRootOverlayBackdrop provides rightOverlayBackdrop,
                     LocalOverlayBackdrop provides rightOverlayBackdrop,
                 ) {
-                    Scaffold { rightPadding ->
+                    AppScaffold { rightPadding ->
                         val rightInnerPadding =
                             paneInnerPadding(
                                 scaffoldPadding = rightPadding,
@@ -141,8 +139,10 @@ internal fun MainContentHost(
                                 bottomBarReservedHeight = bottomBarReservedHeight,
                                 horizontalInset = PaneHorizontalInset.End,
                             )
-                        // The pane shows the node detail only while the stack still holds nothing but the
-                        // placeholder root that the proxy tab resets to: anything the user opened (a deep
+                        // The pane shows the node detail only while the stack still holds nothing
+                        // but the
+                        // placeholder root that the proxy tab resets to: anything the user opened
+                        // (a deep
                         // link, the routing page) therefore always wins over the node pane.
                         // Remembered so the node pane keeps skipping: a fresh lambda would make it
                         // recompose every time this pane does.
@@ -154,7 +154,7 @@ internal fun MainContentHost(
                         val showProxyNodes =
                             tabs.settled == BottomBarDestination.Proxy &&
                                 detailChildStack.active.configuration == PaneRestingRoute
-                        Box(Modifier.fillMaxSize().layerBackdrop(rightOverlayBackdrop).background(surfaceColor)) {
+                        Box(Modifier.fillMaxSize().appLayerBackdrop(rightOverlayBackdrop).background(surfaceColor)) {
                             AnimatedContent(
                                 targetState = showProxyNodes,
                                 modifier = Modifier.fillMaxSize(),
@@ -181,14 +181,14 @@ internal fun MainContentHost(
             onLeftFractionChange = onSplitLeftFractionChange,
         )
     } else {
-        val surfaceColor = MiuixTheme.colorScheme.surface
-        val overlayBackdrop = rememberLayerBackdrop()
+        val surfaceColor = AppTheme.scheme.surface
+        val overlayBackdrop = rememberAppLayerBackdrop()
         CompositionLocalProvider(
             LocalRootOverlayBackdrop provides overlayBackdrop,
             LocalOverlayBackdrop provides overlayBackdrop,
         ) {
-            Scaffold { innerPadding ->
-                Box(Modifier.fillMaxSize().layerBackdrop(overlayBackdrop).background(surfaceColor)) {
+            AppScaffold { innerPadding ->
+                Box(Modifier.fillMaxSize().appLayerBackdrop(overlayBackdrop).background(surfaceColor)) {
                     MainPagerHost(
                         layoutMode = windowLayoutMode,
                         mainInnerPadding =
@@ -258,7 +258,7 @@ private fun MainPagerHost(
             modifier =
                 Modifier.fillMaxSize().let { modifier ->
                     val glassBackdrop = LocalGlassBackdrop.current
-                    if (glassBackdrop != null) modifier.layerBackdrop(glassBackdrop) else modifier
+                    if (glassBackdrop != null) modifier.appLayerBackdrop(glassBackdrop) else modifier
                 },
             state = mainPagerState.pagerState,
             beyondViewportPageCount = (tabs.visible.size - 1).coerceAtLeast(0),

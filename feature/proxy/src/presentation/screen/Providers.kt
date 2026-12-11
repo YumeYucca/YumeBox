@@ -44,28 +44,13 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private fun Provider.VehicleType.localizedDisplayName(): String =
     when (this) {
@@ -85,11 +70,11 @@ private data class ProviderSection(
 @Composable
 fun ProvidersContent(
     contentPadding: PaddingValues = PaddingValues(),
-    scrollBehaviorOverride: ScrollBehavior? = null,
+    scrollBehaviorOverride: AppScrollBehavior? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
     val viewModel = koinViewModel<ProvidersViewModel>()
-    val scrollBehavior = scrollBehaviorOverride ?: MiuixScrollBehavior()
+    val scrollBehavior = scrollBehaviorOverride ?: rememberAppScrollBehavior()
     val context = LocalContext.current
     // One launcher for the whole list; a launcher per card registers N activity results on entry.
     var pendingUploadProvider by remember { mutableStateOf<Provider?>(null) }
@@ -158,19 +143,20 @@ fun ProvidersContent(
     // registers the anchor it opened from, so the panel grows out of that button.
     var menuProvider by remember { mutableStateOf<Provider?>(null) }
     var menuVisible by remember { mutableStateOf(false) }
-    val initialMenuAnchor = rememberGlassPopupAnchor()
+    val initialMenuAnchor = rememberAppPopupAnchor()
     var menuAnchor by remember { mutableStateOf(initialMenuAnchor) }
-    // A refresh can drop the row the menu belongs to. Close it without dropping the provider: `show` follows the
+    // A refresh can drop the row the menu belongs to. Close it without dropping the provider:
+    // `show` follows the
     // provider, so clearing it here removes the panel before it can collapse.
     LaunchedEffect(providers, menuProvider) {
         val provider = menuProvider ?: return@LaunchedEffect
         if (providers.none { providerKey(it) == providerKey(provider) }) menuVisible = false
     }
 
-    val providersBackdrop = rememberSurfaceBackdrop(MiuixTheme.colorScheme.surface)
+    val providersBackdrop = rememberSurfaceBackdrop(AppTheme.scheme.surface)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().layerBackdrop(providersBackdrop)) {
+        Box(modifier = Modifier.fillMaxSize().appLayerBackdrop(providersBackdrop)) {
             if (!isRunning) {
                 EmptyState(
                     scene = EmptyScene.Offline,
@@ -189,14 +175,16 @@ fun ProvidersContent(
                 val showProviderTabs = sections.size >= 2
                 val activeSectionIndex =
                     if (showProviderTabs) selectedSectionIndex.coerceIn(0, sections.lastIndex) else 0
-                // A provider refresh can drop a section; keep the stored index inside the list instead of
+                // A provider refresh can drop a section; keep the stored index inside the list
+                // instead of
                 // leaving a value that only looks right while it is being read.
                 LaunchedEffect(sections.size, activeSectionIndex) {
                     if (showProviderTabs && selectedSectionIndex != activeSectionIndex) {
                         selectedSectionIndex = activeSectionIndex
                     }
                 }
-                // The tab row already names the visible section, so that section drops its own header.
+                // The tab row already names the visible section, so that section drops its own
+                // header.
                 val visibleSections = if (showProviderTabs) listOf(sections[activeSectionIndex]) else sections
                 ScreenLazyColumn(
                     scrollBehavior = scrollBehavior,
@@ -252,34 +240,34 @@ fun ProvidersContent(
 private fun BoxScope.ProviderActionsMenu(
     provider: Provider?,
     show: Boolean,
-    anchor: GlassPopupAnchor,
-    backdrop: LayerBackdrop,
+    anchor: AppPopupAnchor,
+    backdrop: AppLayerBackdrop,
     onDismiss: () -> Unit,
     onUpdate: (Provider) -> Unit,
     onUpload: (Provider) -> Unit,
 ) {
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show && provider != null,
         onDismissRequest = onDismiss,
         anchor = anchor,
         anchorContent = {
-            Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
+            AppIcon(
+                imageVector = Yume.Edit,
                 contentDescription = null,
                 modifier = Modifier.size(UiDp.dp20),
-                tint = MiuixTheme.colorScheme.primary,
+                tint = AppTheme.scheme.accent,
             )
         },
         entries =
             listOf(
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         listOf(
-                            DropdownItem(
+                            AppMenuItem(
                                 text = YumeTxt.Providers.Action.Update,
                                 onClick = { provider?.let(onUpdate) },
                             ),
-                            DropdownItem(
+                            AppMenuItem(
                                 text = YumeTxt.Providers.Action.Upload,
                                 onClick = { provider?.let(onUpload) },
                             ),
@@ -297,11 +285,11 @@ private fun ProviderCard(
     isUpdating: Boolean,
     onUpdate: () -> Unit,
     onUpload: () -> Unit,
-    onOpenMenu: (GlassPopupAnchor) -> Unit,
+    onOpenMenu: (AppPopupAnchor) -> Unit,
 ) {
-    val colorScheme = MiuixTheme.colorScheme
-    val updateBg = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.1f) }
-    val updateTint = remember(colorScheme) { colorScheme.primary }
+    val colorScheme = AppTheme.scheme
+    val updateBg = remember(colorScheme) { AppTheme.scheme.accent.copy(alpha = 0.1f) }
+    val updateTint = remember(colorScheme) { AppTheme.scheme.accent }
     val formattedUpdatedAt = remember(provider.updatedAt) { formatTimestamp(provider.updatedAt) }
 
     AppCard(modifier = Modifier.padding(vertical = UiDp.dp4)) {
@@ -311,31 +299,31 @@ private fun ProviderCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                AppText(
                     text = provider.name,
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    style = AppTheme.type.body1,
+                    color = AppTheme.scheme.content,
                 )
                 Spacer(modifier = Modifier.size(UiDp.dp4))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    AppText(
                         text = provider.vehicleType.localizedDisplayName(),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = AppTheme.type.body2,
+                        color = AppTheme.scheme.secondaryContent,
                     )
                     if (provider.updatedAt > 0) {
-                        Text(
+                        AppText(
                             text = "•",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = AppTheme.type.body2,
+                            color = AppTheme.scheme.secondaryContent,
                         )
-                        Text(
+                        AppText(
                             text = formattedUpdatedAt,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = AppTheme.type.body2,
+                            color = AppTheme.scheme.secondaryContent,
                         )
                     }
                 }
@@ -354,10 +342,10 @@ private fun ProviderCard(
                 // Update and upload share one control: a provider that offers only one of them
                 // fires it straight away, one that offers both grows this menu out of the button.
                 val hasActionMenu = canUpdate && canUpload
-                val actionAnchor = rememberGlassPopupAnchor()
-                IconButton(
+                val actionAnchor = rememberAppPopupAnchor()
+                AppIconButton(
                     modifier =
-                        Modifier.glassPopupAnchor(
+                        Modifier.appPopupAnchor(
                             anchor = actionAnchor,
                             cornerRadius = UiDp.dp35 / 2,
                         ),
@@ -378,13 +366,13 @@ private fun ProviderCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(UiDp.dp2),
                     ) {
-                        Icon(
-                            modifier = Modifier.size(UiDp.dp20).glassPopupAnchorContent(actionAnchor),
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
+                        AppIcon(
+                            modifier = Modifier.size(UiDp.dp20).appPopupAnchorContent(actionAnchor),
+                            imageVector = Yume.Edit,
                             tint = updateTint,
                             contentDescription = YumeTxt.Providers.Action.Operation,
                         )
-                        Text(
+                        AppText(
                             modifier = Modifier.padding(end = UiDp.dp3),
                             text =
                                 if (hasActionMenu) {
@@ -410,7 +398,7 @@ private fun LazyListScope.providerSection(
     isUpdating: (String) -> Boolean,
     onUpdate: (Provider) -> Unit,
     onUpload: (Provider) -> Unit,
-    onOpenMenu: (Provider, GlassPopupAnchor) -> Unit,
+    onOpenMenu: (Provider, AppPopupAnchor) -> Unit,
     showTitle: Boolean = true,
 ) {
     if (showTitle) {

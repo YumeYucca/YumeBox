@@ -24,15 +24,15 @@ package com.github.yumeyucca.yumebox.screen.settings.backup
 
 import androidx.compose.runtime.Composable
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 /** Standalone backup & restore page, moved out of the Lab screen. */
 @Composable
 fun BackupRestoreScreen() {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     GlassScaffold(
         topBar = { TopBar(title = YumeTxt.Settings.Section.BackupRestore, scrollBehavior = scrollBehavior) }

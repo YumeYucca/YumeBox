@@ -27,7 +27,6 @@ import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun WebViewScreen(initialUrl: String) {
@@ -44,5 +43,5 @@ fun WebViewScreen(initialUrl: String) {
         }
     }
 
-    MiuixTheme { LocalWebView(initialUrl = initialUrl, onWebViewCreated = { webView = it }) }
+    LocalWebView(initialUrl = initialUrl, onWebViewCreated = { webView = it })
 }

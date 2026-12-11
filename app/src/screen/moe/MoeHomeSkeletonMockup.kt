@@ -40,9 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Which guided demo the home skeleton mockup plays. */
 internal enum class HomeMockupDemo {
@@ -310,7 +309,6 @@ private fun MockupHeroLongPressRipple(
     loop: MockupWallpaperLoop,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MiuixTheme.colorScheme
 
     Box(
         modifier = modifier,
@@ -325,7 +323,7 @@ private fun MockupHeroLongPressRipple(
                     }
                     .size(16.dp)
                     .clip(CircleShape)
-                    .background(colorScheme.primary)
+                    .background(AppTheme.scheme.accent)
         )
         Box(
             modifier =
@@ -335,8 +333,8 @@ private fun MockupHeroLongPressRipple(
                     }
                     .size(16.dp)
                     .clip(CircleShape)
-                    .background(colorScheme.surface)
-                    .border(2.dp, colorScheme.primary, CircleShape)
+                    .background(AppTheme.scheme.surface)
+                    .border(2.dp, AppTheme.scheme.accent, CircleShape)
         )
     }
 }
@@ -344,10 +342,10 @@ private fun MockupHeroLongPressRipple(
 /** Wallpaper demo: the "System Wallpaper" tag pinned to the hero's top-end corner. */
 @Composable
 private fun MockupWallpaperTag(modifier: Modifier = Modifier) {
-    Text(
+    AppText(
         text = "System Wallpaper",
         color = Color.White,
-        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp),
+        style = AppTheme.type.footnote1.copy(fontSize = 11.sp),
         modifier = modifier.padding(10.dp),
     )
 }
@@ -497,7 +495,6 @@ private fun LaunchRow(
 
 @Composable
 private fun LaunchConfigButton(modifier: Modifier = Modifier) {
-    val colorScheme = MiuixTheme.colorScheme
     val palette = mockupPalette()
 
     // Config button: a bordered surface circle with an icon glyph in the middle.
@@ -506,7 +503,7 @@ private fun LaunchConfigButton(modifier: Modifier = Modifier) {
             modifier
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(colorScheme.surface)
+                .background(AppTheme.scheme.surface)
                 .border(1.dp, palette.frameBorder, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -519,7 +516,6 @@ private fun LaunchCapsule(
     modifier: Modifier = Modifier,
     pressScale: Float = 1f,
 ) {
-    val colorScheme = MiuixTheme.colorScheme
     val palette = mockupPalette()
 
     // Launch capsule filling the remaining width, optionally pressing on each tap.
@@ -533,15 +529,15 @@ private fun LaunchCapsule(
                 }
                 .height(22.dp)
                 .clip(RoundedCornerShape(50))
-                .background(colorScheme.surface)
+                .background(AppTheme.scheme.surface)
                 .border(1.dp, palette.frameBorder, RoundedCornerShape(50)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        AppText(
             text = YumeTxt.Home.Control.Start,
-            color = colorScheme.onSurface.copy(alpha = 0.72f),
+            color = AppTheme.scheme.content.copy(alpha = 0.72f),
             style =
-                MiuixTheme.textStyles.footnote1.copy(
+                AppTheme.type.footnote1.copy(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
@@ -551,7 +547,6 @@ private fun LaunchCapsule(
 
 @Composable
 private fun PhotoPickerSheet(sheetProgress: Float, modifier: Modifier = Modifier) {
-    val colorScheme = MiuixTheme.colorScheme
 
     Box(
         modifier =
@@ -560,7 +555,7 @@ private fun PhotoPickerSheet(sheetProgress: Float, modifier: Modifier = Modifier
                 .fillMaxHeight(0.7f)
                 .graphicsLayer { translationY = (1f - sheetProgress) * size.height }
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                .background(colorScheme.surface)
+                .background(AppTheme.scheme.surface)
                 .padding(8.dp)
     ) {
         Column(
@@ -638,7 +633,7 @@ private fun MockupLaunchTapRipple(
                 }
                 .size(26.dp)
                 .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary)
+                .background(AppTheme.scheme.accent)
     )
 }
 
@@ -654,8 +649,8 @@ private fun MockupLaunchTapDot(scale: Float) {
                 }
                 .size(20.dp)
                 .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary)
-                .border(2.dp, MiuixTheme.colorScheme.surface, CircleShape)
+                .background(AppTheme.scheme.accent)
+                .border(2.dp, AppTheme.scheme.surface, CircleShape)
     )
 }
 
@@ -670,7 +665,6 @@ private fun MockupPickerGrabber() {
 /** Photo-picker sheet: the "All" and "Albums" tab pills. */
 @Composable
 private fun MockupPickerTabPills() {
-    val colorScheme = MiuixTheme.colorScheme
     val opacity = AppTheme.opacity
     val palette = mockupPalette()
 
@@ -682,7 +676,7 @@ private fun MockupPickerTabPills() {
             Modifier.weight(1f)
                 .height(15.dp)
                 .clip(RoundedCornerShape(7.dp))
-                .background(colorScheme.primary.copy(alpha = opacity.subtleStrong))
+                .background(AppTheme.scheme.accent.copy(alpha = opacity.subtleStrong))
         )
         Box(Modifier.weight(1f).height(15.dp).clip(RoundedCornerShape(7.dp)).background(palette.mask))
     }

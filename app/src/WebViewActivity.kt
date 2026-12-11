@@ -35,7 +35,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import com.github.yumeyucca.yumebox.common.util.AppLanguageManager
-import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
+import com.github.yumeyucca.yumebox.presentation.theme.YumeTheme
 import com.github.yumeyucca.yumebox.presentation.webview.WebViewScreen
 import timber.log.Timber
 
@@ -112,7 +112,7 @@ class WebViewActivity : ComponentActivity() {
         val initialUrl =
             intent.getStringExtra(EXTRA_INITIAL_URL).toLoadableUrl() ?: "file://$filesDir/frontend/index.html"
 
-        setContent { ProvideYumeStrings { WebViewScreen(initialUrl = initialUrl) } }
+        setContent { YumeTheme { WebViewScreen(initialUrl = initialUrl) } }
     }
 
     // This activity is exported so pinned shortcuts can reopen it, which means any installed app
@@ -139,8 +139,10 @@ class WebViewActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        // The picker result can never arrive once this instance is gone, and a pending callback keeps
-        // the WebView (and through it this Activity) reachable. Answering with null aborts the page's
+        // The picker result can never arrive once this instance is gone, and a pending callback
+        // keeps
+        // the WebView (and through it this Activity) reachable. Answering with null aborts the
+        // page's
         // outstanding <input type=file> request exactly as the user cancelling the picker would.
         try {
             filePathCallback?.onReceiveValue(null)

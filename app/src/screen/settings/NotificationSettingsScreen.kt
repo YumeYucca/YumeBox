@@ -62,6 +62,7 @@ import com.github.yumeyucca.yumebox.data.model.NotificationLineContent
 import com.github.yumeyucca.yumebox.data.model.NotificationLineValues
 import com.github.yumeyucca.yumebox.data.model.resolve
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldDialog
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
@@ -73,6 +74,7 @@ import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.Title
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppIconBitmap
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
@@ -81,10 +83,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Entries the first notification line can show; the second line may also stay [NotificationLineContent.Hidden]. */
 private val firstLineOptions = NotificationLineContent.entries.filter { it != NotificationLineContent.Hidden }
@@ -101,7 +99,7 @@ private const val SAMPLE_UP_SPEED = 122_880L
 
 @Composable
 fun NotificationSettingsScreen() {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<AppSettingsViewModel>()
     val homeViewModel = koinViewModel<HomeViewModel>()
 
@@ -128,7 +126,7 @@ fun NotificationSettingsScreen() {
  */
 @Composable
 private fun NotificationSettingsContent(
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     scaffoldPadding: PaddingValues,
     viewModel: AppSettingsViewModel,
     homeViewModel: HomeViewModel,
@@ -299,14 +297,14 @@ private fun NotificationLiveUpdatesSection(
         PreferenceArrowItem(
             title = YumeTxt.AppSettings.Notification.LiveUpdatesTitle,
             endActions = {
-                Text(
+                AppText(
                     text =
                         if (promotionAllowed) {
                             YumeTxt.AppSettings.Notification.LiveUpdatesEnabled
                         } else {
                             YumeTxt.AppSettings.Notification.LiveUpdatesDisabled
                         },
-                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    color = AppTheme.scheme.tertiaryContent,
                 )
             },
             onClick = { openLiveUpdatesSettings(context) },
@@ -350,9 +348,9 @@ private fun NotificationHyperOsSection(
         PreferenceArrowItem(
             title = YumeTxt.AppSettings.ServiceSection.ShizukuTitle,
             endActions = {
-                Text(
+                AppText(
                     text = shizukuAccess.statusText,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    color = AppTheme.scheme.tertiaryContent,
                 )
             },
             onClick = viewModel::onShizukuAccessClick,
@@ -482,27 +480,27 @@ private fun NotificationPreviewCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    AppText(
                         text = title,
                         modifier = Modifier.weight(1f),
-                        style = MiuixTheme.textStyles.body1,
+                        style = AppTheme.type.body1,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.width(UiDp.dp8))
-                    Text(
+                    AppText(
                         text = previewTime,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        style = AppTheme.type.footnote1,
+                        color = AppTheme.scheme.tertiaryContent,
                         maxLines = 1,
                     )
                 }
                 if (content.isNotBlank()) {
-                    Text(
+                    AppText(
                         text = content,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        style = AppTheme.type.footnote1,
+                        color = AppTheme.scheme.tertiaryContent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

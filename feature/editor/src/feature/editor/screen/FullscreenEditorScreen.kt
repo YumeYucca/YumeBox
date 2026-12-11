@@ -35,20 +35,16 @@ import com.github.yumeyucca.yumebox.core.model.LanguageScope
 import com.github.yumeyucca.yumebox.feature.editor.component.EditorExitGuard
 import com.github.yumeyucca.yumebox.feature.editor.component.EditorSurface
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.Navigator
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Atom
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Save
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ToolbarPosition
-import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun FullscreenEditorScreen(
@@ -65,7 +61,7 @@ fun FullscreenEditorScreen(
             initialContent = initialContent,
             language = language,
         )
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     EditorExitGuard(
         hasUnsavedChanges = editorState.isModified,
@@ -79,14 +75,14 @@ fun FullscreenEditorScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
-        floatingToolbarPosition = ToolbarPosition.BottomEnd,
+        floatingToolbarPosition = AppToolbarPosition.BottomEnd,
         floatingToolbar = {
-            GlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
+            AppGlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
                 Row(
                     modifier = Modifier.padding(UiDp.dp4),
                     horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
                 ) {
-                    GlassIconButton(
+                    AppGlassIconButton(
                         onClick = {
                             if (editorState.format()) {
                                 context.toast(YumeTxt.Editor.Message.FormatSuccess)
@@ -95,25 +91,25 @@ fun FullscreenEditorScreen(
                             }
                         }
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = Yume.Atom,
                             contentDescription = YumeTxt.Editor.Action.Format,
                             modifier = Modifier.size(UiDp.dp22),
-                            tint = MiuixTheme.colorScheme.onSurface,
+                            tint = AppTheme.scheme.content,
                         )
                     }
-                    GlassIconButton(
+                    AppGlassIconButton(
                         onClick = {
                             onSave(editorState.content)
                             editorState.resetModified()
                             navigator.navigateUp()
                         }
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = Yume.Save,
                             contentDescription = YumeTxt.Editor.Action.Save,
                             modifier = Modifier.size(UiDp.dp22),
-                            tint = MiuixTheme.colorScheme.onSurface,
+                            tint = AppTheme.scheme.content,
                         )
                     }
                 }

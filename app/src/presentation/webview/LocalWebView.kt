@@ -43,8 +43,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.yumeyucca.yumebox.BuildInfo
 import com.github.yumeyucca.yumebox.WebViewActivity
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import timber.log.Timber
-import top.yukonga.miuix.kmp.basic.Text
 
 private object NoOpWebViewClient : WebViewClient()
 
@@ -104,7 +104,7 @@ fun LocalWebView(
             modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.Center,
         ) {
-            Text(YumeTxt.Component.WebView.InvalidUrl)
+            AppText(YumeTxt.Component.WebView.InvalidUrl)
         }
         return
     }

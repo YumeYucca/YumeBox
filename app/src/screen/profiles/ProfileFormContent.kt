@@ -40,14 +40,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntSize
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownOption
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreference
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.ProfileImportType
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ProfileFormContent(
@@ -139,20 +139,20 @@ private fun QrScannerContent(
                 Modifier.fillMaxWidth()
                     .height(UiDp.dp200)
                     .clip(RoundedCornerShape(UiDp.dp12))
-                    .background(MiuixTheme.colorScheme.surfaceVariant),
+                    .background(AppTheme.scheme.surfaceVariant),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             if (showCameraPreview) {
                 key("qr_scanner_stable") { StableQrScanner(onScanned = onQrScanned) }
             } else if (!hasCameraPermission) {
-                Text(YumeTxt.ProfilesPage.QrScanner.NeedPermission)
+                AppText(YumeTxt.ProfilesPage.QrScanner.NeedPermission)
             } else {
-                InfiniteProgressIndicator(size = UiDp.dp32)
+                AppProgress(size = UiDp.dp32)
             }
         }
 
-        TextButton(
+        AppButton(
             text = YumeTxt.ProfilesPage.QrScanner.SelectFromAlbum,
             onClick = onSelectQrImage,
             modifier = Modifier.fillMaxWidth(),
@@ -212,10 +212,10 @@ private fun ManualProfileContent(
         }
 
         if (form.error.value.isNotEmpty()) {
-            Text(
+            AppText(
                 text = form.error.value,
-                color = MiuixTheme.colorScheme.error,
-                style = MiuixTheme.textStyles.body2,
+                color = AppTheme.scheme.destructive,
+                style = AppTheme.type.body2,
             )
         }
     }

@@ -29,14 +29,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldRow
 import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldRowIcon
 import com.github.yumeyucca.yumebox.presentation.component.PreferenceArrowItem
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Eye
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ProfileNameField(
@@ -82,10 +82,10 @@ internal fun ProfileSourceField(
                 enabled = enabled,
                 endActions = {
                     if (fileSizeText.isNotEmpty()) {
-                        Text(
+                        AppText(
                             text = fileSizeText,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = AppTheme.type.body2,
+                            color = AppTheme.scheme.secondaryContent,
                             maxLines = 1,
                         )
                     }
@@ -120,7 +120,7 @@ internal fun ProfileAgeSecretField(
             AppTextFieldRowIcon(
                 icon = Yume.Eye,
                 contentDescription = YumeTxt.ProfilesPage.Input.AgeSecretKey,
-                tint = if (visible) MiuixTheme.colorScheme.primary else Color.Unspecified,
+                tint = if (visible) AppTheme.scheme.accent else Color.Unspecified,
                 onClick = { onVisibilityChange(!visible) },
             )
         },

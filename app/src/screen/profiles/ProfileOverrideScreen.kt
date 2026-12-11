@@ -45,8 +45,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Standalone "覆写" page for one profile: custom routing and the profile's override selection.
@@ -58,7 +56,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun ProfileOverrideScreen(navigator: Navigator, profileId: String) {
     val profilesViewModel = koinViewModel<ProfilesViewModel>()
     val componentSizes = AppTheme.sizes
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val pageListState = rememberLazyListState()
 
     val profiles by profilesViewModel.profiles.collectAsState()
@@ -195,7 +193,8 @@ private fun LazyItemScope.ProfileOverrideConfigRow(
     onSelectedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Only the handle starts a drag, so the row's tap area and checkbox stay usable. ReorderableItem
+    // Only the handle starts a drag, so the row's tap area and checkbox stay usable.
+    // ReorderableItem
     // extends LazyItemScope, so it has to stay a direct child of the list item.
     ReorderableItem(
         state = reorderState,
@@ -223,20 +222,20 @@ private fun ProfileOverrideRowContent(
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
 ) {
-    BasicComponent(
+    AppListItem(
         title = title,
         modifier = modifier,
         enabled = enabled,
         startAction = {
-            Icon(
+            AppIcon(
                 imageVector = Yume.List,
                 contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                tint = AppTheme.scheme.secondaryContent,
                 modifier = dragHandleModifier.padding(end = UiDp.dp12).size(UiDp.dp24),
             )
         },
         endActions = {
-            Checkbox(
+            AppCheckbox(
                 state =
                     if (isSelected) {
                         ToggleableState.On

@@ -36,9 +36,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 @Composable
 fun CustomRoutingScreen(
@@ -56,7 +53,7 @@ fun CustomRoutingScreen(
     // Derived, so no toggle path can forget to raise it and none can leave it stuck raised.
     val isDirty = selection != presetSelection
     var isSaving by remember { mutableStateOf(false) }
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     fun persistSelection(onSaved: () -> Unit) {
         if (isSaving) return
@@ -102,7 +99,7 @@ fun CustomRoutingScreen(
                 title = YumeTxt.MetaFeature.CustomRouting.Title,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(
+                    AppIconButton(
                         enabled = !isSaving,
                         onClick = {
                             saveThen {
@@ -115,7 +112,7 @@ fun CustomRoutingScreen(
                             }
                         },
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = Yume.Edit,
                             contentDescription = YumeTxt.MetaFeature.CustomRouting.EditYaml,
                         )

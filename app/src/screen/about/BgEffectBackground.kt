@@ -14,13 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.isTabletWidth
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.isDarkTheme
 import kotlin.math.floor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun BgEffectBackground(
@@ -31,9 +31,9 @@ internal fun BgEffectBackground(
     effectBackground: Boolean = true,
     alpha: () -> Float = { 1f },
 ) {
-    if (!remember { isRuntimeShaderSupported() }) return
+    if (!remember { appRuntimeShaderSupported() }) return
     Box(modifier = modifier) {
-        val surface = MiuixTheme.colorScheme.surface
+        val surface = AppTheme.scheme.surface
         val deviceType = if (isTabletWidth()) DeviceType.PAD else DeviceType.PHONE
         val darkTheme = isDarkTheme()
         val painter = remember { BgEffectPainter() }

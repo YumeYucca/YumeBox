@@ -32,6 +32,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
 import com.github.yumeyucca.yumebox.feature.editor.language.TextMateInitializer
 import com.github.yumeyucca.yumebox.feature.editor.theme.EditorThemeManager
+import com.github.yumeyucca.yumebox.presentation.component.*
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.DragSelectStopEvent
 import io.github.rosemoe.sora.event.EditorFocusChangeEvent
@@ -46,13 +47,12 @@ import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import io.github.rosemoe.sora.widget.subscribeAlways
 import timber.log.Timber
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 
 @Suppress("TooGenericExceptionCaught")
 @Composable
 fun CodeEditor(
     state: CodeEditorState,
-    selectionMenuAnchor: GlassPopupAnchor,
+    selectionMenuAnchor: AppPopupAnchor,
     modifier: Modifier = Modifier,
     fontSizeSp: Float = DefaultEditorFontSizeSp,
     onScroll: ((Int) -> Unit)? = null,

@@ -43,17 +43,13 @@ import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun OpenSourceLicensesScreen(navigator: Navigator) {
     val context = LocalContext.current
     val spacing = AppTheme.spacing
 
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     BackHandler { navigator.pop() }
 
@@ -124,10 +120,10 @@ private fun LibraryItem(library: Library, onClick: () -> Unit) {
             LibraryTitleRow(library = library)
 
             library.developers.firstOrNull()?.name?.let { author ->
-                Text(
+                AppText(
                     text = author,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = AppTheme.type.body2,
+                    color = AppTheme.scheme.secondaryContent,
                 )
             }
 
@@ -146,19 +142,19 @@ private fun LibraryTitleRow(library: Library) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        AppText(
             text = library.name,
-            style = MiuixTheme.textStyles.body1,
-            color = MiuixTheme.colorScheme.onSurface,
+            style = AppTheme.type.body1,
+            color = AppTheme.scheme.content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         library.artifactVersion?.let { version ->
-            Text(
+            AppText(
                 text = version,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = AppTheme.type.body2,
+                color = AppTheme.scheme.secondaryContent,
                 modifier = Modifier.padding(start = spacing.space12),
             )
         }
@@ -187,13 +183,16 @@ private fun LicenseChip(licenseName: String) {
 
     Box(
         modifier =
-            Modifier.squircleSurface(MiuixTheme.colorScheme.primary.copy(alpha = opacity.subtle), radii.radius12)
+            Modifier.appSquircleSurface(
+                    AppTheme.scheme.accent.copy(alpha = opacity.subtle),
+                    radii.radius12,
+                )
                 .padding(horizontal = spacing.space10, vertical = spacing.space4)
     ) {
-        Text(
+        AppText(
             text = licenseName,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.primary,
+            style = AppTheme.type.body2,
+            color = AppTheme.scheme.accent,
         )
     }
 }

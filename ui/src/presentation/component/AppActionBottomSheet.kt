@@ -31,22 +31,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Close
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
-import top.yukonga.miuix.kmp.symbol.VariableSymbol
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object AppBottomSheetDefaults {
@@ -59,7 +57,7 @@ object AppBottomSheetDefaults {
 }
 
 data class AppBottomSheetAction(
-    val icon: VariableSymbol,
+    val icon: ImageVector,
     val contentDescription: String,
     val enabled: Boolean = true,
     val tint: Color = Color.Unspecified,
@@ -86,7 +84,7 @@ fun AppBottomSheetCloseAction(
     AppBottomSheetIconAction(
         action =
             AppBottomSheetAction(
-                icon = MiuixIcons.Symbol.Close1,
+                icon = Yume.Close,
                 contentDescription = contentDescription,
                 enabled = enabled,
                 onClick = onClick,
@@ -103,7 +101,7 @@ fun AppBottomSheetConfirmAction(
     AppBottomSheetIconAction(
         action =
             AppBottomSheetAction(
-                icon = MiuixIcons.Symbol.Ok,
+                icon = Yume.Check,
                 contentDescription = contentDescription,
                 enabled = enabled,
                 onClick = onClick,
@@ -178,7 +176,7 @@ fun AppActionBottomSheet(
 /** A sheet side action using Miuix's GlassIconButton so it inherits the sheet header's glass material. */
 @Composable
 fun SheetHeaderIconButton(
-    icon: VariableSymbol,
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
@@ -186,8 +184,8 @@ fun SheetHeaderIconButton(
     iconModifier: Modifier = Modifier,
 ) {
     GlassIconButton(onClick = { if (enabled) onClick() }) {
-        Icon(
-            painter = rememberSymbolPainter(icon),
+        AppIcon(
+            imageVector = icon,
             contentDescription = contentDescription,
             modifier = iconModifier,
             tint =

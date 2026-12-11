@@ -26,20 +26,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.lucide.Redo2
 import io.github.yumeyucca.lucide.lucide.RemoveFormatting
 import io.github.yumeyucca.lucide.lucide.Undo2
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val EditorFontSizes = listOf(12f, 14f, 16f, 18f, 20f, 24f)
 
@@ -54,7 +50,7 @@ private val EditorFontSizes = listOf(12f, 14f, 16f, 18f, 20f, 24f)
 internal fun BoxScope.EditorActionsMenu(
     show: Boolean,
     onDismiss: () -> Unit,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
     canUndo: Boolean,
     canRedo: Boolean,
     fontSizeSp: Float,
@@ -65,12 +61,21 @@ internal fun BoxScope.EditorActionsMenu(
     anchorContent: @Composable () -> Unit = { EditorMenuGlyph(Yume.ListChevronsUpDown) },
 ) {
     val entries =
-        remember(canUndo, canRedo, fontSizeSp, onUndo, onRedo, onFormat, onFontSizeSelected, onDismiss) {
+        remember(
+            canUndo,
+            canRedo,
+            fontSizeSp,
+            onUndo,
+            onRedo,
+            onFormat,
+            onFontSizeSelected,
+            onDismiss,
+        ) {
             listOf(
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         listOf(
-                            DropdownItem(
+                            AppMenuItem(
                                 text = YumeTxt.Editor.Action.Redo,
                                 icon = { MenuIcon(Lucide.Redo2, it) },
                                 enabled = canRedo,
@@ -79,7 +84,7 @@ internal fun BoxScope.EditorActionsMenu(
                                     onDismiss()
                                 },
                             ),
-                            DropdownItem(
+                            AppMenuItem(
                                 text = YumeTxt.Editor.Action.Undo,
                                 icon = { MenuIcon(Lucide.Undo2, it) },
                                 enabled = canUndo,
@@ -88,7 +93,7 @@ internal fun BoxScope.EditorActionsMenu(
                                     onDismiss()
                                 },
                             ),
-                            DropdownItem(
+                            AppMenuItem(
                                 text = YumeTxt.Editor.Action.Format,
                                 icon = { MenuIcon(Lucide.RemoveFormatting, it) },
                                 onClick = {
@@ -98,14 +103,14 @@ internal fun BoxScope.EditorActionsMenu(
                             ),
                         )
                 ),
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         listOf(
-                            DropdownItem(
+                            AppMenuItem(
                                 text = YumeTxt.Editor.Action.FontSize,
                                 children =
                                     EditorFontSizes.map { size ->
-                                        DropdownItem(
+                                        AppMenuItem(
                                             text = "${size.toInt()} sp",
                                             selected = size == fontSizeSp,
                                             onClick = {
@@ -119,7 +124,7 @@ internal fun BoxScope.EditorActionsMenu(
                 ),
             )
         }
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
@@ -131,7 +136,7 @@ internal fun BoxScope.EditorActionsMenu(
 
 @Composable
 private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
-    Icon(
+    AppIcon(
         imageVector = imageVector,
         contentDescription = null,
         modifier = modifier.size(UiDp.dp18),
@@ -141,10 +146,10 @@ private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
 /** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
 @Composable
 private fun EditorMenuGlyph(imageVector: ImageVector) {
-    Icon(
+    AppIcon(
         imageVector = imageVector,
         contentDescription = null,
         modifier = Modifier.size(UiDp.dp22),
-        tint = MiuixTheme.colorScheme.onSurface,
+        tint = AppTheme.scheme.content,
     )
 }

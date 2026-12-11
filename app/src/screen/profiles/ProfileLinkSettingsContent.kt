@@ -31,15 +31,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.store.LinkOpenMode
 import com.github.yumeyucca.yumebox.data.store.ProfileLink
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.PreferenceEnumItem
 import com.github.yumeyucca.yumebox.presentation.component.SectionCard
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Delete
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Delete
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun LinkSettingsContent(
@@ -129,28 +127,28 @@ private fun ProfileLinkList(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = link.name, style = MiuixTheme.textStyles.body1)
-                        Text(
+                        AppText(text = link.name, style = AppTheme.type.body1)
+                        AppText(
                             text = link.url,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = opacity.secondaryText),
+                            style = AppTheme.type.body2,
+                            color = AppTheme.scheme.content.copy(alpha = opacity.secondaryText),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    IconButton(onClick = { onDelete(link.id) }) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                    AppIconButton(onClick = { onDelete(link.id) }) {
+                        AppIcon(
+                            imageVector = Yume.Delete,
                             contentDescription = YumeTxt.Component.ProfileCard.Delete,
-                            tint = MiuixTheme.colorScheme.error,
+                            tint = AppTheme.scheme.destructive,
                         )
                     }
                 }
                 if (index < links.lastIndex) {
-                    HorizontalDivider(
+                    AppDivider(
                         modifier = Modifier.padding(horizontal = spacing.space16),
                         thickness = sizes.thinDividerThickness,
-                        color = MiuixTheme.colorScheme.outline.copy(alpha = opacity.outline),
+                        color = AppTheme.scheme.outline.copy(alpha = opacity.outline),
                     )
                 }
             }
@@ -168,19 +166,18 @@ private fun LinkSettingsActions(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(spacing.space12),
     ) {
-        TextButton(
+        AppButton(
             text = YumeTxt.ProfilesPage.LinkSettings.Close,
             onClick = onClose,
             modifier = Modifier.weight(1f),
         )
-        Button(
+        AppPrimaryButton(
             onClick = onAdd,
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.buttonColorsPrimary(),
         ) {
-            Text(
+            AppText(
                 YumeTxt.ProfilesPage.LinkSettings.AddLink,
-                color = MiuixTheme.colorScheme.onPrimary,
+                color = AppTheme.scheme.onAccent,
             )
         }
     }

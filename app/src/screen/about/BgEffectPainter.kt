@@ -6,17 +6,16 @@
 package com.github.yumeyucca.yumebox.screen.about
 
 import androidx.compose.ui.graphics.Brush
+import com.github.yumeyucca.yumebox.presentation.component.*
 import kotlin.math.cos
 import kotlin.math.sin
-import top.yukonga.miuix.kmp.material.RuntimeShader
-import top.yukonga.miuix.kmp.material.asBrush
 
 internal class BgEffectPainter {
 
-    val runtimeShader by lazy { RuntimeShader(OS3_BG_FRAG).also { initStaticUniforms(it) } }
+    val runtimeShader by lazy { appappRuntimeShader(OS3_BG_FRAG).also { initStaticUniforms(it) } }
 
     val brush: Brush
-        get() = runtimeShader.asBrush()
+        get() = runtimeShader.appBrush()
 
     private val resolution = FloatArray(2)
     private val bound = FloatArray(4)
@@ -47,7 +46,7 @@ internal class BgEffectPainter {
         private const val U_POINT_RADIUS_MULTI = 1f
     }
 
-    private fun initStaticUniforms(shader: RuntimeShader) {
+    private fun initStaticUniforms(shader: AppRuntimeShader) {
         shader.setFloatUniform("uTranslateY", U_TRANSLATE_Y)
         shader.setFloatUniform("uNoiseScale", U_NOISE_SCALE)
         shader.setFloatUniform("uPointRadiusMulti", U_POINT_RADIUS_MULTI)

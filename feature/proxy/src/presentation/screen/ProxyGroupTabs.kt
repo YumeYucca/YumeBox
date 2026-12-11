@@ -36,9 +36,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 
 internal val ProxyTabBandInset = 66.dp
 
@@ -95,13 +95,12 @@ internal fun ProxyCollapsingTabs(
                 .graphicsLayer { translationY = restTopPx - collapseState.collapsedPx }
                 .padding(start = UiDp.dp12, end = UiDp.dp12, bottom = UiDp.dp4)
     ) {
-        GlassSegmentedTabRow(
+        SegmentedTabRow(
             tabs = tabs,
-            selectedIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex),
-            onSelect = onTabSelected,
+            selectedTabIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex),
+            onTabSelected = onTabSelected,
             backdrop = backdrop,
             modifier = Modifier.fillMaxWidth(),
-            shadow = null,
         )
     }
 }

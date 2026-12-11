@@ -45,17 +45,13 @@ import com.github.yumeyucca.yumebox.feature.meta.presentation.util.displayTarget
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.hostPort
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.networkName
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.stringOrEmpty
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.Title
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import java.time.DateTimeException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val CONNECTION_LEADING_ICON_BITMAP_SIZE = 96
 private const val EmptyDurationText = "00:00:00"
@@ -175,10 +171,10 @@ private fun ConnectionHeaderRow(state: ConnectionDetailState) {
             size = sizes.connectionLeadingIconSize,
             bitmapSize = CONNECTION_LEADING_ICON_BITMAP_SIZE,
         )
-        Text(
+        AppText(
             text = state.displayHost.ifEmpty { YumeTxt.Connection.Detail.Title },
-            style = MiuixTheme.textStyles.headline1,
-            color = MiuixTheme.colorScheme.onSurface,
+            style = AppTheme.type.headline1,
+            color = AppTheme.scheme.content,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -190,14 +186,14 @@ private fun ConnectionHeaderRow(state: ConnectionDetailState) {
 private fun DetailValueRow(
     title: String,
     value: String,
-    valueColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    valueColor: Color = AppTheme.scheme.secondaryContent,
 ) {
-    BasicComponent(
+    AppListItem(
         title = title,
         endActions = {
-            Text(
+            AppText(
                 text = value,
-                style = MiuixTheme.textStyles.body2,
+                style = AppTheme.type.body2,
                 color = valueColor,
                 textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(max = 220.dp),
@@ -223,9 +219,9 @@ private fun ProxyChainRow(chains: List<String>, modifier: Modifier = Modifier) {
             ) {
                 ChainNode(name = chain, isActive = isLast)
                 if (!isLast) {
-                    Text(
+                    AppText(
                         text = "→",
-                        style = MiuixTheme.textStyles.footnote1,
+                        style = AppTheme.type.footnote1,
                         color = appColors.connection.chainArrow,
                         modifier = Modifier.padding(horizontal = spacing.space2),
                     )
@@ -241,20 +237,19 @@ private fun InterruptConnectionButton(
     onInterrupt: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Button(
+    AppPrimaryButton(
         onClick = onInterrupt,
         enabled = !isInterrupting,
         modifier = modifier,
-        colors = ButtonDefaults.buttonColors(),
     ) {
-        Text(
+        AppText(
             text =
                 if (isInterrupting) {
                     YumeTxt.Connection.Detail.Action.Interrupting
                 } else {
                     YumeTxt.Connection.Detail.Action.Interrupt
                 },
-            color = MiuixTheme.colorScheme.error,
+            color = AppTheme.scheme.destructive,
         )
     }
 }
@@ -270,7 +265,7 @@ private fun ChainNode(name: String, isActive: Boolean) {
         if (isActive) {
             appColors.connection.chainActive.copy(alpha = opacity.subtleStrong)
         } else {
-            MiuixTheme.colorScheme.surfaceVariant
+            AppTheme.scheme.surfaceVariant
         }
     val textColor =
         if (isActive) {
@@ -298,9 +293,9 @@ private fun ChainNode(name: String, isActive: Boolean) {
                         .background(appColors.connection.chainActive)
             )
         }
-        Text(
+        AppText(
             text = name,
-            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp),
+            style = AppTheme.type.footnote1.copy(fontSize = 11.sp),
             color = textColor,
             maxLines = 1,
         )

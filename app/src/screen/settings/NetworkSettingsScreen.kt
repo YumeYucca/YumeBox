@@ -36,7 +36,6 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.*
 
 /**
  * Network settings entry point. Top: a "run mode" dropdown row shaped like the active-kernel picker, listing
@@ -46,7 +45,7 @@ import top.yukonga.miuix.kmp.basic.*
  */
 @Composable
 fun NetworkSettingsScreen(navigator: Navigator) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
     val screen by viewModel.networkScreenState.collectAsState()
     val disableAllOverride = screen.disableAllOverride
@@ -259,7 +258,11 @@ private fun KernelSelectionDialog(
             initialized = true
         }
     }
-    AppDialog(show = show, title = YumeTxt.NetworkSettings.Kernel.DownloadTitle, onDismissRequest = onDismiss) {
+    AppDialog(
+        show = show,
+        title = YumeTxt.NetworkSettings.Kernel.DownloadTitle,
+        onDismissRequest = onDismiss,
+    ) {
         val content =
             when {
                 screen.kernelBusy -> KernelDialogContent.Busy
@@ -277,14 +280,14 @@ private fun KernelSelectionDialog(
                         modifier = Modifier.fillMaxWidth().padding(vertical = spacing.space24),
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                     ) {
-                        InfiniteProgressIndicator(modifier = Modifier.size(32.dp))
+                        AppProgress(modifier = Modifier.size(32.dp))
                     }
                 KernelDialogContent.Empty ->
-                    TextButton(
+                    AppButton(
                         text = YumeTxt.NetworkSettings.Kernel.FetchButton,
                         onClick = onRefresh,
                         modifier = Modifier.fillMaxWidth().padding(vertical = spacing.space8),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        emphasis = AppButtonEmphasis.Primary,
                     )
                 KernelDialogContent.List ->
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.space4)) {
@@ -294,23 +297,23 @@ private fun KernelSelectionDialog(
                                 kernel.id to kernelLabel(kernel.id, kernel.commit, installedName)
                             }
                             .forEach { (id, label) ->
-                                BasicComponent(
+                                AppListItem(
                                     title = label,
                                     onClick = { toggleSelection(id) },
                                     endActions = {
-                                        Checkbox(
+                                        AppCheckbox(
                                             state = ToggleableState(selectedIds.contains(id)),
                                             onClick = { toggleSelection(id) },
                                         )
                                     },
                                 )
                             }
-                        TextButton(
+                        AppButton(
                             text = YumeTxt.NetworkSettings.Kernel.DownloadButton,
                             onClick = { onDownload(selectedIds) },
                             enabled = selectedIds.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth().padding(top = spacing.space16),
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            emphasis = AppButtonEmphasis.Primary,
                         )
                     }
             }

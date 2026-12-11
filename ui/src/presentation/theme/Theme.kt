@@ -76,5 +76,5 @@ fun YumeTheme(
             )
         }
 
-    MiuixTheme(colors = colorScheme) { content() }
+    MiuixTheme(colors = colorScheme) { ProvideAppTokens { content() } }
 }

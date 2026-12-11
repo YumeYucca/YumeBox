@@ -31,11 +31,11 @@ import com.github.yumeyucca.yumebox.feature.editor.component.EditorSurface
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
 import com.github.yumeyucca.yumebox.feature.editor.viewmodel.ConfigEditorViewModel
 import com.github.yumeyucca.yumebox.feature.editor.viewmodel.ConfigType
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.Navigator
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 @Composable
 fun ConfigEditorScreen(
@@ -52,7 +52,7 @@ fun ConfigEditorScreen(
             initialContent = initialContent,
             language = language,
         )
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     LaunchedEffect(configId) {
         viewModel.loadConfig(

@@ -43,29 +43,13 @@ import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LogMessage
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Filter
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 private val LogLevelFilter.label: String
     get() =
@@ -80,10 +64,10 @@ private val LogLevelFilter.label: String
 /** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
 @Composable
 private fun LogLevelFilterGlyph() {
-    Icon(
-        painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
+    AppIcon(
+        imageVector = Yume.ListChevronsUpDown,
         contentDescription = null,
-        tint = MiuixTheme.colorScheme.onSurface,
+        tint = AppTheme.scheme.content,
         modifier = Modifier.size(UiDp.dp22),
     )
 }
@@ -94,15 +78,15 @@ private fun BoxScope.LogLevelFilterMenu(
     onDismiss: () -> Unit,
     levelFilter: LogLevelFilter,
     onSelect: (LogLevelFilter) -> Unit,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
 ) {
     val entries =
         remember(levelFilter, onSelect, onDismiss) {
             listOf(
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         LogLevelFilter.entries.map { filter ->
-                            DropdownItem(
+                            AppMenuItem(
                                 text = filter.label,
                                 selected = filter == levelFilter,
                                 onClick = {
@@ -114,7 +98,7 @@ private fun BoxScope.LogLevelFilterMenu(
                 )
             )
         }
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
@@ -127,7 +111,7 @@ private fun BoxScope.LogLevelFilterMenu(
 @Composable
 fun LogScreen(navigator: Navigator) {
     val viewModel = koinViewModel<LogViewModel>()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     val screen by viewModel.screenState.collectAsState()
     val mainLikePadding = rememberStandalonePageMainPadding()
@@ -137,7 +121,7 @@ fun LogScreen(navigator: Navigator) {
     val followLatest = rememberFollowsNewest(listState)
     val followLatestInSearch = rememberFollowsNewest(searchListState)
     var showLevelPopup by remember { mutableStateOf(false) }
-    val levelFilterAnchor = rememberGlassPopupAnchor()
+    val levelFilterAnchor = rememberAppPopupAnchor()
     val search = rememberSearchPagerState()
 
     LogFollowNewestEffect(
@@ -195,7 +179,7 @@ fun LogScreen(navigator: Navigator) {
 @Composable
 private fun LogPageContent(
     search: SearchPagerState,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
     listState: LazyListState,
     screen: LogViewModel.LogScreenState,
@@ -264,15 +248,15 @@ private fun LogSearchOverlay(
 /**
  * The log page's top bar: the level filter action and the glass search button that opens search mode.
  *
- * The filter icon is bound to [levelFilterAnchor] here and not at the call site because a `GlassPopupAnchor` only works
+ * The filter icon is bound to [levelFilterAnchor] here and not at the call site because a `AppPopupAnchor` only works
  * when the button and the popup agree on it — splitting the two halves across a parameter list is how they drift apart.
  * The panel itself is composed by the page root: a bar clips its own contents, and the menu layers are page-sized.
  */
 @Composable
 private fun LogTopBar(
     search: SearchPagerState,
-    scrollBehavior: ScrollBehavior,
-    levelFilterAnchor: GlassPopupAnchor,
+    scrollBehavior: AppScrollBehavior,
+    levelFilterAnchor: AppPopupAnchor,
     onLevelFilterClick: () -> Unit,
 ) {
     TopBar(
@@ -280,20 +264,20 @@ private fun LogTopBar(
         scrollBehavior = scrollBehavior,
         search = search,
         actions = {
-            GlassIconButton(
+            AppGlassIconButton(
                 onClick = onLevelFilterClick,
                 modifier =
-                    Modifier.glassPopupAnchor(
+                    Modifier.appPopupAnchor(
                         anchor = levelFilterAnchor,
-                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                        cornerRadius = AppGlassDefaults.ButtonSize / 2,
                         floating = scrollBehavior.state.contentOffset < -1f,
                     ),
             ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
+                AppIcon(
+                    imageVector = Yume.ListChevronsUpDown,
                     contentDescription = YumeTxt.Log.Level.Filter,
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(levelFilterAnchor),
+                    tint = AppTheme.scheme.content,
+                    modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(levelFilterAnchor),
                 )
             }
         },
@@ -325,7 +309,12 @@ private fun LogEmptyHint(connectionState: LogConnectionState, levelFilter: LogLe
 
             else -> YumeTxt.Log.Empty.NoLogs to YumeTxt.Log.Empty.LiveHint
         }
-    EmptyState(scene = scene, title = firstLine, description = secondLine, modifier = Modifier.fillMaxSize())
+    EmptyState(
+        scene = scene,
+        title = firstLine,
+        description = secondLine,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable
@@ -336,13 +325,13 @@ private fun LogEntryRow(
 ) {
     val spacing = AppTheme.spacing
     val semanticColors = AppTheme.colors
-    val metaStyle = MiuixTheme.textStyles.body2.copy(fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-    val messageStyle = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+    val metaStyle = AppTheme.type.body2.copy(fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+    val messageStyle = AppTheme.type.body2.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
 
     val levelColor =
         when (entry.level) {
             LogMessage.Level.Debug -> semanticColors.logLevel.debug
-            LogMessage.Level.Info -> MiuixTheme.colorScheme.primary
+            LogMessage.Level.Info -> AppTheme.scheme.accent
             LogMessage.Level.Warning -> semanticColors.logLevel.warning
             LogMessage.Level.Error -> semanticColors.logLevel.error
             LogMessage.Level.Silent -> semanticColors.logLevel.neutral
@@ -352,29 +341,29 @@ private fun LogEntryRow(
     AppCard(
         modifier = modifier.padding(vertical = spacing.space4),
         onClick = onClick,
-        pressFeedbackType = PressFeedbackType.Sink,
+        pressFeedback = true,
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.space12, vertical = spacing.space10)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.space8),
             ) {
-                Text(
+                AppText(
                     text = entry.time,
                     style = metaStyle,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = AppTheme.scheme.secondaryContent,
                 )
-                Text(
+                AppText(
                     text = entry.level.name.take(1),
                     style = metaStyle,
                     color = levelColor,
                 )
             }
             Spacer(modifier = Modifier.size(spacing.space6))
-            Text(
+            AppText(
                 text = entry.message,
                 style = messageStyle,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = AppTheme.scheme.content,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

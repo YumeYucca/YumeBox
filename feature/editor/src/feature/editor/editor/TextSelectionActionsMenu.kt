@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -44,13 +45,6 @@ import io.github.yumeyucca.lucide.lucide.TextCursor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 
 internal enum class SelectionAction {
     Cut,
@@ -161,18 +155,18 @@ internal fun CodeEditor.performSelectionAction(action: SelectionAction) {
 @Composable
 internal fun SelectionActionsAnchor(
     state: SelectionMenuState,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
 ) {
     Box(
         modifier =
             Modifier.offset { IntOffset(state.anchorX, state.anchorY) }
                 .size(1.dp)
-                .glassPopupAnchor(
+                .appPopupAnchor(
                     anchor = anchor,
                     cornerRadius = 1.dp,
                     floating = true,
                 )
-                .glassPopupAnchorContent(anchor)
+                .appPopupAnchorContent(anchor)
     )
 }
 
@@ -184,7 +178,7 @@ internal fun SelectionActionsAnchor(
 @Composable
 internal fun BoxScope.SelectionMenuHost(
     controller: SelectionMenuController,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
 ) {
     var retained by remember { mutableStateOf(controller.state) }
     controller.state?.let { retained = it }
@@ -205,7 +199,7 @@ internal fun BoxScope.SelectionMenuHost(
 private fun BoxScope.TextSelectionActionsMenu(
     state: SelectionMenuState,
     show: Boolean,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
     onDismiss: () -> Unit,
     onAction: (SelectionAction) -> Unit,
 ) {
@@ -218,12 +212,12 @@ private fun BoxScope.TextSelectionActionsMenu(
                 }
             }
             listOf(
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         buildList {
                             if (state.canCut) {
                                 add(
-                                    DropdownItem(
+                                    AppMenuItem(
                                         text = YumeTxt.Editor.Action.Cut,
                                         icon = { MenuIcon(Lucide.Scissors, it) },
                                         onClick = run(SelectionAction.Cut),
@@ -231,7 +225,7 @@ private fun BoxScope.TextSelectionActionsMenu(
                                 )
                             }
                             add(
-                                DropdownItem(
+                                AppMenuItem(
                                     text = YumeTxt.Editor.Action.Copy,
                                     icon = { MenuIcon(Lucide.Copy, it) },
                                     onClick = run(SelectionAction.Copy),
@@ -239,7 +233,7 @@ private fun BoxScope.TextSelectionActionsMenu(
                             )
                             if (state.canPaste) {
                                 add(
-                                    DropdownItem(
+                                    AppMenuItem(
                                         text = YumeTxt.Editor.Action.Paste,
                                         icon = { MenuIcon(Lucide.ClipboardPaste, it) },
                                         onClick = run(SelectionAction.Paste),
@@ -248,7 +242,7 @@ private fun BoxScope.TextSelectionActionsMenu(
                             }
                             if (state.canSelectAll) {
                                 add(
-                                    DropdownItem(
+                                    AppMenuItem(
                                         text = YumeTxt.Editor.Action.SelectAll,
                                         icon = { MenuIcon(Lucide.TextCursor, it) },
                                         onClick = run(SelectionAction.SelectAll),
@@ -259,7 +253,7 @@ private fun BoxScope.TextSelectionActionsMenu(
                 )
             )
         }
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
@@ -271,7 +265,7 @@ private fun BoxScope.TextSelectionActionsMenu(
 
 @Composable
 private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
-    Icon(
+    AppIcon(
         imageVector = imageVector,
         contentDescription = null,
         modifier = modifier.size(UiDp.dp18),

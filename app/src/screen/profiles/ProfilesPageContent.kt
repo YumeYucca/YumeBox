@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
@@ -48,16 +47,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Which card's actions menu is on screen, and the badge it morphs out of. */
 private class ProfileActionsTarget(
     val profileId: String,
-    val anchor: GlassPopupAnchor,
+    val anchor: AppPopupAnchor,
 )
 
 @Composable
@@ -72,12 +66,13 @@ internal fun ProfilesPageContent(
 ) {
     val scope = rememberCoroutineScope()
     val navigator = LocalNavigator.current
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val downloadProgress by profilesViewModel.downloadProgress.collectAsState()
     val isBusy = downloadProgress != null
     val addProfile = {
         scope.launch {
-            // Let the navigation button finish its pressed interaction before the sheet enters and takes input focus.
+            // Let the navigation button finish its pressed interaction before the sheet enters and
+            // takes input focus.
             delay(100)
             state.addRequest = AddProfileRequest()
         }
@@ -86,7 +81,8 @@ internal fun ProfilesPageContent(
     // List actions are ignored while an import or update is in flight. Read live at click time, not
     // captured, so a click that lands after the download finished still goes through.
     val ifIdle: (() -> Unit) -> Unit = { action -> if (profilesViewModel.downloadProgress.value == null) action() }
-    // The menu lives at the page root: its layers are page-sized and the card sits in a clipping list.
+    // The menu lives at the page root: its layers are page-sized and the card sits in a clipping
+    // list.
     var actionsTarget by remember { mutableStateOf<ProfileActionsTarget?>(null) }
     var actionsShow by remember { mutableStateOf(false) }
 
@@ -111,7 +107,8 @@ internal fun ProfilesPageContent(
                 ProfileAction.Delete -> {
                     state.deleteTarget = profile
                     scope.launch {
-                        // Give the glass action menu time to finish collapsing before opening confirmation.
+                        // Give the glass action menu time to finish collapsing before opening
+                        // confirmation.
                         delay(300)
                         state.showDelete = true
                     }
@@ -129,7 +126,7 @@ internal fun ProfilesPageContent(
             }
         }
     }
-    val openProfileActions: (Profile, GlassPopupAnchor) -> Unit = { profile, anchor ->
+    val openProfileActions: (Profile, AppPopupAnchor) -> Unit = { profile, anchor ->
         actionsTarget = ProfileActionsTarget(profile.uuid.toString(), anchor)
         actionsShow = true
     }
@@ -137,17 +134,18 @@ internal fun ProfilesPageContent(
     // Adding a profile is the page's own command, so it lives in the navigation bar's trailing slot
     // instead of the top bar's action area. Sorting is drag-and-drop on the list itself.
     BottomBarTrailingAction(isActive = isActive, onClick = addProfile) {
-        Icon(
+        AppIcon(
             imageVector = Yume.BadgePlus,
             contentDescription = YumeTxt.ProfilesPage.Action.AddProfile,
             modifier = Modifier.size(UiDp.dp24),
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = AppTheme.scheme.content,
         )
     }
-    val fallbackAnchor = rememberGlassPopupAnchor()
+    val fallbackAnchor = rememberAppPopupAnchor()
     val target = actionsTarget
     val targetProfile = target?.let { current -> profiles.firstOrNull { it.uuid.toString() == current.profileId } }
-    // Keep the profile the menu opened on. Looking it up live drops the panel the moment that profile leaves the list,
+    // Keep the profile the menu opened on. Looking it up live drops the panel the moment that
+    // profile leaves the list,
     // which is also when the menu is supposed to collapse.
     var displayedProfile by remember { mutableStateOf<Profile?>(null) }
     if (targetProfile != null) displayedProfile = targetProfile
@@ -196,7 +194,8 @@ internal fun ProfilesPageContent(
                         onToggleProfile = onToggleProfile,
                     )
                 }
-                // Sheet composition is hosted here; dual-pane renders overlays in the left-pane root
+                // Sheet composition is hosted here; dual-pane renders overlays in the left-pane
+                // root
                 // Scaffold.
                 ProfilesDialogHost(
                     state = state,
@@ -213,10 +212,10 @@ private fun ProfilesList(
     profiles: List<Profile>,
     mainInnerPadding: PaddingValues,
     innerPadding: PaddingValues,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     isDownloading: Boolean,
     onReorderProfiles: (Int, Int) -> Unit,
-    onActionsOpen: (Profile, GlassPopupAnchor) -> Unit,
+    onActionsOpen: (Profile, AppPopupAnchor) -> Unit,
     onToggleProfile: (Profile, Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -229,7 +228,7 @@ private fun ProfilesList(
         topPadding = UiDp.dp20,
     ) {
         items(items = profiles, key = { it.uuid.toString() }) { profile ->
-            val actionsAnchor = rememberGlassPopupAnchor()
+            val actionsAnchor = rememberAppPopupAnchor()
             ReorderableItem(reorderState, key = profile.uuid.toString()) { _ ->
                 ProfileCard(
                     profile = profile,

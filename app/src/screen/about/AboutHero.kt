@@ -57,13 +57,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.R
+import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val HeroTopInset = 92.dp
 private val HeroLogoSize = 128.dp
@@ -182,23 +178,23 @@ internal fun AboutHero(
     name: String,
     version: String,
     topPadding: Dp,
-    backdrop: LayerBackdrop?,
-    logoBlend: List<BlendColorEntry>,
+    backdrop: AppLayerBackdrop?,
+    logoBlend: List<AppBlendColorEntry>,
     progress: AboutHeroProgress,
     metrics: AboutHeroMetrics,
     onVersionClick: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val colors = MiuixTheme.colorScheme
+    val colors = AppTheme.scheme
     val blur =
         if (backdrop == null) {
             Modifier
         } else {
-            Modifier.textureBlur(
+            Modifier.appTextureBlur(
                 backdrop = backdrop,
                 shape = RectangleShape,
                 blurRadius = HeroLogoBlurRadius,
-                colors = BlurColors(blendColors = logoBlend),
+                colors = AppBlurColors(blendColors = logoBlend),
                 contentBlendMode = BlendMode.DstIn,
             )
         }
@@ -219,11 +215,11 @@ internal fun AboutHero(
             Image(
                 modifier = Modifier.size(HeroLogoSize).then(blur),
                 painter = painterResource(R.drawable.ic_logo_service),
-                colorFilter = ColorFilter.tint(colors.onBackground),
+                colorFilter = ColorFilter.tint(AppTheme.scheme.onBackground),
                 contentDescription = name,
             )
         }
-        Text(
+        AppText(
             text = name,
             modifier =
                 Modifier.padding(top = UiDp.dp12, bottom = UiDp.dp5)
@@ -234,9 +230,9 @@ internal fun AboutHero(
                     .then(blur),
             fontSize = HeroNameFontSizeSp.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = colors.onBackground,
+            color = AppTheme.scheme.onBackground,
         )
-        Text(
+        AppText(
             text = version,
             modifier =
                 Modifier.fillMaxWidth()
@@ -251,7 +247,7 @@ internal fun AboutHero(
                     ),
             textAlign = TextAlign.Center,
             fontSize = 14.sp,
-            color = colors.onSurfaceVariantSummary,
+            color = AppTheme.scheme.secondaryContent,
         )
     }
 }

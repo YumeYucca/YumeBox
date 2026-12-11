@@ -40,6 +40,7 @@ import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
@@ -49,13 +50,11 @@ import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownOption
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreference
 import com.github.yumeyucca.yumebox.presentation.component.PreferenceArrowItem
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.readDisplaySize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
 internal enum class OverrideConfigInputMode {
     CreateNew,
@@ -155,7 +154,8 @@ internal fun CreateConfigDialog(
                                         onConfirmImport(content, selectedImportFileName)
                                             .onSuccess { onDismiss() }
                                             .onFailure { error ->
-                                                // Cancelled by leaving the dialog, not a failed read.
+                                                // Cancelled by leaving the dialog, not a failed
+                                                // read.
                                                 if (error is CancellationException) throw error
                                                 context.toast(error.message ?: YumeTxt.Override.Import.ReadError)
                                             }
@@ -287,15 +287,15 @@ private fun ImportOverrideFileContent(
         // The right-hand text is the "already picked" signal — the file size once a file is
         // chosen, the faint 可选 tag before that.
         endActions = {
-            Text(
+            AppText(
                 text =
                     if (fileSize > 0L) {
                         ByteFormatter.format(fileSize)
                     } else {
                         YumeTxt.ProfilesPage.Input.Optional
                     },
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = AppTheme.type.body2,
+                color = AppTheme.scheme.secondaryContent,
                 maxLines = 1,
             )
         },

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
 import com.github.yumeyucca.yumebox.presentation.component.OemTextField
@@ -41,9 +42,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.colorFromArgb
 import com.github.yumeyucca.yumebox.presentation.theme.colorToArgbLong
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ColorPicker
-import top.yukonga.miuix.kmp.basic.Icon
 
 @Composable
 internal fun ThemeColorPickerItem(
@@ -52,7 +50,7 @@ internal fun ThemeColorPickerItem(
 ) {
     var showThemeColorPicker by remember { mutableStateOf(false) }
 
-    BasicComponent(
+    AppListItem(
         title = YumeTxt.AppSettings.Interface.ColorThemeTitle,
         summary = YumeTxt.AppSettings.Interface.ColorThemeCustomSummary.format(formatThemeSeedHex(themeSeedColorArgb)),
         onClick = { showThemeColorPicker = true },
@@ -61,7 +59,7 @@ internal fun ThemeColorPickerItem(
                 remember(themeSeedColorArgb) {
                     runCatching { colorFromArgb(themeSeedColorArgb) }.getOrDefault(Color.White)
                 }
-            Icon(
+            AppIcon(
                 Yume.Palette,
                 tint = previewColor,
                 contentDescription = null,
@@ -106,7 +104,7 @@ internal fun ThemeColorPickerSheet(
         endAction = { AppBottomSheetConfirmAction(onClick = { onConfirm(colorToArgbLong(pickerColor)) }) },
         content = {
             Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-                ColorPicker(
+                AppColorPicker(
                     color = pickerColor,
                     onColorChanged = { color ->
                         pickerColor = color

@@ -36,12 +36,12 @@ import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.normalizeProxySheetHeightFraction
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.isSelectable
+import com.github.yumeyucca.yumebox.presentation.component.appOverScrollVertical
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.isAtTop
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyDelayTestProgress
 import kotlinx.coroutines.flow.StateFlow
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 // sheet 内列表只留底部呼吸位:首行就在库的标题行下面,水平内缩由 sheet 的 insideMargin 给。
 val NodeSheetContentPadding = PaddingValues(bottom = UiDp.dp16)
@@ -116,7 +116,7 @@ private fun NodeSheetList(
                 // Wrap up to the fraction cap instead of always forcing it: short group/node lists
                 // get a content-sized sheet (NexioSchedule semantics), long ones cap and scroll.
                 .heightIn(max = sheetHeight)
-                .overScrollVertical(),
+                .appOverScrollVertical(),
         state = listState,
         verticalArrangement = Arrangement.spacedBy(UiDp.dp10),
         contentPadding =
@@ -201,7 +201,7 @@ fun NodeSheetContent(
                 groupName = group.name,
                 testingGroupNames = testingGroupNames,
                 progress = delayTestProgress,
-                textStyle = MiuixTheme.textStyles.footnote1,
+                textStyle = AppTheme.type.footnote1,
             )
         }
         nodeGridItems(

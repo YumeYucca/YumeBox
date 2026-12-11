@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.BottomBarTrailingAction
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.LocalDetailNavigator
@@ -63,16 +64,12 @@ import com.github.yumeyucca.yumebox.presentation.screen.node.NodeActionsMenu
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeMenuActions
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.rememberSavedGridState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import kotlinx.coroutines.flow.first
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class ProxyPageMode {
     Compact,
@@ -126,7 +123,7 @@ private fun ProxyPageShell(
     val delayTests by proxyViewModel.delayTests.collectAsState()
     val sortMode by proxyViewModel.sortMode.collectAsState()
     val uiSelectedGroupName by proxyViewModel.uiSelectedGroupName.collectAsState()
-    val scrollBehavior = MiuixScrollBehavior(snapAnimationSpec = null)
+    val scrollBehavior = rememberAppScrollBehavior(snapAnimationSpec = null)
 
     // Which selection the page uses is decided by pane: the phone split keeps its own,
     // while the split shell shares it with the left side through the ViewModel.
@@ -174,7 +171,8 @@ private fun ProxyPageShell(
             onSortSelected = proxyViewModel::setSortMode,
             onOpenRouting = onOpenRouting,
         )
-    // Glass search mode: the top bar's search button opens it on a node page; leaving the node page closes it.
+    // Glass search mode: the top bar's search button opens it on a node page; leaving the node page
+    // closes it.
     val search = rememberSearchPagerState()
     LaunchedEffect(searchAvailable) { if (!searchAvailable) search.collapse() }
     // Speed-testing is the page's own command, so it lives in the navigation bar's trailing
@@ -183,14 +181,17 @@ private fun ProxyPageShell(
     // The menu lives at the page root, the way Miuix composes its own: the bar clips its
     // contents and the panel layers are page-sized.
     var menuExpanded by remember { mutableStateOf(false) }
-    val menuAnchor = rememberGlassPopupAnchor()
+    val menuAnchor = rememberAppPopupAnchor()
 
-    BottomBarTrailingAction(isActive = isActive && pane != ProxyPageMode.SplitDetail, onClick = testAllNodes) {
-        Icon(
+    BottomBarTrailingAction(
+        isActive = isActive && pane != ProxyPageMode.SplitDetail,
+        onClick = testAllNodes,
+    ) {
+        AppIcon(
             imageVector = Yume.Speed,
             contentDescription = YumeTxt.Proxy.Action.Test,
             modifier = Modifier.size(UiDp.dp24),
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = AppTheme.scheme.content,
         )
     }
 
@@ -375,7 +376,7 @@ private fun ProxyCompactNodesPane(
         } else {
             // The transition needs an opaque background so it can cover the group list
             // underneath.
-            Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+            Box(modifier = Modifier.fillMaxSize().background(AppTheme.scheme.surface)) {
                 ProxyNodePage(
                     page =
                         nodePage.copy(
@@ -462,7 +463,7 @@ private fun proxyGroupContentTransform(forward: Boolean): ContentTransform {
         ) + fadeOut(animationSpec = tween(durationMillis = 160, easing = AnimationSpecs.Legacy)))
 }
 
-private suspend fun ScrollBehavior.syncFromScrollSurface(
+private suspend fun AppScrollBehavior.syncFromScrollSurface(
     atTop: Boolean,
     rampPx: Float,
 ) {
@@ -472,6 +473,9 @@ private suspend fun ScrollBehavior.syncFromScrollSurface(
         return
     }
     state.contentOffset = minOf(state.contentOffset, -rampPx)
-    val heightLimit = snapshotFlow { state.heightOffsetLimit }.first { it < 0f && it > -Float.MAX_VALUE }
+    val heightLimit = snapshotFlow {
+        state.heightOffsetLimit
+    }
+        .first { it < 0f && it > -Float.MAX_VALUE }
     state.heightOffset = heightLimit
 }

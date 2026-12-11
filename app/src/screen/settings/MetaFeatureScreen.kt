@@ -43,7 +43,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 private data class GeoFileStatus(
     val item: GeoXItem,
@@ -64,7 +63,7 @@ private sealed interface AgeKeyDialog {
 
 @Composable
 fun MetaFeatureScreen(navigator: Navigator) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val context = LocalContext.current
     // Geo downloads must outlive this screen: cancelling an in-flight HttpURLConnection
     // read from the composition scope closes the socket on the wrong thread and crashes.

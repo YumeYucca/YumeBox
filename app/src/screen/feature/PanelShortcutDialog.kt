@@ -44,16 +44,12 @@ import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.github.panpf.sketch.request.ImageRequest
 import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppFormDialog
 import com.github.yumeyucca.yumebox.presentation.component.OemTextField
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Repeat
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Reset
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 创建桌面快捷方式对话框：图标预览、可编辑名称、选图标/恢复默认。 */
 @Composable
@@ -119,7 +115,7 @@ fun PanelShortcutDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(
+                AppButton(
                     text = YumeTxt.Feature.Panel.ShortcutPickIcon,
                     onClick = { pickIconLauncher.launch("image/*") },
                     modifier = Modifier.weight(1f),
@@ -128,14 +124,14 @@ fun PanelShortcutDialog(
                     visible = customIconUri != null,
                     modifier = Modifier.align(Alignment.CenterVertically),
                 ) {
-                    IconButton(
+                    AppIconButton(
                         onClick = { customIconUri = null },
                         modifier = Modifier.padding(start = spacing.space12),
                     ) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Reset),
+                        AppIcon(
+                            imageVector = Yume.Repeat,
                             contentDescription = YumeTxt.Feature.Panel.ShortcutResetIcon,
-                            tint = MiuixTheme.colorScheme.onSurface,
+                            tint = AppTheme.scheme.content,
                             modifier = Modifier.size(28.dp),
                         )
                     }

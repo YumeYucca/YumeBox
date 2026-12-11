@@ -41,9 +41,6 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 
 /** Tab label, listed in [ConnectionTab] order; the segmented row indexes tabs by ordinal. */
 private val ConnectionTab.label: String
@@ -59,7 +56,7 @@ fun ConnectionScreen(navigator: Navigator) {
     val viewModel = koinViewModel<ConnectionViewModel>()
     val screen by viewModel.screenState.collectAsState()
     val search = rememberSearchPagerState()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val mainListState = rememberLazyListState()
     val mainLikePadding = rememberStandalonePageMainPadding()
 
@@ -115,7 +112,7 @@ fun ConnectionScreen(navigator: Navigator) {
 private fun ConnectionListScaffold(
     screen: ConnectionViewModel.ConnectionScreenState,
     search: SearchPagerState,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     listState: LazyListState,
     onTabSelected: (ConnectionTab) -> Unit,
     onOpenConnection: (ConnectionInfo) -> Unit,

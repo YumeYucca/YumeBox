@@ -30,6 +30,8 @@ import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
+import com.github.yumeyucca.yumebox.presentation.component.appOverScrollVertical
+import com.github.yumeyucca.yumebox.presentation.component.appScrollEndHaptic
 import com.github.yumeyucca.yumebox.presentation.screen.node.GroupDelayRefreshIndicator
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
@@ -39,8 +41,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyGridTopAnchorOnReorder
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyListTopAnchorOnReorder
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
     val normalizedQuery = query.trim()
@@ -125,8 +125,8 @@ internal fun ProxyNodePage(
             horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
             modifier =
                 Modifier.fillMaxSize()
-                    .overScrollVertical()
-                    .scrollEndHaptic()
+                    .appOverScrollVertical()
+                    .appScrollEndHaptic()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
             overscrollEffect = null,
         ) {

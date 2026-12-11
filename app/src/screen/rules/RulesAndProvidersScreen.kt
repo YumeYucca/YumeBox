@@ -43,16 +43,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.Navigator
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.component.standalonePageInnerPadding
 import com.github.yumeyucca.yumebox.presentation.screen.ProvidersContent
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val TabBandInset = 66.dp
 
@@ -70,7 +70,7 @@ fun RulesAndProvidersScreen(
     navigator: Navigator,
     initialTab: RulesProvidersTab = RulesProvidersTab.Rules,
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     val tabs =
         RulesProvidersTab.entries.map { tab ->
@@ -112,7 +112,7 @@ fun RulesAndProvidersScreen(
                 modifier =
                     Modifier.fillMaxWidth()
                         .graphicsLayer { translationY = tabRestTopPx - tabScrollPx }
-                        .background(MiuixTheme.colorScheme.surface)
+                        .background(AppTheme.scheme.surface)
                         .padding(
                             start = UiDp.dp12,
                             end = UiDp.dp12,

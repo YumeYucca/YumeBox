@@ -34,7 +34,6 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.viewmodel.FeatureViewModel
 import com.github.yumeyucca.yumebox.substore.model.AutoCloseMode
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 @Composable
 fun FeatureContent(
@@ -43,7 +42,7 @@ fun FeatureContent(
     topSection: @Composable () -> Unit = {},
     bottomSection: @Composable () -> Unit = {},
 ) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<FeatureViewModel>()
     val screen by viewModel.screenState.collectAsState()
 

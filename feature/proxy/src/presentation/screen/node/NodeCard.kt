@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgeDollarSign
@@ -57,11 +58,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.SinkFeedback
-import top.yukonga.miuix.kmp.utils.pressable
 
 /** Measured delay rendered as a chip label plus the colour its bucket resolves to. */
 @Immutable internal data class NodeLatency(val text: String, val color: Color)
@@ -72,13 +68,24 @@ private const val UntestedLatencyText = "Ping"
 @Composable
 internal fun nodeLatencyLabel(delay: Int?): NodeLatency =
     when {
-        delay == null || delay == 0 -> NodeLatency(UntestedLatencyText, MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        delay == null || delay == 0 -> NodeLatency(UntestedLatencyText, AppTheme.scheme.secondaryContent)
         delay < 0 -> NodeLatency(YumeTxt.Proxy.Node.Timeout, AppTheme.colors.latency.timeout)
-        delay in 1..300 -> NodeLatency(YumeTxt.Home.NodeInfo.DelayValue.format(delay), AppTheme.colors.latency.fast)
+        delay in 1..300 ->
+            NodeLatency(
+                YumeTxt.Home.NodeInfo.DelayValue.format(delay),
+                AppTheme.colors.latency.fast,
+            )
         delay in 301..1000 ->
-            NodeLatency(YumeTxt.Home.NodeInfo.DelayValue.format(delay), AppTheme.colors.latency.moderate)
+            NodeLatency(
+                YumeTxt.Home.NodeInfo.DelayValue.format(delay),
+                AppTheme.colors.latency.moderate,
+            )
 
-        else -> NodeLatency(YumeTxt.Home.NodeInfo.DelayValue.format(delay), AppTheme.colors.latency.slow)
+        else ->
+            NodeLatency(
+                YumeTxt.Home.NodeInfo.DelayValue.format(delay),
+                AppTheme.colors.latency.slow,
+            )
     }
 
 /** Delay measured by the running core for [proxyName], falling back to the snapshot's own value. */
@@ -140,7 +147,7 @@ internal fun iconLabel(type: String): String = nodeTypeLabels[type]?.badge ?: ty
 internal fun RotatingCircleGauge(
     isRotating: Boolean,
     modifier: Modifier = Modifier,
-    tint: Color = MiuixTheme.colorScheme.primary,
+    tint: Color = AppTheme.scheme.accent,
     contentDescription: String? = YumeTxt.Proxy.Action.Test,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "circle_gauge_rotation")
@@ -152,7 +159,7 @@ internal fun RotatingCircleGauge(
             label = "circle_gauge_rotation_value",
         )
 
-    Icon(
+    AppIcon(
         imageVector = Yume.CircleGauge,
         contentDescription = contentDescription,
         tint = tint,
@@ -173,16 +180,16 @@ internal fun NodeSelectableCard(
     val interactionSource = remember { MutableInteractionSource() }
     val hapticFeedback = LocalHapticFeedback.current
     val shape = RoundedCornerShape(cornerRadius)
-    val backgroundColor = MiuixTheme.colorScheme.background
+    val backgroundColor = AppTheme.scheme.background
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .let {
                     if (onClick != null) {
-                        it.pressable(
+                        it.appPressable(
                             interactionSource = interactionSource,
-                            indication = SinkFeedback(),
+                            indication = appappSinkFeedback(),
                         )
                     } else {
                         it
@@ -319,10 +326,10 @@ private fun NodeCompactCardContent(
                     size = UiDp.dp20,
                 )
             } else {
-                Text(
+                AppText(
                     text = iconLabel,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = AppTheme.type.footnote1,
+                    color = AppTheme.scheme.secondaryContent,
                 )
             }
             NodeDisplayName(
@@ -335,10 +342,10 @@ private fun NodeCompactCardContent(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            AppText(
                 text = proxy.type,
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = AppTheme.type.footnote1,
+                color = AppTheme.scheme.secondaryContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -357,10 +364,10 @@ private fun NodeCompactCardContent(
 /** A node's name: one line, one style, wherever a card shows it. */
 @Composable
 private fun NodeDisplayName(name: String, modifier: Modifier = Modifier) {
-    Text(
+    AppText(
         text = name,
-        style = MiuixTheme.textStyles.body2,
-        color = MiuixTheme.colorScheme.onSurface,
+        style = AppTheme.type.body2,
+        color = AppTheme.scheme.content,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
@@ -406,10 +413,10 @@ internal fun NodeLargeIcon(
         if (showCountryFlag) {
             CountryFlagCircle(countryCode = countryCode, size = sizes.nodeLargeIconFlagSize)
         } else {
-            Text(
+            AppText(
                 text = typeName.take(2),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = AppTheme.type.footnote1,
+                color = AppTheme.scheme.secondaryContent,
             )
         }
     }
@@ -418,9 +425,9 @@ internal fun NodeLargeIcon(
 /** The 10sp label every node chip shares. */
 @Composable
 private fun NodeChipLabel(text: String, color: Color) {
-    Text(
+    AppText(
         text = text,
-        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 10.sp),
+        style = AppTheme.type.footnote1.copy(fontSize = 10.sp),
         color = color,
     )
 }
@@ -428,8 +435,10 @@ private fun NodeChipLabel(text: String, color: Color) {
 @Composable
 private fun NodeTagChip(label: String) {
     val opacity = AppTheme.opacity
-    val primary = MiuixTheme.colorScheme.primary
-    NodeChip(backgroundColor = primary.copy(alpha = opacity.subtle)) { NodeChipLabel(text = label, color = primary) }
+    val primary = AppTheme.scheme.accent
+    NodeChip(backgroundColor = AppTheme.scheme.accent.copy(alpha = opacity.subtle)) {
+        NodeChipLabel(text = label, color = primary)
+    }
 }
 
 @Composable
@@ -438,8 +447,9 @@ private fun NodeMultiplierChip(multiplier: Float) {
     val appColors = AppTheme.colors
     val sizes = AppTheme.sizes
     val isHigh = multiplier >= 2.0f
-    val primary = MiuixTheme.colorScheme.primary
-    val chipBg = if (isHigh) appColors.status.destructiveContainer else primary.copy(alpha = opacity.subtle)
+    val primary = AppTheme.scheme.accent
+    val chipBg =
+        if (isHigh) appColors.status.destructiveContainer else AppTheme.scheme.accent.copy(alpha = opacity.subtle)
     val chipColor = if (isHigh) appColors.status.destructive else primary
     val label =
         if (multiplier == multiplier.toLong().toFloat()) {
@@ -449,7 +459,7 @@ private fun NodeMultiplierChip(multiplier: Float) {
         }
 
     NodeChip(backgroundColor = chipBg) {
-        Icon(
+        AppIcon(
             imageVector = Yume.BadgeDollarSign,
             contentDescription = null,
             tint = chipColor,
@@ -482,7 +492,7 @@ private fun NodeLatencyChip(
                 contentDescription = null,
             )
         } else {
-            Icon(
+            AppIcon(
                 imageVector = Yume.clock,
                 contentDescription = if (onClick == null) null else YumeTxt.Proxy.Action.Test,
                 tint = color,
@@ -514,7 +524,7 @@ private fun NodeChip(
                     } else {
                         chipModifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = SinkFeedback(),
+                            indication = appappSinkFeedback(),
                             enabled = enabled,
                             onClick = onClick,
                         )
@@ -546,10 +556,10 @@ private fun NodeSelectionTag(isSelected: Boolean, modifier: Modifier = Modifier)
     }
     if (!isSelected) return
 
-    Icon(
+    AppIcon(
         imageVector = Yume.Tags,
         contentDescription = null,
-        tint = MiuixTheme.colorScheme.primary,
+        tint = AppTheme.scheme.accent,
         modifier =
             modifier.size(UiDp.dp24).graphicsLayer {
                 scaleX = scale.value

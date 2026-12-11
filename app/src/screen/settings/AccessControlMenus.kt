@@ -29,12 +29,9 @@ import androidx.compose.runtime.remember
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.AccessControlSortMode
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import java.util.Locale
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 
 // :data cannot depend on YumeTxt, so persisted sort modes are localized at the app boundary.
 private val AccessControlSortMode.displayName: String
@@ -59,14 +56,14 @@ internal data class AccessControlMenuActions(
 /**
  * Batch operations, with the region presets as the one cascading page Miuix's menu can hold.
  *
- * Rows are [DropdownItem]s, so a row's `children` is what makes the menu open a page over itself;
- * [GlassIconDropdownMenu] owns that page, its back row and its motion.
+ * Rows are [AppMenuItem]s, so a row's `children` is what makes the menu open a page over itself;
+ * [AppIconDropdownMenu] owns that page, its back row and its motion.
  */
 @Composable
 internal fun BoxScope.AccessControlOperationsMenu(
     show: Boolean,
     onDismiss: () -> Unit,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
     anchorContent: @Composable () -> Unit,
     uiState: AccessControlViewModel.UiState,
     actions: AccessControlMenuActions,
@@ -81,37 +78,46 @@ internal fun BoxScope.AccessControlOperationsMenu(
                 }
             }
             listOf(
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         listOf(
-                            DropdownItem(
+                            AppMenuItem(
                                 text = settings.ShowSystemApps,
                                 selected = uiState.showSystemApps,
                                 onClick = run { actions.onShowSystemAppsChange(!uiState.showSystemApps) },
                             ),
-                            DropdownItem(
+                            AppMenuItem(
                                 text = settings.SelectedFirst,
                                 selected = uiState.selectedFirst,
                                 onClick = run { actions.onSelectedFirstChange(!uiState.selectedFirst) },
                             ),
-                            DropdownItem(
+                            AppMenuItem(
                                 text = settings.BatchOperation,
                                 children =
                                     listOf(
-                                        DropdownItem(text = settings.SelectAll, onClick = run(actions.onSelectAll)),
-                                        DropdownItem(text = settings.DeselectAll, onClick = run(actions.onDeselectAll)),
-                                        DropdownItem(text = settings.Invert, onClick = run(actions.onInvertSelection)),
+                                        AppMenuItem(
+                                            text = settings.SelectAll,
+                                            onClick = run(actions.onSelectAll),
+                                        ),
+                                        AppMenuItem(
+                                            text = settings.DeselectAll,
+                                            onClick = run(actions.onDeselectAll),
+                                        ),
+                                        AppMenuItem(
+                                            text = settings.Invert,
+                                            onClick = run(actions.onInvertSelection),
+                                        ),
                                     ),
                             ),
-                            DropdownItem(
+                            AppMenuItem(
                                 text = settings.RegionQuickSelect,
                                 children =
                                     listOf(
-                                        DropdownItem(
+                                        AppMenuItem(
                                             text = settings.ChinaApps,
                                             onClick = run(actions.onSelectChinaApps),
                                         ),
-                                        DropdownItem(
+                                        AppMenuItem(
                                             text = settings.OverseasApps,
                                             onClick = run(actions.onSelectNonChinaApps),
                                         ),
@@ -121,7 +127,7 @@ internal fun BoxScope.AccessControlOperationsMenu(
                 )
             )
         }
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
@@ -137,16 +143,16 @@ internal fun BoxScope.AccessControlSortMenu(
     onDismiss: () -> Unit,
     sortMode: AccessControlSortMode,
     onSortSelected: (AccessControlSortMode) -> Unit,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
     anchorContent: @Composable () -> Unit,
 ) {
     val entries =
         remember(sortMode, onSortSelected, onDismiss) {
             listOf(
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         AccessControlSortMode.entries.map { mode ->
-                            DropdownItem(
+                            AppMenuItem(
                                 text = mode.displayName,
                                 selected = mode == sortMode,
                                 onClick = {
@@ -158,7 +164,7 @@ internal fun BoxScope.AccessControlSortMenu(
                 )
             )
         }
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,

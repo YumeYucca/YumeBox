@@ -35,10 +35,6 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.screen.settings.RemoteControllerViewModel
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun RemoteControllerSection(
@@ -248,10 +244,10 @@ private fun BackendEditSheet(
                 )
 
                 if (!portValid && port.isNotBlank()) {
-                    Text(
+                    AppText(
                         text = YumeTxt.Feature.RemoteController.PortRangeError,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.error,
+                        style = AppTheme.type.body2,
+                        color = AppTheme.scheme.destructive,
                         modifier = Modifier.padding(start = spacing.space12),
                     )
                 }
@@ -262,20 +258,20 @@ private fun BackendEditSheet(
                 horizontalArrangement = Arrangement.spacedBy(spacing.space16),
             ) {
                 if (onDelete != null) {
-                    TextButton(
+                    AppButton(
                         text = YumeTxt.Feature.RemoteController.Delete,
                         onClick = onDelete,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
+                        emphasis = AppButtonEmphasis.Destructive,
                     )
                 } else {
-                    TextButton(
+                    AppButton(
                         text = YumeTxt.Component.Button.Cancel,
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                TextButton(
+                AppButton(
                     text = YumeTxt.Component.Button.Confirm,
                     onClick = {
                         if (canConfirm) {
@@ -284,7 +280,7 @@ private fun BackendEditSheet(
                     },
                     modifier = Modifier.weight(1f),
                     enabled = canConfirm,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    emphasis = AppButtonEmphasis.Primary,
                 )
             }
         }

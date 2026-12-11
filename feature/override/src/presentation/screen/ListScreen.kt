@@ -40,18 +40,13 @@ import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.Over
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.lucide.Download
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -65,7 +60,7 @@ fun OverrideListScreen(
     val pendingRevealConfigId by viewModel.pendingRevealConfigId.collectAsState()
 
     val context = LocalContext.current
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
 
     var dialog by remember { mutableStateOf<OverrideListDialog?>(null) }
     var exportTargetConfig by remember { mutableStateOf<OverrideConfig?>(null) }
@@ -74,11 +69,12 @@ fun OverrideListScreen(
     var selectedSectionIndex by rememberSaveable { mutableIntStateOf(0) }
     val builtInItems = remember(builtInConfigs, usageCountMap) { builtInConfigs.toListItems(usageCountMap) }
     val userItems = remember(userConfigs, usageCountMap) { userConfigs.toListItems(usageCountMap) }
-    // Each card's panel is anchored from the page root: the menu layers are page-sized, and an anchor measured inside a
+    // Each card's panel is anchored from the page root: the menu layers are page-sized, and an
+    // anchor measured inside a
     // LazyColumn item would be clipped by the list.
-    val actionsMenuAnchors = mutableMapOf<String, GlassPopupAnchor>()
+    val actionsMenuAnchors = mutableMapOf<String, AppPopupAnchor>()
     (builtInItems + userItems).forEach { item ->
-        key(item.config.id) { actionsMenuAnchors[item.config.id] = rememberGlassPopupAnchor() }
+        key(item.config.id) { actionsMenuAnchors[item.config.id] = rememberAppPopupAnchor() }
     }
     var showActionsMenu by remember { mutableStateOf(false) }
     var actionsTarget by remember { mutableStateOf<OverrideActionTarget?>(null) }
@@ -178,24 +174,24 @@ fun OverrideListScreen(
                     scrollBehavior = scrollBehavior,
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-                            GlassIconButton(
+                            AppGlassIconButton(
                                 onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.CreateNew) }
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = Yume.BadgePlus,
                                     contentDescription = YumeTxt.Override.Action.Create,
                                     modifier = Modifier.size(UiDp.dp22),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = AppTheme.scheme.content,
                                 )
                             }
-                            GlassIconButton(
+                            AppGlassIconButton(
                                 onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.LocalFile) }
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = Lucide.Download,
                                     contentDescription = YumeTxt.Override.Action.NetworkImport,
                                     modifier = Modifier.size(UiDp.dp22),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = AppTheme.scheme.content,
                                 )
                             }
                         }
@@ -306,7 +302,7 @@ private fun OverrideCardSlot(
     item: OverrideConfigListItem,
     isBuiltIn: Boolean,
     isDragging: Boolean,
-    actionsMenuAnchor: GlassPopupAnchor,
+    actionsMenuAnchor: AppPopupAnchor,
     onActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

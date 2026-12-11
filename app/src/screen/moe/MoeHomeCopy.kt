@@ -19,9 +19,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import java.util.*
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun MoeHomeCopyBlock(
@@ -35,10 +35,10 @@ internal fun MoeHomeCopyBlock(
 ) {
     val greeting = remember(nowMillis) { moeGreetingText(nowMillis) }
     Column(modifier, Arrangement.spacedBy(MoeUi.Quote.contentGap)) {
-        Text(
+        AppText(
             text = greeting,
             color = greetingColor,
-            style = MiuixTheme.textStyles.title1,
+            style = AppTheme.type.title1,
             fontWeight = FontWeight.Bold,
             fontSize = MoeUi.Quote.greetingSize,
             lineHeight = MoeUi.Quote.greetingLineHeight,
@@ -49,10 +49,10 @@ internal fun MoeHomeCopyBlock(
             modifier = Modifier.fillMaxWidth().padding(top = MoeUi.Quote.quoteTopGap),
             verticalArrangement = Arrangement.spacedBy(MoeUi.Quote.authorTopGap),
         ) {
-            Text(
+            AppText(
                 text = quoteText,
                 color = color.copy(alpha = 0.88f),
-                style = MiuixTheme.textStyles.title2,
+                style = AppTheme.type.title2,
                 fontWeight = FontWeight.Medium,
                 fontSize = MoeUi.Quote.textSize,
                 lineHeight = MoeUi.Quote.lineHeight,
@@ -61,11 +61,11 @@ internal fun MoeHomeCopyBlock(
                 overflow = TextOverflow.Clip,
             )
             if (quoteAuthor.isNotBlank()) {
-                Text(
+                AppText(
                     text = "— $quoteAuthor",
                     modifier = Modifier.fillMaxWidth(),
                     color = color.copy(alpha = MoeUi.Quote.authorAlpha),
-                    style = MiuixTheme.textStyles.footnote1,
+                    style = AppTheme.type.footnote1,
                     fontWeight = FontWeight.Medium,
                     fontSize = MoeUi.Quote.authorSize,
                     textAlign = TextAlign.End,

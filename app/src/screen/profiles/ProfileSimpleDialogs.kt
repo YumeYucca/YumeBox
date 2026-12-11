@@ -28,13 +28,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun DeleteConfirmDialog(
@@ -44,7 +41,7 @@ internal fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    GlassDialog(
+    AppGlassDialog(
         show = show,
         backdrop = glassSurfaceBackdrop(),
         title = YumeTxt.ProfilesPage.DeleteDialog.Title,
@@ -52,16 +49,19 @@ internal fun DeleteConfirmDialog(
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(UiDp.dp12)) {
-            GlassDialogButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                Text(YumeTxt.ProfilesPage.Button.Cancel, style = MiuixTheme.textStyles.button)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(UiDp.dp12),
+        ) {
+            AppGlassDialogButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                AppText(YumeTxt.ProfilesPage.Button.Cancel, style = AppTheme.type.button)
             }
-            GlassDialogButton(
+            AppGlassDialogButton(
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f),
-                role = GlassDialogButtonRole.Destructive,
+                role = AppGlassDialogButtonRole.Destructive,
             ) {
-                Text(YumeTxt.ProfilesPage.DeleteDialog.Confirm, style = MiuixTheme.textStyles.button)
+                AppText(YumeTxt.ProfilesPage.DeleteDialog.Confirm, style = AppTheme.type.button)
             }
         }
     }

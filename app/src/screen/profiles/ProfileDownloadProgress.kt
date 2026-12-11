@@ -45,13 +45,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.PackageCheck
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun DownloadProgressContent(
@@ -82,28 +80,28 @@ internal fun DownloadProgressContent(
             label = "ProgressIcon",
         ) { complete ->
             if (complete) {
-                Icon(
+                AppIcon(
                     imageVector = Yume.PackageCheck,
                     contentDescription = YumeTxt.ProfilesPage.Sheet.Complete,
-                    tint = MiuixTheme.colorScheme.onPrimary,
+                    tint = AppTheme.scheme.onAccent,
                     modifier =
                         Modifier.fillMaxSize()
                             .clip(RoundedCornerShape(UiDp.dp16))
-                            .background(MiuixTheme.colorScheme.primary)
+                            .background(AppTheme.scheme.accent)
                             .padding(UiDp.dp10),
                 )
             } else {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    InfiniteProgressIndicator(size = UiDp.dp32)
+                    AppProgress(size = UiDp.dp32)
                 }
             }
         }
 
         downloadProgress?.message?.let { message ->
-            Text(
+            AppText(
                 text = message,
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurface,
+                style = AppTheme.type.body1,
+                color = AppTheme.scheme.content,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
                 maxLines = 2,
@@ -111,10 +109,10 @@ internal fun DownloadProgressContent(
             )
         }
         downloadProgress?.itemProgress?.let { itemProgress ->
-            Text(
+            AppText(
                 text = itemProgress,
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurface,
+                style = AppTheme.type.footnote1,
+                color = AppTheme.scheme.content,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )

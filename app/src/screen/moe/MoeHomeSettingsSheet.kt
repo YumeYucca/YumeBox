@@ -25,9 +25,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * The part of the home settings the sheet edits as a draft: it is only written back when the user confirms, so a
@@ -126,14 +123,14 @@ private fun MoeHomeSettingsTile(
             modifier = Modifier.fillMaxWidth().padding(vertical = spacing.space20),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
+            AppIcon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MiuixTheme.colorScheme.primary,
+                tint = AppTheme.scheme.accent,
                 modifier = Modifier.size(28.dp),
             )
             Spacer(modifier = Modifier.height(spacing.space8))
-            Text(text = title, style = MiuixTheme.textStyles.body2)
+            AppText(text = title, style = AppTheme.type.body2)
         }
     }
 }

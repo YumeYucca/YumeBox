@@ -24,11 +24,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.util.extractFlaggedName
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun MoeTrafficStrip(
@@ -45,31 +44,31 @@ internal fun MoeTrafficStrip(
 @Composable
 private fun MoeTrafficItem(label: String, speed: Long) {
     val (value, unit) = ByteFormatter.formatForDisplay(speed)
-    val onSurface = MiuixTheme.colorScheme.onSurface
+    val onSurface = AppTheme.scheme.content
     Row(
         horizontalArrangement = Arrangement.spacedBy(MoeUi.Traffic.itemGap),
         verticalAlignment = Alignment.Bottom,
     ) {
-        Text(
+        AppText(
             text = label,
-            color = onSurface.copy(alpha = 0.62f),
-            style = MiuixTheme.textStyles.footnote1,
+            color = AppTheme.scheme.content.copy(alpha = 0.62f),
+            style = AppTheme.type.footnote1,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
             modifier = Modifier.padding(bottom = MoeUi.Traffic.labelBottomPadding),
         )
-        Text(
+        AppText(
             text = value,
             color = onSurface,
-            style = MiuixTheme.textStyles.title1,
+            style = AppTheme.type.title1,
             fontWeight = FontWeight.SemiBold,
             fontSize = 28.sp,
         )
-        Text(
+        AppText(
             text = unit,
-            color = onSurface.copy(alpha = 0.55f),
-            style = MiuixTheme.textStyles.footnote1,
+            color = AppTheme.scheme.content.copy(alpha = 0.55f),
+            style = AppTheme.type.footnote1,
             fontSize = 13.sp,
             modifier = Modifier.padding(bottom = MoeUi.Traffic.labelBottomPadding),
         )
@@ -118,7 +117,7 @@ internal fun MoeHomeInfoPanel(
 private fun MoeInfoBlock(
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = MiuixTheme.colorScheme.onBackground,
+    valueColor: Color = AppTheme.scheme.onBackground,
     alignEnd: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
@@ -132,10 +131,10 @@ private fun MoeInfoBlock(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
-        Text(
+        AppText(
             text = value,
             color = valueColor,
-            style = MiuixTheme.textStyles.body1,
+            style = AppTheme.type.body1,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Clip,

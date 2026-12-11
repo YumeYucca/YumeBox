@@ -30,7 +30,12 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.*
+import com.github.yumeyucca.yumebox.presentation.icon.yume.CPU
+import com.github.yumeyucca.yumebox.presentation.icon.yume.FlaskConical
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Github
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.lucide.Archive
@@ -38,10 +43,6 @@ import io.github.yumeyucca.lucide.lucide.Feather
 import io.github.yumeyucca.lucide.lucide.FileBracesCorner
 import io.github.yumeyucca.lucide.lucide.ShieldCheck
 import io.github.yumeyucca.lucide.lucide.WifiPen
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Gutter of every master-list section; the last section drops the bottom gap. */
 private val SettingsSectionModifier =
@@ -54,7 +55,7 @@ private val SettingsSectionModifierFlush = Modifier.padding(start = UiDp.dp16, e
 
 @Composable
 fun SettingPager() {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val rootNavigator = LocalNavigator.current
     val detailNavigator = LocalDetailNavigator.current
     val versionInfo = "v${BuildInfo.BASE_VERSION}"
@@ -72,7 +73,7 @@ fun SettingPager() {
 
 @Composable
 private fun SettingsMasterList(
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     versionInfo: String,
     onOpen: (Route) -> Unit,
 ) {
@@ -176,10 +177,10 @@ private fun SettingsMasterList(
                                 onClick = { onOpen(Route.About) },
                                 icon = Yume.Github,
                                 trailingContent = {
-                                    Text(
+                                    AppText(
                                         text = versionInfo,
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        style = AppTheme.type.body2,
+                                        color = AppTheme.scheme.secondaryContent,
                                     )
                                 },
                             )

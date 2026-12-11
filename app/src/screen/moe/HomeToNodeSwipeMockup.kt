@@ -37,11 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun HomeToNodeSwipeMockup(modifier: Modifier = Modifier) {
-    val colorScheme = MiuixTheme.colorScheme
     val palette = mockupPalette()
 
     val transition = rememberInfiniteTransition(label = "home_to_node_swipe")
@@ -87,7 +85,7 @@ internal fun HomeToNodeSwipeMockup(modifier: Modifier = Modifier) {
 
     MockupPhoneFrame(palette = palette, modifier = modifier) {
         Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(15.dp))) {
-            Box(Modifier.matchParentSize().background(colorScheme.surface))
+            Box(Modifier.matchParentSize().background(AppTheme.scheme.surface))
 
             NodePagePreview(
                 palette = palette,
@@ -126,8 +124,8 @@ internal fun HomeToNodeSwipeMockup(modifier: Modifier = Modifier) {
                             }
                             .size(22.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.primary)
-                            .border(2.dp, colorScheme.surface, CircleShape)
+                            .background(AppTheme.scheme.accent)
+                            .border(2.dp, AppTheme.scheme.surface, CircleShape)
                 )
             }
         }
@@ -136,14 +134,13 @@ internal fun HomeToNodeSwipeMockup(modifier: Modifier = Modifier) {
 
 @Composable
 private fun HomePagePreview(palette: MockupPalette, modifier: Modifier = Modifier) {
-    val colorScheme = MiuixTheme.colorScheme
     val opacity = AppTheme.opacity
 
     Row(
         modifier =
             modifier
                 .clip(RoundedCornerShape(15.dp))
-                .background(colorScheme.surface)
+                .background(AppTheme.scheme.surface)
                 .border(1.dp, palette.frameBorder, RoundedCornerShape(15.dp))
                 .padding(7.dp)
     ) {
@@ -158,7 +155,7 @@ private fun HomePagePreview(palette: MockupPalette, modifier: Modifier = Modifie
                 Box(
                     Modifier.size(13.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(if (index == 0) colorScheme.primary else palette.mask)
+                        .background(if (index == 0) AppTheme.scheme.accent else palette.mask)
                 )
                 if (index < 2) Spacer(Modifier.height(10.dp))
             }
@@ -176,7 +173,7 @@ private fun HomePagePreview(palette: MockupPalette, modifier: Modifier = Modifie
                         .padding(8.dp)
                         .height(9.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(colorScheme.surface.copy(alpha = opacity.secondaryText))
+                        .background(AppTheme.scheme.surface.copy(alpha = opacity.secondaryText))
                 )
             }
             Column(
@@ -200,14 +197,14 @@ private fun HomePagePreview(palette: MockupPalette, modifier: Modifier = Modifie
                     Box(
                         Modifier.size(18.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.surfaceVariant.copy(alpha = opacity.surfaceVariant))
+                            .background(AppTheme.scheme.surfaceVariant.copy(alpha = opacity.surfaceVariant))
                             .border(1.dp, palette.frameBorder, CircleShape)
                     )
                     Box(
                         Modifier.weight(1f)
                             .height(18.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(colorScheme.surfaceVariant.copy(alpha = opacity.surfaceVariant))
+                            .background(AppTheme.scheme.surfaceVariant.copy(alpha = opacity.surfaceVariant))
                             .border(1.dp, palette.frameBorder, RoundedCornerShape(50))
                     )
                 }
@@ -219,14 +216,13 @@ private fun HomePagePreview(palette: MockupPalette, modifier: Modifier = Modifie
 
 @Composable
 private fun NodePagePreview(palette: MockupPalette, modifier: Modifier = Modifier) {
-    val colorScheme = MiuixTheme.colorScheme
     val opacity = AppTheme.opacity
 
     Column(
         modifier =
             modifier
                 .clip(RoundedCornerShape(15.dp))
-                .background(colorScheme.surface)
+                .background(AppTheme.scheme.surface)
                 .border(1.dp, palette.frameBorder, RoundedCornerShape(15.dp))
                 .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -251,7 +247,7 @@ private fun NodePagePreview(palette: MockupPalette, modifier: Modifier = Modifie
                     Modifier.weight(if (index == 0) 1.25f else 1f)
                         .height(16.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (index == 0) colorScheme.primary else palette.mask)
+                        .background(if (index == 0) AppTheme.scheme.accent else palette.mask)
                 )
             }
         }
@@ -277,7 +273,6 @@ private fun NodePreviewCard(
     palette: MockupPalette,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MiuixTheme.colorScheme
     val opacity = AppTheme.opacity
 
     Row(
@@ -287,7 +282,7 @@ private fun NodePreviewCard(
                 .background(palette.cardVariant)
                 .border(
                     1.dp,
-                    if (selected) colorScheme.primary.copy(alpha = opacity.disabled) else Color.Transparent,
+                    if (selected) AppTheme.scheme.accent.copy(alpha = opacity.disabled) else Color.Transparent,
                     RoundedCornerShape(11.dp),
                 )
                 .padding(7.dp),
@@ -297,7 +292,7 @@ private fun NodePreviewCard(
         Box(
             Modifier.size(20.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(if (selected) colorScheme.primary else palette.maskStrong)
+                .background(if (selected) AppTheme.scheme.accent else palette.maskStrong)
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -319,7 +314,7 @@ private fun NodePreviewCard(
             Modifier.width(26.dp)
                 .height(8.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(if (selected) colorScheme.primary else palette.mask)
+                .background(if (selected) AppTheme.scheme.accent else palette.mask)
         )
     }
 }

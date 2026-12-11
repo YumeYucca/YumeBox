@@ -36,12 +36,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.*
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import java.util.*
 import kotlin.math.abs
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val moeSpacing = AppTheme.spacing
 private val moeRadii = AppTheme.radii
@@ -213,7 +212,7 @@ private fun MoeSidebarIconItemView(item: MoeSidebarIconItem) {
                 ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = item.icon,
             contentDescription = null,
             tint = Color.White.copy(alpha = MoeUi.Sidebar.iconAlpha),
@@ -228,10 +227,10 @@ private fun MoeSidebarTimeValue(value: String) {
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        AppText(
             text = value,
             color = Color.White.copy(alpha = MoeUi.Sidebar.timeAlpha),
-            style = MiuixTheme.textStyles.title1,
+            style = AppTheme.type.title1,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             fontSize = 43.sp,
             letterSpacing = MoeUi.Sidebar.digitLetterSpacing,
@@ -251,10 +250,10 @@ private fun MoeSidebarStatusStack(
         verticalArrangement = Arrangement.spacedBy(MoeUi.Sidebar.statusGap),
     ) {
         MoeBatteryCapsule(percent = batteryPercent)
-        Text(
+        AppText(
             text = batteryPercent?.let { "$it%" } ?: "--%",
             color = Color.White.copy(alpha = MoeUi.Sidebar.statusAlpha),
-            style = MiuixTheme.textStyles.footnote1,
+            style = AppTheme.type.footnote1,
             fontSize = 12.sp,
             softWrap = false,
         )

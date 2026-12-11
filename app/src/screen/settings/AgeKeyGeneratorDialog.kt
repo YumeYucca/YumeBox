@@ -30,14 +30,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.bridge.Compiler
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppDialog
 import com.github.yumeyucca.yumebox.presentation.component.OemTextField
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
 
 /**
  * Age key generator dialog. The secret/public fields are editable so a key can be typed or pasted, then "Derive Public
@@ -86,7 +85,7 @@ fun AgeKeyGeneratorDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.space12),
             ) {
-                TextButton(
+                AppButton(
                     text = YumeTxt.MetaFeature.AgeKey.DerivePublicKey,
                     onClick = {
                         scope.launch {
@@ -102,10 +101,10 @@ fun AgeKeyGeneratorDialog(
                     enabled = secretKey.isNotBlank(),
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                AppButton(
                     text = YumeTxt.MetaFeature.AgeKey.Generate,
                     onClick = {
-                        if (generating) return@TextButton
+                        if (generating) return@AppButton
                         generating = true
                         scope.launch {
                             val keyPair =
@@ -129,7 +128,7 @@ fun AgeKeyGeneratorDialog(
                     },
                     enabled = !generating,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    emphasis = AppButtonEmphasis.Primary,
                 )
             }
         }

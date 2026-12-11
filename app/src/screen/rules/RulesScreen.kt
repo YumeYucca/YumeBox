@@ -38,11 +38,6 @@ import com.github.yumeyucca.yumebox.core.model.RuntimeRule
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Runtime rules from `GET /rules`. Each card has an enable switch wired to `PATCH /rules/disable`. This is **not** the
@@ -55,13 +50,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun RulesScreen(
     contentPadding: PaddingValues = PaddingValues(),
-    scrollBehaviorOverride: ScrollBehavior? = null,
+    scrollBehaviorOverride: AppScrollBehavior? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
     val viewModel = koinViewModel<RulesViewModel>()
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val scrollBehavior = scrollBehaviorOverride ?: MiuixScrollBehavior()
+    val scrollBehavior = scrollBehaviorOverride ?: rememberAppScrollBehavior()
 
     LaunchedEffect(Unit) { viewModel.refresh() }
     LaunchedEffect(uiState.toggleError) {
@@ -143,15 +138,15 @@ private fun RuleCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.space12),
             ) {
-                Text(
+                AppText(
                     text = rule.payload.ifBlank { "#" + rule.index },
                     modifier = Modifier.weight(1f),
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    style = AppTheme.type.body1,
+                    color = AppTheme.scheme.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Switch(
+                AppSwitch(
                     checked = enabled,
                     onCheckedChange = onEnabledChange,
                     enabled = !toggling,
@@ -163,18 +158,18 @@ private fun RuleCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.space12),
             ) {
-                Text(
+                AppText(
                     text = "${rule.type.ifBlank { "-" }}  ·  " + rule.proxy.ifBlank { "-" },
                     modifier = Modifier.weight(1f),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = AppTheme.type.body2,
+                    color = AppTheme.scheme.secondaryContent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                AppText(
                     text = YumeTxt.Rules.Label.HitRate.replace("%s", hitRate),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = AppTheme.type.body2,
+                    color = AppTheme.scheme.secondaryContent,
                     maxLines = 1,
                 )
             }

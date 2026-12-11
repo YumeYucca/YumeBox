@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.YumeBlur.glassSurface
@@ -60,36 +61,28 @@ import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.lucide.PencilSparkles
 import io.github.yumeyucca.lucide.lucide.Rss
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun MoeSidebarDecoration(
-    backdrop: LayerBackdrop?,
+    backdrop: AppLayerBackdrop?,
     blurEnabled: Boolean,
     blurProgress: Float,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val spacing = AppTheme.spacing
-    val surface = MiuixTheme.colorScheme.surface
     val darkSurface = isDarkTheme()
     val glassGradientStart =
         if (darkSurface) {
             Color.Black.copy(alpha = 0.36f)
         } else {
-            surface.copy(alpha = 0.23f)
+            AppTheme.scheme.surface.copy(alpha = 0.23f)
         }
     val glassGradientEnd =
         if (darkSurface) {
-            surface.copy(alpha = 0.18f)
+            AppTheme.scheme.surface.copy(alpha = 0.18f)
         } else {
-            surface.copy(alpha = 0.16f)
+            AppTheme.scheme.surface.copy(alpha = 0.16f)
         }
     val clampedBlurProgress = blurProgress.coerceIn(0f, 1f)
     val blurRadius = lerpDp(30.dp, 52.dp, clampedBlurProgress)
@@ -98,13 +91,13 @@ internal fun MoeSidebarDecoration(
             Modifier.glassSurface(
                 backdrop = backdrop,
                 shape = RectangleShape,
-                fallbackColor = surface.copy(alpha = if (darkSurface) 0.78f else 0.88f),
+                fallbackColor = AppTheme.scheme.surface.copy(alpha = if (darkSurface) 0.78f else 0.88f),
                 blurRadius = blurRadius.value,
                 tint =
                     if (darkSurface) {
                         Color.Black.copy(alpha = 0.24f)
                     } else {
-                        surface.copy(alpha = 0.13f)
+                        AppTheme.scheme.surface.copy(alpha = 0.13f)
                     },
             )
         } else {
@@ -194,21 +187,34 @@ internal fun MoeLaunchControls(
             enter =
                 fadeIn(
                     animationSpec =
-                        tween(MOE_UPDATE_BUTTON_ENTER_DURATION, easing = AnimationSpecs.EmphasizedDecelerate)
+                        tween(
+                            MOE_UPDATE_BUTTON_ENTER_DURATION,
+                            easing = AnimationSpecs.EmphasizedDecelerate,
+                        )
                 ) +
                     expandHorizontally(
                         expandFrom = Alignment.End,
                         animationSpec =
-                            tween(MOE_UPDATE_BUTTON_ENTER_DURATION, easing = AnimationSpecs.EmphasizedDecelerate),
+                            tween(
+                                MOE_UPDATE_BUTTON_ENTER_DURATION,
+                                easing = AnimationSpecs.EmphasizedDecelerate,
+                            ),
                     ),
             exit =
                 fadeOut(
-                    animationSpec = tween(MOE_UPDATE_BUTTON_EXIT_DURATION, easing = AnimationSpecs.EmphasizedAccelerate)
+                    animationSpec =
+                        tween(
+                            MOE_UPDATE_BUTTON_EXIT_DURATION,
+                            easing = AnimationSpecs.EmphasizedAccelerate,
+                        )
                 ) +
                     shrinkHorizontally(
                         shrinkTowards = Alignment.End,
                         animationSpec =
-                            tween(MOE_UPDATE_BUTTON_EXIT_DURATION, easing = AnimationSpecs.EmphasizedAccelerate),
+                            tween(
+                                MOE_UPDATE_BUTTON_EXIT_DURATION,
+                                easing = AnimationSpecs.EmphasizedAccelerate,
+                            ),
                     ),
             label = "moe_update_button_visibility",
         ) {
@@ -224,9 +230,8 @@ internal fun MoeLaunchControls(
 
 @Composable
 private fun moeLaunchButtonBorderColor(): Color {
-    val onBackground = MiuixTheme.colorScheme.onBackground
     val isDark = isDarkTheme()
-    return onBackground.copy(alpha = if (isDark) 0.22f else 0.08f)
+    return AppTheme.scheme.onBackground.copy(alpha = if (isDark) 0.22f else 0.08f)
 }
 
 @Composable
@@ -244,7 +249,7 @@ private fun MoeCircleActionButton(
             animationSpec = spring(dampingRatio = 1f, stiffness = 600f),
             label = "moe_launch_config_button_press_scale",
         )
-    val contentColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.62f)
+    val contentColor = AppTheme.scheme.onBackground.copy(alpha = 0.62f)
     val borderColor = moeLaunchButtonBorderColor()
 
     Box(
@@ -261,8 +266,8 @@ private fun MoeCircleActionButton(
                     ambientColor = Color.Black.copy(alpha = 0.04f),
                     spotColor = Color.Black.copy(alpha = 0.08f),
                 )
-                .squircleBackground(surfaceColor, MoeUi.Shape.launchButtonRadius)
-                .squircleBorder(
+                .appSquircleBackground(surfaceColor, MoeUi.Shape.launchButtonRadius)
+                .appSquircleBorder(
                     width = MoeUi.Button.borderWidth,
                     color = borderColor,
                     cornerRadius = MoeUi.Shape.launchButtonRadius,
@@ -274,7 +279,7 @@ private fun MoeCircleActionButton(
                 ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = contentColor,
@@ -295,7 +300,7 @@ internal fun MoeLaunchButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isRunning = controlState == HomeProxyControlState.Running
-    val contentColor = MiuixTheme.colorScheme.onBackground.copy(alpha = if (enabled) 0.72f else 0.34f)
+    val contentColor = AppTheme.scheme.onBackground.copy(alpha = if (enabled) 0.72f else 0.34f)
     val borderColor = moeLaunchButtonBorderColor()
     val pressScale by
         animateFloatAsState(
@@ -341,13 +346,13 @@ internal fun MoeLaunchButton(
                     spotColor = Color.Black.copy(alpha = 0.08f),
                 )
                 .height(MoeUi.Button.height)
-                .squircleBackground(surfaceColor, MoeUi.Shape.launchButtonRadius)
-                .squircleBorder(
+                .appSquircleBackground(surfaceColor, MoeUi.Shape.launchButtonRadius)
+                .appSquircleBorder(
                     width = MoeUi.Button.borderWidth,
                     color = borderColor,
                     cornerRadius = MoeUi.Shape.launchButtonRadius,
                 )
-                .squircleClip(MoeUi.Shape.launchButtonRadius)
+                .appSquircleClip(MoeUi.Shape.launchButtonRadius)
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
@@ -391,10 +396,10 @@ internal fun MoeLaunchButton(
                 },
                 label = "moe_launch_button_text",
             ) { label ->
-                Text(
+                AppText(
                     text = label.text,
                     color = contentColor,
-                    style = MiuixTheme.textStyles.body1,
+                    style = AppTheme.type.body1,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
                     softWrap = false,

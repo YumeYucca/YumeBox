@@ -43,17 +43,16 @@ import com.github.yumeyucca.yumebox.data.model.AppLanguage
 import com.github.yumeyucca.yumebox.data.model.ThemeMode
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.label
 import com.github.yumeyucca.yumebox.screen.settings.component.ThemeColorPickerItem
 import com.github.yumeyucca.yumebox.update.AppUpdateChannel
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AppSettingsScreen(navigator: Navigator) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<AppSettingsViewModel>()
 
     GlassScaffold(topBar = { TopBar(title = YumeTxt.AppSettings.Title, scrollBehavior = scrollBehavior) }) {
@@ -295,21 +294,21 @@ private fun PageScalePreferenceItem(
     PreferenceArrowItem(
         title = YumeTxt.AppSettings.Interface.PageScaleTitle,
         endActions = {
-            Text(
+            AppText(
                 text = "${(pageScaleLocal * 100).toInt()}%",
-                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                color = AppTheme.scheme.tertiaryContent,
             )
         },
         onClick = { showPageScaleDialog = true },
         holdDownState = showPageScaleDialog,
         bottomAction = {
-            Slider(
+            AppSlider(
                 value = pageScaleLocal,
                 onValueChange = { pageScaleLocal = it },
                 onValueChangeFinished = { onApply(pageScaleLocal) },
                 valueRange = 0.8f..1.2f,
                 magnetThreshold = 0.01f,
-                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                hapticFeedback = true,
             )
         },
     )
@@ -352,10 +351,10 @@ private fun PageScaleDialog(
         summary = YumeTxt.AppSettings.Interface.PageScaleDialogSummary,
         singleLine = true,
         trailingIcon = {
-            Text(
+            AppText(
                 text = "%",
                 modifier = Modifier.padding(horizontal = UiDp.dp16),
-                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                color = AppTheme.scheme.tertiaryContent,
             )
         },
     )
@@ -371,20 +370,20 @@ private fun PredictiveBackProgressPreferenceItem(
     PreferenceArrowItem(
         title = YumeTxt.AppSettings.Interface.PredictiveBackProgressTitle,
         endActions = {
-            Text(
+            AppText(
                 text = "${localProgress.toInt()}%",
-                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                color = AppTheme.scheme.tertiaryContent,
             )
         },
         onClick = {},
         bottomAction = {
-            Slider(
+            AppSlider(
                 value = localProgress,
                 onValueChange = { localProgress = it },
                 onValueChangeFinished = { onApply(localProgress) },
                 valueRange = 1f..100f,
                 magnetThreshold = 0.01f,
-                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                hapticFeedback = true,
             )
         },
     )

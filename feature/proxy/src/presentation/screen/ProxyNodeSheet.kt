@@ -32,20 +32,16 @@ import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.PROXY_SHEET_HEIGHT_FRACTION_DEFAULT
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
-import com.github.yumeyucca.yumebox.presentation.component.SheetHeaderIconButton
+import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSheetContent
 import com.github.yumeyucca.yumebox.presentation.screen.node.sheetScrollOffsetPx
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ConnectionSpeed
-import top.yukonga.miuix.kmp.icon.symbol.Sort1
 
 /**
  * Nodes of one group. The sheet has no group list of its own, so the header is sort on the start side and a delay test
@@ -57,7 +53,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Sort1
 internal fun ProxyNodeGlassSheet(
     show: Boolean,
     group: ProxyGroupInfo?,
-    sortAnchor: GlassPopupAnchor,
+    sortAnchor: AppPopupAnchor,
     onOpenSort: () -> Unit,
     delayTests: DelayTestState,
     listState: LazyListState,
@@ -66,7 +62,7 @@ internal fun ProxyNodeGlassSheet(
     onDismissFinished: (() -> Unit)? = null,
 ) {
     val sheetGroup = group
-    GlassBottomSheet(
+    AppGlassBottomSheet(
         show = show && sheetGroup != null,
         backdrop = glassSurfaceBackdrop(),
         progressiveBlur = true,
@@ -107,14 +103,14 @@ internal fun ProxyNodeGlassSheet(
 /** Sort button of a proxy sheet header. The menu itself is composed by the page root. */
 @Composable
 internal fun ProxySheetSortAction(
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
     onClick: () -> Unit,
 ) {
     SheetHeaderIconButton(
-        icon = MiuixIcons.Symbol.Sort1,
+        icon = Yume.ListChevronsUpDown,
         contentDescription = YumeTxt.Proxy.Action.Sort,
         onClick = onClick,
-        iconModifier = Modifier.glassPopupAnchor(anchor = anchor, cornerRadius = 12.dp).glassPopupAnchorContent(anchor),
+        iconModifier = Modifier.appPopupAnchor(anchor = anchor, cornerRadius = 12.dp).appPopupAnchorContent(anchor),
     )
 }
 
@@ -122,7 +118,7 @@ internal fun ProxySheetSortAction(
 @Composable
 internal fun ProxySheetTestAction(onClick: () -> Unit) {
     SheetHeaderIconButton(
-        icon = MiuixIcons.Symbol.ConnectionSpeed,
+        icon = Yume.Speed,
         contentDescription = YumeTxt.Proxy.Action.Test,
         onClick = onClick,
     )

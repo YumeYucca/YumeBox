@@ -24,19 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.SearchPagerState
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 顶栏只做 chrome:菜单锚点留在页面根。策略组和节点组的切换在分组列表里,不进顶栏——`bottomContent` 的高度会计进大标题的折叠量,tab 会跟着被顶上去。
@@ -46,9 +40,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun ProxyTopBar(
     title: String,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     // 菜单的锚点与展开态留在页面根,这里只负责触发。
-    menuAnchor: GlassPopupAnchor,
+    menuAnchor: AppPopupAnchor,
     onMenuClick: () -> Unit,
     // 非空时顶栏带玻璃搜索按钮,并在搜索模式下淡出。
     search: SearchPagerState? = null,
@@ -58,20 +52,20 @@ internal fun ProxyTopBar(
         scrollBehavior = scrollBehavior,
         search = search,
         actions = {
-            GlassIconButton(
+            AppGlassIconButton(
                 onClick = onMenuClick,
                 modifier =
-                    Modifier.glassPopupAnchor(
+                    Modifier.appPopupAnchor(
                         anchor = menuAnchor,
-                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                        cornerRadius = AppGlassDefaults.ButtonSize / 2,
                         floating = scrollBehavior.state.contentOffset < -1f,
                     ),
             ) {
-                Icon(
+                AppIcon(
                     imageVector = Yume.ListChevronsUpDown,
                     contentDescription = YumeTxt.Proxy.Action.Sort,
-                    modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(menuAnchor),
-                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(menuAnchor),
+                    tint = AppTheme.scheme.content,
                 )
             }
         },

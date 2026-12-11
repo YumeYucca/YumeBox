@@ -68,21 +68,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import timber.log.Timber
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurBlendMode
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val AboutHeroSpacerExtraHeight = 230.dp
 private const val TitleFadeStart = 0.35f
@@ -95,11 +80,11 @@ fun AboutScreen(navigator: Navigator) {
     val context = LocalContext.current
     val appSettingsStore = koinInject<AppSettingsStore>()
     var showDebugPanel by rememberSaveable { mutableStateOf(false) }
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val listState = rememberLazyListState()
     val exportLogsLauncher = rememberDiagnosticsExportLauncher()
-    val backdrop = rememberLayerBackdrop()
-    val blur = remember { isRuntimeShaderSupported() }
+    val backdrop = rememberAppLayerBackdrop()
+    val blur = remember { appRuntimeShaderSupported() }
     val isDark = isDarkTheme()
     val logoBlend = remember(isDark) { logoBlendColors(isDark) }
     val cardBlend = remember(isDark) { cardBlendColors(isDark) }
@@ -199,16 +184,16 @@ private fun rememberAboutHeroProgress(
 /** The page list: the spacer the hero floats over, then the debug panel, cards and footer. */
 @Composable
 private fun AboutPageList(
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
     listState: LazyListState,
     metrics: AboutHeroMetrics,
     showDebugPanel: Boolean,
     appSettingsStore: AppSettingsStore,
     linkGroups: List<List<AboutLinkRow>>,
-    backdrop: LayerBackdrop,
+    backdrop: AppLayerBackdrop,
     blur: Boolean,
-    blendColors: List<BlendColorEntry>,
+    blendColors: List<AppBlendColorEntry>,
 ) {
     val spacerHeight = metrics.heroHeight + AboutHeroSpacerExtraHeight
     StandalonePageList(
@@ -234,11 +219,11 @@ private fun AboutPageList(
 /** The screen's top bar: it fades its title in and only blurs once the hero has gone. */
 @Composable
 private fun AboutTopBar(
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     progress: Float,
     blur: Boolean,
 ) {
-    val surface = MiuixTheme.colorScheme.surface
+    val surface = AppTheme.scheme.surface
     // The top bar only starts to blur/back-fill once the hero has scrolled away entirely.
     val heroCollapsed = progress == 1f
     val barBackdrop = LocalTopBarBackdrop.current?.takeIf { blur && heroCollapsed }
@@ -247,21 +232,24 @@ private fun AboutTopBar(
     Box(
         modifier =
             if (barBackdrop != null) {
-                Modifier.textureBlur(
+                Modifier.appTextureBlur(
                     backdrop = barBackdrop,
                     shape = RectangleShape,
                     blurRadius = AboutTopBarBlurRadius,
-                    colors = BlurColors(blendColors = listOf(BlendColorEntry(surface.copy(alpha = 0.87f)))),
+                    colors =
+                        AppBlurColors(
+                            blendColors = listOf(AppBlendColorEntry(AppTheme.scheme.surface.copy(alpha = 0.87f)))
+                        ),
                 )
             } else {
                 Modifier
             }
     ) {
-        SmallTopAppBar(
+        AppSmallTopAppBar(
             title = YumeTxt.About.Title,
             scrollBehavior = scrollBehavior,
             color = barColor,
-            titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha),
+            titleColor = AppTheme.scheme.content.copy(alpha = titleAlpha),
         )
     }
 }
@@ -270,7 +258,7 @@ private fun AboutTopBar(
 @Composable
 private fun AboutDynamicBackground(
     listState: LazyListState,
-    backdrop: LayerBackdrop,
+    backdrop: AppLayerBackdrop,
     blur: Boolean,
     scrollProgress: Float,
 ) {
@@ -280,7 +268,7 @@ private fun AboutDynamicBackground(
     BgEffectBackground(
         dynamicBackground = visible,
         modifier = Modifier.fillMaxSize(),
-        bgModifier = if (blur) Modifier.layerBackdrop(backdrop) else Modifier,
+        bgModifier = if (blur) Modifier.appLayerBackdrop(backdrop) else Modifier,
         isFullSize = true,
         alpha = { 1f - scrollProgress },
     )
@@ -313,9 +301,9 @@ private fun AboutContentColumn(
     showDebugPanel: Boolean,
     appSettingsStore: AppSettingsStore,
     linkGroups: List<List<AboutLinkRow>>,
-    backdrop: LayerBackdrop,
+    backdrop: AppLayerBackdrop,
     blur: Boolean,
-    blendColors: List<BlendColorEntry>,
+    blendColors: List<AppBlendColorEntry>,
 ) {
     val density = LocalDensity.current
     val contentMinHeight by
@@ -363,9 +351,9 @@ private fun AboutDebugPanel(visible: Boolean, appSettingsStore: AppSettingsStore
 @Composable
 private fun AboutCopyrightFooter() {
     Spacer(Modifier.height(UiDp.dp24))
-    Text(
+    AppText(
         text = YumeTxt.About.Copyright,
-        style = MiuixTheme.textStyles.footnote1,
+        style = AppTheme.type.footnote1,
         modifier = Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
     )
@@ -380,8 +368,8 @@ private fun AboutCopyrightFooter() {
 private fun AboutHeroLayer(
     coreVersion: String,
     topPadding: Dp,
-    backdrop: LayerBackdrop?,
-    logoBlend: List<BlendColorEntry>,
+    backdrop: AppLayerBackdrop?,
+    logoBlend: List<AppBlendColorEntry>,
     progress: AboutHeroProgress,
     metrics: AboutHeroMetrics,
     onShowDebugPanel: () -> Unit,
@@ -468,31 +456,31 @@ private fun exportStartupLogs(context: Context, targetUri: Uri): Boolean {
     }
 }
 
-private fun logoBlendColors(isDark: Boolean): List<BlendColorEntry> =
+private fun logoBlendColors(isDark: Boolean): List<AppBlendColorEntry> =
     if (isDark) {
         listOf(
-            BlendColorEntry(Color(0xe6a1a1a1), BlurBlendMode.ColorDodge),
-            BlendColorEntry(Color(0x4de6e6e6), BlurBlendMode.LinearLight),
-            BlendColorEntry(Color(0xff1af500), BlurBlendMode.Lab),
+            AppBlendColorEntry(Color(0xe6a1a1a1), AppBlurBlendMode.ColorDodge),
+            AppBlendColorEntry(Color(0x4de6e6e6), AppBlurBlendMode.LinearLight),
+            AppBlendColorEntry(Color(0xff1af500), AppBlurBlendMode.Lab),
         )
     } else {
         listOf(
-            BlendColorEntry(Color(0xcc4a4a4a), BlurBlendMode.ColorBurn),
-            BlendColorEntry(Color(0xff4f4f4f), BlurBlendMode.LinearLight),
-            BlendColorEntry(Color(0xff1af200), BlurBlendMode.Lab),
+            AppBlendColorEntry(Color(0xcc4a4a4a), AppBlurBlendMode.ColorBurn),
+            AppBlendColorEntry(Color(0xff4f4f4f), AppBlurBlendMode.LinearLight),
+            AppBlendColorEntry(Color(0xff1af200), AppBlurBlendMode.Lab),
         )
     }
 
-private fun cardBlendColors(isDark: Boolean): List<BlendColorEntry> =
+private fun cardBlendColors(isDark: Boolean): List<AppBlendColorEntry> =
     if (isDark) {
         listOf(
-            BlendColorEntry(Color(0x4DA9A9A9), BlurBlendMode.Luminosity),
-            BlendColorEntry(Color(0x1A9C9C9C), BlurBlendMode.PlusDarker),
+            AppBlendColorEntry(Color(0x4DA9A9A9), AppBlurBlendMode.Luminosity),
+            AppBlendColorEntry(Color(0x1A9C9C9C), AppBlurBlendMode.PlusDarker),
         )
     } else {
         listOf(
-            BlendColorEntry(Color(0x340034F9), BlurBlendMode.Overlay),
-            BlendColorEntry(Color(0xB3FFFFFF), BlurBlendMode.HardLight),
+            AppBlendColorEntry(Color(0x340034F9), AppBlurBlendMode.Overlay),
+            AppBlendColorEntry(Color(0xB3FFFFFF), AppBlurBlendMode.HardLight),
         )
     }
 
@@ -515,9 +503,9 @@ private sealed interface AboutLinkRow {
 /** A glass card holding [rows], followed by the standard gap between cards. */
 @Composable
 private fun AboutLinkCard(
-    backdrop: LayerBackdrop,
+    backdrop: AppLayerBackdrop,
     blur: Boolean,
-    blendColors: List<BlendColorEntry>,
+    blendColors: List<AppBlendColorEntry>,
     rows: List<AboutLinkRow>,
 ) {
     val cornerRadius = AppTheme.radii.radius24
@@ -526,11 +514,11 @@ private fun AboutLinkCard(
             Modifier.padding(horizontal = AppTheme.spacing.screenHorizontal)
                 .then(
                     if (blur) {
-                        Modifier.textureBlur(
+                        Modifier.appTextureBlur(
                             backdrop = backdrop,
                             shape = RoundedCornerShape(cornerRadius),
                             blurRadius = AboutCardBlurRadius,
-                            colors = BlurColors(blendColors = blendColors),
+                            colors = AppBlurColors(blendColors = blendColors),
                         )
                     } else {
                         Modifier
@@ -538,10 +526,7 @@ private fun AboutLinkCard(
                 ),
         cornerRadius = cornerRadius,
         applyHorizontalPadding = false,
-        colors =
-            CardDefaults.defaultColors(
-                color = if (blur) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer
-            ),
+        containerColor = if (blur) Color.Transparent else AppTheme.scheme.surfaceContainer,
     ) {
         rows.forEach { row ->
             when (row) {
@@ -551,7 +536,7 @@ private fun AboutLinkCard(
                         summary = row.summary,
                         onClick = row.onClick,
                     )
-                is AboutLinkRow.Info -> BasicComponent(title = row.title, summary = row.summary)
+                is AboutLinkRow.Info -> AppListItem(title = row.title, summary = row.summary)
             }
         }
     }

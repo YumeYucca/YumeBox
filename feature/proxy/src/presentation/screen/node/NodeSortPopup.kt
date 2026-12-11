@@ -30,23 +30,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.lucide.ArrowUpDown
 import io.github.yumeyucca.lucide.lucide.Gift
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Sort1
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val NodeSortModes = listOf(ProxySortMode.DEFAULT, ProxySortMode.BY_NAME, ProxySortMode.BY_LATENCY)
 
@@ -69,25 +62,25 @@ internal data class NodeMenuActions(
 /**
  * The "more" menu, composed in the page root so its panel can span the page; a bar clips its own contents.
  *
- * Rows are [DropdownItem]s: the sort modes are a `children` page, which Miuix's menu opens over itself.
+ * Rows are [AppMenuItem]s: the sort modes are a `children` page, which Miuix's menu opens over itself.
  */
 @Composable
 internal fun BoxScope.NodeActionsMenu(
     show: Boolean,
     onDismiss: () -> Unit,
     actions: NodeMenuActions,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
     anchorContent: @Composable () -> Unit = { NodeMenuGlyph(Yume.ListChevronsUpDown) },
 ) {
     val routing = actions.routing
     val entries =
         listOf(
-            DropdownEntry(
+            AppDropdownEntry(
                 items =
                     buildList {
                         if (routing != null) {
                             add(
-                                DropdownItem(
+                                AppMenuItem(
                                     text = YumeTxt.Providers.TabTitle,
                                     icon = { MenuIcon(Lucide.Gift, it) },
                                     onClick = {
@@ -98,12 +91,12 @@ internal fun BoxScope.NodeActionsMenu(
                             )
                         }
                         add(
-                            DropdownItem(
+                            AppMenuItem(
                                 text = YumeTxt.Proxy.Action.Sort,
                                 icon = { MenuIcon(Lucide.ArrowUpDown, it) },
                                 children =
                                     NodeSortModes.map { mode ->
-                                        DropdownItem(
+                                        AppMenuItem(
                                             text = mode.displayName,
                                             selected = mode == actions.sortMode,
                                             onClick = {
@@ -117,7 +110,7 @@ internal fun BoxScope.NodeActionsMenu(
                     }
             )
         )
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
@@ -129,7 +122,7 @@ internal fun BoxScope.NodeActionsMenu(
 
 @Composable
 private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
-    Icon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
+    AppIcon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
 }
 
 /** The sort modes alone, for the sheet header's sort button. */
@@ -137,22 +130,22 @@ private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
 internal fun BoxScope.NodeSortMenu(
     show: Boolean,
     onDismiss: () -> Unit,
-    anchor: GlassPopupAnchor,
+    anchor: AppPopupAnchor,
     anchorContent: @Composable () -> Unit = {
-        Icon(
-            painter = rememberSymbolPainter(MiuixIcons.Symbol.Sort1),
+        AppIcon(
+            imageVector = Yume.ListChevronsUpDown,
             contentDescription = null,
-            tint = MiuixTheme.colorScheme.onBackground,
+            tint = AppTheme.scheme.onBackground,
         )
     },
     sortMode: ProxySortMode,
     onSortSelected: (ProxySortMode) -> Unit,
 ) {
     val entry =
-        DropdownEntry(
+        AppDropdownEntry(
             items =
                 NodeSortModes.map { mode ->
-                    DropdownItem(
+                    AppMenuItem(
                         text = mode.displayName,
                         selected = mode == sortMode,
                         onClick = {
@@ -162,7 +155,7 @@ internal fun BoxScope.NodeSortMenu(
                     )
                 }
         )
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
@@ -175,10 +168,10 @@ internal fun BoxScope.NodeSortMenu(
 /** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
 @Composable
 private fun NodeMenuGlyph(imageVector: ImageVector) {
-    Icon(
+    AppIcon(
         imageVector = imageVector,
         contentDescription = null,
         modifier = Modifier.size(UiDp.dp22),
-        tint = MiuixTheme.colorScheme.onSurface,
+        tint = AppTheme.scheme.content,
     )
 }

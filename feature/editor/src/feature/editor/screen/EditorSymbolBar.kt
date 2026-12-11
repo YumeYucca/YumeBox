@@ -31,11 +31,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** What one symbol key does: most keys insert text, the indent key commits the current tab stop. */
 internal sealed interface EditorSymbolAction {
@@ -79,28 +77,28 @@ internal fun EditorSymbolBar(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider()
+        AppDivider()
         Row(
             modifier =
                 Modifier.fillMaxWidth()
                     .height(UiDp.dp48)
-                    .background(MiuixTheme.colorScheme.surface)
+                    .background(AppTheme.scheme.surface)
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = UiDp.dp8),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UiDp.dp2),
         ) {
             EditorSymbols.forEach { symbol ->
-                IconButton(
+                AppIconButton(
                     onClick = { onSymbol(symbol.action) },
                     minWidth = UiDp.dp40,
                     minHeight = UiDp.dp40,
                     cornerRadius = UiDp.dp12,
                 ) {
-                    Text(
+                    AppText(
                         text = symbol.display,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurface,
+                        style = AppTheme.type.body2,
+                        color = AppTheme.scheme.content,
                     )
                 }
             }

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.AccessControlImportStrategy
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownOption
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreference
@@ -46,12 +47,11 @@ import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 /** Access-control home: enabled switch, mode selector, app list and clipboard import/export. */
 @Composable
 fun AccessControlScreen(navigator: Navigator) {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
     val accessControlViewModel = koinViewModel<AccessControlViewModel>()
     val screen by viewModel.networkScreenState.collectAsState()

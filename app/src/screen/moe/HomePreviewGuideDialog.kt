@@ -40,11 +40,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.layout.DialogDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 internal fun HomePreviewGuideDialog(
@@ -54,7 +51,6 @@ internal fun HomePreviewGuideDialog(
     onDismissRequest: () -> Unit,
 ) {
     val spacing = AppTheme.spacing
-    val colorScheme = MiuixTheme.colorScheme
     val opacity = AppTheme.opacity
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -75,19 +71,12 @@ internal fun HomePreviewGuideDialog(
     // Keep the dialog body within ~70% of screen height so title/buttons stay reachable.
     val contentMaxHeight = (configuration.screenHeightDp * 0.70f).dp
 
-    WindowDialog(
+    AppWindowDialog(
         show = show,
         modifier = Modifier,
         title = page.text.title,
-        titleColor = DialogDefaults.titleColor(),
         summary = page.text.summary,
-        summaryColor = DialogDefaults.summaryColor(),
-        backgroundColor = DialogDefaults.backgroundColor(),
-        enableWindowDim = true,
         onDismissRequest = {},
-        outsideMargin = DialogDefaults.outsideMargin,
-        insideMargin = DialogDefaults.insideMargin,
-        defaultWindowInsetsPadding = true,
         content = {
             Column(
                 modifier =
@@ -132,15 +121,15 @@ internal fun HomePreviewGuideDialog(
                                 Modifier.size(7.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (entry == page) colorScheme.primary
-                                        else colorScheme.onSurface.copy(alpha = opacity.muted)
+                                        if (entry == page) AppTheme.scheme.accent
+                                        else AppTheme.scheme.content.copy(alpha = opacity.muted)
                                     )
                         )
                     }
                 }
 
                 if (page != GuidePage.Add) {
-                    TextButton(
+                    AppButton(
                         text = YumeTxt.Home.PreviewGuide.Next,
                         onClick = { page = GuidePage.entries[page.ordinal + 1] },
                         modifier = Modifier.fillMaxWidth(),
@@ -151,7 +140,7 @@ internal fun HomePreviewGuideDialog(
                             checked = useSystemWallpaper,
                             onCheckedChange = onUseSystemWallpaperChange,
                         )
-                        TextButton(
+                        AppButton(
                             text = YumeTxt.Home.PreviewGuide.Start,
                             onClick = { if (accessGranted) onDismissRequest() },
                             enabled = accessGranted,

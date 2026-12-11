@@ -57,6 +57,7 @@ import androidx.core.net.toUri
 import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.Navigator
@@ -69,6 +70,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
 import com.github.yumeyucca.yumebox.presentation.icon.yume.PackageCheck
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Zashboard
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.isDark
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import com.github.yumeyucca.yumebox.screen.moe.LocalUseSystemWallpaper
@@ -88,11 +90,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.getRoundedCorner
 
 // Palette of the timetable app's customize page: a flat dark scrim around the window, mid-grey
 // chips for the tools and a red chip once the tool would clear the picture.
@@ -159,7 +156,11 @@ fun MoeWallpaperCropScreen(
     }
 
     val imageBounds by
-        produceState<Pair<Int, Int>?>(initialValue = null, wallpaperSource, previewUsesSystemWallpaper) {
+        produceState<Pair<Int, Int>?>(
+            initialValue = null,
+            wallpaperSource,
+            previewUsesSystemWallpaper,
+        ) {
             value =
                 if (previewUsesSystemWallpaper) {
                     null
@@ -183,7 +184,7 @@ fun MoeWallpaperCropScreen(
             biasY = 0f
         }
 
-    Scaffold { _ ->
+    AppScaffold { _ ->
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(EditorScrim)) {
             val screenWidth = maxWidth
             val screenHeight = maxHeight
@@ -192,7 +193,8 @@ fun MoeWallpaperCropScreen(
             val topReserved = statusBarInset + EditorTopBarTopPadding + EditorCapsuleHeight + 16.dp
             val bottomReserved = navigationBarInset + EditorToolRowHeight + 16.dp
 
-            // Width-driven like the reference, shrunk only when a short screen cannot fit the chrome.
+            // Width-driven like the reference, shrunk only when a short screen cannot fit the
+            // chrome.
             val screenAspect = screenHeight / screenWidth
             val availableHeight = (screenHeight - topReserved - bottomReserved).coerceAtLeast(1.dp)
             val fullWindowHeight = screenWidth * EditorWindowWidthFraction * screenAspect
@@ -203,10 +205,11 @@ fun MoeWallpaperCropScreen(
                 ((screenHeight - windowHeight) / 2)
                     .coerceAtMost(screenHeight - bottomReserved - windowHeight)
                     .coerceAtLeast(topReserved)
-            val windowCorner = maxOf(getRoundedCorner() * previewScale, EditorWindowMinCorner)
+            val windowCorner = maxOf(appCornerRadius() * previewScale, EditorWindowMinCorner)
             val windowShape = RoundedCornerShape(windowCorner)
 
-            // The viewport is solved at full screen size, the size the preview is actually laid out at.
+            // The viewport is solved at full screen size, the size the preview is actually laid out
+            // at.
             val viewportLayout =
                 calculateWallpaperViewportLayout(
                     containerWidthPx = with(density) { screenWidth.toPx() }.coerceAtLeast(1f),
@@ -250,7 +253,8 @@ fun MoeWallpaperCropScreen(
                         )
                     }
                 }
-                // Covers the preview so it only pans the picture; the home's own taps stay inert here.
+                // Covers the preview so it only pans the picture; the home's own taps stay inert
+                // here.
                 Box(
                     modifier =
                         Modifier.matchParentSize().pointerInput(
@@ -261,8 +265,18 @@ fun MoeWallpaperCropScreen(
                             detectDragGestures { change, dragAmount ->
                                 change.consume()
                                 // Window pixels are scaled-down screen pixels.
-                                biasX = panBias(biasX, dragAmount.x / previewScale, viewportLayout.maxShiftX)
-                                biasY = panBias(biasY, dragAmount.y / previewScale, viewportLayout.maxShiftY)
+                                biasX =
+                                    panBias(
+                                        biasX,
+                                        dragAmount.x / previewScale,
+                                        viewportLayout.maxShiftX,
+                                    )
+                                biasY =
+                                    panBias(
+                                        biasY,
+                                        dragAmount.y / previewScale,
+                                        viewportLayout.maxShiftY,
+                                    )
                             }
                         }
                 )
@@ -439,7 +453,7 @@ private fun HomePreview(
             duration = formatMoeClock(now),
             batteryPercent = null,
             sidebarIcons = icons,
-            contentSurface = if (isDarkSurface) MiuixTheme.colorScheme.surface else Color.White,
+            contentSurface = if (isDarkSurface) AppTheme.scheme.surface else Color.White,
             isRunning = false,
             traffic = TrafficData.zero,
             selectedServerName = null,
@@ -486,7 +500,7 @@ private fun WallpaperEditorTopBar(
         )
         EditorCapsuleButton(
             label = YumeTxt.Component.Button.Confirm,
-            container = MiuixTheme.colorScheme.primary,
+            container = AppTheme.scheme.accent,
             onClick = onConfirm,
         )
     }
@@ -507,7 +521,7 @@ private fun EditorCapsuleButton(
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        AppText(
             text = label,
             color = Color.White,
             fontSize = 16.sp,
@@ -572,7 +586,7 @@ private fun SidebarPreviewOption(
         modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = icon,
             contentDescription = null,
             tint = if (selected) Color.White else Color.White.copy(alpha = 0.6f),
@@ -635,7 +649,7 @@ private fun EditorToolButton(
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = Color.White,

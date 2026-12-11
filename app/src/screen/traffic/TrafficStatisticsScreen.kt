@@ -50,10 +50,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import java.text.Collator
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class AppTrafficSortMode {
     NAME,
@@ -113,7 +109,7 @@ private fun trafficRangePresentation(range: StatisticsTimeRange): TrafficRangePr
 @Composable
 fun TrafficStatisticsScreen() {
     val viewModel = koinViewModel<TrafficStatisticsViewModel>()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val spacing = AppTheme.spacing
 
     val uiState by viewModel.uiState.collectAsState()
@@ -230,10 +226,10 @@ private fun TrafficAppsCard(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.space16, vertical = spacing.space24),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                AppText(
                     text = YumeTxt.TrafficStatistics.Section.EmptyApps,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = AppTheme.type.body2,
+                    color = AppTheme.scheme.secondaryContent,
                 )
             }
         } else {
@@ -257,17 +253,17 @@ private fun TrafficTodaySummary(caption: String, totals: TrafficTotals) {
         modifier = Modifier.height(UiDp.dp56),
         verticalArrangement = Arrangement.spacedBy(spacing.space6),
     ) {
-        Text(
+        AppText(
             text = ByteFormatter.format(totals.total),
-            style = MiuixTheme.textStyles.title3,
-            color = MiuixTheme.colorScheme.onSurface,
+            style = AppTheme.type.title3,
+            color = AppTheme.scheme.content,
             fontWeight = FontWeight.SemiBold,
         )
-        Text(
+        AppText(
             text =
                 "$caption · ${YumeTxt.TrafficStatistics.Metric.Download} $download · ${YumeTxt.TrafficStatistics.Metric.Upload} $upload",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = AppTheme.type.footnote1,
+            color = AppTheme.scheme.secondaryContent,
         )
     }
 }
@@ -296,10 +292,10 @@ private fun TrafficAppsContent(apps: List<AppTrafficUsage>) {
             progress = (usage.totalBytes.toFloat() / maxBytes.toFloat()).coerceIn(0f, 1f),
         )
         if (index < apps.lastIndex) {
-            HorizontalDivider(
+            AppDivider(
                 modifier = Modifier.padding(start = UiDp.dp72, end = spacing.space16),
                 thickness = componentSizes.thinDividerThickness,
-                color = MiuixTheme.colorScheme.outline.copy(alpha = AppTheme.opacity.outline),
+                color = AppTheme.scheme.outline.copy(alpha = AppTheme.opacity.outline),
             )
         }
     }
@@ -332,18 +328,18 @@ private fun AppTrafficProgressRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                AppText(
                     text = usage.appName,
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    style = AppTheme.type.body1,
+                    color = AppTheme.scheme.content,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Text(
+                AppText(
                     text = ByteFormatter.format(usage.totalBytes),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = AppTheme.type.footnote1,
+                    color = AppTheme.scheme.secondaryContent,
                 )
             }
             // Track + fill (screen-time progress bar)
@@ -352,14 +348,14 @@ private fun AppTrafficProgressRow(
                     Modifier.fillMaxWidth()
                         .height(UiDp.dp6)
                         .clip(RoundedCornerShape(radii.full))
-                        .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
+                        .background(AppTheme.scheme.surfaceVariant.copy(alpha = 0.9f))
             ) {
                 Box(
                     modifier =
                         Modifier.fillMaxWidth(progress.coerceAtLeast(MinTrafficBarFraction))
                             .height(UiDp.dp6)
                             .clip(RoundedCornerShape(radii.full))
-                            .background(MiuixTheme.colorScheme.primary)
+                            .background(AppTheme.scheme.accent)
                 )
             }
         }
@@ -388,13 +384,13 @@ private fun AppIconBadge(packageName: String?, appName: String) {
         modifier =
             Modifier.size(componentSizes.iconBadgeMedium)
                 .clip(RoundedCornerShape(radii.radius12))
-                .background(MiuixTheme.colorScheme.primary.copy(alpha = opacity.subtleStrong)),
+                .background(AppTheme.scheme.accent.copy(alpha = opacity.subtleStrong)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        AppText(
             text = appName.take(1).ifBlank { "?" },
-            style = MiuixTheme.textStyles.body1,
-            color = MiuixTheme.colorScheme.primary,
+            style = AppTheme.type.body1,
+            color = AppTheme.scheme.accent,
             fontWeight = FontWeight.Bold,
         )
     }

@@ -37,10 +37,9 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.data.model.TunStack
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Root Tun "service config" sub-page. Root provisions the virtual network interface and routing. Shares
@@ -105,7 +104,11 @@ private fun TunInterfaceFields(ifName: String, mtu: Int, viewModel: NetworkSetti
 
 /** Stack and DNS mode pickers of the Tun card. */
 @Composable
-private fun TunProtocolFields(stack: TunStack, dnsMode: TunDnsMode, viewModel: NetworkSettingsViewModel) {
+private fun TunProtocolFields(
+    stack: TunStack,
+    dnsMode: TunDnsMode,
+    viewModel: NetworkSettingsViewModel,
+) {
     PreferenceEnumItem(
         title = YumeTxt.NetworkSettings.TunOptions.StackTitle,
         currentValue = stack,
@@ -175,13 +178,13 @@ internal fun TextInputArrowItem(
     PreferenceArrowItem(
         title = title,
         endActions = {
-            Text(
+            AppText(
                 text = value,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = AppTheme.scheme.secondaryContent,
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MiuixTheme.textStyles.body2,
+                style = AppTheme.type.body2,
                 modifier = Modifier.fillMaxWidth().padding(start = UiDp.dp12),
             )
         },

@@ -33,14 +33,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Wifi
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.RadioButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Which permission dialog is on screen for the pending Wi-Fi action. */
 internal enum class WifiPermissionPrompt {
@@ -104,18 +96,17 @@ internal fun WifiScanSheet(
                                 Alignment.CenterVertically,
                             ),
                     ) {
-                        InfiniteProgressIndicator(modifier = Modifier.size(UiDp.dp32))
-                        Text(
+                        AppProgress(modifier = Modifier.size(UiDp.dp32))
+                        AppText(
                             text = YumeTxt.NetworkSettings.WifiAutomation.Scanning,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurface,
+                            style = AppTheme.type.body2,
+                            color = AppTheme.scheme.content,
                         )
                     }
                 }
 
-                WifiScanPhase.Unavailable ->
-                    BasicComponent(title = YumeTxt.NetworkSettings.WifiAutomation.ScanUnavailable)
-                WifiScanPhase.Empty -> BasicComponent(title = YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
+                WifiScanPhase.Unavailable -> AppListItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanUnavailable)
+                WifiScanPhase.Empty -> AppListItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
 
                 is WifiScanPhase.Results -> {
                     AnimatedVisibility(
@@ -199,7 +190,7 @@ internal fun WifiRuleEditSheet(
                 )
             }
             if (rules.isEmpty()) {
-                BasicComponent(title = YumeTxt.NetworkSettings.WifiAutomation.EmptyRules)
+                AppListItem(title = YumeTxt.NetworkSettings.WifiAutomation.EmptyRules)
             } else {
                 AppCard {
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = UiDp.dp360)) {
@@ -219,14 +210,14 @@ internal fun WifiRuleEditSheet(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                TextButton(
+                AppButton(
                     text = YumeTxt.Component.ProfileCard.Delete,
                     onClick = {
                         draft?.let { onDelete(it.ssid) }
                         draft = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
+                    emphasis = AppButtonEmphasis.Destructive,
                 )
             }
         }
@@ -241,19 +232,19 @@ private fun WifiSsidRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    BasicComponent(
+    AppListItem(
         title = ssid,
         summary = summary,
         onClick = onClick,
         startAction = {
-            Icon(
+            AppIcon(
                 modifier = Modifier.padding(end = UiDp.dp8),
                 imageVector = Yume.Wifi,
                 contentDescription = null,
             )
         },
         endActions = {
-            RadioButton(
+            AppRadioButton(
                 selected = selected,
                 onClick = onClick,
             )
@@ -269,8 +260,12 @@ internal fun WifiProfileSwitchSelector(
 ) {
     val options =
         remember(profiles) {
-            listOf(GlassDropdownOption<String?>(null, YumeTxt.NetworkSettings.WifiAutomation.NoSwitchAction)) +
-                profiles.map { GlassDropdownOption<String?>(it.uuid.toString(), it.name) }
+            listOf(
+                GlassDropdownOption<String?>(
+                    null,
+                    YumeTxt.NetworkSettings.WifiAutomation.NoSwitchAction,
+                )
+            ) + profiles.map { GlassDropdownOption<String?>(it.uuid.toString(), it.name) }
         }
 
     GlassDropdownPreference(

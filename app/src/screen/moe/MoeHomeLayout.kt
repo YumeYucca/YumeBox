@@ -37,14 +37,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
+import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
-import top.yukonga.miuix.kmp.basic.VerticalDivider
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.getRoundedCorner
 
 internal data class MoeHomeLayoutState(
     val wallpaperUri: String,
@@ -117,12 +113,12 @@ internal fun MoeHomeLayout(
             rememberMoeWallpaperAccentColor(
                 wallpaperUri = state.wallpaperUri,
                 surface = state.contentSurface,
-                fallback = MiuixTheme.colorScheme.primary,
+                fallback = AppTheme.scheme.accent,
             )
         // Read the device corner once and floor it once: the panel, its decoration and the hero
         // card all inherit the same radius, so a device that reports a flat corner cannot leave
         // any of them square.
-        val deviceCorner = MoeUi.Shape.panelCorner(getRoundedCorner())
+        val deviceCorner = MoeUi.Shape.panelCorner(appCornerRadius())
         val hero =
             moeHeroGeometry(
                 statusBarTop = state.statusBarTop,
@@ -154,7 +150,7 @@ private fun BoxScope.MoePhoneHomeLayout(
     val density = LocalDensity.current
     // Dedicated layer backdrop so the sidebar glass blurs only the wallpaper layer, not the
     // content panel.
-    val sidebarBackdrop = rememberLayerBackdrop()
+    val sidebarBackdrop = rememberAppLayerBackdrop()
     val sidebarWidth = maxWidth * MoeUi.Sidebar.fraction
     val contentStart = (sidebarWidth - MoeUi.Sidebar.contentOverlap).coerceAtLeast(UiDp.dp0)
     val sidebarDecorationWidth = maxOf(sidebarWidth, contentStart + screenCorner)
@@ -169,7 +165,7 @@ private fun BoxScope.MoePhoneHomeLayout(
         wallpaperBiasX = state.wallpaperBiasX,
         wallpaperBiasY = state.wallpaperBiasY,
         qualityMode = MoeWallpaperQualityMode.BackgroundBlur,
-        modifier = Modifier.matchParentSize().layerBackdrop(sidebarBackdrop),
+        modifier = Modifier.matchParentSize().appLayerBackdrop(sidebarBackdrop),
     )
     MoeSidebarDecoration(
         backdrop = sidebarBackdrop,
@@ -278,7 +274,7 @@ private fun MoeHeroCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .squircleClip(geometry.radius)
+            .appSquircleClip(geometry.radius)
     ) {
         MoeHeroOverlay(state, headerContent)
     }
@@ -363,7 +359,7 @@ private fun MoeHomeCopySection(
             quoteText = state.quote,
             quoteAuthor = state.quoteAuthor,
             greetingColor = greetingColor,
-            color = MiuixTheme.colorScheme.onBackground,
+            color = AppTheme.scheme.onBackground,
             modifier = Modifier.fillMaxWidth(),
         ) {
             MoeLaunchControls(
@@ -447,7 +443,7 @@ private fun MoeTabletHomeLayout(
         }
         // No wallpaper sits behind this pane, so the glass has nothing to separate the rail from
         // the panel with; a hairline draws the boundary instead.
-        VerticalDivider()
+        AppVerticalDivider()
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
             MoeTabletHomePanel(
                 state = state,

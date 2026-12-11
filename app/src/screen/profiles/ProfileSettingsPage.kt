@@ -22,10 +22,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 
 /**
  * 订阅设置里「玻璃顶栏 + 单页列表」子页面的统一外壳。
@@ -36,7 +36,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 @Composable
 internal fun ProfileSettingsPage(
     title: String,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     listState: LazyListState,
     actions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,

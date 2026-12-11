@@ -39,18 +39,10 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AccessControlAppListScreen() {
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     val spacing = AppTheme.spacing
     val mainLikePadding = rememberStandalonePageMainPadding()
     val viewModel = koinViewModel<AccessControlViewModel>()
@@ -64,12 +56,13 @@ fun AccessControlAppListScreen() {
     val search = rememberSearchPagerState()
     val listStartPadding = spacing.screenHorizontal
     val listEndPadding = spacing.screenHorizontal
-    // Menus live at the page root, the way Miuix composes its own: a bar clips its contents and the panel layers are
+    // Menus live at the page root, the way Miuix composes its own: a bar clips its contents and the
+    // panel layers are
     // page-sized.
     var showSortMenu by remember { mutableStateOf(false) }
     var showOperationsMenu by remember { mutableStateOf(false) }
-    val sortMenuAnchor = rememberGlassPopupAnchor()
-    val operationsMenuAnchor = rememberGlassPopupAnchor()
+    val sortMenuAnchor = rememberAppPopupAnchor()
+    val operationsMenuAnchor = rememberAppPopupAnchor()
 
     InstalledAppsPermissionRequest(
         needsPermission = uiState.needsMiuiPermission,
@@ -145,11 +138,11 @@ fun AccessControlAppListScreen() {
 /** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
 @Composable
 private fun AccessControlMenuGlyph(imageVector: ImageVector) {
-    Icon(
+    AppIcon(
         imageVector = imageVector,
         contentDescription = null,
         modifier = Modifier.size(UiDp.dp22),
-        tint = MiuixTheme.colorScheme.onSurface,
+        tint = AppTheme.scheme.content,
     )
 }
 
@@ -157,13 +150,13 @@ private fun AccessControlMenuGlyph(imageVector: ImageVector) {
 @Composable
 private fun AccessControlAppListScaffold(
     search: SearchPagerState,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     uiState: AccessControlViewModel.UiState,
     viewModel: AccessControlViewModel,
     apps: List<AccessControlViewModel.AppInfo>,
     listState: LazyListState,
-    sortMenuAnchor: GlassPopupAnchor,
-    operationsMenuAnchor: GlassPopupAnchor,
+    sortMenuAnchor: AppPopupAnchor,
+    operationsMenuAnchor: AppPopupAnchor,
     onSortMenuClick: () -> Unit,
     onOperationsMenuClick: () -> Unit,
     pageOverlay: @Composable BoxScope.() -> Unit,
@@ -215,9 +208,9 @@ private fun AccessControlAppListScaffold(
 @Composable
 private fun AccessControlAppListTopBar(
     search: SearchPagerState,
-    scrollBehavior: ScrollBehavior,
-    sortMenuAnchor: GlassPopupAnchor,
-    operationsMenuAnchor: GlassPopupAnchor,
+    scrollBehavior: AppScrollBehavior,
+    sortMenuAnchor: AppPopupAnchor,
+    operationsMenuAnchor: AppPopupAnchor,
     onSortMenuClick: () -> Unit,
     onOperationsMenuClick: () -> Unit,
 ) {
@@ -238,49 +231,49 @@ private fun AccessControlAppListTopBar(
 }
 
 /**
- * Sort and batch-operation buttons, each Miuix's own [GlassIconButton] carrying the menu it opens.
+ * Sort and batch-operation buttons, each Miuix's own [AppGlassIconButton] carrying the menu it opens.
  *
  * The panels are composed by the page root instead: a bar clips its own contents, and the menu layers are page-sized.
  */
 @Composable
 private fun AccessControlAppListTopActions(
-    sortMenuAnchor: GlassPopupAnchor,
-    operationsMenuAnchor: GlassPopupAnchor,
+    sortMenuAnchor: AppPopupAnchor,
+    operationsMenuAnchor: AppPopupAnchor,
     floating: Boolean,
     onSortMenuClick: () -> Unit,
     onOperationsMenuClick: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-        GlassIconButton(
+        AppGlassIconButton(
             onClick = onSortMenuClick,
             modifier =
-                Modifier.glassPopupAnchor(
+                Modifier.appPopupAnchor(
                     anchor = sortMenuAnchor,
-                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                    cornerRadius = AppGlassDefaults.ButtonSize / 2,
                     floating = floating,
                 ),
         ) {
-            Icon(
+            AppIcon(
                 imageVector = Yume.ListChevronsUpDown,
                 contentDescription = YumeTxt.AccessControl.Settings.SortMode,
-                modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(sortMenuAnchor),
-                tint = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(sortMenuAnchor),
+                tint = AppTheme.scheme.content,
             )
         }
-        GlassIconButton(
+        AppGlassIconButton(
             onClick = onOperationsMenuClick,
             modifier =
-                Modifier.glassPopupAnchor(
+                Modifier.appPopupAnchor(
                     anchor = operationsMenuAnchor,
-                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                    cornerRadius = AppGlassDefaults.ButtonSize / 2,
                     floating = floating,
                 ),
         ) {
-            Icon(
+            AppIcon(
                 imageVector = Yume.Bolt,
                 contentDescription = YumeTxt.AccessControl.Settings.Title,
-                modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(operationsMenuAnchor),
-                tint = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(operationsMenuAnchor),
+                tint = AppTheme.scheme.content,
             )
         }
     }
@@ -327,14 +320,14 @@ private fun AccessControlAppListLoading(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        InfiniteProgressIndicator(color = MiuixTheme.colorScheme.onSurface)
+        AppProgress(color = AppTheme.scheme.content)
     }
 }
 
 /** The paged row list, scrolled by the page's own scroll behavior. */
 @Composable
 private fun AccessControlAppListContent(
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
     listState: LazyListState,
     startPadding: Dp,

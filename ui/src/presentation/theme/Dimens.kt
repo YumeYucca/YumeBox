@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.presentation.theme
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -164,4 +165,12 @@ object AppTheme {
 
     /** Theme-wide palette; a constant for the same reason. */
     val colors: AppColors = AppColors()
+
+    /** Palette resolved from the active [YumeTheme]; every screen reads colours through this. */
+    val scheme: AppScheme
+        @Composable get() = LocalAppScheme.current
+
+    /** Typography resolved from the active [YumeTheme]. */
+    val type: AppType
+        @Composable get() = LocalAppType.current
 }

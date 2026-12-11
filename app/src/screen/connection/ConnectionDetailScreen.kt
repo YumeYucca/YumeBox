@@ -33,7 +33,6 @@ import com.github.yumeyucca.yumebox.feature.meta.presentation.component.Connecti
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionDetailViewModel
 import com.github.yumeyucca.yumebox.presentation.component.*
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 /**
  * Full-page connection detail. Replaces the old bottom sheet so search expand / sheet open no longer fight for the same
@@ -47,7 +46,7 @@ fun ConnectionDetailScreen(
 ) {
     val viewModel = koinViewModel<ConnectionDetailViewModel>()
     val state by viewModel.state.collectAsState()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollBehavior = rememberAppScrollBehavior()
     // Read once per id: the staged copy only exists to fill the first frame.
     val staged = remember(connectionId) { ConnectionDetailHolder.connection?.takeIf { it.id == connectionId } }
 

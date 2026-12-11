@@ -41,6 +41,7 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.rememberMainPageModel
 import com.github.yumeyucca.yumebox.presentation.screen.ProxyPager
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.moe.LocalUseSystemWallpaper
@@ -51,7 +52,6 @@ import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import timber.log.Timber
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun MainScreen(
@@ -82,7 +82,7 @@ internal fun MainScreen(
     // legacy blur toggle no longer gates it. The capture draws an opaque surface first so
     // translucent pages don't bleed through (miuix-blur pattern); keyed on the surface color
     // so a theme switch re-records with the right base.
-    val glassBackdrop = rememberSurfaceBackdrop(MiuixTheme.colorScheme.surface)
+    val glassBackdrop = rememberSurfaceBackdrop(AppTheme.scheme.surface)
     val splitLeftFraction by appSettingsViewModel.splitLeftRatio.state.collectAsState()
     val moeWallpaperUri by appSettingsViewModel.moeWallpaperUri.state.collectAsState()
     val moeWallpaperZoom by appSettingsViewModel.moeWallpaperZoom.state.collectAsState()
@@ -147,10 +147,12 @@ internal fun MainScreen(
 
     val usesSplitShell = windowLayoutMode.usesSplitShell
 
-    // The right pane shows the current tab's side content: whatever the user opened there belongs to
+    // The right pane shows the current tab's side content: whatever the user opened there belongs
+    // to
     // the tab they opened it from, so leaving that tab takes the pane back to its resting route
     // instead of pinning a page across every other tab. The proxy tab keeps its pane, because the
-    // pane is that tab's own content. Only a real tab change counts — the stack outlives this screen,
+    // pane is that tab's own content. Only a real tab change counts — the stack outlives this
+    // screen,
     // so a pane restored after a rotation or after returning from a pushed route survives the first
     // run of the effect.
     LaunchedEffect(settledDestination) {
@@ -218,7 +220,8 @@ private fun MainScreenBackHandler(
     val canPopRoute = root.backStack.isNotEmpty()
     val canPopDetail = splitShell && detail.backStack.isNotEmpty()
     val canReturnHome = mainPagerState.selectedPage != 0 && !canPopRoute && !canPopDetail
-    // A route the split shell pushed into the detail pane closes before back is allowed to leave the
+    // A route the split shell pushed into the detail pane closes before back is allowed to leave
+    // the
     // page, so the two handlers are never enabled at the same time.
     BackHandler(enabled = canReturnHome) { mainPagerState.animateToPage(0) }
     BackHandler(enabled = canPopDetail) { onPopDetail() }

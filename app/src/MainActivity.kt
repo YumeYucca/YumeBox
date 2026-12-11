@@ -50,11 +50,13 @@ import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.di.APPLICATION_SCOPE_NAME
+import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.YumeAppShell
 import com.github.yumeyucca.yumebox.presentation.navigation.AppNavContainer
 import com.github.yumeyucca.yumebox.presentation.navigation.AppNavigationComponent
 import com.github.yumeyucca.yumebox.presentation.navigation.DeepLink
 import com.github.yumeyucca.yumebox.presentation.navigation.deepLinkOf
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
 import com.github.yumeyucca.yumebox.runtime.client.ProfilesRepository
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
@@ -73,8 +75,6 @@ import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.qualifier.named
 import timber.log.Timber
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity : FragmentActivity() {
     private var systemWallpaperPermissionRequestHandled = false
@@ -332,9 +332,9 @@ private fun MainActivityContent(
         val scaledDensity =
             remember(systemDensity, pageScale) { Density(systemDensity.density * pageScale, systemDensity.fontScale) }
         CompositionLocalProvider(LocalDensity provides scaledDensity) {
-            Surface(
+            AppSurface(
                 modifier = Modifier.fillMaxSize(),
-                color = MiuixTheme.colorScheme.surface,
+                color = AppTheme.scheme.surface,
             ) {
                 AppNavContainer(navigationComponent)
 

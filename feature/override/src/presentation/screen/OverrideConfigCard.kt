@@ -35,15 +35,17 @@ import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.*
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Delete
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Share
+import com.github.yumeyucca.yumebox.presentation.icon.yume.ShieldCheck
+import com.github.yumeyucca.yumebox.presentation.icon.yume.ShieldMinus
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.Spacing
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.lucide.TextCursorInput
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
 private val overrideConfigItemGap = Spacing().space12
 
@@ -53,7 +55,7 @@ internal fun OverrideConfigCard(
     isDragging: Boolean,
     isInUse: Boolean,
     isBuiltIn: Boolean,
-    actionsMenuAnchor: GlassPopupAnchor,
+    actionsMenuAnchor: AppPopupAnchor,
     onActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -75,27 +77,27 @@ internal fun OverrideConfigCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(UiDp.dp8),
             ) {
-                Text(
+                AppText(
                     text = config.name,
                     fontSize = 17.sp,
                     fontWeight = FontWeight(550),
-                    color = colorScheme.onSurface,
+                    color = AppTheme.scheme.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                AppText(
                     text = config.contentType.displayName,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurfaceVariantSummary,
+                    color = AppTheme.scheme.secondaryContent,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Box(
                 modifier =
-                    Modifier.glassPopupAnchor(
+                    Modifier.appPopupAnchor(
                         anchor = actionsMenuAnchor,
                         cornerRadius = AppTheme.sizes.statusCapsuleHeight / 2,
                     )
@@ -103,7 +105,7 @@ internal fun OverrideConfigCard(
                 OverrideConfigStatusBadge(
                     isBuiltIn = isBuiltIn,
                     isInUse = isInUse,
-                    modifier = Modifier.glassPopupAnchorContent(actionsMenuAnchor),
+                    modifier = Modifier.appPopupAnchorContent(actionsMenuAnchor),
                 )
             }
         }
@@ -112,7 +114,7 @@ internal fun OverrideConfigCard(
 
 /** What the page-root actions menu acts on, captured when a card's badge is tapped. */
 internal data class OverrideActionTarget(
-    val anchor: GlassPopupAnchor,
+    val anchor: AppPopupAnchor,
     val isBuiltIn: Boolean,
     val isInUse: Boolean,
     val onEdit: () -> Unit,
@@ -134,7 +136,7 @@ internal fun BoxScope.OverrideConfigActionsMenu(
     onDismiss: () -> Unit,
     target: OverrideActionTarget?,
 ) {
-    val fallbackAnchor = rememberGlassPopupAnchor()
+    val fallbackAnchor = rememberAppPopupAnchor()
     var retained by remember { mutableStateOf(target) }
     if (target != null) retained = target
     val shown = retained
@@ -148,11 +150,11 @@ internal fun BoxScope.OverrideConfigActionsMenu(
                 }
             }
             listOf(
-                DropdownEntry(
+                AppDropdownEntry(
                     items =
                         buildList {
                             add(
-                                DropdownItem(
+                                AppMenuItem(
                                     text = YumeTxt.Override.Card.Edit,
                                     icon = { MenuIcon(Yume.Edit, it) },
                                     onClick = run(actions.onEdit),
@@ -160,7 +162,7 @@ internal fun BoxScope.OverrideConfigActionsMenu(
                             )
                             if (!actions.isBuiltIn) {
                                 add(
-                                    DropdownItem(
+                                    AppMenuItem(
                                         text = YumeTxt.Override.Card.Rename,
                                         icon = { MenuIcon(Lucide.TextCursorInput, it) },
                                         onClick = run(actions.onRename),
@@ -168,7 +170,7 @@ internal fun BoxScope.OverrideConfigActionsMenu(
                                 )
                             }
                             add(
-                                DropdownItem(
+                                AppMenuItem(
                                     text = YumeTxt.Override.Card.Export,
                                     icon = { MenuIcon(Yume.Share, it) },
                                     onClick = run(actions.onExport),
@@ -176,7 +178,7 @@ internal fun BoxScope.OverrideConfigActionsMenu(
                             )
                             actions.onDelete?.let { delete ->
                                 add(
-                                    DropdownItem(
+                                    AppMenuItem(
                                         text = YumeTxt.Override.Card.Delete,
                                         icon = { MenuIcon(Yume.Delete, it) },
                                         onClick = run(delete),
@@ -187,7 +189,7 @@ internal fun BoxScope.OverrideConfigActionsMenu(
                 )
             )
         }
-    GlassIconDropdownMenu(
+    AppIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = shown?.anchor ?: fallbackAnchor,
@@ -198,8 +200,11 @@ internal fun BoxScope.OverrideConfigActionsMenu(
 }
 
 @Composable
-private fun MenuIcon(imageVector: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
-    Icon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
+private fun MenuIcon(
+    imageVector: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier,
+) {
+    AppIcon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
 }
 
 /** The single badge the card and its menu anchor share: built-in wins over in-use. */
@@ -220,15 +225,15 @@ private fun OverrideConfigStatusBadge(
                 .background(
                     color =
                         if (active) {
-                            colorScheme.primary.copy(alpha = AppTheme.opacity.subtle)
+                            AppTheme.scheme.accent.copy(alpha = AppTheme.opacity.subtle)
                         } else {
-                            colorScheme.secondaryContainer.copy(alpha = AppTheme.opacity.surfaceVariant)
+                            AppTheme.scheme.surfaceVariant.copy(alpha = AppTheme.opacity.surfaceVariant)
                         },
                     shape = CircleShape,
                 ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = if (isBuiltIn || isInUse) Yume.ShieldCheck else Yume.ShieldMinus,
             contentDescription =
                 when {
@@ -236,7 +241,7 @@ private fun OverrideConfigStatusBadge(
                     isInUse -> YumeTxt.Override.Status.InUse
                     else -> YumeTxt.Override.Status.NotInUse
                 },
-            tint = if (active) colorScheme.primary else colorScheme.onSurfaceVariantSummary,
+            tint = if (active) AppTheme.scheme.accent else AppTheme.scheme.secondaryContent,
             modifier = Modifier.size(UiDp.dp18),
         )
     }

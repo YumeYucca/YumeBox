@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Shared color roles the guide mockups derive from the theme — one place instead of a block per composable. */
 internal data class MockupPalette(
@@ -49,16 +48,15 @@ internal data class MockupPalette(
 
 @Composable
 internal fun mockupPalette(): MockupPalette {
-    val colorScheme = MiuixTheme.colorScheme
     val opacity = AppTheme.opacity
     return MockupPalette(
-        mask = colorScheme.onSurface.copy(alpha = opacity.subtle),
-        maskStrong = colorScheme.onSurface.copy(alpha = opacity.subtleStrong),
-        recessed = colorScheme.onSurface.copy(alpha = opacity.verySubtle),
-        onHero = colorScheme.surface.copy(alpha = opacity.secondaryText),
-        frameBorder = colorScheme.outline.copy(alpha = opacity.surfaceSoft),
-        cardVariant = colorScheme.surfaceVariant.copy(alpha = opacity.surfaceVariant),
-        surface = colorScheme.surface,
+        mask = AppTheme.scheme.content.copy(alpha = opacity.subtle),
+        maskStrong = AppTheme.scheme.content.copy(alpha = opacity.subtleStrong),
+        recessed = AppTheme.scheme.content.copy(alpha = opacity.verySubtle),
+        onHero = AppTheme.scheme.surface.copy(alpha = opacity.secondaryText),
+        frameBorder = AppTheme.scheme.outline.copy(alpha = opacity.surfaceSoft),
+        cardVariant = AppTheme.scheme.surfaceVariant.copy(alpha = opacity.surfaceVariant),
+        surface = AppTheme.scheme.surface,
     )
 }
 
