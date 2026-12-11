@@ -30,8 +30,6 @@ import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ThemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.darkColorScheme
-import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 internal val LocalPlatformSystemUiEffect = compositionLocalOf<@Composable (isDark: Boolean) -> Unit> { {} }
 
@@ -66,7 +64,7 @@ fun YumeTheme(
 ) = ProvideYumeStrings {
     val isDark = (themeMode ?: ThemeMode.Auto).isDark()
     LocalPlatformSystemUiEffect.current(isDark)
-    val colorScheme = remember(isDark) { if (isDark) darkColorScheme() else lightColorScheme() }
+    val colorScheme = remember(isDark) { seedColorScheme(isDark) }
 
     MiuixTheme(colors = colorScheme) { ProvideAppTokens { content() } }
 }
