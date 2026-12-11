@@ -148,7 +148,7 @@ private fun QrScannerContent(
             } else if (!hasCameraPermission) {
                 Text(YumeTxt.ProfilesPage.QrScanner.NeedPermission)
             } else {
-                CircularProgressIndicator(modifier = Modifier.size(UiDp.dp32))
+                InfiniteProgressIndicator(size = UiDp.dp32)
             }
         }
 

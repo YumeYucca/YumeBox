@@ -96,6 +96,35 @@ fun AccessControlAppListScreen() {
             operationsMenuAnchor = operationsMenuAnchor,
             onSortMenuClick = { showSortMenu = !showSortMenu },
             onOperationsMenuClick = { showOperationsMenu = !showOperationsMenu },
+            pageOverlay = {
+                AccessControlSortMenu(
+                    show = showSortMenu,
+                    onDismiss = { showSortMenu = false },
+                    sortMode = uiState.sortMode,
+                    onSortSelected = viewModel::onSortModeChange,
+                    anchor = sortMenuAnchor,
+                    anchorContent = { AccessControlMenuGlyph(Yume.ListChevronsUpDown) },
+                )
+                AccessControlOperationsMenu(
+                    show = showOperationsMenu,
+                    onDismiss = { showOperationsMenu = false },
+                    anchor = operationsMenuAnchor,
+                    anchorContent = { AccessControlMenuGlyph(Yume.Bolt) },
+                    uiState = uiState,
+                    actions =
+                        remember(viewModel) {
+                            AccessControlMenuActions(
+                                onShowSystemAppsChange = viewModel::onShowSystemAppsChange,
+                                onSelectedFirstChange = viewModel::onSelectedFirstChange,
+                                onSelectAll = viewModel::selectAll,
+                                onDeselectAll = viewModel::deselectAll,
+                                onInvertSelection = viewModel::invertSelection,
+                                onSelectChinaApps = viewModel::selectChinaAppsInCurrentList,
+                                onSelectNonChinaApps = viewModel::selectNonChinaAppsInCurrentList,
+                            )
+                        },
+                )
+            },
         )
 
         AccessControlAppListSearch(
@@ -109,34 +138,6 @@ fun AccessControlAppListScreen() {
             apps = filteredApps,
             uiState = uiState,
             viewModel = viewModel,
-        )
-
-        AccessControlSortMenu(
-            show = showSortMenu,
-            onDismiss = { showSortMenu = false },
-            sortMode = uiState.sortMode,
-            onSortSelected = viewModel::onSortModeChange,
-            anchor = sortMenuAnchor,
-            anchorContent = { AccessControlMenuGlyph(Yume.ListChevronsUpDown) },
-        )
-        AccessControlOperationsMenu(
-            show = showOperationsMenu,
-            onDismiss = { showOperationsMenu = false },
-            anchor = operationsMenuAnchor,
-            anchorContent = { AccessControlMenuGlyph(Yume.Bolt) },
-            uiState = uiState,
-            actions =
-                remember(viewModel) {
-                    AccessControlMenuActions(
-                        onShowSystemAppsChange = viewModel::onShowSystemAppsChange,
-                        onSelectedFirstChange = viewModel::onSelectedFirstChange,
-                        onSelectAll = viewModel::selectAll,
-                        onDeselectAll = viewModel::deselectAll,
-                        onInvertSelection = viewModel::invertSelection,
-                        onSelectChinaApps = viewModel::selectChinaAppsInCurrentList,
-                        onSelectNonChinaApps = viewModel::selectNonChinaAppsInCurrentList,
-                    )
-                },
         )
     }
 }
@@ -165,6 +166,7 @@ private fun AccessControlAppListScaffold(
     operationsMenuAnchor: GlassPopupAnchor,
     onSortMenuClick: () -> Unit,
     onOperationsMenuClick: () -> Unit,
+    pageOverlay: @Composable BoxScope.() -> Unit,
 ) {
     val startPadding = AppTheme.spacing.screenHorizontal
     val endPadding = AppTheme.spacing.screenHorizontal
@@ -179,7 +181,8 @@ private fun AccessControlAppListScaffold(
                 onSortMenuClick = onSortMenuClick,
                 onOperationsMenuClick = onOperationsMenuClick,
             )
-        }
+        },
+        pageOverlay = pageOverlay,
     ) { innerPadding ->
         val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
 
@@ -226,6 +229,7 @@ private fun AccessControlAppListTopBar(
             AccessControlAppListTopActions(
                 sortMenuAnchor = sortMenuAnchor,
                 operationsMenuAnchor = operationsMenuAnchor,
+                floating = scrollBehavior.state.contentOffset < -1f,
                 onSortMenuClick = onSortMenuClick,
                 onOperationsMenuClick = onOperationsMenuClick,
             )
@@ -242,6 +246,7 @@ private fun AccessControlAppListTopBar(
 private fun AccessControlAppListTopActions(
     sortMenuAnchor: GlassPopupAnchor,
     operationsMenuAnchor: GlassPopupAnchor,
+    floating: Boolean,
     onSortMenuClick: () -> Unit,
     onOperationsMenuClick: () -> Unit,
 ) {
@@ -252,7 +257,7 @@ private fun AccessControlAppListTopActions(
                 Modifier.glassPopupAnchor(
                     anchor = sortMenuAnchor,
                     cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                    floating = true,
+                    floating = floating,
                 ),
         ) {
             Icon(
@@ -268,7 +273,7 @@ private fun AccessControlAppListTopActions(
                 Modifier.glassPopupAnchor(
                     anchor = operationsMenuAnchor,
                     cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                    floating = true,
+                    floating = floating,
                 ),
         ) {
             Icon(
@@ -376,9 +381,11 @@ private fun AccessControlAppListSearch(
         onQueryChange = onQueryChange,
         hasResults = hasResults,
         emptyResult = {
-            AccessControlSearchEmptyState(
-                text = YumeTxt.AccessControl.Search.Empty,
-                modifier = Modifier.padding(bottom = bottomPadding),
+            EmptyState(
+                scene = EmptyScene.Search,
+                title = YumeTxt.AccessControl.Search.Empty,
+                description = query,
+                modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding),
             )
         },
     ) {

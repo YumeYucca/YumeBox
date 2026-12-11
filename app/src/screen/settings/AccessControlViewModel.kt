@@ -429,7 +429,11 @@ class AccessControlViewModel(
             )
         }
             .getOrNull()
-        val label = runCatching { appInfo.loadLabel(pm).toString() }.getOrDefault(spec.packageName).ifBlank { spec.packageName }
+        val label = runCatching {
+            appInfo.loadLabel(pm).toString()
+        }
+            .getOrDefault(spec.packageName)
+            .ifBlank { spec.packageName }
         return ResolvedPackageMeta(
             label = label,
             isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,

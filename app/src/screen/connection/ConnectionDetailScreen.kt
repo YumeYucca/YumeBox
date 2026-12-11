@@ -79,8 +79,9 @@ fun ConnectionDetailScreen(
             // The first poll is still out; "no connections" would be a lie until it answers.
             Spacer(modifier = Modifier.fillMaxSize())
         } else if (info == null) {
-            ConnectionEmptyText(
-                text = YumeTxt.Connection.NoResults,
+            EmptyState(
+                scene = EmptyScene.Inbox,
+                title = YumeTxt.Connection.NoResults,
                 modifier = Modifier.fillMaxSize().padding(combinedPadding),
             )
         } else {

@@ -73,7 +73,13 @@ internal fun BoxScope.AccessControlOperationsMenu(
 ) {
     val settings = YumeTxt.AccessControl.Settings
     val entries =
-        remember(uiState.showSystemApps, uiState.selectedFirst, actions) {
+        remember(uiState.showSystemApps, uiState.selectedFirst, actions, onDismiss) {
+            val run: (() -> Unit) -> () -> Unit = { action ->
+                {
+                    action()
+                    onDismiss()
+                }
+            }
             listOf(
                 DropdownEntry(
                     items =
@@ -81,30 +87,33 @@ internal fun BoxScope.AccessControlOperationsMenu(
                             DropdownItem(
                                 text = settings.ShowSystemApps,
                                 selected = uiState.showSystemApps,
-                                onClick = { actions.onShowSystemAppsChange(!uiState.showSystemApps) },
+                                onClick = run { actions.onShowSystemAppsChange(!uiState.showSystemApps) },
                             ),
                             DropdownItem(
                                 text = settings.SelectedFirst,
                                 selected = uiState.selectedFirst,
-                                onClick = { actions.onSelectedFirstChange(!uiState.selectedFirst) },
+                                onClick = run { actions.onSelectedFirstChange(!uiState.selectedFirst) },
                             ),
                             DropdownItem(
                                 text = settings.BatchOperation,
                                 children =
                                     listOf(
-                                        DropdownItem(text = settings.SelectAll, onClick = actions.onSelectAll),
-                                        DropdownItem(text = settings.DeselectAll, onClick = actions.onDeselectAll),
-                                        DropdownItem(text = settings.Invert, onClick = actions.onInvertSelection),
+                                        DropdownItem(text = settings.SelectAll, onClick = run(actions.onSelectAll)),
+                                        DropdownItem(text = settings.DeselectAll, onClick = run(actions.onDeselectAll)),
+                                        DropdownItem(text = settings.Invert, onClick = run(actions.onInvertSelection)),
                                     ),
                             ),
                             DropdownItem(
                                 text = settings.RegionQuickSelect,
                                 children =
                                     listOf(
-                                        DropdownItem(text = settings.ChinaApps, onClick = actions.onSelectChinaApps),
+                                        DropdownItem(
+                                            text = settings.ChinaApps,
+                                            onClick = run(actions.onSelectChinaApps),
+                                        ),
                                         DropdownItem(
                                             text = settings.OverseasApps,
-                                            onClick = actions.onSelectNonChinaApps,
+                                            onClick = run(actions.onSelectNonChinaApps),
                                         ),
                                     ),
                             ),
@@ -132,7 +141,7 @@ internal fun BoxScope.AccessControlSortMenu(
     anchorContent: @Composable () -> Unit,
 ) {
     val entries =
-        remember(sortMode, onSortSelected) {
+        remember(sortMode, onSortSelected, onDismiss) {
             listOf(
                 DropdownEntry(
                     items =
@@ -140,7 +149,10 @@ internal fun BoxScope.AccessControlSortMenu(
                             DropdownItem(
                                 text = mode.displayName,
                                 selected = mode == sortMode,
-                                onClick = { onSortSelected(mode) },
+                                onClick = {
+                                    onSortSelected(mode)
+                                    onDismiss()
+                                },
                             )
                         }
                 )

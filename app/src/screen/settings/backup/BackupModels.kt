@@ -72,7 +72,6 @@ data class AppSettingsBackup(
     val autoUpdateCurrentProfileOnStart: Boolean = true,
     val excludeFromRecents: Boolean = false,
     val showTrafficNotification: Boolean = true,
-    val bottomBarAutoHide: Boolean = true,
     val topBarBlurEnabled: Boolean = false,
     val classicHomeEnabled: Boolean = false,
     val useSystemWallpaper: Boolean = true,

@@ -97,7 +97,7 @@ private fun BoxScope.LogLevelFilterMenu(
     anchor: GlassPopupAnchor,
 ) {
     val entries =
-        remember(levelFilter, onSelect) {
+        remember(levelFilter, onSelect, onDismiss) {
             listOf(
                 DropdownEntry(
                     items =
@@ -105,7 +105,10 @@ private fun BoxScope.LogLevelFilterMenu(
                             DropdownItem(
                                 text = filter.label,
                                 selected = filter == levelFilter,
-                                onClick = { if (filter != levelFilter) onSelect(filter) },
+                                onClick = {
+                                    if (filter != levelFilter) onSelect(filter)
+                                    onDismiss()
+                                },
                             )
                         }
                 )
@@ -157,7 +160,16 @@ fun LogScreen(navigator: Navigator) {
                     levelFilterAnchor = levelFilterAnchor,
                     onLevelFilterClick = { showLevelPopup = true },
                 )
-            }
+            },
+            pageOverlay = {
+                LogLevelFilterMenu(
+                    show = showLevelPopup,
+                    onDismiss = { showLevelPopup = false },
+                    levelFilter = screen.levelFilter,
+                    onSelect = viewModel::setLevelFilter,
+                    anchor = levelFilterAnchor,
+                )
+            },
         ) { innerPadding ->
             LogPageContent(
                 search = search,
@@ -175,14 +187,6 @@ fun LogScreen(navigator: Navigator) {
             onQueryChange = viewModel::setSearchQuery,
             searchListState = searchListState,
             bottomPadding = mainLikePadding.calculateBottomPadding(),
-        )
-
-        LogLevelFilterMenu(
-            show = showLevelPopup,
-            onDismiss = { showLevelPopup = false },
-            levelFilter = screen.levelFilter,
-            onSelect = viewModel::setLevelFilter,
-            anchor = levelFilterAnchor,
         )
     }
 }
@@ -234,9 +238,11 @@ private fun LogSearchOverlay(
         onQueryChange = onQueryChange,
         hasResults = screen.filteredEntries.isNotEmpty(),
         emptyResult = {
-            CenteredText(
-                firstLine = YumeTxt.Log.Empty.NoResults,
-                secondLine = screen.searchQuery,
+            EmptyState(
+                scene = EmptyScene.Search,
+                title = YumeTxt.Log.Empty.NoResults,
+                description = screen.searchQuery,
+                modifier = Modifier.fillMaxSize(),
             )
         },
     ) {
@@ -280,7 +286,7 @@ private fun LogTopBar(
                     Modifier.glassPopupAnchor(
                         anchor = levelFilterAnchor,
                         cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                        floating = true,
+                        floating = scrollBehavior.state.contentOffset < -1f,
                     ),
             ) {
                 Icon(
@@ -300,6 +306,13 @@ private fun LogTopBar(
  */
 @Composable
 private fun LogEmptyHint(connectionState: LogConnectionState, levelFilter: LogLevelFilter) {
+    val scene =
+        when {
+            connectionState == LogConnectionState.Connecting -> EmptyScene.Offline
+            connectionState == LogConnectionState.Retrying -> EmptyScene.Offline
+            levelFilter != LogLevelFilter.All -> EmptyScene.Search
+            else -> EmptyScene.Inbox
+        }
     val (firstLine, secondLine) =
         when {
             connectionState == LogConnectionState.Connecting ->
@@ -312,7 +325,7 @@ private fun LogEmptyHint(connectionState: LogConnectionState, levelFilter: LogLe
 
             else -> YumeTxt.Log.Empty.NoLogs to YumeTxt.Log.Empty.LiveHint
         }
-    CenteredText(firstLine = firstLine, secondLine = secondLine)
+    EmptyState(scene = scene, title = firstLine, description = secondLine, modifier = Modifier.fillMaxSize())
 }
 
 @Composable

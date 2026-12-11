@@ -71,23 +71,29 @@ fun RulesScreen(
     }
     when {
         uiState.isLoading && uiState.rules.isEmpty() -> {
-            CenteredText(
-                firstLine = YumeTxt.Rules.Empty.Loading,
-                secondLine = YumeTxt.Rules.Empty.LoadingHint,
+            EmptyState(
+                scene = EmptyScene.Inbox,
+                title = YumeTxt.Rules.Empty.Loading,
+                description = YumeTxt.Rules.Empty.LoadingHint,
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
         !uiState.isRunning && uiState.rules.isEmpty() -> {
-            CenteredText(
-                firstLine = YumeTxt.Rules.Empty.NotRunning,
-                secondLine = YumeTxt.Rules.Empty.NotRunningHint,
+            EmptyState(
+                scene = EmptyScene.Offline,
+                title = YumeTxt.Rules.Empty.NotRunning,
+                description = YumeTxt.Rules.Empty.NotRunningHint,
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
         uiState.rules.isEmpty() -> {
-            CenteredText(
-                firstLine = YumeTxt.Rules.Empty.NoRules,
-                secondLine = YumeTxt.Rules.Empty.NoRulesHint,
+            EmptyState(
+                scene = EmptyScene.Inbox,
+                title = YumeTxt.Rules.Empty.NoRules,
+                description = YumeTxt.Rules.Empty.NoRulesHint,
+                modifier = Modifier.fillMaxSize(),
             )
         }
 

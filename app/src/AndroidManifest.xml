@@ -110,15 +110,6 @@
         </activity>
 
         <activity
-            android:name=".ProxySheetActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:finishOnTaskLaunch="true"
-            android:launchMode="singleInstance"
-            android:taskAffinity=""
-            android:theme="@style/Theme.YumeBox.Translucent.Popup"/>
-
-        <activity
             android:name=".WebViewActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"

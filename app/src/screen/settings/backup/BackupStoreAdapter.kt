@@ -50,7 +50,6 @@ internal class BackupStoreAdapter(
                     autoUpdateCurrentProfileOnStart = appSettings.autoUpdateCurrentProfileOnStart.value,
                     excludeFromRecents = appSettings.excludeFromRecents.value,
                     showTrafficNotification = appSettings.showTrafficNotification.value,
-                    bottomBarAutoHide = appSettings.bottomBarAutoHide.value,
                     topBarBlurEnabled = appSettings.topBarBlurEnabled.value,
                     classicHomeEnabled = appSettings.classicHomeEnabled.value,
                     useSystemWallpaper = appSettings.useSystemWallpaper.value,
@@ -171,7 +170,6 @@ internal class BackupStoreAdapter(
             appSettings.autoUpdateCurrentProfileOnStart,
             appSettings.excludeFromRecents,
             appSettings.showTrafficNotification,
-            appSettings.bottomBarAutoHide,
             appSettings.topBarBlurEnabled,
             appSettings.classicHomeEnabled,
             appSettings.useSystemWallpaper,
@@ -251,7 +249,6 @@ internal class BackupStoreAdapter(
         appSettings.autoUpdateCurrentProfileOnStart.set(value.autoUpdateCurrentProfileOnStart)
         appSettings.excludeFromRecents.set(value.excludeFromRecents)
         appSettings.showTrafficNotification.set(value.showTrafficNotification)
-        appSettings.bottomBarAutoHide.set(value.bottomBarAutoHide)
         appSettings.topBarBlurEnabled.set(value.topBarBlurEnabled)
         appSettings.classicHomeEnabled.set(value.classicHomeEnabled)
         appSettings.useSystemWallpaper.set(value.useSystemWallpaper)

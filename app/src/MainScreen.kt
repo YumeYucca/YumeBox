@@ -77,7 +77,6 @@ internal fun MainScreen(
         )
     val mainPagerState = pageModel.pager
 
-    val bottomBarAutoHideEnabled by appSettingsViewModel.bottomBarAutoHide.state.collectAsState()
     // Glass backdrop feeding the floating bottom bar's frosted capsule — force-enabled:
     // glass is the design now (solid fallback only on devices without RuntimeShader), the
     // legacy blur toggle no longer gates it. The capture draws an opaque surface first so
@@ -113,7 +112,6 @@ internal fun MainScreen(
                     }
             }
         }
-    val bottomBarScrollBehavior = rememberBottomBarScrollBehavior(autoHideEnabled = bottomBarAutoHideEnabled)
     // A bound reference is a new object per recomposition, and the host compares its arguments.
     val onSplitLeftFractionChange: (Float) -> Unit =
         remember(appSettingsViewModel) { appSettingsViewModel::onSplitLeftRatioChange }
@@ -183,7 +181,6 @@ internal fun MainScreen(
         LocalBottomBarTrailingAction provides bottomBarTrailingAction,
         LocalMainPagerState provides mainPagerState,
         LocalHandlePageChange provides handlePageChange,
-        LocalBottomBarScrollBehavior provides bottomBarScrollBehavior,
         LocalGlassBackdrop provides glassBackdrop,
         LocalUseSystemWallpaper provides useSystemWallpaper,
     ) {

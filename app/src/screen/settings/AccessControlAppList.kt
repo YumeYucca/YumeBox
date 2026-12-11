@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.state.ToggleableState
@@ -117,11 +116,4 @@ private fun AccessControlAppIcon(
         contentDescription = contentDescription,
         modifier = modifier.size(imageSize),
     )
-}
-
-@Composable
-internal fun AccessControlSearchEmptyState(text: String, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = text, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-    }
 }

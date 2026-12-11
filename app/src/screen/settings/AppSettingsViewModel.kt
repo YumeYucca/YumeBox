@@ -71,7 +71,6 @@ class AppSettingsViewModel(
     val notificationSecondLine: Preference<NotificationLineContent> = settings.notificationSecondLine
     val notificationFirstLineText: Preference<String> = settings.notificationFirstLineText
     val notificationSecondLineText: Preference<String> = settings.notificationSecondLineText
-    val bottomBarAutoHide: Preference<Boolean> = settings.bottomBarAutoHide
     val topBarBlurEnabled: Preference<Boolean> = settings.topBarBlurEnabled
     val classicHomeEnabled: Preference<Boolean> = settings.classicHomeEnabled
     val useSystemWallpaper: Preference<Boolean> = settings.useSystemWallpaper
@@ -120,7 +119,6 @@ class AppSettingsViewModel(
         val appLanguage: AppLanguage = AppLanguage.System,
         val themeSeedColorArgb: Long = 0L,
         val invertOnPrimaryColors: Boolean = false,
-        val bottomBarAutoHide: Boolean = false,
         val topBarBlurEnabled: Boolean = false,
         val pageScale: Float = 1f,
         val classicHomeEnabled: Boolean = false,
@@ -134,14 +132,12 @@ class AppSettingsViewModel(
                     appLanguage.state,
                     themeSeedColorArgb.state,
                     invertOnPrimaryColors.state,
-                    bottomBarAutoHide.state,
-                ) { theme, lang, seed, invert, bottomBar ->
+                ) { theme, lang, seed, invert ->
                     InterfaceSectionState(
                         themeMode = theme,
                         appLanguage = lang,
                         themeSeedColorArgb = seed,
                         invertOnPrimaryColors = invert,
-                        bottomBarAutoHide = bottomBar,
                     )
                 },
                 combine(
@@ -172,7 +168,6 @@ class AppSettingsViewModel(
                     appLanguage = appLanguage.value,
                     themeSeedColorArgb = themeSeedColorArgb.value,
                     invertOnPrimaryColors = invertOnPrimaryColors.value,
-                    bottomBarAutoHide = bottomBarAutoHide.value,
                     topBarBlurEnabled = topBarBlurEnabled.value,
                     pageScale = pageScale.value,
                     classicHomeEnabled = classicHomeEnabled.value,
@@ -329,8 +324,6 @@ class AppSettingsViewModel(
     fun onThemeSeedColorChange(argb: Long) = themeSeedColorArgb.set(argb)
 
     fun onInvertOnPrimaryColorsChange(enabled: Boolean) = invertOnPrimaryColors.set(enabled)
-
-    fun onBottomBarAutoHideChange(enabled: Boolean) = bottomBarAutoHide.set(enabled)
 
     fun onTopBarBlurEnabledChange(enabled: Boolean) = topBarBlurEnabled.set(enabled)
 

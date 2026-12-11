@@ -169,11 +169,6 @@ private fun AppInterfaceSettingsSection(viewModel: AppSettingsViewModel) {
             },
         )
         PreferenceSwitchItem(
-            title = YumeTxt.AppSettings.Interface.AutoHideNavbarTitle,
-            checked = section.bottomBarAutoHide,
-            onCheckedChange = viewModel::onBottomBarAutoHideChange,
-        )
-        PreferenceSwitchItem(
             title = YumeTxt.AppSettings.Interface.TopBarBlurTitle,
             checked = section.topBarBlurEnabled,
             onCheckedChange = viewModel::onTopBarBlurEnabledChange,

@@ -26,12 +26,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,11 +48,15 @@ import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStackHost
 import com.github.yumeyucca.yumebox.presentation.screen.ProxyShellNodeDetail
 import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.LocalOverlayBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.LocalRootOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.verticalBounceContentTransform
 import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Hosts the main pager (and optional tablet dual-pane shell).
@@ -72,13 +78,11 @@ internal fun MainContentHost(
 ) {
     val detailNavigator = detailStack.navigator
     val visibleBottomBarReservedHeight = rememberBottomBarReservedHeight()
-    // The bar yields to scrolling, and the space it takes has to yield with it: reserving a full
-    // bar's worth of padding while it is auto-hidden left a dead band under every list.
-    val bottomBarScrollBehavior = LocalBottomBarScrollBehavior.current
-    val barShown = bottomBarVisible && (bottomBarScrollBehavior?.isBottomBarVisible ?: true)
+    // The bar yields to the page that hides it, and the space it takes has to yield with it:
+    // reserving a full bar's worth of padding while it is hidden left a dead band under every list.
     val bottomBarReservedHeight by
         animateDpAsState(
-            targetValue = if (barShown) visibleBottomBarReservedHeight else UiDp.dp0,
+            targetValue = if (bottomBarVisible) visibleBottomBarReservedHeight else UiDp.dp0,
             // Matches the bar's own hide duration (BottomBar's exit translate): a longer tween would keep
             // a strip of padding after the bar has already left the screen.
             animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
@@ -92,61 +96,80 @@ internal fun MainContentHost(
     if (windowLayoutMode.usesSplitShell) {
         DualPaneLayout(
             left = {
-                Scaffold { leftPadding ->
-                    MainPagerHost(
-                        layoutMode = leftLayoutMode,
-                        mainInnerPadding =
-                            paneInnerPadding(
-                                scaffoldPadding = leftPadding,
-                                reserveBottomBar = true,
-                                bottomBarReservedHeight = bottomBarReservedHeight,
-                                horizontalInset = PaneHorizontalInset.Start,
-                            ),
-                        mainPagerState = mainPagerState,
-                        pagerFlingBehavior = pagerFlingBehavior,
-                        tabs = tabs,
-                        bottomBarVisible = bottomBarVisible,
-                        home = home,
-                        onOpenPanel = onOpenPanel,
-                    )
+                val surfaceColor = MiuixTheme.colorScheme.surface
+                val leftOverlayBackdrop = rememberLayerBackdrop()
+                CompositionLocalProvider(
+                    LocalRootOverlayBackdrop provides leftOverlayBackdrop,
+                    LocalOverlayBackdrop provides leftOverlayBackdrop,
+                ) {
+                    Scaffold { leftPadding ->
+                        Box(Modifier.fillMaxSize().layerBackdrop(leftOverlayBackdrop).background(surfaceColor)) {
+                            MainPagerHost(
+                                layoutMode = leftLayoutMode,
+                                mainInnerPadding =
+                                    paneInnerPadding(
+                                        scaffoldPadding = leftPadding,
+                                        reserveBottomBar = true,
+                                        bottomBarReservedHeight = bottomBarReservedHeight,
+                                        horizontalInset = PaneHorizontalInset.Start,
+                                    ),
+                                mainPagerState = mainPagerState,
+                                pagerFlingBehavior = pagerFlingBehavior,
+                                tabs = tabs,
+                                bottomBarVisible = bottomBarVisible,
+                                home = home,
+                                onOpenPanel = onOpenPanel,
+                            )
+                        }
+                    }
                 }
             },
             right = {
-                Scaffold { rightPadding ->
-                    val rightInnerPadding =
-                        paneInnerPadding(
-                            scaffoldPadding = rightPadding,
-                            // The bar belongs to the shell's own bottom, not to this pane.
-                            reserveBottomBar = false,
-                            bottomBarReservedHeight = bottomBarReservedHeight,
-                            horizontalInset = PaneHorizontalInset.End,
-                        )
-                    // The pane shows the node detail only while the stack still holds nothing but the
-                    // placeholder root that the proxy tab resets to: anything the user opened (a deep
-                    // link, the routing page) therefore always wins over the node pane.
-                    // Remembered so the node pane keeps skipping: a fresh lambda would make it
-                    // recompose every time this pane does.
-                    val openRoutingInPane: () -> Unit =
-                        remember(detailNavigator) {
-                            { detailNavigator.push(Route.RulesAndProviders(RulesProvidersTab.Rules)) }
-                        }
-                    val detailChildStack by detailStack.value.subscribeAsState()
-                    val showProxyNodes =
-                        tabs.settled == BottomBarDestination.Proxy &&
-                            detailChildStack.active.configuration == PaneRestingRoute
-                    AnimatedContent(
-                        targetState = showProxyNodes,
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = { verticalBounceContentTransform(forward = targetState) },
-                        label = "split_shell_right_pane",
-                    ) { nodesVisible ->
-                        if (nodesVisible) {
-                            ProxyShellNodeDetail(
-                                mainInnerPadding = rightInnerPadding,
-                                onOpenRouting = openRoutingInPane,
+                val surfaceColor = MiuixTheme.colorScheme.surface
+                val rightOverlayBackdrop = rememberLayerBackdrop()
+                CompositionLocalProvider(
+                    LocalGlassBackdrop provides null,
+                    LocalRootOverlayBackdrop provides rightOverlayBackdrop,
+                    LocalOverlayBackdrop provides rightOverlayBackdrop,
+                ) {
+                    Scaffold { rightPadding ->
+                        val rightInnerPadding =
+                            paneInnerPadding(
+                                scaffoldPadding = rightPadding,
+                                // The bar belongs to the shell's own bottom, not to this pane.
+                                reserveBottomBar = false,
+                                bottomBarReservedHeight = bottomBarReservedHeight,
+                                horizontalInset = PaneHorizontalInset.End,
                             )
-                        } else {
-                            RouteStackHost(stack = detailStack)
+                        // The pane shows the node detail only while the stack still holds nothing but the
+                        // placeholder root that the proxy tab resets to: anything the user opened (a deep
+                        // link, the routing page) therefore always wins over the node pane.
+                        // Remembered so the node pane keeps skipping: a fresh lambda would make it
+                        // recompose every time this pane does.
+                        val openRoutingInPane: () -> Unit =
+                            remember(detailNavigator) {
+                                { detailNavigator.push(Route.RulesAndProviders(RulesProvidersTab.Rules)) }
+                            }
+                        val detailChildStack by detailStack.value.subscribeAsState()
+                        val showProxyNodes =
+                            tabs.settled == BottomBarDestination.Proxy &&
+                                detailChildStack.active.configuration == PaneRestingRoute
+                        Box(Modifier.fillMaxSize().layerBackdrop(rightOverlayBackdrop).background(surfaceColor)) {
+                            AnimatedContent(
+                                targetState = showProxyNodes,
+                                modifier = Modifier.fillMaxSize(),
+                                transitionSpec = { verticalBounceContentTransform(forward = targetState) },
+                                label = "split_shell_right_pane",
+                            ) { nodesVisible ->
+                                if (nodesVisible) {
+                                    ProxyShellNodeDetail(
+                                        mainInnerPadding = rightInnerPadding,
+                                        onOpenRouting = openRoutingInPane,
+                                    )
+                                } else {
+                                    RouteStackHost(stack = detailStack)
+                                }
+                            }
                         }
                     }
                 }
@@ -158,23 +181,32 @@ internal fun MainContentHost(
             onLeftFractionChange = onSplitLeftFractionChange,
         )
     } else {
-        Scaffold { innerPadding ->
-            MainPagerHost(
-                layoutMode = windowLayoutMode,
-                mainInnerPadding =
-                    paneInnerPadding(
-                        scaffoldPadding = innerPadding,
-                        reserveBottomBar = true,
-                        bottomBarReservedHeight = bottomBarReservedHeight,
-                        horizontalInset = PaneHorizontalInset.Both,
-                    ),
-                mainPagerState = mainPagerState,
-                pagerFlingBehavior = pagerFlingBehavior,
-                tabs = tabs,
-                bottomBarVisible = bottomBarVisible,
-                home = home,
-                onOpenPanel = onOpenPanel,
-            )
+        val surfaceColor = MiuixTheme.colorScheme.surface
+        val overlayBackdrop = rememberLayerBackdrop()
+        CompositionLocalProvider(
+            LocalRootOverlayBackdrop provides overlayBackdrop,
+            LocalOverlayBackdrop provides overlayBackdrop,
+        ) {
+            Scaffold { innerPadding ->
+                Box(Modifier.fillMaxSize().layerBackdrop(overlayBackdrop).background(surfaceColor)) {
+                    MainPagerHost(
+                        layoutMode = windowLayoutMode,
+                        mainInnerPadding =
+                            paneInnerPadding(
+                                scaffoldPadding = innerPadding,
+                                reserveBottomBar = true,
+                                bottomBarReservedHeight = bottomBarReservedHeight,
+                                horizontalInset = PaneHorizontalInset.Both,
+                            ),
+                        mainPagerState = mainPagerState,
+                        pagerFlingBehavior = pagerFlingBehavior,
+                        tabs = tabs,
+                        bottomBarVisible = bottomBarVisible,
+                        home = home,
+                        onOpenPanel = onOpenPanel,
+                    )
+                }
+            }
         }
     }
 }

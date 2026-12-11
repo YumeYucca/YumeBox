@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
@@ -45,7 +44,6 @@ import org.koin.androidx.compose.koinViewModel
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Tab label, listed in [ConnectionTab] order; the segmented row indexes tabs by ordinal. */
 private val ConnectionTab.label: String
@@ -126,7 +124,8 @@ private fun ConnectionListScaffold(
     val listStartPadding = spacing.screenHorizontal
     val listEndPadding = spacing.screenHorizontal
     val tabs = ConnectionTab.entries.map { it.label }
-    val emptyText =
+    val emptyScene = if (screen.state.searchQuery.isNotEmpty()) EmptyScene.Search else EmptyScene.Inbox
+    val emptyTitle =
         when {
             screen.state.isLoading -> YumeTxt.Connection.Loading
             screen.state.searchQuery.isNotEmpty() -> YumeTxt.Connection.NoResults
@@ -167,8 +166,9 @@ private fun ConnectionListScaffold(
 
                 if (screen.filteredConnections.isEmpty()) {
                     item {
-                        ConnectionEmptyText(
-                            text = emptyText,
+                        EmptyState(
+                            scene = emptyScene,
+                            title = emptyTitle,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -199,8 +199,10 @@ private fun ConnectionSearchOverlay(
         onQueryChange = onQueryChange,
         hasResults = screen.filteredConnections.isNotEmpty(),
         emptyResult = {
-            ConnectionEmptyText(
-                text = YumeTxt.Connection.NoResults,
+            EmptyState(
+                scene = EmptyScene.Search,
+                title = YumeTxt.Connection.NoResults,
+                description = screen.state.searchQuery,
                 modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding),
             )
         },
@@ -230,21 +232,6 @@ private fun LazyListScope.connectionItems(
             connectionInfo = connection,
             onClick = { onConnectionClick(connection) },
             modifier = Modifier.padding(vertical = AppTheme.spacing.space6),
-        )
-    }
-}
-
-/** The slice's one quiet, centered empty-state line. */
-@Composable
-internal fun ConnectionEmptyText(text: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.padding(AppTheme.spacing.space32),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }

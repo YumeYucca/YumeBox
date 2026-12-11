@@ -44,6 +44,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -53,7 +54,7 @@ import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Which card's actions menu is on screen, and the switch it morphs out of. */
+/** Which card's actions menu is on screen, and the badge it morphs out of. */
 private class ProfileActionsTarget(
     val profileId: String,
     val anchor: GlassPopupAnchor,
@@ -74,7 +75,14 @@ internal fun ProfilesPageContent(
     val scrollBehavior = MiuixScrollBehavior()
     val downloadProgress by profilesViewModel.downloadProgress.collectAsState()
     val isBusy = downloadProgress != null
-    val addProfile = { state.addRequest = AddProfileRequest() }
+    val addProfile = {
+        scope.launch {
+            // Let the navigation button finish its pressed interaction before the sheet enters and takes input focus.
+            delay(100)
+            state.addRequest = AddProfileRequest()
+        }
+        Unit
+    }
     // List actions are ignored while an import or update is in flight. Read live at click time, not
     // captured, so a click that lands after the download finished still goes through.
     val ifIdle: (() -> Unit) -> Unit = { action -> if (profilesViewModel.downloadProgress.value == null) action() }
@@ -100,17 +108,13 @@ internal fun ProfilesPageContent(
                     profilesViewModel.updateProfile(profile.uuid)
                 }
 
-                ProfileAction.ShareFile -> {
-                    shareProfileFile(profile)
-                }
-
-                ProfileAction.ShareLink -> {
-                    shareProfileLink(profile)
-                }
-
                 ProfileAction.Delete -> {
                     state.deleteTarget = profile
-                    state.showDelete = true
+                    scope.launch {
+                        // Give the glass action menu time to finish collapsing before opening confirmation.
+                        delay(300)
+                        state.showDelete = true
+                    }
                 }
             }
         }
@@ -140,21 +144,16 @@ internal fun ProfilesPageContent(
             tint = MiuixTheme.colorScheme.onSurface,
         )
     }
-    // Keep the popup outside the Scaffold body recorder. Its route-local backdrop is supplied by GlassScaffold and
-    // sampled from contentOverlay, which is a sibling of the recorded body as in Miuix's glass popup demo.
     val fallbackAnchor = rememberGlassPopupAnchor()
     val target = actionsTarget
     val targetProfile = target?.let { current -> profiles.firstOrNull { it.uuid.toString() == current.profileId } }
-    // A profile can leave the list while its menu is open (for example, it is deleted from the menu itself); do not
-    // let a later refresh reopen the menu if that id reappears.
-    LaunchedEffect(target, targetProfile) {
-        if (target != null && targetProfile == null) {
-            actionsShow = false
-            actionsTarget = null
-        }
-    }
-    val menuProfile = targetProfile ?: profiles.firstOrNull()
-    val menuAnchor = if (target != null && targetProfile != null) target.anchor else fallbackAnchor
+    // Keep the profile the menu opened on. Looking it up live drops the panel the moment that profile leaves the list,
+    // which is also when the menu is supposed to collapse.
+    var displayedProfile by remember { mutableStateOf<Profile?>(null) }
+    if (targetProfile != null) displayedProfile = targetProfile
+    LaunchedEffect(target, targetProfile) { if (target != null && targetProfile == null) actionsShow = false }
+    val menuProfile = displayedProfile
+    val menuAnchor = target?.anchor ?: fallbackAnchor
 
     Box(Modifier.fillMaxSize()) {
         GlassScaffold(
@@ -164,25 +163,27 @@ internal fun ProfilesPageContent(
                     scrollBehavior = scrollBehavior,
                 )
             },
-            contentOverlay = { _ ->
-                if (menuProfile != null) {
-                    Box(Modifier.fillMaxSize()) {
-                        ProfileActionsMenu(
-                            show = actionsShow && targetProfile != null,
-                            onDismiss = { actionsShow = false },
-                            anchor = menuAnchor,
-                            profile = menuProfile,
-                            isDownloading = isBusy,
-                            onToggleRequest = { onToggleProfile(menuProfile, !menuProfile.active) },
-                            onAction = { action -> onProfileAction(menuProfile, action) },
-                        )
-                    }
-                }
+            pageOverlay = {
+                ProfileActionsMenu(
+                    show = actionsShow,
+                    onDismiss = { actionsShow = false },
+                    anchor = menuAnchor,
+                    profile = menuProfile,
+                    isDownloading = isBusy,
+                    onToggleRequest = { profile -> onToggleProfile(profile, !profile.active) },
+                    onAction = onProfileAction,
+                )
             },
         ) { innerPadding ->
             Box(Modifier.fillMaxSize()) {
                 if (profiles.isEmpty()) {
-                    ProfileEmptyAddGuide(onClick = addProfile)
+                    EmptyState(
+                        scene = EmptyScene.Inbox,
+                        title = YumeTxt.ProfilesPage.Empty.NoProfiles,
+                        description = YumeTxt.ProfilesPage.Empty.Hint,
+                        modifier = Modifier.fillMaxSize(),
+                        playIllustration = isActive,
+                    )
                 } else {
                     ProfilesList(
                         profiles = profiles,
@@ -204,7 +205,6 @@ internal fun ProfilesPageContent(
                 )
             }
         }
-
     }
 }
 
@@ -238,47 +238,6 @@ private fun ProfilesList(
                     onActionsClick = { onActionsOpen(profile, actionsAnchor) },
                     modifier = Modifier.longPressDraggableHandle(),
                     onToggleEnabled = onToggleProfile,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileEmptyAddGuide(onClick: () -> Unit) {
-    val spacing = AppTheme.spacing
-    val primary = MiuixTheme.colorScheme.primary
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        EmptyResourceIllustration()
-        Spacer(modifier = Modifier.height(spacing.space16))
-        AppCard(
-            modifier = Modifier.wrapContentWidth(),
-            cornerRadius = AppTheme.radii.full,
-            insideMargin = PaddingValues(horizontal = spacing.space16, vertical = spacing.space10),
-            colors =
-                CardDefaults.defaultColors(
-                    color = primary.copy(alpha = AppTheme.opacity.subtle),
-                    contentColor = primary,
-                ),
-            onClick = onClick,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Yume.BadgePlus,
-                    contentDescription = YumeTxt.ProfilesPage.Action.AddProfile,
-                    tint = primary,
-                    modifier = Modifier.size(UiDp.dp20),
-                )
-                Spacer(modifier = Modifier.width(spacing.space8))
-                Text(
-                    text = YumeTxt.ProfilesPage.Action.AddProfile,
-                    style = MiuixTheme.textStyles.body1,
-                    color = primary,
                 )
             }
         }
