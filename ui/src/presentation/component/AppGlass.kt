@@ -22,12 +22,12 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
+import androidx.compose.foundation.Indication
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Indication
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -76,18 +76,21 @@ fun Modifier.appTextureBlur(
         contentBlendMode = contentBlendMode,
     )
 
-fun Modifier.appSquircleClip(radius: Dp): Modifier = squircleClip(radius)
+@Composable fun Modifier.appSquircleClip(radius: Dp): Modifier = squircleClip(radius)
 
+@Composable
 fun Modifier.appSquircleBackground(
     color: Color,
     radius: Dp,
 ): Modifier = squircleBackground(color, radius)
 
+@Composable
 fun Modifier.appSquircleSurface(
     color: Color,
     radius: Dp,
 ): Modifier = squircleSurface(color, radius)
 
+@Composable
 fun Modifier.appSquircleBorder(
     width: Dp,
     color: Color,
@@ -102,6 +105,6 @@ fun appRuntimeShader(fragment: String): AppRuntimeShader = RuntimeShader(fragmen
 fun AppRuntimeShader.appBrush(): Brush = asBrush()
 
 /** Physical corner radius reported by the device, used to keep the Moe home chrome in step with the screen. */
-fun appCornerRadius(): Dp = getRoundedCorner()
+@Composable fun appCornerRadius(): Dp = getRoundedCorner()
 
 fun appSinkFeedback(): Indication = SinkFeedback()
