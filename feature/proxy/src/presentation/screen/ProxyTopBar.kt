@@ -20,8 +20,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -30,7 +28,6 @@ import com.github.yumeyucca.yumebox.presentation.component.SearchPagerState
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -42,7 +39,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 顶栏只做 chrome:"更多"按钮带着页面根提供的 [menuAnchor],弹窗本体由页面根组合(顶栏会裁掉自己的内容)。
+ * 顶栏只做 chrome:菜单锚点留在页面根。策略组和节点组的切换在分组列表里,不进顶栏——`bottomContent` 的高度会计进大标题的折叠量,tab 会跟着被顶上去。
  *
  * 测速等页面命令在导航栏尾部的独立操作里,顶栏只留这一枚菜单触发钮。
  */
@@ -67,7 +64,7 @@ internal fun ProxyTopBar(
                     Modifier.glassPopupAnchor(
                         anchor = menuAnchor,
                         cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                        floating = true,
+                        floating = scrollBehavior.state.contentOffset < -1f,
                     ),
             ) {
                 Icon(

@@ -201,7 +201,17 @@ fun OverrideListScreen(
                         }
                     },
                 )
-            }
+            },
+            pageOverlay = {
+                OverrideConfigActionsMenu(
+                    show = showActionsMenu,
+                    onDismiss = {
+                        showActionsMenu = false
+                        actionsTarget = null
+                    },
+                    target = actionsTarget,
+                )
+            },
         ) { paddingValues ->
             StandalonePageList(
                 scrollBehavior = scrollBehavior,
@@ -280,12 +290,6 @@ fun OverrideListScreen(
                 onDismiss = { dialog = null },
             )
         }
-
-        OverrideConfigActionsMenu(
-            show = showActionsMenu,
-            onDismiss = { showActionsMenu = false },
-            target = actionsTarget,
-        )
     }
 }
 

@@ -61,9 +61,12 @@ internal class ProxyPageState(
     val twoColumnNodes: Boolean,
     val proxyListTabs: List<String>,
     val displayedProxyGroups: List<ProxyGroupInfo>,
+    private val strategyProxyGroups: List<ProxyGroupInfo>,
+    private val nodeOnlyProxyGroups: List<ProxyGroupInfo>,
     val selectedGroupName: String?,
     val selectedNodeGroup: ProxyGroupInfo?,
     val groupListState: LazyListState,
+    val nodeGroupListState: LazyListState,
     val nodeListState: LazyListState,
     val tabCollapseState: ProxyTabScrollState,
     val activeScrollSurface: Any?,
@@ -73,6 +76,16 @@ internal class ProxyPageState(
     /** 策略页当前停在哪个 tab。 */
     val proxyListTabIndex: Int
         get() = proxyListTabIndexState.value
+
+    /** Groups belonging to one category tab, including the tab that is sliding out. */
+    fun groupsForTab(index: Int): List<ProxyGroupInfo> =
+        when {
+            proxyListTabs.isEmpty() -> displayedProxyGroups
+            index == 0 -> strategyProxyGroups
+            else -> nodeOnlyProxyGroups
+        }
+
+    fun listStateForTab(index: Int): LazyListState = if (index == 0) groupListState else nodeGroupListState
 
     var nodeSearchQuery: String
         get() = nodeSearchQueryState.value
@@ -158,7 +171,8 @@ internal fun rememberProxyPageState(
         }
     }
 
-    val groupListState = rememberSavedListState()
+    val groupListState = rememberSavedListState("strategy")
+    val nodeGroupListState = rememberSavedListState("node-groups")
     val nodeListState = rememberSavedListState(selectedGroupName)
     val splitDetailGridState = remember { mutableStateOf<LazyGridState?>(null) }
     val tabCollapseState = rememberProxyTabScrollState()
@@ -187,7 +201,8 @@ internal fun rememberProxyPageState(
         pane == ProxyPageMode.SplitMaster || (pane == ProxyPageMode.Compact && selectedGroupName == null)
     val activeScrollSurface: Any? =
         when {
-            showsGroupList -> groupListState
+            showsGroupList ->
+                if (proxyListTabs.isNotEmpty() && proxyListTabIndex != 0) nodeGroupListState else groupListState
             twoColumnNodes -> splitDetailGridState.value
             else -> nodeListState
         }
@@ -212,9 +227,12 @@ internal fun rememberProxyPageState(
         twoColumnNodes = twoColumnNodes,
         proxyListTabs = proxyListTabs,
         displayedProxyGroups = displayedProxyGroups,
+        strategyProxyGroups = strategyProxyGroups,
+        nodeOnlyProxyGroups = nodeOnlyProxyGroups,
         selectedGroupName = selectedGroupName,
         selectedNodeGroup = selectedNodeGroup,
         groupListState = groupListState,
+        nodeGroupListState = nodeGroupListState,
         nodeListState = nodeListState,
         tabCollapseState = tabCollapseState,
         activeScrollSurface = activeScrollSurface,

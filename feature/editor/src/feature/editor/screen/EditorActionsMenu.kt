@@ -30,6 +30,10 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.lucide.Redo2
+import io.github.yumeyucca.lucide.lucide.RemoveFormatting
+import io.github.yumeyucca.lucide.lucide.Undo2
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
@@ -40,10 +44,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private val EditorFontSizes = listOf(12f, 14f, 16f, 18f, 20f, 24f)
 
 /**
- * Undo/redo, formatting and the font sizes, as Miuix's own glass dropdown.
+ * Undo/redo, formatting and the font sizes, as a glass menu.
  *
- * Composed by the page root: the bar clips its own contents and the panel layers are page-sized. The font sizes are a
- * `children` page the menu opens over itself, so every row stays a plain text row.
+ * Composed by the page root: the bar clips its own contents and the panel layers are page-sized. Undo, redo and format
+ * keep the icons they had before, drawn by GlassPopupItem at its own 24.dp. The font sizes are a page the menu opens
+ * over itself, and those rows stay plain text.
  */
 @Composable
 internal fun BoxScope.EditorActionsMenu(
@@ -67,6 +72,7 @@ internal fun BoxScope.EditorActionsMenu(
                         listOf(
                             DropdownItem(
                                 text = YumeTxt.Editor.Action.Redo,
+                                icon = { MenuIcon(Lucide.Redo2, it) },
                                 enabled = canRedo,
                                 onClick = {
                                     onRedo()
@@ -75,6 +81,7 @@ internal fun BoxScope.EditorActionsMenu(
                             ),
                             DropdownItem(
                                 text = YumeTxt.Editor.Action.Undo,
+                                icon = { MenuIcon(Lucide.Undo2, it) },
                                 enabled = canUndo,
                                 onClick = {
                                     onUndo()
@@ -83,6 +90,7 @@ internal fun BoxScope.EditorActionsMenu(
                             ),
                             DropdownItem(
                                 text = YumeTxt.Editor.Action.Format,
+                                icon = { MenuIcon(Lucide.RemoveFormatting, it) },
                                 onClick = {
                                     onFormat()
                                     onDismiss()
@@ -118,6 +126,15 @@ internal fun BoxScope.EditorActionsMenu(
         anchorContent = anchorContent,
         entries = entries,
         backdrop = glassSurfaceBackdrop(),
+    )
+}
+
+@Composable
+private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
+    Icon(
+        imageVector = imageVector,
+        contentDescription = null,
+        modifier = modifier.size(UiDp.dp18),
     )
 }
 

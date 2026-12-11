@@ -22,7 +22,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,7 +44,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
@@ -61,7 +59,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.pressable
@@ -171,78 +168,47 @@ internal fun NodeSelectableCard(
     paddingVertical: Dp,
     paddingHorizontal: Dp = UiDp.dp16,
     cornerRadius: Dp = UiDp.dp24,
-    content: @Composable BoxScope.(isSelected: Boolean, selectionProgress: Float) -> Unit,
+    content: @Composable BoxScope.(isSelected: Boolean) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hapticFeedback = LocalHapticFeedback.current
     val shape = RoundedCornerShape(cornerRadius)
     val backgroundColor = MiuixTheme.colorScheme.background
-    val selectionProgress by
-        animateFloatAsState(
-            targetValue = if (isSelected) 1f else 0f,
-            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-            label = "node_card_selection",
-        )
-    val selectionBorderColor by
-        animateColorAsState(
-            targetValue =
-                if (isSelected) {
-                    MiuixTheme.colorScheme.primary
-                } else {
-                    MiuixTheme.colorScheme.primary.copy(alpha = 0f)
-                },
-            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-            label = "node_card_selection_border",
-        )
-
-    // Selection ring mirrors ProfileCard: the ring is a later sibling at the card's own bounds,
-    // OUTSIDE the card body's clip — inside it, the RoundedCornerShape clip shaves the squircle
-    // stroke at the corners. squircleBorder paints behind its node, hence the overlay on top.
-    Box(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .let {
-                        if (onClick != null) {
-                            it.pressable(
-                                interactionSource = interactionSource,
-                                indication = SinkFeedback(),
-                            )
-                        } else {
-                            it
-                        }
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .let {
+                    if (onClick != null) {
+                        it.pressable(
+                            interactionSource = interactionSource,
+                            indication = SinkFeedback(),
+                        )
+                    } else {
+                        it
                     }
-                    .clip(shape)
-                    .background(backgroundColor)
-                    .let {
-                        if (onClick != null) {
-                            it.clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onClick = {
-                                    if (!isSelected) {
-                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                    }
-                                    onClick()
-                                },
-                            )
-                        } else {
-                            it
-                        }
+                }
+                .clip(shape)
+                .background(backgroundColor)
+                .let {
+                    if (onClick != null) {
+                        it.clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = {
+                                if (!isSelected) {
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                }
+                                onClick()
+                            },
+                        )
+                    } else {
+                        it
                     }
-                    .padding(horizontal = paddingHorizontal, vertical = paddingVertical)
-        ) {
-            content(isSelected, selectionProgress)
-        }
-        Box(
-            modifier =
-                Modifier.matchParentSize()
-                    .squircleBorder(
-                        width = 1.5.dp,
-                        color = selectionBorderColor,
-                        cornerRadius = cornerRadius,
-                    )
-        )
+                }
+                .padding(horizontal = paddingHorizontal, vertical = paddingVertical)
+    ) {
+        content(isSelected)
     }
 }
 
@@ -268,7 +234,7 @@ internal fun NodeCard(
         paddingVertical = sizes.nodeCardPaddingVertical,
         paddingHorizontal = if (compact) UiDp.dp12 else sizes.nodeCardPaddingHorizontal,
         cornerRadius = if (compact) UiDp.dp20 else UiDp.dp24,
-    ) { selected, _ ->
+    ) { selected ->
         val presentation =
             remember(proxy.name, proxy.title) {
                 resolveProxyDisplayPresentation(name = proxy.name, title = proxy.title)

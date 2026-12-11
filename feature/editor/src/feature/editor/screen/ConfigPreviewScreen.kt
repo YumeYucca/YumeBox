@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,11 +55,14 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ToolbarPosition
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -130,43 +134,71 @@ fun ConfigPreviewScreen(
                 TopBar(
                     title = title,
                     scrollBehavior = scrollBehavior,
-                    actions = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-                            GlassIconButton(onClick = saveContent) {
-                                Icon(
-                                    imageVector = Yume.Check,
-                                    contentDescription = YumeTxt.Editor.Action.Save,
-                                    modifier = Modifier.size(UiDp.dp22),
-                                    tint =
-                                        if (onSave != null && !isSaving) {
-                                            MiuixTheme.colorScheme.onSurface
-                                        } else {
-                                            MiuixTheme.colorScheme.onSurface.copy(alpha = AppTheme.opacity.muted)
-                                        },
-                                )
-                            }
-                            GlassIconButton(
-                                onClick = { showActions = true },
-                                modifier =
-                                    Modifier.glassPopupAnchor(
-                                        anchor = actionsAnchor,
-                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                                        floating = true,
-                                    ),
-                            ) {
-                                Icon(
-                                    imageVector = Yume.ListChevronsUpDown,
-                                    contentDescription = YumeTxt.Proxy.Action.More,
-                                    modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(actionsAnchor),
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
+                )
+            },
+            floatingToolbarPosition = ToolbarPosition.BottomEnd,
+            floatingToolbar = {
+                GlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
+                    Row(
+                        modifier = Modifier.padding(UiDp.dp4),
+                        horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
+                    ) {
+                        GlassIconButton(onClick = { if (onSave != null && !isSaving) saveContent() }) {
+                            Icon(
+                                imageVector = Yume.Check,
+                                contentDescription = YumeTxt.Editor.Action.Save,
+                                modifier = Modifier.size(UiDp.dp22),
+                                tint =
+                                    if (onSave != null && !isSaving) {
+                                        MiuixTheme.colorScheme.onSurface
+                                    } else {
+                                        MiuixTheme.colorScheme.onSurface.copy(alpha = AppTheme.opacity.muted)
+                                    },
+                            )
+                        }
+                        GlassIconButton(
+                            onClick = { showActions = true },
+                            modifier =
+                                Modifier.glassPopupAnchor(
+                                    anchor = actionsAnchor,
+                                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                    floating = scrollBehavior.state.contentOffset < -1f,
+                                ),
+                        ) {
+                            Icon(
+                                imageVector = Yume.ListChevronsUpDown,
+                                contentDescription = YumeTxt.Proxy.Action.More,
+                                modifier = Modifier.size(UiDp.dp22).glassPopupAnchorContent(actionsAnchor),
+                                tint = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            },
+            pageOverlay = {
+                EditorActionsMenu(
+                    show = showActions,
+                    onDismiss = { showActions = false },
+                    anchor = actionsAnchor,
+                    canUndo = editorState.canUndo(),
+                    canRedo = editorState.canRedo(),
+                    fontSizeSp = fontSizeSp,
+                    onUndo = { editorState.undo() },
+                    onRedo = { editorState.redo() },
+                    onFormat = {
+                        if (editorState.format()) {
+                            context.toast(YumeTxt.Editor.Message.FormatSuccess)
+                        } else {
+                            context.toast(YumeTxt.Editor.Message.FormatSkipped)
                         }
                     },
+                    onFontSizeSelected = { fontSizeSp = it },
                 )
-            }
+
+                SelectionMenuHost(controller = editorState.selectionMenu, anchor = selectionMenuAnchor)
+            },
         ) { paddingValues ->
-            Column(modifier = Modifier.editorBodyInsets(paddingValues)) {
+            Column(modifier = Modifier.editorBodyInsets(paddingValues).padding(bottom = UiDp.dp84)) {
                 CodeEditor(
                     state = editorState,
                     selectionMenuAnchor = selectionMenuAnchor,
@@ -191,26 +223,5 @@ fun ConfigPreviewScreen(
                 onNavigateUp = navigator::navigateUp,
             )
         }
-
-        EditorActionsMenu(
-            show = showActions,
-            onDismiss = { showActions = false },
-            anchor = actionsAnchor,
-            canUndo = editorState.canUndo(),
-            canRedo = editorState.canRedo(),
-            fontSizeSp = fontSizeSp,
-            onUndo = { editorState.undo() },
-            onRedo = { editorState.redo() },
-            onFormat = {
-                if (editorState.format()) {
-                    context.toast(YumeTxt.Editor.Message.FormatSuccess)
-                } else {
-                    context.toast(YumeTxt.Editor.Message.FormatSkipped)
-                }
-            },
-            onFontSizeSelected = { fontSizeSp = it },
-        )
-
-        SelectionMenuHost(controller = editorState.selectionMenu, anchor = selectionMenuAnchor)
     }
 }

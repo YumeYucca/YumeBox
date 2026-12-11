@@ -39,6 +39,8 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.Spacing
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.lucide.TextCursorInput
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.glass.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -96,7 +98,6 @@ internal fun OverrideConfigCard(
                     Modifier.glassPopupAnchor(
                         anchor = actionsMenuAnchor,
                         cornerRadius = AppTheme.sizes.statusCapsuleHeight / 2,
-                        floating = true,
                     )
             ) {
                 OverrideConfigStatusBadge(
@@ -124,7 +125,8 @@ internal data class OverrideActionTarget(
  * The card actions menu, composed by the page root so its page-sized layers are not clipped by the list.
  *
  * Rows are [DropdownItem]s; the badge the panel morphs from is the card's own trailing control, reached through the
- * anchor captured in [target]. The menu stays composed for the page's lifetime so its collapse can play out.
+ * anchor captured in [target]. The menu stays composed for the page's lifetime so its collapse can play out, and the
+ * target it opened from is kept until that collapse finishes.
  */
 @Composable
 internal fun BoxScope.OverrideConfigActionsMenu(
@@ -133,20 +135,53 @@ internal fun BoxScope.OverrideConfigActionsMenu(
     target: OverrideActionTarget?,
 ) {
     val fallbackAnchor = rememberGlassPopupAnchor()
+    var retained by remember { mutableStateOf(target) }
+    if (target != null) retained = target
+    val shown = retained
     val entries =
-        remember(target) {
-            val actions = target ?: return@remember emptyList<DropdownEntry>()
+        remember(shown, onDismiss) {
+            val actions = shown ?: return@remember emptyList()
+            val run: (() -> Unit) -> () -> Unit = { action ->
+                {
+                    onDismiss()
+                    action()
+                }
+            }
             listOf(
                 DropdownEntry(
                     items =
                         buildList {
-                            add(DropdownItem(text = YumeTxt.Override.Card.Edit, onClick = actions.onEdit))
+                            add(
+                                DropdownItem(
+                                    text = YumeTxt.Override.Card.Edit,
+                                    icon = { MenuIcon(Yume.Edit, it) },
+                                    onClick = run(actions.onEdit),
+                                )
+                            )
                             if (!actions.isBuiltIn) {
-                                add(DropdownItem(text = YumeTxt.Override.Card.Rename, onClick = actions.onRename))
+                                add(
+                                    DropdownItem(
+                                        text = YumeTxt.Override.Card.Rename,
+                                        icon = { MenuIcon(Lucide.TextCursorInput, it) },
+                                        onClick = run(actions.onRename),
+                                    )
+                                )
                             }
-                            add(DropdownItem(text = YumeTxt.Override.Card.Export, onClick = actions.onExport))
+                            add(
+                                DropdownItem(
+                                    text = YumeTxt.Override.Card.Export,
+                                    icon = { MenuIcon(Yume.Share, it) },
+                                    onClick = run(actions.onExport),
+                                )
+                            )
                             actions.onDelete?.let { delete ->
-                                add(DropdownItem(text = YumeTxt.Override.Card.Delete, onClick = delete))
+                                add(
+                                    DropdownItem(
+                                        text = YumeTxt.Override.Card.Delete,
+                                        icon = { MenuIcon(Yume.Delete, it) },
+                                        onClick = run(delete),
+                                    )
+                                )
                             }
                         }
                 )
@@ -155,11 +190,16 @@ internal fun BoxScope.OverrideConfigActionsMenu(
     GlassIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
-        anchor = target?.anchor ?: fallbackAnchor,
-        anchorContent = { target?.let { OverrideConfigStatusBadge(isBuiltIn = it.isBuiltIn, isInUse = it.isInUse) } },
+        anchor = shown?.anchor ?: fallbackAnchor,
+        anchorContent = { shown?.let { OverrideConfigStatusBadge(isBuiltIn = it.isBuiltIn, isInUse = it.isInUse) } },
         entries = entries,
         backdrop = glassSurfaceBackdrop(),
     )
+}
+
+@Composable
+private fun MenuIcon(imageVector: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
+    Icon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
 }
 
 /** The single badge the card and its menu anchor share: built-in wins over in-use. */

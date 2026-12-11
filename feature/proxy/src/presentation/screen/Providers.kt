@@ -45,7 +45,6 @@ import com.github.yumeyucca.yumebox.core.model.Provider
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
 import org.koin.androidx.compose.koinViewModel
@@ -56,6 +55,8 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -156,76 +157,90 @@ fun ProvidersContent(
     // The edit menu lives at the page root, where its panel layers can span the page; each row
     // registers the anchor it opened from, so the panel grows out of that button.
     var menuProvider by remember { mutableStateOf<Provider?>(null) }
+    var menuVisible by remember { mutableStateOf(false) }
     val initialMenuAnchor = rememberGlassPopupAnchor()
     var menuAnchor by remember { mutableStateOf(initialMenuAnchor) }
-    // A refresh can drop the row the menu belongs to; the old in-row popup went with the card.
+    // A refresh can drop the row the menu belongs to. Close it without dropping the provider: `show` follows the
+    // provider, so clearing it here removes the panel before it can collapse.
     LaunchedEffect(providers, menuProvider) {
         val provider = menuProvider ?: return@LaunchedEffect
-        if (providers.none { providerKey(it) == providerKey(provider) }) menuProvider = null
+        if (providers.none { providerKey(it) == providerKey(provider) }) menuVisible = false
     }
 
+    val providersBackdrop = rememberSurfaceBackdrop(MiuixTheme.colorScheme.surface)
+
     Box(modifier = Modifier.fillMaxSize()) {
-        if (!isRunning) {
-            CenteredText(
-                firstLine = YumeTxt.Providers.Empty.NotRunning,
-                secondLine = YumeTxt.Providers.Empty.NotRunningHint,
-            )
-        } else if (providers.isEmpty() && !uiState.isLoading) {
-            CenteredText(
-                firstLine = YumeTxt.Providers.Empty.NoProviders,
-                secondLine = YumeTxt.Providers.Empty.NoProvidersHint,
-            )
-        } else {
-            val showProviderTabs = sections.size >= 2
-            val activeSectionIndex = if (showProviderTabs) selectedSectionIndex.coerceIn(0, sections.lastIndex) else 0
-            // A provider refresh can drop a section; keep the stored index inside the list instead of
-            // leaving a value that only looks right while it is being read.
-            LaunchedEffect(sections.size, activeSectionIndex) {
-                if (showProviderTabs && selectedSectionIndex != activeSectionIndex) {
-                    selectedSectionIndex = activeSectionIndex
+        Box(modifier = Modifier.fillMaxSize().layerBackdrop(providersBackdrop)) {
+            if (!isRunning) {
+                EmptyState(
+                    scene = EmptyScene.Offline,
+                    title = YumeTxt.Providers.Empty.NotRunning,
+                    description = YumeTxt.Providers.Empty.NotRunningHint,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (providers.isEmpty() && !uiState.isLoading) {
+                EmptyState(
+                    scene = EmptyScene.Inbox,
+                    title = YumeTxt.Providers.Empty.NoProviders,
+                    description = YumeTxt.Providers.Empty.NoProvidersHint,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                val showProviderTabs = sections.size >= 2
+                val activeSectionIndex =
+                    if (showProviderTabs) selectedSectionIndex.coerceIn(0, sections.lastIndex) else 0
+                // A provider refresh can drop a section; keep the stored index inside the list instead of
+                // leaving a value that only looks right while it is being read.
+                LaunchedEffect(sections.size, activeSectionIndex) {
+                    if (showProviderTabs && selectedSectionIndex != activeSectionIndex) {
+                        selectedSectionIndex = activeSectionIndex
+                    }
                 }
-            }
-            // The tab row already names the visible section, so that section drops its own header.
-            val visibleSections = if (showProviderTabs) listOf(sections[activeSectionIndex]) else sections
-            ScreenLazyColumn(
-                scrollBehavior = scrollBehavior,
-                innerPadding = contentPadding,
-                lazyListState = listState,
-            ) {
-                if (showProviderTabs) {
-                    stickySegmentedTabs(
-                        key = "__provider_tabs__",
-                        tabs = sections.map { it.title },
-                        selectedTabIndex = activeSectionIndex,
-                        onTabSelected = { selectedSectionIndex = it },
-                    )
-                }
-                visibleSections.forEach { section ->
-                    providerSection(
-                        section = section,
-                        showTitle = !showProviderTabs,
-                        isUpdating = { key -> uiState.updatingProviders.contains(key) },
-                        onUpdate = { provider -> viewModel.updateProvider(provider) },
-                        onUpload = requestUpload,
-                        onOpenMenu = { provider, anchor ->
-                            menuAnchor = anchor
-                            menuProvider = provider
-                        },
-                    )
+                // The tab row already names the visible section, so that section drops its own header.
+                val visibleSections = if (showProviderTabs) listOf(sections[activeSectionIndex]) else sections
+                ScreenLazyColumn(
+                    scrollBehavior = scrollBehavior,
+                    innerPadding = contentPadding,
+                    lazyListState = listState,
+                ) {
+                    if (showProviderTabs) {
+                        stickySegmentedTabs(
+                            key = "__provider_tabs__",
+                            tabs = sections.map { it.title },
+                            selectedTabIndex = activeSectionIndex,
+                            onTabSelected = { selectedSectionIndex = it },
+                        )
+                    }
+                    visibleSections.forEach { section ->
+                        providerSection(
+                            section = section,
+                            showTitle = !showProviderTabs,
+                            isUpdating = { key -> uiState.updatingProviders.contains(key) },
+                            onUpdate = { provider -> viewModel.updateProvider(provider) },
+                            onUpload = requestUpload,
+                            onOpenMenu = { provider, anchor ->
+                                menuAnchor = anchor
+                                menuProvider = provider
+                                menuVisible = true
+                            },
+                        )
+                    }
                 }
             }
         }
 
         ProviderActionsMenu(
             provider = menuProvider,
+            show = menuVisible,
             anchor = menuAnchor,
-            onDismiss = { menuProvider = null },
+            backdrop = providersBackdrop,
+            onDismiss = { menuVisible = false },
             onUpdate = { provider ->
-                menuProvider = null
+                menuVisible = false
                 viewModel.updateProvider(provider)
             },
             onUpload = { provider ->
-                menuProvider = null
+                menuVisible = false
                 requestUpload(provider)
             },
         )
@@ -236,13 +251,15 @@ fun ProvidersContent(
 @Composable
 private fun BoxScope.ProviderActionsMenu(
     provider: Provider?,
+    show: Boolean,
     anchor: GlassPopupAnchor,
+    backdrop: LayerBackdrop,
     onDismiss: () -> Unit,
     onUpdate: (Provider) -> Unit,
     onUpload: (Provider) -> Unit,
 ) {
     GlassIconDropdownMenu(
-        show = provider != null,
+        show = show && provider != null,
         onDismissRequest = onDismiss,
         anchor = anchor,
         anchorContent = {
@@ -269,7 +286,7 @@ private fun BoxScope.ProviderActionsMenu(
                         )
                 )
             ),
-        backdrop = glassSurfaceBackdrop(),
+        backdrop = backdrop,
     )
 }
 
@@ -343,7 +360,6 @@ private fun ProviderCard(
                         Modifier.glassPopupAnchor(
                             anchor = actionAnchor,
                             cornerRadius = UiDp.dp35 / 2,
-                            floating = true,
                         ),
                     backgroundColor = updateBg,
                     minHeight = UiDp.dp35,

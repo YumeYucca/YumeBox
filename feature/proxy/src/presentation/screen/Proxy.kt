@@ -35,8 +35,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,14 +57,12 @@ import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.LocalDetailNavigator
 import com.github.yumeyucca.yumebox.presentation.component.SearchBarOverlay
 import com.github.yumeyucca.yumebox.presentation.component.rememberSearchPagerState
-import com.github.yumeyucca.yumebox.presentation.component.rememberSurfaceBackdrop
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeActionsMenu
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeMenuActions
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.rememberSavedGridState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
@@ -72,7 +71,6 @@ import org.koin.androidx.compose.koinViewModel
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -186,7 +184,6 @@ private fun ProxyPageShell(
     // contents and the panel layers are page-sized.
     var menuExpanded by remember { mutableStateOf(false) }
     val menuAnchor = rememberGlassPopupAnchor()
-    val menuBackdrop = rememberSurfaceBackdrop(MiuixTheme.colorScheme.surface)
 
     BottomBarTrailingAction(isActive = isActive && pane != ProxyPageMode.SplitDetail, onClick = testAllNodes) {
         Icon(
@@ -200,7 +197,6 @@ private fun ProxyPageShell(
     ProvideProxyDelayFlows(proxyViewModel) {
         Box(modifier = Modifier.fillMaxSize()) {
             GlassScaffold(
-                modifier = Modifier.layerBackdrop(menuBackdrop),
                 topBar = {
                     ProxyTopBar(
                         title = YumeTxt.Proxy.Title,
@@ -221,21 +217,35 @@ private fun ProxyPageShell(
                         )
                     }
                 },
+                pageOverlay = {
+                    NodeActionsMenu(
+                        show = menuExpanded,
+                        onDismiss = { menuExpanded = false },
+                        actions = nodeMenuActions,
+                        anchor = menuAnchor,
+                    )
+                },
             ) { scaffoldPadding ->
                 // The strategy page (split left side) and the phone split's group page render
-                // the same list.
+                // the same list. Tab changes scroll the whole page sideways instead of
+                // crossfading two stacked lists.
                 val groupListContent: @Composable () -> Unit = {
-                    ProxyContent(
-                        proxyGroups = state.displayedProxyGroups,
-                        scrollBehavior = scrollBehavior,
-                        innerPadding = scaffoldPadding,
-                        mainInnerPadding = mainInnerPadding,
-                        testingGroupNames = delayTests.groupNames,
-                        onGroupClick = selectionController::selectGroup,
-                        onGroupTest = { group -> proxyViewModel.testDelay(group.name) },
-                        listState = state.groupListState,
-                        topOverlayInset = state.categoryTabInset,
-                    )
+                    ProxyCategoryPager(
+                        pageCount = tabs.size.coerceAtLeast(1),
+                        selectedPage = selectedTabIndex,
+                    ) { page ->
+                        ProxyContent(
+                            proxyGroups = state.groupsForTab(page),
+                            scrollBehavior = scrollBehavior,
+                            innerPadding = scaffoldPadding,
+                            mainInnerPadding = mainInnerPadding,
+                            testingGroupNames = delayTests.groupNames,
+                            onGroupClick = selectionController::selectGroup,
+                            onGroupTest = { group -> proxyViewModel.testDelay(group.name) },
+                            listState = state.listStateForTab(page),
+                            topOverlayInset = state.categoryTabInset,
+                        )
+                    }
                 }
                 // Values shared by the node-page hosts; each call site copies only the entries
                 // it changes.
@@ -286,14 +296,6 @@ private fun ProxyPageShell(
                 query = state.nodeSearchQuery,
                 onQueryChange = { state.nodeSearchQuery = it },
             )
-            CompositionLocalProvider(LocalTopBarBackdrop provides menuBackdrop) {
-                NodeActionsMenu(
-                    show = menuExpanded,
-                    onDismiss = { menuExpanded = false },
-                    actions = nodeMenuActions,
-                    anchor = menuAnchor,
-                )
-            }
         }
     }
 }
@@ -317,6 +319,36 @@ private fun ProxyTabsOverlay(
         topPadding = topPadding,
         collapseState = tabCollapseState,
     )
+}
+
+/**
+ * Category tabs (strategy / node groups) as full-width pages. Only the tab row moves the pager, and it scrolls the
+ * outgoing page all the way off while the incoming page comes in from the other side.
+ */
+@Composable
+private fun ProxyCategoryPager(
+    pageCount: Int,
+    selectedPage: Int,
+    content: @Composable (page: Int) -> Unit,
+) {
+    val pagerState = rememberPagerState(initialPage = selectedPage.coerceIn(0, pageCount - 1)) { pageCount }
+    LaunchedEffect(selectedPage, pageCount) {
+        val page = selectedPage.coerceIn(0, pageCount - 1)
+        if (pagerState.currentPage != page) {
+            pagerState.animateScrollToPage(
+                page,
+                animationSpec = tween(durationMillis = 360, easing = AnimationSpecs.Legacy),
+            )
+        }
+    }
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize(),
+        beyondViewportPageCount = (pageCount - 1).coerceAtLeast(0),
+        userScrollEnabled = false,
+    ) { page ->
+        content(page)
+    }
 }
 
 /**

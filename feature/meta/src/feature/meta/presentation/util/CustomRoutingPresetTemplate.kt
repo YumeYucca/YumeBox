@@ -20,9 +20,8 @@
 
 package com.github.yumeyucca.yumebox.feature.meta.presentation.util
 
+import com.github.yumeyucca.yumebox.common.util.ProxyGroupIconMatcher
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 internal object OfficialMrs {
     val ruleProviderIntervalSeconds = 86_400
@@ -38,19 +37,7 @@ internal object OfficialMrs {
     val rejectPolicy = "REJECT"
     val matchRule = "MATCH,Proxy"
 
-    private val catalogIconBaseUrl = "https://raw.githubusercontent.com/Orz-3/mini/master/Color"
-    private val appIconBaseUrl = "https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps"
-
     fun ruleProviderPath(providerId: String): String = "./providers/rules/$providerId.mrs"
-
-    fun catalogIconUrl(iconName: String?): String? = iconUrl(catalogIconBaseUrl, iconName, ".png")
-
-    fun appIconUrl(iconName: String?): String? = iconUrl(appIconBaseUrl, iconName)
-
-    private fun iconUrl(baseUrl: String, iconName: String?, suffix: String = ""): String? {
-        val normalizedIconName = iconName?.trim()?.takeIf(String::isNotBlank) ?: return null
-        return "$baseUrl/${encodePathSegment(normalizedIconName)}$suffix"
-    }
 }
 
 private fun regionFilter(keywords: String): String = "(?i)($keywords)"
@@ -68,15 +55,15 @@ data class OverridePresetTemplateContentAnalysis(
 )
 
 enum class OverridePresetRegion(definition: RegionDefinition) {
-    HK(region("HK", "香港|HK|Hong Kong|\\x{1F1ED}\\x{1F1F0}")),
-    TW(region("TW", "台湾|TW|Taiwan|\\x{1F1F9}\\x{1F1FC}")),
-    JP(region("JP", "日本|JP|Japan|东京|大阪|\\x{1F1EF}\\x{1F1F5}")),
-    SG(region("SG", "新加坡|SG|Singapore|狮城|\\x{1F1F8}\\x{1F1EC}")),
-    US(region("US", "美国|US|United States|America|洛杉矶|硅谷|\\x{1F1FA}\\x{1F1F8}")),
+    HK(region("HK", "香港|HK|Hong Kong|\\x{1F1ED}\\x{1F1F0}", flagIcon("Hong_Kong"))),
+    TW(region("TW", "台湾|TW|Taiwan|\\x{1F1F9}\\x{1F1FC}", flagIcon("China_Taiwan"))),
+    JP(region("JP", "日本|JP|Japan|东京|大阪|\\x{1F1EF}\\x{1F1F5}", flagIcon("Japan"))),
+    SG(region("SG", "新加坡|SG|Singapore|狮城|\\x{1F1F8}\\x{1F1EC}", flagIcon("Singapore"))),
+    US(region("US", "美国|US|United States|America|洛杉矶|硅谷|\\x{1F1FA}\\x{1F1F8}", flagIcon("United_States"))),
     Other(
         region(
             label = "Other",
-            iconName = "XD",
+            icon = commonIcon("WorldMap"),
         )
     );
 
@@ -86,7 +73,7 @@ enum class OverridePresetRegion(definition: RegionDefinition) {
     val excludeFilter: String?
         get() = if (this == Other) popularExclude else null
 
-    val icon: String = OfficialMrs.catalogIconUrl(definition.iconName).orEmpty()
+    val icon: String = definition.icon.url()
 
     /**
      * Human label. A lambda, not a string: [YumeTxt] values read the locale that is active right now, so evaluating one
@@ -118,7 +105,7 @@ enum class OverridePresetItem(definition: PresetItemDefinition) {
             id = "proxy",
             title = "代理规则集",
             summary = "启用 proxy 规则集并走 ${OfficialMrs.proxyPolicy}.",
-            icon = catalogIcon("Static"),
+            icon = commonIcon("Proxy"),
             sources = listOf(source(OfficialMrs.proxyPolicy, "proxy")),
         )
     ),
@@ -127,65 +114,65 @@ enum class OverridePresetItem(definition: PresetItemDefinition) {
             id = "ads",
             title = "广告拦截",
             summary = "启用 category-ads-all 并走 ${OfficialMrs.rejectPolicy}.",
-            icon = catalogIcon("Adblock"),
+            icon = commonIcon("AdBlock"),
             sources = listOf(source(OfficialMrs.rejectPolicy, "category-ads-all")),
         )
     ),
-    Google(service("google", "Google", catalogIcon("Google"), includeIp = true)),
-    Telegram(service("telegram", "Telegram", catalogIcon("Telegram"), includeIp = true)),
-    WhatsApp(service("whatsapp", "WhatsApp", appIcon("WhatsApp.png"))),
-    Line(service("line", "LINE", catalogIcon("LineTV"), groupName = "LINE")),
-    Twitter(service("twitter", "Twitter / X", catalogIcon("Twitter"), groupName = "Twitter", includeIp = true)),
-    TikTok(service("tiktok", "TikTok", catalogIcon("TikTok"))),
-    Speedtest(service("speedtest", "Speedtest", catalogIcon("Speedtest"))),
-    GitHub(service("github", "GitHub", appIcon("github_00.png"))),
-    Discord(service("discord", "Discord", appIcon("Discord.png"))),
-    Reddit(service("reddit", "Reddit", appIcon("Category_Magazine.png"))),
-    Facebook(service("facebook", "Facebook", appIcon("facebook.png"), includeIp = true)),
-    Instagram(service("instagram", "Instagram", catalogIcon("Instagram"))),
-    Threads(service("threads", "Threads", appIcon("Threads.png"))),
-    Microsoft(service("microsoft", "Microsoft", catalogIcon("Microsoft"))),
-    Bing(service("bing", "Bing", appIcon("bing.png"))),
-    Apple(service("apple", "Apple", catalogIcon("Apple"))),
-    YouTube(service("youtube", "YouTube", catalogIcon("YouTube"))),
-    Netflix(service("netflix", "Netflix", catalogIcon("Netflix"))),
-    Disney(service("disney", "Disney", catalogIcon("DisneyPlus"))),
-    Hbo(service("hbo", "HBO", catalogIcon("HBO"))),
-    PrimeVideo(service("primevideo", "Prime Video", catalogIcon("PrimeVideo"), groupName = "PrimeVideo")),
-    Tvb(service("tvb", "TVB", appIcon("TVBAnywhere+.png"))),
-    MyTvSuper(service("mytvsuper", "MyTVSuper", appIcon("TVBAnywhere+.png"))),
-    Dazn(service("dazn", "DAZN", catalogIcon("Streaming"))),
-    Spotify(service("spotify", "Spotify", catalogIcon("Spotify"))),
-    Amazon(service("amazon", "Amazon", appIcon("Amazon.png"))),
-    PayPal(service("paypal", "PayPal", catalogIcon("Paypal"))),
-    Cloudflare(service("cloudflare", "Cloudflare", appIcon("Cloudflare.png"))),
-    Zoom(service("zoom", "Zoom", appIcon("Category_Networking.png"))),
-    Wikimedia(service("wikimedia", "Wikimedia", appIcon("Category_Research.png"))),
-    Bilibili(service("bilibili", "Bilibili", catalogIcon("Bili"))),
-    BiliIntl(service("biliintl", "BiliIntl", catalogIcon("Bili"))),
-    Bahamut(service("bahamut", "Bahamut", catalogIcon("Bahamut"))),
-    Dmm(service("dmm", "DMM", appIcon("AnimeHome.png"))),
-    Abema(service("abema", "Abema", appIcon("AnimeHome.png"))),
-    Ehentai(service("ehentai", "EHentai", appIcon("HentaiHome.png"))),
-    OpenAI(service("openai", "OpenAI", appIcon("ChatGPT.png"))),
+    Google(service("google", "Google", commonIcon("Google"), includeIp = true)),
+    Telegram(service("telegram", "Telegram", commonIcon("Telegram"), includeIp = true)),
+    WhatsApp(service("whatsapp", "WhatsApp", commonIcon("WhatsApp"))),
+    Line(service("line", "LINE", commonIcon("Line"), groupName = "LINE")),
+    Twitter(service("twitter", "Twitter / X", commonIcon("Twitter"), groupName = "Twitter", includeIp = true)),
+    TikTok(service("tiktok", "TikTok", commonIcon("TikTok"))),
+    Speedtest(service("speedtest", "Speedtest", commonIcon("Speedtest"))),
+    GitHub(service("github", "GitHub", commonIcon("GitHub"))),
+    Discord(service("discord", "Discord", commonIcon("Discord"))),
+    Reddit(service("reddit", "Reddit", commonIcon("Reddit"))),
+    Facebook(service("facebook", "Facebook", commonIcon("Facebook"), includeIp = true)),
+    Instagram(service("instagram", "Instagram", commonIcon("Instagram"))),
+    Threads(service("threads", "Threads", commonIcon("Threads"))),
+    Microsoft(service("microsoft", "Microsoft", commonIcon("Microsoft"))),
+    Bing(service("bing", "Bing", commonIcon("Bing"))),
+    Apple(service("apple", "Apple", commonIcon("Apple"))),
+    YouTube(service("youtube", "YouTube", commonIcon("YouTube"))),
+    Netflix(service("netflix", "Netflix", commonIcon("Netflix"))),
+    Disney(service("disney", "Disney", commonIcon("Disney"))),
+    Hbo(service("hbo", "HBO", commonIcon("HBO"))),
+    PrimeVideo(service("primevideo", "Prime Video", commonIcon("PrimeVideo"), groupName = "PrimeVideo")),
+    Tvb(service("tvb", "TVB", commonIcon("TVB"))),
+    MyTvSuper(service("mytvsuper", "MyTVSuper", commonIcon("MyTVSUPER"))),
+    Dazn(service("dazn", "DAZN", commonIcon("DAZN"))),
+    Spotify(service("spotify", "Spotify", commonIcon("Spotify"))),
+    Amazon(service("amazon", "Amazon", commonIcon("Amazon"))),
+    PayPal(service("paypal", "PayPal", commonIcon("PayPal"))),
+    Cloudflare(service("cloudflare", "Cloudflare", commonIcon("Cloudflare"))),
+    Zoom(service("zoom", "Zoom", commonIcon("Zoom"))),
+    Wikimedia(service("wikimedia", "Wikimedia", commonIcon("Wikipedia"))),
+    Bilibili(service("bilibili", "Bilibili", commonIcon("Bilibili"))),
+    BiliIntl(service("biliintl", "BiliIntl", commonIcon("Bilibili"))),
+    Bahamut(service("bahamut", "Bahamut", commonIcon("Bahamut"))),
+    Dmm(service("dmm", "DMM", commonIcon("DMM"))),
+    Abema(service("abema", "Abema", commonIcon("AbemaTV"))),
+    Ehentai(service("ehentai", "EHentai", commonIcon("EHentai"))),
+    OpenAI(service("openai", "OpenAI", commonIcon("ChatGPT"))),
     Anthropic(
         service(
             "anthropic",
             "Claude / Anthropic",
-            appIcon("Claude_01.png"),
+            commonIcon("Claude"),
             groupName = "Claude",
         )
     ),
-    OneDrive(service("onedrive", "OneDrive", appIcon("OneDrive.png"))),
-    Pixiv(service("pixiv", "Pixiv", appIcon("Category_Photo.png"))),
-    Niconico(service("niconico", "Niconico", appIcon("AnimeHome.png"))),
-    Steam(service("steam", "Steam", appIcon("steam.png"))),
+    OneDrive(service("onedrive", "OneDrive", commonIcon("OneDrive"))),
+    Pixiv(service("pixiv", "Pixiv", commonIcon("Pixiv"))),
+    Niconico(service("niconico", "Niconico", commonIcon("NicoNico"))),
+    Steam(service("steam", "Steam", commonIcon("Steam"))),
     Cn(
         route(
             id = "cn",
             title = "中国大陆直连",
             summary = "启用 cn 域名和 IP 规则并走 ${OfficialMrs.directPolicy}.",
-            icon = catalogIcon("China"),
+            icon = flagIcon("China"),
             sources =
                 listOf(
                     source(OfficialMrs.directPolicy, "cn"),
@@ -198,7 +185,7 @@ enum class OverridePresetItem(definition: PresetItemDefinition) {
             id = "geolocation_not_cn",
             title = "境外地理规则",
             summary = "启用 geolocation-!cn 并走 ${OfficialMrs.proxyPolicy}.",
-            icon = catalogIcon("Global"),
+            icon = commonIcon("Global"),
             sources = listOf(source(OfficialMrs.proxyPolicy, "geolocation-!cn")),
         )
     ),
@@ -207,7 +194,7 @@ enum class OverridePresetItem(definition: PresetItemDefinition) {
             id = "match",
             title = "兜底 MATCH",
             summary = "末尾追加 ${OfficialMrs.matchRule}.",
-            icon = catalogIcon("Final"),
+            icon = commonIcon("Final"),
             fixedRule = OfficialMrs.matchRule,
         )
     );
@@ -242,10 +229,10 @@ enum class OfficialMrsHealthCheckGroupType(
     val groupName: String,
     private val iconName: String,
 ) {
-    UrlTest("url-test", OfficialMrs.autoGroupName, "Urltest"),
+    UrlTest("url-test", OfficialMrs.autoGroupName, "Auto"),
     Fallback("fallback", OfficialMrs.fallbackGroupName, "Available");
 
-    val icon: String = OfficialMrs.catalogIconUrl(iconName).orEmpty()
+    val icon: String = ProxyGroupIconMatcher.commonUrl(iconName)
 
     /** Human label; see [OverridePresetRegion.label] for why this is a lambda. */
     val label: () -> String = {
@@ -318,40 +305,40 @@ private class RegionDefinition(
     val groupName: String,
     val fallbackGroupName: String,
     val keywords: String?,
-    val iconName: String,
+    val icon: PresetIcon,
 )
 
 private fun region(
     label: String,
     keywords: String? = null,
-    iconName: String = label,
+    icon: PresetIcon,
 ): RegionDefinition =
     RegionDefinition(
         groupName = "$label Auto",
         fallbackGroupName = "$label Fallback",
         keywords = keywords,
-        iconName = iconName,
+        icon = icon,
     )
 
 private enum class PresetIconKind {
-    Catalog,
-    App,
+    Common,
+    Flag,
 }
 
 private class PresetIcon(
     val name: String,
     val kind: PresetIconKind,
 ) {
-    fun url(): String? =
+    fun url(): String =
         when (kind) {
-            PresetIconKind.Catalog -> OfficialMrs.catalogIconUrl(name)
-            PresetIconKind.App -> OfficialMrs.appIconUrl(name)
+            PresetIconKind.Common -> ProxyGroupIconMatcher.commonUrl(name)
+            PresetIconKind.Flag -> ProxyGroupIconMatcher.flagUrl(name)
         }
 }
 
-private fun catalogIcon(name: String) = PresetIcon(name, PresetIconKind.Catalog)
+private fun commonIcon(name: String) = PresetIcon(name, PresetIconKind.Common)
 
-private fun appIcon(name: String) = PresetIcon(name, PresetIconKind.App)
+private fun flagIcon(name: String) = PresetIcon(name, PresetIconKind.Flag)
 
 private class RuleSource(
     val remoteName: String,
@@ -447,6 +434,3 @@ private fun route(
         sources = sources,
         fixedRule = fixedRule,
     )
-
-private fun encodePathSegment(value: String): String =
-    URLEncoder.encode(value, StandardCharsets.UTF_8.toString()).replace("+", "%20")

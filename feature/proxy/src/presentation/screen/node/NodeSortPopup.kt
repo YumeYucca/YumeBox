@@ -35,6 +35,9 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.lucide.ArrowUpDown
+import io.github.yumeyucca.lucide.lucide.Gift
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
@@ -77,47 +80,56 @@ internal fun BoxScope.NodeActionsMenu(
     anchorContent: @Composable () -> Unit = { NodeMenuGlyph(Yume.ListChevronsUpDown) },
 ) {
     val routing = actions.routing
-    val entry =
-        DropdownEntry(
-            items =
-                buildList {
-                    if (routing != null) {
+    val entries =
+        listOf(
+            DropdownEntry(
+                items =
+                    buildList {
+                        if (routing != null) {
+                            add(
+                                DropdownItem(
+                                    text = YumeTxt.Providers.TabTitle,
+                                    icon = { MenuIcon(Lucide.Gift, it) },
+                                    onClick = {
+                                        routing()
+                                        onDismiss()
+                                    },
+                                )
+                            )
+                        }
                         add(
                             DropdownItem(
-                                text = YumeTxt.Providers.TabTitle,
-                                onClick = {
-                                    routing()
-                                    onDismiss()
-                                },
+                                text = YumeTxt.Proxy.Action.Sort,
+                                icon = { MenuIcon(Lucide.ArrowUpDown, it) },
+                                children =
+                                    NodeSortModes.map { mode ->
+                                        DropdownItem(
+                                            text = mode.displayName,
+                                            selected = mode == actions.sortMode,
+                                            onClick = {
+                                                if (mode != actions.sortMode) actions.onSortSelected(mode)
+                                                onDismiss()
+                                            },
+                                        )
+                                    },
                             )
                         )
                     }
-                    add(
-                        DropdownItem(
-                            text = YumeTxt.Proxy.Action.Sort,
-                            children =
-                                NodeSortModes.map { mode ->
-                                    DropdownItem(
-                                        text = mode.displayName,
-                                        selected = mode == actions.sortMode,
-                                        onClick = {
-                                            if (mode != actions.sortMode) actions.onSortSelected(mode)
-                                            onDismiss()
-                                        },
-                                    )
-                                },
-                        )
-                    )
-                }
+            )
         )
     GlassIconDropdownMenu(
         show = show,
         onDismissRequest = onDismiss,
         anchor = anchor,
         anchorContent = anchorContent,
-        entries = listOf(entry),
+        entries = entries,
         backdrop = LocalTopBarBackdrop.current ?: glassSurfaceBackdrop(),
     )
+}
+
+@Composable
+private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
+    Icon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
 }
 
 /** The sort modes alone, for the sheet header's sort button. */

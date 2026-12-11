@@ -95,6 +95,9 @@ internal fun LazyListScope.nodeGridItems(
     }
 }
 
+internal fun LazyListState.sheetScrollOffsetPx(): Float =
+    if (firstVisibleItemIndex > 0) 200f else firstVisibleItemScrollOffset.toFloat()
+
 /**
  * The one sheet list shape: full width, capped at the sheet fraction, same spacing and padding. Both the group list and
  * the node list are this list, so they cannot drift apart.
@@ -103,6 +106,8 @@ internal fun LazyListScope.nodeGridItems(
 private fun NodeSheetList(
     sheetHeight: Dp,
     listState: LazyListState,
+    topContentPadding: Dp = UiDp.dp0,
+    horizontalContentPadding: Dp = UiDp.dp0,
     content: LazyListScope.() -> Unit,
 ) {
     LazyColumn(
@@ -114,7 +119,13 @@ private fun NodeSheetList(
                 .overScrollVertical(),
         state = listState,
         verticalArrangement = Arrangement.spacedBy(UiDp.dp10),
-        contentPadding = NodeSheetContentPadding,
+        contentPadding =
+            PaddingValues(
+                start = horizontalContentPadding,
+                top = topContentPadding,
+                end = horizontalContentPadding,
+                bottom = UiDp.dp16,
+            ),
         overscrollEffect = null,
         content = content,
     )
@@ -136,6 +147,8 @@ internal fun NodeGroupSheetContent(
     onGroupClick: (ProxyGroupInfo) -> Unit,
     onGroupTest: (ProxyGroupInfo) -> Unit,
     listState: LazyListState = rememberLazyListState(),
+    topContentPadding: Dp = UiDp.dp0,
+    horizontalContentPadding: Dp = UiDp.dp0,
 ) {
     val sheetHeight = rememberNodeSheetHeight(sheetHeightFraction)
 
@@ -145,7 +158,12 @@ internal fun NodeGroupSheetContent(
         }
     }
 
-    NodeSheetList(sheetHeight = sheetHeight, listState = listState) {
+    NodeSheetList(
+        sheetHeight = sheetHeight,
+        listState = listState,
+        topContentPadding = topContentPadding,
+        horizontalContentPadding = horizontalContentPadding,
+    ) {
         nodeGroupItems(
             groups = groups,
             onGroupClick = onGroupClick,
@@ -167,10 +185,17 @@ fun NodeSheetContent(
     onTestProxyDelay: (String) -> Unit = {},
     sheetHeightFraction: Float,
     listState: LazyListState = rememberLazyListState(),
+    topContentPadding: Dp = UiDp.dp0,
+    horizontalContentPadding: Dp = UiDp.dp0,
 ) {
     val sheetHeight = rememberNodeSheetHeight(sheetHeightFraction)
 
-    NodeSheetList(sheetHeight = sheetHeight, listState = listState) {
+    NodeSheetList(
+        sheetHeight = sheetHeight,
+        listState = listState,
+        topContentPadding = topContentPadding,
+        horizontalContentPadding = horizontalContentPadding,
+    ) {
         item(key = "__refresh_indicator__") {
             GroupDelayRefreshIndicator(
                 groupName = group.name,

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.github.panpf.sketch.AsyncImage as SketchAsyncImage
 import com.github.panpf.sketch.request.ImageRequest
 import com.github.panpf.sketch.state.IntColorDrawableStateImage
+import com.github.yumeyucca.yumebox.common.util.ProxyGroupIconMatcher
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.displayedSelectionDelay
@@ -110,7 +111,13 @@ internal fun NodeGroupCard(
             currentNode.displayName.ifBlank { group.now.trim() }.ifBlank { YumeTxt.Proxy.Mode.Direct }
         }
     val iconUri =
-        remember(group.icon) { group.icon?.trim()?.takeIf { it.isNotEmpty() }?.let(::normalizeNodeGroupIconUri) }
+        remember(group.name, group.type, group.icon) {
+            ProxyGroupIconMatcher.resolveIconUrl(
+                groupName = group.name,
+                groupType = group.type,
+                explicitIcon = group.icon,
+            )
+        }
     val currentDelay = remember(group.now, allGroups) { allGroups.displayedSelectionDelay(group) }
 
     Column(
@@ -140,12 +147,10 @@ internal fun NodeGroupCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UiDp.dp16),
         ) {
-            if (iconUri != null) {
-                NodeGroupIcon(
-                    iconUri = iconUri,
-                    modifier = Modifier.size(UiDp.dp44).clip(RoundedCornerShape(UiDp.dp14)),
-                )
-            }
+            NodeGroupIcon(
+                iconUri = iconUri,
+                modifier = Modifier.size(UiDp.dp44).clip(RoundedCornerShape(UiDp.dp14)),
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -243,21 +248,6 @@ private fun GroupDelayLabel(proxyName: String, fallbackDelay: Int) {
             tint = AppTheme.colors.state.subtleDivider,
         )
     }
-}
-
-/** `scheme:` prefixes the app should keep as written instead of guessing a web host. */
-private val SchemeUriRegex = Regex("^[a-zA-Z][a-zA-Z\\d+.-]*:.*$")
-
-/** Bare `host.domain/path` inputs that are really https URLs missing their scheme. */
-private val BareHostUriRegex = Regex("^[^/\\s]+\\.[^/\\s]+(?:/.*)?$")
-
-private fun normalizeNodeGroupIconUri(raw: String): String {
-    val normalized = raw.trim()
-    if (normalized.startsWith("//")) return "https:$normalized"
-    if (normalized.startsWith("www.", ignoreCase = true)) return "https://$normalized"
-    if (normalized.matches(SchemeUriRegex)) return normalized
-    if (normalized.matches(BareHostUriRegex)) return "https://$normalized"
-    return normalized
 }
 
 @Composable

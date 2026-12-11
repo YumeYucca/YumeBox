@@ -22,7 +22,10 @@
 
 package com.github.yumeyucca.yumebox.feature.editor.screen
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,10 +41,14 @@ import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Atom
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Save
+import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ToolbarPosition
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun FullscreenEditorScreen(
@@ -70,24 +77,32 @@ fun FullscreenEditorScreen(
             TopBar(
                 title = title,
                 scrollBehavior = scrollBehavior,
-                actions = {
-                    IconButton(
-                        modifier = Modifier.padding(end = UiDp.dp12),
+            )
+        },
+        floatingToolbarPosition = ToolbarPosition.BottomEnd,
+        floatingToolbar = {
+            GlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
+                Row(
+                    modifier = Modifier.padding(UiDp.dp4),
+                    horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
+                ) {
+                    GlassIconButton(
                         onClick = {
                             if (editorState.format()) {
                                 context.toast(YumeTxt.Editor.Message.FormatSuccess)
                             } else {
                                 context.toast(YumeTxt.Editor.Message.FormatSkipped)
                             }
-                        },
+                        }
                     ) {
                         Icon(
                             imageVector = Yume.Atom,
                             contentDescription = YumeTxt.Editor.Action.Format,
+                            modifier = Modifier.size(UiDp.dp22),
+                            tint = MiuixTheme.colorScheme.onSurface,
                         )
                     }
-
-                    IconButton(
+                    GlassIconButton(
                         onClick = {
                             onSave(editorState.content)
                             editorState.resetModified()
@@ -97,11 +112,13 @@ fun FullscreenEditorScreen(
                         Icon(
                             imageVector = Yume.Save,
                             contentDescription = YumeTxt.Editor.Action.Save,
+                            modifier = Modifier.size(UiDp.dp22),
+                            tint = MiuixTheme.colorScheme.onSurface,
                         )
                     }
-                },
-            )
-        }
+                }
+            }
+        },
     ) { paddingValues ->
         EditorSurface(
             state = editorState,

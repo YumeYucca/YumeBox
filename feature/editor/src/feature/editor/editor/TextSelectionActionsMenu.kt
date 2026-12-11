@@ -29,16 +29,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.lucide.ClipboardPaste
+import io.github.yumeyucca.lucide.lucide.Copy
+import io.github.yumeyucca.lucide.lucide.Scissors
+import io.github.yumeyucca.lucide.lucide.TextCursor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -83,6 +91,7 @@ internal class SelectionMenuController {
         isVisible = false
     }
 
+    /** Drops the menu after the editor itself goes away. A normal close only hides it, so the panel can collapse. */
     fun clear() {
         isVisible = false
         state = null
@@ -177,18 +186,19 @@ internal fun BoxScope.SelectionMenuHost(
     controller: SelectionMenuController,
     anchor: GlassPopupAnchor,
 ) {
-    controller.state?.let { menuState ->
-        TextSelectionActionsMenu(
-            state = menuState,
-            show = controller.isVisible,
-            anchor = anchor,
-            onDismiss = controller::dismiss,
-            onAction = { action ->
-                controller.dismissForAction()
-                menuState.editor.performSelectionAction(action)
-            },
-        )
-    }
+    var retained by remember { mutableStateOf(controller.state) }
+    controller.state?.let { retained = it }
+    val menuState = retained ?: return
+    TextSelectionActionsMenu(
+        state = menuState,
+        show = controller.isVisible && controller.state != null,
+        anchor = anchor,
+        onDismiss = controller::dismiss,
+        onAction = { action ->
+            controller.dismissForAction()
+            menuState.editor.performSelectionAction(action)
+        },
+    )
 }
 
 @Composable
@@ -200,7 +210,13 @@ private fun BoxScope.TextSelectionActionsMenu(
     onAction: (SelectionAction) -> Unit,
 ) {
     val entries =
-        remember(state.canCut, state.canPaste, state.canSelectAll, onAction) {
+        remember(state.canCut, state.canPaste, state.canSelectAll, onAction, onDismiss) {
+            val run: (SelectionAction) -> () -> Unit = { action ->
+                {
+                    onAction(action)
+                    onDismiss()
+                }
+            }
             listOf(
                 DropdownEntry(
                     items =
@@ -209,21 +225,24 @@ private fun BoxScope.TextSelectionActionsMenu(
                                 add(
                                     DropdownItem(
                                         text = YumeTxt.Editor.Action.Cut,
-                                        onClick = { onAction(SelectionAction.Cut) },
+                                        icon = { MenuIcon(Lucide.Scissors, it) },
+                                        onClick = run(SelectionAction.Cut),
                                     )
                                 )
                             }
                             add(
                                 DropdownItem(
                                     text = YumeTxt.Editor.Action.Copy,
-                                    onClick = { onAction(SelectionAction.Copy) },
+                                    icon = { MenuIcon(Lucide.Copy, it) },
+                                    onClick = run(SelectionAction.Copy),
                                 )
                             )
                             if (state.canPaste) {
                                 add(
                                     DropdownItem(
                                         text = YumeTxt.Editor.Action.Paste,
-                                        onClick = { onAction(SelectionAction.Paste) },
+                                        icon = { MenuIcon(Lucide.ClipboardPaste, it) },
+                                        onClick = run(SelectionAction.Paste),
                                     )
                                 )
                             }
@@ -231,7 +250,8 @@ private fun BoxScope.TextSelectionActionsMenu(
                                 add(
                                     DropdownItem(
                                         text = YumeTxt.Editor.Action.SelectAll,
-                                        onClick = { onAction(SelectionAction.SelectAll) },
+                                        icon = { MenuIcon(Lucide.TextCursor, it) },
+                                        onClick = run(SelectionAction.SelectAll),
                                     )
                                 )
                             }
@@ -246,5 +266,14 @@ private fun BoxScope.TextSelectionActionsMenu(
         anchorContent = { Box(Modifier.size(1.dp)) },
         entries = entries,
         backdrop = glassSurfaceBackdrop(),
+    )
+}
+
+@Composable
+private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
+    Icon(
+        imageVector = imageVector,
+        contentDescription = null,
+        modifier = modifier.size(UiDp.dp18),
     )
 }
