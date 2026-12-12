@@ -22,12 +22,15 @@
 
 package com.github.yumeyucca.yumebox.screen.feature
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.RemoteBackend
 import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
@@ -188,10 +191,19 @@ private fun BackendEditSheet(
     var port by remember(form) { mutableStateOf(form.port) }
     var secret by remember(form) { mutableStateOf(form.secret) }
 
+    val context = LocalContext.current
     val normalizedHost = host.trim().removePrefix("http://").removePrefix("https://").trimEnd('/')
     val parsedPort = port.trim().toIntOrNull()
     val portValid = parsedPort != null && parsedPort in 1..65535
     val canConfirm = normalizedHost.isNotEmpty() && portValid
+
+    // The dialog must not grow an inline error line: an out-of-range port is reported as a toast as soon as the input
+    // turns invalid, and confirm stays gated on the same validity.
+    LaunchedEffect(port.isNotBlank() && !portValid) {
+        if (port.isNotBlank() && !portValid) {
+            context.toast(YumeTxt.Feature.RemoteController.PortRangeError, Toast.LENGTH_LONG)
+        }
+    }
 
     AppDialog(
         show = show,
@@ -248,15 +260,6 @@ private fun BackendEditSheet(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                if (!portValid && port.isNotBlank()) {
-                    AppText(
-                        text = YumeTxt.Feature.RemoteController.PortRangeError,
-                        style = AppTheme.type.body2,
-                        color = AppTheme.scheme.destructive,
-                        modifier = Modifier.padding(start = spacing.space12),
-                    )
-                }
             }
 
             Row(

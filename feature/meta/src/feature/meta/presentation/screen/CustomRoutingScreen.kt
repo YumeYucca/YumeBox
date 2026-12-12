@@ -22,6 +22,7 @@
 
 package com.github.yumeyucca.yumebox.feature.meta.presentation.screen
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
@@ -65,7 +66,7 @@ fun CustomRoutingScreen(
                 .onFailure { error ->
                     // Leaving the screen cancels the save; that is not a save failure.
                     if (error is CancellationException) throw error
-                    context.toast(error.message ?: YumeTxt.Override.Save.Failed)
+                    context.toast(error.message ?: YumeTxt.Override.Save.Failed, Toast.LENGTH_LONG)
                 }
             isSaving = false
         }
@@ -98,7 +99,6 @@ fun CustomRoutingScreen(
             TopBar(
                 title = YumeTxt.MetaFeature.CustomRouting.Title,
                 scrollBehavior = scrollBehavior,
-                onBack = { saveThen(onNavigateBack) },
                 actions = {
                     AppIconButton(
                         enabled = !isSaving,

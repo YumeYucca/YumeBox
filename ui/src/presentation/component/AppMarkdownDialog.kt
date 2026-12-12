@@ -23,13 +23,12 @@
 package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,9 +50,9 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
  * Update/changelog dialog with a GitHub-flavored Markdown body and an optional download state.
  *
  * The caller supplies the title and action labels so the update flow can keep its own wording; the body grows with its
- * content up to a fixed cap and scrolls internally for long changelogs. While the changelog is still loading the body
- * shows the same refresh indicator as [busy] and swaps to the measured height once the page reports it. While [busy] is
- * true the body swaps to the same refresh indicator the app uses elsewhere, with [busyText] underneath.
+ * content up to a fixed cap and scrolls internally for long changelogs. While [busy] is true the body stays mounted and
+ * a refresh indicator with [busyText] is overlaid on it, so finishing a download never shrinks the dialog before it
+ * closes; the actions stay visible but the confirm is disabled for the duration.
  */
 @Composable
 fun AppMarkdownDialog(
@@ -74,60 +73,73 @@ fun AppMarkdownDialog(
         modifier = modifier,
         onDismissRequest = onDismissRequest,
         buttons =
-            if (busy) {
-                emptyList()
-            } else {
-                glasmioDialogButtons(
-                    onCancel = onDismissRequest,
-                    onConfirm = onConfirm,
-                    cancelText = dismissText,
-                    confirmText = confirmText,
-                )
-            },
+            glasmioDialogButtons(
+                onCancel = onDismissRequest,
+                onConfirm = onConfirm,
+                cancelText = dismissText,
+                confirmText = confirmText,
+                confirmEnabled = !busy,
+            ),
     ) {
         AppDialogColumn(modifier = Modifier.animateContentSize()) {
-            if (busy) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = UiDp.dp24),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
-                ) {
-                    val glasmio = LocalGlasmioDialogButtons.current
-                    if (glasmio) GlasmioProgressIndicator(size = UiDp.dp24)
-                    else InfiniteProgressIndicator(modifier = Modifier.size(UiDp.dp24))
-                    busyText?.let { text ->
-                        AppText(
-                            text = text,
-                            style = if (glasmio) IosTypography.subheadline else AppTheme.type.subtitle,
-                            color = if (glasmio) LocalGlassColors.current.secondaryContent else AppTheme.scheme.secondaryContent,
-                        )
+            var bodyHeightPx by remember(markdown) { mutableIntStateOf(0) }
+            val maxBodyHeight = UiDp.dp320
+            val bodyHeight =
+                with(LocalDensity.current) {
+                    if (bodyHeightPx > 0) {
+                        bodyHeightPx.toDp().coerceAtMost(maxBodyHeight)
+                    } else {
+                        UiDp.dp56
                     }
                 }
-            } else {
-                var bodyHeightPx by remember(markdown) { mutableIntStateOf(0) }
-                val maxBodyHeight = UiDp.dp320
-                val bodyHeight =
-                    with(LocalDensity.current) {
-                        if (bodyHeightPx > 0) {
-                            bodyHeightPx.toDp().coerceAtMost(maxBodyHeight)
-                        } else {
-                            UiDp.dp56
+            Box(modifier = Modifier.fillMaxWidth().height(bodyHeight)) {
+                MarkdownContent(
+                    content = markdown,
+                    modifier = Modifier.fillMaxWidth(),
+                    onContentHeight = { bodyHeightPx = it },
+                )
+                if (busy) {
+                    val glasmio = LocalGlasmioDialogButtons.current
+                    Box(
+                        modifier =
+                            Modifier.matchParentSize().background(
+                                if (glasmio) {
+                                    LocalGlassColors.current.groupedBackground
+                                } else {
+                                    AppTheme.scheme.background
+                                }
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
+                        ) {
+                            if (glasmio) GlasmioProgressIndicator(size = UiDp.dp24)
+                            else InfiniteProgressIndicator()
+                            busyText?.let { text ->
+                                AppText(
+                                    text = text,
+                                    style = if (glasmio) IosTypography.subheadline else AppTheme.type.subtitle,
+                                    color =
+                                        if (glasmio) {
+                                            LocalGlassColors.current.secondaryContent
+                                        } else {
+                                            AppTheme.scheme.secondaryContent
+                                        },
+                                )
+                            }
                         }
                     }
-                Box(modifier = Modifier.fillMaxWidth().height(bodyHeight)) {
-                    MarkdownContent(
-                        content = markdown,
-                        modifier = Modifier.fillMaxWidth(),
-                        onContentHeight = { bodyHeightPx = it },
-                    )
                 }
-                DialogButtonRow(
-                    onCancel = onDismissRequest,
-                    onConfirm = onConfirm,
-                    cancelText = dismissText,
-                    confirmText = confirmText,
-                )
             }
+            DialogButtonRow(
+                onCancel = onDismissRequest,
+                onConfirm = onConfirm,
+                cancelText = dismissText,
+                confirmText = confirmText,
+                confirmEnabled = !busy,
+            )
         }
     }
 }
