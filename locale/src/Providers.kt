@@ -7,6 +7,7 @@ internal val ZhHansYumeStrings_Providers: YumeStrings_Providers =
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "更新全部",
+                Refresh = "刷新",
                 Update = "更新",
                 Upload = "上传",
                 Operation = "操作",
@@ -48,6 +49,7 @@ internal val ZhYumeStrings_Providers: YumeStrings_Providers =
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "更新全部",
+                Refresh = "重新整理",
                 Update = "更新",
                 Upload = "上傳",
                 Operation = "操作",
@@ -89,6 +91,7 @@ internal val EnYumeStrings_Providers: YumeStrings_Providers =
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "Update All",
+                Refresh = "Refresh",
                 Update = "Update",
                 Upload = "Upload",
                 Operation = "Operation",
@@ -130,6 +133,7 @@ internal val JaYumeStrings_Providers: YumeStrings_Providers =
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "すべて更新",
+                Refresh = "再読み込み",
                 Update = "更新",
                 Upload = "アップロード",
                 Operation = "操作",
@@ -171,6 +175,7 @@ internal val RuYumeStrings_Providers: YumeStrings_Providers =
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "Обновить все",
+                Refresh = "Перезагрузить",
                 Update = "Обновить",
                 Upload = "Загрузить",
                 Operation = "Действие",

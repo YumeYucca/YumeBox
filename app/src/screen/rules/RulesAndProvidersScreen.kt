@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.Provider
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
@@ -53,6 +55,13 @@ import com.github.yumeyucca.yumebox.presentation.screen.ProvidersContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.appGlassSurfaceBackdrop
+import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
+import io.github.yumeyucca.lucide.CloudDownload
+import io.github.yumeyucca.lucide.Ellipsis
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.RefreshCw
+import org.koin.androidx.compose.koinViewModel
 
 private val TabBandInset = 66.dp
 
@@ -72,6 +81,26 @@ fun RulesAndProvidersScreen(
 ) {
     val scrollBehavior = rememberAppScrollBehavior()
     var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+    // Page-level actions own the same instances the two tab bodies render, so a refresh or bulk update from the
+    // header is visible to the list below.
+    val providersViewModel = koinViewModel<ProvidersViewModel>()
+    val rulesViewModel = koinViewModel<RulesViewModel>()
+    val providers by providersViewModel.providers.collectAsState()
+    val providersUi by providersViewModel.uiState.collectAsState()
+    val providersRunning by providersViewModel.isRunning.collectAsState()
+    val onProvidersTab = selectedTab == RulesProvidersTab.Providers
+    val canUpdateAll =
+        onProvidersTab &&
+            providersRunning &&
+            providers.any { it.vehicleType == Provider.VehicleType.HTTP } &&
+            !providersUi.isUpdatingAll &&
+            !providersUi.isLoading
+    val onRefresh: () -> Unit = {
+        if (onProvidersTab) providersViewModel.refreshProviders() else rulesViewModel.refresh()
+    }
+    val onUpdateAll: () -> Unit = { providersViewModel.updateAllProviders() }
+    val moreAnchor = rememberAppPopupAnchor()
+    var moreExpanded by remember { mutableStateOf(false) }
     val tabs =
         RulesProvidersTab.entries.map { tab ->
             when (tab) {
@@ -92,6 +121,69 @@ fun RulesAndProvidersScreen(
             TopBar(
                 title = YumeTxt.Providers.TabTitle,
                 scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    AppBarIconButton(onClick = onRefresh) {
+                        AppIcon(
+                            imageVector = Lucide.RefreshCw,
+                            contentDescription = YumeTxt.Providers.Action.Refresh,
+                        )
+                    }
+                    AppBarIconButton(onClick = onUpdateAll, enabled = canUpdateAll) {
+                        AppIcon(
+                            imageVector = Lucide.CloudDownload,
+                            contentDescription = YumeTxt.Providers.Action.UpdateAll,
+                        )
+                    }
+                    AppIconButton(
+                        onClick = { moreExpanded = true },
+                        style = AppIconButtonStyle.Glass,
+                        modifier =
+                            Modifier.appPopupAnchor(
+                                anchor = moreAnchor,
+                                cornerRadius = AppGlassDefaults.ButtonSize / 2,
+                                floating = scrollBehavior.contentOffset < -1f,
+                            ),
+                    ) {
+                        AppIcon(
+                            imageVector = Lucide.Ellipsis,
+                            contentDescription = YumeTxt.Proxy.Action.More,
+                            tint = AppTheme.scheme.content,
+                            modifier = Modifier.appPopupAnchorContent(moreAnchor),
+                        )
+                    }
+                },
+            )
+        },
+        pageOverlay = {
+            AppIconDropdownMenu(
+                show = moreExpanded,
+                onDismissRequest = { moreExpanded = false },
+                anchor = moreAnchor,
+                anchorContent = { AppIcon(Lucide.Ellipsis, contentDescription = null, tint = AppTheme.scheme.content) },
+                entries =
+                    listOf(
+                        AppDropdownEntry(
+                            items =
+                                listOf(
+                                    AppMenuItem(
+                                        text = YumeTxt.Providers.Action.Refresh,
+                                        onClick = {
+                                            moreExpanded = false
+                                            onRefresh()
+                                        },
+                                    ),
+                                    AppMenuItem(
+                                        text = YumeTxt.Providers.Action.UpdateAll,
+                                        enabled = canUpdateAll,
+                                        onClick = {
+                                            moreExpanded = false
+                                            onUpdateAll()
+                                        },
+                                    ),
+                                )
+                        )
+                    ),
+                backdrop = appGlassSurfaceBackdrop(),
             )
         },
         contentOverlay = { scaffoldPadding ->
