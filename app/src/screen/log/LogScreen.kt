@@ -28,7 +28,6 @@ import android.content.Context
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -37,7 +36,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
@@ -46,11 +44,13 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
-import com.github.yumeyucca.yumebox.presentation.search.SearchPager
-import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
-import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchState
+import com.github.yumeyucca.yumebox.presentation.search.SearchAction
+import com.github.yumeyucca.yumebox.presentation.search.pageSearchClearance
+import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.appGlassSurfaceBackdrop
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -106,7 +106,7 @@ private fun BoxScope.LogLevelFilterMenu(
         anchor = anchor,
         anchorContent = { LogLevelFilterGlyph() },
         entries = entries,
-        backdrop = glassSurfaceBackdrop(),
+        backdrop = appGlassSurfaceBackdrop(),
     )
 }
 
@@ -116,23 +116,24 @@ fun LogScreen(navigator: Navigator) {
     val scrollBehavior = rememberAppScrollBehavior()
 
     val screen by viewModel.screenState.collectAsState()
-    val mainLikePadding = rememberStandalonePageMainPadding()
 
     val listState = rememberLazyListState()
-    val searchListState = rememberLazyListState()
     val followLatest = rememberFollowsNewest(listState)
-    val followLatestInSearch = rememberFollowsNewest(searchListState)
     var showLevelPopup by remember { mutableStateOf(false) }
     val levelFilterAnchor = rememberAppPopupAnchor()
-    val search = rememberSearchPagerState()
+    val search = rememberPageSearchState()
 
     LogFollowNewestEffect(
         entries = screen.filteredEntries,
-        search = search,
         listState = listState,
-        searchListState = searchListState,
         followLatest = followLatest,
-        followLatestInSearch = followLatestInSearch,
+    )
+
+    // The query and the level filter rebuild the rows under a list that keeps its first index; pin the row under the
+    // reader so clearing the search does not land on a different part of the log.
+    KeepLazyListTopAnchorOnDataChange(
+        listState = listState,
+        itemKeys = remember(screen.filteredEntries) { screen.filteredEntries.map { it.id } },
     )
 
     LaunchedEffect(Unit) { viewModel.connect() }
@@ -140,11 +141,12 @@ fun LogScreen(navigator: Navigator) {
     Box(modifier = Modifier.fillMaxSize()) {
         AppScaffold(
             topBar = {
-                LogTopBar(
+                // The popup samples its morph origin from the button, so both halves stay on the page root.
+                LevelFilterMenuButton(
                     search = search,
                     scrollBehavior = scrollBehavior,
                     levelFilterAnchor = levelFilterAnchor,
-                    onLevelFilterClick = { showLevelPopup = true },
+                    onClick = { showLevelPopup = true },
                 )
             },
             pageOverlay = {
@@ -158,7 +160,7 @@ fun LogScreen(navigator: Navigator) {
             },
         ) { innerPadding ->
             LogPageContent(
-                search = search,
+                searching = search.isActive,
                 scrollBehavior = scrollBehavior,
                 innerPadding = innerPadding,
                 listState = listState,
@@ -166,38 +168,44 @@ fun LogScreen(navigator: Navigator) {
             )
         }
 
-        // Always composed — same as AccessControl. Do not gate with !isCollapsed().
-        LogSearchOverlay(
-            search = search,
-            screen = screen,
+        // Composed last so the docked pill floats over the list it filters.
+        search.PageSearchLayout(
+            query = screen.searchQuery,
             onQueryChange = viewModel::setSearchQuery,
-            searchListState = searchListState,
-            bottomPadding = mainLikePadding.calculateBottomPadding(),
+            placeholder = YumeTxt.Log.SearchHint,
         )
     }
 }
 
-/** The page body behind the top bar: the mounted list and the hint that explains an empty one. */
+/** The page body behind the top bar: the list the query filters and the hint that explains an empty one. */
 @Composable
 private fun LogPageContent(
-    search: SearchPagerState,
+    searching: Boolean,
     scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
     listState: LazyListState,
     screen: LogViewModel.LogScreenState,
 ) {
     val context = LocalContext.current
-    if (search.keepsPageMounted) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            StandalonePageList(
-                scrollBehavior = scrollBehavior,
-                scaffoldPadding = innerPadding,
-                lazyListState = listState,
-            ) {
-                logEntryItems(screen.filteredEntries) { copyLogEntry(context, it) }
-            }
+    Box(modifier = Modifier.fillMaxSize()) {
+        StandalonePageList(
+            scrollBehavior = scrollBehavior,
+            scaffoldPadding = innerPadding,
+            lazyListState = listState,
+        ) {
+            logEntryItems(screen.filteredEntries) { copyLogEntry(context, it) }
+            pageSearchClearance(searching)
+        }
 
-            if (screen.filteredEntries.isEmpty()) {
+        if (screen.filteredEntries.isEmpty()) {
+            if (screen.searchQuery.isNotBlank()) {
+                EmptyState(
+                    scene = EmptyScene.Search,
+                    title = YumeTxt.Log.Empty.NoResults,
+                    description = screen.searchQuery,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
                 LogEmptyHint(
                     connectionState = screen.connectionState,
                     levelFilter = screen.levelFilter,
@@ -207,68 +215,27 @@ private fun LogPageContent(
     }
 }
 
-/** The search overlay: the bar that fades in and the entries the query matches. */
-@Composable
-private fun LogSearchOverlay(
-    search: SearchPagerState,
-    screen: LogViewModel.LogScreenState,
-    onQueryChange: (String) -> Unit,
-    searchListState: LazyListState,
-    bottomPadding: Dp,
-) {
-    val spacing = AppTheme.spacing
-    val context = LocalContext.current
-    search.SearchPager(
-        label = YumeTxt.Log.SearchHint,
-        query = screen.searchQuery,
-        onQueryChange = onQueryChange,
-        hasResults = screen.filteredEntries.isNotEmpty(),
-        emptyResult = {
-            EmptyState(
-                scene = EmptyScene.Search,
-                title = YumeTxt.Log.Empty.NoResults,
-                description = screen.searchQuery,
-                modifier = Modifier.fillMaxSize(),
-            )
-        },
-    ) {
-        LazyColumn(
-            state = searchListState,
-            modifier = Modifier.fillMaxSize(),
-            // Horizontal inset is owned by AppCard.horizontalPadding(); only vertical here.
-            contentPadding =
-                PaddingValues(
-                    top = spacing.space6,
-                    bottom = bottomPadding,
-                ),
-        ) {
-            logEntryItems(screen.filteredEntries) { copyLogEntry(context, it) }
-        }
-    }
-}
-
 /**
- * The log page's top bar: the level filter action and the glass search button that opens search mode.
+ * The log page's top bar: the search action and the level filter.
  *
  * The filter icon is bound to [levelFilterAnchor] here and not at the call site because a `AppPopupAnchor` only works
  * when the button and the popup agree on it — splitting the two halves across a parameter list is how they drift apart.
  * The panel itself is composed by the page root: a bar clips its own contents, and the menu layers are page-sized.
  */
 @Composable
-private fun LogTopBar(
-    search: SearchPagerState,
+private fun LevelFilterMenuButton(
+    search: PageSearchState,
     scrollBehavior: AppScrollBehavior,
     levelFilterAnchor: AppPopupAnchor,
-    onLevelFilterClick: () -> Unit,
+    onClick: () -> Unit,
 ) {
     TopBar(
         title = YumeTxt.Log.Title,
         scrollBehavior = scrollBehavior,
-        search = search,
         actions = {
-            AppIconButton(
-                onClick = onLevelFilterClick,
-                style = AppIconButtonStyle.Glass,
+            search.SearchAction(YumeTxt.Component.Editor.Action.Search)
+            AppBarIconButton(
+                onClick = onClick,
                 modifier =
                     Modifier.appPopupAnchor(
                         anchor = levelFilterAnchor,
@@ -279,7 +246,6 @@ private fun LogTopBar(
                 AppIcon(
                     imageVector = Yume.ListChevronsUpDown,
                     contentDescription = YumeTxt.Log.Level.Filter,
-                    tint = AppTheme.scheme.content,
                     modifier = Modifier.appPopupAnchorContent(levelFilterAnchor),
                 )
             }
@@ -407,28 +373,20 @@ private fun copyLogEntry(context: Context, entry: LiveLogEntry) {
 /**
  * Pins the visible list back to its newest row while the reader is following it.
  *
- * The keys are the newest entry's id and the overlay phase, so a batch that lands while the list sits scrolled and idle
- * never re-pins it.
+ * The key is the newest entry's id, so a batch that lands while the list sits scrolled and idle never re-pins it.
  */
 @Composable
 private fun LogFollowNewestEffect(
     entries: List<LiveLogEntry>,
-    search: SearchPagerState,
     listState: LazyListState,
-    searchListState: LazyListState,
     followLatest: State<Boolean>,
-    followLatestInSearch: State<Boolean>,
 ) {
-    LaunchedEffect(entries.firstOrNull()?.id, search.showsOverlay) {
+    LaunchedEffect(entries.firstOrNull()?.id) {
         if (entries.isEmpty()) return@LaunchedEffect
         // Newest-first: LazyColumn anchors to the previous head key after prepend, so the
         // new rows land above the viewport. Pin back to 0 while following so placement
         // animation can push older rows downward (not a fade-only flash).
-        if (search.keepsPageMounted && followLatest.value) {
-            listState.requestScrollToItem(0)
-        } else if (search.wantsOverlay && followLatestInSearch.value) {
-            searchListState.requestScrollToItem(0)
-        }
+        if (followLatest.value) listState.requestScrollToItem(0)
     }
 }
 

@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.feature.meta.presentation.component.ConnectionCard
@@ -39,10 +38,11 @@ import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.Connecti
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
-import com.github.yumeyucca.yumebox.presentation.search.SearchPager
-import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
-import com.github.yumeyucca.yumebox.presentation.search.SearchResults
-import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchState
+import com.github.yumeyucca.yumebox.presentation.search.SearchAction
+import com.github.yumeyucca.yumebox.presentation.search.pageSearchClearance
+import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
@@ -60,16 +60,16 @@ private val ConnectionTab.label: String
 fun ConnectionScreen(navigator: Navigator) {
     val viewModel = koinViewModel<ConnectionViewModel>()
     val screen by viewModel.screenState.collectAsState()
-    val search = rememberSearchPagerState()
+    val search = rememberPageSearchState()
     val scrollBehavior = rememberAppScrollBehavior()
     val mainListState = rememberLazyListState()
-    val mainLikePadding = rememberStandalonePageMainPadding()
 
     LaunchedEffect(Unit) { viewModel.startPolling() }
 
     fun openConnectionDetail(connection: ConnectionInfo) {
-        // Collapse search first so the expand gesture never races the detail push.
-        search.collapse()
+        // Leave search mode before the detail push so its keyboard never races the page transition.
+        search.close()
+        viewModel.setSearchQuery("")
         ConnectionDetailHolder.setup(info = connection)
         navigator.push(
             Route.ConnectionDetail(
@@ -84,12 +84,11 @@ fun ConnectionScreen(navigator: Navigator) {
      *
      *   Box (full window)
      *   ├─ Scaffold
-     *   │    topBar: TopBar with the glass search button
-     *   │    content: connection list
-     *   └─ SearchPager                    ← full-window sibling (glass search mode)
+     *   │    topBar: TopBar with the search action
+     *   │    content: connection list, filtered by the page's query
+     *   └─ PageSearchLayout                ← docked Glasmio pill while search is open
      *
-     * SearchPager is always composed; when settled collapsed it draws nothing and is not a hit target.
-     * Detail is a real navigation page so it never competes with search expand.
+     * Detail is a real navigation page, so it never competes with the local search state.
      */
     Box(modifier = Modifier.fillMaxSize()) {
         ConnectionListScaffold(
@@ -101,22 +100,20 @@ fun ConnectionScreen(navigator: Navigator) {
             onOpenConnection = { openConnectionDetail(it) },
         )
 
-        ConnectionSearchOverlay(
-            screen = screen,
-            search = search,
-            bottomPadding = mainLikePadding.calculateBottomPadding(),
+        search.PageSearchLayout(
+            query = screen.state.searchQuery,
             onQueryChange = viewModel::setSearchQuery,
-            onOpenConnection = { openConnectionDetail(it) },
+            placeholder = YumeTxt.Connection.SearchHint,
         )
     }
 }
 
-/** Collapsed-search chrome plus the connection list itself. */
+/** The page chrome plus the connection list itself; the query filters the list in place. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConnectionListScaffold(
     screen: ConnectionViewModel.ConnectionScreenState,
-    search: SearchPagerState,
+    search: PageSearchState,
     scrollBehavior: AppScrollBehavior,
     listState: LazyListState,
     onTabSelected: (ConnectionTab) -> Unit,
@@ -139,83 +136,44 @@ private fun ConnectionListScaffold(
             TopBar(
                 title = YumeTxt.Connection.Title,
                 scrollBehavior = scrollBehavior,
-                search = search,
+                actions = { search.SearchAction(YumeTxt.Component.Editor.Action.Search) },
             )
         }
     ) { innerPadding ->
-        // Keep list during COLLAPSING so it is already under the fading overlay.
-        if (search.keepsPageMounted) {
-            val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
-            ScreenLazyColumn(
-                scrollBehavior = scrollBehavior,
-                innerPadding = combinedInnerPadding,
-                lazyListState = listState,
-                contentPadding =
-                    PaddingValues(
-                        start = listStartPadding,
-                        end = listEndPadding,
-                        top = combinedInnerPadding.calculateTopPadding(),
-                        bottom = combinedInnerPadding.calculateBottomPadding() + spacing.space12,
-                    ),
-            ) {
-                stickySegmentedTabs(
-                    key = "__connection_tabs__",
-                    tabs = tabs,
-                    selectedTabIndex = screen.state.selectedTab.ordinal,
-                    onTabSelected = { index -> onTabSelected(ConnectionTab.entries[index]) },
-                    tabRowPadding = UiDp.dp0,
-                )
-
-                if (screen.filteredConnections.isEmpty()) {
-                    item {
-                        EmptyState(
-                            scene = emptyScene,
-                            title = emptyTitle,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                } else {
-                    connectionItems(screen.filteredConnections, onOpenConnection)
-                }
-            }
-        }
-    }
-}
-
-/** Full-window search page; only meaningful while [search] is expanded. */
-@Composable
-private fun ConnectionSearchOverlay(
-    screen: ConnectionViewModel.ConnectionScreenState,
-    search: SearchPagerState,
-    bottomPadding: Dp,
-    onQueryChange: (String) -> Unit,
-    onOpenConnection: (ConnectionInfo) -> Unit,
-) {
-    val spacing = AppTheme.spacing
-    val listStartPadding = spacing.screenHorizontal
-    val listEndPadding = spacing.screenHorizontal
-
-    search.SearchPager(
-        label = YumeTxt.Connection.SearchHint,
-        query = screen.state.searchQuery,
-        onQueryChange = onQueryChange,
-        hasResults = screen.filteredConnections.isNotEmpty(),
-        emptyResult = {
-            EmptyState(
-                scene = EmptyScene.Search,
-                title = YumeTxt.Connection.NoResults,
-                description = screen.state.searchQuery,
-                modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding),
-            )
-        },
-    ) {
-        search.SearchResults(
-            query = screen.state.searchQuery,
-            start = listStartPadding,
-            end = listEndPadding,
-            bottom = bottomPadding,
+        val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
+        ScreenLazyColumn(
+            scrollBehavior = scrollBehavior,
+            innerPadding = combinedInnerPadding,
+            lazyListState = listState,
+            contentPadding =
+                PaddingValues(
+                    start = listStartPadding,
+                    end = listEndPadding,
+                    top = combinedInnerPadding.calculateTopPadding(),
+                    bottom = combinedInnerPadding.calculateBottomPadding() + spacing.space12,
+                ),
         ) {
-            connectionItems(screen.filteredConnections, onOpenConnection)
+            stickySegmentedTabs(
+                key = "__connection_tabs__",
+                tabs = tabs,
+                selectedTabIndex = screen.state.selectedTab.ordinal,
+                onTabSelected = { index -> onTabSelected(ConnectionTab.entries[index]) },
+                tabRowPadding = UiDp.dp0,
+            )
+
+            if (screen.filteredConnections.isEmpty()) {
+                item {
+                    EmptyState(
+                        scene = emptyScene,
+                        title = emptyTitle,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                connectionItems(screen.filteredConnections, onOpenConnection)
+            }
+
+            pageSearchClearance(search.isActive)
         }
     }
 }
