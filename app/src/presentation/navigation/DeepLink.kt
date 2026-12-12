@@ -27,7 +27,7 @@ import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
 /** A `yumebox://` link, already resolved to the thing it opens. */
 sealed interface DeepLink {
     /** A bottom-bar page; the shell scrolls to it. */
-    data class Page(val destination: BottomBarDestination) : DeepLink
+    data class Page(val destination: BottomBarDestination, val openOverrides: Boolean = false) : DeepLink
 
     /** A screen route; the shell opens or replaces it like any other navigation. */
     data class Screen(val route: Route) : DeepLink
@@ -50,7 +50,9 @@ internal fun deepLinkOf(uri: Uri): DeepLink? =
                 else -> null
             }
 
-        "screen" -> screenRouteOf(uri.lastPathSegment)?.let(DeepLink::Screen)
+        "screen" ->
+            if (uri.lastPathSegment == "override") DeepLink.Page(BottomBarDestination.Config, openOverrides = true)
+            else screenRouteOf(uri.lastPathSegment)?.let(DeepLink::Screen)
         else -> null
     }
 
@@ -63,7 +65,6 @@ private fun screenRouteOf(name: String?): Route? =
         "traffic" -> Route.TrafficStatistics
         "connection" -> Route.Connection
         "log" -> Route.Log
-        "override" -> Route.Override
         "providers" -> Route.RulesAndProviders(RulesProvidersTab.Providers)
         else -> null
     }
