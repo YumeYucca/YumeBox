@@ -40,36 +40,40 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.lerp
 import com.github.yumeyucca.yumebox.core.locale.YumeLocaleManager
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.glass.BottomNavigationContact
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop as GlasmioGlassBackdrop
-import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationBarWithTrailingItem
+import io.github.neoruaa.glasmio.glass.GlassSurfaceStyle
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScrollState
+import io.github.neoruaa.glasmio.scaffold.glasmioNavigationScrollHint
+import io.github.neoruaa.glasmio.ui.CompactBottomControlIconSize
 import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
+import io.github.yumeyucca.lucide.ArrowDownUp
 import io.github.yumeyucca.lucide.House
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.SlidersHorizontal
-import io.github.yumeyucca.lucide.Waypoints
+import io.github.yumeyucca.lucide.PackageCheck
 
 
 object MainBottomBarDefaults {
@@ -130,6 +134,7 @@ private fun bottomBarMargin(): Dp {
 /** Floating navigation with the settled page's [BottomBarTrailingAction] beside the tabs. */
 @Composable
 fun BottomBarContent(
+    navigationScroll: GlasmioNavigationScrollState,
     isVisible: Boolean = true,
     destinations: List<BottomBarDestination> = BottomBarDestination.entries,
 ) {
@@ -154,23 +159,20 @@ fun BottomBarContent(
                 ),
             label = "bottom_bar_capsule_width",
         )
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp20),
-        contentAlignment = Alignment.Center,
-    ) {
-        GlasmioBottomBar(
-            tabs = tabs,
-            selected = tabs[selectedTabIndex],
-            onSelect = onItemClick,
-            isVisible = isVisible,
-            capsuleWidth = capsuleWidth,
-            trailingAction = trailingAction,
-        )
-    }
+    GlasmioBottomBar(
+        navigationScroll = navigationScroll,
+        tabs = tabs,
+        selected = tabs[selectedTabIndex],
+        onSelect = onItemClick,
+        isVisible = isVisible,
+        capsuleWidth = capsuleWidth,
+        trailingAction = trailingAction,
+    )
 }
 
 @Composable
 private fun GlasmioBottomBar(
+    navigationScroll: GlasmioNavigationScrollState,
     tabs: List<BottomBarDestination>,
     selected: BottomBarDestination,
     onSelect: (BottomBarDestination) -> Unit,
@@ -199,74 +201,66 @@ private fun GlasmioBottomBar(
                 )
             }
         }
-        // This pager keeps its tabs expanded; the adjacent command is not a search destination.
-        val compactProgress = remember { mutableFloatStateOf(0f) }
-        val gap = UiDp.dp8
-        val actionWidth = if (trailingAction == null) UiDp.dp0 else gap + NavigationBarSurfaceHeight
-        val barModifier =
-            Modifier.padding(bottom = bottomBarMargin()).widthIn(max = capsuleWidth + actionWidth)
-        if (trailingAction == null) {
-            BottomNavigationContact(backdrop = GlasmioGlassBackdrop.current, modifier = barModifier) {
+        val compactProgress = navigationScroll.compactProgress
+        val onExpand = remember(navigationScroll) { navigationScroll::expand }
+        val backdrop = GlasmioGlassBackdrop.current
+        BottomNavigationContact(
+            backdrop = backdrop,
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = UiDp.dp16)
+                    .padding(bottom = bottomBarMargin())
+                    .glasmioNavigationScrollHint(navigationScroll.scrollHintProgress),
+        ) {
+            // Only the gap is flexible. Neither control changes its anchor during the morph.
+            Box(Modifier.weight(1f).padding(end = UiDp.dp8)) {
                 GlasmioNavigationBar(
                     items = items,
                     selectedKey = selected,
                     onSelected = onSelect,
                     onReselect = onSelect,
-                    onExpand = { compactProgress.floatValue = 0f },
+                    onExpand = onExpand,
                     compactProgress = compactProgress,
                     compactSize = CompactBottomControlSize,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(capsuleWidth),
                 )
             }
-        } else {
-            val trailingKey = remember(trailingAction) { Any() }
-            val trailingItem =
-                remember(trailingAction, trailingKey) {
-                    GlasmioTabItem<Any>(
-                        key = trailingKey,
-                        label = "",
-                        iconContent = { iconModifier, iconSize, tint ->
-                            Box(iconModifier.then(Modifier.size(iconSize))) {
-                                CompositionLocalProvider(LocalContentColor provides tint) {
-                                    trailingAction.content()
-                                }
-                            }
-                        },
-                    )
-                }
-            val mainItems =
-                remember(items) {
-                    items.map {
-                        GlasmioTabItem<Any>(
-                            key = it.key,
-                            label = it.label,
-                            contentDescription = it.contentDescription,
-                            iconContent = it.iconContent,
+            if (trailingAction != null) {
+                Box(Modifier.size(NavigationBarSurfaceHeight), contentAlignment = Alignment.Center) {
+                    GlasmioIconButton(
+                        onClick = trailingAction.onClick,
+                        backdrop = backdrop,
+                        style = GlassSurfaceStyle.Navigation,
+                        nativeNavigationFlex = true,
+                        morphProgress = compactProgress,
+                        morphCaptureWidth = NavigationBarSurfaceHeight,
+                        modifier =
+                            Modifier.layout { measurable, constraints ->
+                                val side =
+                                    lerp(NavigationBarSurfaceHeight, CompactBottomControlSize, compactProgress.value)
+                                        .roundToPx()
+                                        .coerceIn(0, constraints.maxWidth)
+                                val button = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(side, side))
+                                layout(side, side) { button.placeRelative(0, 0) }
+                            },
+                    ) {
+                        AppIcon(
+                            imageVector = trailingAction.icon(),
+                            contentDescription = trailingAction.contentDescription(),
+                            modifier = Modifier.size(CompactBottomControlIconSize),
+                            tint = LocalGlassColors.current.content,
                         )
                     }
                 }
-            GlasmioNavigationBarWithTrailingItem(
-                items = mainItems,
-                trailingItem = trailingItem,
-                selectedKey = selected,
-                onSelected = { key ->
-                    if (key === trailingKey) trailingAction.onClick() else onSelect(key as BottomBarDestination)
-                },
-                onReselect = null,
-                onExpand = { compactProgress.floatValue = 0f },
-                compactProgress = compactProgress,
-                compactSize = CompactBottomControlSize,
-                backdrop = GlasmioGlassBackdrop.current,
-                modifier = barModifier,
-            )
+            }
         }
     }
 }
 
 enum class BottomBarDestination(val icon: ImageVector) {
     Home(Lucide.House),
-    Proxy(Lucide.Waypoints),
-    Config(Lucide.SlidersHorizontal);
+    Proxy(Lucide.ArrowDownUp),
+    Config(Lucide.PackageCheck);
 
     val label: String
         get() =

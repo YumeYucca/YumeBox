@@ -22,12 +22,7 @@
 
 package com.github.yumeyucca.yumebox.presentation.shell
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -37,53 +32,54 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.github.yumeyucca.yumebox.presentation.component.AppIconButton
-import com.github.yumeyucca.yumebox.presentation.component.AppIconButtonStyle
+import androidx.compose.ui.graphics.vector.ImageVector
 
 /** The independent command beside the navigation capsule, owned by whichever page is settled. */
 @Stable
 class BottomBarTrailingActionState {
     internal var action: BottomBarAction? by mutableStateOf(null)
+    val scrollSurface: ScrollableState?
+        get() = action?.scrollSurface?.invoke()
 }
 
-internal class BottomBarAction(val onClick: () -> Unit, val content: @Composable () -> Unit)
+internal class BottomBarAction(
+    val onClick: () -> Unit,
+    val icon: () -> ImageVector,
+    val contentDescription: () -> String,
+    val scrollSurface: () -> ScrollableState?,
+)
 
 val LocalBottomBarTrailingAction = staticCompositionLocalOf<BottomBarTrailingActionState?> { null }
 
-@Composable
-internal fun BottomBarActionButton(action: BottomBarAction, modifier: Modifier = Modifier) {
-    AppIconButton(onClick = action.onClick, modifier = modifier, style = AppIconButtonStyle.NavigationGlass) {
-        AnimatedContent(
-            targetState = action,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },
-            label = "bottom_bar_action",
-        ) { displayed ->
-            Box(modifier = if (displayed === action) Modifier else Modifier.clearAndSetSemantics {}) {
-                displayed.content()
-            }
-        }
-    }
-}
-
 /**
- * Offers [content] as the bar's trailing action while this page is the settled one.
+ * Offers [icon] as the bar's trailing item while this page is the settled one.
  *
  * Only the settled page registers: neighbours in the pager stay composed, and two registrations would race for the one
- * slot. The action reads [content] through [rememberUpdatedState], so a page whose state changes rebuilds it without
- * re-registering.
+ * slot. The action reads [icon] and [contentDescription] through [rememberUpdatedState], so a page whose state changes
+ * rebuilds it without re-registering.
  */
 @Composable
 fun BottomBarTrailingAction(
     isActive: Boolean,
     onClick: () -> Unit,
-    content: @Composable () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    scrollSurface: ScrollableState?,
 ) {
     val state = LocalBottomBarTrailingAction.current ?: return
-    val latest by rememberUpdatedState(content)
+    val latestIcon by rememberUpdatedState(icon)
+    val latestDescription by rememberUpdatedState(contentDescription)
     val latestClick by rememberUpdatedState(onClick)
-    val action = remember(state) { BottomBarAction(onClick = { latestClick() }, content = { latest() }) }
+    val latestSurface by rememberUpdatedState(scrollSurface)
+    val action =
+        remember(state) {
+            BottomBarAction(
+                onClick = { latestClick() },
+                icon = { latestIcon },
+                contentDescription = { latestDescription },
+                scrollSurface = { latestSurface },
+            )
+        }
     DisposableEffect(state, isActive, action) {
         if (isActive) state.action = action
         onDispose { if (isActive && state.action === action) state.action = null }
