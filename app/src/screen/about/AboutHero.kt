@@ -76,7 +76,6 @@ private data class AboutHeroBounds(
     val iconBottom: Float = 0f,
     val nameBottom: Float = 0f,
     val versionBottom: Float = 0f,
-    val initialSpacerBottom: Float = 0f,
 )
 
 internal data class AboutHeroProgress(
@@ -93,8 +92,7 @@ private fun AboutHeroBounds.progressAt(index: Int, offset: Int): AboutHeroProgre
         return AboutHeroProgress(version = 0f, name = 0f, icon = 0f)
     }
 
-    val logoAreaBottom = initialSpacerBottom.takeIf { it > 0f } ?: spacerBottom
-    val versionStage = logoAreaBottom - versionBottom
+    val versionStage = spacerBottom - versionBottom
     val nameStage = versionBottom - nameBottom
     val iconStage = nameBottom - iconBottom
     val versionDelay = versionStage * VersionStageDelayFraction
@@ -132,16 +130,8 @@ internal class AboutHeroMetrics {
         if (spacerHeightPx != heightPx) spacerHeightPx = heightPx
     }
 
-    fun updateSpacerBottom(bottom: Float, captureInitial: Boolean) {
-        val initial = bounds.initialSpacerBottom
-        val nextInitial = if (captureInitial && initial == 0f && bottom > 0f) bottom else initial
-        if (bounds.spacerBottom != bottom || nextInitial != initial) {
-            bounds =
-                bounds.copy(
-                    spacerBottom = bottom,
-                    initialSpacerBottom = nextInitial,
-                )
-        }
+    fun updateSpacerBottom(bottom: Float) {
+        if (bounds.spacerBottom != bottom) bounds = bounds.copy(spacerBottom = bottom)
     }
 
     fun updateIconBottom(bottom: Float) {
@@ -177,7 +167,6 @@ private fun Modifier.heroStage(progress: Float): Modifier = graphicsLayer {
 internal fun AboutHero(
     name: String,
     version: String,
-    topPadding: Dp,
     backdrop: AppLayerBackdrop?,
     logoBlend: List<AppBlendColorEntry>,
     progress: AboutHeroProgress,
@@ -200,7 +189,7 @@ internal fun AboutHero(
         }
     Column(
         modifier =
-            Modifier.fillMaxWidth().padding(top = topPadding + HeroTopInset).onSizeChanged { size ->
+            Modifier.fillMaxWidth().padding(top = HeroTopInset).onSizeChanged { size ->
                 metrics.updateHeroHeight(with(density) { size.height.toDp() })
             },
         horizontalAlignment = Alignment.CenterHorizontally,

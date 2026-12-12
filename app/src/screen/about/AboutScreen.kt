@@ -33,6 +33,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -105,7 +107,6 @@ fun AboutScreen(navigator: Navigator) {
                 scrollProgress = scrollProgress,
             )
             AboutPageList(
-                scrollBehavior = scrollBehavior,
                 innerPadding = innerPadding,
                 listState = listState,
                 metrics = heroMetrics,
@@ -115,16 +116,16 @@ fun AboutScreen(navigator: Navigator) {
                 backdrop = backdrop,
                 blur = blur,
                 blendColors = cardBlend,
-            )
-            AboutHeroLayer(
-                coreVersion = BuildInfo.CORE_VERSION,
-                topPadding = innerPadding.calculateTopPadding(),
-                backdrop = if (blur) backdrop else null,
-                logoBlend = logoBlend,
-                progress = heroProgress,
-                metrics = heroMetrics,
-                onShowDebugPanel = { showDebugPanel = true },
-            )
+            ) {
+                AboutHeroLayer(
+                    coreVersion = BuildInfo.CORE_VERSION,
+                    backdrop = if (blur) backdrop else null,
+                    logoBlend = logoBlend,
+                    progress = heroProgress,
+                    metrics = heroMetrics,
+                    onShowDebugPanel = { showDebugPanel = true },
+                )
+            }
         }
     }
 }
@@ -181,7 +182,6 @@ private fun rememberAboutHeroProgress(
 /** The page list: the spacer the hero floats over, then the debug panel, cards and footer. */
 @Composable
 private fun AboutPageList(
-    scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
     listState: LazyListState,
     metrics: AboutHeroMetrics,
@@ -191,14 +191,19 @@ private fun AboutPageList(
     backdrop: AppLayerBackdrop,
     blur: Boolean,
     blendColors: List<AppBlendColorEntry>,
+    hero: @Composable () -> Unit,
 ) {
     val spacerHeight = metrics.heroHeight + AboutHeroSpacerExtraHeight
-    StandalonePageList(
-        scrollBehavior = scrollBehavior,
-        scaffoldPadding = innerPadding,
-        lazyListState = listState,
+    // The fixed top bar has no collapse range. Let the list consume the drag directly.
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().appOverScrollVertical(),
+        state = listState,
+        contentPadding = standalonePageInnerPadding(innerPadding),
+        overscrollEffect = null,
     ) {
-        item(key = "logoSpacer") { AboutHeroSpacer(height = spacerHeight, metrics = metrics, listState = listState) }
+        item(key = "logoSpacer") {
+            AboutHeroSpacer(height = spacerHeight, metrics = metrics, listState = listState, hero = hero)
+        }
         item(key = "aboutContent") {
             AboutContentColumn(
                 listState = listState,
@@ -248,24 +253,35 @@ private fun AboutDynamicBackground(
     )
 }
 
-/** The blank run of list the hero floats over; it reports its height back to [metrics]. */
+/** Keep the hero pinned inside the list so a swipe on the version line also scrolls the page. */
 @Composable
 private fun AboutHeroSpacer(
     height: Dp,
     metrics: AboutHeroMetrics,
     listState: LazyListState,
+    hero: @Composable () -> Unit,
 ) {
     Box(
         Modifier.fillMaxWidth()
             .height(height)
             .onSizeChanged { metrics.updateSpacerHeightPx(it.height) }
             .onGloballyPositioned { coords ->
-                metrics.updateSpacerBottom(
-                    bottom = coords.positionInWindow().y + coords.size.height,
-                    captureInitial = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset > 0,
-                )
+                if (listState.firstVisibleItemIndex == 0) {
+                    metrics.updateSpacerBottom(
+                        coords.positionInWindow().y + coords.size.height + listState.firstVisibleItemScrollOffset
+                    )
+                }
             }
-    )
+    ) {
+        Box(
+            Modifier.graphicsLayer {
+                translationY =
+                    if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 0f
+            }
+        ) {
+            hero()
+        }
+    }
 }
 
 /** The page body: debug panel, link cards and footer, kept at least as tall as the viewport. */
@@ -342,7 +358,6 @@ private fun AboutCopyrightFooter() {
 @Composable
 private fun AboutHeroLayer(
     coreVersion: String,
-    topPadding: Dp,
     backdrop: AppLayerBackdrop?,
     logoBlend: List<AppBlendColorEntry>,
     progress: AboutHeroProgress,
@@ -353,7 +368,6 @@ private fun AboutHeroLayer(
     AboutHero(
         name = "YumeBox",
         version = "${BuildInfo.VERSION_NAME} · $coreVersion",
-        topPadding = topPadding,
         backdrop = backdrop,
         logoBlend = logoBlend,
         progress = progress,
