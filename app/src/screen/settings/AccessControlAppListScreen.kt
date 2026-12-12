@@ -22,287 +22,222 @@
 
 package com.github.yumeyucca.yumebox.screen.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.model.AccessControlSortMode
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
-import com.github.yumeyucca.yumebox.presentation.search.SearchPager
-import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
-import com.github.yumeyucca.yumebox.presentation.search.SearchResults
-import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
+import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator as AppProgress
+import io.github.neoruaa.glasmio.ui.GlasmioSearchToolbar
+import io.github.yumeyucca.lucide.ListFilter
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.Search
+import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun AccessControlAppListScreen() {
-    val scrollBehavior = rememberAppScrollBehavior()
-    val spacing = AppTheme.spacing
-    val mainLikePadding = rememberStandalonePageMainPadding()
     val viewModel = koinViewModel<AccessControlViewModel>()
     val uiState by viewModel.uiState.collectAsState()
-    val filteredApps by viewModel.filteredApps.collectAsState()
+    val result by viewModel.filteredApps.collectAsState()
+    val criteria = uiState.listCriteria
+    // Keep the indicator visible through rapid edits, even when two queries yield identical rows.
+    var refreshing by remember(criteria) { mutableStateOf(true) }
+    LaunchedEffect(criteria) {
+        delay(180L)
+        refreshing = false
+    }
 
     LaunchedEffect(viewModel) { viewModel.refreshSelection() }
     CollectAccessControlErrors(viewModel)
 
-    val mainListState = rememberLazyListState()
-    val search = rememberSearchPagerState()
-    val listStartPadding = spacing.screenHorizontal
-    val listEndPadding = spacing.screenHorizontal
-    // Menus live at the page root, the way Miuix composes its own: a bar clips its contents and the
-    // panel layers are
-    // page-sized.
-    var showSortMenu by remember { mutableStateOf(false) }
-    var showOperationsMenu by remember { mutableStateOf(false) }
-    val sortMenuAnchor = rememberAppPopupAnchor()
-    val operationsMenuAnchor = rememberAppPopupAnchor()
+    var filtersVisible by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var searchInput by remember { mutableStateOf(TextFieldValue()) }
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val searchFocus = remember { FocusRequester() }
+    val searchBarInset by
+        animateDpAsState(
+            targetValue = if (searching) SearchBarHeight else 0.dp,
+            animationSpec = tween(180),
+            label = "accessControlSearchBarInset",
+        )
+    val closeSearch: () -> Unit = {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+        searching = false
+    }
+    // Clear the query only after the bar's exit and the inset settle: clearing it together with the
+    // flag swaps the whole list back to the unfiltered set underneath the disappearing field.
+    LaunchedEffect(searching) {
+        // Skip the first composition: there is nothing to clear until a query was typed.
+        if (searching || searchInput.text.isEmpty()) return@LaunchedEffect
+        delay(SearchBarExitMillis)
+        searchInput = TextFieldValue()
+        viewModel.onSearchQueryChange("")
+    }
+
+    BackHandler(enabled = searching, onBack = closeSearch)
 
     InstalledAppsPermissionRequest(
         needsPermission = uiState.needsMiuiPermission,
         onGranted = viewModel::onPermissionResult,
     )
 
-    AccessControlAppListScrollToTopEffect(
-        listState = mainListState,
-        sortMode = uiState.sortMode,
-        selectedFirst = uiState.selectedFirst,
-        initialSelectedPackages = uiState.initialSelectedPackages,
-        isLoading = uiState.isLoading,
-    )
-
     Box(modifier = Modifier.fillMaxSize()) {
         AccessControlAppListScaffold(
-            search = search,
-            scrollBehavior = scrollBehavior,
             uiState = uiState,
             viewModel = viewModel,
-            apps = filteredApps,
-            listState = mainListState,
-            sortMenuAnchor = sortMenuAnchor,
-            operationsMenuAnchor = operationsMenuAnchor,
-            onSortMenuClick = { showSortMenu = !showSortMenu },
-            onOperationsMenuClick = { showOperationsMenu = !showOperationsMenu },
-            pageOverlay = {
-                AccessControlSortMenu(
-                    show = showSortMenu,
-                    onDismiss = { showSortMenu = false },
-                    sortMode = uiState.sortMode,
-                    onSortSelected = viewModel::onSortModeChange,
-                    anchor = sortMenuAnchor,
-                    anchorContent = { AccessControlMenuGlyph(Yume.ListChevronsUpDown) },
-                )
-                AccessControlOperationsMenu(
-                    show = showOperationsMenu,
-                    onDismiss = { showOperationsMenu = false },
-                    anchor = operationsMenuAnchor,
-                    anchorContent = { AccessControlMenuGlyph(Yume.Bolt) },
-                    uiState = uiState,
-                    actions =
-                        remember(viewModel) {
-                            AccessControlMenuActions(
-                                onShowSystemAppsChange = viewModel::onShowSystemAppsChange,
-                                onSelectedFirstChange = viewModel::onSelectedFirstChange,
-                                onSelectAll = viewModel::selectAll,
-                                onDeselectAll = viewModel::deselectAll,
-                                onInvertSelection = viewModel::invertSelection,
-                                onSelectChinaApps = viewModel::selectChinaAppsInCurrentList,
-                                onSelectNonChinaApps = viewModel::selectNonChinaAppsInCurrentList,
-                            )
-                        },
-                )
+            apps = result.apps,
+            refreshing = refreshing || result.criteria != criteria || uiState.isLoading,
+            searchBarInset = searchBarInset,
+            onSearchClick = {
+                if (searching) searchFocus.requestFocus() else searching = true
+            },
+            onFilterClick = {
+                // Leave search first so the sheet never opens over a live query.
+                if (searching) closeSearch()
+                filtersVisible = true
             },
         )
 
-        AccessControlAppListSearch(
-            search = search,
-            query = uiState.searchQuery,
-            onQueryChange = viewModel::onSearchQueryChange,
-            hasResults = filteredApps.isNotEmpty(),
-            startPadding = listStartPadding,
-            endPadding = listEndPadding,
-            bottomPadding = mainLikePadding.calculateBottomPadding(),
-            apps = filteredApps,
-            uiState = uiState,
-            viewModel = viewModel,
-        )
+        AnimatedVisibility(
+            visible = searching,
+            modifier =
+                Modifier.align(Alignment.BottomCenter)
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+            enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 },
+            exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 },
+        ) {
+            AccessControlAppListSearchBar(
+                query = searchInput,
+                onQueryChange = {
+                    searchInput = it
+                    viewModel.onSearchQueryChange(it.text)
+                },
+                onCancel = closeSearch,
+                focusRequester = searchFocus,
+            )
+        }
     }
-}
 
-/** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
-@Composable
-private fun AccessControlMenuGlyph(imageVector: ImageVector) {
-    AppIcon(
-        imageVector = imageVector,
-        contentDescription = null,
-        tint = AppTheme.scheme.content,
+    AccessControlFilterSheet(
+        show = filtersVisible,
+        uiState = uiState,
+        onDismiss = { filtersVisible = false },
+        onSortSelected = viewModel::onSortModeChange,
+        onShowSystemAppsChange = viewModel::onShowSystemAppsChange,
+        onSelectedFirstChange = viewModel::onSelectedFirstChange,
+        onSelectAll = viewModel::selectAll,
+        onDeselectAll = viewModel::deselectAll,
+        onInvertSelection = viewModel::invertSelection,
+        onSelectChinaApps = viewModel::selectChinaAppsInCurrentList,
+        onSelectNonChinaApps = viewModel::selectNonChinaAppsInCurrentList,
     )
 }
 
 /** The page scaffold: the animated top bar and the loading-or-list body beneath it. */
 @Composable
 private fun AccessControlAppListScaffold(
-    search: SearchPagerState,
-    scrollBehavior: AppScrollBehavior,
     uiState: AccessControlViewModel.UiState,
     viewModel: AccessControlViewModel,
     apps: List<AccessControlViewModel.AppInfo>,
-    listState: LazyListState,
-    sortMenuAnchor: AppPopupAnchor,
-    operationsMenuAnchor: AppPopupAnchor,
-    onSortMenuClick: () -> Unit,
-    onOperationsMenuClick: () -> Unit,
-    pageOverlay: @Composable BoxScope.() -> Unit,
+    refreshing: Boolean,
+    searchBarInset: Dp,
+    onSearchClick: () -> Unit,
+    onFilterClick: () -> Unit,
 ) {
+    val scrollBehavior = key(refreshing) { rememberAppScrollBehavior() }
     val startPadding = AppTheme.spacing.screenHorizontal
     val endPadding = AppTheme.spacing.screenHorizontal
 
     AppScaffold(
         topBar = {
             AccessControlAppListTopBar(
-                search = search,
                 scrollBehavior = scrollBehavior,
-                sortMenuAnchor = sortMenuAnchor,
-                operationsMenuAnchor = operationsMenuAnchor,
-                onSortMenuClick = onSortMenuClick,
-                onOperationsMenuClick = onOperationsMenuClick,
+                onSearchClick = onSearchClick,
+                onFilterClick = onFilterClick,
             )
         },
-        pageOverlay = pageOverlay,
     ) { innerPadding ->
         val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
 
-        if (uiState.isLoading) {
+        if (refreshing) {
+            // One indicator for the first read and for every later refresh of the same list.
             AccessControlAppListLoading(
                 topPadding = combinedInnerPadding.calculateTopPadding(),
                 bottomPadding = combinedInnerPadding.calculateBottomPadding(),
                 startPadding = startPadding,
                 endPadding = endPadding,
             )
-        } else if (search.keepsPageMounted) {
-            // Render the list during COLLAPSING too (not just at the COLLAPSED end state) so it
-            // is already settled underneath the fading search overlay — otherwise it pops in on
-            // the final frame and looks like a refresh flash.
-            AccessControlAppListContent(
-                scrollBehavior = scrollBehavior,
-                innerPadding = combinedInnerPadding,
-                listState = listState,
-                startPadding = startPadding,
-                endPadding = endPadding,
-                apps = apps,
-                uiState = uiState,
-                viewModel = viewModel,
-            )
+        } else {
+            AnimatedVisibility(
+                visibleState = remember { MutableTransitionState(false).apply { targetState = true } },
+                enter = fadeIn(ListEnterSpec),
+            ) {
+                AccessControlAppListContent(
+                    scrollBehavior = scrollBehavior,
+                    innerPadding = combinedInnerPadding,
+                    startPadding = startPadding,
+                    endPadding = endPadding,
+                    apps = apps,
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    searchBarInset = searchBarInset,
+                )
+            }
         }
     }
 }
 
-/** The top bar: title, the two glass top actions and the glass search button. */
+/** The top bar: title, the search action and the filter action. */
 @Composable
 private fun AccessControlAppListTopBar(
-    search: SearchPagerState,
     scrollBehavior: AppScrollBehavior,
-    sortMenuAnchor: AppPopupAnchor,
-    operationsMenuAnchor: AppPopupAnchor,
-    onSortMenuClick: () -> Unit,
-    onOperationsMenuClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onFilterClick: () -> Unit,
 ) {
     TopBar(
         title = YumeTxt.AccessControl.AppList.ScreenTitle,
         scrollBehavior = scrollBehavior,
-        search = search,
         actions = {
-            AccessControlAppListTopActions(
-                sortMenuAnchor = sortMenuAnchor,
-                operationsMenuAnchor = operationsMenuAnchor,
-                floating = scrollBehavior.contentOffset < -1f,
-                onSortMenuClick = onSortMenuClick,
-                onOperationsMenuClick = onOperationsMenuClick,
-            )
+            AppBarIconButton(onClick = onSearchClick) {
+                AppIcon(
+                    imageVector = Lucide.Search,
+                    contentDescription = YumeTxt.Component.Editor.Action.Search,
+                )
+            }
+            AppBarIconButton(onClick = onFilterClick) {
+                AppIcon(
+                    imageVector = Lucide.ListFilter,
+                    contentDescription = YumeTxt.AccessControl.Filter,
+                )
+            }
         },
     )
-}
-
-/**
- * Glass sort and batch-operation buttons, each anchored to the menu it opens.
- *
- * The panels are composed by the page root instead: a bar clips its own contents, and the menu layers are page-sized.
- */
-@Composable
-private fun AccessControlAppListTopActions(
-    sortMenuAnchor: AppPopupAnchor,
-    operationsMenuAnchor: AppPopupAnchor,
-    floating: Boolean,
-    onSortMenuClick: () -> Unit,
-    onOperationsMenuClick: () -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-        AppIconButton(
-            onClick = onSortMenuClick,
-            style = AppIconButtonStyle.Glass,
-            modifier =
-                Modifier.appPopupAnchor(
-                    anchor = sortMenuAnchor,
-                    cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                    floating = floating,
-                ),
-        ) {
-            AppIcon(
-                imageVector = Yume.ListChevronsUpDown,
-                contentDescription = YumeTxt.AccessControl.Settings.SortMode,
-                modifier = Modifier.appPopupAnchorContent(sortMenuAnchor),
-                tint = AppTheme.scheme.content,
-            )
-        }
-        AppIconButton(
-            onClick = onOperationsMenuClick,
-            style = AppIconButtonStyle.Glass,
-            modifier =
-                Modifier.appPopupAnchor(
-                    anchor = operationsMenuAnchor,
-                    cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                    floating = floating,
-                ),
-        ) {
-            AppIcon(
-                imageVector = Yume.Bolt,
-                contentDescription = YumeTxt.AccessControl.Settings.Title,
-                modifier = Modifier.appPopupAnchorContent(operationsMenuAnchor),
-                tint = AppTheme.scheme.content,
-            )
-        }
-    }
-}
-
-/** Re-anchors the main list at its top whenever the row order changes. */
-@Composable
-private fun AccessControlAppListScrollToTopEffect(
-    listState: LazyListState,
-    sortMode: AccessControlSortMode,
-    selectedFirst: Boolean,
-    initialSelectedPackages: Set<String>,
-    isLoading: Boolean,
-) {
-    // Jump the main list back to the top whenever the order changes (sort mode, selected-first,
-    // or re-entry refresh of initial selection). LazyColumn keeps the previous viewport anchor
-    // when keyed items reorder, so without this the selected-first rows can be at the top while
-    LaunchedEffect(sortMode, selectedFirst, initialSelectedPackages, isLoading) {
-        if (isLoading) return@LaunchedEffect
-        listState.scrollToItem(0)
-        // LazyColumn may re-apply its key-based scroll anchor on the next layout pass.
-        withFrameNanos {}
-        listState.takeUnless { it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset == 0 }?.scrollToItem(0)
-    }
 }
 
 /** Centered progress indicator filling the page area while the app list is being read. */
@@ -329,71 +264,78 @@ private fun AccessControlAppListLoading(
     }
 }
 
-/** The paged row list, scrolled by the page's own scroll behavior. */
+private val ListEnterSpec = tween<Float>(360, easing = CubicBezierEasing(0f, 0f, 0.58f, 1f))
+
 @Composable
 private fun AccessControlAppListContent(
     scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
-    listState: LazyListState,
     startPadding: Dp,
     endPadding: Dp,
     apps: List<AccessControlViewModel.AppInfo>,
     uiState: AccessControlViewModel.UiState,
     viewModel: AccessControlViewModel,
+    searchBarInset: Dp,
 ) {
     val spacing = AppTheme.spacing
 
     ScreenLazyColumn(
         scrollBehavior = scrollBehavior,
         innerPadding = innerPadding,
-        lazyListState = listState,
         contentPadding =
             PaddingValues(
-                top = innerPadding.calculateTopPadding() + spacing.space6,
-                bottom = innerPadding.calculateBottomPadding(),
+                top = spacing.space6,
+                bottom = innerPadding.calculateBottomPadding() + searchBarInset,
                 start = startPadding,
                 end = endPadding,
             ),
     ) {
-        accessControlAppItems(apps, uiState, viewModel)
-    }
-}
-
-/** The search overlay and the result list it reveals, both driven by the caller's query. */
-@Composable
-private fun AccessControlAppListSearch(
-    search: SearchPagerState,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    hasResults: Boolean,
-    startPadding: Dp,
-    endPadding: Dp,
-    bottomPadding: Dp,
-    apps: List<AccessControlViewModel.AppInfo>,
-    uiState: AccessControlViewModel.UiState,
-    viewModel: AccessControlViewModel,
-) {
-    search.SearchPager(
-        label = YumeTxt.AccessControl.Search.Placeholder,
-        query = query,
-        onQueryChange = onQueryChange,
-        hasResults = hasResults,
-        emptyResult = {
-            EmptyState(
-                scene = EmptyScene.Search,
-                title = YumeTxt.AccessControl.Search.Empty,
-                description = query,
-                modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding),
-            )
-        },
-    ) {
-        search.SearchResults(
-            query = query,
-            start = startPadding,
-            end = endPadding,
-            bottom = bottomPadding,
-        ) {
+        if (apps.isEmpty() && uiState.searchQuery.isNotBlank()) {
+            item(key = "empty-search") {
+                EmptyState(
+                    scene = EmptyScene.Search,
+                    title = YumeTxt.AccessControl.Search.Empty,
+                    description = uiState.searchQuery,
+                    modifier = Modifier.fillParentMaxHeight(0.75f),
+                )
+            }
+        } else {
             accessControlAppItems(apps, uiState, viewModel)
         }
     }
 }
+
+/** The Glasmio search pill docked above the navigation bar; the list underneath filters live. */
+@Composable
+private fun AccessControlAppListSearchBar(
+    query: TextFieldValue,
+    onQueryChange: (TextFieldValue) -> Unit,
+    onCancel: () -> Unit,
+    focusRequester: FocusRequester,
+) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    // The route body owns the only page backdrop; sampling it from inside would blur its own ancestors.
+    AppGlassContent {
+        GlasmioSearchToolbar(
+            query = query,
+            onQueryChange = onQueryChange,
+            onSearch = {
+                focus.clearFocus(force = true)
+                keyboard?.hide()
+            },
+            onCancel = onCancel,
+            cancelLabel = YumeTxt.Component.Button.Cancel,
+            placeholder = YumeTxt.AccessControl.Search.Placeholder,
+            focusRequester = focusRequester,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** The toolbar's 48dp pill plus the caller's vertical padding, reserved at the list's end. */
+private val SearchBarHeight = 72.dp
+
+/** Exit fade/slide (120 ms) outlasted by the inset (180 ms); the query clears after both settle. */
+private const val SearchBarExitMillis = 180L

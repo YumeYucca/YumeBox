@@ -3,6 +3,8 @@ package com.github.yumeyucca.yumebox.core.locale
 internal val ZhHansYumeStrings_AccessControl: YumeStrings_AccessControl =
     YumeStrings_AccessControl(
         Title = "访问控制",
+        Filter = "筛选",
+        Display = "显示",
         Search =
             YumeStrings_AccessControl_Search(
                 Placeholder = "搜索应用",
@@ -61,6 +63,8 @@ internal val ZhHansYumeStrings_AccessControl: YumeStrings_AccessControl =
 internal val ZhYumeStrings_AccessControl: YumeStrings_AccessControl =
     YumeStrings_AccessControl(
         Title = "存取控制",
+        Filter = "篩選",
+        Display = "顯示",
         Search =
             YumeStrings_AccessControl_Search(
                 Placeholder = "搜尋應用",
@@ -119,6 +123,8 @@ internal val ZhYumeStrings_AccessControl: YumeStrings_AccessControl =
 internal val EnYumeStrings_AccessControl: YumeStrings_AccessControl =
     YumeStrings_AccessControl(
         Title = "Access Control",
+        Filter = "Filter",
+        Display = "Display",
         Search =
             YumeStrings_AccessControl_Search(
                 Placeholder = "Search apps",
@@ -177,6 +183,8 @@ internal val EnYumeStrings_AccessControl: YumeStrings_AccessControl =
 internal val JaYumeStrings_AccessControl: YumeStrings_AccessControl =
     YumeStrings_AccessControl(
         Title = "アクセス制御",
+        Filter = "フィルター",
+        Display = "表示",
         Search =
             YumeStrings_AccessControl_Search(
                 Placeholder = "アプリを検索",
@@ -235,6 +243,8 @@ internal val JaYumeStrings_AccessControl: YumeStrings_AccessControl =
 internal val RuYumeStrings_AccessControl: YumeStrings_AccessControl =
     YumeStrings_AccessControl(
         Title = "Контроль доступа",
+        Filter = "Фильтр",
+        Display = "Отображение",
         Search =
             YumeStrings_AccessControl_Search(
                 Placeholder = "Поиск приложений",

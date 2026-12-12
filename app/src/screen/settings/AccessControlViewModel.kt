@@ -110,6 +110,9 @@ class AccessControlViewModel(
         override val message: String? = null,
         override val error: String? = null,
     ) : LoadableState<UiState> {
+        val listCriteria: AppListCriteria
+            get() = AppListCriteria(searchQuery, sortMode, selectedFirst, showSystemApps)
+
         override fun withLoading(loading: Boolean): UiState = copy(isLoading = loading)
 
         override fun withError(error: String?): UiState = copy(error = error)
@@ -122,9 +125,18 @@ class AccessControlViewModel(
     private var appLoadGeneration = 0L
     private var appLoadJob: Job? = null
 
-    val filteredApps: StateFlow<List<AppInfo>> =
+    data class AppListCriteria(
+        val query: String,
+        val sortMode: AccessControlSortMode,
+        val selectedFirst: Boolean,
+        val showSystemApps: Boolean,
+    )
+
+    data class AppListResult(val apps: List<AppInfo>, val criteria: AppListCriteria?)
+
+    val filteredApps: StateFlow<AppListResult> =
         combine(uiState, settings.runMode.state) { state, runMode ->
-                filterApps(
+                val apps = filterApps(
                     apps = state.apps,
                     initialSelectedPackages = state.initialSelectedPackages,
                     query = state.searchQuery,
@@ -133,8 +145,9 @@ class AccessControlViewModel(
                     sortMode = state.sortMode,
                     selectedFirst = state.selectedFirst,
                 )
+                AppListResult(apps, state.listCriteria)
             }
-            .stateInWhileSubscribed(viewModelScope, emptyList())
+            .stateInWhileSubscribed(viewModelScope, AppListResult(emptyList(), null))
 
     sealed interface AccessControlUiEffect {
         data class ShowMessage(val message: String) : AccessControlUiEffect
@@ -189,11 +202,11 @@ class AccessControlViewModel(
         controller.setAccessControlMode(mode)
     }
 
-    private fun loadApps() {
+    private fun loadApps(showLoading: Boolean = true) {
         val generation = ++appLoadGeneration
         appLoadJob?.cancel()
         appLoadJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            if (showLoading) _uiState.update { it.copy(isLoading = true) }
 
             val apps = runCatching {
                 withContext(Dispatchers.IO) { loadInstalledApps() }
@@ -234,7 +247,8 @@ class AccessControlViewModel(
     fun refreshSelection() {
         checkInstalledAppsPermission()
         if (!loadedWithRoot && RootPackageShell.hasCachedRootAccess()) {
-            loadApps()
+            // Only the first root read has nothing to show; a later one keeps the rows on screen.
+            loadApps(showLoading = _uiState.value.apps.isEmpty())
             return
         }
         val selectedPackages = normalizePackageSet(settings.accessControlPackages.value)
@@ -545,19 +559,19 @@ class AccessControlViewModel(
     }
 
     fun selectAll() {
-        val currentFilteredKeys = filteredApps.value.mapTo(linkedSetOf()) { it.key }
+        val currentFilteredKeys = filteredApps.value.apps.mapTo(linkedSetOf()) { it.key }
         _uiState.update { state -> state.copy(selectedPackages = state.selectedPackages + currentFilteredKeys) }
         persistSelectionAndApply()
     }
 
     fun deselectAll() {
-        val currentFilteredKeys = filteredApps.value.mapTo(linkedSetOf()) { it.key }
+        val currentFilteredKeys = filteredApps.value.apps.mapTo(linkedSetOf()) { it.key }
         _uiState.update { state -> state.copy(selectedPackages = state.selectedPackages - currentFilteredKeys) }
         persistSelectionAndApply()
     }
 
     fun invertSelection() {
-        val currentFilteredKeys = filteredApps.value.mapTo(linkedSetOf()) { it.key }
+        val currentFilteredKeys = filteredApps.value.apps.mapTo(linkedSetOf()) { it.key }
         _uiState.update { state ->
             val newSelectedPackages = state.selectedPackages.toMutableSet()
             currentFilteredKeys.forEach { pkgKey ->
@@ -579,7 +593,7 @@ class AccessControlViewModel(
      * run dex-scans undecided APKs and can take a while, so the list's loading state is raised for the duration.
      */
     private fun applyRegionalSelectionInCurrentList(selectChina: Boolean) {
-        val currentFiltered = filteredApps.value
+        val currentFiltered = filteredApps.value.apps
         if (currentFiltered.isEmpty()) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
