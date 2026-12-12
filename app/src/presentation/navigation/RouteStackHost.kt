@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,12 +37,17 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.value.Value
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.screen.profiles.ConfigTab
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 
 /** State and stacks needed by the main pager route. */
 @Immutable
 internal data class MainRouteArgs(
     val destination: () -> BottomBarDestination,
     val onDestinationSettled: (BottomBarDestination) -> Unit,
+    val configTab: MutableState<ConfigTab>,
     val rootStack: RouteStack,
     val detailStack: RouteStack,
 )
@@ -101,24 +107,22 @@ internal fun RouteStackHost(
 ) {
     val childStack by stack.value.subscribeAsState()
     val configPreviewSlot = remember { ConfigPreviewSlot() }
-    val root = childStack.items.first().instance
-    CompositionLocalProvider(
-        LocalNavigator provides stack.navigator,
-        LocalConfigPreviewSlot provides configPreviewSlot,
-    ) {
-        Children(
-            stack = childStack,
-            modifier = Modifier.fillMaxSize(),
-            animation = animation,
-        ) { child ->
-            // Both routes are composed during a transition. Never add a back button to the departing root.
-            val page = child.instance
-            val pageBack: (() -> Unit)? =
-                if (page === root) null
-                else remember(stack, page) {
-                    { if (stack.value.value.active.instance === page) stack.navigator.pop() }
-                }
-            CompositionLocalProvider(LocalPageBack provides pageBack) { page.Content() }
+    // Routes pushed on top of the main pager (and the split shell's detail pane) have no capture of
+    // their own: their content IS the page a sheet covers, so sampling it would self-sample the
+    // sheet. A static surface backdrop is the documented glass fallback there; pages inside the
+    // pager still override it with the pager capture.
+    GlasmioBackdropProvider(rememberCanvasBackdrop(AppTheme.scheme.surface)) {
+        CompositionLocalProvider(
+            LocalNavigator provides stack.navigator,
+            LocalConfigPreviewSlot provides configPreviewSlot,
+        ) {
+            Children(
+                stack = childStack,
+                modifier = Modifier.fillMaxSize(),
+                animation = animation,
+            ) { child ->
+                child.instance.Content()
+            }
         }
     }
 }
