@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.bridge.Compiler
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
@@ -50,6 +52,7 @@ fun AgeKeyGeneratorDialog(
     hybrid: Boolean,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val spacing = AppTheme.spacing
 
@@ -91,9 +94,11 @@ fun AgeKeyGeneratorDialog(
                         scope.launch {
                             val derived =
                                 withContext(Dispatchers.Default) {
-                                    Compiler.nativeAgePublicKey(secretKey).takeIf { it.isNotBlank() }
+                                    runCatching { Compiler.nativeAgePublicKey(secretKey) }.getOrNull()
                                 }
-                            if (!derived.isNullOrBlank()) {
+                            if (derived.isNullOrBlank()) {
+                                context.toast(YumeTxt.MetaFeature.AgeKey.InvalidSecretKey)
+                            } else {
                                 publicKey = derived
                             }
                         }
@@ -123,6 +128,8 @@ fun AgeKeyGeneratorDialog(
                             if (keyPair != null) {
                                 secretKey = keyPair.secretKey
                                 publicKey = keyPair.publicKey
+                            } else {
+                                context.toast(YumeTxt.Util.Error.UnknownError)
                             }
                         }
                     },

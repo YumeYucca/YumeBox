@@ -13,6 +13,10 @@ package com.github.yumeyucca.yumebox.screen.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationRule
@@ -33,6 +38,8 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Wifi
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 /** Which permission dialog is on screen for the pending Wi-Fi action. */
 internal enum class WifiPermissionPrompt {
@@ -46,6 +53,13 @@ internal enum class WifiPermissionPrompt {
 /** Shared inside margin of the Wi-Fi automation sheets. */
 private val WifiSheetInsideMargin = DpSize(UiDp.dp12, UiDp.dp8)
 
+/**
+ * While a scan runs the spinner arrives and the list grows; nothing should animate then. Every other phase change
+ * (results replacing the spinner) is paced like the other content-sized sheets.
+ */
+private val SheetSizeSpec: FiniteAnimationSpec<IntSize> =
+    tween(durationMillis = 220, easing = FastOutSlowInEasing)
+
 @Composable
 internal fun WifiScanSheet(
     show: Boolean,
@@ -56,6 +70,10 @@ internal fun WifiScanSheet(
     onConfirm: (ssid: String, action: WifiAutomationAction, profileUuid: String?) -> Unit,
 ) {
     val spacing = AppTheme.spacing
+    val scanning = phase == WifiScanPhase.Scanning
+    // The scan keeps one fixed detent; its content-sized counterpart would re-measure while the spinner sits at a
+    // different height than the results, which makes the sheet jump mid-scan.
+    val scanSheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
     var selectedSsid by remember { mutableStateOf<String?>(null) }
     var action by remember { mutableStateOf(WifiAutomationAction.Start) }
     var profileUuid by remember { mutableStateOf<String?>(null) }
@@ -67,9 +85,14 @@ internal fun WifiScanSheet(
             profileUuid = null
         }
     }
+    // A scan the platform refuses is announced by the screen's toast; the sheet closes instead of drawing the failure.
+    LaunchedEffect(phase) {
+        if (phase == WifiScanPhase.Unavailable) onDismiss()
+    }
 
     AppBottomSheet(
         show = show,
+        sheetState = scanSheetState,
         title = YumeTxt.NetworkSettings.WifiAutomation.ManualDialogTitle,
         endAction = {
             AppBottomSheetConfirmAction(
@@ -82,7 +105,10 @@ internal fun WifiScanSheet(
         insideMargin = WifiSheetInsideMargin,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight().animateContentSize(),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .wrapContentHeight()
+                    .animateContentSize(animationSpec = if (scanning) snap() else SheetSizeSpec),
             verticalArrangement = Arrangement.spacedBy(spacing.space16),
         ) {
             when (phase) {
@@ -96,7 +122,7 @@ internal fun WifiScanSheet(
                                 Alignment.CenterVertically,
                             ),
                     ) {
-                        AppProgress(modifier = Modifier.size(UiDp.dp32))
+                        InfiniteProgressIndicator()
                         AppText(
                             text = YumeTxt.NetworkSettings.WifiAutomation.Scanning,
                             style = AppTheme.type.body2,
@@ -105,8 +131,7 @@ internal fun WifiScanSheet(
                     }
                 }
 
-                WifiScanPhase.Unavailable ->
-                    AppSettingsItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanUnavailable)
+                WifiScanPhase.Unavailable -> Unit
                 WifiScanPhase.Empty -> AppSettingsItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
 
                 is WifiScanPhase.Results -> {

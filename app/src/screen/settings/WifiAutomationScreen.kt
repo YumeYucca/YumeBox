@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationFallbackAction
@@ -55,7 +56,7 @@ fun WifiAutomationSettingsSection() {
                     WifiAutomationViewModel.Effect.ScanUnavailable ->
                         YumeTxt.NetworkSettings.WifiAutomation.ScanUnavailable
                 }
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            context.toast(message, Toast.LENGTH_LONG)
         }
     }
 

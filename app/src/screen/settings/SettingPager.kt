@@ -41,7 +41,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.Archive
 import io.github.yumeyucca.lucide.Feather
-import io.github.yumeyucca.lucide.FileBracesCorner
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.ShieldCheck
 import io.github.yumeyucca.lucide.WifiPen
@@ -111,29 +110,6 @@ private fun SettingsMasterList(
                                     icon = Lucide.ShieldCheck,
                                 )
                             },
-                        ),
-                )
-            }
-            item {
-                Title(YumeTxt.Settings.Section.Extensions)
-                SettingsSegmentedColumn(
-                    modifier = SettingsSectionModifier,
-                    content =
-                        listOf(
-                            {
-                                AppSettingsItem(
-                                    title = YumeTxt.Settings.UiSettings.OverrideScript,
-                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.Override) },
-                                    icon = Lucide.FileBracesCorner,
-                                )
-                            },
-                            {
-                                AppSettingsItem(
-                                    title = YumeTxt.Settings.UiSettings.MetaFeatures,
-                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.MetaFeature) },
-                                    icon = Lucide.Feather,
-                                )
-                            },
                             {
                                 AppSettingsItem(
                                     title = YumeTxt.Settings.UiSettings.RemoteControl,
@@ -145,16 +121,16 @@ private fun SettingsMasterList(
                 )
             }
             item {
-                Title(YumeTxt.Settings.Section.More)
+                Title(YumeTxt.Settings.Section.Extensions)
                 SettingsSegmentedColumn(
                     modifier = SettingsSectionModifier,
                     content =
                         listOf(
                             {
                                 AppSettingsItem(
-                                    title = YumeTxt.Settings.More.BackupRestore,
-                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.BackupRestore) },
-                                    icon = Lucide.Archive,
+                                    title = YumeTxt.Settings.UiSettings.MetaFeatures,
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.MetaFeature) },
+                                    icon = Lucide.Feather,
                                 )
                             },
                             {
@@ -168,24 +144,33 @@ private fun SettingsMasterList(
                 )
             }
             item {
-                Title(YumeTxt.Settings.Section.About)
+                Title(YumeTxt.Settings.Section.More)
                 SettingsSegmentedColumn(
                     modifier = SettingsSectionModifierFlush,
                     content =
-                        listOf {
-                            AppSettingsItem(
-                                title = YumeTxt.Settings.More.About,
-                                behavior = AppSettingsBehavior.Navigate { onOpen(Route.About) },
-                                icon = Yume.Github,
-                                endActions = {
-                                    AppText(
-                                        text = versionInfo,
-                                        style = AppTheme.type.body2,
-                                        color = AppTheme.scheme.secondaryContent,
-                                    )
-                                },
-                            )
-                        },
+                        listOf(
+                            {
+                                AppSettingsItem(
+                                    title = YumeTxt.Settings.More.BackupRestore,
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.BackupRestore) },
+                                    icon = Lucide.Archive,
+                                )
+                            },
+                            {
+                                AppSettingsItem(
+                                    title = YumeTxt.Settings.More.About,
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.About) },
+                                    icon = Yume.Github,
+                                    endActions = {
+                                        AppText(
+                                            text = versionInfo,
+                                            style = AppTheme.type.body2,
+                                            color = AppTheme.scheme.secondaryContent,
+                                        )
+                                    },
+                                )
+                            },
+                        ),
                 )
             }
         }

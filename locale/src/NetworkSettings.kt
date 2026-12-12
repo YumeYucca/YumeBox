@@ -73,7 +73,8 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 BundledAlpha = "Builtin",
                 RefreshTitle = "获取最新内核",
                 DownloadTitle = "远程内核",
-                FetchButton = "获取最新",
+                FetchFailed = "获取内核失败",
+                DownloadFailed = "下载内核失败",
                 DownloadButton = "下载",
             ),
         ProxyOptions =
@@ -208,7 +209,8 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 BundledAlpha = "Builtin",
                 RefreshTitle = "取得最新核心",
                 DownloadTitle = "遠端核心",
-                FetchButton = "取得最新",
+                FetchFailed = "取得核心失敗",
+                DownloadFailed = "下載核心失敗",
                 DownloadButton = "下載",
             ),
         ProxyOptions =
@@ -344,7 +346,8 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 BundledAlpha = "Builtin",
                 RefreshTitle = "Get latest kernels",
                 DownloadTitle = "Remote kernels",
-                FetchButton = "Get latest",
+                FetchFailed = "Failed to fetch kernels",
+                DownloadFailed = "Failed to download kernels",
                 DownloadButton = "Download",
             ),
         ProxyOptions =
@@ -481,7 +484,8 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 BundledAlpha = "Builtin",
                 RefreshTitle = "最新カーネルを取得",
                 DownloadTitle = "リモートカーネル",
-                FetchButton = "最新を取得",
+                FetchFailed = "カーネルの取得に失敗しました",
+                DownloadFailed = "カーネルのダウンロードに失敗しました",
                 DownloadButton = "ダウンロード",
             ),
         ProxyOptions =
@@ -616,7 +620,8 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 BundledAlpha = "Builtin",
                 RefreshTitle = "Получить последние ядра",
                 DownloadTitle = "Удалённые ядра",
-                FetchButton = "Получить последние",
+                FetchFailed = "Не удалось получить ядра",
+                DownloadFailed = "Не удалось скачать ядра",
                 DownloadButton = "Скачать",
             ),
         ProxyOptions =

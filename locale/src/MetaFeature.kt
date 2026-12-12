@@ -64,6 +64,7 @@ internal val ZhHansYumeStrings_MetaFeature: YumeStrings_MetaFeature =
                 PublicKey = "公钥",
                 Generate = "生成",
                 DerivePublicKey = "推导公钥",
+                InvalidSecretKey = "私钥格式无效",
             ),
     )
 
@@ -131,6 +132,7 @@ internal val ZhYumeStrings_MetaFeature: YumeStrings_MetaFeature =
                 PublicKey = "公鑰",
                 Generate = "產生",
                 DerivePublicKey = "推導公鑰",
+                InvalidSecretKey = "私鑰格式無效",
             ),
     )
 
@@ -201,6 +203,7 @@ internal val EnYumeStrings_MetaFeature: YumeStrings_MetaFeature =
                 PublicKey = "Public Key",
                 Generate = "Generate",
                 DerivePublicKey = "Derive Public",
+                InvalidSecretKey = "Invalid secret key",
             ),
     )
 
@@ -268,6 +271,7 @@ internal val JaYumeStrings_MetaFeature: YumeStrings_MetaFeature =
                 PublicKey = "公開鍵",
                 Generate = "生成",
                 DerivePublicKey = "公開鍵を導出",
+                InvalidSecretKey = "秘密鍵の形式が正しくありません",
             ),
     )
 
@@ -338,5 +342,6 @@ internal val RuYumeStrings_MetaFeature: YumeStrings_MetaFeature =
                 PublicKey = "Открытый ключ",
                 Generate = "Сгенерировать",
                 DerivePublicKey = "Вывести открытый ключ",
+                InvalidSecretKey = "Неверный секретный ключ",
             ),
     )
