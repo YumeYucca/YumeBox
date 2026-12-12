@@ -47,9 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
@@ -57,7 +54,6 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
-import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSortSheet
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
 import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
 import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
@@ -155,7 +151,6 @@ private fun ProxyPageShell(
     LaunchedEffect(nodeName) {
         if (nodeName != null) scrollBehavior.contentOffset = 0f
     }
-    var sortSheetExpanded by remember { mutableStateOf(false) }
     // Only leaving the page closes search; keying the node name here collapsed it the moment a node page opened.
     LaunchedEffect(isActive) {
         if (!isActive) {
@@ -163,7 +158,6 @@ private fun ProxyPageShell(
             state.nodeSearchQuery = ""
         }
     }
-    LaunchedEffect(nodeName) { sortSheetExpanded = false }
 
     BottomBarTrailingAction(
         isActive = isActive && pane != ProxyPageMode.SplitDetail,
@@ -190,8 +184,9 @@ private fun ProxyPageShell(
                         title = YumeTxt.Proxy.Title,
                         searchEnabled = state.nodePage != null,
                         scrollBehavior = scrollBehavior,
+                        sortMode = sortMode,
+                        onSortSelected = proxyViewModel::setSortMode,
                         onResourcesClick = onOpenRouting,
-                        onSortClick = { sortSheetExpanded = true },
                         search = search,
                     )
                 },
@@ -265,12 +260,6 @@ private fun ProxyPageShell(
                     )
                 }
             }
-            NodeSortSheet(
-                show = sortSheetExpanded,
-                sortMode = sortMode,
-                onSortSelected = proxyViewModel::setSortMode,
-                onDismiss = { sortSheetExpanded = false },
-            )
             if (state.nodePage != null) search.PageSearchLayout(
                 query = state.nodeSearchQuery,
                 onQueryChange = { state.nodeSearchQuery = it },
