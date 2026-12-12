@@ -28,7 +28,6 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.controller.AppIdentityResolver
 import com.github.yumeyucca.yumebox.data.model.*
 import com.github.yumeyucca.yumebox.data.store.TrafficStatisticsStore
-import com.github.yumeyucca.yumebox.presentation.component.BarChartItem
 import java.util.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -166,6 +165,12 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
         private val LABELED_HOURS = setOf(0, 6, 12, 18, 23)
     }
 }
+
+data class BarChartItem(
+    val label: String,
+    val value: Long,
+    val isHighlighted: Boolean = false,
+)
 
 data class TrafficStatisticsUiState(
     val selectedTimeRange: StatisticsTimeRange = StatisticsTimeRange.TODAY,

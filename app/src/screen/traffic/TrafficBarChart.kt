@@ -20,7 +20,7 @@
 
 @file:Suppress("FunctionName")
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.screen.traffic
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -37,20 +37,14 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.common.util.ByteFormatter
+import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.BarChartItem
+import com.github.yumeyucca.yumebox.presentation.component.AppText
+import com.github.yumeyucca.yumebox.presentation.component.appSquircleBackground
+import com.github.yumeyucca.yumebox.presentation.component.appSquircleSurface
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-data class BarChartItem(
-    val label: String,
-    val value: Long,
-    val isHighlighted: Boolean = false,
-)
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.UiSp
 
 /**
  * Traffic chart shared by the 24-hour and seven-day views.
@@ -59,7 +53,7 @@ data class BarChartItem(
  * polling cannot restart the entrance animation.
  */
 @Composable
-fun TrafficBarChart(
+internal fun TrafficBarChart(
     items: List<BarChartItem>,
     modifier: Modifier = Modifier,
     animationKey: Any? = null,
@@ -98,22 +92,22 @@ fun TrafficBarChart(
     val averageFraction =
         averageValue?.takeIf { it > 0L }?.let { (it.toFloat() / safeMaxValue.toFloat()).coerceIn(0f, 1f) }
 
-    val horizontalGridColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    val verticalGridColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.24f)
-    val guideColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.28f)
-    val labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    // One ramp for every bar: the selected bar is the full-strength primary, the rest sit just
+    val horizontalGridColor = AppTheme.scheme.content.copy(alpha = 0.12f)
+    val verticalGridColor = AppTheme.scheme.content.copy(alpha = 0.24f)
+    val guideColor = AppTheme.scheme.content.copy(alpha = 0.28f)
+    val labelColor = AppTheme.scheme.secondaryContent
+    // One ramp for every bar: the selected bar is the full-strength accent, the rest sit just
     // under it, so selection reads as emphasis rather than as a second series.
-    val barColor = MiuixTheme.colorScheme.primary
-    val averageLineColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.48f)
-    val tipBubbleHeight = 60.dp
-    val tipHeight = if (showSelectionTip) 72.dp else 0.dp
-    val scaleWidth = 60.dp
+    val barColor = AppTheme.scheme.accent
+    val averageLineColor = AppTheme.scheme.accent.copy(alpha = 0.48f)
+    val tipBubbleHeight = UiDp.dp60
+    val tipHeight = if (showSelectionTip) UiDp.dp72 else UiDp.dp0
+    val scaleWidth = UiDp.dp60
 
     Column(modifier = modifier.fillMaxWidth()) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(chartHeight)) {
-            val plotWidth = (maxWidth - scaleWidth).coerceAtLeast(1.dp)
-            val plotHeight = (chartHeight - tipHeight).coerceAtLeast(1.dp)
+            val plotWidth = (maxWidth - scaleWidth).coerceAtLeast(UiDp.dp1)
+            val plotHeight = (chartHeight - tipHeight).coerceAtLeast(UiDp.dp1)
             val slotWidth = plotWidth / slotCount
             val actualBarWidth = barWidth.coerceAtMost(slotWidth * 0.68f)
 
@@ -124,15 +118,15 @@ fun TrafficBarChart(
                         color = guideColor,
                         start = Offset(selectedCenter.toPx(), tipBubbleHeight.toPx()),
                         end = Offset(selectedCenter.toPx(), size.height),
-                        strokeWidth = 0.75.dp.toPx(),
+                        strokeWidth = UiDp.dp0_75.toPx(),
                     )
                 }
             }
 
             Box(modifier = Modifier.width(plotWidth).height(plotHeight).align(Alignment.BottomStart)) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val thinStroke = 0.5.dp.toPx()
-                    val verticalDash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
+                    val thinStroke = UiDp.dp0_5.toPx()
+                    val verticalDash = PathEffect.dashPathEffect(floatArrayOf(UiDp.dp3.toPx(), UiDp.dp3.toPx()))
 
                     listOf(0f, size.height / 2f, size.height).forEach { y ->
                         drawLine(
@@ -166,7 +160,7 @@ fun TrafficBarChart(
                             color = averageLineColor,
                             start = Offset(0f, y),
                             end = Offset(size.width, y),
-                            strokeWidth = 1.25.dp.toPx(),
+                            strokeWidth = UiDp.dp1_25.toPx(),
                         )
                     }
                 }
@@ -195,7 +189,7 @@ fun TrafficBarChart(
                                     modifier =
                                         Modifier.width(actualBarWidth)
                                             .fillMaxHeight(heightFraction)
-                                            .squircleBackground(
+                                            .appSquircleBackground(
                                                 if (index == activeIndex && showSelectionTip) {
                                                     barColor
                                                 } else {
@@ -203,8 +197,8 @@ fun TrafficBarChart(
                                                 },
                                                 topStart = radii.radius4,
                                                 topEnd = radii.radius4,
-                                                bottomEnd = 0.dp,
-                                                bottomStart = 0.dp,
+                                                bottomEnd = UiDp.dp0,
+                                                bottomStart = UiDp.dp0,
                                             )
                                 )
                             }
@@ -225,17 +219,17 @@ fun TrafficBarChart(
                 ScaleLabel("0", Modifier.align(Alignment.BottomStart))
 
                 if (averageFraction != null && !averageLabel.isNullOrBlank()) {
-                    val labelHeight = 16.dp
+                    val labelHeight = UiDp.dp16
                     val top =
                         (plotHeight * (1f - averageFraction) - labelHeight / 2f).coerceIn(
-                            0.dp,
+                            UiDp.dp0,
                             plotHeight - labelHeight,
                         )
-                    Text(
+                    AppText(
                         text = averageLabel,
                         modifier = Modifier.offset(y = top),
-                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 10.sp),
-                        color = MiuixTheme.colorScheme.onSurface,
+                        style = AppTheme.type.footnote1.copy(fontSize = UiSp.sp10),
+                        color = AppTheme.scheme.content,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                     )
@@ -245,31 +239,31 @@ fun TrafficBarChart(
             if (showSelectionTip && activeIndex in displayItems.indices) {
                 val selectedItem = displayItems[activeIndex]
                 val selectedCenter = slotWidth * (activeIndex + 0.5f)
-                val bubbleWidth = 136.dp.coerceAtMost(maxWidth)
+                val bubbleWidth = UiDp.dp136.coerceAtMost(maxWidth)
                 val bubbleLeft =
                     (selectedCenter - bubbleWidth / 2f).coerceIn(
-                        0.dp,
-                        (maxWidth - bubbleWidth).coerceAtLeast(0.dp),
+                        UiDp.dp0,
+                        (maxWidth - bubbleWidth).coerceAtLeast(UiDp.dp0),
                     )
                 Box(
                     modifier =
                         Modifier.offset(x = bubbleLeft)
                             .width(bubbleWidth)
                             .height(tipBubbleHeight)
-                            .squircleSurface(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f), radii.radius14)
+                            .appSquircleSurface(AppTheme.scheme.content.copy(alpha = 0.06f), radii.radius14)
                             .padding(horizontal = spacing.space14, vertical = spacing.space10)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
-                        Text(
+                        AppText(
                             text = tipTitleFor(selectedItem),
-                            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp),
+                            style = AppTheme.type.footnote1.copy(fontSize = UiSp.sp11),
                             color = labelColor,
                             maxLines = 1,
                         )
-                        Text(
+                        AppText(
                             text = ByteFormatter.format(selectedItem.value),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurface,
+                            style = AppTheme.type.body2,
+                            color = AppTheme.scheme.content,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
@@ -281,24 +275,24 @@ fun TrafficBarChart(
         Spacer(modifier = Modifier.height(spacing.space8))
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(sizes.trafficBarLabelHeight)) {
-            val plotWidth = (maxWidth - scaleWidth).coerceAtLeast(1.dp)
+            val plotWidth = (maxWidth - scaleWidth).coerceAtLeast(UiDp.dp1)
             val slotWidth = plotWidth / slotCount
-            val labelWidth = if (slotCount == 24) 44.dp else slotWidth
+            val labelWidth = if (slotCount == 24) UiDp.dp44 else slotWidth
             displayItems.forEachIndexed { index, item ->
                 if (item.label.isEmpty()) return@forEachIndexed
                 val center = slotWidth * (index + 0.5f)
                 val left =
                     (center - labelWidth / 2f).coerceIn(
-                        0.dp,
-                        (plotWidth - labelWidth).coerceAtLeast(0.dp),
+                        UiDp.dp0,
+                        (plotWidth - labelWidth).coerceAtLeast(UiDp.dp0),
                     )
-                Text(
+                AppText(
                     text = item.label,
                     modifier = Modifier.offset(x = left).width(labelWidth),
-                    style = MiuixTheme.textStyles.footnote1.copy(fontSize = 10.sp),
+                    style = AppTheme.type.footnote1.copy(fontSize = UiSp.sp10),
                     color =
                         if (showSelectionTip && index == activeIndex) {
-                            MiuixTheme.colorScheme.primary
+                            AppTheme.scheme.accent
                         } else {
                             labelColor
                         },
@@ -312,11 +306,11 @@ fun TrafficBarChart(
 
 @Composable
 private fun ScaleLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
+    AppText(
         text = text,
         modifier = modifier.wrapContentWidth(),
-        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 10.sp),
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        style = AppTheme.type.footnote1.copy(fontSize = UiSp.sp10),
+        color = AppTheme.scheme.secondaryContent,
         maxLines = 1,
     )
 }
