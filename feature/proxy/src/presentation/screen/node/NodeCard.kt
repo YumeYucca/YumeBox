@@ -44,7 +44,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.presentation.component.*
@@ -281,8 +280,8 @@ internal fun NodeCard(
                         horizontalArrangement = Arrangement.spacedBy(AppTheme.sizes.listItemVerticalMinimal),
                         verticalArrangement = Arrangement.spacedBy(spacing.space4),
                     ) {
-                        NodeTagChip(label = typeLabel)
-                        tags.keywords.forEach { keyword -> NodeTagChip(label = keyword) }
+                        AppChip(text = typeLabel)
+                        tags.keywords.forEach { keyword -> AppChip(text = keyword) }
                         tags.multiplier?.let { multiplier ->
                             if (multiplier > 0f) NodeMultiplierChip(multiplier = multiplier)
                         }
@@ -422,51 +421,27 @@ internal fun NodeLargeIcon(
     }
 }
 
-/** The 10sp label every node chip shares. */
-@Composable
-private fun NodeChipLabel(text: String, color: Color) {
-    AppText(
-        text = text,
-        style = AppTheme.type.footnote1.copy(fontSize = 10.sp),
-        color = color,
-    )
-}
-
-@Composable
-private fun NodeTagChip(label: String) {
-    val opacity = AppTheme.opacity
-    val primary = AppTheme.scheme.accent
-    NodeChip(backgroundColor = AppTheme.scheme.accent.copy(alpha = opacity.subtle)) {
-        NodeChipLabel(text = label, color = primary)
-    }
-}
-
 @Composable
 private fun NodeMultiplierChip(multiplier: Float) {
-    val opacity = AppTheme.opacity
-    val appColors = AppTheme.colors
-    val sizes = AppTheme.sizes
     val isHigh = multiplier >= 2.0f
-    val primary = AppTheme.scheme.accent
-    val chipBg =
-        if (isHigh) appColors.status.destructiveContainer else AppTheme.scheme.accent.copy(alpha = opacity.subtle)
-    val chipColor = if (isHigh) appColors.status.destructive else primary
-    val label =
-        if (multiplier == multiplier.toLong().toFloat()) {
-            "x${multiplier.toLong()}"
-        } else {
-            "x$multiplier"
-        }
-
-    NodeChip(backgroundColor = chipBg) {
-        AppIcon(
-            imageVector = Yume.BadgeDollarSign,
-            contentDescription = null,
-            tint = chipColor,
-            modifier = Modifier.size(sizes.nodeTagIconSize),
-        )
-        NodeChipLabel(text = label, color = chipColor)
-    }
+    val color = if (isHigh) AppTheme.colors.status.destructive else AppTheme.scheme.accent
+    val background =
+        if (isHigh) AppTheme.colors.status.destructiveContainer
+        else AppTheme.scheme.accent.copy(alpha = AppTheme.opacity.subtle)
+    val label = if (multiplier == multiplier.toLong().toFloat()) "x${multiplier.toLong()}" else "x$multiplier"
+    AppChip(
+        text = label,
+        color = color,
+        background = background,
+        leading = {
+            AppIcon(
+                imageVector = Yume.BadgeDollarSign,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(AppTheme.sizes.nodeTagIconSize),
+            )
+        },
+    )
 }
 
 @Composable
@@ -476,64 +451,30 @@ private fun NodeLatencyChip(
     isTesting: Boolean,
     onClick: (() -> Unit)?,
 ) {
-    val sizes = AppTheme.sizes
-    val backgroundColor = inactiveSurfaceColor()
-
-    NodeChip(
-        backgroundColor = backgroundColor,
+    val iconSize = AppTheme.sizes.nodeTagIconSize
+    AppChip(
+        text = label,
+        color = color,
+        background = inactiveSurfaceColor(),
         onClick = onClick,
         enabled = !isTesting,
-    ) {
-        if (isTesting) {
-            RotatingCircleGauge(
-                isRotating = true,
-                modifier = Modifier.size(sizes.nodeTagIconSize),
-                tint = color,
-                contentDescription = null,
-            )
-        } else {
-            AppIcon(
-                imageVector = Yume.clock,
-                contentDescription = if (onClick == null) null else YumeTxt.Proxy.Action.Test,
-                tint = color,
-                modifier = Modifier.size(sizes.nodeTagIconSize),
-            )
-        }
-        NodeChipLabel(text = label, color = color)
-    }
-}
-
-@Composable
-private fun NodeChip(
-    backgroundColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val spacing = AppTheme.spacing
-    val radii = AppTheme.radii
-    Row(
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(radii.full))
-                .background(backgroundColor)
-                .let { chipModifier ->
-                    if (onClick == null) {
-                        chipModifier
-                    } else {
-                        chipModifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = appSinkFeedback(),
-                            enabled = enabled,
-                            onClick = onClick,
-                        )
-                    }
-                }
-                .padding(horizontal = spacing.space4, vertical = spacing.space2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.space2),
-        content = content,
+        leading = {
+            if (isTesting) {
+                RotatingCircleGauge(
+                    isRotating = true,
+                    modifier = Modifier.size(iconSize),
+                    tint = color,
+                    contentDescription = null,
+                )
+            } else {
+                AppIcon(
+                    imageVector = Yume.clock,
+                    contentDescription = if (onClick == null) null else YumeTxt.Proxy.Action.Test,
+                    tint = color,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+        },
     )
 }
 

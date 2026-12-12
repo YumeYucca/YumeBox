@@ -171,30 +171,8 @@ private fun LibraryLicenseTags(library: Library) {
             horizontalArrangement = Arrangement.spacedBy(spacing.space6),
             verticalArrangement = Arrangement.spacedBy(spacing.space6),
         ) {
-            library.licenses.forEach { license -> LicenseChip(licenseName = license.name) }
+            library.licenses.forEach { license -> AppChip(text = license.name) }
         }
-    }
-}
-
-@Composable
-private fun LicenseChip(licenseName: String) {
-    val spacing = AppTheme.spacing
-    val radii = AppTheme.radii
-    val opacity = AppTheme.opacity
-
-    Box(
-        modifier =
-            Modifier.appSquircleSurface(
-                    AppTheme.scheme.accent.copy(alpha = opacity.subtle),
-                    radii.radius12,
-                )
-                .padding(horizontal = spacing.space10, vertical = spacing.space4)
-    ) {
-        AppText(
-            text = licenseName,
-            style = AppTheme.type.body2,
-            color = AppTheme.scheme.accent,
-        )
     }
 }
 

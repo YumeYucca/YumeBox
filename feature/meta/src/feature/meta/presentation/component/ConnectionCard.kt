@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.displayTarget
@@ -103,17 +102,22 @@ fun ConnectionCard(
                     horizontalArrangement = Arrangement.spacedBy(sizes.listItemVerticalMinimal),
                     verticalArrangement = Arrangement.spacedBy(spacing.space4),
                 ) {
-                    ConnectionTagChip(
-                        label = network.uppercase(),
-                        backgroundColor = getProtocolColor(network),
+                    val chipBackground = AppTheme.scheme.background.copy(alpha = AppTheme.opacity.subtle)
+                    AppChip(
+                        text = network.uppercase(),
+                        color = getProtocolColor(network),
+                        background = chipBackground,
                     )
 
                     if (connectionInfo.rule.isNotEmpty()) {
-                        ConnectionTagChip(label = connectionInfo.rule)
+                        AppChip(text = connectionInfo.rule, background = chipBackground)
                     }
 
                     if (connectionInfo.chains.isNotEmpty()) {
-                        ConnectionTagChip(label = YumeTxt.Connection.ChainCount.format(connectionInfo.chains.size))
+                        AppChip(
+                            text = YumeTxt.Connection.ChainCount.format(connectionInfo.chains.size),
+                            background = chipBackground,
+                        )
                     }
                 }
 
@@ -130,24 +134,6 @@ fun ConnectionCard(
     }
 }
 
-@Composable
-private fun ConnectionTagChip(
-    label: String,
-    backgroundColor: Color = AppTheme.scheme.accent,
-) {
-    val spacing = AppTheme.spacing
-    val radii = AppTheme.radii
-    val opacity = AppTheme.opacity
-    AppText(
-        text = label,
-        style = AppTheme.type.footnote1.copy(fontSize = 10.sp),
-        color = backgroundColor,
-        modifier =
-            Modifier.clip(RoundedCornerShape(radii.full))
-                .background(AppTheme.scheme.background.copy(alpha = opacity.subtle))
-                .padding(horizontal = spacing.space4, vertical = spacing.space2),
-    )
-}
 
 @Suppress("TooGenericExceptionCaught")
 private fun formatRelativeTime(start: String): String {
