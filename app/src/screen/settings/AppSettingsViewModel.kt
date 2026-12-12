@@ -68,6 +68,7 @@ class AppSettingsViewModel(
     val notificationFirstLineText: Preference<String> = settings.notificationFirstLineText
     val notificationSecondLineText: Preference<String> = settings.notificationSecondLineText
     val topBarBlurEnabled: Preference<Boolean> = settings.topBarBlurEnabled
+    val liquidGlassEnabled: Preference<Boolean> = settings.liquidGlassEnabled
     val classicHomeEnabled: Preference<Boolean> = settings.classicHomeEnabled
     val useSystemWallpaper: Preference<Boolean> = settings.useSystemWallpaper
     val moeWallpaperUri: Preference<String> = settings.moeWallpaperUri
@@ -114,6 +115,7 @@ class AppSettingsViewModel(
         val themeMode: ThemeMode = ThemeMode.Auto,
         val appLanguage: AppLanguage = AppLanguage.System,
         val topBarBlurEnabled: Boolean = false,
+        val liquidGlassEnabled: Boolean = true,
         val pageScale: Float = 1f,
         val classicHomeEnabled: Boolean = false,
         val useSystemWallpaper: Boolean = true,
@@ -126,12 +128,14 @@ class AppSettingsViewModel(
                 },
                 combine(
                     topBarBlurEnabled.state,
+                    liquidGlassEnabled.state,
                     pageScale.state,
                     classicHomeEnabled.state,
                     useSystemWallpaper.state,
-                ) { blur, scale, classic, systemWallpaper ->
+                ) { blur, glass, scale, classic, systemWallpaper ->
                     InterfaceSectionExtras(
                         topBarBlurEnabled = blur,
+                        liquidGlassEnabled = glass,
                         pageScale = scale,
                         classicHomeEnabled = classic,
                         useSystemWallpaper = systemWallpaper,
@@ -140,6 +144,7 @@ class AppSettingsViewModel(
             ) { base, extra ->
                 base.copy(
                     topBarBlurEnabled = extra.topBarBlurEnabled,
+                    liquidGlassEnabled = extra.liquidGlassEnabled,
                     pageScale = extra.pageScale,
                     classicHomeEnabled = extra.classicHomeEnabled,
                     useSystemWallpaper = extra.useSystemWallpaper,
@@ -151,6 +156,7 @@ class AppSettingsViewModel(
                     themeMode = themeMode.value,
                     appLanguage = appLanguage.value,
                     topBarBlurEnabled = topBarBlurEnabled.value,
+                    liquidGlassEnabled = liquidGlassEnabled.value,
                     pageScale = pageScale.value,
                     classicHomeEnabled = classicHomeEnabled.value,
                     useSystemWallpaper = useSystemWallpaper.value,
@@ -159,6 +165,7 @@ class AppSettingsViewModel(
 
     private data class InterfaceSectionExtras(
         val topBarBlurEnabled: Boolean,
+        val liquidGlassEnabled: Boolean,
         val pageScale: Float,
         val classicHomeEnabled: Boolean,
         val useSystemWallpaper: Boolean,
@@ -304,6 +311,8 @@ class AppSettingsViewModel(
     fun onAppLanguageChange(language: AppLanguage) = controller.applyAppLanguage(language)
 
     fun onTopBarBlurEnabledChange(enabled: Boolean) = topBarBlurEnabled.set(enabled)
+
+    fun onLiquidGlassEnabledChange(enabled: Boolean) = liquidGlassEnabled.set(enabled)
 
     fun onPredictiveBackMaxProgressChange(progress: Float) = predictiveBackMaxProgress.set(progress.coerceIn(1f, 100f))
 

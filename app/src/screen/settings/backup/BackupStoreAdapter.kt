@@ -48,6 +48,7 @@ internal class BackupStoreAdapter(
                     excludeFromRecents = appSettings.excludeFromRecents.value,
                     showTrafficNotification = appSettings.showTrafficNotification.value,
                     topBarBlurEnabled = appSettings.topBarBlurEnabled.value,
+                    liquidGlassEnabled = appSettings.liquidGlassEnabled.value,
                     classicHomeEnabled = appSettings.classicHomeEnabled.value,
                     useSystemWallpaper = appSettings.useSystemWallpaper.value,
                     moeWallpaperUri = appSettings.moeWallpaperUri.value,
@@ -165,6 +166,7 @@ internal class BackupStoreAdapter(
             appSettings.excludeFromRecents,
             appSettings.showTrafficNotification,
             appSettings.topBarBlurEnabled,
+            appSettings.liquidGlassEnabled,
             appSettings.classicHomeEnabled,
             appSettings.useSystemWallpaper,
             appSettings.moeWallpaperUri,
@@ -241,6 +243,7 @@ internal class BackupStoreAdapter(
         appSettings.excludeFromRecents.set(value.excludeFromRecents)
         appSettings.showTrafficNotification.set(value.showTrafficNotification)
         appSettings.topBarBlurEnabled.set(value.topBarBlurEnabled)
+        appSettings.liquidGlassEnabled.set(value.liquidGlassEnabled)
         appSettings.classicHomeEnabled.set(value.classicHomeEnabled)
         appSettings.useSystemWallpaper.set(value.useSystemWallpaper)
         appSettings.moeWallpaperUri.set(value.moeWallpaperUri)

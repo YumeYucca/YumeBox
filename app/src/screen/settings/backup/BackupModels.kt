@@ -70,6 +70,7 @@ data class AppSettingsBackup(
     val excludeFromRecents: Boolean = false,
     val showTrafficNotification: Boolean = true,
     val topBarBlurEnabled: Boolean = false,
+    val liquidGlassEnabled: Boolean = true,
     val classicHomeEnabled: Boolean = false,
     val useSystemWallpaper: Boolean = true,
     val moeWallpaperUri: String = "",

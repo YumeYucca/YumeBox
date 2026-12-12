@@ -35,5 +35,8 @@ import org.koin.androidx.compose.koinViewModel
 fun YumeAppShell(content: @Composable () -> Unit) {
     val appSettingsViewModel = koinViewModel<AppSettingsViewModel>()
     val themeMode = appSettingsViewModel.themeMode.state.collectAsState().value
-    ProvideAndroidPlatformTheme { YumeTheme(themeMode = themeMode, content = content) }
+    val liquidGlass = appSettingsViewModel.liquidGlassEnabled.state.collectAsState().value
+    ProvideAndroidPlatformTheme {
+        YumeTheme(themeMode = themeMode, liquidGlass = liquidGlass, content = content)
+    }
 }

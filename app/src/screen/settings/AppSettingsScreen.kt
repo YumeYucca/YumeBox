@@ -161,6 +161,15 @@ private fun AppInterfaceSettingsSection(viewModel: AppSettingsViewModel) {
                     onCheckedChange = viewModel::onTopBarBlurEnabledChange,
                 ),
         )
+        AppSettingsItem(
+            title = YumeTxt.AppSettings.Interface.LiquidGlassTitle,
+            summary = YumeTxt.AppSettings.Interface.LiquidGlassSummary,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = section.liquidGlassEnabled,
+                    onCheckedChange = viewModel::onLiquidGlassEnabledChange,
+                ),
+        )
         PageScalePreferenceItem(
             pageScale = section.pageScale,
             onApply = viewModel::onPageScaleChange,

@@ -42,6 +42,7 @@ class AppSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = exter
     // Read by the foreground service through the same multi-process "settings" store.
     val superIslandEnabled by boolFlow(true)
     val topBarBlurEnabled by boolFlow(false)
+    val liquidGlassEnabled by boolFlow(true)
     val classicHomeEnabled by boolFlow(false)
     val useSystemWallpaper by boolFlow(true)
     val systemWallpaperPermissionRequested by boolFlow(false)
