@@ -25,6 +25,7 @@ internal val ZhHansYumeStrings_Proxy: YumeStrings_Proxy =
         Empty =
             YumeStrings_Proxy_Empty(
                 NoNodes = "暂无节点",
+                NoResults = "没有匹配的节点",
                 Hint = "请在配置页面加载配置文件",
             ),
         Testing =
@@ -83,6 +84,7 @@ internal val ZhYumeStrings_Proxy: YumeStrings_Proxy =
         Empty =
             YumeStrings_Proxy_Empty(
                 NoNodes = "暫無節點",
+                NoResults = "沒有符合的節點",
                 Hint = "請在設定檔頁面載入設定檔",
             ),
         Testing =
@@ -141,6 +143,7 @@ internal val EnYumeStrings_Proxy: YumeStrings_Proxy =
         Empty =
             YumeStrings_Proxy_Empty(
                 NoNodes = "No nodes",
+                NoResults = "No matching nodes",
                 Hint = "Please load a profile in Config page",
             ),
         Testing =
@@ -199,6 +202,7 @@ internal val JaYumeStrings_Proxy: YumeStrings_Proxy =
         Empty =
             YumeStrings_Proxy_Empty(
                 NoNodes = "ノードがありません",
+                NoResults = "一致するノードがありません",
                 Hint = "設定ページでプロファイルを読み込んでください",
             ),
         Testing =
@@ -257,6 +261,7 @@ internal val RuYumeStrings_Proxy: YumeStrings_Proxy =
         Empty =
             YumeStrings_Proxy_Empty(
                 NoNodes = "Нет узлов",
+                NoResults = "Нет подходящих узлов",
                 Hint = "Загрузите профиль на странице «Профили»",
             ),
         Testing =

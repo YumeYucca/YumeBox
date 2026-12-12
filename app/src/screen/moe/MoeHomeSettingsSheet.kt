@@ -13,19 +13,20 @@
 
 package com.github.yumeyucca.yumebox.screen.moe
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.ImeAction
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
-import com.github.yumeyucca.yumebox.presentation.input.AppTextFieldRow
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
+import com.github.yumeyucca.yumebox.presentation.component.PagerFormSheet
+import io.github.neoruaa.glasmio.ui.GlasmioSheetState
+import io.github.neoruaa.glasmio.ui.GlasmioTextField
 
 /**
  * The part of the home settings the sheet edits as a draft: it is only written back when the user confirms, so a
@@ -37,101 +38,41 @@ internal data class MoeHomeCopy(
     val author: String,
 )
 
-/**
- * The home's edit entry point. It only edits the quote inline; settings and wallpaper are separate pages, so the two
- * tiles below navigate instead of toggling anything in place.
- */
 @Composable
 internal fun MoeHomeSettingsSheet(
     show: Boolean,
+    /** Caller-owned so dismissal never re-presents a stale measured height. */
+    sheetState: GlasmioSheetState,
     copy: MoeHomeCopy,
     onSaveCopy: (MoeHomeCopy) -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenWallpaper: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val spacing = AppTheme.spacing
-    // Re-seeded per opening so a cancelled sheet never leaks its edits into the next one.
-    var draft by remember(show, copy) { mutableStateOf(copy) }
-    val save = {
-        onSaveCopy(draft)
-        onDismiss()
-    }
-
-    AppBottomSheet(
+    // Keep the current text during dismissal; start a fresh draft only when the sheet opens.
+    var draft by remember { mutableStateOf(copy) }
+    LaunchedEffect(show) { if (show) draft = copy }
+    PagerFormSheet(
         show = show,
         title = YumeTxt.Home.Settings.Title,
-        endAction = { AppBottomSheetConfirmAction(onClick = save) },
-        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        onDismiss = onDismiss,
+        onConfirm = {
+            onSaveCopy(draft)
+            onDismiss()
+        },
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = spacing.space16)) {
-            AppCard(
-                modifier = Modifier.fillMaxWidth(),
-                applyHorizontalPadding = false,
-            ) {
-                Column {
-                    // Label + value rows instead of placeholder-labelled fields: the copy stays
-                    // readable once text is typed, and the value sits on the card surface.
-                    AppTextFieldRow(
-                        label = YumeTxt.Home.Settings.Quote,
-                        value = draft.quote,
-                        onValueChange = { draft = draft.copy(quote = it) },
-                    )
-                    AppTextFieldRow(
-                        label = YumeTxt.Home.Settings.Author,
-                        value = draft.author,
-                        onValueChange = { draft = draft.copy(author = it) },
-                        showTopDivider = true,
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = spacing.space12),
-                horizontalArrangement = Arrangement.spacedBy(spacing.space12),
-            ) {
-                MoeHomeSettingsTile(
-                    icon = Yume.Bolt,
-                    title = YumeTxt.Settings.Title,
-                    onClick = onOpenSettings,
-                    modifier = Modifier.weight(1f),
-                )
-                MoeHomeSettingsTile(
-                    icon = Yume.Palette,
-                    title = YumeTxt.Home.Settings.Wallpaper,
-                    onClick = onOpenWallpaper,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-/** Icon over label, centred: reads as a pair of destinations rather than a list of toggles. */
-@Composable
-private fun MoeHomeSettingsTile(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val spacing = AppTheme.spacing
-    AppCard(
-        modifier = modifier,
-        applyHorizontalPadding = false,
-        onClick = onClick,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = spacing.space20),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            AppIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = AppTheme.scheme.accent,
-                modifier = Modifier.size(28.dp),
+        FormSheetSection(YumeTxt.Home.Settings.Quote) {
+            GlasmioTextField(
+                value = draft.quote,
+                onValueChange = { draft = draft.copy(quote = it) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
-            Spacer(modifier = Modifier.height(spacing.space8))
-            AppText(text = title, style = AppTheme.type.body2)
+        }
+        FormSheetSection(YumeTxt.Home.Settings.Author) {
+            GlasmioTextField(
+                value = draft.author,
+                onValueChange = { draft = draft.copy(author = it) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            )
         }
     }
 }

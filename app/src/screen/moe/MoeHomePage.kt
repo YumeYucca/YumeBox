@@ -68,6 +68,7 @@ import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
 import com.github.yumeyucca.yumebox.update.AppUpdateDownloadState
 import com.github.yumeyucca.yumebox.update.AppUpdateViewModel
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
@@ -116,6 +117,9 @@ fun MoeHomePage(
 
     val batteryPercent = rememberMoeBatteryPercent(context)
     var showHomeSettingsSheet by remember { mutableStateOf(false) }
+    // Owned here, not inside the sheet: dismissal restores the state, and a sheet-scoped one would re-present with the
+    // stale content height it was measured at. A large-detent state also keeps the sheet out of content sizing.
+    val homeSettingsSheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
     var showUpdateDialog by remember(update) { mutableStateOf(false) }
     var wallpaperRefreshKey by remember { mutableIntStateOf(0) }
 
@@ -318,6 +322,7 @@ fun MoeHomePage(
 
     MoeHomeSettingsSheet(
         show = showHomeSettingsSheet,
+        sheetState = homeSettingsSheetState,
         copy =
             MoeHomeCopy(
                 quote = moe.moeHomeQuote,
@@ -326,14 +331,6 @@ fun MoeHomePage(
         onSaveCopy = { edited ->
             appSettingsViewModel.onMoeHomeQuoteChange(edited.quote)
             appSettingsViewModel.onMoeHomeQuoteAuthorChange(edited.author)
-        },
-        onOpenSettings = {
-            showHomeSettingsSheet = false
-            openSettingsPage()
-        },
-        onOpenWallpaper = {
-            showHomeSettingsSheet = false
-            openWallpaperEditor()
         },
         onDismiss = { showHomeSettingsSheet = false },
     )

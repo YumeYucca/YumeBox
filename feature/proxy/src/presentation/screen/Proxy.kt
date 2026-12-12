@@ -34,11 +34,12 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -52,22 +53,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
-import com.github.yumeyucca.yumebox.presentation.component.rememberAppPopupAnchor
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
-import com.github.yumeyucca.yumebox.presentation.screen.node.NodeActionsMenu
-import com.github.yumeyucca.yumebox.presentation.screen.node.NodeMenuActions
+import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSortSheet
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
-import com.github.yumeyucca.yumebox.presentation.search.SearchBarOverlay
-import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
+import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTrailingAction
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import io.github.yumeyucca.lucide.Gauge
 import io.github.yumeyucca.lucide.Lucide
 import org.koin.androidx.compose.koinViewModel
+
+/**
+ * The search field filters node pages by proxy name; on the group list it filters the group names, so the bar's
+ * search action is never inert.
+ */
+private fun List<ProxyGroupInfo>.matchingQuery(query: String): List<ProxyGroupInfo> {
+    val normalized = query.trim()
+    return if (normalized.isEmpty()) this else filter { it.name.contains(normalized, ignoreCase = true) }
+}
 
 internal enum class ProxyPageMode {
     Compact,
@@ -144,24 +151,27 @@ private fun ProxyPageShell(
     val scrollBehavior = rememberAppScrollBehavior(state.activeScrollSurface)
     val tabListState = if (state.proxyListTabs.isEmpty()) null else state.activeScrollSurface as? LazyListState
     val nodeName = state.nodePage?.group?.name
-    val search = rememberSearchPagerState()
-    var menuExpanded by remember { mutableStateOf(false) }
-    val menuAnchor = rememberAppPopupAnchor()
-    LaunchedEffect(isActive, nodeName) {
-        if (!isActive || nodeName == null) search.collapse()
-        menuExpanded = false
+    val search = rememberPageSearchState()
+    LaunchedEffect(nodeName) {
+        if (nodeName != null) scrollBehavior.contentOffset = 0f
     }
+    var sortSheetExpanded by remember { mutableStateOf(false) }
+    // Only leaving the page closes search; keying the node name here collapsed it the moment a node page opened.
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            search.close()
+            state.nodeSearchQuery = ""
+        }
+    }
+    LaunchedEffect(nodeName) { sortSheetExpanded = false }
 
     BottomBarTrailingAction(
         isActive = isActive && pane != ProxyPageMode.SplitDetail,
+        scrollSurface = state.activeScrollSurface,
         onClick = { proxyViewModel.testDelay() },
-    ) {
-        AppIcon(
-            imageVector = Lucide.Gauge,
-            contentDescription = YumeTxt.Proxy.Action.Test,
-            modifier = Modifier.size(UiDp.dp24),
-        )
-    }
+        icon = Lucide.Gauge,
+        contentDescription = YumeTxt.Proxy.Action.Test,
+    )
 
     // The shell supplies only the system-bar edges belonging to this pane. Inset the whole
     // page once so the title, anchored menu, search field, tabs and rows share those edges.
@@ -177,19 +187,12 @@ private fun ProxyPageShell(
             AppScaffold(
                 topBar = {
                     ProxyTopBar(
-                        title = nodeName ?: YumeTxt.Proxy.Title,
+                        title = YumeTxt.Proxy.Title,
+                        searchEnabled = state.nodePage != null,
                         scrollBehavior = scrollBehavior,
-                        menuAnchor = menuAnchor,
-                        onMenuClick = { menuExpanded = !menuExpanded },
-                        search = search.takeIf { nodeName != null },
-                    )
-                },
-                pageOverlay = {
-                    NodeActionsMenu(
-                        show = menuExpanded,
-                        onDismiss = { menuExpanded = false },
-                        actions = NodeMenuActions(sortMode, proxyViewModel::setSortMode, onOpenRouting),
-                        anchor = menuAnchor,
+                        onResourcesClick = onOpenRouting,
+                        onSortClick = { sortSheetExpanded = true },
+                        search = search,
                     )
                 },
             ) { scaffoldPadding ->
@@ -198,7 +201,7 @@ private fun ProxyPageShell(
                         scaffoldPadding = scaffoldPadding,
                         mainPadding = mainInnerPadding,
                         hasTabs = tabListState != null,
-                        searching = search.showsOverlay,
+                        searching = search.isActive,
                     )
                 // Only the body moves. Keep the title, actions and category row in the scaffold.
                 AnimatedContent(
@@ -235,7 +238,7 @@ private fun ProxyPageShell(
                                 selectedPage = state.proxyListTabIndex,
                             ) { index ->
                                 ProxyContent(
-                                    proxyGroups = state.groupsForTab(index),
+                                    proxyGroups = state.groupsForTab(index).matchingQuery(state.nodeSearchQuery),
                                     scrollBehavior = scrollBehavior,
                                     contentPadding = contentPadding,
                                     testingGroupNames = delayTests.groupNames,
@@ -243,6 +246,10 @@ private fun ProxyPageShell(
                                     onGroupTest = { group -> proxyViewModel.testDelay(group.name) },
                                     listState = state.listStateForTab(index),
                                     showCategoryTabs = tabListState != null,
+                                    // The pager keeps every page mounted, so the chosen tab only takes over the
+                                    // scroll once the slide is over; anchoring on sibling disposal keeps the card
+                                    // under the finger instead of letting the new page jump to its own scroll.
+                                    anchoredPages = state.proxyListTabs.size > 1,
                                 )
                             }
                         }
@@ -258,10 +265,18 @@ private fun ProxyPageShell(
                     )
                 }
             }
-            search.SearchBarOverlay(
-                label = YumeTxt.Component.Editor.Action.Search,
+            NodeSortSheet(
+                show = sortSheetExpanded,
+                sortMode = sortMode,
+                onSortSelected = proxyViewModel::setSortMode,
+                onDismiss = { sortSheetExpanded = false },
+            )
+            if (state.nodePage != null) search.PageSearchLayout(
                 query = state.nodeSearchQuery,
                 onQueryChange = { state.nodeSearchQuery = it },
+                placeholder = YumeTxt.Component.Editor.Action.Search,
+                // Consume the shell inset so IME and navigation padding add only the uncovered portion.
+                modifier = Modifier.windowInsetsPadding(WindowInsets(bottom = mainInnerPadding.calculateBottomPadding())),
             )
         }
     }

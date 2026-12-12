@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +43,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyDelayTestProgress
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 @Composable
 internal fun GroupDelayRefreshIndicator(
@@ -106,7 +106,7 @@ private fun Modifier.revealDown(reveal: Float): Modifier = layout { measurable, 
 
 @Composable
 private fun DelayTestSpinner() {
-    AppProgress(modifier = Modifier.size(UiDp.dp24))
+    InfiniteProgressIndicator()
 }
 
 @Composable

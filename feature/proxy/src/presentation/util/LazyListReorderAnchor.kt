@@ -22,70 +22,15 @@
 
 package com.github.yumeyucca.yumebox.presentation.util
 
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.*
 import kotlin.math.abs
-
-@Stable
-private data class LazyListTopAnchor(
-    val key: String,
-    val offset: Int,
-)
 
 @Stable
 private data class LazyGridTopAnchor(
     val key: String,
     val offset: Int,
 )
-
-@Composable
-fun KeepLazyListTopAnchorOnReorder(
-    listState: LazyListState,
-    itemKeys: List<String>,
-    enabled: Boolean,
-    scrollToTopOnEnabled: Boolean = false,
-) {
-    var pendingAnchor by remember(listState) { mutableStateOf<LazyListTopAnchor?>(null) }
-    var previousEnabled by remember(listState) { mutableStateOf(enabled) }
-
-    LaunchedEffect(enabled, scrollToTopOnEnabled, itemKeys) {
-        when {
-            scrollToTopOnEnabled && enabled && !previousEnabled && itemKeys.isNotEmpty() -> {
-                listState.scrollToItem(0)
-            }
-
-            !scrollToTopOnEnabled && enabled && pendingAnchor != null -> {
-                val anchor = pendingAnchor ?: return@LaunchedEffect
-                val targetIndex = itemKeys.indexOf(anchor.key)
-                if (targetIndex >= 0) {
-                    val topNow = listState.captureTopAnchor()
-                    if (topNow == null || topNow.key != anchor.key || abs(topNow.offset - anchor.offset) > 1) {
-                        listState.scrollToItem(targetIndex, anchor.offset)
-                    }
-                }
-                pendingAnchor = null
-            }
-        }
-        previousEnabled = enabled
-    }
-
-    DisposableEffect(listState, itemKeys, enabled) {
-        onDispose {
-            if (enabled && itemKeys.isNotEmpty() && !scrollToTopOnEnabled) {
-                pendingAnchor = listState.captureTopAnchor()
-            }
-        }
-    }
-}
-
-private fun LazyListState.captureTopAnchor(): LazyListTopAnchor? {
-    val layoutInfo = layoutInfo
-    val topItem = layoutInfo.visibleItemsInfo.firstOrNull() ?: return null
-    val key = topItem.key as? String ?: return null
-    val offset = (topItem.offset - layoutInfo.viewportStartOffset).coerceAtLeast(0)
-    return LazyListTopAnchor(key = key, offset = offset)
-}
 
 /**
  * 网格版的重排锚定:测速重排网格时,落在延迟顺序里的还是原来那一张卡,而不是原地换一批卡。 排序完成后 [scrollToTopOnEnabled] 会平滑回到顶部,把结果从第一行开始呈现。

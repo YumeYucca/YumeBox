@@ -21,48 +21,47 @@
 package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppBarIconButton
-import com.github.yumeyucca.yumebox.presentation.component.AppGlassDefaults
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
-import com.github.yumeyucca.yumebox.presentation.component.AppPopupAnchor
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
-import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchor
-import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchorContent
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
-import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchState
+import com.github.yumeyucca.yumebox.presentation.search.SearchAction
+import io.github.yumeyucca.lucide.Gift
+import io.github.yumeyucca.lucide.ListFilter
+import io.github.yumeyucca.lucide.Lucide
 
-/** Proxy uses system back only. Search and sort share the trailing group. */
+/**
+ * Proxy uses system back only. Search, resources and sort share the trailing action group; search is always present,
+ * so the group list can be searched as well as a node page.
+ */
 @Composable
 internal fun ProxyTopBar(
     title: String,
     scrollBehavior: AppScrollBehavior,
-    menuAnchor: AppPopupAnchor,
-    onMenuClick: () -> Unit,
-    search: SearchPagerState? = null,
+    onResourcesClick: (() -> Unit)?,
+    onSortClick: () -> Unit,
+    search: PageSearchState? = null,
+    searchEnabled: Boolean = true,
 ) {
     TopBar(
         title = title,
-        onBack = null,
         scrollBehavior = scrollBehavior,
-        search = search,
         actions = {
-            AppBarIconButton(
-                onClick = onMenuClick,
-                modifier =
-                    Modifier.appPopupAnchor(
-                        anchor = menuAnchor,
-                        cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                        floating = scrollBehavior.isContentScrolled,
-                    ),
-            ) {
+            if (searchEnabled) search?.SearchAction(YumeTxt.Component.Editor.Action.Search)
+            if (onResourcesClick != null) {
+                AppBarIconButton(onClick = onResourcesClick) {
+                    AppIcon(
+                        imageVector = Lucide.Gift,
+                        contentDescription = YumeTxt.Providers.TabTitle,
+                    )
+                }
+            }
+            AppBarIconButton(onClick = onSortClick) {
                 AppIcon(
-                    imageVector = Yume.ListChevronsUpDown,
+                    imageVector = Lucide.ListFilter,
                     contentDescription = YumeTxt.Proxy.Action.Sort,
-                    modifier = Modifier.appPopupAnchorContent(menuAnchor),
                 )
             }
         },

@@ -30,13 +30,14 @@ import com.github.yumeyucca.yumebox.data.model.PROXY_SHEET_HEIGHT_FRACTION_DEFAU
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSheetContent
 import com.github.yumeyucca.yumebox.presentation.screen.node.sheetScrollOffsetPx
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
+import io.github.yumeyucca.lucide.ListFilter
+import io.github.yumeyucca.lucide.Lucide
 
 /**
  * Nodes of one group. The sheet has no group list of its own, so the header is sort on the start side and a delay test
@@ -93,7 +94,7 @@ internal fun ProxySheetSortAction(
     onClick: () -> Unit,
 ) {
     AppBottomSheetIconAction(
-        icon = Yume.ListChevronsUpDown,
+        icon = Lucide.ListFilter,
         contentDescription = YumeTxt.Proxy.Action.Sort,
         onClick = onClick,
         popupAnchor = anchor,

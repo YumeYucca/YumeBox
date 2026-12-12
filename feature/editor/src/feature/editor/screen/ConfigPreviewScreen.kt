@@ -21,6 +21,7 @@
 
 package com.github.yumeyucca.yumebox.feature.editor.screen
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +81,7 @@ fun ConfigPreviewScreen(
                         .onFailure { error ->
                             // Leaving the screen cancels this scope; that is not a save failure.
                             if (error is CancellationException) throw error
-                            context.toast(error.message ?: YumeTxt.Editor.Message.SaveFailed)
+                            context.toast(error.message ?: YumeTxt.Editor.Message.SaveFailed, Toast.LENGTH_LONG)
                         }
                 } finally {
                     isSaving = false

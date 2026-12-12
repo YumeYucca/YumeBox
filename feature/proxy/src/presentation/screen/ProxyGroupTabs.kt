@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
 import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
@@ -40,9 +41,12 @@ import kotlin.math.roundToInt
 internal const val ProxyTabsKey = "__proxy_category_tabs__"
 private val TabHeight = UiDp.dp40
 
+/** Height of the docked tabs row, the clearance a bottom-docked overlay needs to stay off it. */
+internal val ProxyTabRowHeight: Dp = TabHeight + ProxyRowInset
+
 /** Only the space for the tabs travels with each page. */
 internal fun LazyListScope.proxyTabsSlot() {
-    item(key = ProxyTabsKey) { Spacer(Modifier.height(TabHeight + ProxyRowInset)) }
+    item(key = ProxyTabsKey) { Spacer(Modifier.height(ProxyTabRowHeight)) }
 }
 
 /** One row inside the body capture, outside both the pager and the group/detail transition. */

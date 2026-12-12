@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
+import com.github.yumeyucca.yumebox.presentation.component.KeepLazyListTopAnchorOnDataChange
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
+import com.github.yumeyucca.yumebox.presentation.search.SearchClearance
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGroupItems
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -51,7 +53,7 @@ internal fun proxyPagePadding(
     val spacing = AppTheme.spacing
     val navigation = WindowInsets.navigationBars.asPaddingValues()
     val ime = if (searching) WindowInsets.ime.asPaddingValues() else null
-    return remember(scaffoldPadding, mainPadding, spacing, hasTabs, navigation, ime) {
+    return remember(scaffoldPadding, mainPadding, spacing, hasTabs, navigation, ime, searching) {
         object : PaddingValues {
             override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = spacing.screenHorizontal
 
@@ -65,7 +67,9 @@ internal fun proxyPagePadding(
             override fun calculateBottomPadding(): Dp {
                 val shell = maxOf(mainPadding.calculateBottomPadding(), scaffoldPadding.calculateBottomPadding())
                 val system = maxOf(navigation.calculateBottomPadding(), ime?.calculateBottomPadding() ?: UiDp.dp0)
-                return maxOf(shell, system) + spacing.space24 - ProxyRowInset
+                // The docked search pill floats over the list, so the last row needs room to scroll clear of it.
+                val pill = if (searching) SearchClearance else UiDp.dp0
+                return maxOf(shell, system) + spacing.space24 - ProxyRowInset + pill
             }
         }
     }
@@ -81,7 +85,18 @@ internal fun ProxyContent(
     testingGroupNames: Set<String>,
     listState: LazyListState,
     showCategoryTabs: Boolean,
+    anchoredPages: Boolean,
 ) {
+    if (anchoredPages) {
+        val groupKeys =
+            remember(proxyGroups, showCategoryTabs) {
+                buildList {
+                    if (showCategoryTabs) add(ProxyTabsKey)
+                    proxyGroups.forEach { add("${it.type}:${it.name}") }
+                }
+            }
+        KeepLazyListTopAnchorOnDataChange(listState = listState, itemKeys = groupKeys)
+    }
     ScreenLazyColumn(
         lazyListState = listState,
         scrollBehavior = scrollBehavior,

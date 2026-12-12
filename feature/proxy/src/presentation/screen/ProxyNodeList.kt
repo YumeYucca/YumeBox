@@ -24,10 +24,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
+import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
+import com.github.yumeyucca.yumebox.presentation.component.EmptyState
+import com.github.yumeyucca.yumebox.presentation.component.KeepLazyListTopAnchorOnDataChange
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
 import com.github.yumeyucca.yumebox.presentation.screen.node.GroupDelayRefreshIndicator
@@ -36,7 +40,6 @@ import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGridItems
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyGridTopAnchorOnReorder
-import com.github.yumeyucca.yumebox.presentation.util.KeepLazyListTopAnchorOnReorder
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 
@@ -48,6 +51,11 @@ private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
             proxy.title.contains(normalizedQuery, ignoreCase = true) ||
             proxy.subtitle.contains(normalizedQuery, ignoreCase = true)
     }
+}
+
+@Composable
+private fun NoMatchingNodes() {
+    EmptyState(scene = EmptyScene.Search, title = YumeTxt.Proxy.Empty.NoResults)
 }
 
 @Composable
@@ -67,6 +75,7 @@ internal fun ProxyNodePage(
     val delayTestProgress = proxyViewModel.delayTestProgress
     val onTestProxyDelay = proxyViewModel::testProxyDelay
     val visibleProxies = remember(group.proxies, searchQuery) { group.filterNodes(searchQuery) }
+    val noMatches = visibleProxies.isEmpty() && searchQuery.isNotBlank()
     val hasTabs = showCategoryTabs && page is ProxyNodePageState.ListPage
     val anchoredItemKeys =
         remember(visibleProxies, hasTabs) {
@@ -111,6 +120,9 @@ internal fun ProxyNodePage(
                             progress = delayTestProgress,
                         )
                     }
+                    if (noMatches) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { NoMatchingNodes() }
+                    }
                     items(visibleProxies, key = { it.name }) { proxy ->
                         NodeCard(
                             proxy = proxy,
@@ -127,12 +139,11 @@ internal fun ProxyNodePage(
                 return
             }
         }
-    KeepLazyListTopAnchorOnReorder(
-        listState = listState,
-        itemKeys = anchoredItemKeys,
-        enabled = anchorOnReorder,
-        scrollToTopOnEnabled = true,
-    )
+    // Unfiltered the top card follows a latency re-sort; filtered, the typed query may leave nothing behind it, so the
+    // list keeps the reader's position instead of jumping.
+    if (searchQuery.isBlank()) {
+        KeepLazyListTopAnchorOnDataChange(listState = listState, itemKeys = anchoredItemKeys)
+    }
     ScreenLazyColumn(
         lazyListState = listState,
         scrollBehavior = scrollBehavior,
@@ -146,6 +157,9 @@ internal fun ProxyNodePage(
                 testingGroupNames = testingGroupNames,
                 progress = delayTestProgress,
             )
+        }
+        if (noMatches) {
+            item { NoMatchingNodes() }
         }
         nodeGridItems(
             proxies = visibleProxies,
