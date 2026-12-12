@@ -47,9 +47,10 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     // injection and compiler runtime patches (skipRuntimePatches).
     val disableAllOverride by boolFlow(false)
 
-    // Network stack for both Root Tun and VpnService. VpnService cannot attach System/Mixed to its
-    // app-owned fd, so the start path maps those onto gVisor.
-    val tunStack by enumFlow(TunStack.GVisor)
+    // Network stack for both Root Tun and VpnService. Defaults to mips, the core's own default.
+    // VpnService cannot attach System/Mixed to its app-owned fd, so the start path maps those onto
+    // gVisor.
+    val tunStack by enumFlow(TunStack.Mips)
     val tunRouteExcludeAddress by stringListFlow(emptyList())
     val tunIfName by strFlow(TunConfig.DefaultIfName)
     val tunMtu by intFlow(TunConfig.DefaultMtu)

@@ -178,12 +178,12 @@ class ServiceStore {
                 readString(
                     newKey = "tunStack",
                     legacyKey = "tun_stack_mode",
-                    defaultValue = TunStack.GVisor.name,
+                    defaultValue = TunStack.Mips.name,
                 )
             return TunStack.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
                 ?: run {
-                    Timber.w("Unknown tun stack %s, assuming gvisor", raw)
-                    TunStack.GVisor
+                    Timber.w("Unknown tun stack %s, assuming mips", raw)
+                    TunStack.Mips
                 }
         }
 
