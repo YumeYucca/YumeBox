@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.github.yumeyucca.yumebox.presentation.input.AppTextField
 
 @Composable
 fun AppTextFieldDialog(
@@ -97,7 +98,7 @@ fun AppTextFieldDialog(
         modifier = modifier,
         summary = summary,
     ) { dismissInput ->
-        OemTextField(
+        AppTextField(
             modifier = Modifier.fillMaxWidth(),
             value = textFieldValue,
             onValueChange = onTextFieldValueChange,

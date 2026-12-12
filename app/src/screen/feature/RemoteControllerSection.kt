@@ -32,6 +32,7 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.RemoteBackend
 import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.input.AppTextField
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.screen.settings.RemoteControllerViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -201,7 +202,7 @@ private fun BackendEditSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(spacing.space12),
             ) {
-                OemTextField(
+                AppTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = YumeTxt.Feature.RemoteController.Name,
@@ -214,7 +215,7 @@ private fun BackendEditSheet(
                     horizontalArrangement = Arrangement.spacedBy(spacing.space12),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    OemTextField(
+                    AppTextField(
                         value = host,
                         onValueChange = { raw ->
                             val input = parseHostPortInput(raw, port)
@@ -225,7 +226,7 @@ private fun BackendEditSheet(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    OemTextField(
+                    AppTextField(
                         value = port,
                         onValueChange = { port = it.filter(Char::isDigit).take(5) },
                         label = YumeTxt.Feature.RemoteController.Port,
@@ -235,7 +236,7 @@ private fun BackendEditSheet(
                     )
                 }
 
-                OemTextField(
+                AppTextField(
                     value = secret,
                     onValueChange = { secret = it },
                     label = YumeTxt.Feature.RemoteController.Secret,

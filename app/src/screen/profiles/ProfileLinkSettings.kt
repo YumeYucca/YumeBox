@@ -32,7 +32,7 @@ import com.github.yumeyucca.yumebox.data.store.LinkOpenMode
 import com.github.yumeyucca.yumebox.data.store.ProfileLink
 import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppFormDialog
-import com.github.yumeyucca.yumebox.presentation.component.OemTextField
+import com.github.yumeyucca.yumebox.presentation.input.AppTextField
 
 @Composable
 internal fun LinkSettingsDialog(
@@ -132,7 +132,7 @@ internal fun AddLinkDialog(
         cancelText = YumeTxt.ProfilesPage.Button.Cancel,
         confirmText = YumeTxt.ProfilesPage.Button.Confirm,
     ) {
-        OemTextField(
+        AppTextField(
             value = currentName,
             onValueChange = {
                 currentName = it
@@ -142,7 +142,7 @@ internal fun AddLinkDialog(
             useLabelAsPlaceholder = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        OemTextField(
+        AppTextField(
             value = currentUrl,
             onValueChange = {
                 currentUrl = it

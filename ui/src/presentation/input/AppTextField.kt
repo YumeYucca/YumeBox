@@ -9,7 +9,7 @@
  * Copyright (c) YumeYucca 2025 - Present
  */
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.input
 
 import android.text.Editable
 import android.text.InputType
@@ -19,6 +19,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -54,26 +55,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.github.yumeyucca.yumebox.presentation.component.AppDivider
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppText
+import com.github.yumeyucca.yumebox.presentation.component.appSquircleBackground
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleBackground
+import com.github.yumeyucca.yumebox.presentation.theme.UiSp
 import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val DefaultTextFieldMargin = DpSize(UiDp.dp16, UiDp.dp16)
 private val DefaultTextFieldRadius = UiDp.dp16
-
-/**
- * Resting size of the [OemTextField] label. The label animation runs in [androidx.compose.ui.unit.Dp] (it feeds
- * `labelSize.value.sp`), shrinks to [UiDp.dp10] while floating, and returns to this value at rest; 17dp has no [UiDp]
- * token, so it stays a named constant instead of a bare literal at the animation site.
- */
-private val DefaultLabelRestingFontSize = 17.dp
 
 /**
  * Mirrors an outside [value] into the [TextFieldValue] the platform field edits, keeping the caret at the end of any
@@ -95,7 +89,7 @@ internal fun rememberMirroredTextFieldValue(value: String): MutableState<TextFie
  * allows OEM TextView hooks to supply the selection handles and action menu.
  */
 @Composable
-fun OemTextField(
+fun AppTextField(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier,
@@ -109,14 +103,14 @@ fun OemTextField(
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val colors = MiuixTheme.colorScheme
+    val colors = AppTheme.scheme
     val hasText = value.text.isNotEmpty()
     val labelVisible = label.isNotEmpty() && !(useLabelAsPlaceholder && hasText)
     val labelFloating = labelVisible && hasText
     val borderWidth by animateDpAsState(if (focused) UiDp.dp2 else UiDp.dp0, label = "oem_text_field_border")
     val borderColor by
         animateColorAsState(
-            if (focused) colors.primary else colors.secondaryContainer,
+            if (focused) colors.accent else colors.inputSurface,
             label = "oem_text_field_border_color",
         )
     val labelOffset by
@@ -125,15 +119,15 @@ fun OemTextField(
             label = "oem_text_field_label_offset",
         )
     val labelSize by
-        animateDpAsState(
-            if (labelFloating) UiDp.dp10 else DefaultLabelRestingFontSize,
+        animateFloatAsState(
+            if (labelFloating) UiSp.sp10.value else UiSp.sp17.value,
             label = "oem_text_field_label_size",
         )
 
     Box(
         modifier =
             modifier
-                .squircleBackground(colors.secondaryContainer, DefaultTextFieldRadius)
+                .appSquircleBackground(colors.inputSurface, DefaultTextFieldRadius)
                 .squircleBorder({ borderWidth }, { borderColor }, DefaultTextFieldRadius),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -150,11 +144,11 @@ fun OemTextField(
                 contentAlignment = Alignment.TopStart,
             ) {
                 if (labelVisible) {
-                    Text(
+                    AppText(
                         text = label,
-                        fontSize = labelSize.value.sp,
+                        fontSize = labelSize.sp,
                         fontWeight = FontWeight.Medium,
-                        color = colors.onSecondaryContainer,
+                        color = colors.inputLabel,
                         textAlign = TextAlign.Start,
                         modifier = Modifier.offset(y = labelOffset),
                     )
@@ -170,7 +164,7 @@ fun OemTextField(
                     maxLines = maxLines,
                     keyboardOptions = keyboardOptions,
                     onImeAction = onImeAction,
-                    textColor = colors.onSurface,
+                    textColor = colors.content,
                     onFocusChanged = { focused = it },
                 )
             }
@@ -180,7 +174,7 @@ fun OemTextField(
 }
 
 @Composable
-fun OemTextField(
+fun AppTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -194,7 +188,7 @@ fun OemTextField(
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     val fieldValue = rememberMirroredTextFieldValue(value)
-    OemTextField(
+    AppTextField(
         value = fieldValue.value,
         onValueChange = { updated ->
             fieldValue.value = updated
@@ -238,7 +232,7 @@ fun AppTextFieldRow(
     showTopDivider: Boolean = false,
     hint: String? = null,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = AppTheme.scheme
     val keyboardController = LocalSoftwareKeyboardController.current
     val valueEndPadding = if (trailingIcon != null) UiDp.dp40 else UiDp.dp8
     // The label half is a second, much wider way into the field: a tap there puts the caret in the
@@ -246,13 +240,13 @@ fun AppTextFieldRow(
     var fieldView by remember { mutableStateOf<EditText?>(null) }
     Column(modifier = modifier.fillMaxWidth()) {
         if (showTopDivider) {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = UiDp.dp16))
+            AppDivider(modifier = Modifier.padding(horizontal = UiDp.dp16))
         }
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp56).padding(start = UiDp.dp16, end = UiDp.dp16),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            AppText(
                 text = label,
                 modifier =
                     Modifier.weight(1f).clickable(
@@ -263,10 +257,10 @@ fun AppTextFieldRow(
                         fieldView?.requestFocus()
                         keyboardController?.show()
                     },
-                fontSize = 17.sp,
+                fontSize = UiSp.sp17,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                color = if (enabled) colors.onSurface else colors.onSurfaceVariantSummary,
+                color = if (enabled) colors.content else colors.secondaryContent,
             )
             Box(modifier = Modifier.weight(1.6f).heightIn(min = UiDp.dp56)) {
                 InlineTextField(
@@ -284,12 +278,12 @@ fun AppTextFieldRow(
                     onViewCreated = { fieldView = it },
                 )
                 if (value.text.isEmpty() && hint != null) {
-                    Text(
+                    AppText(
                         text = hint,
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = valueEndPadding),
-                        fontSize = 17.sp,
+                        fontSize = UiSp.sp17,
                         fontWeight = FontWeight.Medium,
-                        color = colors.onSurfaceVariantSummary,
+                        color = colors.secondaryContent,
                         maxLines = 1,
                     )
                 }
@@ -315,7 +309,7 @@ fun AppTextFieldRow(
     hint: String? = null,
 ) {
     // The platform EditText owns cursor and selection, so the caller's String is mirrored into a
-    // TextFieldValue exactly like the String overload of [OemTextField] does.
+    // TextFieldValue exactly like the String overload of [AppTextField] does.
     val fieldValue = rememberMirroredTextFieldValue(value)
     AppTextFieldRow(
         label = label,
@@ -358,13 +352,13 @@ fun AppTextFieldRowIcon(
                 ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             modifier = Modifier.size(UiDp.dp20),
             tint =
                 if (tint == Color.Unspecified) {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    AppTheme.scheme.secondaryContent
                 } else {
                     tint
                 },
@@ -384,7 +378,7 @@ private fun InlineTextField(
     textAlign: TextAlign = TextAlign.Start,
     onViewCreated: (EditText) -> Unit = {},
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = AppTheme.scheme
     PlatformEditText(
         value = value,
         onValueChange = onValueChange,
@@ -394,8 +388,8 @@ private fun InlineTextField(
         maxLines = 1,
         keyboardOptions = keyboardOptions,
         onImeAction = onImeAction,
-        textColor = colors.onSurface,
-        textStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+        textColor = colors.content,
+        textStyle = TextStyle(fontSize = UiSp.sp17, fontWeight = FontWeight.Medium),
         textAlign = textAlign,
         onViewCreated = onViewCreated,
     )
@@ -412,7 +406,7 @@ private fun PlatformEditText(
     keyboardOptions: KeyboardOptions,
     onImeAction: (() -> Unit)?,
     textColor: Color,
-    textStyle: TextStyle = TextStyle(fontSize = 17.sp),
+    textStyle: TextStyle = TextStyle(fontSize = UiSp.sp17),
     textAlign: TextAlign = TextAlign.Start,
     onFocusChanged: (Boolean) -> Unit = {},
     onViewCreated: (EditText) -> Unit = {},

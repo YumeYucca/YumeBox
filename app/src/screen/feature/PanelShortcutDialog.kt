@@ -46,9 +46,9 @@ import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppFormDialog
-import com.github.yumeyucca.yumebox.presentation.component.OemTextField
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Repeat
+import com.github.yumeyucca.yumebox.presentation.input.AppTextField
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 
 /** 创建桌面快捷方式对话框：图标预览、可编辑名称、选图标/恢复默认。 */
@@ -138,7 +138,7 @@ fun PanelShortcutDialog(
                 }
             }
 
-            OemTextField(
+            AppTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = YumeTxt.Feature.Panel.ShortcutName,

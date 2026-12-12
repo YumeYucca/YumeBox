@@ -32,7 +32,7 @@ import com.github.yumeyucca.yumebox.core.bridge.Compiler
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppDialog
-import com.github.yumeyucca.yumebox.presentation.component.OemTextField
+import com.github.yumeyucca.yumebox.presentation.input.AppTextField
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,14 +66,14 @@ fun AgeKeyGeneratorDialog(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(spacing.space12),
         ) {
-            OemTextField(
+            AppTextField(
                 value = secretKey,
                 onValueChange = { secretKey = it },
                 label = YumeTxt.MetaFeature.AgeKey.SecretKey,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OemTextField(
+            AppTextField(
                 value = publicKey,
                 onValueChange = { publicKey = it },
                 label = YumeTxt.MetaFeature.AgeKey.PublicKey,
