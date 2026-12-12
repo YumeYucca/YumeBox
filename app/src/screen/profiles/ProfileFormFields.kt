@@ -30,7 +30,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceArrowItem
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Eye
 import com.github.yumeyucca.yumebox.presentation.input.AppTextFieldRow
@@ -77,7 +76,7 @@ internal fun ProfileSourceField(
         }
 
         Profile.Type.File -> {
-            PreferenceArrowItem(
+            AppSettingsItem(
                 title = YumeTxt.ProfilesPage.Input.SelectFile,
                 enabled = enabled,
                 endActions = {
@@ -90,7 +89,7 @@ internal fun ProfileSourceField(
                         )
                     }
                 },
-                onClick = onPickFile,
+                behavior = AppSettingsBehavior.Navigate(onPickFile),
             )
         }
 

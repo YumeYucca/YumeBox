@@ -30,11 +30,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CheckboxDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.basic.RadioButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AppSwitch(
@@ -51,24 +54,59 @@ fun AppSwitch(
     )
 }
 
+/** A controlled checkbox. A null callback makes it a read-only selection indicator. */
 @Composable
 fun AppCheckbox(
-    state: ToggleableState,
-    onClick: (() -> Unit)?,
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Checkbox(state = state, onClick = onClick, modifier = modifier, enabled = enabled)
+    val scheme = AppTheme.scheme
+    val palette = MiuixTheme.colorScheme
+    Checkbox(
+        state = ToggleableState(checked),
+        onClick =
+            if (enabled && onCheckedChange != null) {
+                { onCheckedChange(!checked) }
+            } else {
+                null
+            },
+        modifier = modifier,
+        enabled = enabled,
+        colors =
+            CheckboxDefaults.checkboxColors(
+                checkedForegroundColor = scheme.onAccent,
+                uncheckedForegroundColor = palette.secondary,
+                disabledCheckedForegroundColor = palette.disabledOnPrimary,
+                disabledUncheckedForegroundColor = palette.disabledOnPrimary,
+                checkedBackgroundColor = scheme.accent,
+                uncheckedBackgroundColor = palette.secondary,
+                disabledCheckedBackgroundColor = palette.disabledPrimary,
+                disabledUncheckedBackgroundColor = palette.disabledSecondary,
+            ),
+    )
 }
 
+/** A controlled single-choice indicator. A null callback leaves selection to the surrounding row. */
 @Composable
 fun AppRadioButton(
     selected: Boolean,
-    onClick: (() -> Unit)?,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    RadioButton(selected = selected, onClick = onClick, modifier = modifier, enabled = enabled)
+    RadioButton(
+        selected = selected,
+        onClick = if (enabled) onClick else null,
+        modifier = modifier,
+        enabled = enabled,
+        colors =
+            RadioButtonDefaults.radioButtonColors(
+                selectedColor = AppTheme.scheme.accent,
+                disabledSelectedColor = MiuixTheme.colorScheme.disabledPrimary,
+            ),
+    )
 }
 
 /**

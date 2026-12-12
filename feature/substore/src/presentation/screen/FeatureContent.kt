@@ -91,10 +91,10 @@ fun FeatureContent(
                         label = { it.scheme.uppercase() },
                         onValueChange = viewModel::setPanelProtocol,
                     )
-                    PreferenceArrowItem(
+                    AppSettingsItem(
                         title = YumeTxt.Feature.Panel.CreateShortcut,
                         enabled = panelUrl.isNotBlank(),
-                        onClick = { onCreatePanelShortcut(panelUrl, currentPanelName) },
+                        behavior = AppSettingsBehavior.Navigate { onCreatePanelShortcut(panelUrl, currentPanelName) },
                     )
                 }
                 SectionSummary(YumeTxt.Feature.Panel.CreateShortcutSummary)
@@ -103,15 +103,18 @@ fun FeatureContent(
             item {
                 Title(YumeTxt.Feature.ServiceStatus.Section)
                 AppCard {
-                    PreferenceSwitchItem(
+                    AppSettingsItem(
                         title = YumeTxt.Feature.ServiceStatus.SwitchStartSubStore,
-                        checked = screen.isServiceRunning,
-                        onCheckedChange = { if (it) viewModel.startService() else viewModel.stopService() },
+                        behavior =
+                            AppSettingsBehavior.Toggle(
+                                checked = screen.isServiceRunning,
+                                onCheckedChange = { if (it) viewModel.startService() else viewModel.stopService() },
+                            ),
                     )
-                    PreferenceArrowItem(
+                    AppSettingsItem(
                         title = YumeTxt.Feature.ServiceStatus.OpenSubStorePanel,
                         enabled = !DeviceUtil.is32BitDevice() && screen.isServiceRunning,
-                        onClick = { onOpenInAppUrl(subStoreUrl) },
+                        behavior = AppSettingsBehavior.Navigate { onOpenInAppUrl(subStoreUrl) },
                     )
                 }
             }
@@ -119,10 +122,13 @@ fun FeatureContent(
             item {
                 Title(YumeTxt.Feature.ServiceStatus.RuntimeSection)
                 AppCard {
-                    PreferenceSwitchItem(
+                    AppSettingsItem(
                         title = YumeTxt.Feature.ServiceStatus.AllowLan,
-                        checked = screen.allowLanAccess,
-                        onCheckedChange = { viewModel.setAllowLanAccess(it) },
+                        behavior =
+                            AppSettingsBehavior.Toggle(
+                                checked = screen.allowLanAccess,
+                                onCheckedChange = { viewModel.setAllowLanAccess(it) },
+                            ),
                     )
                     PreferenceEnumItem(
                         title = YumeTxt.Feature.ServiceStatus.AutoCloseModeTitle,
@@ -138,14 +144,14 @@ fun FeatureContent(
             item {
                 Title(YumeTxt.Feature.SubStore.Section)
                 AppCard {
-                    PreferenceArrowItem(
+                    AppSettingsItem(
                         title =
                             if (screen.isJavetLoaded) {
                                 YumeTxt.Feature.SubStore.JavetLibraryReady
                             } else {
                                 YumeTxt.Feature.SubStore.JavetLibraryDownload
                             },
-                        onClick = { viewModel.installResources() },
+                        behavior = AppSettingsBehavior.Navigate { viewModel.installResources() },
                         enabled = screen.downloading.isEmpty(),
                     )
                 }

@@ -105,8 +105,9 @@ internal fun WifiScanSheet(
                     }
                 }
 
-                WifiScanPhase.Unavailable -> AppListItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanUnavailable)
-                WifiScanPhase.Empty -> AppListItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
+                WifiScanPhase.Unavailable ->
+                    AppSettingsItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanUnavailable)
+                WifiScanPhase.Empty -> AppSettingsItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
 
                 is WifiScanPhase.Results -> {
                     AnimatedVisibility(
@@ -190,7 +191,7 @@ internal fun WifiRuleEditSheet(
                 )
             }
             if (rules.isEmpty()) {
-                AppListItem(title = YumeTxt.NetworkSettings.WifiAutomation.EmptyRules)
+                AppSettingsItem(title = YumeTxt.NetworkSettings.WifiAutomation.EmptyRules)
             } else {
                 AppCard {
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = UiDp.dp360)) {
@@ -232,10 +233,10 @@ private fun WifiSsidRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    AppListItem(
+    AppSettingsItem(
         title = ssid,
         summary = summary,
-        onClick = onClick,
+        behavior = AppSettingsBehavior.Action(onClick = onClick),
         startAction = {
             AppIcon(
                 modifier = Modifier.padding(end = UiDp.dp8),

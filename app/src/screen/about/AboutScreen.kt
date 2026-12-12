@@ -333,13 +333,14 @@ private fun AboutDebugPanel(visible: Boolean, appSettingsStore: AppSettingsStore
     ) {
         Column {
             AppCard {
-                PreferenceArrowItem(
+                AppSettingsItem(
                     title = YumeTxt.About.Debug.TestInitialization,
-                    onClick = {
-                        appSettingsStore.homePreviewGuideShown.set(false)
-                        appSettingsStore.systemWallpaperPermissionRequested.set(false)
-                        context.toast(YumeTxt.About.Debug.InitializationReset)
-                    },
+                    behavior =
+                        AppSettingsBehavior.Navigate {
+                            appSettingsStore.homePreviewGuideShown.set(false)
+                            appSettingsStore.systemWallpaperPermissionRequested.set(false)
+                            context.toast(YumeTxt.About.Debug.InitializationReset)
+                        },
                 )
             }
             Spacer(Modifier.height(UiDp.dp12))
@@ -531,12 +532,12 @@ private fun AboutLinkCard(
         rows.forEach { row ->
             when (row) {
                 is AboutLinkRow.Link ->
-                    PreferenceArrowItem(
+                    AppSettingsItem(
                         title = row.title,
                         summary = row.summary,
-                        onClick = row.onClick,
+                        behavior = AppSettingsBehavior.Navigate(row.onClick),
                     )
-                is AboutLinkRow.Info -> AppListItem(title = row.title, summary = row.summary)
+                is AboutLinkRow.Info -> AppSettingsItem(title = row.title, summary = row.summary)
             }
         }
     }

@@ -22,51 +22,8 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-
-@Composable
-fun PreferenceSwitchItem(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    summary: String? = null,
-    enabled: Boolean = true,
-) {
-    SwitchPreference(
-        title = title,
-        summary = summary,
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-    )
-}
-
-@Composable
-fun PreferenceArrowItem(
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    summary: String? = null,
-    enabled: Boolean = true,
-    holdDownState: Boolean = false,
-    endActions: @Composable (RowScope.() -> Unit)? = null,
-    bottomAction: @Composable (() -> Unit)? = null,
-) {
-    ArrowPreference(
-        title = title,
-        modifier = modifier,
-        summary = summary,
-        enabled = enabled,
-        holdDownState = holdDownState,
-        endActions = endActions ?: {},
-        bottomAction = bottomAction,
-        onClick = onClick,
-    )
-}
 
 /**
  * A preference row that picks one entry of [values]. Only the ordered entries and their labels are given, so a label
@@ -79,10 +36,12 @@ fun <T> PreferenceEnumItem(
     values: List<T>,
     onValueChange: (T) -> Unit,
     label: (T) -> String,
+    modifier: Modifier = Modifier,
     summary: String? = null,
 ) {
     GlassDropdownPreference(
         title = title,
+        modifier = modifier,
         summary = summary,
         options = values.map { GlassDropdownOption(it, label(it)) },
         selected = currentValue,

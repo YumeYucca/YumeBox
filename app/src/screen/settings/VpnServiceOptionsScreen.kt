@@ -58,20 +58,29 @@ fun VpnServiceOptionsScreen() {
         item {
             Title(YumeTxt.NetworkSettings.VpnOptions.NetworkSectionTitle)
             AppCard {
-                PreferenceSwitchItem(
+                AppSettingsItem(
                     title = YumeTxt.NetworkSettings.VpnOptions.BypassPrivateTitle,
-                    checked = tunOptions.common.bypassPrivateNetwork,
-                    onCheckedChange = viewModel::onBypassPrivateNetworkChange,
+                    behavior =
+                        AppSettingsBehavior.Toggle(
+                            checked = tunOptions.common.bypassPrivateNetwork,
+                            onCheckedChange = viewModel::onBypassPrivateNetworkChange,
+                        ),
                 )
-                PreferenceSwitchItem(
+                AppSettingsItem(
                     title = YumeTxt.NetworkSettings.VpnOptions.AllowBypassTitle,
-                    checked = tunOptions.allowBypass,
-                    onCheckedChange = viewModel::onAllowBypassChange,
+                    behavior =
+                        AppSettingsBehavior.Toggle(
+                            checked = tunOptions.allowBypass,
+                            onCheckedChange = viewModel::onAllowBypassChange,
+                        ),
                 )
-                PreferenceSwitchItem(
+                AppSettingsItem(
                     title = YumeTxt.NetworkSettings.VpnOptions.SystemProxyTitle,
-                    checked = tunOptions.systemProxy,
-                    onCheckedChange = viewModel::onSystemProxyChange,
+                    behavior =
+                        AppSettingsBehavior.Toggle(
+                            checked = tunOptions.systemProxy,
+                            onCheckedChange = viewModel::onSystemProxyChange,
+                        ),
                 )
             }
             SectionSummary(YumeTxt.NetworkSettings.VpnOptions.NetworkSectionSummary)
@@ -79,15 +88,21 @@ fun VpnServiceOptionsScreen() {
         item {
             Title(YumeTxt.NetworkSettings.VpnOptions.DnsSectionTitle)
             AppCard {
-                PreferenceSwitchItem(
+                AppSettingsItem(
                     title = YumeTxt.NetworkSettings.VpnOptions.DnsHijackTitle,
-                    checked = tunOptions.common.dnsHijack,
-                    onCheckedChange = viewModel::onDnsHijackChange,
+                    behavior =
+                        AppSettingsBehavior.Toggle(
+                            checked = tunOptions.common.dnsHijack,
+                            onCheckedChange = viewModel::onDnsHijackChange,
+                        ),
                 )
-                PreferenceSwitchItem(
+                AppSettingsItem(
                     title = YumeTxt.NetworkSettings.VpnOptions.EnableIpv6Title,
-                    checked = tunOptions.common.enableIPv6,
-                    onCheckedChange = viewModel::onEnableIPv6Change,
+                    behavior =
+                        AppSettingsBehavior.Toggle(
+                            checked = tunOptions.common.enableIPv6,
+                            onCheckedChange = viewModel::onEnableIPv6Change,
+                        ),
                 )
             }
             SectionSummary(YumeTxt.NetworkSettings.VpnOptions.DnsSectionSummary)

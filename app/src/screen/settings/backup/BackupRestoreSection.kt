@@ -32,9 +32,10 @@ import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppConfirmDialog
+import com.github.yumeyucca.yumebox.presentation.component.AppSettingsBehavior
+import com.github.yumeyucca.yumebox.presentation.component.AppSettingsItem
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownOption
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreference
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceArrowItem
 import com.github.yumeyucca.yumebox.presentation.component.SectionSummary
 import com.github.yumeyucca.yumebox.presentation.component.Title
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -125,15 +126,15 @@ private fun BackupActionsCard(
 ) {
     Title(YumeTxt.Feature.BackupRestore.ActionSection)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.Feature.BackupRestore.ExportTitle,
             enabled = !isBusy,
-            onClick = onExport,
+            behavior = AppSettingsBehavior.Navigate(onExport),
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.Feature.BackupRestore.RestoreTitle,
             enabled = !isBusy,
-            onClick = onRestore,
+            behavior = AppSettingsBehavior.Navigate(onRestore),
         )
     }
 

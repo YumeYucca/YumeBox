@@ -61,7 +61,6 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.Navigator
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceSwitchItem
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
@@ -366,10 +365,13 @@ fun MoeWallpaperCropScreen(
                         checked = followSystemWallpaper,
                         onCheckedChange = { followSystemWallpaper = it },
                     )
-                    PreferenceSwitchItem(
+                    AppSettingsItem(
                         title = YumeTxt.Home.Settings.StatusBarSpacing,
-                        checked = statusBarSpacing,
-                        onCheckedChange = { statusBarSpacing = it },
+                        behavior =
+                            AppSettingsBehavior.Toggle(
+                                checked = statusBarSpacing,
+                                onCheckedChange = { statusBarSpacing = it },
+                            ),
                     )
                 }
             }

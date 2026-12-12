@@ -139,25 +139,29 @@ private fun TunRoutingSwitches(
     enableIPv6: Boolean,
     viewModel: NetworkSettingsViewModel,
 ) {
-    PreferenceSwitchItem(
+    AppSettingsItem(
         title = YumeTxt.NetworkSettings.TunOptions.AutoRouteTitle,
-        checked = autoRoute,
-        onCheckedChange = viewModel::onTunAutoRouteChange,
+        behavior = AppSettingsBehavior.Toggle(checked = autoRoute, onCheckedChange = viewModel::onTunAutoRouteChange),
     )
-    PreferenceSwitchItem(
+    AppSettingsItem(
         title = YumeTxt.NetworkSettings.TunOptions.StrictRouteTitle,
-        checked = strictRoute,
-        onCheckedChange = viewModel::onTunStrictRouteChange,
+        behavior =
+            AppSettingsBehavior.Toggle(
+                checked = strictRoute,
+                onCheckedChange = viewModel::onTunStrictRouteChange,
+            ),
     )
-    PreferenceSwitchItem(
+    AppSettingsItem(
         title = YumeTxt.NetworkSettings.TunOptions.AutoRedirectTitle,
-        checked = autoRedirect,
-        onCheckedChange = viewModel::onTunAutoRedirectChange,
+        behavior =
+            AppSettingsBehavior.Toggle(
+                checked = autoRedirect,
+                onCheckedChange = viewModel::onTunAutoRedirectChange,
+            ),
     )
-    PreferenceSwitchItem(
+    AppSettingsItem(
         title = YumeTxt.NetworkSettings.TunOptions.Ipv6Title,
-        checked = enableIPv6,
-        onCheckedChange = viewModel::onEnableIPv6Change,
+        behavior = AppSettingsBehavior.Toggle(checked = enableIPv6, onCheckedChange = viewModel::onEnableIPv6Change),
     )
 }
 
@@ -175,7 +179,7 @@ internal fun TextInputArrowItem(
     val focusManager = LocalFocusManager.current
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
 
-    PreferenceArrowItem(
+    AppSettingsItem(
         title = title,
         endActions = {
             AppText(
@@ -188,10 +192,11 @@ internal fun TextInputArrowItem(
                 modifier = Modifier.fillMaxWidth().padding(start = UiDp.dp12),
             )
         },
-        onClick = {
-            field = TextFieldValue(value, TextRange(value.length))
-            showDialog.value = true
-        },
+        behavior =
+            AppSettingsBehavior.Navigate {
+                field = TextFieldValue(value, TextRange(value.length))
+                showDialog.value = true
+            },
         holdDownState = showDialog.value,
     )
 

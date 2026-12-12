@@ -145,11 +145,14 @@ private fun ProfileStatusSection(
 ) {
     Title(YumeTxt.ProfilesPage.SettingsDialog.ProfileStatus)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.ProfilesPage.SettingsDialog.ProfileEnabled,
-            checked = profile?.active == true,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = profile?.active == true,
+                    onCheckedChange = { active -> onActiveChange(active) },
+                ),
             enabled = profile != null,
-            onCheckedChange = { active -> onActiveChange(active) },
         )
     }
 }
@@ -325,7 +328,7 @@ private fun ProfileInfoRow(
     title: String,
     value: String,
 ) {
-    AppListItem(
+    AppSettingsItem(
         title = title,
         endActions = { AppText(text = value, color = AppTheme.scheme.tertiaryContent) },
     )

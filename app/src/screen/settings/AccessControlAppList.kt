@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.state.ToggleableState
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppIconBitmap
@@ -62,26 +61,24 @@ private fun AccessControlAppCard(
         modifier = Modifier.padding(vertical = spacing.space4),
         applyHorizontalPadding = false,
     ) {
-        AppListItem(
+        AppSettingsItem(
             title = app.label,
             summary = app.key,
             insideMargin = PaddingValues(horizontal = spacing.space16, vertical = spacing.space12),
             startAction = {
                 AccessControlAppIcon(
                     packageName = app.key,
-                    contentDescription = app.label,
                     imageSize = componentSizes.iconBadgeMedium,
                     bitmapSize = iconPx,
                     modifier = Modifier.padding(end = spacing.space12),
                 )
             },
-            endActions = {
-                AppCheckbox(
-                    state = ToggleableState(selected),
-                    onClick = { onSelectionChange(!selected) },
-                )
-            },
-            onClick = { onSelectionChange(!selected) },
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = selected,
+                    onCheckedChange = onSelectionChange,
+                    control = AppSettingsToggleControl.Checkbox,
+                ),
         )
     }
 }
@@ -89,7 +86,6 @@ private fun AccessControlAppCard(
 @Composable
 private fun AccessControlAppIcon(
     packageName: String,
-    contentDescription: String,
     imageSize: androidx.compose.ui.unit.Dp,
     bitmapSize: Int,
     modifier: Modifier = Modifier,
@@ -97,7 +93,7 @@ private fun AccessControlAppIcon(
     val bitmap = rememberAppIconBitmap(packageName, bitmapSize) ?: return
     Image(
         bitmap = bitmap,
-        contentDescription = contentDescription,
+        contentDescription = null,
         modifier = modifier.size(imageSize),
     )
 }

@@ -12,7 +12,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.yumeyucca.yumebox.common.util.startActivitySafely
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceSwitchItem
+import com.github.yumeyucca.yumebox.presentation.component.AppSettingsBehavior
+import com.github.yumeyucca.yumebox.presentation.component.AppSettingsItem
 
 @Composable
 internal fun SystemWallpaperPreferenceItem(
@@ -42,20 +43,23 @@ internal fun SystemWallpaperPreferenceItem(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    PreferenceSwitchItem(
+    AppSettingsItem(
         title = YumeTxt.AppSettings.Interface.SystemWallpaperTitle,
-        checked = checked,
-        onCheckedChange = { enabled ->
-            if (!enabled) {
-                onCheckedChange(false)
-            } else if (SystemWallpaperAccess.isGranted(context)) {
-                onCheckedChange(true)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                waitingForAccess = context.startActivitySafely(SystemWallpaperAccess.settingsIntent(context))
-            } else {
-                waitingForAccess = true
-                readPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
-            }
-        },
+        behavior =
+            AppSettingsBehavior.Toggle(
+                checked = checked,
+                onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        onCheckedChange(false)
+                    } else if (SystemWallpaperAccess.isGranted(context)) {
+                        onCheckedChange(true)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        waitingForAccess = context.startActivitySafely(SystemWallpaperAccess.settingsIntent(context))
+                    } else {
+                        waitingForAccess = true
+                        readPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    }
+                },
+            ),
     )
 }

@@ -27,7 +27,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.RunMode
@@ -142,26 +141,30 @@ private fun AdvancedOptionsSection(
 ) {
     Title(YumeTxt.NetworkSettings.Section.Advanced)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.NetworkSettings.Section.VpnOptions,
             enabled = runMode != RunMode.Ebpf,
             // Each mode's service config lives behind its own page.
-            onClick = {
-                when (runMode) {
-                    RunMode.VpnService -> navigator.push(Route.VpnServiceOptions)
-                    RunMode.Tun -> navigator.push(Route.TunServiceOptions)
-                    RunMode.Ebpf -> Unit
-                }
-            },
+            behavior =
+                AppSettingsBehavior.Navigate {
+                    when (runMode) {
+                        RunMode.VpnService -> navigator.push(Route.VpnServiceOptions)
+                        RunMode.Tun -> navigator.push(Route.TunServiceOptions)
+                        RunMode.Ebpf -> Unit
+                    }
+                },
         )
     }
     SectionSummary(YumeTxt.NetworkSettings.Advanced.ServiceOptionsSummary)
 
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.NetworkSettings.Advanced.DisableOverrideTitle,
-            checked = disableAllOverride,
-            onCheckedChange = viewModel::onDisableAllOverrideChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = disableAllOverride,
+                    onCheckedChange = viewModel::onDisableAllOverrideChange,
+                ),
         )
     }
     SectionSummary(YumeTxt.NetworkSettings.Advanced.DisableOverrideSummary)
@@ -194,10 +197,10 @@ private fun KernelSection(
             enabled = !screen.kernelBusy,
             onSelected = viewModel::selectKernel,
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.NetworkSettings.Kernel.RefreshTitle,
             summary = null,
-            onClick = onRequestRefresh,
+            behavior = AppSettingsBehavior.Navigate(onRequestRefresh),
         )
     }
     SectionSummary(YumeTxt.NetworkSettings.Kernel.SectionSummary)
@@ -297,15 +300,14 @@ private fun KernelSelectionDialog(
                                 kernel.id to kernelLabel(kernel.id, kernel.commit, installedName)
                             }
                             .forEach { (id, label) ->
-                                AppListItem(
+                                AppSettingsItem(
                                     title = label,
-                                    onClick = { toggleSelection(id) },
-                                    endActions = {
-                                        AppCheckbox(
-                                            state = ToggleableState(selectedIds.contains(id)),
-                                            onClick = { toggleSelection(id) },
-                                        )
-                                    },
+                                    behavior =
+                                        AppSettingsBehavior.Toggle(
+                                            checked = id in selectedIds,
+                                            onCheckedChange = { toggleSelection(id) },
+                                            control = AppSettingsToggleControl.Checkbox,
+                                        ),
                                 )
                             }
                         AppButton(

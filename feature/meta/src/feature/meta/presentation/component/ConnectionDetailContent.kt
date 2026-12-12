@@ -188,7 +188,7 @@ private fun DetailValueRow(
     value: String,
     valueColor: Color = AppTheme.scheme.secondaryContent,
 ) {
-    AppListItem(
+    AppSettingsItem(
         title = title,
         endActions = {
             AppText(

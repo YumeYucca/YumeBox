@@ -47,7 +47,6 @@ import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldDialog
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownOption
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreference
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceArrowItem
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
 import com.github.yumeyucca.yumebox.presentation.input.AppTextFieldRow
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
@@ -281,7 +280,7 @@ private fun ImportOverrideFileContent(
     fileSize: Long,
     onPickFile: () -> Unit,
 ) {
-    PreferenceArrowItem(
+    AppSettingsItem(
         title = YumeTxt.ProfilesPage.Input.SelectFile,
         modifier = modifier,
         // The right-hand text is the "already picked" signal — the file size once a file is
@@ -299,7 +298,7 @@ private fun ImportOverrideFileContent(
                 maxLines = 1,
             )
         },
-        onClick = onPickFile,
+        behavior = AppSettingsBehavior.Navigate(onPickFile),
     )
 }
 

@@ -55,17 +55,20 @@ fun RemoteControllerSection(
 
     Title(YumeTxt.Feature.RemoteController.Section)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.Feature.RemoteController.ModeTitle,
-            checked = controllerEnabled,
-            onCheckedChange = { enabled ->
-                val backend = activeBackend
-                if (enabled && backend != null) {
-                    onRequestLocalNetworkPermission(backend) { viewModel.setEnabled(true) }
-                } else {
-                    viewModel.setEnabled(false)
-                }
-            },
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = controllerEnabled,
+                    onCheckedChange = { enabled ->
+                        val backend = activeBackend
+                        if (enabled && backend != null) {
+                            onRequestLocalNetworkPermission(backend) { viewModel.setEnabled(true) }
+                        } else {
+                            viewModel.setEnabled(false)
+                        }
+                    },
+                ),
             enabled = backends.isNotEmpty(),
         )
     }
@@ -107,21 +110,23 @@ fun RemoteControllerSection(
 
     Title(YumeTxt.Feature.RemoteController.ManageSection)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.Feature.RemoteController.AddBackend,
-            onClick = {
-                pendingForm = BackendFormState.empty()
-                sheetVisible = true
-            },
+            behavior =
+                AppSettingsBehavior.Navigate {
+                    pendingForm = BackendFormState.empty()
+                    sheetVisible = true
+                },
         )
 
         activeBackend?.let { backend ->
-            PreferenceArrowItem(
+            AppSettingsItem(
                 title = YumeTxt.Feature.RemoteController.EditBackend,
-                onClick = {
-                    pendingForm = BackendFormState.from(backend)
-                    sheetVisible = true
-                },
+                behavior =
+                    AppSettingsBehavior.Navigate {
+                        pendingForm = BackendFormState.from(backend)
+                        sheetVisible = true
+                    },
             )
         }
     }

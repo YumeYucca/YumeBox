@@ -106,10 +106,9 @@ private fun WifiAutomationToggleSection(
 ) {
     Title(YumeTxt.NetworkSettings.WifiAutomation.Title)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.NetworkSettings.WifiAutomation.EnabledTitle,
-            checked = checked,
-            onCheckedChange = onCheckedChange,
+            behavior = AppSettingsBehavior.Toggle(checked = checked, onCheckedChange = onCheckedChange),
         )
     }
 }
@@ -122,13 +121,13 @@ private fun WifiNameSection(
 ) {
     Title(YumeTxt.NetworkSettings.WifiAutomation.WifiNameHeading)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.NetworkSettings.WifiAutomation.ManualDialogTitle,
-            onClick = onAddManual,
+            behavior = AppSettingsBehavior.Navigate(onAddManual),
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.NetworkSettings.WifiAutomation.EditDialogTitle,
-            onClick = onEditRules,
+            behavior = AppSettingsBehavior.Navigate(onEditRules),
         )
     }
 }

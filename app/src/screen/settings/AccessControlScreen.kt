@@ -37,9 +37,7 @@ import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownOption
 import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreference
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
 import com.github.yumeyucca.yumebox.presentation.component.Navigator
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceArrowItem
 import com.github.yumeyucca.yumebox.presentation.component.PreferenceEnumItem
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceSwitchItem
 import com.github.yumeyucca.yumebox.presentation.component.SectionSummary
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.Title
@@ -82,14 +80,17 @@ fun AccessControlScreen(navigator: Navigator) {
             item {
                 Title(YumeTxt.AccessControl.Settings.Title)
                 AppCard {
-                    PreferenceSwitchItem(
+                    AppSettingsItem(
                         title = YumeTxt.AccessControl.Settings.Enabled,
-                        checked = accessControlMode != AccessControlMode.ALLOW_ALL,
-                        onCheckedChange = { enabled ->
-                            viewModel.onAccessControlModeChange(
-                                if (enabled) AccessControlMode.ALLOW_SPECIFIC else AccessControlMode.ALLOW_ALL
-                            )
-                        },
+                        behavior =
+                            AppSettingsBehavior.Toggle(
+                                checked = accessControlMode != AccessControlMode.ALLOW_ALL,
+                                onCheckedChange = { enabled ->
+                                    viewModel.onAccessControlModeChange(
+                                        if (enabled) AccessControlMode.ALLOW_SPECIFIC else AccessControlMode.ALLOW_ALL
+                                    )
+                                },
+                            ),
                     )
                     PreferenceEnumItem(
                         title = YumeTxt.AccessControl.Settings.ModeTitle,
@@ -109,22 +110,28 @@ fun AccessControlScreen(navigator: Navigator) {
             item {
                 Title(YumeTxt.AccessControl.AppList.ScreenTitle)
                 AppCard {
-                    PreferenceArrowItem(
+                    AppSettingsItem(
                         title = YumeTxt.AccessControl.AppList.ScreenTitle,
-                        onClick = { navigator.push(Route.AccessControlAppList) },
+                        behavior = AppSettingsBehavior.Navigate { navigator.push(Route.AccessControlAppList) },
                     )
                 }
             }
             item {
                 Title(YumeTxt.AccessControl.Settings.ImportExport)
                 AppCard {
-                    PreferenceArrowItem(
+                    AppSettingsItem(
                         title = YumeTxt.AccessControl.Settings.Export,
-                        onClick = { exportAccessControlPackages(context, accessControlViewModel) },
+                        behavior =
+                            AppSettingsBehavior.Navigate {
+                                exportAccessControlPackages(context, accessControlViewModel)
+                            },
                     )
-                    PreferenceArrowItem(
+                    AppSettingsItem(
                         title = YumeTxt.AccessControl.Settings.Import,
-                        onClick = { importAccessControlPackages(context, accessControlViewModel) },
+                        behavior =
+                            AppSettingsBehavior.Navigate {
+                                importAccessControlPackages(context, accessControlViewModel)
+                            },
                     )
                 }
                 SectionSummary(YumeTxt.AccessControl.Settings.ImportExportSummary)

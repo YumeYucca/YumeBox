@@ -82,15 +82,21 @@ private fun AppBehaviorSettingsSection(viewModel: AppSettingsViewModel) {
 
     Title(YumeTxt.AppSettings.Section.Behavior)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Behavior.AutoStartTitle,
-            checked = section.automaticRestart,
-            onCheckedChange = viewModel::onAutomaticRestartChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = section.automaticRestart,
+                    onCheckedChange = viewModel::onAutomaticRestartChange,
+                ),
         )
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Behavior.AutoUpdateOnStartTitle,
-            checked = section.autoUpdateCurrentProfileOnStart,
-            onCheckedChange = viewModel::onAutoUpdateCurrentProfileOnStartChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = section.autoUpdateCurrentProfileOnStart,
+                    onCheckedChange = viewModel::onAutoUpdateCurrentProfileOnStartChange,
+                ),
         )
     }
     SectionSummary(YumeTxt.AppSettings.Appearance.BehaviorSummary)
@@ -117,9 +123,9 @@ private fun AppThemeModeSettingsSection(viewModel: AppSettingsViewModel) {
 private fun AppNotificationSettingsSection(onOpenNotificationSettings: () -> Unit) {
     Title(YumeTxt.AppSettings.Notification.Title)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Notification.ContentSection,
-            onClick = onOpenNotificationSettings,
+            behavior = AppSettingsBehavior.Navigate(onOpenNotificationSettings),
         )
     }
 }
@@ -146,10 +152,13 @@ private fun AppInterfaceSettingsSection(viewModel: AppSettingsViewModel) {
                 }
             },
         )
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Interface.TopBarBlurTitle,
-            checked = section.topBarBlurEnabled,
-            onCheckedChange = viewModel::onTopBarBlurEnabledChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = section.topBarBlurEnabled,
+                    onCheckedChange = viewModel::onTopBarBlurEnabledChange,
+                ),
         )
         PageScalePreferenceItem(
             pageScale = section.pageScale,
@@ -167,13 +176,16 @@ private fun AppNavigationSettingsSection(viewModel: AppSettingsViewModel) {
 
     Title(YumeTxt.AppSettings.Section.Navigation)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Interface.PredictiveBackTitle,
-            checked = predictiveBackEnabled,
-            onCheckedChange = { enabled ->
-                viewModel.onPredictiveBackEnabledChange(enabled)
-                context.toast(YumeTxt.AppSettings.Interface.PredictiveBackRestartSummary)
-            },
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = predictiveBackEnabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.onPredictiveBackEnabledChange(enabled)
+                        context.toast(YumeTxt.AppSettings.Interface.PredictiveBackRestartSummary)
+                    },
+                ),
         )
         PredictiveBackProgressPreferenceItem(
             progress = predictiveBackMaxProgress,
@@ -189,10 +201,13 @@ private fun AppPrivacySettingsSection(viewModel: AppSettingsViewModel) {
 
     Title(YumeTxt.AppSettings.Section.Privacy)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Privacy.HideFromRecentsTitle,
-            checked = section.excludeFromRecents,
-            onCheckedChange = viewModel::onExcludeFromRecentsChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = section.excludeFromRecents,
+                    onCheckedChange = viewModel::onExcludeFromRecentsChange,
+                ),
         )
     }
     SectionSummary(YumeTxt.AppSettings.Appearance.PrivacySummary)
@@ -204,19 +219,20 @@ private fun AppServiceSettingsSection(viewModel: AppSettingsViewModel) {
 
     Title(YumeTxt.AppSettings.Section.Service)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.ServiceSection.BatteryOptimizationTitle,
-            onClick = {
-                if (isBatteryOptimizationIgnored(context)) {
-                    context.toast(YumeTxt.AppSettings.ServiceSection.BatteryOptimizationAlreadyDisabled)
-                } else {
-                    context.startActivitySafely(
-                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                            data = "package:${context.packageName}".toUri()
-                        }
-                    )
-                }
-            },
+            behavior =
+                AppSettingsBehavior.Navigate {
+                    if (isBatteryOptimizationIgnored(context)) {
+                        context.toast(YumeTxt.AppSettings.ServiceSection.BatteryOptimizationAlreadyDisabled)
+                    } else {
+                        context.startActivitySafely(
+                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = "package:${context.packageName}".toUri()
+                            }
+                        )
+                    }
+                },
         )
     }
     SectionSummary(YumeTxt.AppSettings.Appearance.ServiceSummary)
@@ -228,10 +244,13 @@ private fun AppNetworkSettingsSection(viewModel: AppSettingsViewModel) {
 
     Title(YumeTxt.AppSettings.Section.Network)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Network.AutoCheckUpdateTitle,
-            checked = section.autoCheckUpdate,
-            onCheckedChange = viewModel::onAutoCheckUpdateChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = section.autoCheckUpdate,
+                    onCheckedChange = viewModel::onAutoCheckUpdateChange,
+                ),
         )
         PreferenceEnumItem(
             title = YumeTxt.AppSettings.Network.UpdateChannelTitle,
@@ -270,7 +289,7 @@ private fun PageScalePreferenceItem(
     var pageScaleLocal by remember(pageScale) { mutableFloatStateOf(pageScale) }
     var showPageScaleDialog by remember { mutableStateOf(false) }
 
-    PreferenceArrowItem(
+    AppSettingsItem(
         title = YumeTxt.AppSettings.Interface.PageScaleTitle,
         endActions = {
             AppText(
@@ -278,7 +297,7 @@ private fun PageScalePreferenceItem(
                 color = AppTheme.scheme.tertiaryContent,
             )
         },
-        onClick = { showPageScaleDialog = true },
+        behavior = AppSettingsBehavior.Navigate { showPageScaleDialog = true },
         holdDownState = showPageScaleDialog,
         bottomAction = {
             AppSlider(
@@ -346,7 +365,7 @@ private fun PredictiveBackProgressPreferenceItem(
 ) {
     var localProgress by remember(progress) { mutableFloatStateOf(progress) }
 
-    PreferenceArrowItem(
+    AppSettingsItem(
         title = YumeTxt.AppSettings.Interface.PredictiveBackProgressTitle,
         endActions = {
             AppText(
@@ -354,7 +373,6 @@ private fun PredictiveBackProgressPreferenceItem(
                 color = AppTheme.scheme.tertiaryContent,
             )
         },
-        onClick = {},
         bottomAction = {
             AppSlider(
                 value = localProgress,
@@ -384,12 +402,13 @@ private fun CustomUserAgentPreferenceItem(
         showEditDialog = false
     }
 
-    PreferenceArrowItem(
+    AppSettingsItem(
         title = YumeTxt.AppSettings.Network.UserAgentTitle,
-        onClick = {
-            draft = effectiveUserAgent
-            showEditDialog = true
-        },
+        behavior =
+            AppSettingsBehavior.Navigate {
+                draft = effectiveUserAgent
+                showEditDialog = true
+            },
         holdDownState = showEditDialog,
     )
 

@@ -90,23 +90,23 @@ private fun SettingsMasterList(
                     content =
                         listOf(
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.Settings.UiSettings.AppSettingsEntry,
-                                    onClick = { onOpen(Route.AppSettings) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.AppSettings) },
                                     icon = Yume.Palette,
                                 )
                             },
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.Settings.UiSettings.Network,
-                                    onClick = { onOpen(Route.NetworkSettings) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.NetworkSettings) },
                                     icon = Lucide.WifiPen,
                                 )
                             },
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.AccessControl.Title,
-                                    onClick = { onOpen(Route.AccessControl) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.AccessControl) },
                                     icon = Lucide.ShieldCheck,
                                 )
                             },
@@ -120,23 +120,23 @@ private fun SettingsMasterList(
                     content =
                         listOf(
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.Settings.UiSettings.OverrideScript,
-                                    onClick = { onOpen(Route.Override) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.Override) },
                                     icon = Lucide.FileBracesCorner,
                                 )
                             },
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.Settings.UiSettings.MetaFeatures,
-                                    onClick = { onOpen(Route.MetaFeature) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.MetaFeature) },
                                     icon = Lucide.Feather,
                                 )
                             },
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.Settings.UiSettings.RemoteControl,
-                                    onClick = { onOpen(Route.Extensions) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.Extensions) },
                                     icon = Yume.CPU,
                                 )
                             },
@@ -150,16 +150,16 @@ private fun SettingsMasterList(
                     content =
                         listOf(
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.Settings.More.BackupRestore,
-                                    onClick = { onOpen(Route.BackupRestore) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.BackupRestore) },
                                     icon = Lucide.Archive,
                                 )
                             },
                             {
-                                SettingsListItem(
+                                AppSettingsItem(
                                     title = YumeTxt.Settings.More.Lab,
-                                    onClick = { onOpen(Route.Feature) },
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.Feature) },
                                     icon = Yume.FlaskConical,
                                 )
                             },
@@ -172,11 +172,11 @@ private fun SettingsMasterList(
                     modifier = SettingsSectionModifierFlush,
                     content =
                         listOf {
-                            SettingsListItem(
+                            AppSettingsItem(
                                 title = YumeTxt.Settings.More.About,
-                                onClick = { onOpen(Route.About) },
+                                behavior = AppSettingsBehavior.Navigate { onOpen(Route.About) },
                                 icon = Yume.Github,
-                                trailingContent = {
+                                endActions = {
                                     AppText(
                                         text = versionInfo,
                                         style = AppTheme.type.body2,

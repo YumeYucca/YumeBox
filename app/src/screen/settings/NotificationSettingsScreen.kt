@@ -66,9 +66,7 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldDialog
 import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceArrowItem
 import com.github.yumeyucca.yumebox.presentation.component.PreferenceEnumItem
-import com.github.yumeyucca.yumebox.presentation.component.PreferenceSwitchItem
 import com.github.yumeyucca.yumebox.presentation.component.SectionSummary
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.Title
@@ -240,10 +238,13 @@ private fun NotificationContentSection(
 ) {
     Title(YumeTxt.AppSettings.Notification.ContentSection)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Notification.ShowTrafficTitle,
-            checked = showTraffic,
-            onCheckedChange = viewModel::onShowTrafficNotificationChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = showTraffic,
+                    onCheckedChange = viewModel::onShowTrafficNotificationChange,
+                ),
         )
         PreferenceEnumItem(
             title = YumeTxt.AppSettings.Notification.FirstLineTitle,
@@ -289,12 +290,15 @@ private fun NotificationLiveUpdatesSection(
 
     Title(YumeTxt.AppSettings.Notification.LiveUpdatesSection)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Notification.LiveUpdatesAppTitle,
-            checked = liveUpdatesEnabled,
-            onCheckedChange = onLiveUpdatesEnabledChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = liveUpdatesEnabled,
+                    onCheckedChange = onLiveUpdatesEnabledChange,
+                ),
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.Notification.LiveUpdatesTitle,
             endActions = {
                 AppText(
@@ -307,7 +311,7 @@ private fun NotificationLiveUpdatesSection(
                     color = AppTheme.scheme.tertiaryContent,
                 )
             },
-            onClick = { openLiveUpdatesSettings(context) },
+            behavior = AppSettingsBehavior.Navigate { openLiveUpdatesSettings(context) },
         )
     }
     SectionSummary(YumeTxt.AppSettings.Notification.LiveUpdatesSummary)
@@ -340,12 +344,15 @@ private fun NotificationHyperOsSection(
 ) {
     Title(YumeTxt.AppSettings.Notification.HyperOsSection)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.ServiceSection.SuperIslandTitle,
-            checked = superIslandEnabled,
-            onCheckedChange = viewModel::onSuperIslandEnabledChange,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = superIslandEnabled,
+                    onCheckedChange = viewModel::onSuperIslandEnabledChange,
+                ),
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.AppSettings.ServiceSection.ShizukuTitle,
             endActions = {
                 AppText(
@@ -353,7 +360,7 @@ private fun NotificationHyperOsSection(
                     color = AppTheme.scheme.tertiaryContent,
                 )
             },
-            onClick = viewModel::onShizukuAccessClick,
+            behavior = AppSettingsBehavior.Navigate(viewModel::onShizukuAccessClick),
         )
     }
     SectionSummary(YumeTxt.AppSettings.Notification.HyperOsSummary)
@@ -384,12 +391,13 @@ private fun NotificationCustomTextPreference(
     var showDialog by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(value) }
 
-    PreferenceArrowItem(
+    AppSettingsItem(
         title = YumeTxt.AppSettings.Notification.CustomTextTitle,
-        onClick = {
-            draft = value
-            showDialog = true
-        },
+        behavior =
+            AppSettingsBehavior.Navigate {
+                draft = value
+                showDialog = true
+            },
         holdDownState = showDialog,
     )
     AppTextFieldDialog(

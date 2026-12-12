@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
@@ -102,15 +101,18 @@ private fun ProfileOverrideCustomRoutingSection(
 ) {
     Title(YumeTxt.ProfilesPage.SettingsDialog.CustomRouting)
     AppCard {
-        PreferenceSwitchItem(
+        AppSettingsItem(
             title = YumeTxt.ProfilesPage.SettingsDialog.EnableCustomRouting,
-            checked = customRoutingSelected,
+            behavior =
+                AppSettingsBehavior.Toggle(
+                    checked = customRoutingSelected,
+                    onCheckedChange = { checked -> onCustomRoutingChange(checked) },
+                ),
             enabled = enabled,
-            onCheckedChange = { checked -> onCustomRoutingChange(checked) },
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.ProfilesPage.SettingsDialog.OpenCustomRouting,
-            onClick = onOpenCustomRouting,
+            behavior = AppSettingsBehavior.Navigate(onOpenCustomRouting),
         )
     }
     SectionSummary(YumeTxt.ProfilesPage.SettingsDialog.CustomRoutingSummary)
@@ -222,7 +224,7 @@ private fun ProfileOverrideRowContent(
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
 ) {
-    AppListItem(
+    AppSettingsItem(
         title = title,
         modifier = modifier,
         enabled = enabled,
@@ -236,20 +238,16 @@ private fun ProfileOverrideRowContent(
         },
         endActions = {
             AppCheckbox(
-                state =
-                    if (isSelected) {
-                        ToggleableState.On
-                    } else {
-                        ToggleableState.Off
-                    },
+                checked = isSelected,
+                onCheckedChange = onSelectedChange,
                 enabled = enabled,
-                onClick = { onSelectedChange(!isSelected) },
             )
         },
-        onClick = {
-            if (!isSelected) {
-                onSelectedChange(true)
-            }
-        },
+        behavior =
+            if (isSelected) {
+                AppSettingsBehavior.Plain
+            } else {
+                AppSettingsBehavior.Action(onClick = { onSelectedChange(true) })
+            },
     )
 }

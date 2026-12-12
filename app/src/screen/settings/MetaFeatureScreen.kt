@@ -129,13 +129,13 @@ fun MetaFeatureScreen(navigator: Navigator) {
 private fun MetaNavigationSection(navigator: Navigator) {
     Title(YumeTxt.MetaFeature.Section.LogsAndConnections)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.Settings.More.Logs,
-            onClick = { navigator.push(Route.Log) },
+            behavior = AppSettingsBehavior.Navigate { navigator.push(Route.Log) },
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.Connection.Title,
-            onClick = { navigator.push(Route.Connection) },
+            behavior = AppSettingsBehavior.Navigate { navigator.push(Route.Connection) },
         )
     }
     SectionSummary(YumeTxt.MetaFeature.Section.LogsAndConnectionsSummary)
@@ -146,9 +146,9 @@ private fun MetaNavigationSection(navigator: Navigator) {
 private fun MetaTrafficStatisticsSection(navigator: Navigator) {
     Title(YumeTxt.TrafficStatistics.Title)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.TrafficStatistics.Title,
-            onClick = { navigator.push(Route.TrafficStatistics) },
+            behavior = AppSettingsBehavior.Navigate { navigator.push(Route.TrafficStatistics) },
         )
     }
 }
@@ -164,17 +164,18 @@ private fun GeoXOnlineUpdateSection(
 ) {
     Title(YumeTxt.MetaFeature.GeoX.OnlineUpdateTitle)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.MetaFeature.GeoX.OnlineUpdateTitle,
-            onClick = {
-                downloadGeoXFiles(
-                    context = context,
-                    scope = scope,
-                    downloadClient = downloadClient,
-                    items = geoXItems,
-                    onComplete = onDownloaded,
-                )
-            },
+            behavior =
+                AppSettingsBehavior.Navigate {
+                    downloadGeoXFiles(
+                        context = context,
+                        scope = scope,
+                        downloadClient = downloadClient,
+                        items = geoXItems,
+                        onComplete = onDownloaded,
+                    )
+                },
         )
     }
     SectionSummary(YumeTxt.MetaFeature.GeoX.OnlineUpdateSummary.format(lastUpdatedText))
@@ -185,13 +186,13 @@ private fun GeoXOnlineUpdateSection(
 private fun AgeKeySection(onGenerate: (Boolean) -> Unit) {
     Title(YumeTxt.MetaFeature.AgeKey.Section)
     AppCard {
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.MetaFeature.AgeKey.X25519Title,
-            onClick = { onGenerate(false) },
+            behavior = AppSettingsBehavior.Navigate { onGenerate(false) },
         )
-        PreferenceArrowItem(
+        AppSettingsItem(
             title = YumeTxt.MetaFeature.AgeKey.HybridTitle,
-            onClick = { onGenerate(true) },
+            behavior = AppSettingsBehavior.Navigate { onGenerate(true) },
         )
     }
 }
