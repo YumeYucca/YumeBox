@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -45,9 +46,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
@@ -121,7 +119,6 @@ private fun ProxyPageShell(
     val delayTests by proxyViewModel.delayTests.collectAsState()
     val sortMode by proxyViewModel.sortMode.collectAsState()
     val uiSelectedGroupName by proxyViewModel.uiSelectedGroupName.collectAsState()
-    val scrollBehavior = rememberAppScrollBehavior(snapAnimationSpec = null)
 
     // Which selection the page uses is decided by pane: the phone split keeps its own,
     // while the split shell shares it with the left side through the ViewModel.
@@ -142,19 +139,8 @@ private fun ProxyPageShell(
             proxyGroups = proxyGroups,
             selectionController = selectionController,
         )
-    val activeScrollSurface = state.activeScrollSurface
-    val activeIsAtTop = state.activeIsAtTop
-    val density = LocalDensity.current
-    LaunchedEffect(isActive, scrollBehavior, activeScrollSurface) {
-        if (!isActive) return@LaunchedEffect
-        scrollBehavior.syncFromScrollSurface(
-            atTop = activeIsAtTop.value,
-            rampPx = with(density) { UiDp.dp32.toPx() },
-        )
-    }
-
-    val tabs = if (pane == ProxyPageMode.SplitDetail) emptyList() else state.proxyListTabs
-    val selectedTabIndex = state.proxyListTabIndex
+    val scrollBehavior = rememberAppScrollBehavior(state.activeScrollSurface)
+    val tabListState = if (state.proxyListTabs.isEmpty()) null else state.activeScrollSurface as? LazyListState
     val searchAvailable =
         when (pane) {
             ProxyPageMode.SplitDetail -> state.selectedNodeGroup != null
@@ -205,17 +191,6 @@ private fun ProxyPageShell(
                         search = search.takeIf { searchAvailable },
                     )
                 },
-                contentOverlay = { scaffoldPadding ->
-                    if (tabs.isNotEmpty()) {
-                        ProxyTabsOverlay(
-                            tabs = tabs,
-                            selectedTabIndex = selectedTabIndex,
-                            tabCollapseState = state.tabCollapseState,
-                            topPadding = scaffoldPadding.calculateTopPadding() + UiDp.dp20,
-                            onTabSelected = state::selectProxyListTab,
-                        )
-                    }
-                },
                 pageOverlay = {
                     NodeActionsMenu(
                         show = menuExpanded,
@@ -230,8 +205,8 @@ private fun ProxyPageShell(
                 // crossfading two stacked lists.
                 val groupListContent: @Composable () -> Unit = {
                     ProxyCategoryPager(
-                        pageCount = tabs.size.coerceAtLeast(1),
-                        selectedPage = selectedTabIndex,
+                        pageCount = state.proxyListTabs.size.coerceAtLeast(1),
+                        selectedPage = state.proxyListTabIndex,
                     ) { page ->
                         ProxyContent(
                             proxyGroups = state.groupsForTab(page),
@@ -242,7 +217,7 @@ private fun ProxyPageShell(
                             onGroupClick = selectionController::selectGroup,
                             onGroupTest = { group -> proxyViewModel.testDelay(group.name) },
                             listState = state.listStateForTab(page),
-                            topOverlayInset = state.categoryTabInset,
+                            showCategoryTabs = tabListState != null,
                         )
                     }
                 }
@@ -260,34 +235,36 @@ private fun ProxyPageShell(
                         gridState = null,
                         twoColumnNodes = state.twoColumnNodes,
                         searchQuery = state.nodeSearchQuery,
+                        showCategoryTabs = tabListState != null,
                     )
-                Box(modifier = Modifier.fillMaxSize().nestedScroll(state.tabCollapseState.nestedScrollConnection)) {
-                    when (pane) {
-                        ProxyPageMode.SplitMaster -> {
-                            if (proxyGroups.isNotEmpty()) {
-                                groupListContent()
-                            }
-                        }
-
-                        ProxyPageMode.Compact -> {
-                            ProxyCompactNodesPane(
-                                state = state,
-                                proxyGroups = proxyGroups,
-                                groupListContent = groupListContent,
-                                nodePage = nodePage,
-                                proxyViewModel = proxyViewModel,
-                            )
-                        }
-
-                        ProxyPageMode.SplitDetail -> {
-                            ProxySplitDetailNodesPane(
-                                state = state,
-                                proxyGroups = proxyGroups,
-                                nodePage = nodePage,
-                                proxyViewModel = proxyViewModel,
-                            )
-                        }
+                when (pane) {
+                    ProxyPageMode.SplitMaster -> {
+                        if (proxyGroups.isNotEmpty()) groupListContent()
                     }
+                    ProxyPageMode.Compact ->
+                        ProxyCompactNodesPane(
+                            state = state,
+                            proxyGroups = proxyGroups,
+                            groupListContent = groupListContent,
+                            nodePage = nodePage,
+                            proxyViewModel = proxyViewModel,
+                        )
+                    ProxyPageMode.SplitDetail ->
+                        ProxySplitDetailNodesPane(
+                            state = state,
+                            proxyGroups = proxyGroups,
+                            nodePage = nodePage,
+                            proxyViewModel = proxyViewModel,
+                        )
+                }
+                if (tabListState != null) {
+                    ProxyGroupTabs(
+                        labels = state.proxyListTabs,
+                        selectedIndex = state.proxyListTabIndex,
+                        onSelect = state::selectProxyListTab,
+                        listState = tabListState,
+                        scrollBehavior = scrollBehavior,
+                    )
                 }
             }
             search.SearchBarOverlay(
@@ -297,27 +274,6 @@ private fun ProxyPageShell(
             )
         }
     }
-}
-
-/**
- * Collapsing category-tab overlay. The call site decides whether the slot emits at all, so an empty [tabs] list never
- * gets here.
- */
-@Composable
-private fun ProxyTabsOverlay(
-    tabs: List<String>,
-    selectedTabIndex: Int,
-    tabCollapseState: ProxyTabScrollState,
-    topPadding: Dp,
-    onTabSelected: (Int) -> Unit,
-) {
-    ProxyCollapsingTabs(
-        tabs = tabs,
-        selectedTabIndex = selectedTabIndex,
-        onTabSelected = onTabSelected,
-        topPadding = topPadding,
-        collapseState = tabCollapseState,
-    )
 }
 
 /**
@@ -376,11 +332,7 @@ private fun ProxyCompactNodesPane(
             // underneath.
             Box(modifier = Modifier.fillMaxSize().background(AppTheme.scheme.surface)) {
                 ProxyNodePage(
-                    page =
-                        nodePage.copy(
-                            group = state.selectedNodeGroup,
-                            topOverlayInset = state.categoryTabInset,
-                        ),
+                    page = nodePage.copy(group = state.selectedNodeGroup),
                     proxyViewModel = proxyViewModel,
                     onTestDelay = state::testSelectedGroupDelay,
                 )

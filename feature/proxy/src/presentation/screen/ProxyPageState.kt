@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -28,17 +29,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.isProxyGroup
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.util.isAtTop
 import com.github.yumeyucca.yumebox.presentation.util.rememberSavedListState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import com.github.yumeyucca.yumebox.runtime.client.ProxyGroupSyncSource
@@ -68,10 +64,7 @@ internal class ProxyPageState(
     val groupListState: LazyListState,
     val nodeGroupListState: LazyListState,
     val nodeListState: LazyListState,
-    val tabCollapseState: ProxyTabScrollState,
-    val activeScrollSurface: Any?,
-    val activeIsAtTop: State<Boolean>,
-    val categoryTabInset: Dp,
+    val activeScrollSurface: ScrollableState?,
 ) {
     /** 策略页当前停在哪个 tab。 */
     val proxyListTabIndex: Int
@@ -175,7 +168,6 @@ internal fun rememberProxyPageState(
     val nodeGroupListState = rememberSavedListState("node-groups")
     val nodeListState = rememberSavedListState(selectedGroupName)
     val splitDetailGridState = remember { mutableStateOf<LazyGridState?>(null) }
-    val tabCollapseState = rememberProxyTabScrollState()
     LaunchedEffect(isActive, pane) {
         if (pane == ProxyPageMode.Compact && !isActive) {
             nodeSearchQueryState.value = ""
@@ -196,27 +188,15 @@ internal fun rememberProxyPageState(
 
     // 手机单页固定单列,平板/大屏分栏右侧固定双列。
     val twoColumnNodes = pane == ProxyPageMode.SplitDetail
-    val categoryTabInset = if (proxyListTabs.isEmpty()) UiDp.dp0 else ProxyTabBandInset
     val showsGroupList =
         pane == ProxyPageMode.SplitMaster || (pane == ProxyPageMode.Compact && selectedGroupName == null)
-    val activeScrollSurface: Any? =
+    val activeScrollSurface: ScrollableState? =
         when {
             showsGroupList ->
                 if (proxyListTabs.isNotEmpty() && proxyListTabIndex != 0) nodeGroupListState else groupListState
             twoColumnNodes -> splitDetailGridState.value
             else -> nodeListState
         }
-    val activeIsAtTop =
-        remember(activeScrollSurface) {
-            derivedStateOf {
-                when (val surface = activeScrollSurface) {
-                    is LazyListState -> surface.isAtTop
-                    is LazyGridState -> surface.isAtTop
-                    else -> true
-                }
-            }
-        }
-    LaunchedEffect(activeIsAtTop.value) { tabCollapseState.syncContent(activeIsAtTop.value) }
 
     return ProxyPageState(
         proxyListTabIndexState = proxyListTabIndexState,
@@ -234,9 +214,6 @@ internal fun rememberProxyPageState(
         groupListState = groupListState,
         nodeGroupListState = nodeGroupListState,
         nodeListState = nodeListState,
-        tabCollapseState = tabCollapseState,
         activeScrollSurface = activeScrollSurface,
-        activeIsAtTop = activeIsAtTop,
-        categoryTabInset = categoryTabInset,
     )
 }

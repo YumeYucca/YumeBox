@@ -19,88 +19,56 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.Layout
+import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import kotlin.math.roundToInt
 
-internal val ProxyTabBandInset = 66.dp
+internal const val ProxyTabsKey = "__proxy_category_tabs__"
+private val TabHeight = UiDp.dp40
 
-@Stable
-internal class ProxyTabScrollState internal constructor() {
-    private var distanceFromTopPx by mutableFloatStateOf(0f)
-
-    val collapsedPx: Float
-        get() = distanceFromTopPx
-
-    val nestedScrollConnection =
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (consumed.y != 0f) {
-                    distanceFromTopPx = (distanceFromTopPx - consumed.y).coerceAtLeast(0f)
-                }
-                return Offset.Zero
-            }
-        }
-
-    fun syncContent(isAtTop: Boolean) {
-        // The strip is a scrolling overlay, not a pinned header. A finite off-screen
-        // distance keeps the translation safe when a different page becomes active.
-        distanceFromTopPx = if (isAtTop) 0f else OffscreenPx
-    }
-
-    private companion object {
-        const val OffscreenPx = 10_000f
-    }
+/** Only the space for the tabs travels with each page. */
+internal fun LazyListScope.proxyTabsSlot() {
+    item(key = ProxyTabsKey) { Spacer(Modifier.height(TabHeight + UiDp.dp6)) }
 }
 
-@Composable internal fun rememberProxyTabScrollState(): ProxyTabScrollState = remember { ProxyTabScrollState() }
-
+/** One row inside the body capture, outside both the pager and the group/detail transition. */
 @Composable
-internal fun ProxyCollapsingTabs(
-    tabs: List<String>,
-    selectedTabIndex: Int,
-    onTabSelected: (Int) -> Unit,
-    topPadding: Dp,
-    collapseState: ProxyTabScrollState,
+internal fun ProxyGroupTabs(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    listState: LazyListState,
+    scrollBehavior: AppScrollBehavior,
 ) {
-    val backdrop = LocalTopBarBackdrop.current
-    if (tabs.isEmpty() || backdrop == null) return
-    val density = LocalDensity.current
-    val restTopPx = with(density) { topPadding.toPx() }
-
-    Box(
-        modifier =
-            Modifier.fillMaxWidth()
-                .graphicsLayer { translationY = restTopPx - collapseState.collapsedPx }
-                .padding(start = UiDp.dp12, end = UiDp.dp12, bottom = UiDp.dp4)
-    ) {
-        SegmentedTabRow(
-            tabs = tabs,
-            selectedTabIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex),
-            onTabSelected = onTabSelected,
-            backdrop = backdrop,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    Layout(
+        content = {
+            SegmentedTabRow(
+                tabs = labels,
+                selectedTabIndex = selectedIndex,
+                onTabSelected = onSelect,
+                tabHeight = TabHeight,
+                showShadow = false,
+                modifier = Modifier.padding(horizontal = UiDp.dp12),
+            )
+        }
+    ) { measurables, constraints ->
+        val row = measurables.single().measure(constraints.copy(minHeight = 0))
+        layout(row.width, constraints.maxHeight) {
+            val info = listState.layoutInfo
+            val slot = info.visibleItemsInfo.firstOrNull()
+            if (slot?.key == ProxyTabsKey) {
+                val y = slot.offset - info.viewportStartOffset + scrollBehavior.overscrollOffset.roundToInt()
+                row.placeRelative(0, y)
+            }
+        }
     }
 }

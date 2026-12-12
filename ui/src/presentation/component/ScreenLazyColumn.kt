@@ -32,14 +32,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReservedHeight
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 fun ScreenLazyColumn(
@@ -67,12 +64,7 @@ fun ScreenLazyColumn(
         }
     LazyColumn(
         state = lazyListState,
-        modifier =
-            modifier
-                .fillMaxSize()
-                .overScrollVertical()
-                .scrollEndHaptic()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.fillMaxSize().appPageScroll(scrollBehavior, lazyListState),
         contentPadding = resolvedContentPadding,
         overscrollEffect = null,
         content = content,

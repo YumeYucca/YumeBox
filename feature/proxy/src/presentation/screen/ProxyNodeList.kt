@@ -25,13 +25,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
-import com.github.yumeyucca.yumebox.presentation.component.appOverScrollVertical
-import com.github.yumeyucca.yumebox.presentation.component.appScrollEndHaptic
+import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
 import com.github.yumeyucca.yumebox.presentation.screen.node.GroupDelayRefreshIndicator
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
@@ -70,15 +68,20 @@ internal fun ProxyNodePage(
     val mainInnerPadding = page.mainInnerPadding
     val scrollBehavior = page.scrollBehavior
     val listState = page.listState
-    val topOverlayInset = page.topOverlayInset
     val delayTestProgress = proxyViewModel.delayTestProgress
     val onTestProxyDelay = proxyViewModel::testProxyDelay
     val onSelectProxy: (groupName: String, proxyName: String) -> Unit = proxyViewModel::selectProxy
     val spacing = AppTheme.spacing
     val visibleProxies = remember(group.proxies, searchQuery) { group.filterNodes(searchQuery) }
-    val listItemKeys = remember(group.proxies) { group.proxies.map { it.name } }
-    // 列表和网格都常驻刷新指示器前置项,所以重排锚定的键表前面也要带上它,indexOf 才是真实下标。
-    val anchoredItemKeys = remember(listItemKeys) { listOf("__refresh_indicator__") + listItemKeys }
+    val hasTabs = page.showCategoryTabs && !twoColumnGrid
+    val anchoredItemKeys =
+        remember(visibleProxies, hasTabs) {
+            buildList {
+                if (hasTabs) add(ProxyTabsKey)
+                add("__refresh_indicator__")
+                visibleProxies.forEach { add(it.name) }
+            }
+        }
     val resolvedGridState = if (twoColumnGrid) gridState ?: rememberLazyGridState() else null
     // 可选中分组点击即选中;不可选中的分组(自动选择/负载均衡)没有可选目标,点击改测速。
     val nodeClick =
@@ -110,9 +113,7 @@ internal fun ProxyNodePage(
         PaddingValues(
             start = UiDp.dp12,
             end = UiDp.dp12,
-            top =
-                outerInnerPadding.calculateTopPadding() +
-                    (if (topOverlayInset > UiDp.dp0) topOverlayInset else UiDp.dp20),
+            top = outerInnerPadding.calculateTopPadding() + UiDp.dp20,
             bottom = mainInnerPadding.calculateBottomPadding() + spacing.space12,
         )
 
@@ -123,11 +124,7 @@ internal fun ProxyNodePage(
             state = activeGridState,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
-            modifier =
-                Modifier.fillMaxSize()
-                    .appOverScrollVertical()
-                    .appScrollEndHaptic()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, activeGridState),
             overscrollEffect = null,
         ) {
             // 刷新指示器常驻前置项:只有它自己的高度在动,测速开始/结束不会把整片卡片瞬间顶下去或拽上来。
@@ -161,6 +158,7 @@ internal fun ProxyNodePage(
         innerPadding = outerInnerPadding,
         contentPadding = contentPadding,
     ) {
+        if (hasTabs) proxyTabsSlot()
         item(key = "__refresh_indicator__") {
             GroupDelayRefreshIndicator(
                 groupName = group.name,

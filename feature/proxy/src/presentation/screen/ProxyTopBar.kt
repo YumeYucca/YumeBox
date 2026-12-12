@@ -57,7 +57,7 @@ internal fun ProxyTopBar(
                     Modifier.appPopupAnchor(
                         anchor = menuAnchor,
                         cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                        floating = scrollBehavior.contentOffset < -1f,
+                        floating = scrollBehavior.isContentScrolled,
                     ),
             ) {
                 AppIcon(

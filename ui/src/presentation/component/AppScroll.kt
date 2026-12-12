@@ -22,22 +22,28 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
-import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import kotlinx.coroutines.flow.first
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-/** Coordinates a route's scrollable content and collapsing top bar. Offsets are in pixels. */
+/** Only the visible list or grid may drive the bar while two pager pages are composed. */
 @Stable
-class AppScrollBehavior internal constructor(internal val delegate: ScrollBehavior) {
-    val nestedScrollConnection: NestedScrollConnection
-        get() = delegate.nestedScrollConnection
-
+class AppScrollBehavior
+internal constructor(
+    internal val delegate: ScrollBehavior,
+    internal val surface: ScrollableState?,
+) {
     var contentOffset: Float
         get() = delegate.state.contentOffset
         set(value) {
@@ -47,28 +53,44 @@ class AppScrollBehavior internal constructor(internal val delegate: ScrollBehavi
     internal val collapsedFraction: Float
         get() = delegate.state.collapsedFraction
 
-    /** Match the top bar to a newly active scroll surface, even before the first layout has measured the bar. */
-    suspend fun syncFromScrollSurface(atTop: Boolean, rampPx: Float) {
-        val state = delegate.state
-        if (atTop) {
-            state.contentOffset = 0f
-            state.heightOffset = 0f
-            return
-        }
-        state.contentOffset = minOf(state.contentOffset, -rampPx)
-        state.heightOffset = snapshotFlow { state.heightOffsetLimit }.first { it < 0f && it > -Float.MAX_VALUE }
+    val overscrollOffset: Float
+        get() = delegate.state.overscrollOffset
+
+    val isContentScrolled by derivedStateOf {
+        (surface?.canScrollBackward ?: (contentOffset < -1f)) || overscrollOffset < -1f
     }
+
+    internal val onOverscroll: (Float) -> Unit = { delegate.state.overscrollOffset = it }
 }
 
+/** A restored list or a programmatic scroll can change position without dispatching nested scroll deltas. */
 @Composable
-fun rememberAppScrollBehavior(): AppScrollBehavior {
+fun rememberAppScrollBehavior(surface: ScrollableState? = null): AppScrollBehavior {
     val behavior = MiuixScrollBehavior()
-    return remember(behavior) { AppScrollBehavior(behavior) }
+    if (surface != null) {
+        LaunchedEffect(behavior, surface) {
+            val state = behavior.state
+            snapshotFlow {
+                when {
+                    surface.isScrollInProgress -> null
+                    !surface.canScrollBackward -> 0f
+                    // Miuix starts with an unbounded limit until the first top bar measurement.
+                    else -> state.heightOffsetLimit.takeIf { it > -Float.MAX_VALUE }
+                }
+            }
+                .collect { target ->
+                    if (target == null) return@collect
+                    if (target == 0f) state.contentOffset = 0f
+                    state.heightOffset = target
+                }
+        }
+    }
+    return remember(behavior, surface) { AppScrollBehavior(behavior, surface) }
 }
 
-/** Scroll behaviour that snaps with a custom spec instead of the default spring. */
-@Composable
-fun rememberAppScrollBehavior(snapAnimationSpec: AnimationSpec<Float>?): AppScrollBehavior {
-    val behavior = MiuixScrollBehavior(snapAnimationSpec = snapAnimationSpec)
-    return remember(behavior) { AppScrollBehavior(behavior) }
+fun Modifier.appPageScroll(behavior: AppScrollBehavior, surface: ScrollableState): Modifier {
+    if (behavior.surface != null && behavior.surface !== surface) return this
+    return scrollEndHaptic()
+        .overScrollVertical(onOffsetChanged = behavior.onOverscroll)
+        .nestedScroll(behavior.delegate.nestedScrollConnection)
 }

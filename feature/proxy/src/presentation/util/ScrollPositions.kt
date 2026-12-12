@@ -25,13 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 
-/**
- * The proxy feature's one definition of "where a scroll surface is".
- *
- * The collapsing tab strip and the two sheet/page lists all need the same two answers — "is this surface still at its
- * first pixel" and "a saved state keyed by which page" — so they live here instead of being re-derived per call site
- * (one of which had grown the inverted `isScrolledFromTop` copy of the same test).
- */
 @Composable
 internal fun rememberSavedListState(input: Any? = Unit): LazyListState =
     rememberSaveable(input, saver = LazyListState.Saver) { LazyListState() }
@@ -41,7 +34,4 @@ internal fun rememberSavedGridState(input: Any? = Unit): LazyGridState =
     rememberSaveable(input, saver = LazyGridState.Saver) { LazyGridState() }
 
 internal val LazyListState.isAtTop: Boolean
-    get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
-
-internal val LazyGridState.isAtTop: Boolean
     get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0

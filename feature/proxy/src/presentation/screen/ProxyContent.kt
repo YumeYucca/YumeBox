@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.*
@@ -44,7 +43,7 @@ internal fun ProxyContent(
     onGroupTest: (ProxyGroupInfo) -> Unit,
     testingGroupNames: Set<String>,
     listState: LazyListState,
-    topOverlayInset: Dp = UiDp.dp0,
+    showCategoryTabs: Boolean,
 ) {
     val spacing = AppTheme.spacing
     ScreenLazyColumn(
@@ -55,11 +54,11 @@ internal fun ProxyContent(
             PaddingValues(
                 start = UiDp.dp12,
                 end = UiDp.dp12,
-                top =
-                    innerPadding.calculateTopPadding() + if (topOverlayInset > UiDp.dp0) topOverlayInset else UiDp.dp14,
+                top = innerPadding.calculateTopPadding() + if (showCategoryTabs) UiDp.dp20 else UiDp.dp14,
                 bottom = mainInnerPadding.calculateBottomPadding() + spacing.space12,
             ),
     ) {
+        if (showCategoryTabs) proxyTabsSlot()
         nodeGroupItems(
             groups = proxyGroups,
             onGroupClick = onGroupClick,
@@ -83,6 +82,6 @@ internal data class ProxyNodePageState(
     val gridState: LazyGridState?,
     val twoColumnNodes: Boolean,
     val searchQuery: String,
+    val showCategoryTabs: Boolean,
     val group: ProxyGroupInfo? = null,
-    val topOverlayInset: Dp = UiDp.dp0,
 )
