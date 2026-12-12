@@ -46,6 +46,9 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
  */
 val LocalGlassBackdrop = compositionLocalOf<AppLayerBackdrop?> { null }
 
+/** Whether Glasmio liquid refraction is enabled; backdrop blur and sampling remain active when disabled. */
+val LocalLiquidGlassEnabled = compositionLocalOf { true }
+
 /**
  * Per-route backdrop captured by `AppScaffold` over the scaffold body; the top bar samples it for progressive blur. The
  * top bar composes in the Scaffold's topBar slot, OUTSIDE the captured body subtree, so the HyperOS same-subtree
@@ -76,6 +79,9 @@ val LocalOverlayBackdrop = compositionLocalOf<AppLayerBackdrop?> { null }
 @Composable
 fun glassSurfaceBackdrop(): AppLayerBackdrop? =
     LocalOverlayBackdrop.current ?: LocalTopBarBackdrop.current ?: LocalGlassBackdrop.current
+
+/** Backdrop for app-owned glass surfaces. Liquid glass controls refraction, not backdrop sampling. */
+@Composable fun appGlassSurfaceBackdrop(): AppLayerBackdrop? = glassSurfaceBackdrop()
 
 /**
  * Blur & glass plumbing on top of `miuix-blur`. Device without RuntimeShader (Android < 33) render every glass surface

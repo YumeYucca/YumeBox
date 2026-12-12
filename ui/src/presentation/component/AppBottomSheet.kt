@@ -55,11 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Close
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.appGlassSurfaceBackdrop
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.core.LocalGlassDimensions
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
@@ -70,9 +67,15 @@ import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.scrollEdgeContentFade
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderCollapseDefaults
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetState
 import io.github.neoruaa.glasmio.ui.GlasmioSheetSurface
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
+import io.github.yumeyucca.lucide.Check
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.X
 
 private val DefaultSheetMargin = DpSize(UiDp.dp24, UiDp.dp16)
 
@@ -83,7 +86,7 @@ fun AppBottomSheetCloseAction(
     contentDescription: String = YumeTxt.Component.Button.Cancel,
 ) {
     AppBottomSheetIconAction(
-        icon = Yume.Close,
+        icon = Lucide.X,
         contentDescription = contentDescription,
         onClick = onClick,
         enabled = enabled,
@@ -97,7 +100,7 @@ fun AppBottomSheetConfirmAction(
     contentDescription: String = YumeTxt.Component.Button.Confirm,
 ) {
     AppBottomSheetIconAction(
-        icon = Yume.Check,
+        icon = Lucide.Check,
         contentDescription = contentDescription,
         onClick = onClick,
         enabled = enabled,
@@ -126,7 +129,10 @@ private val NoSheetContentPadding = PaddingValues(UiDp.dp0)
  * With [AppBottomSheetScroll.Managed], the sheet applies the header padding and body margins inside its scrolling
  * column; [content] receives zero padding. Use [AppBottomSheetScroll.Custom] for a body with its own scroll container,
  * such as a `LazyColumn`, and apply the padding passed to [content] so the first item clears the overlaid header.
- * Managed sheets default to a close button; use `null` for [startAction] to hide it.
+ * Managed sheets default to a close button; use `null` for [startAction] to hide it. Passing [sheetState] makes the
+ * caller the owner of the detent: its [GlasmioSheetState.show] restores that state's detent instead of re-running the
+ * content-sized measurement the sheet may have had when it last closed. Without one the sheet owns its state, so its
+ * own content sizing stays in charge.
  */
 @Composable
 fun AppBottomSheet(
@@ -135,7 +141,7 @@ fun AppBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     scroll: AppBottomSheetScroll = AppBottomSheetScroll.Managed,
-    backdrop: AppLayerBackdrop? = glassSurfaceBackdrop(),
+    backdrop: AppLayerBackdrop? = appGlassSurfaceBackdrop(),
     startAction: (@Composable () -> Unit)? =
         if (scroll == AppBottomSheetScroll.Managed) {
             { AppBottomSheetCloseAction(onClick = onDismissRequest) }
@@ -144,6 +150,7 @@ fun AppBottomSheet(
     onDismissFinished: (() -> Unit)? = null,
     insideMargin: DpSize = if (scroll == AppBottomSheetScroll.Managed) DefaultSheetMargin else DpSize.Unspecified,
     interaction: AppBottomSheetInteraction = AppBottomSheetInteraction.Modal,
+    sheetState: GlasmioSheetState = rememberGlasmioSheetState(),
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollState = if (scroll == AppBottomSheetScroll.Managed) rememberScrollState() else null
@@ -174,6 +181,10 @@ fun AppBottomSheet(
                         title = title,
                         topBar = toolbar,
                         topBarBlurProgress = blurProgress,
+                        // Without a caller state the sheet's own content sizing stays in charge: its close restores
+                        // the height it measured before hiding.
+                        sheetState = sheetState,
+                        skipPartiallyExpanded = sheetState.skipPartiallyExpanded,
                     ) {
                         body(LocalGlasmioSheetContentPadding.current)
                     }
@@ -279,7 +290,7 @@ fun AppBottomSheetIconAction(
             val size = LocalGlassDimensions.current.iconButtonSize
             Modifier.appPopupAnchor(popupAnchor, cornerRadius = size / 2)
         }
-    AppIconButton(onClick = onClick, modifier = buttonModifier, enabled = enabled, style = AppIconButtonStyle.Glass) {
+    GlasmioIconButton(onClick = onClick, modifier = buttonModifier, enabled = enabled) {
         AppIcon(
             imageVector = icon,
             contentDescription = contentDescription,

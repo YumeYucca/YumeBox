@@ -53,6 +53,7 @@ fun ProfileCard(
     isDownloading: Boolean = false,
 ) {
     val spacing = AppTheme.spacing
+    val sizes = AppTheme.sizes
     val colorScheme = AppTheme.scheme
 
     val traffic = profile.trafficPreview
@@ -79,7 +80,8 @@ fun ProfileCard(
         }
 
     AppCard(
-        modifier = modifier.fillMaxWidth().padding(bottom = spacing.space12).horizontalPadding(),
+        // Half the gap on each side, so the first and last card hold the same edge gap as the rows between them.
+        modifier = modifier.fillMaxWidth().padding(vertical = sizes.listItemVerticalMinimal).horizontalPadding(),
         applyHorizontalPadding = false,
         // 底部留白由 insideMargin 统一提供,进度条不再压到卡片边框。
         insideMargin =

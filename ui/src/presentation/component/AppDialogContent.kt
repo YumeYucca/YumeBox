@@ -81,8 +81,7 @@ internal fun rememberInputHider(): () -> Unit {
 }
 
 /**
- * The shell every input dialog shares: the [AppDialog] chrome, the caller's fields, the validation message and the
- * cancel/confirm row.
+ * The shell every input dialog shares: the [AppDialog] chrome, the caller's fields and the cancel/confirm row.
  *
  * It exists so the keyboard dismissal cannot drift: every way out of the dialog (cancel, confirm, scrim tap, IME
  * action) has to clear focus and hide the keyboard before the fields leave composition, otherwise the keyboard stays up
@@ -99,7 +98,6 @@ internal fun AppInputDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
-    error: String? = null,
     confirmEnabled: Boolean = true,
     cancelText: String = YumeTxt.Component.Button.Cancel,
     confirmText: String = YumeTxt.Component.Button.Confirm,
@@ -141,16 +139,6 @@ internal fun AppInputDialog(
         }
         AppDialogColumn {
             content(hideInput)
-            error
-                ?.takeIf { it.isNotBlank() }
-                ?.let { message ->
-                    val glasmio = LocalGlasmioDialogButtons.current
-                    AppText(
-                        text = message,
-                        style = if (glasmio) IosTypography.subheadline else AppTheme.type.body2,
-                        color = if (glasmio) LocalGlassColors.current.destructive else AppTheme.scheme.destructive,
-                    )
-                }
             DialogButtonRow(
                 onCancel = {
                     hideInput()

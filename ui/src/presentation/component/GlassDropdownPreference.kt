@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.appGlassSurfaceBackdrop
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
@@ -172,7 +172,7 @@ fun <T> GlassDropdownPreference(
                 show = expanded && rowEnabled,
                 onDismissRequest = { expanded = false },
                 anchorBounds = rowBounds,
-                backdrop = glassSurfaceBackdrop()?.delegate,
+                backdrop = appGlassSurfaceBackdrop()?.delegate,
                 anchor = anchor,
                 sizing = sizing,
             ) {

@@ -26,10 +26,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ThemeMode
+import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.LocalGlasmioDisplayCutoutFixEnabled
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
@@ -67,13 +70,16 @@ val ThemeMode.label: String
 @Composable
 fun YumeTheme(
     themeMode: ThemeMode? = null,
+    liquidGlass: Boolean = true,
     content: @Composable () -> Unit,
 ) = ProvideYumeStrings {
     val isDark = (themeMode ?: ThemeMode.Auto).isDark()
     LocalPlatformSystemUiEffect.current(isDark)
     val colorScheme = remember(isDark) { seedColorScheme(isDark) }
 
-    MiuixTheme(colors = colorScheme) { ProvideAppTokens { content() } }
+    CompositionLocalProvider(LocalLiquidGlassEnabled provides liquidGlass) {
+        MiuixTheme(colors = colorScheme) { ProvideAppTokens { content() } }
+    }
 }
 
 /** Scope Material typography and glass sampling to the control, never to the page behind it. */
@@ -85,10 +91,17 @@ fun AppGlassContent(
     val accent = AppTheme.scheme.accent
     val dark = isDarkSurface(AppTheme.scheme.surface)
     val scheme = remember(dark, accent) { glasmioColorScheme(dark, accent) }
+    // Keep the sampled backdrop stable; the preference changes Glasmio's material effect, not the capture source.
+    val currentBackdrop by rememberUpdatedState(backdrop)
+    val liquidGlass = LocalLiquidGlassEnabled.current
     // The activity owns window insets. Local controls must not install a view-wide inset listener.
     CompositionLocalProvider(LocalGlasmioDisplayCutoutFixEnabled provides false) {
-        GlasmioTheme(isDark = dark, colorScheme = scheme) {
-            GlasmioBackdropProvider(backdrop, content)
+        GlasmioTheme(
+            isDark = dark,
+            colorScheme = scheme,
+            appearance = GlassAppearance(liquidGlassEnabled = liquidGlass),
+        ) {
+            GlasmioBackdropProvider(currentBackdrop, content)
         }
     }
 }

@@ -42,6 +42,53 @@ import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
+/** The first visible row: its key and how far it is scrolled past the viewport start. */
+private data class LazyTopAnchor(
+    val key: Any,
+    val offset: Int,
+)
+
+private fun LazyListState.captureTopAnchor(): LazyTopAnchor? {
+    val info = layoutInfo
+    val top = info.visibleItemsInfo.firstOrNull() ?: return null
+    return LazyTopAnchor(key = top.key, offset = (top.offset - info.viewportStartOffset).coerceAtLeast(0))
+}
+
+/**
+ * Keeps the row the reader is looking at in place across a data change (a filter, a re-sort, a page swap).
+ *
+ * Key-less rows are handled by [LazyListScrollPosition](https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/LazyListScrollPosition.kt;bpv=0;bpt=1):
+ * it remembers the key of the first visible row and re-resolves its index after the change. Rows whose key left the
+ * data cannot be re-resolved, so the list falls back to the remembered index — which may now point at a different row
+ * or past the end. This remembers the key *and* its offset and scrolls back only when the layout landed elsewhere.
+ *
+ * Pass the keys in the order the list renders them, including any fixed leading rows. The effect re-runs on
+ * [itemKeys], so non-string keys (arbitrary row identity) work as well as the string keys the proxy lists use.
+ */
+@Composable
+fun KeepLazyListTopAnchorOnDataChange(
+    listState: LazyListState,
+    itemKeys: List<*>,
+) {
+    var pendingAnchor by remember(listState) { mutableStateOf<LazyTopAnchor?>(null) }
+
+    LaunchedEffect(itemKeys) {
+        val anchor = pendingAnchor ?: return@LaunchedEffect
+        val targetIndex = itemKeys.indexOf(anchor.key)
+        if (targetIndex >= 0) {
+            val now = listState.captureTopAnchor()
+            if (now?.key != anchor.key || now.offset != anchor.offset) {
+                listState.scrollToItem(targetIndex, anchor.offset)
+            }
+        }
+        pendingAnchor = null
+    }
+
+    DisposableEffect(listState, itemKeys) {
+        onDispose { pendingAnchor = listState.captureTopAnchor() }
+    }
+}
+
 @Composable
 fun ScreenLazyColumn(
     scrollBehavior: AppScrollBehavior,

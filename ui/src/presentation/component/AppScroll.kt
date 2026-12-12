@@ -56,6 +56,10 @@ internal constructor(
     val overscrollOffset: Float
         get() = delegate.state.overscrollOffset
 
+    /** How far the collapsing title has moved up; banded chrome anchored under it follows this. */
+    val headerOffset: Float
+        get() = delegate.state.heightOffset
+
     val isContentScrolled by derivedStateOf {
         (surface?.canScrollBackward ?: (contentOffset < -1f)) || overscrollOffset < -1f
     }

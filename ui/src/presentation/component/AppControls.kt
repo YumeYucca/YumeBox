@@ -24,14 +24,10 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.RadioButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
@@ -137,13 +133,4 @@ fun AppSlider(
         hapticEffect =
             if (hapticFeedback) SliderDefaults.SliderHapticEffect.Step else SliderDefaults.SliderHapticEffect.Edge,
     )
-}
-
-@Composable
-fun AppProgress(
-    modifier: Modifier = Modifier,
-    color: Color = AppTheme.scheme.accent,
-    size: Dp = 20.dp,
-) {
-    InfiniteProgressIndicator(modifier = modifier, color = color, size = size)
 }

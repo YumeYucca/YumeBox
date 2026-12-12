@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -47,14 +46,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.navigation.LocalPageBack
-import com.github.yumeyucca.yumebox.presentation.search.SearchActionButton
-import com.github.yumeyucca.yumebox.presentation.search.SearchPager
-import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
-import com.github.yumeyucca.yumebox.presentation.search.rememberSearchBarAlpha
-import com.github.yumeyucca.yumebox.presentation.search.rememberSearchTitleAlpha
-import com.github.yumeyucca.yumebox.presentation.search.searchBarTransition
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
@@ -67,8 +58,6 @@ import io.github.neoruaa.glasmio.glass.render.Backdrop as GlassBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
-import io.github.yumeyucca.lucide.ChevronLeft
-import io.github.yumeyucca.lucide.Lucide
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -86,29 +75,14 @@ fun TopBar(
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
-    search: SearchPagerState? = null,
     expandable: Boolean = true,
     isContentScrolled: Boolean = scrollBehavior.isContentScrolled,
     titleAlpha: () -> Float = { 1f },
-    onBack: (() -> Unit)? = LocalPageBack.current,
     bottomContent: @Composable () -> Unit = {},
 ) {
-    val searchExpanded = search?.wantsOverlay == true
-    val resolvedTitleAlpha =
-        if (search == null) {
-            titleAlpha
-        } else {
-            val state = scrollBehavior.delegate.state
-            val collapsed by remember(state) { derivedStateOf { state.heightOffset == state.heightOffsetLimit } }
-            rememberSearchTitleAlpha(searchExpanded, collapsed)
-        }
+    val resolvedTitleAlpha = titleAlpha
     val source = LocalTopBarBackdrop.current?.delegate
     val actionsBackdrop = remember(source) { source?.let(::BarActionBackdrop) }
-    val transition =
-        if (search != null) {
-            val alpha = rememberSearchBarAlpha(searchExpanded)
-            Modifier.searchBarTransition(searchExpanded, barAlpha = { alpha.value })
-        } else Modifier
     Column(modifier.fillMaxWidth()) {
         AppGlassContent(actionsBackdrop ?: rememberCanvasBackdrop(AppTheme.scheme.surface)) {
             PageTopBar(
@@ -117,20 +91,9 @@ fun TopBar(
                 backdrop = source,
                 behavior = if (expandable) scrollBehavior.delegate else null,
                 scrolled = isContentScrolled,
-                contentModifier = transition,
                 titleAlpha = resolvedTitleAlpha,
-                navigation = {
-                    if (onBack != null) {
-                        AppBarIconButton(onClick = onBack) {
-                            AppIcon(Lucide.ChevronLeft, contentDescription = YumeTxt.Component.Navigation.Back)
-                        }
-                    }
-                    navigationIcon()
-                },
-                actions = {
-                    search?.SearchActionButton()
-                    actions()
-                },
+                navigation = navigationIcon,
+                actions = actions,
             )
         }
         bottomContent()
