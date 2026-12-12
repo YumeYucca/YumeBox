@@ -42,18 +42,10 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Route top bar: Miuix's own [GlassTopAppBar], the band included — the library draws [GlassTopAppBarDefaults.bandBrush]
- * (`surface`, solid where it meets the status bar and fading out past the bar's bottom edge by
- * [GlassTopAppBarDefaults.BandOverhang]) and only shows it once page content has slid under the bar, so a page at rest
- * carries no chrome. The large title collapses into the centred compact title as content scrolls under it.
- *
- * Hosts that provide [LocalTopBarBackdrop] (see `AppScaffold`) get frosted chrome; hosts without it get the library's
- * solid fallback. Controls sit at the library's own [GlassTopAppBarDefaults.HorizontalPadding] inset; put them in
- * [AppIconButton] with [AppIconButtonStyle.Glass] so they inherit the bar's material.
+ * Every route uses the same progressive blur over the body captured by [AppScaffold]. [GlassTopAppBar] supplies its own
+ * fading surface when the backdrop or shader is unavailable. Glass actions inherit the bar's material.
  */
 @Composable
 fun TopBar(
@@ -63,32 +55,38 @@ fun TopBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     search: SearchPagerState? = null,
+    expandable: Boolean = true,
+    isContentScrolled: Boolean = scrollBehavior.isContentScrolled,
+    titleAlpha: () -> Float = { 1f },
     bottomContent: @Composable () -> Unit = {},
 ) {
     // With a [search] state the bar gets the glass search entrance: a search button, and the bar fading, shrinking
     // and blurring away while the overlay's pill springs in (see [SearchPager]).
     val searchExpanded = search?.wantsOverlay == true
-    val searchBarAlpha = rememberSearchBarAlpha(searchExpanded)
-    val barState = scrollBehavior.delegate.state
-    val barCollapsed by remember(barState) { derivedStateOf { barState.heightOffset == barState.heightOffsetLimit } }
-    val searchTitleAlpha = rememberSearchTitleAlpha(searchExpanded, barCollapsed)
+    val resolvedTitleAlpha =
+        if (search == null) {
+            titleAlpha
+        } else {
+            val state = scrollBehavior.delegate.state
+            val collapsed by remember(state) { derivedStateOf { state.heightOffset == state.heightOffsetLimit } }
+            rememberSearchTitleAlpha(searchExpanded, collapsed)
+        }
     GlassTopAppBar(
         title = title,
+        isContentScrolled = isContentScrolled,
+        expandable = expandable,
+        progressiveBlur = true,
         modifier = modifier,
         contentModifier =
             if (search != null) {
+                val searchBarAlpha = rememberSearchBarAlpha(searchExpanded)
                 Modifier.searchBarTransition(searchExpanded, barAlpha = { searchBarAlpha.value })
             } else {
                 Modifier
             },
-        titleAlpha =
-            if (search != null) searchTitleAlpha
-            else {
-                { 1f }
-            },
+        titleAlpha = resolvedTitleAlpha,
         backdrop = LocalTopBarBackdrop.current?.delegate,
         scrollBehavior = scrollBehavior.delegate,
-        bandBrush = GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface),
         navigationIcon = navigationIcon,
         actions = {
             if (search != null) {

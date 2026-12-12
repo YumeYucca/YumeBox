@@ -41,7 +41,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -59,7 +58,6 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.isDarkTheme
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
@@ -74,7 +72,6 @@ private val AboutHeroSpacerExtraHeight = 230.dp
 private const val TitleFadeStart = 0.35f
 private const val TitleFadeRange = 0.65f
 private const val AboutCardBlurRadius = 60f
-private const val AboutTopBarBlurRadius = 25f
 
 @Composable
 fun AboutScreen(navigator: Navigator) {
@@ -99,8 +96,7 @@ fun AboutScreen(navigator: Navigator) {
             onExportLogs = { exportLogsLauncher.launch("yumebox_diagnostics_${System.currentTimeMillis()}.log") },
         )
 
-    AppScaffold(topBar = { AboutTopBar(scrollBehavior = scrollBehavior, progress = scrollProgress, blur = blur) }) {
-        innerPadding ->
+    AppScaffold(topBar = { AboutTopBar(scrollBehavior = scrollBehavior, progress = scrollProgress) }) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
             AboutDynamicBackground(
                 listState = listState,
@@ -222,37 +218,14 @@ private fun AboutPageList(
 private fun AboutTopBar(
     scrollBehavior: AppScrollBehavior,
     progress: Float,
-    blur: Boolean,
 ) {
-    val surface = AppTheme.scheme.surface
-    // The top bar only starts to blur/back-fill once the hero has scrolled away entirely.
-    val heroCollapsed = progress == 1f
-    val barBackdrop = LocalTopBarBackdrop.current?.takeIf { blur && heroCollapsed }
-    val barColor = if (heroCollapsed && barBackdrop == null) surface else Color.Transparent
-    val titleAlpha = ((progress - TitleFadeStart) / TitleFadeRange).coerceIn(0f, 1f)
-    Box(
-        modifier =
-            if (barBackdrop != null) {
-                Modifier.appTextureBlur(
-                    backdrop = barBackdrop,
-                    shape = RectangleShape,
-                    blurRadius = AboutTopBarBlurRadius,
-                    colors =
-                        AppBlurColors(
-                            blendColors = listOf(AppBlendColorEntry(AppTheme.scheme.surface.copy(alpha = 0.87f)))
-                        ),
-                )
-            } else {
-                Modifier
-            }
-    ) {
-        AppSmallTopAppBar(
-            title = YumeTxt.About.Title,
-            scrollBehavior = scrollBehavior,
-            color = barColor,
-            titleColor = AppTheme.scheme.content.copy(alpha = titleAlpha),
-        )
-    }
+    TopBar(
+        title = YumeTxt.About.Title,
+        scrollBehavior = scrollBehavior,
+        expandable = false,
+        isContentScrolled = progress == 1f,
+        titleAlpha = { ((progress - TitleFadeStart) / TitleFadeRange).coerceIn(0f, 1f) },
+    )
 }
 
 /** The wallpaper layer behind the list: it fades out with the hero while the page scrolls. */
