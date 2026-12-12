@@ -34,10 +34,14 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
@@ -51,10 +55,10 @@ import com.github.yumeyucca.yumebox.presentation.screen.ProxyShellNodeDetail
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarContent
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTabs
+import com.github.yumeyucca.yumebox.presentation.shell.LocalBottomBarTrailingAction
 import com.github.yumeyucca.yumebox.presentation.shell.MainPagerState
 import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReservedHeight
 import com.github.yumeyucca.yumebox.presentation.shell.rememberMainPagerFlingBehavior
-import com.github.yumeyucca.yumebox.presentation.navigation.LocalPageBack
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
@@ -63,7 +67,10 @@ import com.github.yumeyucca.yumebox.presentation.theme.LocalRootOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.verticalBounceContentTransform
 import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.glass.glassBackdropSource
+import io.github.neoruaa.glasmio.glass.rememberDetachedSharedGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.trackBackdropPosition
@@ -269,8 +276,31 @@ private fun MainPagerHost(
     // The floating bar samples the live pager without replaying it: recording only, no reuse.
     val pagerBackdrop = rememberLayerBackdrop()
     val bottomBackdrop = rememberSharedGlassBackdrop(pagerBackdrop, pagerBackdrop)
-    val pagerModifier = Modifier.fillMaxSize().glassBackdropSource(pagerBackdrop).trackBackdropPosition(pagerBackdrop)
-    val returnHome: () -> Unit = remember(mainPagerState) { { mainPagerState.animateToPage(0) } }
+    // Sheets and dialogs sample this instead of replaying the live pager display list on every frame of
+    // their open/drag animation. The detached capture is off until a modal is up; while the pager is
+    // parked its texture stays valid, and pages (the home clock included) draw rather than animate
+    // RenderThread-only, so a parked frame means unchanged pixels.
+    val modalActive = remember { mutableStateOf(false) }
+    val pageBackdrop = rememberDetachedSharedGlassBackdrop(bottomBackdrop) { modalActive.value }
+    // Releases the flag when the tab changes under an open modal, so a capture is never held over a
+    // pager that is sliding.
+    val pagerMotion = remember { mutableStateOf(false) }
+    LaunchedEffect(mainPagerState.pagerState) {
+        snapshotFlow { mainPagerState.pagerState.isScrollInProgress }.collect { pagerMotion.value = it }
+    }
+    LaunchedEffect(pagerMotion.value) {
+        if (pagerMotion.value) modalActive.value = false
+    }
+    val surface = LocalBottomBarTrailingAction.current?.scrollSurface
+    val navigationScroll = rememberGlasmioNavigationScrollState(scrollState = surface, enabled = bottomBarVisible)
+    LaunchedEffect(surface, bottomBarVisible) {
+        if (surface == null || !bottomBarVisible) navigationScroll.expand()
+    }
+    val pagerModifier =
+        Modifier.fillMaxSize()
+            .nestedScroll(navigationScroll.nestedScrollConnection)
+            .glassBackdropSource(pagerBackdrop)
+            .trackBackdropPosition(pagerBackdrop)
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             modifier = pagerModifier,
@@ -286,8 +316,11 @@ private fun MainPagerHost(
                 ),
         ) { page ->
             val destination = tabs.destinationAt(page)
-            val back = if (page == 0) null else returnHome
-            CompositionLocalProvider(LocalPageBack provides back) {
+            // The dialog samples the recorded pager, not the bottom bar or its own window.
+            LaunchedEffect(destination, pagerMotion.value) {
+                modalActive.value = destination == tabs.settled && !pagerMotion.value
+            }
+            CompositionLocalProvider(LocalBlurBackdrop provides pageBackdrop) {
                 MainRootPageContent(
                     state =
                         MainRootPageState(
@@ -308,7 +341,7 @@ private fun MainPagerHost(
             verticalArrangement = Arrangement.Bottom,
         ) {
             AppGlassContent(bottomBackdrop) {
-                BottomBarContent(isVisible = bottomBarVisible, destinations = tabs.visible)
+                BottomBarContent(navigationScroll, isVisible = bottomBarVisible, destinations = tabs.visible)
             }
         }
     }
