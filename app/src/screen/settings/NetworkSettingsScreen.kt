@@ -22,43 +22,35 @@
 
 package com.github.yumeyucca.yumebox.screen.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
-import io.github.neoruaa.glasmio.ui.GlasmioSheetState
 import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import io.github.yumeyucca.lucide.Check
 import io.github.yumeyucca.lucide.Lucide
 import org.koin.androidx.compose.koinViewModel
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Network settings entry point. Top: a "run mode" dropdown row listing VpnService, Tun and eBPF. `VpnService` is
  * always selectable; Tun needs root and eBPF needs root plus an eBPF-capable kernel, and an unavailable mode is greyed
  * out in the list instead of being hidden. Below: advanced options (service config + disable-overrides) and the kernel
- * section, whose picker and remote-kernel lists are checkmark sheets in the notification-settings style.
+ * section: the installed-kernel picker is the same dropdown as the run mode, and the remote-kernel list is a checkmark
+ * sheet in the notification-settings style.
  */
 @Composable
 fun NetworkSettingsScreen(navigator: Navigator) {
@@ -71,16 +63,8 @@ fun NetworkSettingsScreen(navigator: Navigator) {
     // greyed out.
     val rootAvailable = screen.rootAvailable
     val ebpfAvailable = screen.ebpfAvailable
-    var showKernelSheet by remember { mutableStateOf(false) }
     var showKernelDownloadSheet by remember { mutableStateOf(false) }
-    // The kernel fetch swaps the busy spinner for the list, which the sheet would otherwise resize mid-gesture.
-    // One state for both presentations, showing at the large detent, so the swap never moves the sheet: the sheet
-    // either stays put behind the spinner or closes in a single motion.
-    val kernelDownloadSheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
-    val context = LocalContext.current
-    LaunchedEffect(viewModel) {
-        viewModel.kernelOperationError.collect { context.toast(it, Toast.LENGTH_LONG) }
-    }
+    var downloadSession by remember { mutableIntStateOf(0) }
 
     AppScaffold(topBar = { TopBar(title = YumeTxt.NetworkSettings.Title, scrollBehavior = scrollBehavior) }) {
         innerPadding ->
@@ -107,36 +91,31 @@ fun NetworkSettingsScreen(navigator: Navigator) {
             item {
                 KernelSection(
                     screen = screen,
-                    onOpenKernelPicker = { showKernelSheet = true },
-                    onOpenKernelDownload = { showKernelDownloadSheet = true },
+                    onSelectKernel = viewModel::selectKernel,
+                    onOpenKernelDownload = {
+                        downloadSession++
+                        showKernelDownloadSheet = true
+                        viewModel.refreshKernels()
+                    },
                 )
             }
         }
 
-        KernelSelectionSheet(
-            show = showKernelSheet,
-            screen = screen,
-            onSelected = viewModel::selectKernel,
-            onDismiss = { showKernelSheet = false },
-        )
-
         KernelDownloadSheet(
             show = showKernelDownloadSheet,
+            session = downloadSession,
             screen = screen,
             onRefresh = viewModel::refreshKernels,
             onDownload = { ids ->
-                viewModel.downloadKernels(ids) { success -> if (success) showKernelDownloadSheet = false }
+                val session = downloadSession
+                viewModel.downloadKernels(ids) { success ->
+                    if (success && session == downloadSession) showKernelDownloadSheet = false
+                }
             },
             onDismiss = { showKernelDownloadSheet = false },
-            sheetState = kernelDownloadSheetState,
         )
     }
 }
-
-// The last index the download sheet listed. The sheet keeps it across openings, so a re-fetch (and a refresh before
-// a download) spins over the known rows instead of collapsing the sheet to a spinner, and a success can close it
-// from a layout that never changed.
-private var lastKernels: List<KernelManager.Kernel> = emptyList()
 
 /** The run-mode dropdown and the note explaining what each mode needs. */
 @Composable
@@ -212,11 +191,11 @@ private fun AdvancedOptionsSection(
     SectionSummary(YumeTxt.NetworkSettings.Advanced.DisableOverrideSummary)
 }
 
-/** Installed-kernel picker row plus the row that opens the remote-kernel sheet. */
+/** Installed-kernel dropdown plus the row that opens the remote-kernel sheet. */
 @Composable
 private fun KernelSection(
     screen: NetworkSettingsViewModel.NetworkSettingsScreenState,
-    onOpenKernelPicker: () -> Unit,
+    onSelectKernel: (String) -> Unit,
     onOpenKernelDownload: () -> Unit,
 ) {
     Title(YumeTxt.NetworkSettings.Section.Kernel)
@@ -224,20 +203,20 @@ private fun KernelSection(
         // Installed kernels come from the view model, which reads them off the main
         // thread; probing them here would run an ELF scan per candidate per frame.
         val installed = screen.installedKernels.associateBy { it.id }
-        val active = installed[screen.activeKernelId]
-        AppSettingsItem(
+        val kernelIds = (listOf(KernelManager.BUNDLED_ALPHA_ID) + installed.keys).distinct()
+        // Same dropdown control as the run-mode row above.
+        GlassDropdownPreference(
+            options =
+                kernelIds.map { id ->
+                    GlassDropdownOption(
+                        id,
+                        kernelLabel(id, installed[id]?.commit, installed[id]?.name),
+                    )
+                },
+            selected = screen.activeKernelId,
             title = YumeTxt.NetworkSettings.Kernel.ActiveTitle,
-            summary = null,
-            behavior = AppSettingsBehavior.Navigate(onOpenKernelPicker),
-            endActions = {
-                AppText(
-                    text = kernelLabel(screen.activeKernelId, active?.commit, active?.name),
-                    style = AppTheme.type.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    maxLines = 1,
-                )
-            },
-            enabled = !screen.kernelBusy,
+            onSelected = onSelectKernel,
+            enabled = !screen.kernelMutating,
         )
         AppSettingsItem(
             title = YumeTxt.NetworkSettings.Kernel.RefreshTitle,
@@ -246,58 +225,6 @@ private fun KernelSection(
         )
     }
     SectionSummary(YumeTxt.NetworkSettings.Kernel.SectionSummary)
-}
-
-/**
- * Installed kernels as the notification-settings skeleton: a grouped list whose active row carries the check icon.
- * Picking applies immediately and dismisses the sheet, so there is no confirm action.
- */
-@Composable
-private fun KernelSelectionSheet(
-    show: Boolean,
-    screen: NetworkSettingsViewModel.NetworkSettingsScreenState,
-    onSelected: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    // Installed kernels come from the view model, which reads them off the main
-    // thread; probing them here would run an ELF scan per candidate per frame.
-    val installed = screen.installedKernels.associateBy { it.id }
-    val kernelIds = (listOf(KernelManager.BUNDLED_ALPHA_ID) + installed.keys).distinct()
-    AppBottomSheet(
-        show = show,
-        title = YumeTxt.NetworkSettings.Kernel.ActiveTitle,
-        onDismissRequest = onDismiss,
-    ) {
-        GlasmioGroupedList {
-            kernelIds.forEachIndexed { index, id ->
-                val selected = id == screen.activeKernelId
-                GlasmioListRow(
-                    title = kernelLabel(id, installed[id]?.commit, installed[id]?.name),
-                    modifier =
-                        Modifier.semantics {
-                            role = Role.RadioButton
-                            this.selected = selected
-                        },
-                    trailing = {
-                        if (selected) {
-                            AppIcon(
-                                Lucide.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = GlasmioTheme.colors.content,
-                            )
-                        }
-                    },
-                    showDisclosure = false,
-                    showTopSeparator = index > 0,
-                    onClick = {
-                        if (!selected) onSelected(id)
-                        onDismiss()
-                    },
-                )
-            }
-        }
-    }
 }
 
 /** Label of a run mode inside the mode dropdown. */
@@ -327,70 +254,77 @@ private fun kernelLabel(id: String, commit: String? = null, name: String? = null
     }
 }
 
-/**
- * Remote kernels as the notification-settings skeleton: the sheet header's check confirms the download, and every row
- * toggles with a leading checkmark. While the index or a download is busy the spinner covers the last listed rows,
- * so a round-trip never empties the sheet: it only ever closes from a layout the user already saw. Tapping a row
- * during the download queues the next download in its place.
- */
 @Composable
 private fun KernelDownloadSheet(
     show: Boolean,
+    session: Int,
     screen: NetworkSettingsViewModel.NetworkSettingsScreenState,
     onRefresh: () -> Unit,
     onDownload: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
-    sheetState: GlasmioSheetState,
 ) {
-    // Last index this sheet listed: retained while closed, so the spinner of a later fetch or download reads as an
-    // overlay on rows the user already saw rather than as a list that empties and regrows.
-    var listedKernels by remember { mutableStateOf(lastKernels) }
-    LaunchedEffect(screen.kernels) {
-        if (screen.kernels.isNotEmpty()) {
-            listedKernels = screen.kernels
-            lastKernels = screen.kernels
-        }
+    val sheetState = rememberGlasmioSheetState()
+    // The view model owns the only busy signal: a fetch or install collapses the body, then the list grows back with
+    // the same size animation. Re-opening never re-enters the busy state on its own.
+    val rows = screen.kernels
+    val failure = screen.kernelFailure
+    // Keep the last operation through the exit animation: a successful install clears it in the same frame the sheet
+    // hides, and without this the collapsing panel would swap to the list while sliding away.
+    var lastOperation by remember(session) { mutableStateOf<KernelOperation?>(null) }
+    if (show) SideEffect { lastOperation = screen.kernelOperation }
+    val operation = if (show) screen.kernelOperation else lastOperation
+    val busy = operation != null
+    var selectedIds by remember(session, rows) {
+        mutableStateOf<Set<String>>(rows.mapTo(mutableSetOf()) { it.id })
     }
-    var selectedIds by remember(show) { mutableStateOf<Set<String>>(emptySet()) }
-    var initialized by remember(show) { mutableStateOf(false) }
-    val toggleSelection: (String) -> Unit = { id ->
-        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
-    }
-    LaunchedEffect(show) { if (show) onRefresh() }
-    LaunchedEffect(show, screen.kernels) {
-        if (show && screen.kernels.isNotEmpty() && !initialized) {
-            selectedIds = screen.kernels.map { it.id }.toSet()
-            initialized = true
-        }
-    }
-    PagerFormSheet(
+    AppBottomSheet(
         show = show,
         title = YumeTxt.NetworkSettings.Kernel.DownloadTitle,
-        onDismiss = onDismiss,
-        onConfirm = { onDownload(selectedIds) },
-        confirmEnabled = selectedIds.isNotEmpty(),
-        busy = screen.kernelBusy,
         sheetState = sheetState,
-        // A download keeps the rows it is downloading: the spinner overlays them, so the sheet closes from the
-        // geometry the user saw. An index refresh over an empty sheet is a plain spinner.
-        keepContentWhileBusy = listedKernels.isNotEmpty() && !screen.kernelFetchFailed,
+        onDismissRequest = onDismiss,
+        busy = busy,
+        busyCompact = true,
+        busyText =
+            when (operation) {
+                KernelOperation.Fetch -> YumeTxt.NetworkSettings.Kernel.Fetching
+                is KernelOperation.Install -> YumeTxt.NetworkSettings.Kernel.Installing
+                KernelOperation.Select -> YumeTxt.NetworkSettings.Kernel.ActiveTitle
+                null -> null
+            },
+        endAction = {
+            // The confirmation stays a checkmark in every state; only its enabled state changes.
+            AppBottomSheetConfirmAction(
+                onClick = { onDownload(selectedIds) },
+                enabled = !busy && failure == null && rows.isNotEmpty() && selectedIds.isNotEmpty(),
+                contentDescription = YumeTxt.NetworkSettings.Kernel.DownloadButton,
+            )
+        },
     ) {
         when {
-            // Nothing listed yet: the busy presentation is the spinner itself.
-            screen.kernelBusy && listedKernels.isEmpty() ->
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    InfiniteProgressIndicator(color = MiuixTheme.colorScheme.onBackground)
-                }
-            // A failed fetch is a toast from the view model: the sheet never draws the failure itself, and its
-            // retry is the same request the next opening makes.
-            screen.kernelFetchFailed -> Unit
-            listedKernels.isEmpty() -> Unit
+            failure != null || rows.isEmpty() -> {
+                val downloadFailed = failure == KernelFailure.Download
+                val labels = YumeTxt.NetworkSettings.Kernel
+                EmptyState(
+                    scene = if (failure == null) EmptyScene.Inbox else EmptyScene.Offline,
+                    title = when (failure) {
+                        KernelFailure.Fetch -> labels.FetchFailed
+                        KernelFailure.Download -> labels.DownloadFailed
+                        null -> labels.DownloadTitle
+                    },
+                    action = {
+                        GlasmioGroupedList {
+                            GlasmioListRow(
+                                title = if (downloadFailed) labels.DownloadButton else labels.RefreshTitle,
+                                showDisclosure = false,
+                                onClick = { if (downloadFailed) onDownload(selectedIds) else onRefresh() },
+                            )
+                        }
+                    },
+                )
+            }
             else ->
                 GlasmioGroupedList {
-                    listedKernels.forEachIndexed { index, kernel ->
+                    rows.forEachIndexed { index, kernel ->
                         val installedName = screen.installedKernels.firstOrNull { it.id == kernel.id }?.name
                         val checked = kernel.id in selectedIds
                         GlasmioListRow(
@@ -413,7 +347,10 @@ private fun KernelDownloadSheet(
                             },
                             showDisclosure = false,
                             showTopSeparator = index > 0,
-                            onClick = { toggleSelection(kernel.id) },
+                            enabled = !busy,
+                            onClick = {
+                                selectedIds = if (checked) selectedIds - kernel.id else selectedIds + kernel.id
+                            },
                         )
                     }
                 }

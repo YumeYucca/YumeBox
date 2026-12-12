@@ -24,7 +24,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
-import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.data.controller.NetworkSettingsController
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
@@ -78,13 +77,11 @@ class NetworkSettingsViewModel(
     private val _ebpfAvailable = MutableStateFlow(false)
     val ebpfAvailable: StateFlow<Boolean> = _ebpfAvailable.asStateFlow()
     private val _kernels = MutableStateFlow<List<KernelManager.Kernel>>(emptyList())
-    private val _kernelBusy = MutableStateFlow(false)
-    private val _kernelFetchFailed = MutableStateFlow(false)
+    private var kernelFetchJob: kotlinx.coroutines.Job? = null
+    private val _kernelOperation = MutableStateFlow<KernelOperation?>(null)
+    private val _kernelFailure = MutableStateFlow<KernelFailure?>(null)
     private val _activeKernelId = MutableStateFlow(KernelManager.BUNDLED_ALPHA_ID)
     private val _installedKernels = MutableStateFlow<List<InstalledKernelUi>>(emptyList())
-    // One-shot failures; the screen toasts them. A sheet never renders an error.
-    private val _kernelOperationError = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val kernelOperationError: SharedFlow<String> = _kernelOperationError.asSharedFlow()
 
     data class NetworkSettingsScreenState(
         val runMode: RunMode = RunMode.VpnService,
@@ -93,11 +90,17 @@ class NetworkSettingsViewModel(
         val rootAvailable: Boolean = false,
         val ebpfAvailable: Boolean = false,
         val kernels: List<KernelManager.Kernel> = emptyList(),
-        val kernelBusy: Boolean = false,
-        val kernelFetchFailed: Boolean = false,
+        val kernelOperation: KernelOperation? = null,
+        val kernelFailure: KernelFailure? = null,
         val activeKernelId: String = KernelManager.BUNDLED_ALPHA_ID,
         val installedKernels: List<InstalledKernelUi> = emptyList(),
-    )
+    ) {
+        val kernelBusy: Boolean get() = kernelOperation != null
+        // A catalog fetch only reads the network; it must not grey out the active-kernel row. Only a
+        // select/install touches the kernel directory.
+        val kernelMutating: Boolean
+            get() = kernelOperation is KernelOperation.Select || kernelOperation is KernelOperation.Install
+    }
 
     val networkScreenState: StateFlow<NetworkSettingsScreenState> =
         combine(
@@ -118,18 +121,18 @@ class NetworkSettingsViewModel(
                 },
                 combine(
                     _kernels,
-                    _kernelBusy,
-                    _kernelFetchFailed,
+                    _kernelOperation,
+                    _kernelFailure,
                     _activeKernelId,
                     _installedKernels,
-                ) { availableKernels, busy, fetchFailed, active, installed ->
-                    KernelUiSelection(availableKernels, busy, fetchFailed, active, installed)
+                ) { availableKernels, operation, failure, active, installed ->
+                    KernelUiSelection(availableKernels, operation, failure, active, installed)
                 },
             ) { base, kernel ->
                 base.copy(
                     kernels = kernel.kernels,
-                    kernelBusy = kernel.busy,
-                    kernelFetchFailed = kernel.fetchFailed,
+                    kernelOperation = kernel.operation,
+                    kernelFailure = kernel.failure,
                     activeKernelId = kernel.active,
                     installedKernels = kernel.installed,
                 )
@@ -143,7 +146,6 @@ class NetworkSettingsViewModel(
                     rootAvailable = false,
                     ebpfAvailable = false,
                     kernels = emptyList(),
-                    kernelBusy = false,
                     activeKernelId = KernelManager.BUNDLED_ALPHA_ID,
                 ),
             )
@@ -315,53 +317,46 @@ class NetworkSettingsViewModel(
         }
 
     fun refreshKernels() {
-        if (_kernelBusy.value) return
-        viewModelScope.launch {
-            _kernelBusy.value = true
-            _kernelFetchFailed.value = false
+        if (_kernelOperation.value != null) return
+        // Publish the busy state before the request: the sheet is already presenting in this frame, and a state
+        // that arrives one frame later would first show the cached list and then collapse it.
+        _kernelOperation.value = KernelOperation.Fetch
+        _kernelFailure.value = null
+        kernelFetchJob = viewModelScope.launch {
             try {
-                runCatchingCancellable { KernelManager.fetchIndex() }
-                    .onSuccess { index ->
-                        _kernels.value = index.kernels
-                        _activeKernelId.value =
-                            withContext(Dispatchers.IO) { KernelManager.activeKernelId(getApplication()) }
-                    }
-                    .onFailure {
-                        // A failed index leaves no rows to offer: fall back to the empty sheet and
-                        // report the failure instead of keeping a stale list.
-                        _kernels.value = emptyList()
-                        _kernelFetchFailed.value = true
-                        _kernelOperationError.tryEmit(YumeTxt.NetworkSettings.Kernel.FetchFailed)
-                    }
+                runCatchingCancellable {
+                    val index = KernelManager.fetchIndex()
+                    _activeKernelId.value = withContext(Dispatchers.IO) { KernelManager.activeKernelId(getApplication()) }
+                    _kernels.value = index.kernels
+                }.onFailure {
+                    _kernels.value = emptyList()
+                    _kernelFailure.value = KernelFailure.Fetch
+                }
             } finally {
-                _kernelBusy.value = false
+                _kernelOperation.value = null
             }
         }
     }
 
     fun downloadKernels(ids: Set<String>, onFinished: (Boolean) -> Unit = {}) {
-        if (_kernelBusy.value || ids.isEmpty()) return
+        if (_kernelOperation.value != null || ids.isEmpty()) return
         val selected = _kernels.value.filter { it.id in ids }
         if (selected.isEmpty()) return
         viewModelScope.launch {
-            _kernelBusy.value = true
-            var failed = false
-            try {
-                selected.forEach { kernel ->
-                    if (!failed) {
-                        // Downloads and unpacks the core; must not occupy the main thread.
-                        val installed = runCatchingCancellable {
+            _kernelFailure.value = null
+            val result =
+                try {
+                    runCatchingCancellable {
+                        selected.forEachIndexed { index, kernel ->
+                            _kernelOperation.value = KernelOperation.Install(kernel.id, index + 1, selected.size)
                             withContext(Dispatchers.IO) { KernelManager.install(getApplication(), kernel) }
                         }
-                        failed = installed.isFailure
-                    }
+                        refreshInstalledKernels()
+                    }.onFailure { _kernelFailure.value = KernelFailure.Download }
+                } finally {
+                    _kernelOperation.value = null
                 }
-                if (!failed) refreshInstalledKernels()
-            } finally {
-                if (failed) _kernelOperationError.tryEmit(YumeTxt.NetworkSettings.Kernel.DownloadFailed)
-                _kernelBusy.value = false
-                onFinished(!failed)
-            }
+            onFinished(result.isSuccess)
         }
     }
 
@@ -370,13 +365,17 @@ class NetworkSettingsViewModel(
      * caller's frame and [busy][NetworkSettingsScreenState.kernelBusy] gates concurrent picks.
      */
     fun selectKernel(id: String) {
-        if (_kernelBusy.value) return
+        val busy = _kernelOperation.value
+        if (busy is KernelOperation.Select || busy is KernelOperation.Install) return
         viewModelScope.launch {
-            _kernelBusy.value = true
+            // A catalog fetch leaves the picker usable; wait for it instead of dropping the pick.
+            kernelFetchJob?.join()
+            if (_kernelOperation.value != null) return@launch
+            _kernelOperation.value = KernelOperation.Select
             try {
                 applyKernelSelection(id)
             } finally {
-                _kernelBusy.value = false
+                _kernelOperation.value = null
             }
         }
     }
@@ -467,10 +466,18 @@ data class InstalledKernelUi(
     val commit: String?,
 )
 
+sealed interface KernelOperation {
+    data object Fetch : KernelOperation
+    data object Select : KernelOperation
+    data class Install(val id: String, val position: Int, val total: Int) : KernelOperation
+}
+
+enum class KernelFailure { Fetch, Download }
+
 private data class KernelUiSelection(
     val kernels: List<KernelManager.Kernel>,
-    val busy: Boolean,
-    val fetchFailed: Boolean,
+    val operation: KernelOperation?,
+    val failure: KernelFailure?,
     val active: String,
     val installed: List<InstalledKernelUi>,
 )
