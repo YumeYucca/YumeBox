@@ -22,14 +22,14 @@
 
 package com.github.yumeyucca.yumebox.feature.override.presentation.screen
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -38,21 +38,28 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import io.github.yumeyucca.lucide.Download
-import io.github.yumeyucca.lucide.Lucide
-import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalFoundationApi::class)
+@Stable
+class OverrideListMenuState {
+    internal var target by mutableStateOf<OverrideActionTarget?>(null)
+}
+
 @Composable
-fun OverrideListScreen(
+fun BoxScope.OverrideListMenu(state: OverrideListMenuState) {
+    OverrideConfigActionsMenu(show = state.target != null, onDismiss = { state.target = null }, target = state.target)
+}
+
+@Composable
+fun OverrideList(
+    listState: LazyListState,
+    innerPadding: PaddingValues,
+    scrollBehavior: AppScrollBehavior,
+    menu: OverrideListMenuState,
+    viewModel: OverrideConfigViewModel,
     onOpenCodeEditor: (OverrideConfig) -> Unit,
-    viewModel: OverrideConfigViewModel = koinViewModel(),
+    header: LazyListScope.() -> Unit = {},
 ) {
     val builtInConfigs by viewModel.builtInConfigs.collectAsState()
     val userConfigs by viewModel.userConfigs.collectAsState()
@@ -60,33 +67,18 @@ fun OverrideListScreen(
     val pendingRevealConfigId by viewModel.pendingRevealConfigId.collectAsState()
 
     val context = LocalContext.current
-    val scrollBehavior = rememberAppScrollBehavior()
-
-    var dialog by remember { mutableStateOf<OverrideListDialog?>(null) }
+    var renameTarget by remember { mutableStateOf<OverrideConfig?>(null) }
     var exportTargetConfig by remember { mutableStateOf<OverrideConfig?>(null) }
 
-    val listState = rememberLazyListState()
-    var selectedSectionIndex by rememberSaveable { mutableIntStateOf(0) }
     val builtInItems = remember(builtInConfigs, usageCountMap) { builtInConfigs.toListItems(usageCountMap) }
     val userItems = remember(userConfigs, usageCountMap) { userConfigs.toListItems(usageCountMap) }
-    // Each card's panel is anchored from the page root: the menu layers are page-sized, and an
-    // anchor measured inside a
-    // LazyColumn item would be clipped by the list.
-    val actionsMenuAnchors = mutableMapOf<String, AppPopupAnchor>()
-    (builtInItems + userItems).forEach { item ->
-        key(item.config.id) { actionsMenuAnchors[item.config.id] = rememberAppPopupAnchor() }
-    }
-    var showActionsMenu by remember { mutableStateOf(false) }
-    var actionsTarget by remember { mutableStateOf<OverrideActionTarget?>(null) }
-    // One tab row always sits above the cards, so both sections start at index 1.
-    val userListIndexOffset = 1
+    // Resolve by key: headings and built-ins never participate in the user's drag order.
     val reorderState =
         rememberReorderableLazyListState(listState) { from, to ->
-            if (selectedSectionIndex != 1) return@rememberReorderableLazyListState
-            val fromUser = from.index - userListIndexOffset
-            val toUser = to.index - userListIndexOffset
-            if (fromUser < 0 || toUser < 0) return@rememberReorderableLazyListState
-            viewModel.reorderUserConfigs(fromUser, toUser)
+            val current = viewModel.userConfigs.value
+            val source = current.indexOfFirst { it.id == from.key }
+            val destination = current.indexOfFirst { it.id == to.key }
+            if (source >= 0 && destination >= 0) viewModel.reorderUserConfigs(source, destination)
         }
 
     val exportConfigLauncher =
@@ -106,7 +98,7 @@ fun OverrideListScreen(
                 .onSuccess { context.toast(YumeTxt.Override.Export.Success.format(targetConfig.name)) }
                 .onFailure { error ->
                     val reason = error.message ?: YumeTxt.Util.Error.UnknownError
-                    context.toast(YumeTxt.Override.Export.Failed.format(reason))
+                    context.toast(YumeTxt.Override.Export.Failed.format(reason), Toast.LENGTH_LONG)
                 }
 
             exportTargetConfig = null
@@ -117,19 +109,18 @@ fun OverrideListScreen(
         exportConfigLauncher.launch("${config.name}.${config.contentType.extension}")
     }
 
-    val openActionsMenu: (OverrideConfigListItem, Boolean) -> Unit = { item, isBuiltIn ->
+    fun openActionsMenu(item: OverrideConfigListItem, isBuiltIn: Boolean, anchor: AppPopupAnchor) {
         val config = item.config
-        actionsTarget =
+        menu.target =
             OverrideActionTarget(
-                anchor = actionsMenuAnchors.getValue(config.id),
+                anchor = anchor,
                 isBuiltIn = isBuiltIn,
                 isInUse = item.isInUse,
                 onEdit = { onOpenCodeEditor(config) },
-                onRename = { dialog = OverrideListDialog.Rename(config) },
+                onRename = { renameTarget = config },
                 onExport = { exportConfig(config) },
                 onDelete = if (isBuiltIn) null else ({ viewModel.deleteConfig(config.id) }),
             )
-        showActionsMenu = true
     }
 
     // Configs can be edited elsewhere (routing presets, the code editor), so the counts and the
@@ -139,164 +130,58 @@ fun OverrideListScreen(
         onPauseOrDispose {}
     }
 
-    // Only jump after an explicit create/import/duplicate. Re-run when list data arrives so we
-    // don't consume the pending id before the new row is composed.
-    LaunchedEffect(
-        pendingRevealConfigId,
-        builtInItems,
-        userItems,
-        selectedSectionIndex,
-        userListIndexOffset,
-    ) {
-        val targetId = pendingRevealConfigId ?: return@LaunchedEffect
-        val builtInIndex = builtInItems.indexOfFirst { it.config.id == targetId }
-        val userIndex = userItems.indexOfFirst { it.config.id == targetId }
-        val targetSection =
-            when {
-                userIndex >= 0 -> 1
-                builtInIndex >= 0 -> 0
-                else -> return@LaunchedEffect
-            }
-        if (selectedSectionIndex != targetSection) {
-            selectedSectionIndex = targetSection
-            return@LaunchedEffect
-        }
-        val targetIndex = userListIndexOffset + if (targetSection == 0) builtInIndex else userIndex
-        listState.animateScrollToItem(targetIndex.coerceAtLeast(0))
-        viewModel.consumePendingRevealConfig(targetId)
+    // The user section starts with one heading. Wait for the saved item before consuming the reveal.
+    LaunchedEffect(pendingRevealConfigId, userItems) {
+        val id = pendingRevealConfigId ?: return@LaunchedEffect
+        val index = userItems.indexOfFirst { it.config.id == id }
+        if (index < 0) return@LaunchedEffect
+        listState.animateScrollToItem(if (index == 0) 0 else index + 1)
+        viewModel.consumePendingRevealConfig(id)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        AppScaffold(
-            topBar = {
-                TopBar(
-                    title = YumeTxt.Override.Title,
-                    scrollBehavior = scrollBehavior,
-                    actions = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-                            AppIconButton(
-                                style = AppIconButtonStyle.Glass,
-                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.CreateNew) },
-                            ) {
-                                AppIcon(
-                                    imageVector = Yume.BadgePlus,
-                                    contentDescription = YumeTxt.Override.Action.Create,
-                                    tint = AppTheme.scheme.content,
-                                )
-                            }
-                            AppIconButton(
-                                style = AppIconButtonStyle.Glass,
-                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.LocalFile) },
-                            ) {
-                                AppIcon(
-                                    imageVector = Lucide.Download,
-                                    contentDescription = YumeTxt.Override.Action.NetworkImport,
-                                    tint = AppTheme.scheme.content,
-                                )
-                            }
-                        }
-                    },
-                )
-            },
-            pageOverlay = {
-                OverrideConfigActionsMenu(
-                    show = showActionsMenu,
-                    onDismiss = {
-                        showActionsMenu = false
-                        actionsTarget = null
-                    },
-                    target = actionsTarget,
-                )
-            },
-        ) { paddingValues ->
-            StandalonePageList(
-                scrollBehavior = scrollBehavior,
-                scaffoldPadding = paddingValues,
-                lazyListState = listState,
-            ) {
-                stickySegmentedTabs(
-                    key = "__override_sections__",
-                    tabs =
-                        listOf(
-                            YumeTxt.Override.Section.BuiltIn,
-                            YumeTxt.Override.Section.User,
-                        ),
-                    selectedTabIndex = selectedSectionIndex,
-                    onTabSelected = { selectedSectionIndex = it },
-                    tabHeight = UiDp.dp42,
-                )
-
-                if (selectedSectionIndex == 0) {
-                    items(
-                        items = builtInItems,
-                        key = { it.config.id },
-                        contentType = { "override-builtin-card" },
-                    ) { item ->
-                        OverrideCardSlot(
-                            item = item,
-                            isBuiltIn = true,
-                            isDragging = false,
-                            actionsMenuAnchor = actionsMenuAnchors.getValue(item.config.id),
-                            onActionsClick = { openActionsMenu(item, true) },
-                        )
-                    }
-                } else {
-                    items(
-                        items = userItems,
-                        key = { it.config.id },
-                        contentType = { "override-config-card" },
-                    ) { item ->
-                        ReorderableItem(state = reorderState, key = item.config.id) { isDragging ->
-                            OverrideCardSlot(
-                                item = item,
-                                isBuiltIn = false,
-                                isDragging = isDragging,
-                                actionsMenuAnchor = actionsMenuAnchors.getValue(item.config.id),
-                                onActionsClick = { openActionsMenu(item, false) },
-                                modifier = Modifier.longPressDraggableHandle(),
-                            )
-                        }
-                    }
+    ScreenLazyColumn(scrollBehavior = scrollBehavior, innerPadding = innerPadding, lazyListState = listState) {
+        header()
+        if (userItems.isNotEmpty()) {
+            item(key = "__override_user__") { Title(YumeTxt.Override.Section.User) }
+            items(userItems, key = { it.config.id }, contentType = { "override-user" }) { item ->
+                val anchor = rememberAppPopupAnchor()
+                ReorderableItem(state = reorderState, key = item.config.id) { isDragging ->
+                    OverrideCardSlot(
+                        item = item,
+                        isBuiltIn = false,
+                        isDragging = isDragging,
+                        actionsMenuAnchor = anchor,
+                        onActionsClick = { openActionsMenu(item, false, anchor) },
+                        modifier = Modifier.longPressDraggableHandle(),
+                    )
                 }
             }
-
-            val createDialog = dialog as? OverrideListDialog.Create
-            CreateConfigDialog(
-                show = createDialog != null,
-                initialMode = createDialog?.mode ?: OverrideConfigInputMode.CreateNew,
-                onConfirmCreate = { name, contentType ->
-                    viewModel.createConfig(name = name, contentType = contentType)
-                    dialog = null
-                },
-                onConfirmImport = { content, sourceName ->
-                    viewModel.importConfig(content = content, sourceName = sourceName)
-                },
-                onConfirmNetworkImport = viewModel::importConfigFromUrl,
-                onDismiss = { dialog = null },
-            )
-
-            val renameDialog = dialog as? OverrideListDialog.Rename
-            RenameConfigDialog(
-                show = renameDialog != null,
-                config = renameDialog?.config,
-                onConfirm = { newName ->
-                    renameDialog?.config?.id?.let { id -> viewModel.renameConfig(id, newName) }
-                    dialog = null
-                },
-                onDismiss = { dialog = null },
-            )
+        }
+        if (builtInItems.isNotEmpty()) {
+            item(key = "__override_builtin__") { Title(YumeTxt.Override.Section.BuiltIn) }
+            items(builtInItems, key = { it.config.id }, contentType = { "override-builtin" }) { item ->
+                val anchor = rememberAppPopupAnchor()
+                OverrideCardSlot(
+                    item = item,
+                    isBuiltIn = true,
+                    isDragging = false,
+                    actionsMenuAnchor = anchor,
+                    onActionsClick = { openActionsMenu(item, true, anchor) },
+                )
+            }
         }
     }
+    RenameConfigDialog(
+        show = renameTarget != null,
+        config = renameTarget,
+        onConfirm = { name ->
+            renameTarget?.let { viewModel.renameConfig(it.id, name) }
+            renameTarget = null
+        },
+        onDismiss = { renameTarget = null },
+    )
 }
 
-/** 这一页同一时间只会有一个弹窗,所以用一个槽位表达,而不是几个互斥的布尔值。 */
-private sealed interface OverrideListDialog {
-    data class Create(val mode: OverrideConfigInputMode) : OverrideListDialog
-
-    data class Rename(val config: OverrideConfig) : OverrideListDialog
-}
-
-/** 内置表与用户表共用同一张卡,差别只在外面的拖拽壳和有没有删除入口。 */
 @Composable
 private fun OverrideCardSlot(
     item: OverrideConfigListItem,

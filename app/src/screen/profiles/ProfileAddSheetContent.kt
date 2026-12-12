@@ -22,27 +22,24 @@
 
 package com.github.yumeyucca.yumebox.screen.profiles
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
-import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetCloseAction
-import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
+import com.github.yumeyucca.yumebox.presentation.component.PagerFormSheet
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.ProfileImportType
+import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
+import io.github.neoruaa.glasmio.ui.GlasmioSheetState
+import kotlinx.coroutines.launch
 
 internal class ProfileAddSheetActions(
     val dismiss: () -> Unit,
@@ -51,7 +48,6 @@ internal class ProfileAddSheetActions(
     val changeName: (TextFieldValue) -> Unit,
     val changeUrl: (TextFieldValue) -> Unit,
     val changeAgeSecretKey: (TextFieldValue) -> Unit,
-    val updateHeight: (Int) -> Unit,
     val pickFile: () -> Unit,
     val selectQrImage: () -> Unit,
     val qrScanned: (String) -> Unit,
@@ -60,98 +56,73 @@ internal class ProfileAddSheetActions(
 @Composable
 internal fun ProfileAddSheetContent(
     actions: ProfileAddSheetActions,
+    pager: PagerState,
+    overrideForm: OverrideAddForm,
+    onSubmitOverride: () -> Unit,
     show: Boolean,
     phase: ProfileSheetPhase,
     selectedImportType: ProfileImportType,
     form: ProfileAddFormState,
     hasCameraPermission: Boolean,
     showCameraPreview: Boolean,
-    downloadProgress: DownloadProgress?,
-    stableHeightPx: Int,
-    downloadHeight: Dp,
-    downloadCompleteHeight: Dp,
+    sheetState: GlasmioSheetState,
 ) {
-    val density = LocalDensity.current
-    val stableHeight: Dp? =
-        remember(stableHeightPx, density) { if (stableHeightPx <= 0) null else with(density) { stableHeightPx.toDp() } }
-
-    // Read inside the title-bar action lambdas via state (not captured parameters): the
-    // overlay-hosted action row can be re-rendered from a stale composable after the app returns
-    // from background, and only a state read there keeps it subscribed to updates.
-    val currentPhase by rememberUpdatedState(phase)
-    val importType by rememberUpdatedState(selectedImportType)
-
-    AppBottomSheet(
+    val scope = rememberCoroutineScope()
+    val tab = ConfigTab.entries[pager.currentPage]
+    val busy = phase.showsProgress || overrideForm.busy
+    // The header check stays visible and is only gated: an incomplete form or an in-flight page change disables it,
+    // and the QR flow adds on scan, so it stays disabled there too.
+    val confirm = if (tab == ConfigTab.Overrides) onSubmitOverride else actions.submit
+    val confirmEnabled =
+        !pager.isScrollInProgress &&
+            (if (tab == ConfigTab.Overrides) overrideForm.canSubmit else selectedImportType != ProfileImportType.Qr)
+    PagerFormSheet(
         show = show,
-        title = YumeTxt.ProfilesPage.Sheet.AddTitle,
-        startAction = {
-            if (currentPhase == ProfileSheetPhase.Editing) {
-                AppBottomSheetCloseAction(onClick = actions.dismiss)
-            }
+        title = YumeTxt.Override.Dialog.Create.Title,
+        busy = busy,
+        onDismiss = actions.dismiss,
+        onConfirm = confirm,
+        confirmEnabled = confirmEnabled,
+        sheetState = sheetState,
+        // The form stays mounted: the busy spinner is an overlay from PagerFormSheet, so starting a download or an
+        // override save never swaps the body, empties the sheet or leaves it to regrow from a smaller height.
+        keepContentWhileBusy = true,
+        // The tab row is never swapped for another layout: the header participates in the sheet's measured
+        // height, so hiding it while busy would resize the sheet too. It only greys out.
+        tabs = {
+            GlasmioSegmentedControl(
+                items =
+                    listOf(
+                        ConfigTab.Subscription to YumeTxt.ProfilesPage.SettingsDialog.SectionSubscription,
+                        ConfigTab.Overrides to YumeTxt.Override.Title,
+                    ),
+                selected = tab,
+                onSelected = { next -> scope.launch { pager.animateScrollToPage(next.ordinal) } },
+                enabled = !pager.isScrollInProgress && !busy,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp12, vertical = UiDp.dp8),
+            )
         },
-        endAction = {
-            // Visibility only: submitProfile owns the in-flight guard.
-            if (currentPhase == ProfileSheetPhase.Editing && importType != ProfileImportType.Qr) {
-                AppBottomSheetConfirmAction(onClick = actions.submit)
-            }
-        },
-        onDismissRequest = actions.dismiss,
     ) {
-        Column(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .wrapContentHeight()
-                    .animateContentSize(animationSpec = tween(300, easing = FastOutSlowInEasing))
-                    .padding(bottom = UiDp.dp16)
-        ) {
-            AnimatedContent(
-                targetState = phase.showsProgress,
-                transitionSpec = {
-                    if (targetState) {
-                        (slideInHorizontally(
-                            animationSpec = tween(260),
-                            initialOffsetX = { it },
-                        ) + fadeIn()) togetherWith
-                            (slideOutHorizontally(
-                                animationSpec = tween(220),
-                                targetOffsetX = { -it / 3 },
-                            ) + fadeOut())
-                    } else {
-                        (slideInHorizontally(
-                            animationSpec = tween(220),
-                            initialOffsetX = { -it / 3 },
-                        ) + fadeIn()) togetherWith
-                            (slideOutHorizontally(
-                                animationSpec = tween(260),
-                                targetOffsetX = { it },
-                            ) + fadeOut())
-                    }
-                },
-                label = "ProfileImportContentSwitch",
-            ) { showsProgress ->
-                if (showsProgress) {
-                    DownloadProgressContent(
-                        downloadProgress = downloadProgress,
-                        stableSheetHeight = stableHeight,
-                        downloadSheetContentHeight = downloadHeight,
-                        downloadCompleteSheetContentHeight = downloadCompleteHeight,
-                    )
-                } else {
-                    ProfileFormContent(
-                        selectedImportType = selectedImportType,
-                        form = form,
-                        hasCameraPermission = hasCameraPermission,
-                        showCameraPreview = showCameraPreview,
-                        onContainerMeasured = { actions.updateHeight(it.height) },
-                        onTypeSelected = actions.selectType,
-                        onNameChange = actions.changeName,
-                        onUrlChange = actions.changeUrl,
-                        onAgeSecretKeyChange = actions.changeAgeSecretKey,
-                        onPickFile = actions.pickFile,
-                        onSelectQrImage = actions.selectQrImage,
-                        onQrScanned = actions.qrScanned,
-                    )
-                }
+        val focus = LocalFocusManager.current
+        LaunchedEffect(pager.isScrollInProgress) {
+            if (pager.isScrollInProgress) focus.clearFocus(force = true)
+        }
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            userScrollEnabled = !busy,
+        ) { page ->
+            if (page == ConfigTab.Subscription.ordinal) {
+                ProfileFormContent(
+                    selectedImportType = selectedImportType,
+                    form = form,
+                    hasCameraPermission = hasCameraPermission,
+                    showCameraPreview = showCameraPreview,
+                    actions = actions,
+                )
+            } else {
+                OverrideFormContent(overrideForm)
             }
         }
     }

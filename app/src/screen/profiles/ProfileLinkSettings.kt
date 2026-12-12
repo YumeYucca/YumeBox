@@ -25,8 +25,10 @@ package com.github.yumeyucca.yumebox.screen.profiles
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.store.LinkOpenMode
 import com.github.yumeyucca.yumebox.data.store.ProfileLink
@@ -77,7 +79,7 @@ internal fun AddLinkDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    var error by remember { mutableStateOf("") }
+    val context = LocalContext.current
     var currentName by remember { mutableStateOf(TextFieldValue(linkName, TextRange(linkName.length))) }
     var currentUrl by remember { mutableStateOf(TextFieldValue(linkUrl, TextRange(linkUrl.length))) }
 
@@ -90,7 +92,6 @@ internal fun AddLinkDialog(
                 currentName = TextFieldValue()
                 currentUrl = TextFieldValue()
             }
-            error = ""
         }
     }
 
@@ -104,50 +105,36 @@ internal fun AddLinkDialog(
             },
         onDismissRequest = onDismiss,
         onConfirm = {
-            error =
+            val invalid =
                 when {
-                    currentName.text.isBlank() -> {
-                        YumeTxt.ProfilesPage.LinkSettings.Validation.EnterName
-                    }
-
-                    currentUrl.text.isBlank() -> {
-                        YumeTxt.ProfilesPage.LinkSettings.Validation.EnterUrl
-                    }
-
-                    !currentUrl.text.startsWith("http", ignoreCase = true) -> {
+                    currentName.text.isBlank() -> YumeTxt.ProfilesPage.LinkSettings.Validation.EnterName
+                    currentUrl.text.isBlank() -> YumeTxt.ProfilesPage.LinkSettings.Validation.EnterUrl
+                    !currentUrl.text.startsWith("http", ignoreCase = true) ->
                         YumeTxt.ProfilesPage.LinkSettings.Validation.InvalidUrl
-                    }
-
-                    else -> {
-                        ""
-                    }
+                    else -> null
                 }
-            if (error.isEmpty()) {
+            if (invalid != null) {
+                // Validation is never drawn in the dialog: an inline error line resized it and read as part of the form.
+                context.toast(invalid)
+            } else {
                 onNameChange(currentName.text)
                 onUrlChange(currentUrl.text)
                 onConfirm()
             }
         },
-        error = error.ifBlank { null },
         cancelText = YumeTxt.ProfilesPage.Button.Cancel,
         confirmText = YumeTxt.ProfilesPage.Button.Confirm,
     ) {
         AppTextField(
             value = currentName,
-            onValueChange = {
-                currentName = it
-                error = ""
-            },
+            onValueChange = { currentName = it },
             label = YumeTxt.ProfilesPage.LinkSettings.Name,
             useLabelAsPlaceholder = true,
             modifier = Modifier.fillMaxWidth(),
         )
         AppTextField(
             value = currentUrl,
-            onValueChange = {
-                currentUrl = it
-                error = ""
-            },
+            onValueChange = { currentUrl = it },
             label = YumeTxt.ProfilesPage.LinkSettings.Url,
             useLabelAsPlaceholder = true,
             modifier = Modifier.fillMaxWidth(),

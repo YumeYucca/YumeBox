@@ -143,9 +143,8 @@ class OverrideConfigViewModel(
         return true
     }
 
-    fun createConfig(name: String, contentType: OverrideContentType) {
-        viewModelScope.launch {
-            runCatching {
+    suspend fun createConfig(name: String, contentType: OverrideContentType): Result<OverrideConfig> =
+        runCatching {
                 val now = System.currentTimeMillis()
                 val config =
                     OverrideConfig(
@@ -159,13 +158,12 @@ class OverrideConfigViewModel(
                 configRepo.save(config)
                 _pendingRevealConfigId.value = config.id
                 refreshNow()
+                config
             }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    Timber.tag(TAG).e(error, "Failed to create override")
-                }
-        }
-    }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                Timber.tag(TAG).e(error, "Failed to create override")
+            }
 
     fun deleteConfig(id: String) {
         if (isBuiltInConfig(id)) return

@@ -35,7 +35,7 @@ internal enum class ProfileSheetPhase {
     /** The work finished; the sheet holds the completed state until it closes. */
     Completed;
 
-    /** True while the sheet shows progress instead of the form. */
+    /** True while the sheet reports progress; the form stays mounted under the overlay. */
     val showsProgress: Boolean
         get() = this != Editing
 }
@@ -49,8 +49,6 @@ internal class ProfileAddFormState {
     // Shown at the right edge of the file row: a non-zero size is the "file already picked" signal.
     val fileSize = mutableStateOf(0L)
     val ageSecretKey = mutableStateOf(TextFieldValue())
-    val error = mutableStateOf("")
-    val stableHeightPx = mutableIntStateOf(0)
 
     fun reset() {
         name.value = textValueAtEnd("")
@@ -58,21 +56,6 @@ internal class ProfileAddFormState {
         filePath.value = ""
         fileSize.value = 0L
         ageSecretKey.value = TextFieldValue()
-        error.value = ""
-        // Measured per sheet: a height carried over from a previous form would size the progress view.
-        stableHeightPx.intValue = 0
-    }
-
-    fun clearTypeInput() {
-        when (importType.value) {
-            ProfileImportType.Url -> url.value = textValueAtEnd("")
-            ProfileImportType.LocalFile -> {
-                filePath.value = ""
-                fileSize.value = 0L
-            }
-            ProfileImportType.Qr -> Unit
-        }
-        error.value = ""
     }
 }
 

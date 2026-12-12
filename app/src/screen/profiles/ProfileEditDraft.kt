@@ -46,10 +46,10 @@ internal data class PickedConfigFile(
 )
 
 /**
- * The edit-in-progress copy of one profile: the fields the 编辑配置 page renders, the two loads that fill them, and the
+ * The edit-in-progress copy of one profile: the fields the 编辑配置 sheet renders, the two loads that fill them, and the
  * patch a save sends.
  *
- * The page never assigns these fields — every write goes through a named operation ([seedFrom], [setReplacementFile],
+ * The sheet never assigns these fields — every write goes through a named operation ([seedFrom], [setReplacementFile],
  * [beginSave], [endSave]) so a save cannot be half-applied and a list refresh cannot overwrite edits.
  */
 @Stable
@@ -180,17 +180,20 @@ internal class ProfileEditDraft internal constructor() {
 /**
  * Remembers the [ProfileEditDraft] of [profileId] and keeps it fed from [profile].
  *
- * Both loads keep the keys the page used to hold inline: the seed runs once per profile id, so a list refresh emitting
- * an equal profile cannot wipe edits in progress, while the config-file size also re-reads after a re-import
- * ([Profile.updatedAt]).
+ * [session] is the sheet's open counter: reopening the same profile must start a fresh draft, otherwise the previous
+ * session's edits reappear. Both loads keep the keys the sheet used to hold inline: the size re-reads after a re-import
+ * ([Profile.updatedAt]), while the seed only runs for a new draft so a list refresh cannot wipe edits in progress.
  */
 @Composable
 internal fun rememberProfileEditDraft(
     profileId: String,
     profile: Profile?,
+    session: Int = 0,
 ): ProfileEditDraft {
-    val draft = remember(profileId) { ProfileEditDraft() }
-    LaunchedEffect(profile?.uuid) { profile?.let(draft::seedFrom) }
+    val draft = remember(profileId, session) { ProfileEditDraft().apply { profile?.let(::seedFrom) } }
     LaunchedEffect(profile?.uuid, profile?.updatedAt) { draft.loadConfigFileSize(profile) }
     return draft
 }
+
+// 0 means "size unknown", which the file row renders as no text at all.
+internal fun profileFileSizeText(bytes: Long): String = if (bytes > 0L) ByteFormatter.format(bytes) else ""

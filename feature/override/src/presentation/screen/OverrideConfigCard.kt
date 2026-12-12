@@ -39,7 +39,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.ShieldMinus
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.Spacing
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.appGlassSurfaceBackdrop
 
 private val overrideConfigItemGap = Spacing().space12
 
@@ -173,7 +173,7 @@ internal fun BoxScope.OverrideConfigActionsMenu(
         anchor = shown?.anchor ?: fallbackAnchor,
         anchorContent = { shown?.let { OverrideConfigStatusBadge(isBuiltIn = it.isBuiltIn, isInUse = it.isInUse) } },
         entries = entries,
-        backdrop = glassSurfaceBackdrop(),
+        backdrop = appGlassSurfaceBackdrop(),
     )
 }
 

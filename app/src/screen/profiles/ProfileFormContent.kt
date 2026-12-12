@@ -22,11 +22,10 @@
 
 package com.github.yumeyucca.yumebox.screen.profiles
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,91 +35,122 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.AppCard
-import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownOption
-import com.github.yumeyucca.yumebox.presentation.component.GlassDropdownPreference
+import com.github.yumeyucca.yumebox.presentation.component.AppText
+import com.github.yumeyucca.yumebox.presentation.component.FormSheetEntry
+import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
+import com.github.yumeyucca.yumebox.presentation.input.AppTextFieldRowIcon
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.ProfileImportType
-import com.github.yumeyucca.yumebox.runtime.api.Profile
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioTextField
+import io.github.yumeyucca.lucide.Eye
+import io.github.yumeyucca.lucide.EyeOff
+import io.github.yumeyucca.lucide.Images
+import io.github.yumeyucca.lucide.KeyRound
+import io.github.yumeyucca.lucide.Lucide
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
+/** The mask is a [VisualTransformation] because [GlasmioTextField] takes no other masking hook. */
 @Composable
+@Suppress("DEPRECATION")
 internal fun ProfileFormContent(
     selectedImportType: ProfileImportType,
     form: ProfileAddFormState,
     hasCameraPermission: Boolean,
     showCameraPreview: Boolean,
-    onContainerMeasured: (IntSize) -> Unit,
-    onTypeSelected: (ProfileImportType) -> Unit,
-    onNameChange: (TextFieldValue) -> Unit,
-    onUrlChange: (TextFieldValue) -> Unit,
-    onAgeSecretKeyChange: (TextFieldValue) -> Unit,
-    onPickFile: () -> Unit,
-    onSelectQrImage: () -> Unit,
-    onQrScanned: (String) -> Unit,
+    actions: ProfileAddSheetActions,
 ) {
+    val input = YumeTxt.ProfilesPage.Input
+    val types = YumeTxt.ProfilesPage.Type
+    val local = selectedImportType == ProfileImportType.LocalFile
+    var showKey by remember { mutableStateOf(form.ageSecretKey.value.text.isNotEmpty()) }
     Column(
-        modifier = Modifier.fillMaxWidth().onSizeChanged(onContainerMeasured),
-        verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(UiDp.dp12),
     ) {
-        Crossfade(
-            targetState = selectedImportType,
-            animationSpec = tween(200),
-            label = "ProfileTypeContent",
-        ) { importType ->
-            when (importType) {
-                ProfileImportType.Qr ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
-                    ) {
-                        AppCard(applyHorizontalPadding = false) {
-                            ProfileTypeSelector(
-                                selectedImportType = selectedImportType,
-                                onTypeSelected = onTypeSelected,
-                            )
-                        }
-                        QrScannerContent(
-                            hasCameraPermission = hasCameraPermission,
-                            showCameraPreview = showCameraPreview,
-                            onSelectQrImage = onSelectQrImage,
-                            onQrScanned = onQrScanned,
-                        )
-                    }
+        ImportTypeRow(types.Title, selectedImportType, ProfileImportType.entries, actions.selectType) {
+            when (it) {
+                ProfileImportType.Url -> types.Subscription
+                ProfileImportType.LocalFile -> types.LocalFile
+                ProfileImportType.Qr -> types.QrScan
+            }
+        }
+        if (selectedImportType == ProfileImportType.Qr) {
+            FormSheetSection(types.QrScan) {
+                QrScannerContent(
+                    hasCameraPermission = hasCameraPermission,
+                    showCameraPreview = showCameraPreview,
+                    onSelectQrImage = actions.selectQrImage,
+                    onQrScanned = actions.qrScanned,
+                )
+            }
+            return@Column
+        }
 
-                ProfileImportType.Url,
-                ProfileImportType.LocalFile ->
-                    ManualProfileContent(
-                        importType = importType,
-                        form = form,
-                        onTypeSelected = onTypeSelected,
-                        onNameChange = onNameChange,
-                        onUrlChange = onUrlChange,
-                        onAgeSecretKeyChange = onAgeSecretKeyChange,
-                        onPickFile = onPickFile,
+        FormSheetSection(input.ProfileName) {
+            GlasmioTextField(
+                value = form.name.value,
+                onValueChange = actions.changeName,
+                placeholder = input.Optional,
+                keyboardOptions = KeyboardOptions(imeAction = if (local) ImeAction.Done else ImeAction.Next),
+                trailing = {
+                    AppTextFieldRowIcon(
+                        icon = Lucide.KeyRound,
+                        contentDescription = input.AgeSecretKey,
+                        tint =
+                            if (showKey || form.ageSecretKey.value.text.isNotEmpty()) GlasmioTheme.colors.accent
+                            else GlasmioTheme.colors.secondaryContent,
+                        onClick = { showKey = !showKey },
                     )
+                },
+            )
+        }
+        if (local) {
+            FormSheetSection(types.LocalFile) {
+                GlasmioListRow(
+                    title = input.SelectFile,
+                    detail = profileFileSizeText(form.fileSize.value).takeIf { it.isNotBlank() },
+                    onClick = actions.pickFile,
+                )
+            }
+        } else {
+            FormSheetSection(input.SubscriptionUrl) {
+                GlasmioTextField(
+                    value = form.url.value,
+                    onValueChange = actions.changeUrl,
+                    placeholder = input.Required,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                )
+            }
+        }
+        if (showKey) {
+            var visible by remember { mutableStateOf(false) }
+            val mask = remember { PasswordVisualTransformation() }
+            FormSheetSection(input.AgeSecretKey) {
+                GlasmioTextField(
+                    value = form.ageSecretKey.value,
+                    onValueChange = actions.changeAgeSecretKey,
+                    placeholder = input.Optional,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = if (visible) VisualTransformation.None else mask,
+                    trailing = {
+                        AppTextFieldRowIcon(
+                            icon = if (visible) Lucide.EyeOff else Lucide.Eye,
+                            contentDescription = input.AgeSecretKey,
+                            onClick = { visible = !visible },
+                        )
+                    },
+                )
             }
         }
     }
-}
-
-@Composable
-private fun ProfileTypeSelector(
-    selectedImportType: ProfileImportType,
-    onTypeSelected: (ProfileImportType) -> Unit,
-) {
-    val options = remember { profileImportTypeOptions() }
-    GlassDropdownPreference(
-        title = YumeTxt.ProfilesPage.Type.Title,
-        options = options,
-        selected = selectedImportType,
-        onSelected = onTypeSelected,
-    )
 }
 
 @Composable
@@ -148,98 +178,10 @@ private fun QrScannerContent(
             } else if (!hasCameraPermission) {
                 AppText(YumeTxt.ProfilesPage.QrScanner.NeedPermission)
             } else {
-                AppProgress(size = UiDp.dp32)
+                InfiniteProgressIndicator(color = AppTheme.scheme.content)
             }
         }
 
-        AppButton(
-            text = YumeTxt.ProfilesPage.QrScanner.SelectFromAlbum,
-            onClick = onSelectQrImage,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        FormSheetEntry(YumeTxt.ProfilesPage.QrScanner.SelectFromAlbum, Lucide.Images, onSelectQrImage)
     }
 }
-
-@Composable
-private fun ManualProfileContent(
-    importType: ProfileImportType,
-    form: ProfileAddFormState,
-    onTypeSelected: (ProfileImportType) -> Unit,
-    onNameChange: (TextFieldValue) -> Unit,
-    onUrlChange: (TextFieldValue) -> Unit,
-    onAgeSecretKeyChange: (TextFieldValue) -> Unit,
-    onPickFile: () -> Unit,
-) {
-    // The age key is a secret: it types as dots until the row's own eye is tapped.
-    var ageSecretVisible by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
-    ) {
-        AppCard(applyHorizontalPadding = false) {
-            Column {
-                ProfileTypeSelector(
-                    selectedImportType = importType,
-                    onTypeSelected = onTypeSelected,
-                )
-                ProfileNameField(
-                    value = form.name.value,
-                    onValueChange = onNameChange,
-                    hint = YumeTxt.ProfilesPage.Input.Optional,
-                )
-            }
-        }
-
-        AppCard(applyHorizontalPadding = false) {
-            Column {
-                ProfileSourceField(
-                    sourceType = importType.sourceProfileType(),
-                    urlValue = form.url.value,
-                    onUrlChange = onUrlChange,
-                    fileSizeText = profileFileSizeText(form.fileSize.value),
-                    onPickFile = onPickFile,
-                    hint = YumeTxt.ProfilesPage.Input.Required,
-                )
-
-                ProfileAgeSecretField(
-                    value = form.ageSecretKey.value,
-                    onValueChange = onAgeSecretKeyChange,
-                    visible = ageSecretVisible,
-                    onVisibilityChange = { ageSecretVisible = it },
-                    hint = YumeTxt.ProfilesPage.Input.Optional,
-                )
-            }
-        }
-
-        if (form.error.value.isNotEmpty()) {
-            AppText(
-                text = form.error.value,
-                color = AppTheme.scheme.destructive,
-                style = AppTheme.type.body2,
-            )
-        }
-    }
-}
-
-private fun ProfileImportType.spinnerTitle(): String =
-    when (this) {
-        ProfileImportType.Url -> YumeTxt.ProfilesPage.Type.Subscription
-        ProfileImportType.LocalFile -> YumeTxt.ProfilesPage.Type.LocalFile
-        ProfileImportType.Qr -> YumeTxt.ProfilesPage.Type.QrScan
-    }
-
-// The QR scanner yields a subscription URL, so only the two manual types differ here.
-private fun ProfileImportType.sourceProfileType(): Profile.Type =
-    when (this) {
-        ProfileImportType.Url,
-        ProfileImportType.Qr -> Profile.Type.Url
-        ProfileImportType.LocalFile -> Profile.Type.File
-    }
-
-private fun profileImportTypeOptions(): List<GlassDropdownOption<ProfileImportType>> =
-    ProfileImportType.entries.map { type ->
-        GlassDropdownOption(
-            value = type,
-            label = type.spinnerTitle(),
-        )
-    }

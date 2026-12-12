@@ -38,7 +38,6 @@ internal data class ProfileDraft(
 
 internal class ProfileSubmissionActions(
     val hideKeyboard: () -> Unit,
-    val clearError: () -> Unit,
     val showError: (String) -> Unit,
     val addProfile: AddProfile,
 )
@@ -58,7 +57,6 @@ internal fun submitProfile(
         return
     }
 
-    actions.clearError()
     if (draft.importType == ProfileImportType.Url) {
         actions.addProfile(
             draft.name.ifBlank { YumeTxt.ProfilesPage.Input.NewProfile },

@@ -28,25 +28,27 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.presentation.util.*
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import java.util.*
-import kotlin.math.max
-
-private const val DownloadSheetHeightFraction = 0.3f
-private const val DownloadCompleteSheetHeightFraction = 0.42f
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun AddProfileSheet(
     show: Boolean,
+    overrides: OverrideConfigViewModel,
+    onOverrideAdded: () -> Unit,
     form: ProfileAddFormState,
     onDismiss: () -> Unit,
     importUrl: String? = null,
@@ -62,9 +64,12 @@ internal fun AddProfileSheet(
     downloadProgress: DownloadProgress?,
     onDownloadComplete: () -> Unit,
 ) {
-    val configuration = LocalConfiguration.current
-    val downloadSheetContentHeight = configuration.screenHeightDp.dp * DownloadSheetHeightFraction
-    val downloadCompleteSheetContentHeight = configuration.screenHeightDp.dp * DownloadCompleteSheetHeightFraction
+    val pager = rememberPagerState { ConfigTab.entries.size }
+    // The caller owns the large-detent state: the sheet then keeps one presentation height through a busy
+    // round-trip instead of re-showing itself from a remembered content height while it closes.
+    val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
+    var overrideForm by remember { mutableStateOf(OverrideAddForm()) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var selectedImportType by form.importType
@@ -73,8 +78,6 @@ internal fun AddProfileSheet(
     var filePath by form.filePath
     var fileSize by form.fileSize
     var ageSecretKeyTextFieldValue by form.ageSecretKey
-    var error by form.error
-    var stableSheetHeightPx by form.stableHeightPx
 
     // One in-flight signal: the view model raises download progress on submit and clears it when the
     // import fails or the sheet finishes, so the sheet never owns a second copy of that fact.
@@ -113,33 +116,36 @@ internal fun AddProfileSheet(
             }
         }
 
-    LaunchedEffect(selectedImportType) {
-        if (selectedImportType == ProfileImportType.Qr && !hasCameraPermission) {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
+    val scanning =
+        show &&
+            pager.currentPage == ConfigTab.Subscription.ordinal &&
+            !pager.isScrollInProgress &&
+            selectedImportType == ProfileImportType.Qr &&
+            !isDownloading
+    LaunchedEffect(scanning) {
+        if (scanning && !hasCameraPermission) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    val showCameraPreview = show && selectedImportType == ProfileImportType.Qr && !isDownloading && hasCameraPermission
-
     LaunchedEffect(show, importUrl) {
-        if (show) {
-            form.reset()
-            if (!importUrl.isNullOrBlank()) {
-                selectedImportType = ProfileImportType.Url
-                applyUrlText(importUrl)
-            } else {
-                selectedImportType = ProfileImportType.Url
-                readClipboardSubscriptionUrl(context)?.let(applyUrlText)
-            }
-        }
+        if (!show) return@LaunchedEffect
+        // The form is reset by the open action, before the sheet presents, so opening never rewrites the body it
+        // just laid out. The clipboard is a binder call: read it off the main thread or it stalls the first frame.
+        overrideForm = OverrideAddForm()
+        selectedImportType = ProfileImportType.Url
+        pager.requestScrollToPage(ConfigTab.Subscription.ordinal)
+        val prefill =
+            importUrl?.takeIf { it.isNotBlank() }
+                ?: withContext(Dispatchers.IO) { readClipboardSubscriptionUrl(context) }
+        prefill?.let(applyUrlText)
     }
     val selectQrImage = rememberQrImagePicker(context = context, onQrDecoded = applyScannedUrl)
     val pickConfigFile =
         rememberProfileConfigFilePicker(
             context = context,
             onFileSelected = { uri, fileName ->
+                // Cancelling the picker leaves the existing URL and import mode untouched.
+                selectedImportType = ProfileImportType.LocalFile
                 filePath = uri.toString()
-                error = ""
                 fileSize = readDisplaySize(context, uri)
                 if (nameTextFieldValue.text.isBlank() || nameTextFieldValue.text == fileName) {
                     applyNameText(
@@ -150,10 +156,15 @@ internal fun AddProfileSheet(
                     )
                 }
             },
-            onUnsupportedFile = { error = YumeTxt.ProfilesPage.Validation.YamlOnly },
+            onUnsupportedFile = { context.toast(YumeTxt.ProfilesPage.Validation.YamlOnly, Toast.LENGTH_LONG) },
         )
 
-    val dismissSheet = { if (!isDownloading) onDismiss() }
+    val dismissSheet = {
+        if (!isDownloading && !overrideForm.busy) {
+            selectedImportType = ProfileImportType.Url
+            onDismiss()
+        }
+    }
 
     val actions =
         ProfileAddSheetActions(
@@ -171,42 +182,40 @@ internal fun AddProfileSheet(
                     actions =
                         ProfileSubmissionActions(
                             hideKeyboard = { keyboardController?.hide() },
-                            clearError = { error = "" },
-                            showError = { error = it },
+                            showError = { context.toast(it, Toast.LENGTH_LONG) },
                             addProfile = onAddProfile,
                         ),
                     draft = draft,
                 )
             },
             selectType = {
+                keyboardController?.hide()
                 selectedImportType = it
-                form.clearTypeInput()
             },
-            changeName = { value ->
-                nameTextFieldValue = value
-                error = ""
-            },
-            changeUrl = { value ->
-                urlTextFieldValue = value
-                error = ""
-            },
+            changeName = { value -> nameTextFieldValue = value },
+            changeUrl = { value -> urlTextFieldValue = value },
             changeAgeSecretKey = { ageSecretKeyTextFieldValue = it },
-            updateHeight = { height -> stableSheetHeightPx = max(stableSheetHeightPx, height) },
-            pickFile = pickConfigFile,
+            pickFile = {
+                keyboardController?.hide()
+                pickConfigFile()
+            },
             selectQrImage = selectQrImage,
             qrScanned = applyScannedUrl,
         )
     ProfileAddSheetContent(
         actions = actions,
+        pager = pager,
+        overrideForm = overrideForm,
+        onSubmitOverride = {
+            keyboardController?.hide()
+            scope.launch { overrideForm.submit(context, overrides, onOverrideAdded) }
+        },
         show = show,
         phase = phase,
         selectedImportType = selectedImportType,
         form = form,
         hasCameraPermission = hasCameraPermission,
-        showCameraPreview = showCameraPreview,
-        downloadProgress = downloadProgress,
-        stableHeightPx = stableSheetHeightPx,
-        downloadHeight = downloadSheetContentHeight,
-        downloadCompleteHeight = downloadCompleteSheetContentHeight,
+        showCameraPreview = scanning && hasCameraPermission,
+        sheetState = sheetState,
     )
 }

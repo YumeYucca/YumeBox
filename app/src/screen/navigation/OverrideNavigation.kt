@@ -22,6 +22,9 @@
 
 package com.github.yumeyucca.yumebox.screen.navigation
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -30,25 +33,36 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.feature.editor.screen.ConfigPreviewScreen
-import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideListScreen
+import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideList
+import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideListMenuState
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
+import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewRequest
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalConfigPreviewSlot
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import kotlinx.coroutines.launch
-import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun OverrideScreen(navigator: Navigator) {
-    // Must share the same ViewModelStoreOwner instance as OverrideListScreen (koinViewModel),
-    // not koinInject — inject creates/returns a separate instance and first paint stays empty.
-    val overrideConfigViewModel: OverrideConfigViewModel = koinViewModel()
+internal fun ProfileOverrides(
+    listState: LazyListState,
+    navigator: Navigator,
+    innerPadding: PaddingValues,
+    scrollBehavior: AppScrollBehavior,
+    menu: OverrideListMenuState,
+    overrideConfigViewModel: OverrideConfigViewModel,
+    header: LazyListScope.() -> Unit = {},
+) {
     val configPreviewSlot = LocalConfigPreviewSlot.current
     val scope = rememberCoroutineScope()
 
-    OverrideListScreen(
+    OverrideList(
+        listState = listState,
+        innerPadding = innerPadding,
+        scrollBehavior = scrollBehavior,
+        menu = menu,
         viewModel = overrideConfigViewModel,
+        header = header,
         onOpenCodeEditor = { config ->
             // The stored content is read from disk, so the request is built on a coroutine: doing
             // it inline would block the frame that opens the editor.
