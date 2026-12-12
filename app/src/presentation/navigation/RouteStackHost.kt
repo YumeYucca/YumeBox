@@ -101,6 +101,7 @@ internal fun RouteStackHost(
 ) {
     val childStack by stack.value.subscribeAsState()
     val configPreviewSlot = remember { ConfigPreviewSlot() }
+    val root = childStack.items.first().instance
     CompositionLocalProvider(
         LocalNavigator provides stack.navigator,
         LocalConfigPreviewSlot provides configPreviewSlot,
@@ -110,7 +111,14 @@ internal fun RouteStackHost(
             modifier = Modifier.fillMaxSize(),
             animation = animation,
         ) { child ->
-            child.instance.Content()
+            // Both routes are composed during a transition. Never add a back button to the departing root.
+            val page = child.instance
+            val pageBack: (() -> Unit)? =
+                if (page === root) null
+                else remember(stack, page) {
+                    { if (stack.value.value.active.instance === page) stack.navigator.pop() }
+                }
+            CompositionLocalProvider(LocalPageBack provides pageBack) { page.Content() }
         }
     }
 }

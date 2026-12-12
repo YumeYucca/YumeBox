@@ -29,25 +29,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalNavigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.profile.ProfileAction
 import com.github.yumeyucca.yumebox.presentation.profile.ProfileActionsMenu
 import com.github.yumeyucca.yumebox.presentation.profile.ProfileCard
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTrailingAction
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
+import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.glassBackdropSource
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.Plus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
@@ -56,7 +65,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 /** Which card's actions menu is on screen, and the badge it morphs out of. */
 private class ProfileActionsTarget(
     val profile: Profile,
-    val anchor: AppPopupAnchor,
+    val anchor: GlasmioMenuAnchorState,
+    val cardBounds: Rect,
 )
 
 @Composable
@@ -89,12 +99,8 @@ internal fun ProfilesPageContent(
     // The menu lives at the page root: its layers are page-sized and the card sits in a clipping
     // list.
     var actionsTarget by remember { mutableStateOf<ProfileActionsTarget?>(null) }
-    var actionsShow by remember { mutableStateOf(false) }
 
     fun onProfileAction(profile: Profile, action: ProfileAction) {
-        // Consume the menu once. Ignore a second tap during dismissal or a callback from the previous card.
-        if (!actionsShow || actionsTarget?.profile?.uuid != profile.uuid) return
-        actionsShow = false
         ifIdle {
             when (action) {
                 ProfileAction.Toggle -> {
@@ -121,23 +127,15 @@ internal fun ProfilesPageContent(
 
                 ProfileAction.Delete -> {
                     state.deleteTarget = profile
-                    scope.launch {
-                        // Give the glass action menu time to finish collapsing before opening
-                        // confirmation.
-                        delay(300)
-                        state.showDelete = true
-                    }
+                    state.showDelete = true
                 }
             }
         }
     }
 
-    val openProfileActions: (Profile, AppPopupAnchor) -> Unit = { profile, anchor ->
+    val openProfileActions: (ProfileActionsTarget) -> Unit = { target ->
         ifIdle {
-            if (!actionsShow) {
-                actionsTarget = ProfileActionsTarget(profile, anchor)
-                actionsShow = true
-            }
+            if (isActive && actionsTarget == null) actionsTarget = target
         }
     }
 
@@ -145,36 +143,30 @@ internal fun ProfilesPageContent(
     // instead of the top bar's action area. Sorting is drag-and-drop on the list itself.
     BottomBarTrailingAction(isActive = isActive, onClick = addProfile) {
         AppIcon(
-            imageVector = Yume.BadgePlus,
+            imageVector = Lucide.Plus,
             contentDescription = YumeTxt.ProfilesPage.Action.AddProfile,
             modifier = Modifier.size(UiDp.dp24),
-            tint = AppTheme.scheme.content,
         )
     }
-    val fallbackAnchor = rememberAppPopupAnchor()
     val target = actionsTarget
     val targetProfile = target?.let { current -> profiles.firstOrNull { it.uuid == current.profile.uuid } }
-    LaunchedEffect(target, targetProfile) { if (target != null && targetProfile == null) actionsShow = false }
-    // Keep the original icon and anchor while a removed profile's menu animates out.
-    val menuProfile = targetProfile ?: target?.profile
-    val menuAnchor = target?.anchor ?: fallbackAnchor
+    val showMenu = isActive && targetProfile != null
+    LaunchedEffect(target, showMenu) {
+        if (!showMenu && actionsTarget === target) actionsTarget = null
+    }
+    // Record only while the popup needs the page, and never include the popup in its own sample.
+    val menuBackdrop = if (showMenu) rememberLayerBackdrop() else null
 
     Box(Modifier.fillMaxSize()) {
         AppScaffold(
+            modifier =
+                if (menuBackdrop != null) {
+                    Modifier.glassBackdropSource(menuBackdrop).trackBackdropPosition(menuBackdrop)
+                } else Modifier,
             topBar = {
                 TopBar(
                     title = YumeTxt.ProfilesPage.Title,
                     scrollBehavior = scrollBehavior,
-                )
-            },
-            pageOverlay = {
-                ProfileActionsMenu(
-                    show = actionsShow && targetProfile != null,
-                    onDismiss = { actionsShow = false },
-                    anchor = menuAnchor,
-                    profile = menuProfile,
-                    isDownloading = isBusy,
-                    onAction = ::onProfileAction,
                 )
             },
         ) { innerPadding ->
@@ -208,6 +200,23 @@ internal fun ProfilesPageContent(
                 )
             }
         }
+        if (target != null && targetProfile != null && menuBackdrop != null) {
+            key(target) {
+                ProfileActionsMenu(
+                    anchor = target.anchor,
+                    cardBounds = target.cardBounds,
+                    backdrop = menuBackdrop,
+                    profile = targetProfile,
+                    isDownloading = isBusy,
+                    onClosed = { action ->
+                        if (actionsTarget === target) {
+                            actionsTarget = null
+                            if (action != null) onProfileAction(targetProfile, action)
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -219,7 +228,7 @@ private fun ProfilesList(
     scrollBehavior: AppScrollBehavior,
     isDownloading: Boolean,
     onReorderProfiles: (Int, Int) -> Unit,
-    onActionsOpen: (Profile, AppPopupAnchor) -> Unit,
+    onActionsOpen: (ProfileActionsTarget) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val reorderState =
@@ -231,14 +240,20 @@ private fun ProfilesList(
         topPadding = UiDp.dp20,
     ) {
         items(items = profiles, key = { it.uuid.toString() }) { profile ->
-            val actionsAnchor = rememberAppPopupAnchor()
+            val actionsAnchor = rememberGlasmioMenuAnchorState()
+            var card by remember { mutableStateOf<LayoutCoordinates?>(null) }
             ReorderableItem(reorderState, key = profile.uuid.toString()) { _ ->
                 ProfileCard(
                     profile = profile,
                     isDownloading = isDownloading,
                     actionsAnchor = actionsAnchor,
-                    onActionsClick = { onActionsOpen(profile, actionsAnchor) },
-                    modifier = Modifier.longPressDraggableHandle(),
+                    onActionsClick = {
+                        val bounds = card?.takeIf { it.isAttached }?.boundsInWindow()
+                        if (bounds != null && !bounds.isEmpty) {
+                            onActionsOpen(ProfileActionsTarget(profile, actionsAnchor, bounds))
+                        }
+                    },
+                    modifier = Modifier.longPressDraggableHandle().onGloballyPositioned { card = it },
                 )
             }
         }

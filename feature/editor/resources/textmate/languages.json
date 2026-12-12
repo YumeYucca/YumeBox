@@ -1,0 +1,21 @@
+{
+  "languages": [
+    {
+      "grammar": "textmate/yaml/syntaxes/yaml.tmLanguage.json",
+      "name": "yaml",
+      "scopeName": "source.yaml",
+      "extensions": [
+        "yaml",
+        "yml"
+      ]
+    },
+    {
+      "grammar": "textmate/json/syntaxes/json.tmLanguage.json",
+      "name": "json",
+      "scopeName": "source.json",
+      "extensions": [
+        "json"
+      ]
+    }
+  ]
+}

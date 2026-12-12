@@ -2,8 +2,8 @@
 -include ../core/consumer-rules.pro
 -keep class androidx.core.app.CoreComponentFactory { *; }
 
-# language-textmate uses the native Oniguruma backend; Joni is an optional fallback.
--dontwarn org.joni.**
+# language-textmate uses the native Oniguruma backend. jcodings is excluded, so its references
+# warn; the keep and dontwarn rules live in app/src/main/keepRules/proguard-rules.keep.
 
 # Shizuku / Sui: the API uses hidden-API reflection and the UserService is instantiated by name.
 # The moe.shizuku.server AIDL interfaces must keep their names: the Binder descriptor is the

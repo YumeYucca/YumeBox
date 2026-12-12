@@ -22,18 +22,13 @@
 
 package com.github.yumeyucca.yumebox.feature.editor.screen
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
-import com.github.yumeyucca.yumebox.feature.editor.component.EditorExitGuard
 import com.github.yumeyucca.yumebox.feature.editor.component.EditorSurface
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
 import com.github.yumeyucca.yumebox.feature.editor.viewmodel.ConfigEditorViewModel
 import com.github.yumeyucca.yumebox.feature.editor.viewmodel.ConfigType
-import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
-import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import org.koin.androidx.compose.koinViewModel
 
@@ -52,8 +47,6 @@ fun ConfigEditorScreen(
             initialContent = initialContent,
             language = language,
         )
-    val scrollBehavior = rememberAppScrollBehavior()
-
     LaunchedEffect(configId) {
         viewModel.loadConfig(
             configId = configId,
@@ -68,28 +61,16 @@ fun ConfigEditorScreen(
         }
     }
 
-    AppScaffold(
-        topBar = {
-            TopBar(
-                title =
-                    when (configType) {
-                        ConfigType.Override -> YumeTxt.Editor.Title.Override
-                        ConfigType.Profile -> YumeTxt.Editor.Title.Profile
-                    },
-                scrollBehavior = scrollBehavior,
-            )
-        }
-    ) { paddingValues ->
-        EditorSurface(
-            state = editorState,
-            onTextChange = { content -> viewModel.updateDraft(content) },
-            paddingValues = paddingValues,
-        )
-
-        EditorExitGuard(
-            hasUnsavedChanges = session.isDirty || editorState.isModified,
-            onNavigateUp = navigator::navigateUp,
-            onDiscard = viewModel::discardDraft,
-        )
-    }
+    EditorSurface(
+        title =
+            when (configType) {
+                ConfigType.Override -> YumeTxt.Editor.Title.Override
+                ConfigType.Profile -> YumeTxt.Editor.Title.Profile
+            },
+        state = editorState,
+        onTextChange = viewModel::updateDraft,
+        hasUnsavedChanges = session.isDirty || editorState.isModified,
+        onNavigateUp = navigator::navigateUp,
+        onDiscard = viewModel::discardDraft,
+    )
 }

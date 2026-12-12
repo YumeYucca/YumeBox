@@ -54,6 +54,8 @@ import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTabs
 import com.github.yumeyucca.yumebox.presentation.shell.MainPagerState
 import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReservedHeight
 import com.github.yumeyucca.yumebox.presentation.shell.rememberMainPagerFlingBehavior
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalPageBack
+import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.LocalOverlayBackdrop
@@ -61,6 +63,10 @@ import com.github.yumeyucca.yumebox.presentation.theme.LocalRootOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.verticalBounceContentTransform
 import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
+import io.github.neoruaa.glasmio.glass.glassBackdropSource
+import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 
 /**
  * Hosts the main pager (and optional tablet dual-pane shell).
@@ -243,7 +249,7 @@ private fun paneInnerPadding(
     val endInset = systemBars.calculateEndPadding(layoutDirection)
     return PaddingValues(
         top = scaffoldPadding.calculateTopPadding(),
-        bottom = scaffoldPadding.calculateBottomPadding() + bottomExtra,
+        bottom = maxOf(scaffoldPadding.calculateBottomPadding(), bottomExtra),
         start = startInset.takeIf { horizontalInset != PaneHorizontalInset.End } ?: UiDp.dp0,
         end = endInset.takeIf { horizontalInset != PaneHorizontalInset.Start } ?: UiDp.dp0,
     )
@@ -260,13 +266,14 @@ private fun MainPagerHost(
     home: MoeHomeFrame,
     onOpenPanel: () -> Unit,
 ) {
+    // The floating bar samples the live pager without replaying it: recording only, no reuse.
+    val pagerBackdrop = rememberLayerBackdrop()
+    val bottomBackdrop = rememberSharedGlassBackdrop(pagerBackdrop, pagerBackdrop)
+    val pagerModifier = Modifier.fillMaxSize().glassBackdropSource(pagerBackdrop).trackBackdropPosition(pagerBackdrop)
+    val returnHome: () -> Unit = remember(mainPagerState) { { mainPagerState.animateToPage(0) } }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
-            modifier =
-                Modifier.fillMaxSize().let { modifier ->
-                    val glassBackdrop = LocalGlassBackdrop.current
-                    if (glassBackdrop != null) modifier.appLayerBackdrop(glassBackdrop) else modifier
-                },
+            modifier = pagerModifier,
             state = mainPagerState.pagerState,
             beyondViewportPageCount = (tabs.visible.size - 1).coerceAtLeast(0),
             flingBehavior = pagerFlingBehavior,
@@ -279,17 +286,20 @@ private fun MainPagerHost(
                 ),
         ) { page ->
             val destination = tabs.destinationAt(page)
-            MainRootPageContent(
-                state =
-                    MainRootPageState(
-                        destination = destination,
-                        mainInnerPadding = mainInnerPadding,
-                        home = home,
-                        isActive = destination == tabs.settled,
-                        windowLayoutMode = layoutMode,
-                        onOpenPanel = onOpenPanel,
-                    )
-            )
+            val back = if (page == 0) null else returnHome
+            CompositionLocalProvider(LocalPageBack provides back) {
+                MainRootPageContent(
+                    state =
+                        MainRootPageState(
+                            destination = destination,
+                            mainInnerPadding = mainInnerPadding,
+                            home = home,
+                            isActive = destination == tabs.settled,
+                            windowLayoutMode = layoutMode,
+                            onOpenPanel = onOpenPanel,
+                        )
+                )
+            }
         }
 
         Column(
@@ -297,10 +307,9 @@ private fun MainPagerHost(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Bottom,
         ) {
-            BottomBarContent(
-                isVisible = bottomBarVisible,
-                destinations = tabs.visible,
-            )
+            AppGlassContent(bottomBackdrop) {
+                BottomBarContent(isVisible = bottomBarVisible, destinations = tabs.visible)
+            }
         }
     }
 }

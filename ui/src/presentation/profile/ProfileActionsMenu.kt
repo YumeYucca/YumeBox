@@ -22,17 +22,25 @@
 
 package com.github.yumeyucca.yumebox.presentation.profile
 
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.AppPopupAnchor
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import top.yukonga.miuix.kmp.glass.GlassPopupItem
-import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -58,78 +66,62 @@ sealed interface ProfileAction {
     data object Delete : ProfileAction
 }
 
-/**
- * A profile's action menu.
- *
- * The page composes it at its root — the menu draws page-sized layers, and the card it belongs to sits inside a
- * scrolling list that would clip them. The panel morphs out of the card's read-only status icon [anchor].
- *
- * [GlassPopupItem] applies the destructive color to both the delete icon and its label.
- */
+/** The card owns the trigger. Keep the popup mounted until Glasmio has restored its status icon. */
 @Composable
-fun BoxScope.ProfileActionsMenu(
-    show: Boolean,
-    onDismiss: () -> Unit,
-    anchor: AppPopupAnchor,
-    profile: Profile?,
+fun ProfileActionsMenu(
+    anchor: GlasmioMenuAnchorState,
+    cardBounds: Rect,
+    backdrop: Backdrop,
+    profile: Profile,
     isDownloading: Boolean,
-    onAction: (Profile, ProfileAction) -> Unit,
+    onClosed: (ProfileAction?) -> Unit,
 ) {
     val strings = YumeTxt.Component.ProfileCard
-    // Rows that mutate the profile wait for an import to finish: it owns the same files.
-    val rowsEnabled = !isDownloading
+    val canUpdate = profile.type == Profile.Type.Url
+    var expanded by remember { mutableStateOf(true) }
+    var pending by remember { mutableStateOf<ProfileAction?>(null) }
+    val finish by rememberUpdatedState(onClosed)
+    // A partially scrolled card can be tapped below a fully clipped badge. Never wait for that badge to appear.
+    val badgeBounds = remember(anchor) { anchor.bounds?.takeUnless { it.isEmpty } }
 
-    GlassTransformPopup(
-        show = show && profile != null,
-        onDismissRequest = onDismiss,
-        anchor = anchor.delegate,
-        backdrop = glassSurfaceBackdrop()?.delegate,
-        anchorAlpha = 0f,
-        anchorContent = {
-            if (profile != null) {
-                ProfileEnabledToggleVisual(
-                    isActive = profile.active,
-                    enabled = !isDownloading,
-                    activeColor = profileActiveColor(profile),
-                )
+    AppGlassContent(backdrop) {
+        GlasmioMenu(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            itemCount = if (canUpdate) 5 else 4,
+            menuAnchorState = anchor,
+            externalAnchorBounds = badgeBounds ?: cardBounds,
+            morphFromAnchor = badgeBounds != null,
+            anchor = {},
+            onClosed = { finish(pending) },
+        ) { menuBackdrop, close ->
+            val select: (ProfileAction) -> Unit = { action ->
+                if (expanded && !isDownloading) {
+                    pending = action
+                    close()
+                }
             }
-        },
-    ) {
-        val current = profile ?: return@GlassTransformPopup
-        val dispatch: (ProfileAction) -> Unit = { action -> onAction(current, action) }
-        MenuRow(
-            text = if (current.active) strings.Disable else strings.Enable,
-            icon = MiuixIcons.Symbol.Play,
-            enabled = rowsEnabled,
-            onClick = { dispatch(ProfileAction.Toggle) },
-        )
-        MenuRow(
-            text = strings.Edit,
-            icon = MiuixIcons.Symbol.Edit,
-            enabled = rowsEnabled,
-            onClick = { dispatch(ProfileAction.Edit) },
-        )
-        MenuRow(
-            text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
-            icon = MiuixIcons.Symbol.Settings,
-            enabled = rowsEnabled,
-            onClick = { dispatch(ProfileAction.OverrideSettings) },
-        )
-        if (current.type == Profile.Type.Url) {
+            val enabled = !isDownloading
             MenuRow(
-                text = strings.Update,
-                icon = MiuixIcons.Symbol.Refresh,
-                enabled = rowsEnabled,
-                onClick = { dispatch(ProfileAction.Update) },
-            )
+                text = if (profile.active) strings.Disable else strings.Enable,
+                icon = MiuixIcons.Symbol.Play,
+                backdrop = menuBackdrop,
+                enabled = enabled,
+            ) { select(ProfileAction.Toggle) }
+            MenuRow(strings.Edit, MiuixIcons.Symbol.Edit, menuBackdrop, enabled) { select(ProfileAction.Edit) }
+            MenuRow(
+                text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
+                icon = MiuixIcons.Symbol.Settings,
+                backdrop = menuBackdrop,
+                enabled = enabled,
+            ) { select(ProfileAction.OverrideSettings) }
+            if (canUpdate) {
+                MenuRow(strings.Update, MiuixIcons.Symbol.Refresh, menuBackdrop, enabled) { select(ProfileAction.Update) }
+            }
+            MenuRow(strings.Delete, MiuixIcons.Symbol.Delete, menuBackdrop, enabled, destructive = true) {
+                select(ProfileAction.Delete)
+            }
         }
-        MenuRow(
-            text = strings.Delete,
-            icon = MiuixIcons.Symbol.Delete,
-            enabled = rowsEnabled,
-            contentColor = AppTheme.scheme.destructive,
-            onClick = { dispatch(ProfileAction.Delete) },
-        )
     }
 }
 
@@ -137,15 +129,24 @@ fun BoxScope.ProfileActionsMenu(
 private fun MenuRow(
     text: String,
     icon: VariableSymbol,
+    backdrop: Backdrop,
     enabled: Boolean,
+    destructive: Boolean = false,
     onClick: () -> Unit,
-    contentColor: Color = AppTheme.scheme.onSurfaceContainer,
 ) {
-    GlassPopupItem(
-        text = text,
-        icon = remember(icon) { icon.toImageVector() },
+    GlasmioMenuItem(
+        title = text,
+        icon = {
+            AppIcon(
+                imageVector = remember(icon) { icon.toImageVector() },
+                contentDescription = null,
+                modifier = Modifier.size(UiDp.dp20),
+                tint = if (destructive) GlasmioTheme.colors.destructive else GlasmioTheme.colors.content,
+            )
+        },
         enabled = enabled,
-        contentColor = contentColor,
+        destructive = destructive,
+        backdrop = backdrop,
         onClick = onClick,
     )
 }

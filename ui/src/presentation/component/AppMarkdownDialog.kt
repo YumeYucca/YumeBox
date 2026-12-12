@@ -40,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.markdown.MarkdownContent
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Update/changelog dialog with a GitHub-flavored Markdown body and an optional download state.
@@ -71,6 +73,17 @@ fun AppMarkdownDialog(
         title = title,
         modifier = modifier,
         onDismissRequest = onDismissRequest,
+        buttons =
+            if (busy) {
+                emptyList()
+            } else {
+                glasmioDialogButtons(
+                    onCancel = onDismissRequest,
+                    onConfirm = onConfirm,
+                    cancelText = dismissText,
+                    confirmText = confirmText,
+                )
+            },
     ) {
         AppDialogColumn(modifier = Modifier.animateContentSize()) {
             if (busy) {
@@ -79,12 +92,14 @@ fun AppMarkdownDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
                 ) {
-                    InfiniteProgressIndicator(modifier = Modifier.size(UiDp.dp24))
+                    val glasmio = LocalGlasmioDialogButtons.current
+                    if (glasmio) GlasmioProgressIndicator(size = UiDp.dp24)
+                    else InfiniteProgressIndicator(modifier = Modifier.size(UiDp.dp24))
                     busyText?.let { text ->
-                        Text(
+                        AppText(
                             text = text,
-                            style = MiuixTheme.textStyles.subtitle,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = if (glasmio) IosTypography.subheadline else AppTheme.type.subtitle,
+                            color = if (glasmio) LocalGlassColors.current.secondaryContent else AppTheme.scheme.secondaryContent,
                         )
                     }
                 }

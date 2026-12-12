@@ -22,9 +22,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,14 +31,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import com.github.panpf.sketch.AsyncImage as SketchAsyncImage
 import com.github.panpf.sketch.request.ImageRequest
 import com.github.panpf.sketch.state.IntColorDrawableStateImage
@@ -50,13 +50,15 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.displayedSelectionDelay
 import com.github.yumeyucca.yumebox.domain.model.resolveTerminalProxy
-import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.component.AppCard
+import com.github.yumeyucca.yumebox.presentation.component.AppChip
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.chevron
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
 
 internal fun LazyListScope.nodeGroupItems(
     groups: List<ProxyGroupInfo>,
@@ -90,8 +92,6 @@ internal fun NodeGroupCard(
     onTestClick: (ProxyGroupInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardShape = RoundedCornerShape(AppTheme.radii.radius24)
-    val interactionSource = remember { MutableInteractionSource() }
     val currentProxy =
         remember(group.now, allGroups) {
             allGroups.resolveTerminalProxy(group.now) ?: group.proxies.firstOrNull { it.name == group.now }
@@ -116,28 +116,15 @@ internal fun NodeGroupCard(
             )
         }
     val currentDelay = remember(group.now, allGroups) { allGroups.displayedSelectionDelay(group) }
+    val selectionInset = UiDp.dp10
 
-    Column(
-        modifier =
-            modifier
-                // Keep the press motion outside the card's visual layers so the shadow, shape,
-                // background, and content move as one card. Use one clickable node rather than a
-                // separate pressable + clickable pair, which can compete for the same gesture.
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = appSinkFeedback(),
-                    onClick = { onClick(group) },
-                )
-                .shadow(
-                    elevation = UiDp.dp4,
-                    shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.05f),
-                    spotColor = Color.Black.copy(alpha = 0.05f),
-                )
-                .clip(cardShape)
-                .background(AppTheme.scheme.background)
-                .padding(horizontal = UiDp.dp16, vertical = UiDp.dp10),
-        verticalArrangement = Arrangement.spacedBy(UiDp.dp8),
+    AppCard(
+        // Clear only the card's pixels, never the page or a neighbouring row during a transition.
+        modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        applyHorizontalPadding = false,
+        insideMargin = PaddingValues(horizontal = UiDp.dp16, vertical = UiDp.dp10),
+        onClick = { onClick(group) },
+        pressFeedback = true,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -164,27 +151,33 @@ internal fun NodeGroupCard(
                         color = AppTheme.scheme.content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).padding(start = selectionInset),
                     )
-                    val primary = AppTheme.scheme.accent
-                    AppText(
+                    AppChip(
                         text = group.type,
-                        style = AppTheme.type.footnote1.copy(fontSize = 10.sp),
-                        color = primary,
-                        modifier =
-                            Modifier.padding(start = UiDp.dp8)
-                                .clip(RoundedCornerShape(UiDp.dp100))
-                                .background(AppTheme.scheme.accent.copy(alpha = 0.1f))
-                                .padding(horizontal = UiDp.dp8, vertical = UiDp.dp3),
+                        color = AppTheme.scheme.accent,
+                        onClick = { onTestClick(group) },
+                        enabled = !isDelayTesting,
+                        leading = {
+                            RotatingCircleGauge(
+                                isRotating = isDelayTesting,
+                                modifier = Modifier.size(AppTheme.sizes.nodeTagIconSize),
+                            )
+                        },
                     )
                 }
 
                 Box(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(UiDp.dp14))
-                            .background(inactiveSurfaceColor())
-                            .padding(horizontal = UiDp.dp10, vertical = UiDp.dp6)
+                            .drawBehind {
+                                drawRoundRect(
+                                    color = Color.Transparent,
+                                    cornerRadius = CornerRadius(UiDp.dp14.toPx()),
+                                    blendMode = BlendMode.Clear,
+                                )
+                            }
+                            .padding(horizontal = selectionInset, vertical = UiDp.dp6)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -242,7 +235,7 @@ private fun GroupDelayLabel(proxyName: String, fallbackDelay: Int) {
             Yume.chevron,
             contentDescription = null,
             modifier = Modifier.size(UiDp.dp18),
-            tint = AppTheme.colors.state.subtleDivider,
+            tint = AppTheme.scheme.tertiaryContent,
         )
     }
 }

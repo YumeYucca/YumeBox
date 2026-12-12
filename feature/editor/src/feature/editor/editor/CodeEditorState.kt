@@ -18,91 +18,81 @@
  *
  */
 
-@file:Suppress("UnusedSymbol", "FunctionName")
-
 package com.github.yumeyucca.yumebox.feature.editor.editor
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
+import com.github.yumeyucca.yumebox.feature.editor.engine.CodeDocumentState
 import com.github.yumeyucca.yumebox.feature.editor.format.CodeFormatter
-import io.github.rosemoe.sora.widget.CodeEditor
 
-/** The one default text size for every editor surface: preview, fullscreen and the dialog. */
+/** 预览、全屏和配置页共用的默认字号。 */
 internal const val DefaultEditorFontSizeSp = 14f
 
+/**
+ * 页面持有的编辑会话。正文、选区和撤销栈在 [document] 里，这里只记“相对哪一版算改过”。
+ */
 class CodeEditorState(
     initialContent: String = "",
     val language: LanguageScope = LanguageScope.Yaml,
 ) {
-    var editor: CodeEditor? by mutableStateOf(null)
-        internal set
+    val document = CodeDocumentState(initialContent)
 
-    /** The text-selection panel: the editor anchors it, the page hosts it. */
-    internal val selectionMenu = SelectionMenuController()
+    private var baseline = initialContent
 
-    private var canUndoState: Boolean by mutableStateOf(false)
-    private var canRedoState: Boolean by mutableStateOf(false)
+    val content: String
+        get() = document.value.text
 
-    var content: String by mutableStateOf(initialContent)
-        private set
+    val caret: Int
+        get() = document.value.selection.min
 
-    var isModified: Boolean by mutableStateOf(false)
-        private set
+    val isModified: Boolean
+        get() = content != baseline
 
+    val canUndo: Boolean
+        get() = document.canUndo
+
+    val canRedo: Boolean
+        get() = document.canRedo
+
+    /** 外部载入正文。和当前文本相同时不重置光标和撤销栈。 */
     fun loadContent(newContent: String) {
-        if (content != newContent) {
-            content = newContent
-            editor?.setText(newContent)
-        }
-        isModified = false
-        refreshHistoryState()
-    }
-
-    fun syncContentFromEditor() {
-        editor?.text?.toString()?.let { editorContent ->
-            if (content != editorContent) {
-                content = editorContent
-                isModified = true
-            }
-        }
-        refreshHistoryState()
+        baseline = newContent
+        document.syncExternal(newContent)
     }
 
     fun resetModified() {
-        isModified = false
+        baseline = content
     }
 
-    fun undo() {
-        editor?.undo()
-        syncContentFromEditor()
-    }
+    fun undo() = document.undo()
 
-    fun redo() {
-        editor?.redo()
-        syncContentFromEditor()
-    }
-
-    fun canUndo(): Boolean = canUndoState
-
-    fun canRedo(): Boolean = canRedoState
-
-    internal fun refreshHistoryState() {
-        canUndoState = editor?.canUndo() == true
-        canRedoState = editor?.canRedo() == true
-    }
+    fun redo() = document.redo()
 
     fun format(): Boolean {
-        val formatted = CodeFormatter.format(content, language)
-        return if (formatted != null && formatted != content) {
-            content = formatted
-            editor?.setText(formatted)
-            isModified = true
-            refreshHistoryState()
-            true
-        } else {
-            false
-        }
+        val formatted = CodeFormatter.format(content, language) ?: return false
+        if (formatted == content) return false
+        document.edit(TextFieldValue(formatted, TextRange(formatted.length)))
+        return true
     }
+
+    /** 用 [text] 替换当前选区；没有选区时插在光标处。 */
+    fun insert(text: String) {
+        val value = document.value
+        val start = value.selection.min
+        val end = value.selection.max
+        val next = value.text.replaceRange(start, end, text)
+        document.edit(TextFieldValue(next, TextRange(start + text.length)))
+    }
+
+    /** 符号栏的缩进键：YAML 用两个空格，不插入制表符。 */
+    fun indent() = insert("  ")
 }
+
+@Composable
+fun rememberConfiguredCodeEditorState(
+    initialContent: String,
+    language: LanguageScope,
+): CodeEditorState = remember(initialContent, language) { CodeEditorState(initialContent, language) }

@@ -98,6 +98,7 @@ fun CustomRoutingScreen(
             TopBar(
                 title = YumeTxt.MetaFeature.CustomRouting.Title,
                 scrollBehavior = scrollBehavior,
+                onBack = { saveThen(onNavigateBack) },
                 actions = {
                     AppIconButton(
                         enabled = !isSaving,

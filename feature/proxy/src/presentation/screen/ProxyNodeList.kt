@@ -21,23 +21,23 @@
 package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
+import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
 import com.github.yumeyucca.yumebox.presentation.screen.node.GroupDelayRefreshIndicator
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGridItems
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyGridTopAnchorOnReorder
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyListTopAnchorOnReorder
+import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 
 private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
@@ -50,30 +50,24 @@ private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
     }
 }
 
-/** 一页节点列表。宿主只决定取值([ProxyNodePageState]),这里只负责把这一页画出来, 所以不需要把 13 个取值再展开成 17 个参数。 */
 @Composable
 internal fun ProxyNodePage(
     page: ProxyNodePageState,
+    sortMode: ProxySortMode,
+    delayTests: DelayTestState,
+    contentPadding: PaddingValues,
+    scrollBehavior: AppScrollBehavior,
+    showCategoryTabs: Boolean,
     proxyViewModel: ProxyViewModel,
-    onTestDelay: () -> Unit,
 ) {
-    val group = page.group ?: return
-    val sortMode = page.sortMode
-    val testingGroupNames = page.testingGroupNames
-    val testingProxyNames = page.testingProxyNames
-    val twoColumnGrid = page.twoColumnNodes
-    val gridState = page.gridState
-    val searchQuery = page.searchQuery
-    val outerInnerPadding = page.outerInnerPadding
-    val mainInnerPadding = page.mainInnerPadding
-    val scrollBehavior = page.scrollBehavior
-    val listState = page.listState
+    val group = page.group
+    val searchQuery = page.query.value
+    val testingGroupNames = delayTests.groupNames
+    val testingProxyNames = delayTests.proxyNames
     val delayTestProgress = proxyViewModel.delayTestProgress
     val onTestProxyDelay = proxyViewModel::testProxyDelay
-    val onSelectProxy: (groupName: String, proxyName: String) -> Unit = proxyViewModel::selectProxy
-    val spacing = AppTheme.spacing
     val visibleProxies = remember(group.proxies, searchQuery) { group.filterNodes(searchQuery) }
-    val hasTabs = page.showCategoryTabs && !twoColumnGrid
+    val hasTabs = showCategoryTabs && page is ProxyNodePageState.ListPage
     val anchoredItemKeys =
         remember(visibleProxies, hasTabs) {
             buildList {
@@ -82,80 +76,67 @@ internal fun ProxyNodePage(
                 visibleProxies.forEach { add(it.name) }
             }
         }
-    val resolvedGridState = if (twoColumnGrid) gridState ?: rememberLazyGridState() else null
-    // 可选中分组点击即选中;不可选中的分组(自动选择/负载均衡)没有可选目标,点击改测速。
     val nodeClick =
-        remember(group, onSelectProxy, onTestDelay) {
+        remember(group, proxyViewModel) {
             nodeClickHandler(
                 group = group,
-                onSelectProxy = { proxyName -> onSelectProxy(group.name, proxyName) },
-                onTestDelay = onTestDelay,
+                onSelectProxy = { name -> proxyViewModel.selectProxy(group.name, name) },
+                onTestDelay = { proxyViewModel.testDelay(group.name) },
             )
         }
-
-    GroupDelayTestGridAnchor(
-        gridState = resolvedGridState,
-        itemKeys = anchoredItemKeys,
-        sortByLatency = sortMode == ProxySortMode.BY_LATENCY,
-        groupName = group.name,
-        testingGroupNames = testingGroupNames,
-    )
-
-    GroupDelayTestListAnchor(
-        listState = listState,
-        itemKeys = anchoredItemKeys,
-        sortByLatency = sortMode == ProxySortMode.BY_LATENCY,
-        groupName = group.name,
-        testingGroupNames = testingGroupNames,
-    )
-
-    val contentPadding =
-        PaddingValues(
-            start = UiDp.dp12,
-            end = UiDp.dp12,
-            top = outerInnerPadding.calculateTopPadding() + UiDp.dp20,
-            bottom = mainInnerPadding.calculateBottomPadding() + spacing.space12,
-        )
-
-    if (twoColumnGrid) {
-        val activeGridState = resolvedGridState ?: return
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            state = activeGridState,
-            contentPadding = contentPadding,
-            horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
-            modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, activeGridState),
-            overscrollEffect = null,
-        ) {
-            // 刷新指示器常驻前置项:只有它自己的高度在动,测速开始/结束不会把整片卡片瞬间顶下去或拽上来。
-            item(key = "__refresh_indicator__", span = { GridItemSpan(maxLineSpan) }) {
-                GroupDelayRefreshIndicator(
-                    groupName = group.name,
-                    testingGroupNames = testingGroupNames,
-                    progress = delayTestProgress,
+    val anchorOnReorder = sortMode == ProxySortMode.BY_LATENCY && group.name !in testingGroupNames
+    val listState =
+        when (page) {
+            is ProxyNodePageState.ListPage -> page.surface
+            is ProxyNodePageState.GridPage -> {
+                KeepLazyGridTopAnchorOnReorder(
+                    gridState = page.surface,
+                    itemKeys = anchoredItemKeys,
+                    enabled = anchorOnReorder,
+                    scrollToTopOnEnabled = true,
                 )
-            }
-            itemsIndexed(items = visibleProxies, key = { _, proxy -> proxy.name }) { _, proxy ->
-                NodeCard(
-                    proxy = proxy,
-                    isSelected = proxy.name == group.now,
-                    onClick = nodeClick,
-                    onTestClick = onTestProxyDelay,
-                    isDelayTesting = testingProxyNames.contains(proxy.name),
-                    showCountryFlag = true,
-                    compact = true,
-                    // 网格不能用 verticalArrangement:折叠为 0 高度的前置项也会各占一份行距。
-                    modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = UiDp.dp5),
-                )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    state = page.surface,
+                    contentPadding = contentPadding,
+                    horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
+                    modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, page.surface),
+                    overscrollEffect = null,
+                ) {
+                    // Keep the zero-height indicator out of the row spacing when the test ends.
+                    item(key = "__refresh_indicator__", span = { GridItemSpan(maxLineSpan) }) {
+                        GroupDelayRefreshIndicator(
+                            groupName = group.name,
+                            testingGroupNames = testingGroupNames,
+                            progress = delayTestProgress,
+                        )
+                    }
+                    items(visibleProxies, key = { it.name }) { proxy ->
+                        NodeCard(
+                            proxy = proxy,
+                            isSelected = proxy.name == group.now,
+                            onClick = nodeClick,
+                            onTestClick = onTestProxyDelay,
+                            isDelayTesting = testingProxyNames.contains(proxy.name),
+                            showCountryFlag = true,
+                            compact = true,
+                            modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = ProxyRowInset),
+                        )
+                    }
+                }
+                return
             }
         }
-        return
-    }
-
+    KeepLazyListTopAnchorOnReorder(
+        listState = listState,
+        itemKeys = anchoredItemKeys,
+        enabled = anchorOnReorder,
+        scrollToTopOnEnabled = true,
+    )
     ScreenLazyColumn(
         lazyListState = listState,
         scrollBehavior = scrollBehavior,
-        innerPadding = outerInnerPadding,
+        innerPadding = contentPadding,
         contentPadding = contentPadding,
     ) {
         if (hasTabs) proxyTabsSlot()
@@ -172,41 +153,7 @@ internal fun ProxyNodePage(
             onProxyClick = nodeClick,
             onProxyTest = onTestProxyDelay,
             testingProxyNames = testingProxyNames,
-            outerHorizontalPadding = UiDp.dp0,
-            itemVerticalPadding = UiDp.dp5,
+            itemVerticalPadding = ProxyRowInset,
         )
     }
-}
-
-@Composable
-private fun GroupDelayTestGridAnchor(
-    gridState: LazyGridState?,
-    itemKeys: List<String>,
-    sortByLatency: Boolean,
-    groupName: String,
-    testingGroupNames: Set<String>,
-) {
-    if (gridState == null) return
-    KeepLazyGridTopAnchorOnReorder(
-        gridState = gridState,
-        itemKeys = itemKeys,
-        enabled = sortByLatency && groupName !in testingGroupNames,
-        scrollToTopOnEnabled = true,
-    )
-}
-
-@Composable
-private fun GroupDelayTestListAnchor(
-    listState: LazyListState,
-    itemKeys: List<String>,
-    sortByLatency: Boolean,
-    groupName: String,
-    testingGroupNames: Set<String>,
-) {
-    KeepLazyListTopAnchorOnReorder(
-        listState = listState,
-        itemKeys = itemKeys,
-        enabled = sortByLatency && groupName !in testingGroupNames,
-        scrollToTopOnEnabled = true,
-    )
 }

@@ -3425,6 +3425,19 @@ public object YumeTxt {
                         YumeLocaleManager.activeStrings.Editor.Action.SelectAll,
                         *args,
                     )
+
+            public val Search: String
+                get() = YumeLocaleManager.activeStrings.Editor.Action.Search
+
+            @androidx.compose.runtime.Composable
+            public fun Search(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Editor.Action.Search
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Editor.Action.Search,
+                        *args,
+                    )
         }
 
         public object Message {

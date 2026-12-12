@@ -10,6 +10,20 @@
 # JNI keep rules are exported by :core, which owns the bridge contract.
 
 # ========================================
+# TextMate highlighting (language-textmate + oniguruma-native)
+# ========================================
+# NativeOnigConfig references io.github.rosemoe.oniguruma.OnigNative as a constant-pool class,
+# and OnigNative's own consumer rule only keeps its native methods. -repackageclasses still
+# moves the class. Keep the name so the binding the .so was built against stays resolvable.
+-keepnames class io.github.rosemoe.oniguruma.OnigNative
+# Joni is the optional fallback, reached only when the native backend fails to load. Its
+# consumer rule keeps QuantifierNode because R8 otherwise deletes it and the fallback crashes.
+# Repeat it here so the fallback survives a consumer-rule change. jcodings is excluded from the
+# graph (DependencyGraph flag 2): the native backend never reads its encoding tables.
+-keep class org.joni.ast.QuantifierNode { *; }
+-dontwarn org.jcodings.**
+
+# ========================================
 # Kotlin / Serialization (targeted)
 # ========================================
 # kotlinx.serialization and the Android optimized default configuration supply

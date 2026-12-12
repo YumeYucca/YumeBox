@@ -173,21 +173,30 @@ private fun resolveWallpaperModel(context: Context, uri: String): String {
     return if (readable) uri else bundledWallpaper
 }
 
+private val systemWallpaperCopyLock = Any()
+
 @SuppressLint("NewApi")
 private fun copySystemWallpaper(context: Context): String {
     if (!SystemWallpaperAccess.isGranted(context)) return ""
     val target = File(context.cacheDir, "system-wallpaper.jpg")
-    return runCatching {
-            WallpaperManager.getInstance(context).getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.use {
-                ParcelFileDescriptor.AutoCloseInputStream(it).use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            } ?: return ""
-            "file://${target.absolutePath}"
-        }
-        .getOrDefault("")
+    // The theme seed and the home backdrop both resolve the system wallpaper; serialize their copies so one never
+    // reads a half-written cache file.
+    return synchronized(systemWallpaperCopyLock) {
+        runCatching {
+                WallpaperManager.getInstance(context).getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.let { file ->
+                    file.use {
+                        ParcelFileDescriptor.AutoCloseInputStream(it).use { input ->
+                            target.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    "file://${target.absolutePath}"
+                } ?: ""
+            }
+            .getOrDefault("")
+    }
 }
 
+/** Wallpaper colour belongs to the greeting, not the application palette. */
 @Composable
 internal fun rememberMoeWallpaperAccentColor(
     wallpaperUri: String,
@@ -196,25 +205,29 @@ internal fun rememberMoeWallpaperAccentColor(
 ): Color {
     val context = LocalContext.current
     val useSystemWallpaper = LocalUseSystemWallpaper.current
-    val wallpaperRefreshKey = LocalWallpaperRefreshKey.current
-    val accentKey = listOf(wallpaperUri, useSystemWallpaper, wallpaperRefreshKey, surface, fallback)
-    val surfaceIsDark = isDarkSurface(surface)
+    val refresh = LocalWallpaperRefreshKey.current
     val accent by
-        produceState(fallback, accentKey) {
-            value =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                            val sourceUri = if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
-                            val model = resolveWallpaperModel(context, sourceUri)
-                            decodeWallpaperAccentSample(context, model)?.let { bitmap ->
-                                wallpaperAccentColor(bitmap, surfaceIsDark, fallback)
-                            } ?: fallback
-                        }
-                        .getOrDefault(fallback)
-                }
+        produceState(fallback, wallpaperUri, useSystemWallpaper, refresh, surface, fallback) {
+            value = withContext(Dispatchers.IO) {
+                readWallpaperAccent(context, wallpaperUri, useSystemWallpaper, isDarkSurface(surface), fallback)
+            }
         }
     return accent
 }
+
+private fun readWallpaperAccent(
+    context: Context,
+    wallpaperUri: String,
+    useSystemWallpaper: Boolean,
+    surfaceIsDark: Boolean,
+    fallback: Color,
+): Color =
+    runCatching {
+            val sourceUri = if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
+            val model = resolveWallpaperModel(context, sourceUri)
+            decodeWallpaperAccentSample(context, model)?.let { vibrantWallpaperAccent(it, surfaceIsDark) } ?: fallback
+        }
+        .getOrDefault(fallback)
 
 private fun decodeWallpaperAccentSample(context: Context, model: String): Bitmap? = runCatching {
     openWallpaperStream(context, model)?.use { input ->
@@ -243,13 +256,20 @@ private fun openWallpaperStream(context: Context, model: String): InputStream? {
     return direct ?: bundled()
 }
 
-private fun wallpaperAccentColor(bitmap: Bitmap, surfaceIsDark: Boolean, fallback: Color): Color {
+/**
+ * Picks a vibrant seed the way a palette extractor would: hue buckets that cover many saturated pixels outrank a single
+ * neon speck. Clamp the winning colour for the greeting's actual surface.
+ */
+private fun vibrantWallpaperAccent(bitmap: Bitmap, surfaceIsDark: Boolean): Color? {
     val pixels = IntArray(bitmap.width * bitmap.height)
     bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-    var sumR = 0.0
-    var sumG = 0.0
-    var sumB = 0.0
-    var totalWeight = 0.0
+    val bucketCount = 24
+    val counts = IntArray(bucketCount)
+    val score = DoubleArray(bucketCount)
+    val weightedR = DoubleArray(bucketCount)
+    val weightedG = DoubleArray(bucketCount)
+    val weightedB = DoubleArray(bucketCount)
+    val hsv = FloatArray(3)
     for (argb in pixels) {
         if ((argb ushr 24) < 96) continue
         val red = (argb shr 16) and 0xFF
@@ -260,27 +280,32 @@ private fun wallpaperAccentColor(bitmap: Bitmap, surfaceIsDark: Boolean, fallbac
         val value = max / 255f
         if (value < 0.06f || value > 0.97f) continue
         val saturation = if (max == 0) 0f else (max - min).toFloat() / max
-        val weight = 0.2f + saturation * 2f
-        sumR += red * weight
-        sumG += green * weight
-        sumB += blue * weight
-        totalWeight += weight
+        if (saturation < 0.10f) continue
+        AndroidColor.RGBToHSV(red, green, blue, hsv)
+        val bucket = ((hsv[0] / 360f) * bucketCount).toInt().coerceIn(0, bucketCount - 1)
+        val weight = saturation * saturation * (0.4f + 0.6f * value)
+        counts[bucket]++
+        score[bucket] += weight
+        weightedR[bucket] += red * weight
+        weightedG[bucket] += green * weight
+        weightedB[bucket] += blue * weight
     }
-    if (totalWeight <= 0.0) return fallback
-    val hsv = FloatArray(3)
+    var best = -1
+    for (index in counts.indices) {
+        if (counts[index] == 0) continue
+        if (best == -1 || score[index] > score[best]) best = index
+    }
+    if (best == -1) return null
+    val total = score[best]
+    if (total <= 0.0) return null
     AndroidColor.RGBToHSV(
-        (sumR / totalWeight).roundToInt(),
-        (sumG / totalWeight).roundToInt(),
-        (sumB / totalWeight).roundToInt(),
+        (weightedR[best] / total).roundToInt().coerceIn(0, 255),
+        (weightedG[best] / total).roundToInt().coerceIn(0, 255),
+        (weightedB[best] / total).roundToInt().coerceIn(0, 255),
         hsv,
     )
-    if (hsv[1] < 0.10f) return fallback
+    if (hsv[1] < 0.10f) return null
     hsv[1] = hsv[1].coerceIn(0.42f, 0.88f)
-    hsv[2] =
-        if (surfaceIsDark) {
-            hsv[2].coerceIn(0.66f, 0.94f)
-        } else {
-            hsv[2].coerceIn(0.32f, 0.58f)
-        }
+    hsv[2] = if (surfaceIsDark) hsv[2].coerceIn(0.66f, 0.94f) else hsv[2].coerceIn(0.32f, 0.58f)
     return Color(AndroidColor.HSVToColor(hsv))
 }

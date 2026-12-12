@@ -18,7 +18,16 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
+import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
@@ -27,6 +36,97 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
+
+/** 从 languages.json 生成查找表，避免首次着色时读取和解析 JSON。 */
+@CacheableTask
+abstract class GenerateLanguageTables : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val grammars: RegularFileProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    private fun literal(value: String): String = JsonOutput.toJson(value).replace("$", "\\$")
+
+    @TaskAction
+    fun generate() {
+        val dir = output.get().asFile.apply { mkdirs() }
+        val index = JsonSlurper().parse(grammars.get().asFile, "UTF-8") as Map<*, *>
+        dir.resolve("GithubGrammarTable.kt").bufferedWriter().use { out ->
+            out.appendLine("package com.github.yumeyucca.yumebox.feature.editor.engine")
+            out.appendLine("internal fun loadGrammarTable(")
+            for (map in listOf("byScope", "byAlias", "bySuffix", "byFilename")) {
+                out.appendLine("    $map: MutableMap<String, GithubGrammar>,")
+            }
+            out.appendLine(") {")
+            for ((i, entry) in (index["languages"] as List<*>).withIndex()) {
+                val row = entry as Map<*, *>
+                val name = row["name"] as String?
+                val scope = literal(row["scopeName"] as String)
+                val path = literal(row["grammar"] as String)
+                out.appendLine("    val g$i = GithubGrammar(${name?.let(::literal)}, $scope, $path)")
+                out.appendLine("    byScope[$scope] = g$i")
+                if (name == null) continue
+                out.appendLine("    byAlias[${literal(name)}] = g$i")
+                for ((key, map) in
+                    listOf(
+                        "aliases" to "byAlias",
+                        "extensions" to "bySuffix",
+                        "filenames" to "byFilename",
+                    )) {
+                    for (value in (row[key] as List<*>?).orEmpty()) {
+                        out.appendLine("    $map.putIfAbsent(${literal((value as String).lowercase())}, g$i)")
+                    }
+                }
+            }
+            out.appendLine("}")
+        }
+    }
+}
+
+/** 把互相引用的语法和主题先收进一个 zip，再整体用 XZ 压缩，运行时按条目名读取。 */
+@CacheableTask
+abstract class PackTextAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:Input abstract val archiveIncludes: ListProperty<String>
+    @get:Input abstract val archiveName: Property<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun pack() {
+        val root = source.get().asFile
+        val files = source.asFileTree.matching { it.include(archiveIncludes.get()) }
+        require(!files.isEmpty) { "No assets found for ${archiveName.get()}" }
+        val destination = temporaryDir.resolve(archiveName.get())
+        XZOutputStream(destination.outputStream().buffered(), LZMA2Options(3)).use { xz ->
+            ZipOutputStream(xz).use { zip ->
+                for (file in files.sortedBy { it.relativeTo(root).invariantSeparatorsPath }) {
+                    val path = file.relativeTo(root).invariantSeparatorsPath
+                    val bytes = file.readBytes()
+                    // ZIP 只保存路径；让 XZ 跨条目压缩重复的语法和主题文本。
+                    val entry =
+                        ZipEntry(path).apply {
+                            time = 0L
+                            method = ZipEntry.STORED
+                            size = bytes.size.toLong()
+                            crc = CRC32().apply { update(bytes) }.value
+                        }
+                    zip.putNextEntry(entry)
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+            }
+        }
+        fs.sync { spec ->
+            spec.from(destination)
+            spec.into(output)
+            spec.includeEmptyDirs = false
+        }
+    }
+}
 
 class YumeAndroidLibraryPlugin : Plugin<Project> {
     override fun apply(project: Project) {

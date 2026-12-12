@@ -32,7 +32,6 @@ object CodeFormatter {
         when (language) {
             LanguageScope.Json -> formatJson(content)
             LanguageScope.Yaml -> formatYaml(content)
-            LanguageScope.JavaScript,
             LanguageScope.Text -> content
         }
 

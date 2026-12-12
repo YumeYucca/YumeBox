@@ -100,5 +100,5 @@ fun OverrideConfigPreviewRoute(navigator: Navigator, previewId: Long) {
 private fun OverrideContentType.toLanguageScope(): LanguageScope =
     when (this) {
         OverrideContentType.Yaml -> LanguageScope.Yaml
-        OverrideContentType.JavaScript -> LanguageScope.JavaScript
+        OverrideContentType.JavaScript -> LanguageScope.Text
     }

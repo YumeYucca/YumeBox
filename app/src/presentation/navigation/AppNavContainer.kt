@@ -28,10 +28,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.childContext
+import com.arkivanov.decompose.extensions.compose.stack.animation.Direction
 import com.arkivanov.decompose.extensions.compose.stack.animation.StackAnimation
+import com.arkivanov.decompose.extensions.compose.stack.animation.StackAnimator
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.plus
 import com.arkivanov.decompose.extensions.compose.stack.animation.predictiveback.androidPredictiveBackAnimatableV1
@@ -41,10 +45,32 @@ import com.arkivanov.decompose.extensions.compose.stack.animation.slide
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.essenty.backhandler.BackHandler
 import com.github.yumeyucca.yumebox.MainActivity
+import com.github.yumeyucca.yumebox.feature.editor.engine.LocalEditorFocusReady
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
 
-internal fun <C : Any, T : Any> yumeStackAnimation(): StackAnimation<C, T> =
-    stackAnimation(fade(tween(300)) + slide(tween(400)) + scale(tween(500)))
+private val pageMotion = fade(tween(300)) + slide(tween(400)) + scale(tween(500))
+
+/** Wait for the actual transition, not a timer: an outgoing editor must never reopen the IME. */
+private object PageAnimator : StackAnimator {
+    @Composable
+    override fun invoke(
+        direction: Direction,
+        isInitial: Boolean,
+        onFinished: () -> Unit,
+        content: @Composable (Modifier) -> Unit,
+    ) {
+        var finished by remember(direction, isInitial) { mutableStateOf(isInitial) }
+        val entering = direction == Direction.ENTER_FRONT || direction == Direction.ENTER_BACK
+        pageMotion(direction, isInitial, {
+            finished = true
+            onFinished()
+        }) { modifier ->
+            CompositionLocalProvider(LocalEditorFocusReady provides (entering && finished)) { content(modifier) }
+        }
+    }
+}
+
+internal fun <C : Any, T : Any> yumeStackAnimation(): StackAnimation<C, T> = stackAnimation(animator = PageAnimator)
 
 @OptIn(ExperimentalDecomposeApi::class)
 private fun <T : Any> yumeAnimation(

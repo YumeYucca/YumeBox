@@ -22,28 +22,12 @@
 
 package com.github.yumeyucca.yumebox.feature.editor.screen
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
-import com.github.yumeyucca.yumebox.feature.editor.component.EditorExitGuard
 import com.github.yumeyucca.yumebox.feature.editor.component.EditorSurface
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
-import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
-import com.github.yumeyucca.yumebox.presentation.component.TopBar
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Atom
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Save
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
 @Composable
 fun FullscreenEditorScreen(
@@ -53,71 +37,19 @@ fun FullscreenEditorScreen(
     language: LanguageScope = LanguageScope.Yaml,
     onSave: (String) -> Unit = {},
 ) {
-    val context = LocalContext.current
-
     val editorState =
         rememberConfiguredCodeEditorState(
             initialContent = initialContent,
             language = language,
         )
-    val scrollBehavior = rememberAppScrollBehavior()
-
-    EditorExitGuard(
-        hasUnsavedChanges = editorState.isModified,
+    EditorSurface(
+        title = title.ifBlank { YumeTxt.Editor.Title.Config },
+        state = editorState,
         onNavigateUp = navigator::navigateUp,
+        onSave = {
+            onSave(editorState.content)
+            editorState.resetModified()
+            navigator.navigateUp()
+        },
     )
-
-    AppScaffold(
-        topBar = {
-            TopBar(
-                title = title,
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        floatingToolbar = {
-            AppGlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
-                Row(
-                    modifier = Modifier.padding(UiDp.dp4),
-                    horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
-                ) {
-                    AppIconButton(
-                        style = AppIconButtonStyle.Glass,
-                        onClick = {
-                            if (editorState.format()) {
-                                context.toast(YumeTxt.Editor.Message.FormatSuccess)
-                            } else {
-                                context.toast(YumeTxt.Editor.Message.FormatSkipped)
-                            }
-                        },
-                    ) {
-                        AppIcon(
-                            imageVector = Yume.Atom,
-                            contentDescription = YumeTxt.Editor.Action.Format,
-                            tint = AppTheme.scheme.content,
-                        )
-                    }
-                    AppIconButton(
-                        style = AppIconButtonStyle.Glass,
-                        onClick = {
-                            onSave(editorState.content)
-                            editorState.resetModified()
-                            navigator.navigateUp()
-                        },
-                    ) {
-                        AppIcon(
-                            imageVector = Yume.Save,
-                            contentDescription = YumeTxt.Editor.Action.Save,
-                            tint = AppTheme.scheme.content,
-                        )
-                    }
-                }
-            }
-        },
-    ) { paddingValues ->
-        EditorSurface(
-            state = editorState,
-            onTextChange = { editorState.syncContentFromEditor() },
-            paddingValues = paddingValues,
-        )
-    }
 }

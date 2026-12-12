@@ -23,6 +23,11 @@
 package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +39,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReservedHeight
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
@@ -71,10 +75,7 @@ fun ScreenLazyColumn(
     )
 }
 
-/**
- * Stacks two padding sets: the page's own start/end from [localPadding] and the extra bottom inset [mainPadding]
- * reserves for the floating bar.
- */
+/** Both paddings start at the window edge. The larger one already includes the gesture area. */
 @Composable
 fun combinePaddingValues(
     localPadding: PaddingValues,
@@ -83,20 +84,13 @@ fun combinePaddingValues(
     val layoutDirection = LocalLayoutDirection.current
     return PaddingValues(
         top = localPadding.calculateTopPadding(),
-        bottom =
-            localPadding
-                .calculateBottomPadding()
-                .plus(mainPadding.calculateBottomPadding())
-                .plus(AppTheme.spacing.space12),
+        bottom = maxOf(localPadding.calculateBottomPadding(), mainPadding.calculateBottomPadding()) + AppTheme.spacing.space24,
         start = localPadding.calculateStartPadding(layoutDirection),
         end = localPadding.calculateEndPadding(layoutDirection),
     )
 }
 
-/**
- * [ScreenLazyColumn] for a standalone page: [scaffoldPadding] is the Scaffold's own padding and the floating bottom
- * bar's reserve is added here, so pages do not restate that policy themselves.
- */
+/** A standalone page has a system navigation inset but no floating tab bar. */
 @Composable
 fun StandalonePageList(
     scrollBehavior: AppScrollBehavior,
@@ -120,11 +114,6 @@ fun StandalonePageList(
     )
 }
 
-/**
- * Inner padding for a standalone page: the scaffold's padding plus the height the floating bottom bar reserves, plus
- * the spacing step that keeps the last row clear of it. Prefer this over holding [rememberStandalonePageMainPadding]
- * unless the page also needs the raw reserved height elsewhere.
- */
 @Composable
 fun standalonePageInnerPadding(scaffoldPadding: PaddingValues): PaddingValues =
     combinePaddingValues(
@@ -133,7 +122,5 @@ fun standalonePageInnerPadding(scaffoldPadding: PaddingValues): PaddingValues =
     )
 
 @Composable
-fun rememberStandalonePageMainPadding(): PaddingValues {
-    val reservedBottomBarHeight = rememberBottomBarReservedHeight()
-    return remember(reservedBottomBarHeight) { PaddingValues(bottom = reservedBottomBarHeight) }
-}
+fun rememberStandalonePageMainPadding(): PaddingValues =
+    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues()

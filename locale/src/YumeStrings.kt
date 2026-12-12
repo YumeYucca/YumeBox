@@ -501,6 +501,35 @@ public data class YumeStrings_Editor_Action(
     public val Copy: String,
     public val Paste: String,
     public val SelectAll: String,
+    public val Search: String,
+)
+
+public data class YumeStrings_Editor_Menu(
+    public val More: String,
+    public val Expanded: String,
+    public val Collapsed: String,
+    public val WordWrap: String,
+    public val LineNumbers: String,
+    public val Language: String,
+    public val PlainText: String,
+    public val Cut: String,
+    public val Copy: String,
+    public val Paste: String,
+    public val SelectAll: String,
+    public val Autofill: String,
+    public val Caret: String,
+    public val SelectionStart: String,
+    public val SelectionEnd: String,
+)
+
+public data class YumeStrings_Editor_Search(
+    public val Searching: String,
+    public val NoMatches: String,
+    public val Previous: String,
+    public val Next: String,
+    public val Close: String,
+    public val Placeholder: String,
+    public val MatchCount: String,
 )
 
 public data class YumeStrings_Editor_Message(
@@ -518,6 +547,8 @@ public data class YumeStrings_Editor_Discard(
 public data class YumeStrings_Editor(
     public val Title: YumeStrings_Editor_Title,
     public val Action: YumeStrings_Editor_Action,
+    public val Menu: YumeStrings_Editor_Menu,
+    public val Search: YumeStrings_Editor_Search,
     public val Message: YumeStrings_Editor_Message,
     public val Discard: YumeStrings_Editor_Discard,
     public val JsonSubtitle: String,

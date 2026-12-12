@@ -21,42 +21,20 @@
 
 package com.github.yumeyucca.yumebox.feature.editor.screen
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
-import com.github.yumeyucca.yumebox.feature.editor.component.EditorExitGuard
-import com.github.yumeyucca.yumebox.feature.editor.component.editorBodyInsets
-import com.github.yumeyucca.yumebox.feature.editor.editor.CodeEditor
-import com.github.yumeyucca.yumebox.feature.editor.editor.DefaultEditorFontSizeSp
-import com.github.yumeyucca.yumebox.feature.editor.editor.SelectionMenuHost
+import com.github.yumeyucca.yumebox.feature.editor.component.EditorSurface
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
 import com.github.yumeyucca.yumebox.feature.editor.format.CodeFormatter
-import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
-import com.github.yumeyucca.yumebox.presentation.component.TopBar
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -70,13 +48,7 @@ fun ConfigPreviewScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val scrollBehavior = rememberAppScrollBehavior()
-    val actionsAnchor = rememberAppPopupAnchor()
-    val selectionMenuAnchor = rememberAppPopupAnchor()
-
     var isSaving by remember { mutableStateOf(false) }
-    var showActions by remember { mutableStateOf(false) }
-    var fontSizeSp by rememberSaveable { mutableFloatStateOf(DefaultEditorFontSizeSp) }
 
     val formattedContent =
         remember(initialContent, language) {
@@ -92,6 +64,7 @@ fun ConfigPreviewScreen(
             initialContent = formattedContent,
             language = language,
         )
+
 
     val saveContent: () -> Unit = {
         val save = onSave
@@ -116,103 +89,12 @@ fun ConfigPreviewScreen(
         }
     }
 
-    // Menus live at the page root, the way Miuix composes its own: the bar clips its contents and
-    // the panel layers are
-    // page-sized.
-    Box(modifier = Modifier.fillMaxSize()) {
-        AppScaffold(
-            topBar = {
-                TopBar(
-                    title = title,
-                    scrollBehavior = scrollBehavior,
-                )
-            },
-            floatingToolbar = {
-                AppGlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
-                    Row(
-                        modifier = Modifier.padding(UiDp.dp4),
-                        horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
-                    ) {
-                        AppIconButton(
-                            onClick = saveContent,
-                            enabled = onSave != null && !isSaving,
-                            style = AppIconButtonStyle.Glass,
-                        ) {
-                            AppIcon(
-                                imageVector = Yume.Check,
-                                contentDescription = YumeTxt.Editor.Action.Save,
-                            )
-                        }
-                        AppIconButton(
-                            onClick = { showActions = true },
-                            style = AppIconButtonStyle.Glass,
-                            modifier =
-                                Modifier.appPopupAnchor(
-                                    anchor = actionsAnchor,
-                                    cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                                    floating = scrollBehavior.contentOffset < -1f,
-                                ),
-                        ) {
-                            AppIcon(
-                                imageVector = Yume.ListChevronsUpDown,
-                                contentDescription = YumeTxt.Proxy.Action.More,
-                                modifier = Modifier.appPopupAnchorContent(actionsAnchor),
-                                tint = AppTheme.scheme.content,
-                            )
-                        }
-                    }
-                }
-            },
-            pageOverlay = {
-                EditorActionsMenu(
-                    show = showActions,
-                    onDismiss = { showActions = false },
-                    anchor = actionsAnchor,
-                    canUndo = editorState.canUndo(),
-                    canRedo = editorState.canRedo(),
-                    fontSizeSp = fontSizeSp,
-                    onUndo = { editorState.undo() },
-                    onRedo = { editorState.redo() },
-                    onFormat = {
-                        if (editorState.format()) {
-                            context.toast(YumeTxt.Editor.Message.FormatSuccess)
-                        } else {
-                            context.toast(YumeTxt.Editor.Message.FormatSkipped)
-                        }
-                    },
-                    onFontSizeSelected = { fontSizeSp = it },
-                )
-
-                SelectionMenuHost(
-                    controller = editorState.selectionMenu,
-                    anchor = selectionMenuAnchor,
-                )
-            },
-        ) { paddingValues ->
-            Column(modifier = Modifier.editorBodyInsets(paddingValues).padding(bottom = UiDp.dp84)) {
-                CodeEditor(
-                    state = editorState,
-                    selectionMenuAnchor = selectionMenuAnchor,
-                    modifier = Modifier.weight(1f),
-                    fontSizeSp = fontSizeSp,
-                    onScroll = { scroll -> scrollBehavior.contentOffset = -scroll.toFloat() },
-                )
-                EditorSymbolBar(
-                    onSymbol = { action ->
-                        editorState.editor?.let { editor ->
-                            when (action) {
-                                EditorSymbolAction.Indent -> editor.indentOrCommitTab()
-                                is EditorSymbolAction.Insert -> editor.insertText(action.text, 1)
-                            }
-                        }
-                    }
-                )
-            }
-
-            EditorExitGuard(
-                hasUnsavedChanges = editorState.isModified,
-                onNavigateUp = navigator::navigateUp,
-            )
-        }
-    }
+    EditorSurface(
+        title = title.ifBlank { YumeTxt.Editor.Title.Preview },
+        state = editorState,
+        onNavigateUp = navigator::navigateUp,
+        editable = onSave != null,
+        saving = isSaving,
+        onSave = if (onSave == null) null else saveContent,
+    )
 }

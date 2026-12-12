@@ -23,36 +23,35 @@ package com.github.yumeyucca.yumebox.presentation.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.component.AppBarIconButton
+import com.github.yumeyucca.yumebox.presentation.component.AppGlassDefaults
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppPopupAnchor
+import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
+import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchor
+import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchorContent
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 
-/**
- * 顶栏只做 chrome:菜单锚点留在页面根。策略组和节点组的切换在分组列表里,不进顶栏——`bottomContent` 的高度会计进大标题的折叠量,tab 会跟着被顶上去。
- *
- * 测速等页面命令在导航栏尾部的独立操作里,顶栏只留这一枚菜单触发钮。
- */
+/** Proxy uses system back only. Search and sort share the trailing group. */
 @Composable
 internal fun ProxyTopBar(
     title: String,
     scrollBehavior: AppScrollBehavior,
-    // 菜单的锚点与展开态留在页面根,这里只负责触发。
     menuAnchor: AppPopupAnchor,
     onMenuClick: () -> Unit,
-    // 非空时顶栏带玻璃搜索按钮,并在搜索模式下淡出。
     search: SearchPagerState? = null,
 ) {
     TopBar(
         title = title,
+        onBack = null,
         scrollBehavior = scrollBehavior,
         search = search,
         actions = {
-            AppIconButton(
+            AppBarIconButton(
                 onClick = onMenuClick,
-                style = AppIconButtonStyle.Glass,
                 modifier =
                     Modifier.appPopupAnchor(
                         anchor = menuAnchor,
@@ -64,7 +63,6 @@ internal fun ProxyTopBar(
                     imageVector = Yume.ListChevronsUpDown,
                     contentDescription = YumeTxt.Proxy.Action.Sort,
                     modifier = Modifier.appPopupAnchorContent(menuAnchor),
-                    tint = AppTheme.scheme.content,
                 )
             }
         },

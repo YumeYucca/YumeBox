@@ -20,35 +20,34 @@
 
 package com.github.yumeyucca.yumebox.feature.editor.component
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.github.yumeyucca.yumebox.feature.editor.engine.EditorBackHandler
 
-/**
- * The "leave the editor?" guard shared by every editor screen: a back press with unsaved edits asks before throwing
- * them away, otherwise it leaves immediately.
- *
- * Extracted because preview, fullscreen and the config editor each owned a copy of the same
- * dialog-state + [BackHandler] + [DiscardChangesDialog] trio and had started to drift in what they considered dirty.
- */
+/** The toolbar button and system back must make exactly the same exit decision. */
 @Composable
 internal fun EditorExitGuard(
     hasUnsavedChanges: Boolean,
     onNavigateUp: () -> Unit,
-    onDiscard: () -> Unit = {},
+    onDiscard: () -> Unit,
+    locked: Boolean,
+    dismissSearch: (() -> Unit)?,
+    content: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     var showDiscardDialog by remember { mutableStateOf(false) }
-
-    BackHandler {
-        if (hasUnsavedChanges) {
-            showDiscardDialog = true
-        } else {
-            onNavigateUp()
+    val onBack: () -> Unit = {
+        when {
+            locked -> Unit
+            dismissSearch != null -> dismissSearch()
+            hasUnsavedChanges -> showDiscardDialog = true
+            else -> onNavigateUp()
         }
     }
+    EditorBackHandler(onBack = onBack)
+    content(onBack)
 
     DiscardChangesDialog(
         show = showDiscardDialog,

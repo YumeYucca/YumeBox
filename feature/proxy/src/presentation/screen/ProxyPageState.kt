@@ -35,9 +35,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.isProxyGroup
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
+import com.github.yumeyucca.yumebox.presentation.util.rememberSavedGridState
 import com.github.yumeyucca.yumebox.presentation.util.rememberSavedListState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import com.github.yumeyucca.yumebox.runtime.client.ProxyGroupSyncSource
+
+/** Keep the group and its scroll position together for the lifetime of each animated page. */
+internal sealed interface ProxyNodePageState {
+    val group: ProxyGroupInfo
+    val surface: ScrollableState
+    val query: MutableState<String>
+
+    data class ListPage(
+        override val group: ProxyGroupInfo,
+        override val surface: LazyListState,
+        override val query: MutableState<String>,
+    ) : ProxyNodePageState
+
+    data class GridPage(
+        override val group: ProxyGroupInfo,
+        override val surface: LazyGridState,
+        override val query: MutableState<String>,
+    ) : ProxyNodePageState
+}
 
 /**
  * 代理页的全部非渲染状态。
@@ -51,20 +71,15 @@ import com.github.yumeyucca.yumebox.runtime.client.ProxyGroupSyncSource
 internal class ProxyPageState(
     private val proxyListTabIndexState: MutableState<Int>,
     private val nodeSearchQueryState: MutableState<String>,
-    private val splitDetailGridState: MutableState<LazyGridState?>,
-    private val proxyViewModel: ProxyViewModel,
     private val selectionController: SelectedGroupController,
-    val twoColumnNodes: Boolean,
     val proxyListTabs: List<String>,
-    val displayedProxyGroups: List<ProxyGroupInfo>,
+    private val allProxyGroups: List<ProxyGroupInfo>,
     private val strategyProxyGroups: List<ProxyGroupInfo>,
     private val nodeOnlyProxyGroups: List<ProxyGroupInfo>,
     val selectedGroupName: String?,
-    val selectedNodeGroup: ProxyGroupInfo?,
-    val groupListState: LazyListState,
-    val nodeGroupListState: LazyListState,
-    val nodeListState: LazyListState,
-    val activeScrollSurface: ScrollableState?,
+    val nodePage: ProxyNodePageState?,
+    private val groupListState: LazyListState,
+    private val nodeGroupListState: LazyListState,
 ) {
     /** 策略页当前停在哪个 tab。 */
     val proxyListTabIndex: Int
@@ -73,7 +88,7 @@ internal class ProxyPageState(
     /** Groups belonging to one category tab, including the tab that is sliding out. */
     fun groupsForTab(index: Int): List<ProxyGroupInfo> =
         when {
-            proxyListTabs.isEmpty() -> displayedProxyGroups
+            proxyListTabs.isEmpty() -> allProxyGroups
             index == 0 -> strategyProxyGroups
             else -> nodeOnlyProxyGroups
         }
@@ -86,23 +101,13 @@ internal class ProxyPageState(
             nodeSearchQueryState.value = value
         }
 
-    fun updateSplitDetailGridState(gridState: LazyGridState) {
-        if (splitDetailGridState.value !== gridState) {
-            splitDetailGridState.value = gridState
-        }
-    }
+    val activeScrollSurface: ScrollableState
+        get() = nodePage?.surface ?: listStateForTab(if (proxyListTabs.isEmpty()) 0 else proxyListTabIndex)
 
     /** 节点列表页里点 tab(含重按当前 tab)= 切换过滤并回到分组列表。 */
     fun selectProxyListTab(index: Int) {
         proxyListTabIndexState.value = index
-        if (selectedGroupName != null) {
-            selectionController.clear()
-        }
-    }
-
-    /** 测当前选中分组的延迟;没有选中分组时无动作。 */
-    fun testSelectedGroupDelay() {
-        selectedGroupName?.let(proxyViewModel::testDelay)
+        if (nodePage != null) selectionController.clear()
     }
 }
 
@@ -136,13 +141,6 @@ internal fun rememberProxyPageState(
             }
         }
     val proxyListTabIndexState = rememberSaveable { mutableStateOf(0) }
-    val proxyListTabIndex = proxyListTabIndexState.value
-    val displayedProxyGroups =
-        when {
-            proxyListTabs.isEmpty() -> proxyGroups
-            proxyListTabIndex == 0 -> strategyProxyGroups
-            else -> nodeOnlyProxyGroups
-        }
     val groupSelection =
         rememberProxyGroupSelectionState(
             proxyGroups = proxyGroups,
@@ -152,10 +150,27 @@ internal fun rememberProxyPageState(
         )
     val selectedGroupName = groupSelection.selectedGroupName
     val selectedNodeGroup =
-        groupSelection.selectedGroup
-            ?: groupSelection.displayGroup
-            ?: if (pane == ProxyPageMode.SplitDetail) proxyGroups.firstOrNull() else null
-    val nodeSearchQueryState = rememberSaveable(selectedGroupName) { mutableStateOf("") }
+        when (pane) {
+            ProxyPageMode.SplitMaster -> null
+            ProxyPageMode.Compact -> groupSelection.displayGroup.takeIf { selectedGroupName != null }
+            ProxyPageMode.SplitDetail ->
+                groupSelection.selectedGroup ?: proxyGroups.firstOrNull() ?: groupSelection.displayGroup
+        }
+    val nodeSearchQueryState = rememberSaveable(selectedNodeGroup?.name) { mutableStateOf("") }
+    val nodePage =
+        selectedNodeGroup?.let { group ->
+            if (pane == ProxyPageMode.SplitDetail) {
+                val grid = rememberSavedGridState(group.name)
+                remember(group, grid, nodeSearchQueryState) {
+                    ProxyNodePageState.GridPage(group, grid, nodeSearchQueryState)
+                }
+            } else {
+                val list = rememberSavedListState(group.name)
+                remember(group, list, nodeSearchQueryState) {
+                    ProxyNodePageState.ListPage(group, list, nodeSearchQueryState)
+                }
+            }
+        }
 
     LaunchedEffect(pane, proxyGroups, selectedGroupName) {
         if (pane == ProxyPageMode.Compact || proxyGroups.isEmpty()) return@LaunchedEffect
@@ -166,8 +181,6 @@ internal fun rememberProxyPageState(
 
     val groupListState = rememberSavedListState("strategy")
     val nodeGroupListState = rememberSavedListState("node-groups")
-    val nodeListState = rememberSavedListState(selectedGroupName)
-    val splitDetailGridState = remember { mutableStateOf<LazyGridState?>(null) }
     LaunchedEffect(isActive, pane) {
         if (pane == ProxyPageMode.Compact && !isActive) {
             nodeSearchQueryState.value = ""
@@ -186,34 +199,17 @@ internal fun rememberProxyPageState(
         onDispose { proxyViewModel.ensureCoreLoaded(false, source = coreSource) }
     }
 
-    // 手机单页固定单列,平板/大屏分栏右侧固定双列。
-    val twoColumnNodes = pane == ProxyPageMode.SplitDetail
-    val showsGroupList =
-        pane == ProxyPageMode.SplitMaster || (pane == ProxyPageMode.Compact && selectedGroupName == null)
-    val activeScrollSurface: ScrollableState? =
-        when {
-            showsGroupList ->
-                if (proxyListTabs.isNotEmpty() && proxyListTabIndex != 0) nodeGroupListState else groupListState
-            twoColumnNodes -> splitDetailGridState.value
-            else -> nodeListState
-        }
-
     return ProxyPageState(
         proxyListTabIndexState = proxyListTabIndexState,
         nodeSearchQueryState = nodeSearchQueryState,
-        splitDetailGridState = splitDetailGridState,
-        proxyViewModel = proxyViewModel,
         selectionController = selectionController,
-        twoColumnNodes = twoColumnNodes,
         proxyListTabs = proxyListTabs,
-        displayedProxyGroups = displayedProxyGroups,
+        allProxyGroups = proxyGroups,
         strategyProxyGroups = strategyProxyGroups,
         nodeOnlyProxyGroups = nodeOnlyProxyGroups,
         selectedGroupName = selectedGroupName,
-        selectedNodeGroup = selectedNodeGroup,
+        nodePage = nodePage,
         groupListState = groupListState,
         nodeGroupListState = nodeGroupListState,
-        nodeListState = nodeListState,
-        activeScrollSurface = activeScrollSurface,
     )
 }

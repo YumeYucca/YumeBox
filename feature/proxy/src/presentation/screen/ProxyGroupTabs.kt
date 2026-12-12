@@ -19,6 +19,9 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.SegmentedTabRow
+import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlin.math.roundToInt
 
@@ -37,7 +42,7 @@ private val TabHeight = UiDp.dp40
 
 /** Only the space for the tabs travels with each page. */
 internal fun LazyListScope.proxyTabsSlot() {
-    item(key = ProxyTabsKey) { Spacer(Modifier.height(TabHeight + UiDp.dp6)) }
+    item(key = ProxyTabsKey) { Spacer(Modifier.height(TabHeight + ProxyRowInset)) }
 }
 
 /** One row inside the body capture, outside both the pager and the group/detail transition. */
@@ -57,7 +62,11 @@ internal fun ProxyGroupTabs(
                 onTabSelected = onSelect,
                 tabHeight = TabHeight,
                 showShadow = false,
-                modifier = Modifier.padding(horizontal = UiDp.dp12),
+                modifier =
+                    Modifier.background(AppTheme.scheme.surface)
+                        .appPageScroll(scrollBehavior, listState)
+                        .scrollable(state = listState, orientation = Orientation.Vertical, reverseDirection = true)
+                        .padding(horizontal = AppTheme.spacing.screenHorizontal),
             )
         }
     ) { measurables, constraints ->

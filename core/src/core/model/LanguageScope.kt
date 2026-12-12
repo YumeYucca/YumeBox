@@ -24,24 +24,10 @@ package com.github.yumeyucca.yumebox.core.model
 
 enum class LanguageScope(
     val scopeName: String,
-    val displayName: String,
 ) {
-    Yaml("source.yaml", "YAML"),
-    JavaScript("source.js", "JavaScript"),
-    Json("source.json", "JSON"),
-    Text("text.plain", "Plain Text");
+    Yaml("source.yaml"),
+    Json("source.json"),
 
-    companion object {
-        fun fromExtension(extension: String): LanguageScope =
-            when (extension.lowercase()) {
-                "yaml",
-                "yml" -> Yaml
-
-                "js" -> JavaScript
-                "json" -> Json
-                else -> Text
-            }
-
-        fun fromScopeName(scopeName: String): LanguageScope = entries.find { it.scopeName == scopeName } ?: Text
-    }
+    /** 没有语法和格式化器的正文：JavaScript 覆写落在这里。 */
+    Text("text.plain"),
 }

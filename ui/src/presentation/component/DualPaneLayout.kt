@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 
 /**
  * NetEase / YumeFuwa style dual-pane shell.
@@ -107,7 +107,7 @@ fun DualPaneLayout(
                         ),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.fillMaxHeight().width(1.dp).background(MiuixTheme.colorScheme.outline.copy(alpha = 0.55f)))
+                Box(Modifier.fillMaxHeight().width(1.dp).background(AppTheme.scheme.divider.copy(alpha = 0.55f)))
             }
 
             Box(Modifier.weight(1f).fillMaxHeight()) { right() }

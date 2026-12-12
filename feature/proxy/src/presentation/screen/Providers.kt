@@ -74,7 +74,7 @@ fun ProvidersContent(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val viewModel = koinViewModel<ProvidersViewModel>()
-    val scrollBehavior = scrollBehaviorOverride ?: rememberAppScrollBehavior()
+    val scrollBehavior = scrollBehaviorOverride ?: rememberAppScrollBehavior(listState)
     val context = LocalContext.current
     // One launcher for the whole list; a launcher per card registers N activity results on entry.
     var pendingUploadProvider by remember { mutableStateOf<Provider?>(null) }
@@ -162,14 +162,14 @@ fun ProvidersContent(
                     scene = EmptyScene.Offline,
                     title = YumeTxt.Providers.Empty.NotRunning,
                     description = YumeTxt.Providers.Empty.NotRunningHint,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
                 )
             } else if (providers.isEmpty() && !uiState.isLoading) {
                 EmptyState(
                     scene = EmptyScene.Inbox,
                     title = YumeTxt.Providers.Empty.NoProviders,
                     description = YumeTxt.Providers.Empty.NoProvidersHint,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
                 )
             } else {
                 val showProviderTabs = sections.size >= 2

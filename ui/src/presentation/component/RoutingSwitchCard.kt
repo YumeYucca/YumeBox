@@ -39,10 +39,7 @@ import com.github.panpf.sketch.request.ImageRequest
 import com.github.panpf.sketch.state.IntColorDrawableStateImage
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun <T> RoutingSwitchCard(
@@ -120,13 +117,13 @@ private fun RoutingSwitchRow(
         if (!iconUrl.isNullOrBlank()) {
             RoutingIcon(iconUrl = iconUrl, size = iconSize)
         }
-        Text(
+        AppText(
             text = title,
-            style = MiuixTheme.textStyles.body1,
-            color = MiuixTheme.colorScheme.onSurface,
+            style = AppTheme.type.body1,
+            color = AppTheme.scheme.content,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        AppSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -136,7 +133,7 @@ private fun RoutingIcon(iconUrl: String?, size: Dp) {
     val spacing = AppTheme.spacing
 
     val context = LocalContext.current
-    val placeholderColorInt = MiuixTheme.colorScheme.onSurface.copy(alpha = opacity.subtle).toArgb()
+    val placeholderColorInt = AppTheme.scheme.content.copy(alpha = opacity.subtle).toArgb()
     val request =
         remember(iconUrl, placeholderColorInt, context) {
             iconUrl?.takeIf(String::isNotBlank)?.let { url ->

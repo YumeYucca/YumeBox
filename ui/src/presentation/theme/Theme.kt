@@ -24,11 +24,18 @@ package com.github.yumeyucca.yumebox.presentation.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ThemeMode
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.LocalGlasmioDisplayCutoutFixEnabled
+import io.github.neoruaa.glasmio.core.glasmioColorScheme
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val LocalPlatformSystemUiEffect = compositionLocalOf<@Composable (isDark: Boolean) -> Unit> { {} }
@@ -67,4 +74,21 @@ fun YumeTheme(
     val colorScheme = remember(isDark) { seedColorScheme(isDark) }
 
     MiuixTheme(colors = colorScheme) { ProvideAppTokens { content() } }
+}
+
+/** Scope Material typography and glass sampling to the control, never to the page behind it. */
+@Composable
+fun AppGlassContent(
+    backdrop: Backdrop = rememberCanvasBackdrop(AppTheme.scheme.surface),
+    content: @Composable () -> Unit,
+) {
+    val accent = AppTheme.scheme.accent
+    val dark = isDarkSurface(AppTheme.scheme.surface)
+    val scheme = remember(dark, accent) { glasmioColorScheme(dark, accent) }
+    // The activity owns window insets. Local controls must not install a view-wide inset listener.
+    CompositionLocalProvider(LocalGlasmioDisplayCutoutFixEnabled provides false) {
+        GlasmioTheme(isDark = dark, colorScheme = scheme) {
+            GlasmioBackdropProvider(backdrop, content)
+        }
+    }
 }

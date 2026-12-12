@@ -22,6 +22,12 @@
 
 package com.github.yumeyucca.yumebox.presentation.shell
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -31,13 +37,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.github.yumeyucca.yumebox.presentation.component.AppIconButton
+import com.github.yumeyucca.yumebox.presentation.component.AppIconButtonStyle
 
-/**
- * The glass navigation bar's independent trailing action, owned by whichever page is settled.
- *
- * Miuix lays the action outside the capsule, so a page that needs one action per screen puts it there instead of
- * crowding the top bar's action slot.
- */
+/** The independent command beside the navigation capsule, owned by whichever page is settled. */
 @Stable
 class BottomBarTrailingActionState {
     internal var action: BottomBarAction? by mutableStateOf(null)
@@ -46,6 +51,21 @@ class BottomBarTrailingActionState {
 internal class BottomBarAction(val onClick: () -> Unit, val content: @Composable () -> Unit)
 
 val LocalBottomBarTrailingAction = staticCompositionLocalOf<BottomBarTrailingActionState?> { null }
+
+@Composable
+internal fun BottomBarActionButton(action: BottomBarAction, modifier: Modifier = Modifier) {
+    AppIconButton(onClick = action.onClick, modifier = modifier, style = AppIconButtonStyle.NavigationGlass) {
+        AnimatedContent(
+            targetState = action,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },
+            label = "bottom_bar_action",
+        ) { displayed ->
+            Box(modifier = if (displayed === action) Modifier else Modifier.clearAndSetSemantics {}) {
+                displayed.content()
+            }
+        }
+    }
+}
 
 /**
  * Offers [content] as the bar's trailing action while this page is the settled one.

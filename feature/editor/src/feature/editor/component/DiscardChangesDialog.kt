@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppDialog
 import com.github.yumeyucca.yumebox.presentation.component.DialogButtonRow
+import com.github.yumeyucca.yumebox.presentation.component.glasmioDialogButtons
 
 /**
  * The one "discard unsaved edits?" confirmation every editor surface shows, so the wording and the dismiss/discard
@@ -40,6 +41,16 @@ fun DiscardChangesDialog(
         title = YumeTxt.Editor.Discard.Title,
         summary = YumeTxt.Editor.Discard.Summary,
         onDismissRequest = onDismiss,
+        buttons =
+            glasmioDialogButtons(
+                onCancel = onDismiss,
+                onConfirm = {
+                    onDismiss()
+                    onDiscard()
+                },
+                cancelText = YumeTxt.Component.Button.Cancel,
+                confirmText = YumeTxt.Editor.Discard.Confirm,
+            ),
     ) {
         DialogButtonRow(
             onCancel = onDismiss,

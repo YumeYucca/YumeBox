@@ -33,22 +33,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
-import com.github.yumeyucca.yumebox.presentation.component.AppPopupAnchor
 import com.github.yumeyucca.yumebox.presentation.component.AppText
-import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchor
-import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchorContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiSp
 import com.github.yumeyucca.yumebox.presentation.theme.horizontalPadding
 import com.github.yumeyucca.yumebox.presentation.util.*
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import kotlin.math.roundToInt
 
 /** 整张卡片共用一个点击入口。右上角图标只展示状态并提供菜单锚点。 */
 @Composable
 fun ProfileCard(
     profile: Profile,
-    actionsAnchor: AppPopupAnchor,
+    actionsAnchor: GlasmioMenuAnchorState,
     onActionsClick: () -> Unit,
     modifier: Modifier = Modifier,
     isDownloading: Boolean = false,
@@ -110,9 +109,7 @@ fun ProfileCard(
                 isActive = profile.active,
                 enabled = !isDownloading,
                 activeColor = progressColor,
-                modifier =
-                    Modifier.appPopupAnchor(anchor = actionsAnchor, cornerRadius = AppTheme.radii.radius14)
-                        .appPopupAnchorContent(actionsAnchor),
+                modifier = Modifier.glasmioMenuAnchor(actionsAnchor),
             )
         }
 
@@ -124,7 +121,7 @@ fun ProfileCard(
     }
 }
 
-/** 卡片与 [ProfileActionsMenu] 共用状态图标的颜色，低流量时显示警示色。 */
+/** 状态图标和流量进度条在低流量时使用相同的警示色。 */
 @Composable
 internal fun profileActiveColor(profile: Profile): Color =
     if (profile.trafficPreview?.lowTraffic == true) {

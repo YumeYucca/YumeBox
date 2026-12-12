@@ -22,30 +22,57 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Close
-import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
-import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.core.LocalGlassDimensions
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.scrollEdgeContentFade
+import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderCollapseDefaults
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioSheetSurface
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 
 private val DefaultSheetMargin = DpSize(UiDp.dp24, UiDp.dp16)
 
@@ -94,7 +121,7 @@ enum class AppBottomSheetInteraction {
 private val NoSheetContentPadding = PaddingValues(UiDp.dp0)
 
 /**
- * A glass sheet hosted in the pane's root scaffold so it can cover the floating bottom bar.
+ * A glass sheet that can cover the floating bottom bar. Embedded sheets leave dimming and scrolling to the caller.
  *
  * With [AppBottomSheetScroll.Managed], the sheet applies the header padding and body margins inside its scrolling
  * column; [content] receives zero padding. Use [AppBottomSheetScroll.Custom] for a body with its own scroll container,
@@ -120,53 +147,117 @@ fun AppBottomSheet(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollState = if (scroll == AppBottomSheetScroll.Managed) rememberScrollState() else null
-    val sheetMaxWidth =
-        if (scrollState != null && LocalDetailNavigator.current != null) Dp.Infinity else BottomSheetDefaults.maxWidth
     val scrollOffset =
         if (scrollState != null) {
             { scrollState.value.toFloat() }
         } else (scroll as? AppBottomSheetScroll.Custom)?.offsetPx
 
-    GlassBottomSheet(
-        show = show,
-        modifier = modifier,
-        backdrop = backdrop?.delegate,
-        progressiveBlur = true,
-        scrollOffset = scrollOffset,
-        title = title,
-        startAction =
-            if (scrollState == null) startAction
-            else
-                startAction?.let { action ->
-                    { Box(Modifier.padding(start = UiDp.dp12)) { action() } }
-                },
-        endAction =
-            if (scrollState == null) endAction
-            else
-                endAction?.let { action ->
-                    { Box(Modifier.padding(end = UiDp.dp12)) { action() } }
-                },
-        sheetMaxWidth = sheetMaxWidth,
-        insideMargin = if (scrollState != null) DpSize.Zero else insideMargin,
-        onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished,
-        enableWindowDim = interaction == AppBottomSheetInteraction.Modal,
-        enableNestedScroll = interaction == AppBottomSheetInteraction.Modal,
-        dragHandleColor =
-            if (scrollState != null) AppTheme.scheme.tertiaryContent else BottomSheetDefaults.dragHandleColor(),
-    ) { innerPadding ->
-        if (scrollState == null) {
-            content(innerPadding)
+    GlasmioPresentation(show, onDismissFinished) { trackContent ->
+            val distance = with(LocalDensity.current) { GlasmioHeaderCollapseDefaults.EnterBreakpoint.toPx() }
+            val blurProgress by remember(scrollOffset, distance) {
+                derivedStateOf { ((scrollOffset?.invoke() ?: 0f) / distance).coerceIn(0f, 1f) }
+            }
+            val toolbar: @Composable () -> Unit = {
+                GlasmioSheetTopToolbar(title = title, navigation = startAction, actions = { endAction?.invoke() })
+            }
+            val body: @Composable (PaddingValues) -> Unit = { padding ->
+                trackContent()
+                SheetBody(scrollState, padding, insideMargin, content)
+            }
+            when (interaction) {
+                AppBottomSheetInteraction.Modal ->
+                    GlasmioBottomSheet(
+                        visible = show,
+                        onDismissRequest = onDismissRequest,
+                        modifier = modifier,
+                        fitContent = true,
+                        title = title,
+                        topBar = toolbar,
+                        topBarBlurProgress = blurProgress,
+                    ) {
+                        body(LocalGlasmioSheetContentPadding.current)
+                    }
+                AppBottomSheetInteraction.Embedded ->
+                    EmbeddedGlasmioSheet(show, title, onDismissRequest, modifier, blurProgress, toolbar, body)
+            }
+        }
+}
+
+@Composable
+private fun SheetBody(
+    scrollState: ScrollState?,
+    padding: PaddingValues,
+    insideMargin: DpSize,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    if (scrollState == null) {
+        if (insideMargin == DpSize.Zero || insideMargin == DpSize.Unspecified) {
+            content(padding)
         } else {
-            Column(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .verticalScroll(scrollState)
-                        .padding(innerPadding)
-                        .padding(horizontal = insideMargin.width)
-                        .padding(bottom = insideMargin.height)
+            content(
+                PaddingValues(
+                    start = insideMargin.width,
+                    top = padding.calculateTopPadding(),
+                    end = insideMargin.width,
+                    bottom = padding.calculateBottomPadding() + insideMargin.height,
+                )
+            )
+        }
+    } else {
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(padding)
+                    .padding(horizontal = insideMargin.width)
+                    .padding(bottom = insideMargin.height)
+        ) {
+            content(NoSheetContentPadding)
+        }
+    }
+}
+
+/** The modal presenter owns a dimmed window and nested scroll. Keep embedded chrome in the caller's overlay instead. */
+@Composable
+private fun EmbeddedGlasmioSheet(
+    show: Boolean,
+    title: String,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier,
+    blurProgress: Float,
+    toolbar: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    BackHandler(enabled = show, onBack = onDismissRequest)
+    val visibility = remember { MutableTransitionState(false) }.apply { targetState = show }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Spacer(
+            Modifier.weight(1f).fillMaxWidth()
+                .clickable(interactionSource = null, indication = null, enabled = show, onClick = onDismissRequest)
+        )
+        AnimatedVisibility(visibleState = visibility, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+            GlasmioSheetSurface(
+                modifier = modifier.semantics { paneTitle = title },
+                backdrop = rememberCanvasBackdrop(LocalGlassColors.current.groupedBackground),
+                interactive = false,
+                applyDragScale = false,
             ) {
-                content(NoSheetContentPadding)
+                val backdrop = rememberLayerBackdrop()
+                val headerHeight = UiDp.dp12 + UiDp.dp54
+                Box(
+                    Modifier.fillMaxWidth().navigationBarsPadding().layerBackdrop(backdrop)
+                        .scrollEdgeContentFade(blurProgress, headerHeight)
+                ) {
+                    content(PaddingValues(top = headerHeight))
+                }
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(headerHeight + UiDp.dp32)
+                        .progressiveBlurBackdrop(backdrop, blurProgress)
+                )
+                Box(Modifier.padding(top = UiDp.dp12)) {
+                    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, content = toolbar)
+                }
             }
         }
     }
@@ -184,13 +275,16 @@ fun AppBottomSheetIconAction(
 ) {
     val buttonModifier =
         if (popupAnchor == null) Modifier
-        else Modifier.appPopupAnchor(popupAnchor, cornerRadius = GlassBottomSheetDefaults.ButtonSize / 2)
+        else {
+            val size = LocalGlassDimensions.current.iconButtonSize
+            Modifier.appPopupAnchor(popupAnchor, cornerRadius = size / 2)
+        }
     AppIconButton(onClick = onClick, modifier = buttonModifier, enabled = enabled, style = AppIconButtonStyle.Glass) {
         AppIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             modifier = if (popupAnchor == null) Modifier else Modifier.appPopupAnchorContent(popupAnchor),
-            tint = if (tint == Color.Unspecified) AppTheme.scheme.content else tint,
+            tint = if (tint != Color.Unspecified) tint else LocalGlassColors.current.content,
         )
     }
 }

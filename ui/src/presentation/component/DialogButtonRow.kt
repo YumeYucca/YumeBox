@@ -26,9 +26,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonRole
+import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
+
+/** True inside the Glasmio alert content, where the alert owns the action strip. */
+internal val LocalGlasmioDialogButtons = staticCompositionLocalOf { false }
+
+/** Glasmio alerts own their action strip; callers pass these instead of rendering [DialogButtonRow]. */
+@Composable
+fun glasmioDialogButtons(
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    cancelText: String,
+    confirmText: String,
+    confirmEnabled: Boolean = true,
+): List<GlasmioAlertButtonSpec> =
+    listOf(
+        GlasmioAlertButtonSpec(label = cancelText, onClick = onCancel, role = GlasmioAlertButtonRole.Cancel),
+        GlasmioAlertButtonSpec(label = confirmText, onClick = onConfirm, enabled = confirmEnabled),
+    )
 
 @Composable
 fun DialogButtonRow(
@@ -39,9 +59,10 @@ fun DialogButtonRow(
     confirmText: String = YumeTxt.Component.Button.Confirm,
     confirmEnabled: Boolean = true,
 ) {
+    if (LocalGlasmioDialogButtons.current) return
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(UiDp.dp16),
+        horizontalArrangement = Arrangement.spacedBy(if (LocalGlasmioDialogButtons.current) UiDp.dp8 else UiDp.dp16),
     ) {
         AppButton(text = cancelText, onClick = onCancel, modifier = Modifier.weight(1f))
         AppButton(

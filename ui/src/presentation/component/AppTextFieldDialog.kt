@@ -22,13 +22,19 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActionScope
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.presentation.input.AppTextField
+import io.github.neoruaa.glasmio.ui.GlasmioAlertFieldGroup
+import io.github.neoruaa.glasmio.ui.GlasmioAlertTextField
 
 @Composable
 fun AppTextFieldDialog(
@@ -98,20 +104,44 @@ fun AppTextFieldDialog(
         modifier = modifier,
         summary = summary,
     ) { dismissInput ->
-        AppTextField(
-            modifier = Modifier.fillMaxWidth(),
-            value = textFieldValue,
-            onValueChange = onTextFieldValueChange,
-            singleLine = singleLine,
-            keyboardOptions = keyboardOptions,
-            onImeAction =
-                onImeAction?.let { action ->
-                    {
-                        dismissInput()
-                        action()
-                    }
-                },
-            trailingIcon = trailingIcon,
-        )
+        val imeAction = onImeAction?.let { action ->
+            {
+                dismissInput()
+                action()
+            }
+        }
+        if (LocalGlasmioDialogButtons.current) {
+            val submit: (KeyboardActionScope.() -> Unit)? = if (imeAction == null) null else ({ imeAction() })
+            GlasmioAlertFieldGroup {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GlasmioAlertTextField(
+                        modifier = Modifier.weight(1f),
+                        value = textFieldValue,
+                        onValueChange = onTextFieldValueChange,
+                        singleLine = singleLine,
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = KeyboardActions(
+                            onDone = submit,
+                            onGo = submit,
+                            onNext = submit,
+                            onPrevious = submit,
+                            onSearch = submit,
+                            onSend = submit,
+                        ),
+                    )
+                    trailingIcon?.invoke()
+                }
+            }
+        } else {
+            AppTextField(
+                modifier = Modifier.fillMaxWidth(),
+                value = textFieldValue,
+                onValueChange = onTextFieldValueChange,
+                singleLine = singleLine,
+                keyboardOptions = keyboardOptions,
+                onImeAction = imeAction,
+                trailingIcon = trailingIcon,
+            )
+        }
     }
 }

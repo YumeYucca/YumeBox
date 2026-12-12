@@ -21,42 +21,72 @@
 package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import com.github.yumeyucca.yumebox.data.model.ProxySortMode
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
-import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGroupItems
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
+// Each card contributes half the inter-row spacing on either side, including at the page edges.
+internal val ProxyRowInset = UiDp.dp5
+
+/** Read the live scaffold padding during measurement, in the same frame as the collapsing title. */
+@Composable
+internal fun proxyPagePadding(
+    scaffoldPadding: PaddingValues,
+    mainPadding: PaddingValues,
+    hasTabs: Boolean,
+    searching: Boolean,
+): PaddingValues {
+    val spacing = AppTheme.spacing
+    val navigation = WindowInsets.navigationBars.asPaddingValues()
+    val ime = if (searching) WindowInsets.ime.asPaddingValues() else null
+    return remember(scaffoldPadding, mainPadding, spacing, hasTabs, navigation, ime) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = spacing.screenHorizontal
+
+            override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = spacing.screenHorizontal
+
+            override fun calculateTopPadding(): Dp =
+                scaffoldPadding.calculateTopPadding() + spacing.space12 - if (hasTabs) UiDp.dp0 else ProxyRowInset
+
+            // The floating bar already includes its gesture margin. The detail pane has no bar;
+            // there the system navigation inset (or the open keyboard) is the lower bound.
+            override fun calculateBottomPadding(): Dp {
+                val shell = maxOf(mainPadding.calculateBottomPadding(), scaffoldPadding.calculateBottomPadding())
+                val system = maxOf(navigation.calculateBottomPadding(), ime?.calculateBottomPadding() ?: UiDp.dp0)
+                return maxOf(shell, system) + spacing.space24 - ProxyRowInset
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ProxyContent(
     proxyGroups: List<ProxyGroupInfo>,
     scrollBehavior: AppScrollBehavior,
-    innerPadding: PaddingValues,
-    mainInnerPadding: PaddingValues,
+    contentPadding: PaddingValues,
     onGroupClick: (ProxyGroupInfo) -> Unit,
     onGroupTest: (ProxyGroupInfo) -> Unit,
     testingGroupNames: Set<String>,
     listState: LazyListState,
     showCategoryTabs: Boolean,
 ) {
-    val spacing = AppTheme.spacing
     ScreenLazyColumn(
         lazyListState = listState,
         scrollBehavior = scrollBehavior,
-        innerPadding = innerPadding,
-        contentPadding =
-            PaddingValues(
-                start = UiDp.dp12,
-                end = UiDp.dp12,
-                top = innerPadding.calculateTopPadding() + if (showCategoryTabs) UiDp.dp20 else UiDp.dp14,
-                bottom = mainInnerPadding.calculateBottomPadding() + spacing.space12,
-            ),
+        innerPadding = contentPadding,
+        contentPadding = contentPadding,
     ) {
         if (showCategoryTabs) proxyTabsSlot()
         nodeGroupItems(
@@ -64,24 +94,7 @@ internal fun ProxyContent(
             onGroupClick = onGroupClick,
             onGroupTest = onGroupTest,
             testingGroupNames = testingGroupNames,
-            itemVerticalPadding = UiDp.dp5,
+            itemVerticalPadding = ProxyRowInset,
         )
     }
 }
-
-/** 节点列表页的取值。两种宿主(手机分栏、分栏右页)共用同一份, 每个调用点只 copy 自己不同的几项,不再各自摆十几个参数。 */
-@Immutable
-internal data class ProxyNodePageState(
-    val sortMode: ProxySortMode,
-    val testingGroupNames: Set<String>,
-    val testingProxyNames: Set<String>,
-    val mainInnerPadding: PaddingValues,
-    val outerInnerPadding: PaddingValues,
-    val scrollBehavior: AppScrollBehavior,
-    val listState: LazyListState,
-    val gridState: LazyGridState?,
-    val twoColumnNodes: Boolean,
-    val searchQuery: String,
-    val showCategoryTabs: Boolean,
-    val group: ProxyGroupInfo? = null,
-)

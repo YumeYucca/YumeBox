@@ -35,7 +35,18 @@ fun AppConfirmDialog(
     confirmText: String = YumeTxt.Component.Button.Confirm,
     cancelText: String = YumeTxt.Component.Button.Cancel,
 ) {
-    AppDialog(show = show, title = title, onDismissRequest = onDismissRequest) {
+    AppDialog(
+        show = show,
+        title = title,
+        onDismissRequest = onDismissRequest,
+        buttons =
+            glasmioDialogButtons(
+                onCancel = onDismissRequest,
+                onConfirm = onConfirm,
+                cancelText = cancelText,
+                confirmText = confirmText,
+            ),
+    ) {
         AppDialogColumn {
             AppDialogMessage(message = message)
             DialogButtonRow(

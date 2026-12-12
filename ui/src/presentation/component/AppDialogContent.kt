@@ -27,14 +27,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.core.LocalGlassColors
 
 @Composable
 internal fun AppDialogColumn(
@@ -50,11 +53,12 @@ internal fun AppDialogColumn(
 
 @Composable
 internal fun AppDialogMessage(message: String, modifier: Modifier = Modifier) {
-    Text(
+    val glasmio = LocalGlasmioDialogButtons.current
+    AppText(
         text = message,
         modifier = modifier,
-        style = MiuixTheme.textStyles.body1,
-        color = MiuixTheme.colorScheme.onSurface,
+        style = if (glasmio) IosTypography.body else AppTheme.type.body1,
+        color = if (glasmio) LocalGlassColors.current.content else AppTheme.scheme.content,
     )
 }
 
@@ -102,6 +106,7 @@ internal fun AppInputDialog(
     onDismissFinished: (() -> Unit)? = null,
     content: @Composable (dismissInput: () -> Unit) -> Unit,
 ) {
+    val windowInputHider = remember { mutableStateOf<(() -> Unit)?>(null) }
     val hideInput = rememberInputHider()
 
     AppDialog(
@@ -110,20 +115,40 @@ internal fun AppInputDialog(
         title = title,
         summary = summary,
         onDismissRequest = {
-            hideInput()
+            windowInputHider.value?.invoke()
             onDismissRequest()
         },
         onDismissFinished = onDismissFinished,
+        buttons =
+            glasmioDialogButtons(
+                onCancel = {
+                    hideInput()
+                    onDismissRequest()
+                },
+                onConfirm = {
+                    hideInput()
+                    onConfirm()
+                },
+                cancelText = cancelText,
+                confirmText = confirmText,
+                confirmEnabled = confirmEnabled,
+            ),
     ) {
+        // Scrim/back callbacks run in the host, but a window-backed alert owns its own focus and IME.
+        DisposableEffect(hideInput) {
+            windowInputHider.value = hideInput
+            onDispose { windowInputHider.value = null }
+        }
         AppDialogColumn {
             content(hideInput)
             error
                 ?.takeIf { it.isNotBlank() }
                 ?.let { message ->
-                    Text(
+                    val glasmio = LocalGlasmioDialogButtons.current
+                    AppText(
                         text = message,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.error,
+                        style = if (glasmio) IosTypography.subheadline else AppTheme.type.body2,
+                        color = if (glasmio) LocalGlassColors.current.destructive else AppTheme.scheme.destructive,
                     )
                 }
             DialogButtonRow(

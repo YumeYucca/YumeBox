@@ -147,6 +147,10 @@ fun AppIconButton(
     style: AppIconButtonStyle = AppIconButtonStyle.Plain,
     content: @Composable () -> Unit,
 ) {
+    if (LocalBarActions.current && (style == AppIconButtonStyle.Glass || style == AppIconButtonStyle.Plain)) {
+        AppBarIconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+        return
+    }
     val scheme = AppTheme.scheme
     val opacity = AppTheme.opacity
     val accent = style == AppIconButtonStyle.SoftAccent

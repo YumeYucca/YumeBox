@@ -14,139 +14,234 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  *
- * Copyright (c) YumeYucca 2025 - Present
+ * Copyright (c)  YumeYucca 2025 - Present
+ *
  */
 
 package com.github.yumeyucca.yumebox.feature.editor.screen
 
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import com.github.yumeyucca.yumebox.common.util.toast
+import com.github.yumeyucca.yumebox.core.locale.currentYumeStrings
+import com.github.yumeyucca.yumebox.core.model.LanguageScope
+import com.github.yumeyucca.yumebox.feature.editor.editor.CodeEditorState
+import com.github.yumeyucca.yumebox.feature.editor.engine.GithubGrammarIndex
+import com.github.yumeyucca.yumebox.presentation.component.AppBarIconButton
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenu
+import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenuItem
+import io.github.yumeyucca.lucide.Check
+import io.github.yumeyucca.lucide.EllipsisVertical
+import io.github.yumeyucca.lucide.Languages
+import io.github.yumeyucca.lucide.ListOrdered
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.Redo2
 import io.github.yumeyucca.lucide.RemoveFormatting
+import io.github.yumeyucca.lucide.Search
+import io.github.yumeyucca.lucide.TextWrap
 import io.github.yumeyucca.lucide.Undo2
+import io.github.yumeyucca.lucide.WandSparkles
 
-private val EditorFontSizes = listOf(12f, 14f, 16f, 18f, 20f, 24f)
-
-/**
- * Undo/redo, formatting and the font sizes, as a glass menu.
- *
- * Composed by the page root: the bar clips its own contents and the panel layers are page-sized. Undo, redo and format
- * keep the icons they had before, drawn by GlassPopupItem at its own 24.dp. The font sizes are a page the menu opens
- * over itself, and those rows stay plain text.
- */
 @Composable
-internal fun BoxScope.EditorActionsMenu(
-    show: Boolean,
-    onDismiss: () -> Unit,
-    anchor: AppPopupAnchor,
-    canUndo: Boolean,
-    canRedo: Boolean,
-    fontSizeSp: Float,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onFormat: () -> Unit,
-    onFontSizeSelected: (Float) -> Unit,
-    anchorContent: @Composable () -> Unit = { EditorMenuGlyph(Yume.ListChevronsUpDown) },
+internal fun EditorActionsMenu(
+    state: CodeEditorState,
+    editable: Boolean,
+    enabled: Boolean,
+    onTextChange: (String) -> Unit,
+    onSave: (() -> Unit)?,
+    onSearch: () -> Unit,
+    wordWrap: Boolean,
+    onWordWrap: () -> Unit,
+    lineNumbers: Boolean,
+    onLineNumbers: () -> Unit,
+    fontSize: Int,
+    onFontSize: (Int) -> Unit,
+    syntax: String,
+    onSyntax: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val entries =
-        remember(
-            canUndo,
-            canRedo,
-            fontSizeSp,
-            onUndo,
-            onRedo,
-            onFormat,
-            onFontSizeSelected,
-            onDismiss,
-        ) {
-            listOf(
-                AppDropdownEntry(
-                    items =
-                        listOf(
-                            AppMenuItem(
-                                text = YumeTxt.Editor.Action.Redo,
-                                icon = { MenuIcon(Lucide.Redo2, it) },
-                                enabled = canRedo,
-                                onClick = {
-                                    onRedo()
-                                    onDismiss()
-                                },
+    val strings = currentYumeStrings.Editor
+    val menu = strings.Menu
+    val anchor = rememberGlasmioMenuAnchorState()
+    var expanded by remember { mutableStateOf(false) }
+    var screenOrigin by remember { mutableStateOf(Offset.Zero) }
+    val open = { expanded = true }
+    // The cascading menu emits an empty anchor. Keep that out of the merged button row.
+    Box(
+        modifier.onGloballyPositioned {
+            screenOrigin = it.localToScreen(Offset.Zero) - it.localToWindow(Offset.Zero)
+        },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onSave != null) {
+                AppBarIconButton(onClick = onSave, enabled = enabled) {
+                    AppIcon(Lucide.Check, contentDescription = strings.Action.Save, tint = GlasmioTheme.colors.content)
+                }
+            }
+            AppBarIconButton(
+                onClick = open,
+                enabled = enabled,
+                modifier = Modifier.glasmioMenuAnchor(anchor, if (enabled) open else null),
+            ) {
+                AppIcon(Lucide.EllipsisVertical, contentDescription = menu.More, tint = GlasmioTheme.colors.content)
+            }
+        }
+        if (expanded && enabled) {
+            val context = LocalContext.current
+            val margin = with(LocalDensity.current) { 12.dp.toPx() }
+            val language = GithubGrammarIndex.forScope(syntax)?.name
+            GlasmioCascadingMenu(
+                anchorBounds = anchor.bounds?.translate(Offset(0f, margin)),
+                menuAnchorState = anchor,
+                title = menu.More,
+                expandedDescription = menu.Expanded,
+                collapsedDescription = menu.Collapsed,
+                onDismiss = { expanded = false },
+                forceBelowAnchor = true,
+                viewportBounds = editorMenuViewport(screenOrigin, margin),
+                useAccentIcons = false,
+                items =
+                    buildList {
+                        add(
+                            GlasmioCascadingMenuItem(
+                                title = strings.Action.Search,
+                                icon = { MenuIcon(Lucide.Search) },
+                                onClick = onSearch,
                             ),
-                            AppMenuItem(
-                                text = YumeTxt.Editor.Action.Undo,
-                                icon = { MenuIcon(Lucide.Undo2, it) },
-                                enabled = canUndo,
-                                onClick = {
-                                    onUndo()
-                                    onDismiss()
-                                },
+                        )
+                        add(
+                            GlasmioCascadingMenuItem(
+                                title = menu.WordWrap,
+                                icon = { MenuIcon(Lucide.TextWrap) },
+                                separatorBefore = true,
+                                checked = wordWrap,
+                                onClick = onWordWrap,
                             ),
-                            AppMenuItem(
-                                text = YumeTxt.Editor.Action.Format,
-                                icon = { MenuIcon(Lucide.RemoveFormatting, it) },
+                        )
+                        add(
+                            GlasmioCascadingMenuItem(
+                                title = menu.LineNumbers,
+                                icon = { MenuIcon(Lucide.ListOrdered) },
+                                checked = lineNumbers,
+                                onClick = onLineNumbers,
+                            ),
+                        )
+                        add(
+                            GlasmioCascadingMenuItem(
+                                title = strings.Action.Undo,
+                                icon = { MenuIcon(Lucide.Undo2) },
+                                enabled = editable && state.canUndo,
                                 onClick = {
-                                    onFormat()
-                                    onDismiss()
+                                    state.undo()
+                                    onTextChange(state.content)
                                 },
                             ),
                         )
-                ),
-                AppDropdownEntry(
-                    items =
-                        listOf(
-                            AppMenuItem(
-                                text = YumeTxt.Editor.Action.FontSize,
+                        add(
+                            GlasmioCascadingMenuItem(
+                                title = strings.Action.Redo,
+                                icon = { MenuIcon(Lucide.Redo2) },
+                                enabled = editable && state.canRedo,
+                                onClick = {
+                                    state.redo()
+                                    onTextChange(state.content)
+                                },
+                            ),
+                        )
+                        if (editable && state.language != LanguageScope.Text && syntax == state.language.scopeName) {
+                            add(
+                                GlasmioCascadingMenuItem(
+                                    title = strings.Action.Format,
+                                    icon = { MenuIcon(Lucide.WandSparkles) },
+                                    onClick = {
+                                        if (state.format()) {
+                                            onTextChange(state.content)
+                                            context.toast(strings.Message.FormatSuccess)
+                                        } else {
+                                            context.toast(strings.Message.FormatSkipped)
+                                        }
+                                    },
+                                ),
+                            )
+                        }
+                        add(
+                            GlasmioCascadingMenuItem(
+                                title = strings.Action.FontSize,
+                                icon = { MenuIcon(Lucide.RemoveFormatting) },
+                                separatorBefore = true,
+                                subtitle = fontSize.toString(),
                                 children =
-                                    EditorFontSizes.map { size ->
-                                        AppMenuItem(
-                                            text = "${size.toInt()} sp",
-                                            selected = size == fontSizeSp,
-                                            onClick = {
-                                                onFontSizeSelected(size)
-                                                onDismiss()
-                                            },
+                                    (10..24 step 2).map { size ->
+                                        GlasmioCascadingMenuItem(
+                                            title = size.toString(),
+                                            checked = size == fontSize,
+                                            onClick = { onFontSize(size) },
                                         )
                                     },
-                            )
+                            ),
                         )
-                ),
+                        add(
+                            GlasmioCascadingMenuItem(
+                                title = menu.Language,
+                                icon = { MenuIcon(Lucide.Languages) },
+                                subtitle = language ?: menu.PlainText,
+                                children =
+                                    GithubGrammarIndex.languages.map { name ->
+                                        val grammar = GithubGrammarIndex.forHint(name)
+                                        GlasmioCascadingMenuItem(
+                                            title = grammar?.name ?: menu.PlainText,
+                                            checked = language == grammar?.name,
+                                            onClick = { onSyntax(grammar?.scope ?: LanguageScope.Text.scopeName) },
+                                        )
+                                    },
+                            ),
+                        )
+                    },
             )
         }
-    AppIconDropdownMenu(
-        show = show,
-        onDismissRequest = onDismiss,
-        anchor = anchor,
-        anchorContent = anchorContent,
-        entries = entries,
-        backdrop = glassSurfaceBackdrop(),
-    )
+    }
+}
+
+/** Parent and child popups use different vertical origins in a floating window. */
+@Composable
+private fun editorMenuViewport(origin: Offset, margin: Float): Rect? {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val window = LocalWindowInfo.current.containerSize
+    val safe = WindowInsets.safeDrawing.union(WindowInsets.ime)
+    val left = safe.getLeft(density, direction) + margin
+    val right = window.width - safe.getRight(density, direction) - margin
+    val top = safe.getTop(density) + margin + maxOf(0f, origin.y)
+    val bottom = window.height - safe.getBottom(density) - margin + minOf(0f, origin.y)
+    return if (right > left && bottom - top > margin * 2f) Rect(left, top, right, bottom) else null
 }
 
 @Composable
-private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
-    AppIcon(
-        imageVector = imageVector,
-        contentDescription = null,
-        modifier = modifier,
-    )
-}
-
-/** The glyph a panel morphs out of: the bar's button and its menu start from the same icon. */
-@Composable
-private fun EditorMenuGlyph(imageVector: ImageVector) {
-    AppIcon(
-        imageVector = imageVector,
-        contentDescription = null,
-        tint = AppTheme.scheme.content,
-    )
+private fun MenuIcon(icon: ImageVector) {
+    AppIcon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = GlasmioTheme.colors.content)
 }

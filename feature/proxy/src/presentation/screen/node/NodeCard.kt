@@ -24,8 +24,6 @@ package com.github.yumeyucca.yumebox.presentation.screen.node
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -37,17 +35,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
-import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.component.AppCard
+import com.github.yumeyucca.yumebox.presentation.component.AppChip
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
+import com.github.yumeyucca.yumebox.presentation.component.appSquircleBorder
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgeDollarSign
 import com.github.yumeyucca.yumebox.presentation.icon.yume.CircleGauge
@@ -55,7 +58,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Tags
 import com.github.yumeyucca.yumebox.presentation.icon.yume.clock
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
 
 /** Measured delay rendered as a chip label plus the colour its bucket resolves to. */
@@ -149,20 +151,23 @@ internal fun RotatingCircleGauge(
     tint: Color = AppTheme.scheme.accent,
     contentDescription: String? = YumeTxt.Proxy.Action.Test,
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "circle_gauge_rotation")
-    val rotation by
-        infiniteTransition.animateFloat(
+    val iconModifier = if (isRotating) {
+        val rotation by rememberInfiniteTransition(label = "circle_gauge_rotation").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(animation = tween(durationMillis = 1000, easing = LinearEasing)),
             label = "circle_gauge_rotation_value",
         )
+        modifier.graphicsLayer { rotationZ = rotation }
+    } else {
+        modifier
+    }
 
     AppIcon(
         imageVector = Yume.CircleGauge,
         contentDescription = contentDescription,
         tint = tint,
-        modifier = if (isRotating) modifier.rotate(rotation) else modifier,
+        modifier = iconModifier,
     )
 }
 
@@ -176,45 +181,39 @@ internal fun NodeSelectableCard(
     cornerRadius: Dp = UiDp.dp24,
     content: @Composable BoxScope.(isSelected: Boolean) -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val hapticFeedback = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(cornerRadius)
-    val backgroundColor = AppTheme.scheme.background
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .let {
-                    if (onClick != null) {
-                        it.appPressable(
-                            interactionSource = interactionSource,
-                            indication = appSinkFeedback(),
-                        )
-                    } else {
-                        it
-                    }
-                }
-                .clip(shape)
-                .background(backgroundColor)
-                .let {
-                    if (onClick != null) {
-                        it.clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = {
-                                if (!isSelected) {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                }
-                                onClick()
-                            },
-                        )
-                    } else {
-                        it
-                    }
-                }
-                .padding(horizontal = paddingHorizontal, vertical = paddingVertical)
+    val selection by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(360),
+        label = "node_card_selection",
+    )
+    AppCard(
+        modifier = modifier.fillMaxWidth().semantics { selected = isSelected },
+        applyHorizontalPadding = false,
+        cornerRadius = cornerRadius,
+        pressFeedback = true,
+        onClick = onClick?.let { click ->
+            {
+                if (!isSelected) hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                click()
+            }
+        },
     ) {
-        content(isSelected)
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = paddingHorizontal, vertical = paddingVertical)) {
+                content(isSelected)
+            }
+            // Draw over the Miuix card, not behind its opaque fill. Compact grid cards have no tag.
+            if (selection > 0f) {
+                Spacer(
+                    Modifier.matchParentSize().appSquircleBorder(
+                        width = AppTheme.sizes.nodeCardBorderWidth,
+                        color = AppTheme.scheme.accent.copy(alpha = selection),
+                        cornerRadius = cornerRadius,
+                    )
+                )
+            }
+        }
     }
 }
 
@@ -400,7 +399,7 @@ internal fun NodeLargeIcon(
     typeName: String,
 ) {
     val sizes = AppTheme.sizes
-    val backgroundColor = inactiveSurfaceColor()
+    val backgroundColor = AppTheme.scheme.surfaceVariant
     Box(
         modifier =
             modifier
@@ -455,7 +454,7 @@ private fun NodeLatencyChip(
     AppChip(
         text = label,
         color = color,
-        background = inactiveSurfaceColor(),
+        background = AppTheme.scheme.surfaceVariant,
         onClick = onClick,
         enabled = !isTesting,
         leading = {

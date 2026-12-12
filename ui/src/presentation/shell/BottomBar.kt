@@ -21,8 +21,7 @@
 @file:Suppress("UnusedSymbol", "FunctionName")
 
 package com.github.yumeyucca.yumebox.presentation.shell
-
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -30,7 +29,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -39,38 +39,44 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
+import com.github.yumeyucca.yumebox.core.locale.YumeLocaleManager
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.AppIconButton
-import com.github.yumeyucca.yumebox.presentation.component.AppIconButtonStyle
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ArrowDownUp
-import com.github.yumeyucca.yumebox.presentation.icon.yume.House
-import com.github.yumeyucca.yumebox.presentation.icon.yume.PackageCheck
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
-import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.glass.GlassMotion
-import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
-import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import io.github.neoruaa.glasmio.glass.BottomNavigationContact
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop as GlasmioGlassBackdrop
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationBarWithTrailingItem
+import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
+import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
+import io.github.neoruaa.glasmio.ui.GlasmioTabItem
+import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
+import io.github.yumeyucca.lucide.House
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.SlidersHorizontal
+import io.github.yumeyucca.lucide.Waypoints
+
 
 object MainBottomBarDefaults {
     // The demo caps four destinations at 344dp; retain that per-item width for smaller tab sets.
     val MaxWidthPerTab = UiDp.dp86
-    val MinBottomMargin = UiDp.dp24
-    val BarHeight = GlassNavigationBarDefaults.Height
+    val MinBottomInset = UiDp.dp12
+    val BottomMargin = UiDp.dp8
 
     private const val PagerNavigationDurationMillis = 360
 
@@ -93,6 +99,7 @@ object MainBottomBarDefaults {
 }
 
 private const val BarWidthDurationMillis = 380
+private const val BarVisibilityDurationMillis = 220
 
 @Composable
 fun rememberMainPagerFlingBehavior(pagerState: PagerState): TargetedFlingBehavior =
@@ -101,9 +108,12 @@ fun rememberMainPagerFlingBehavior(pagerState: PagerState): TargetedFlingBehavio
         snapAnimationSpec = MainBottomBarDefaults.PagerAnimationSpec,
     )
 
-/** Height reserved for the bar and Miuix's default bottom inset. */
+/** The pager reserves the same space as the floating surface and its safe bottom margin. */
 @Composable
-fun rememberBottomBarReservedHeight(): Dp {
+fun rememberBottomBarReservedHeight(): Dp = NavigationBarSurfaceHeight + bottomBarMargin()
+
+@Composable
+private fun bottomBarMargin(): Dp {
     val density = LocalDensity.current
     val systemBottomInset =
         with(density) {
@@ -114,18 +124,10 @@ fun rememberBottomBarReservedHeight(): Dp {
                 )
                 .toDp()
         }
-    return remember(systemBottomInset) {
-        MainBottomBarDefaults.BarHeight + maxOf(MainBottomBarDefaults.MinBottomMargin, systemBottomInset)
-    }
+    return maxOf(MainBottomBarDefaults.MinBottomInset, systemBottomInset) + MainBottomBarDefaults.BottomMargin
 }
 
-/**
- * The main navigation: Miuix's floating glass [GlassNavigationBar] — capsule, indicator, item metrics, show/hide and
- * the space it keeps from the trailing action are the library's — with the settled page's own action beside it.
- *
- * [trailingAction] comes from whichever page registered one through [BottomBarTrailingAction], which is what keeps the
- * top bar's action slot for page chrome instead of page commands.
- */
+/** Floating navigation with the settled page's [BottomBarTrailingAction] beside the tabs. */
 @Composable
 fun BottomBarContent(
     isVisible: Boolean = true,
@@ -137,13 +139,10 @@ fun BottomBarContent(
     // pager's page 0 has no tab. Tab index = pager page index - 1 throughout the math below.
     val tabs = remember(destinations) { destinations.filter { it != BottomBarDestination.Home } }
     if (tabs.isEmpty()) return
-    // Selection and indicator must share the pager's physical position. selectedPage is updated
-    // optimistically before navigation starts, so the settled page wins until the pager moves.
-    val selectedTabIndex =
-        (if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage) - 1
-    // Taps go straight to the pager: it owns the "this page is already showing" rule.
-    val onItemClick: (BottomBarDestination) -> Unit = LocalHandlePageChange.current
-    val items = remember(tabs) { tabs.map { GlassNavigationItem(icon = it.icon, label = it.label) } }
+    // Follow the target on a tap and the physical page on a swipe. Home has no tab during exit.
+    val page = if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage
+    val selectedTabIndex = (page - 1).coerceIn(0, tabs.lastIndex)
+    val onItemClick = LocalHandlePageChange.current
     val trailingAction = LocalBottomBarTrailingAction.current?.action
     val capsuleWidth by
         animateDpAsState(
@@ -155,58 +154,119 @@ fun BottomBarContent(
                 ),
             label = "bottom_bar_capsule_width",
         )
-    val actionWidth by
-        animateDpAsState(
-            targetValue =
-                if (trailingAction != null) {
-                    MainBottomBarDefaults.BarHeight + GlassNavigationBarDefaults.ActionSpacing
-                } else {
-                    UiDp.dp0
-                },
-            animationSpec = GlassMotion.navShowHide(),
-            label = "bottom_bar_action_width",
-        )
-
     Box(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp24),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp20),
         contentAlignment = Alignment.Center,
     ) {
-        GlassNavigationBar(
-            items = items,
-            selectedIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex),
-            onSelect = { index -> tabs.getOrNull(index)?.let(onItemClick) },
-            backdrop = LocalGlassBackdrop.current?.delegate,
-            visible = isVisible,
-            modifier = Modifier.widthIn(max = capsuleWidth + actionWidth),
-            trailingAction =
-                if (trailingAction != null) {
-                    {
-                        AppIconButton(onClick = trailingAction.onClick, style = AppIconButtonStyle.NavigationGlass) {
-                            AnimatedContent(
-                                targetState = trailingAction,
-                                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },
-                                label = "bottom_bar_action",
-                            ) { action ->
-                                Box(
-                                    modifier =
-                                        if (action === trailingAction) Modifier else Modifier.clearAndSetSemantics {}
-                                ) {
-                                    action.content()
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    null
-                },
+        GlasmioBottomBar(
+            tabs = tabs,
+            selected = tabs[selectedTabIndex],
+            onSelect = onItemClick,
+            isVisible = isVisible,
+            capsuleWidth = capsuleWidth,
+            trailingAction = trailingAction,
         )
     }
 }
 
+@Composable
+private fun GlasmioBottomBar(
+    tabs: List<BottomBarDestination>,
+    selected: BottomBarDestination,
+    onSelect: (BottomBarDestination) -> Unit,
+    isVisible: Boolean,
+    capsuleWidth: Dp,
+    trailingAction: BottomBarAction?,
+) {
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = slideInVertically(tween(BarVisibilityDurationMillis)) { it } + fadeIn(tween(BarVisibilityDurationMillis)),
+        exit = slideOutVertically(tween(BarVisibilityDurationMillis)) { it } + fadeOut(tween(BarVisibilityDurationMillis)),
+    ) {
+        val items = remember(tabs, YumeLocaleManager.activeStrings) {
+            tabs.map { destination ->
+                GlasmioTabItem<BottomBarDestination>(
+                    key = destination,
+                    label = destination.label,
+                    iconContent = { iconModifier, iconSize, tint ->
+                        AppIcon(
+                            imageVector = destination.icon,
+                            contentDescription = destination.label,
+                            modifier = iconModifier.then(Modifier.size(iconSize)),
+                            tint = tint,
+                        )
+                    },
+                )
+            }
+        }
+        // This pager keeps its tabs expanded; the adjacent command is not a search destination.
+        val compactProgress = remember { mutableFloatStateOf(0f) }
+        val gap = UiDp.dp8
+        val actionWidth = if (trailingAction == null) UiDp.dp0 else gap + NavigationBarSurfaceHeight
+        val barModifier =
+            Modifier.padding(bottom = bottomBarMargin()).widthIn(max = capsuleWidth + actionWidth)
+        if (trailingAction == null) {
+            BottomNavigationContact(backdrop = GlasmioGlassBackdrop.current, modifier = barModifier) {
+                GlasmioNavigationBar(
+                    items = items,
+                    selectedKey = selected,
+                    onSelected = onSelect,
+                    onReselect = onSelect,
+                    onExpand = { compactProgress.floatValue = 0f },
+                    compactProgress = compactProgress,
+                    compactSize = CompactBottomControlSize,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            val trailingKey = remember(trailingAction) { Any() }
+            val trailingItem =
+                remember(trailingAction, trailingKey) {
+                    GlasmioTabItem<Any>(
+                        key = trailingKey,
+                        label = "",
+                        iconContent = { iconModifier, iconSize, tint ->
+                            Box(iconModifier.then(Modifier.size(iconSize))) {
+                                CompositionLocalProvider(LocalContentColor provides tint) {
+                                    trailingAction.content()
+                                }
+                            }
+                        },
+                    )
+                }
+            val mainItems =
+                remember(items) {
+                    items.map {
+                        GlasmioTabItem<Any>(
+                            key = it.key,
+                            label = it.label,
+                            contentDescription = it.contentDescription,
+                            iconContent = it.iconContent,
+                        )
+                    }
+                }
+            GlasmioNavigationBarWithTrailingItem(
+                items = mainItems,
+                trailingItem = trailingItem,
+                selectedKey = selected,
+                onSelected = { key ->
+                    if (key === trailingKey) trailingAction.onClick() else onSelect(key as BottomBarDestination)
+                },
+                onReselect = null,
+                onExpand = { compactProgress.floatValue = 0f },
+                compactProgress = compactProgress,
+                compactSize = CompactBottomControlSize,
+                backdrop = GlasmioGlassBackdrop.current,
+                modifier = barModifier,
+            )
+        }
+    }
+}
+
 enum class BottomBarDestination(val icon: ImageVector) {
-    Home(Yume.House),
-    Proxy(Yume.ArrowDownUp),
-    Config(Yume.PackageCheck);
+    Home(Lucide.House),
+    Proxy(Lucide.Waypoints),
+    Config(Lucide.SlidersHorizontal);
 
     val label: String
         get() =

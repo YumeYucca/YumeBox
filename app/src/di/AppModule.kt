@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.di
 
+import com.github.yumeyucca.yumebox.feature.editor.di.featureEditorModules
 import com.github.yumeyucca.yumebox.feature.override.di.featureOverrideModules
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.log.LogViewModel
@@ -81,4 +82,5 @@ val appModule: List<Module> =
         appDataRuntimeModule,
         appIntegrationModule,
         appViewModelModule,
-    ) + featureSubStoreModules + featureProxyModules + featureOverrideModules + featureMetaModules
+    ) + featureSubStoreModules + featureProxyModules + featureOverrideModules + featureMetaModules +
+        featureEditorModules
