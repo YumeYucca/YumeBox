@@ -22,8 +22,8 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 /**
@@ -35,5 +35,8 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
  * keying on the colour re-records on a theme switch.
  */
 @Composable
-fun rememberSurfaceBackdrop(containerColor: Color): LayerBackdrop =
-    key(containerColor) { rememberLayerBackdrop(backgroundColor = containerColor) }
+fun rememberSurfaceBackdrop(containerColor: Color): AppLayerBackdrop =
+    key(containerColor) {
+        val backdrop = rememberLayerBackdrop(backgroundColor = containerColor)
+        remember(backdrop) { AppLayerBackdrop(backdrop) }
+    }

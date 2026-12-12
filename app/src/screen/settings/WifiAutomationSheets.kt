@@ -68,7 +68,7 @@ internal fun WifiScanSheet(
         }
     }
 
-    AppActionBottomSheet(
+    AppBottomSheet(
         show = show,
         title = YumeTxt.NetworkSettings.WifiAutomation.ManualDialogTitle,
         endAction = {
@@ -161,7 +161,7 @@ internal fun WifiRuleEditSheet(
 
     LaunchedEffect(show) { if (show) draft = null }
 
-    AppActionBottomSheet(
+    AppBottomSheet(
         show = show,
         title = YumeTxt.NetworkSettings.WifiAutomation.EditDialogTitle,
         endAction = {

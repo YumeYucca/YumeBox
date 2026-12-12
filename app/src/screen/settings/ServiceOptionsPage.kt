@@ -25,7 +25,7 @@ package com.github.yumeyucca.yumebox.screen.settings
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 
@@ -42,9 +42,9 @@ internal fun ServiceOptionsPage(
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = rememberAppScrollBehavior()
-    // GlassScaffold, not a plain Scaffold: it records the page backdrop the dropdown popups sample.
+    // AppScaffold, not a plain Scaffold: it records the page backdrop the dropdown popups sample.
     // Without it the stack/DNS/Wi-Fi pickers silently fall back to the legacy window popup.
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title = title,

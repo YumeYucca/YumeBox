@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.navigation
 
 /**
  * The last navigation events, kept so a crash report can say which push died and where.

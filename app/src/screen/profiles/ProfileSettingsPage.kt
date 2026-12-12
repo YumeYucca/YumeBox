@@ -23,7 +23,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 
@@ -41,7 +41,7 @@ internal fun ProfileSettingsPage(
     actions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title = title,

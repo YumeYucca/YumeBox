@@ -91,9 +91,7 @@ internal fun EditorSymbolBar(
             EditorSymbols.forEach { symbol ->
                 AppIconButton(
                     onClick = { onSymbol(symbol.action) },
-                    minWidth = UiDp.dp40,
-                    minHeight = UiDp.dp40,
-                    cornerRadius = UiDp.dp12,
+                    style = AppIconButtonStyle.Rounded,
                 ) {
                     AppText(
                         text = symbol.display,

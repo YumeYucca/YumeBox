@@ -22,7 +22,6 @@ package com.github.yumeyucca.yumebox.presentation.navigation
 
 import androidx.compose.runtime.Composable
 import com.github.yumeyucca.yumebox.MainScreen
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
 import com.github.yumeyucca.yumebox.screen.about.AboutScreen
 import com.github.yumeyucca.yumebox.screen.about.OpenSourceLicensesScreen
 import com.github.yumeyucca.yumebox.screen.connection.ConnectionDetailScreen
@@ -43,7 +42,7 @@ internal fun RouteContent(
     navigator: Navigator,
 ) {
     // TEMPORARY DIAGNOSTIC: names the page being composed when a crash happens.
-    com.github.yumeyucca.yumebox.presentation.component.NavTrace.record("compose $route")
+    NavTrace.record("compose $route")
     when (route) {
         Route.Main -> {
             val args = LocalMainRouteArgs.current

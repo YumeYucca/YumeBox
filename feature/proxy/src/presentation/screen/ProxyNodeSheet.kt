@@ -22,13 +22,10 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.PROXY_SHEET_HEIGHT_FRACTION_DEFAULT
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
@@ -39,7 +36,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSheetContent
 import com.github.yumeyucca.yumebox.presentation.screen.node.sheetScrollOffsetPx
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 
@@ -62,25 +58,16 @@ internal fun ProxyNodeGlassSheet(
     onDismissFinished: (() -> Unit)? = null,
 ) {
     val sheetGroup = group
-    AppGlassBottomSheet(
+    AppBottomSheet(
         show = show && sheetGroup != null,
-        backdrop = glassSurfaceBackdrop(),
-        progressiveBlur = true,
-        scrollOffset = { listState.sheetScrollOffsetPx() },
-        insideMargin = DpSize(0.dp, 0.dp),
+        scroll = AppBottomSheetScroll.Custom(offsetPx = { listState.sheetScrollOffsetPx() }),
+        insideMargin = DpSize.Zero,
         title = sheetGroup?.name.orEmpty(),
-        startAction = {
-            Box(Modifier.padding(start = UiDp.dp12)) { ProxySheetSortAction(anchor = sortAnchor, onClick = onOpenSort) }
-        },
-        endAction = {
-            Box(Modifier.padding(end = UiDp.dp12)) {
-                ProxySheetTestAction(onClick = { sheetGroup?.let { proxyViewModel.testDelay(it.name) } })
-            }
-        },
+        startAction = { ProxySheetSortAction(anchor = sortAnchor, onClick = onOpenSort) },
+        endAction = { ProxySheetTestAction(onClick = { sheetGroup?.let { proxyViewModel.testDelay(it.name) } }) },
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-        enableWindowDim = false,
-        enableNestedScroll = false,
+        interaction = AppBottomSheetInteraction.Embedded,
     ) { innerPadding ->
         if (sheetGroup != null) {
             NodeSheetContent(
@@ -106,18 +93,18 @@ internal fun ProxySheetSortAction(
     anchor: AppPopupAnchor,
     onClick: () -> Unit,
 ) {
-    SheetHeaderIconButton(
+    AppBottomSheetIconAction(
         icon = Yume.ListChevronsUpDown,
         contentDescription = YumeTxt.Proxy.Action.Sort,
         onClick = onClick,
-        iconModifier = Modifier.appPopupAnchor(anchor = anchor, cornerRadius = 12.dp).appPopupAnchorContent(anchor),
+        iconModifier = Modifier.appPopupAnchor(anchor = anchor, cornerRadius = UiDp.dp12).appPopupAnchorContent(anchor),
     )
 }
 
 /** Delay-test button of a proxy sheet header. */
 @Composable
 internal fun ProxySheetTestAction(onClick: () -> Unit) {
-    SheetHeaderIconButton(
+    AppBottomSheetIconAction(
         icon = Yume.Speed,
         contentDescription = YumeTxt.Proxy.Action.Test,
         onClick = onClick,

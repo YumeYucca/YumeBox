@@ -42,8 +42,8 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.Download
+import io.github.yumeyucca.lucide.Lucide
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -167,15 +167,16 @@ fun OverrideListScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        GlassScaffold(
+        AppScaffold(
             topBar = {
                 TopBar(
                     title = YumeTxt.Override.Title,
                     scrollBehavior = scrollBehavior,
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-                            AppGlassIconButton(
-                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.CreateNew) }
+                            AppIconButton(
+                                style = AppIconButtonStyle.Glass,
+                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.CreateNew) },
                             ) {
                                 AppIcon(
                                     imageVector = Yume.BadgePlus,
@@ -184,8 +185,9 @@ fun OverrideListScreen(
                                     tint = AppTheme.scheme.content,
                                 )
                             }
-                            AppGlassIconButton(
-                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.LocalFile) }
+                            AppIconButton(
+                                style = AppIconButtonStyle.Glass,
+                                onClick = { dialog = OverrideListDialog.Create(OverrideConfigInputMode.LocalFile) },
                             ) {
                                 AppIcon(
                                     imageVector = Lucide.Download,

@@ -128,7 +128,7 @@ fun AgeKeyGeneratorDialog(
                     },
                     enabled = !generating,
                     modifier = Modifier.weight(1f),
-                    emphasis = AppButtonEmphasis.Primary,
+                    emphasis = AppButtonEmphasis.DialogConfirm,
                 )
             }
         }

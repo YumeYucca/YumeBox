@@ -28,7 +28,7 @@ import com.github.yumeyucca.yumebox.WebViewActivity
 import com.github.yumeyucca.yumebox.common.util.DashboardShortcutHelper
 import com.github.yumeyucca.yumebox.common.util.buildRemotePanelUrl
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.screen.FeatureContent
 import com.github.yumeyucca.yumebox.screen.feature.PanelShortcutDialog
 import kotlinx.coroutines.launch

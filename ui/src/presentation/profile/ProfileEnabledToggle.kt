@@ -20,7 +20,7 @@
 
 @file:Suppress("FunctionName")
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.profile
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -35,13 +35,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import io.github.yumeyucca.lucide.Lucide
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.CircleCheck
 import io.github.yumeyucca.lucide.CircleDashed
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.yumeyucca.lucide.Lucide
 
 /** Enable toggle badge in the top-right corner of a profile card. */
 @Composable
@@ -75,18 +75,18 @@ internal fun ProfileEnabledToggleVisual(
     activeColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MiuixTheme.colorScheme
+    val colorScheme = AppTheme.scheme
     val strings = YumeTxt.Component.ProfileCard
 
     Box(
-        modifier = modifier.size(28.dp).clip(CircleShape).alpha(if (enabled) 1f else 0.45f),
+        modifier = modifier.size(UiDp.dp28).clip(CircleShape).alpha(if (enabled) 1f else 0.45f),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        AppIcon(
             imageVector = if (isActive) Lucide.CircleCheck else Lucide.CircleDashed,
             contentDescription = if (isActive) strings.CurrentProfile else strings.NotEnabled,
-            tint = if (isActive) activeColor else colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(22.dp),
+            tint = if (isActive) activeColor else colorScheme.secondaryContent,
+            modifier = Modifier.size(UiDp.dp22),
         )
     }
 }

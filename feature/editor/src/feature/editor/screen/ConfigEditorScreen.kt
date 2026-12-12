@@ -32,9 +32,9 @@ import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCode
 import com.github.yumeyucca.yumebox.feature.editor.viewmodel.ConfigEditorViewModel
 import com.github.yumeyucca.yumebox.feature.editor.viewmodel.ConfigType
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -68,7 +68,7 @@ fun ConfigEditorScreen(
         }
     }
 
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title =

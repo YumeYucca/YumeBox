@@ -34,13 +34,15 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.CPU
 import com.github.yumeyucca.yumebox.presentation.icon.yume.FlaskConical
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Github
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalNavigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.Archive
 import io.github.yumeyucca.lucide.Feather
 import io.github.yumeyucca.lucide.FileBracesCorner
+import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.ShieldCheck
 import io.github.yumeyucca.lucide.WifiPen
 
@@ -77,8 +79,7 @@ private fun SettingsMasterList(
     versionInfo: String,
     onOpen: (Route) -> Unit,
 ) {
-    GlassScaffold(topBar = { TopBar(title = YumeTxt.Settings.Title, scrollBehavior = scrollBehavior) }) { innerPadding
-        ->
+    AppScaffold(topBar = { TopBar(title = YumeTxt.Settings.Title, scrollBehavior = scrollBehavior) }) { innerPadding ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,
             scaffoldPadding = innerPadding,

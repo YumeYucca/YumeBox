@@ -171,14 +171,11 @@ private fun LinkSettingsActions(
             onClick = onClose,
             modifier = Modifier.weight(1f),
         )
-        AppPrimaryButton(
+        AppButton(
+            text = YumeTxt.ProfilesPage.LinkSettings.AddLink,
             onClick = onAdd,
             modifier = Modifier.weight(1f),
-        ) {
-            AppText(
-                YumeTxt.ProfilesPage.LinkSettings.AddLink,
-                color = AppTheme.scheme.onAccent,
-            )
-        }
+            emphasis = AppButtonEmphasis.Primary,
+        )
     }
 }

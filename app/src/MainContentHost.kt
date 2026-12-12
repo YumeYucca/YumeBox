@@ -46,7 +46,14 @@ import com.github.yumeyucca.yumebox.presentation.navigation.PaneRestingRoute
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStackHost
+import com.github.yumeyucca.yumebox.presentation.navigation.WindowLayoutMode
 import com.github.yumeyucca.yumebox.presentation.screen.ProxyShellNodeDetail
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarContent
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTabs
+import com.github.yumeyucca.yumebox.presentation.shell.MainPagerState
+import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReservedHeight
+import com.github.yumeyucca.yumebox.presentation.shell.rememberMainPagerFlingBehavior
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.LocalOverlayBackdrop

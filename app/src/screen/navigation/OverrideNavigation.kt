@@ -32,9 +32,9 @@ import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.feature.editor.screen.ConfigPreviewScreen
 import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideListScreen
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewRequest
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalConfigPreviewSlot
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel

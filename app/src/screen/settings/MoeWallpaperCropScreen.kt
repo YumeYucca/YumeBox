@@ -58,9 +58,8 @@ import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
+import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
@@ -69,6 +68,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
 import com.github.yumeyucca.yumebox.presentation.icon.yume.PackageCheck
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Zashboard
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.isDark
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
@@ -82,9 +82,9 @@ import com.github.yumeyucca.yumebox.screen.moe.MoeSidebarIconItem
 import com.github.yumeyucca.yumebox.screen.moe.MoeUi
 import com.github.yumeyucca.yumebox.screen.moe.SystemWallpaperPreferenceItem
 import com.github.yumeyucca.yumebox.screen.moe.formatMoeClock
-import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.ChevronsLeftRight
 import io.github.yumeyucca.lucide.ListCollapse
+import io.github.yumeyucca.lucide.Lucide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -351,7 +351,7 @@ fun MoeWallpaperCropScreen(
             )
         }
 
-        AppActionBottomSheet(
+        AppBottomSheet(
             show = showCustomizeSheet,
             title = YumeTxt.Home.Settings.Title,
             onDismissRequest = { showCustomizeSheet = false },

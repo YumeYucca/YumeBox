@@ -7,7 +7,7 @@
  * License.
  */
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember

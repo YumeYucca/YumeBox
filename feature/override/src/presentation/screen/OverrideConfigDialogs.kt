@@ -41,7 +41,7 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
+import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldDialog
@@ -123,7 +123,7 @@ internal fun CreateConfigDialog(
             selectedImportFileSize = uri?.let { readDisplaySize(context, it) } ?: 0L
         }
 
-    AppActionBottomSheet(
+    AppBottomSheet(
         show = show,
         // Title follows the mode: "新建配置" / "本地文件" / "链接导入" say what the sheet is about,
         // where a single generic "添加配置" made all three look identical.

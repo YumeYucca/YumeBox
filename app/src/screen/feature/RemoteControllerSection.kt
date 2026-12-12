@@ -286,7 +286,7 @@ private fun BackendEditSheet(
                     },
                     modifier = Modifier.weight(1f),
                     enabled = canConfirm,
-                    emphasis = AppButtonEmphasis.Primary,
+                    emphasis = AppButtonEmphasis.DialogConfirm,
                 )
             }
         }

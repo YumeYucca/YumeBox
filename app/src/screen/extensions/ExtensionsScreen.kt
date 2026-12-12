@@ -36,7 +36,7 @@ import com.github.yumeyucca.yumebox.common.util.requiresLocalNetworkPermission
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.RemoteBackend
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.screen.feature.RemoteControllerSection
@@ -68,7 +68,7 @@ fun ExtensionsScreen() {
         }
     }
 
-    GlassScaffold(topBar = { TopBar(title = YumeTxt.Settings.Section.Extensions, scrollBehavior = scrollBehavior) }) {
+    AppScaffold(topBar = { TopBar(title = YumeTxt.Settings.Section.Extensions, scrollBehavior = scrollBehavior) }) {
         innerPadding ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,

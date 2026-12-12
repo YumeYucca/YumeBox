@@ -36,6 +36,10 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.search.SearchPager
+import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.SearchResults
+import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
@@ -164,7 +168,7 @@ private fun AccessControlAppListScaffold(
     val startPadding = AppTheme.spacing.screenHorizontal
     val endPadding = AppTheme.spacing.screenHorizontal
 
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             AccessControlAppListTopBar(
                 search = search,
@@ -222,7 +226,7 @@ private fun AccessControlAppListTopBar(
             AccessControlAppListTopActions(
                 sortMenuAnchor = sortMenuAnchor,
                 operationsMenuAnchor = operationsMenuAnchor,
-                floating = scrollBehavior.state.contentOffset < -1f,
+                floating = scrollBehavior.contentOffset < -1f,
                 onSortMenuClick = onSortMenuClick,
                 onOperationsMenuClick = onOperationsMenuClick,
             )
@@ -231,7 +235,7 @@ private fun AccessControlAppListTopBar(
 }
 
 /**
- * Sort and batch-operation buttons, each Miuix's own [AppGlassIconButton] carrying the menu it opens.
+ * Glass sort and batch-operation buttons, each anchored to the menu it opens.
  *
  * The panels are composed by the page root instead: a bar clips its own contents, and the menu layers are page-sized.
  */
@@ -244,8 +248,9 @@ private fun AccessControlAppListTopActions(
     onOperationsMenuClick: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-        AppGlassIconButton(
+        AppIconButton(
             onClick = onSortMenuClick,
+            style = AppIconButtonStyle.Glass,
             modifier =
                 Modifier.appPopupAnchor(
                     anchor = sortMenuAnchor,
@@ -260,8 +265,9 @@ private fun AccessControlAppListTopActions(
                 tint = AppTheme.scheme.content,
             )
         }
-        AppGlassIconButton(
+        AppIconButton(
             onClick = onOperationsMenuClick,
+            style = AppIconButtonStyle.Glass,
             modifier =
                 Modifier.appPopupAnchor(
                     anchor = operationsMenuAnchor,

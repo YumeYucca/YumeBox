@@ -20,7 +20,7 @@
 
 @file:Suppress("FunctionName")
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.profile
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
@@ -35,19 +35,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.AppCard
+import com.github.yumeyucca.yumebox.presentation.component.AppPopupAnchor
+import com.github.yumeyucca.yumebox.presentation.component.AppText
+import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchor
+import com.github.yumeyucca.yumebox.presentation.component.appPopupAnchorContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.UiSp
 import com.github.yumeyucca.yumebox.presentation.theme.horizontalPadding
 import com.github.yumeyucca.yumebox.presentation.util.*
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 订阅卡片。
@@ -59,14 +60,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun ProfileCard(
     profile: Profile,
-    actionsAnchor: GlassPopupAnchor,
+    actionsAnchor: AppPopupAnchor,
     onActionsClick: () -> Unit,
     onToggleEnabled: (Profile, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     isDownloading: Boolean = false,
 ) {
     val spacing = AppTheme.spacing
-    val colorScheme = MiuixTheme.colorScheme
+    val colorScheme = AppTheme.scheme
 
     // Keep the pill on the user's chosen state while the profile list refreshes. A stale refresh
     // must not flip "当前配置" back to "未启用" for a frame.
@@ -131,11 +132,11 @@ fun ProfileCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.space8),
         ) {
-            Text(
+            AppText(
                 text = profile.name,
-                fontSize = 18.sp,
+                fontSize = UiSp.sp18,
                 fontWeight = FontWeight(650),
-                color = colorScheme.onSurface,
+                color = colorScheme.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -146,11 +147,8 @@ fun ProfileCard(
                 activeColor = progressColor,
                 onToggle = toggleEnabled,
                 modifier =
-                    Modifier.glassPopupAnchor(
-                            anchor = actionsAnchor,
-                            cornerRadius = 14.dp,
-                        )
-                        .glassPopupAnchorContent(actionsAnchor),
+                    Modifier.appPopupAnchor(anchor = actionsAnchor, cornerRadius = AppTheme.radii.radius14)
+                        .appPopupAnchorContent(actionsAnchor),
             )
         }
 
@@ -172,7 +170,7 @@ internal fun profileActiveColor(profile: Profile): Color =
     if (profile.trafficPreview?.lowTraffic == true) {
         AppTheme.colors.moe.pingWarning
     } else {
-        MiuixTheme.colorScheme.primary
+        AppTheme.scheme.accent
     }
 
 /**
@@ -193,7 +191,7 @@ private fun ProfileTrafficSummary(
     fallbackInfoText: String,
 ) {
     val spacing = AppTheme.spacing
-    val colorScheme = MiuixTheme.colorScheme
+    val colorScheme = AppTheme.scheme
     val warnColor = AppTheme.colors.moe.pingWarning
     // 剩余流量 + 到期徽章。
     Row(
@@ -207,41 +205,41 @@ private fun ProfileTrafficSummary(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(spacing.space4),
             ) {
-                Text(
+                AppText(
                     text = traffic.remainingNumber,
-                    fontSize = 28.sp,
+                    fontSize = UiSp.sp28,
                     fontWeight = FontWeight(800),
-                    letterSpacing = (-0.8).sp,
-                    color = if (traffic.lowTraffic) warnColor else colorScheme.onSurface,
+                    letterSpacing = UiSp.tightNumericTracking,
+                    color = if (traffic.lowTraffic) warnColor else colorScheme.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     modifier = Modifier.alignByBaseline(),
                 )
-                Text(
+                AppText(
                     text = YumeTxt.Component.ProfileCard.RemainingOfTotal.format(traffic.totalText),
-                    fontSize = 13.sp,
-                    color = colorScheme.onSurfaceVariantSummary,
+                    fontSize = UiSp.sp13,
+                    color = colorScheme.secondaryContent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     modifier = Modifier.alignByBaseline(),
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                Text(
+                AppText(
                     text = "$usedPercent%",
-                    fontSize = 13.sp,
-                    color = if (traffic.lowTraffic) warnColor else colorScheme.onSurfaceVariantSummary,
+                    fontSize = UiSp.sp13,
+                    color = if (traffic.lowTraffic) warnColor else colorScheme.secondaryContent,
                     maxLines = 1,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     modifier = Modifier.alignByBaseline(),
                 )
             }
         } else {
-            Text(
+            AppText(
                 text = fallbackInfoText,
-                fontSize = 14.sp,
-                color = colorScheme.onSurfaceVariantSummary,
+                fontSize = UiSp.sp14,
+                color = colorScheme.secondaryContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),

@@ -56,6 +56,7 @@ import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
@@ -98,7 +99,7 @@ fun AboutScreen(navigator: Navigator) {
             onExportLogs = { exportLogsLauncher.launch("yumebox_diagnostics_${System.currentTimeMillis()}.log") },
         )
 
-    GlassScaffold(topBar = { AboutTopBar(scrollBehavior = scrollBehavior, progress = scrollProgress, blur = blur) }) {
+    AppScaffold(topBar = { AboutTopBar(scrollBehavior = scrollBehavior, progress = scrollProgress, blur = blur) }) {
         innerPadding ->
         Box(Modifier.fillMaxSize()) {
             AboutDynamicBackground(

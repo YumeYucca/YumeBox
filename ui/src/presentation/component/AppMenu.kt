@@ -25,38 +25,37 @@ package com.github.yumeyucca.yumebox.presentation.component
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorRow
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 
 /** An anchored glass menu's geometry handle; the library tracks the composable it is attached to. */
-typealias AppPopupAnchor = GlassPopupAnchor
+@Stable class AppPopupAnchor internal constructor(internal val delegate: GlassPopupAnchor)
 
-@Composable fun rememberAppPopupAnchor(): AppPopupAnchor = rememberGlassPopupAnchor()
+@Composable
+fun rememberAppPopupAnchor(): AppPopupAnchor {
+    val anchor = rememberGlassPopupAnchor()
+    return remember(anchor) { AppPopupAnchor(anchor) }
+}
 
 /** Attaches [anchor] to the pressed surface and sizes the morph origin to [cornerRadius]. */
 fun Modifier.appPopupAnchor(
     anchor: AppPopupAnchor,
     cornerRadius: Dp,
     floating: Boolean = false,
-): Modifier = glassPopupAnchor(anchor = anchor, cornerRadius = cornerRadius, floating = floating)
+): Modifier = glassPopupAnchor(anchor = anchor.delegate, cornerRadius = cornerRadius, floating = floating)
 
 /** Marks the glyph a menu morphs out of, so the popup starts from this content. */
-fun Modifier.appPopupAnchorContent(anchor: AppPopupAnchor): Modifier = glassPopupAnchorContent(anchor)
-
-fun Modifier.appPopupAnchorRow(anchor: AppPopupAnchor): Modifier = glassPopupAnchorRow(anchor)
-
-fun Modifier.appPopupAnchorValue(anchor: AppPopupAnchor): Modifier = glassPopupAnchorValue(anchor)
+fun Modifier.appPopupAnchorContent(anchor: AppPopupAnchor): Modifier = glassPopupAnchorContent(anchor.delegate)
 
 object AppGlassDefaults {
     /** Side length of a top-bar glass button; the anchored menu uses half of it as its morph radius. */
@@ -107,14 +106,14 @@ fun BoxScope.AppIconDropdownMenu(
     anchor: AppPopupAnchor,
     anchorContent: @Composable () -> Unit,
     entries: List<AppDropdownEntry>,
-    backdrop: LayerBackdrop? = null,
+    backdrop: AppLayerBackdrop? = null,
 ) {
     GlassIconDropdownMenu(
         show = show,
         onDismissRequest = onDismissRequest,
-        anchor = anchor,
+        anchor = anchor.delegate,
         anchorContent = anchorContent,
         entries = entries.map { it.toDropdownEntry() },
-        backdrop = backdrop,
+        backdrop = backdrop?.delegate,
     )
 }

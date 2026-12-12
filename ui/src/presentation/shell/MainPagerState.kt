@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.shell
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate

@@ -21,7 +21,7 @@
 package com.github.yumeyucca.yumebox.presentation.navigation
 
 import android.net.Uri
-import com.github.yumeyucca.yumebox.presentation.component.BottomBarDestination
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
 import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
 
 /** A `yumebox://` link, already resolved to the thing it opens. */

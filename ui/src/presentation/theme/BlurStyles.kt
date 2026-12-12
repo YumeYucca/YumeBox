@@ -28,9 +28,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import com.github.yumeyucca.yumebox.presentation.component.AppLayerBackdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
@@ -44,15 +44,15 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
  * RenderThread). The floating delay-test FAB on the node page therefore uses solid chrome instead of sampling
  * [LocalGlassBackdrop].
  */
-val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+val LocalGlassBackdrop = compositionLocalOf<AppLayerBackdrop?> { null }
 
 /**
- * Per-route backdrop captured by `GlassScaffold` over the scaffold body; the top bar samples it for progressive blur.
- * The top bar composes in the Scaffold's topBar slot, OUTSIDE the captured body subtree, so the HyperOS same-subtree
- * corruption constraint is respected. `null` (screens not hosted in GlassScaffold, e.g. the Moe home chrome) keeps the
+ * Per-route backdrop captured by `AppScaffold` over the scaffold body; the top bar samples it for progressive blur. The
+ * top bar composes in the Scaffold's topBar slot, OUTSIDE the captured body subtree, so the HyperOS same-subtree
+ * corruption constraint is respected. `null` (screens not hosted in AppScaffold, e.g. the Moe home chrome) keeps the
  * scrim-only top bar.
  */
-val LocalTopBarBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+val LocalTopBarBackdrop = compositionLocalOf<AppLayerBackdrop?> { null }
 
 /**
  * Backdrop captured by a root pane [top.yukonga.miuix.kmp.basic.Scaffold] (such as `MainContentHost`'s single-pane or
@@ -60,21 +60,21 @@ val LocalTopBarBackdrop = compositionLocalOf<LayerBackdrop?> { null }
  * Overlays with `renderInRootScaffold = true` sample this so sheets covering the bottom bar stay aligned with the host
  * that actually renders them.
  */
-val LocalRootOverlayBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+val LocalRootOverlayBackdrop = compositionLocalOf<AppLayerBackdrop?> { null }
 
 /**
  * Backdrop for glass overlays (bottom sheets, dropdown popups, anchored menus). Prefer the active overlay backdrop
- * (e.g. a page-root capture outside `GlassScaffold`, a sheet's inner content capture, or the root pane capture) before
+ * (e.g. a page-root capture outside `AppScaffold`, a sheet's inner content capture, or the root pane capture) before
  * falling back to route or main-pager captures.
  */
-val LocalOverlayBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+val LocalOverlayBackdrop = compositionLocalOf<AppLayerBackdrop?> { null }
 
 /**
  * The backdrop an anchored glass surface or overlay should sample: prefer the dedicated overlay capture, then the
  * route's body capture, and finally the shared main-page capture.
  */
 @Composable
-fun glassSurfaceBackdrop(): LayerBackdrop? =
+fun glassSurfaceBackdrop(): AppLayerBackdrop? =
     LocalOverlayBackdrop.current ?: LocalTopBarBackdrop.current ?: LocalGlassBackdrop.current
 
 /**
@@ -91,7 +91,7 @@ object YumeBlur {
      * tint).
      */
     fun Modifier.glassSurface(
-        backdrop: LayerBackdrop?,
+        backdrop: AppLayerBackdrop?,
         shape: Shape,
         fallbackColor: Color,
         blurRadius: Float = GlassBlurRadius,
@@ -99,7 +99,7 @@ object YumeBlur {
     ): Modifier =
         if (backdrop != null && isRuntimeShaderSupported()) {
             textureBlur(
-                backdrop = backdrop,
+                backdrop = backdrop.delegate,
                 shape = shape,
                 blurRadius = blurRadius,
                 colors =

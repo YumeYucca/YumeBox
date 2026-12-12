@@ -130,7 +130,7 @@ fun TrafficStatisticsScreen() {
     val presentation = trafficRangePresentation(uiState.selectedTimeRange)
     val chartAverage = uiState.chartAverage.takeIf { !presentation.isToday && it > 0L }
 
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title = YumeTxt.TrafficStatistics.Title,

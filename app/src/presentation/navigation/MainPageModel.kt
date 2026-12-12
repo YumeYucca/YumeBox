@@ -27,12 +27,12 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import com.github.yumeyucca.yumebox.presentation.component.BottomBarDestination
-import com.github.yumeyucca.yumebox.presentation.component.BottomBarTabs
-import com.github.yumeyucca.yumebox.presentation.component.MainDestinationState
-import com.github.yumeyucca.yumebox.presentation.component.MainPagerState
-import com.github.yumeyucca.yumebox.presentation.component.rememberMainDestinationState
-import com.github.yumeyucca.yumebox.presentation.component.rememberMainPagerState
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTabs
+import com.github.yumeyucca.yumebox.presentation.shell.MainDestinationState
+import com.github.yumeyucca.yumebox.presentation.shell.MainPagerState
+import com.github.yumeyucca.yumebox.presentation.shell.rememberMainDestinationState
+import com.github.yumeyucca.yumebox.presentation.shell.rememberMainPagerState
 import com.github.yumeyucca.yumebox.screen.moe.calculateHomeVisibility
 
 /**

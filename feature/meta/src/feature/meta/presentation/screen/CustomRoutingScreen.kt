@@ -93,7 +93,7 @@ fun CustomRoutingScreen(
 
     BackHandler(enabled = !isSaving) { saveThen(onNavigateBack) }
 
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title = YumeTxt.MetaFeature.CustomRouting.Title,

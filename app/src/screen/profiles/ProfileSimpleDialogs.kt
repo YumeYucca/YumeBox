@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 
@@ -41,28 +40,31 @@ internal fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    AppGlassDialog(
+    AppDialog(
         show = show,
-        backdrop = glassSurfaceBackdrop(),
         title = YumeTxt.ProfilesPage.DeleteDialog.Title,
         summary = YumeTxt.ProfilesPage.DeleteDialog.Message.format(profileName),
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
+        host = AppDialogHost.Glass(backdrop = glassSurfaceBackdrop()),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(UiDp.dp12),
         ) {
-            AppGlassDialogButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                AppText(YumeTxt.ProfilesPage.Button.Cancel, style = AppTheme.type.button)
-            }
-            AppGlassDialogButton(
-                onClick = onConfirm,
+            AppButton(
+                onClick = onDismiss,
+                text = YumeTxt.ProfilesPage.Button.Cancel,
                 modifier = Modifier.weight(1f),
-                role = AppGlassDialogButtonRole.Destructive,
-            ) {
-                AppText(YumeTxt.ProfilesPage.DeleteDialog.Confirm, style = AppTheme.type.button)
-            }
+                style = AppButtonStyle.GlassDialog,
+            )
+            AppButton(
+                onClick = onConfirm,
+                text = YumeTxt.ProfilesPage.DeleteDialog.Confirm,
+                modifier = Modifier.weight(1f),
+                emphasis = AppButtonEmphasis.Destructive,
+                style = AppButtonStyle.GlassDialog,
+            )
         }
     }
 }

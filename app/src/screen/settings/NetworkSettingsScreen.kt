@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
@@ -55,7 +56,7 @@ fun NetworkSettingsScreen(navigator: Navigator) {
     val ebpfAvailable = screen.ebpfAvailable
     var showKernelDialog by remember { mutableStateOf(false) }
 
-    GlassScaffold(topBar = { TopBar(title = YumeTxt.NetworkSettings.Title, scrollBehavior = scrollBehavior) }) {
+    AppScaffold(topBar = { TopBar(title = YumeTxt.NetworkSettings.Title, scrollBehavior = scrollBehavior) }) {
         innerPadding ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,

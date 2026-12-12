@@ -20,7 +20,7 @@
 
 @file:Suppress("FunctionName")
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.search
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.CubicBezierEasing
@@ -56,8 +56,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -68,6 +70,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -87,9 +90,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppIconButton
+import com.github.yumeyucca.yumebox.presentation.component.AppIconButtonStyle
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlin.math.PI
@@ -98,21 +104,16 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val SEARCH_TOP_BAR_BLUR_RADIUS = 50f
 private const val SEARCH_TRANSITION_MILLIS = 400L
-private val SEARCH_SHADOW_OUTSET = 48.dp
+private val SEARCH_SHADOW_OUTSET = UiDp.dp48
 
 // Same curve as the Miuix glass demo: a lightly damped spring evaluated across the 400ms animator.
 private val SearchModeEasing: Easing = run {
@@ -200,12 +201,12 @@ internal enum class SearchPagerPhase {
 /** The top bar's glass search button; opens [SearchPagerState]'s overlay. */
 @Composable
 fun SearchPagerState.SearchActionButton() {
-    GlassIconButton(onClick = ::expand) {
-        Icon(
+    AppIconButton(onClick = ::expand, style = AppIconButtonStyle.Glass) {
+        AppIcon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
             contentDescription = YumeTxt.Component.Editor.Action.Search,
-            tint = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.size(UiDp.dp22),
+            tint = AppTheme.scheme.content,
+            modifier = Modifier.size(UiDp.dp28),
         )
     }
 }
@@ -331,9 +332,8 @@ fun SearchPagerState.SearchResults(
  * Search mode that replaces the page with its own results. Callers must keep this composed always (do not `if
  * (!isCollapsed)`) so the enter/exit transition keeps its state.
  *
- * Must be placed as a **full-window sibling** of the page `Scaffold`. `query`/`onQueryChange` are the caller's own
- * search text: the overlay never holds a second copy. `hasResults` is the caller's filtered result — the empty state is
- * picked here instead of by each screen deriving a status from the same two values.
+ * Place this as a **full-window sibling** of the page `Scaffold`. The caller owns the query and filtered results; the
+ * field owns selection and IME composition. The overlay chooses the empty state from [query] and [hasResults].
  */
 @Composable
 fun SearchPagerState.SearchPager(
@@ -425,7 +425,7 @@ private fun SearchPagerState.SearchOverlay(
     // Never early-return before the transition above: remounting would drop its state and the bar "flies".
     if (!showsOverlay) return
 
-    val colors = MiuixTheme.colorScheme
+    val colors = AppTheme.scheme
     Box(modifier = Modifier.fillMaxSize().zIndex(5f)) {
         if (coversPage) {
             // Swallow every touch around the controls until the exit has finished, scrim included.
@@ -447,7 +447,7 @@ private fun SearchPagerState.SearchOverlay(
                 Box(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding, vertical = 4.dp)
+                            .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding, vertical = UiDp.dp4)
                             // The bar's own inset slides in from above the status bar.
                             .graphicsLayer { translationY = -statusBarHeight * (1f - progress.value) }
                 ) {
@@ -458,14 +458,16 @@ private fun SearchPagerState.SearchOverlay(
                         enabled = expanded,
                         focusRequester = focusRequester,
                         onDone = { keyboard?.hide() },
-                        endSpace = { 54.dp.toPx() * progress.value },
+                        endSpace = { UiDp.dp54.toPx() * progress.value },
                     )
                     Box(
                         modifier =
                             Modifier.align(Alignment.CenterEnd).graphicsLayer {
                                 val fraction = progress.value
                                 translationX =
-                                    66.dp.toPx() * (1f - fraction) * if (direction == LayoutDirection.Ltr) 1f else -1f
+                                    UiDp.dp66.toPx() *
+                                        (1f - fraction) *
+                                        if (direction == LayoutDirection.Ltr) 1f else -1f
                                 scaleX = fraction
                                 scaleY = fraction
                                 alpha = cancelAlpha.value
@@ -473,16 +475,16 @@ private fun SearchPagerState.SearchOverlay(
                                 renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
                             }
                     ) {
-                        IconButton(
+                        AppIconButton(
                             onClick = ::dismiss,
                             enabled = expanded,
-                            modifier = Modifier.size(44.dp).background(colors.surfaceContainerHigh, CircleShape),
+                            modifier = Modifier.size(UiDp.dp44).background(colors.raisedSurface, CircleShape),
                         ) {
-                            Icon(
+                            AppIcon(
                                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                                 contentDescription = YumeTxt.Component.Button.Cancel,
-                                tint = colors.onSurface,
-                                modifier = Modifier.size(24.dp),
+                                tint = colors.content,
+                                modifier = Modifier.size(UiDp.dp24),
                             )
                         }
                     }
@@ -506,16 +508,28 @@ private fun SearchField(
     onDone: () -> Unit,
     endSpace: Density.() -> Float,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = AppTheme.scheme
+    // The caller restores the query. Keep selection and IME composition local to this open search session.
+    val fieldState = remember { TextFieldState(initialText = query) }
+    val currentQuery by rememberUpdatedState(query)
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(query) {
+        if (fieldState.text.toString() != query) fieldState.setTextAndPlaceCursorAtEnd(query)
+    }
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }
+            .collect { text ->
+                if (text != currentQuery) currentOnQueryChange(text)
+            }
+    }
     BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        state = fieldState,
         enabled = enabled,
-        singleLine = true,
-        textStyle = MiuixTheme.textStyles.body1.copy(color = colors.onSurface),
-        cursorBrush = SolidColor(colors.primary),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = AppTheme.type.body1.copy(color = colors.content),
+        cursorBrush = SolidColor(colors.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        onKeyboardAction = { onDone() },
         modifier =
             Modifier.fillMaxWidth()
                 .layout { measurable, constraints ->
@@ -524,42 +538,43 @@ private fun SearchField(
                     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                     layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
                 }
-                .height(44.dp)
+                .height(UiDp.dp44)
                 .focusRequester(focusRequester),
-        decorationBox = { field ->
+        decorator = { field ->
             Row(
                 modifier =
                     Modifier.fillMaxSize()
-                        .background(colors.surfaceContainerHigh, CircleShape)
-                        .padding(horizontal = 16.dp),
+                        .background(colors.raisedSurface, CircleShape)
+                        .padding(horizontal = UiDp.dp16),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
             ) {
-                Icon(
+                AppIcon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = colors.disabledOnSurface,
+                    modifier = Modifier.size(UiDp.dp24),
+                    tint = colors.disabledContent,
                 )
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) {
-                        Text(text = label, color = colors.disabledOnSurface, style = MiuixTheme.textStyles.body1)
+                    if (fieldState.text.isEmpty()) {
+                        AppText(text = label, color = colors.disabledContent, style = AppTheme.type.body1)
                     }
                     field()
                 }
-                if (query.isNotEmpty()) {
-                    IconButton(
+                if (fieldState.text.isNotEmpty()) {
+                    AppIconButton(
                         onClick = {
-                            onQueryChange("")
+                            fieldState.setTextAndPlaceCursorAtEnd("")
                             focusRequester.requestFocus()
                         },
-                        modifier = Modifier.size(24.dp),
+                        enabled = enabled,
+                        modifier = Modifier.size(UiDp.dp24),
                     ) {
-                        Icon(
+                        AppIcon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.SearchBoxClear),
                             contentDescription = YumeTxt.Component.Button.Clear,
-                            modifier = Modifier.size(16.dp),
-                            tint = colors.disabledOnSurface,
+                            modifier = Modifier.size(UiDp.dp16),
+                            tint = colors.disabledContent,
                         )
                     }
                 }

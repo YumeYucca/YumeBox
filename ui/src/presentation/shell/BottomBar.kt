@@ -20,7 +20,7 @@
 
 @file:Suppress("UnusedSymbol", "FunctionName")
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.shell
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.AnimationSpec
@@ -51,8 +51,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.AppIconButton
+import com.github.yumeyucca.yumebox.presentation.component.AppIconButtonStyle
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ArrowDownUp
 import com.github.yumeyucca.yumebox.presentation.icon.yume.House
@@ -60,16 +61,14 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.PackageCheck
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
-import top.yukonga.miuix.kmp.material.GlassShadows
 
 object MainBottomBarDefaults {
     // The demo caps four destinations at 344dp; retain that per-item width for smaller tab sets.
-    val MaxWidthPerTab = 86.dp
+    val MaxWidthPerTab = UiDp.dp86
     val MinBottomMargin = UiDp.dp24
     val BarHeight = GlassNavigationBarDefaults.Height
 
@@ -162,7 +161,7 @@ fun BottomBarContent(
                 if (trailingAction != null) {
                     MainBottomBarDefaults.BarHeight + GlassNavigationBarDefaults.ActionSpacing
                 } else {
-                    0.dp
+                    UiDp.dp0
                 },
             animationSpec = GlassMotion.navShowHide(),
             label = "bottom_bar_action_width",
@@ -176,18 +175,13 @@ fun BottomBarContent(
             items = items,
             selectedIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex),
             onSelect = { index -> tabs.getOrNull(index)?.let(onItemClick) },
-            backdrop = LocalGlassBackdrop.current,
+            backdrop = LocalGlassBackdrop.current?.delegate,
             visible = isVisible,
             modifier = Modifier.widthIn(max = capsuleWidth + actionWidth),
             trailingAction =
                 if (trailingAction != null) {
                     {
-                        GlassIconButton(
-                            onClick = trailingAction.onClick,
-                            backdrop = LocalGlassBackdrop.current,
-                            size = GlassNavigationBarDefaults.Height,
-                            shadow = GlassShadows.Float,
-                        ) {
+                        AppIconButton(onClick = trailingAction.onClick, style = AppIconButtonStyle.NavigationGlass) {
                             AnimatedContent(
                                 targetState = trailingAction,
                                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },

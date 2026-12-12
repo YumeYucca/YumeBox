@@ -44,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -53,22 +52,21 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.BottomBarTrailingAction
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
-import com.github.yumeyucca.yumebox.presentation.component.LocalDetailNavigator
-import com.github.yumeyucca.yumebox.presentation.component.SearchBarOverlay
-import com.github.yumeyucca.yumebox.presentation.component.rememberSearchPagerState
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeActionsMenu
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeMenuActions
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
+import com.github.yumeyucca.yumebox.presentation.search.SearchBarOverlay
+import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTrailingAction
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.rememberSavedGridState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
-import kotlinx.coroutines.flow.first
 import org.koin.androidx.compose.koinViewModel
 
 internal enum class ProxyPageMode {
@@ -197,7 +195,7 @@ private fun ProxyPageShell(
 
     ProvideProxyDelayFlows(proxyViewModel) {
         Box(modifier = Modifier.fillMaxSize()) {
-            GlassScaffold(
+            AppScaffold(
                 topBar = {
                     ProxyTopBar(
                         title = YumeTxt.Proxy.Title,
@@ -461,21 +459,4 @@ private fun proxyGroupContentTransform(forward: Boolean): ContentTransform {
             animationSpec = tween(durationMillis = exitMillis, easing = AnimationSpecs.Legacy),
             targetOffsetX = { width -> if (forward) -width / 3 else width },
         ) + fadeOut(animationSpec = tween(durationMillis = 160, easing = AnimationSpecs.Legacy)))
-}
-
-private suspend fun AppScrollBehavior.syncFromScrollSurface(
-    atTop: Boolean,
-    rampPx: Float,
-) {
-    if (atTop) {
-        state.contentOffset = 0f
-        state.heightOffset = 0f
-        return
-    }
-    state.contentOffset = minOf(state.contentOffset, -rampPx)
-    val heightLimit = snapshotFlow {
-        state.heightOffsetLimit
-    }
-        .first { it < 0f && it > -Float.MAX_VALUE }
-    state.heightOffset = heightLimit
 }

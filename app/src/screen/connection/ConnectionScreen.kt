@@ -37,7 +37,12 @@ import com.github.yumeyucca.yumebox.feature.meta.presentation.component.Connecti
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionTab
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionViewModel
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
+import com.github.yumeyucca.yumebox.presentation.search.SearchPager
+import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.SearchResults
+import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
@@ -129,7 +134,7 @@ private fun ConnectionListScaffold(
             else -> YumeTxt.Connection.Empty
         }
 
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title = YumeTxt.Connection.Title,

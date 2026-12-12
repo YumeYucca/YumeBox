@@ -30,7 +30,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.store.LinkOpenMode
 import com.github.yumeyucca.yumebox.data.store.ProfileLink
-import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
+import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppFormDialog
 import com.github.yumeyucca.yumebox.presentation.input.AppTextField
 
@@ -46,7 +46,7 @@ internal fun LinkSettingsDialog(
     onDeleteLink: (String) -> Unit,
     onOpenLink: (ProfileLink) -> Unit,
 ) {
-    AppActionBottomSheet(
+    AppBottomSheet(
         show = show.value,
         title = YumeTxt.ProfilesPage.LinkSettings.Title,
         onDismissRequest = { show.value = false },

@@ -20,7 +20,7 @@
 
 @file:Suppress("FunctionName")
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.profile
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -47,7 +47,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlin.math.PI
 import kotlin.math.sin
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun TrafficWaveProgress(
@@ -55,11 +54,11 @@ internal fun TrafficWaveProgress(
     warn: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MiuixTheme.colorScheme
+    val colorScheme = AppTheme.scheme
     val opacity = AppTheme.opacity
 
-    val waveColor = if (warn) AppTheme.colors.moe.pingWarning else colorScheme.primary
-    val trackColor = colorScheme.onSurface.copy(alpha = opacity.subtleStrong)
+    val waveColor = if (warn) AppTheme.colors.moe.pingWarning else colorScheme.accent
+    val trackColor = colorScheme.content.copy(alpha = opacity.subtleStrong)
     val animatedRatio by
         animateFloatAsState(
             targetValue = ratio.coerceIn(0f, 1f),

@@ -32,10 +32,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import com.github.yumeyucca.yumebox.presentation.search.SearchActionButton
+import com.github.yumeyucca.yumebox.presentation.search.SearchPager
+import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.rememberSearchBarAlpha
+import com.github.yumeyucca.yumebox.presentation.search.rememberSearchTitleAlpha
+import com.github.yumeyucca.yumebox.presentation.search.searchBarTransition
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -46,14 +51,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * [GlassTopAppBarDefaults.BandOverhang]) and only shows it once page content has slid under the bar, so a page at rest
  * carries no chrome. The large title collapses into the centred compact title as content scrolls under it.
  *
- * Hosts that provide [LocalTopBarBackdrop] (see `GlassScaffold`) get frosted chrome; hosts without it get the library's
+ * Hosts that provide [LocalTopBarBackdrop] (see `AppScaffold`) get frosted chrome; hosts without it get the library's
  * solid fallback. Controls sit at the library's own [GlassTopAppBarDefaults.HorizontalPadding] inset; put them in
- * Miuix's `GlassIconButton` so they inherit the bar's material.
+ * [AppIconButton] with [AppIconButtonStyle.Glass] so they inherit the bar's material.
  */
 @Composable
 fun TopBar(
     title: String,
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
@@ -64,7 +69,7 @@ fun TopBar(
     // and blurring away while the overlay's pill springs in (see [SearchPager]).
     val searchExpanded = search?.wantsOverlay == true
     val searchBarAlpha = rememberSearchBarAlpha(searchExpanded)
-    val barState = scrollBehavior.state
+    val barState = scrollBehavior.delegate.state
     val barCollapsed by remember(barState) { derivedStateOf { barState.heightOffset == barState.heightOffsetLimit } }
     val searchTitleAlpha = rememberSearchTitleAlpha(searchExpanded, barCollapsed)
     GlassTopAppBar(
@@ -81,8 +86,8 @@ fun TopBar(
             else {
                 { 1f }
             },
-        backdrop = LocalTopBarBackdrop.current,
-        scrollBehavior = scrollBehavior,
+        backdrop = LocalTopBarBackdrop.current?.delegate,
+        scrollBehavior = scrollBehavior.delegate,
         bandBrush = GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface),
         navigationIcon = navigationIcon,
         actions = {
@@ -105,7 +110,7 @@ fun TopBar(
  * instead of recomposing the page.
  */
 @Composable
-fun rememberCollapsedTopPadding(scrollBehavior: ScrollBehavior): State<Dp> =
+fun rememberCollapsedTopPadding(scrollBehavior: AppScrollBehavior): State<Dp> =
     remember(scrollBehavior) {
-        derivedStateOf { AppTheme.spacing.space12 * (1f - scrollBehavior.state.collapsedFraction) }
+        derivedStateOf { AppTheme.spacing.space12 * (1f - scrollBehavior.collapsedFraction) }
     }

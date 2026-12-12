@@ -42,14 +42,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference as MiuixGlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorRow
@@ -71,8 +69,7 @@ data class GlassDropdownOption<T>(
 )
 
 /**
- * A standard [BasicComponent] row with Miuix's own dropdown popup — the dropdown opening, which arcs out of the row's
- * value instead of growing from its corner.
+ * An [AppSettingsItem] with a dropdown popup that arcs out of the row's value instead of growing from its corner.
  *
  * Composition follows the library's `GlassDropdownPreference`: the row reports its value through
  * [glassPopupAnchorValue] so the panel stands that value down while it is open, the popup is the public
@@ -102,21 +99,6 @@ fun <T> GlassDropdownPreference(
     val rowEnabled = enabled && options.isNotEmpty()
     val sizing = maxHeight?.let { GlassPopupSizing(maxHeight = it) } ?: GlassPopupSizing()
 
-    if (options.all { it.enabled }) {
-        MiuixGlassDropdownPreference(
-            title = title,
-            items = options.map { it.label },
-            selectedIndex = selectedIndex,
-            onSelectedIndexChange = { index -> options.getOrNull(index)?.let { onSelected(it.value) } },
-            backdrop = glassSurfaceBackdrop(),
-            modifier = modifier,
-            enabled = rowEnabled,
-            summary = summary,
-            sizing = sizing,
-        )
-        return
-    }
-
     val selectedLabel = options.getOrNull(selectedIndex)?.label.orEmpty()
     val actionColor =
         if (rowEnabled) {
@@ -138,9 +120,20 @@ fun <T> GlassDropdownPreference(
         }
     }
 
-    BasicComponent(
-        modifier = modifier.glassPopupAnchorRow(anchor).onGloballyPositioned { rowBounds = it.boundsInWindow() },
+    AppSettingsItem(
         title = title,
+        behavior =
+            AppSettingsBehavior.Action(
+                onClick = {
+                    expanded = !expanded
+                    if (expanded) {
+                        mounted.value = true
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    }
+                },
+                role = Role.DropdownList,
+            ),
+        modifier = modifier.glassPopupAnchorRow(anchor).onGloballyPositioned { rowBounds = it.boundsInWindow() },
         summary = summary,
         endActions = {
             Row(
@@ -148,10 +141,10 @@ fun <T> GlassDropdownPreference(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (selectedLabel.isNotEmpty()) {
-                    Text(
+                    AppText(
                         text = selectedLabel,
-                        modifier = Modifier.padding(end = 8.dp).weight(1f, fill = false),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        modifier = Modifier.padding(end = UiDp.dp8).weight(1f, fill = false),
+                        style = AppTheme.type.body2,
                         color = actionColor,
                         textAlign = TextAlign.End,
                         maxLines = 1,
@@ -160,15 +153,7 @@ fun <T> GlassDropdownPreference(
                 DropdownArrowEndAction(actionColor = actionColor)
             }
         },
-        onClick = {
-            expanded = !expanded
-            if (expanded) {
-                mounted.value = true
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
-            }
-        },
-        role = Role.DropdownList,
-        holdDownState = expanded,
+        holdDownState = mounted.value,
         enabled = rowEnabled,
     )
 
@@ -180,13 +165,14 @@ fun <T> GlassDropdownPreference(
         exitTransition = ExitTransition.None,
         enableWindowDim = false,
         enableBackHandler = false,
+        renderInRootScaffold = true,
     ) {
         Box(Modifier.fillMaxSize()) {
             GlassDropdownPopup(
                 show = expanded && rowEnabled,
                 onDismissRequest = { expanded = false },
                 anchorBounds = rowBounds,
-                backdrop = glassSurfaceBackdrop(),
+                backdrop = glassSurfaceBackdrop()?.delegate,
                 anchor = anchor,
                 sizing = sizing,
             ) {

@@ -34,6 +34,7 @@ import com.github.yumeyucca.yumebox.core.util.runtimeHomeDir
 import com.github.yumeyucca.yumebox.di.APPLICATION_SCOPE_NAME
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.substore.util.SubStoreDownloadClient
 import java.io.File
@@ -90,7 +91,7 @@ fun MetaFeatureScreen(navigator: Navigator) {
     val lastUpdatedText = remember(lastUpdated) { formatGeoLastUpdated(lastUpdated) }
     var ageKeyDialog by remember { mutableStateOf<AgeKeyDialog>(AgeKeyDialog.Closed(hybrid = false)) }
 
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title = YumeTxt.Settings.UiSettings.MetaFeatures,

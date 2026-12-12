@@ -20,7 +20,7 @@
 
 @file:Suppress("FunctionName")
 
-package com.github.yumeyucca.yumebox.presentation.component
+package com.github.yumeyucca.yumebox.presentation.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,16 +32,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.UiSp
 import com.github.yumeyucca.yumebox.presentation.util.ProfileExpiryPreview
-import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.CalendarCheck2
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.yumeyucca.lucide.Lucide
 
 @Composable
 internal fun ProfileExpiryBadge(
@@ -50,7 +49,7 @@ internal fun ProfileExpiryBadge(
 ) {
     val spacing = AppTheme.spacing
     val opacity = AppTheme.opacity
-    val colorScheme = MiuixTheme.colorScheme
+    val colorScheme = AppTheme.scheme
     val warnColor = AppTheme.colors.moe.pingWarning
 
     val headline = formatExpiryHeadline(expiry.daysLeft)
@@ -59,32 +58,32 @@ internal fun ProfileExpiryBadge(
         modifier = modifier.padding(start = spacing.space8),
         horizontalAlignment = Alignment.End,
     ) {
-        Text(
+        AppText(
             text = headline,
-            fontSize = 12.sp,
+            fontSize = UiSp.sp12,
             fontWeight = FontWeight(700),
-            color = if (expiry.warning) warnColor else colorScheme.onSurface,
+            color = if (expiry.warning) warnColor else colorScheme.content,
             maxLines = 1,
         )
         val dateColor =
             if (expiry.warning) {
                 warnColor.copy(alpha = opacity.mediumStrong)
             } else {
-                colorScheme.onSurfaceVariantSummary
+                colorScheme.secondaryContent
             }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.space2),
         ) {
-            Icon(
+            AppIcon(
                 imageVector = Lucide.CalendarCheck2,
                 contentDescription = null,
                 tint = dateColor,
-                modifier = Modifier.size(10.dp),
+                modifier = Modifier.size(UiDp.dp10),
             )
-            Text(
+            AppText(
                 text = expiry.dateText,
-                fontSize = 10.sp,
+                fontSize = UiSp.sp10,
                 color = dateColor,
                 maxLines = 1,
                 style = TextStyle(fontFeatureSettings = "tnum"),

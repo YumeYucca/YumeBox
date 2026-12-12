@@ -37,6 +37,7 @@ import com.github.yumeyucca.yumebox.App
 import com.github.yumeyucca.yumebox.common.util.openUrl
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.mikepenz.aboutlibraries.entity.Library
@@ -64,7 +65,7 @@ fun OpenSourceLicensesScreen(navigator: Navigator) {
     }
     val libraryItems = remember(libraries) { libraries?.libraries.orEmpty() }
 
-    GlassScaffold(topBar = { TopBar(title = YumeTxt.OpenSourceLicenses.Title, scrollBehavior = scrollBehavior) }) {
+    AppScaffold(topBar = { TopBar(title = YumeTxt.OpenSourceLicenses.Title, scrollBehavior = scrollBehavior) }) {
         innerPadding ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,

@@ -25,10 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.SearchPagerState
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
@@ -52,13 +52,14 @@ internal fun ProxyTopBar(
         scrollBehavior = scrollBehavior,
         search = search,
         actions = {
-            AppGlassIconButton(
+            AppIconButton(
                 onClick = onMenuClick,
+                style = AppIconButtonStyle.Glass,
                 modifier =
                     Modifier.appPopupAnchor(
                         anchor = menuAnchor,
                         cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                        floating = scrollBehavior.state.contentOffset < -1f,
+                        floating = scrollBehavior.contentOffset < -1f,
                     ),
             ) {
                 AppIcon(

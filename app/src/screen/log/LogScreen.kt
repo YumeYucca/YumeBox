@@ -45,6 +45,10 @@ import com.github.yumeyucca.yumebox.core.model.LogMessage
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
+import com.github.yumeyucca.yumebox.presentation.search.SearchPager
+import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
+import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
@@ -136,7 +140,7 @@ fun LogScreen(navigator: Navigator) {
     LaunchedEffect(Unit) { viewModel.connect() }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        GlassScaffold(
+        AppScaffold(
             topBar = {
                 LogTopBar(
                     search = search,
@@ -264,13 +268,14 @@ private fun LogTopBar(
         scrollBehavior = scrollBehavior,
         search = search,
         actions = {
-            AppGlassIconButton(
+            AppIconButton(
                 onClick = onLevelFilterClick,
+                style = AppIconButtonStyle.Glass,
                 modifier =
                     Modifier.appPopupAnchor(
                         anchor = levelFilterAnchor,
                         cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                        floating = scrollBehavior.state.contentOffset < -1f,
+                        floating = scrollBehavior.contentOffset < -1f,
                     ),
             ) {
                 AppIcon(

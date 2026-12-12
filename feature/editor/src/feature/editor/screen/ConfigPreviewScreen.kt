@@ -49,12 +49,12 @@ import com.github.yumeyucca.yumebox.feature.editor.editor.SelectionMenuHost
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
 import com.github.yumeyucca.yumebox.feature.editor.format.CodeFormatter
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Check
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -121,40 +121,38 @@ fun ConfigPreviewScreen(
     // the panel layers are
     // page-sized.
     Box(modifier = Modifier.fillMaxSize()) {
-        GlassScaffold(
+        AppScaffold(
             topBar = {
                 TopBar(
                     title = title,
                     scrollBehavior = scrollBehavior,
                 )
             },
-            floatingToolbarPosition = AppToolbarPosition.BottomEnd,
             floatingToolbar = {
                 AppGlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
                     Row(
                         modifier = Modifier.padding(UiDp.dp4),
                         horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
                     ) {
-                        AppGlassIconButton(onClick = { if (onSave != null && !isSaving) saveContent() }) {
+                        AppIconButton(
+                            onClick = saveContent,
+                            enabled = onSave != null && !isSaving,
+                            style = AppIconButtonStyle.Glass,
+                        ) {
                             AppIcon(
                                 imageVector = Yume.Check,
                                 contentDescription = YumeTxt.Editor.Action.Save,
                                 modifier = Modifier.size(UiDp.dp22),
-                                tint =
-                                    if (onSave != null && !isSaving) {
-                                        AppTheme.scheme.content
-                                    } else {
-                                        AppTheme.scheme.content.copy(alpha = AppTheme.opacity.muted)
-                                    },
                             )
                         }
-                        AppGlassIconButton(
+                        AppIconButton(
                             onClick = { showActions = true },
+                            style = AppIconButtonStyle.Glass,
                             modifier =
                                 Modifier.appPopupAnchor(
                                     anchor = actionsAnchor,
                                     cornerRadius = AppGlassDefaults.ButtonSize / 2,
-                                    floating = scrollBehavior.state.contentOffset < -1f,
+                                    floating = scrollBehavior.contentOffset < -1f,
                                 ),
                         ) {
                             AppIcon(
@@ -199,7 +197,7 @@ fun ConfigPreviewScreen(
                     selectionMenuAnchor = selectionMenuAnchor,
                     modifier = Modifier.weight(1f),
                     fontSizeSp = fontSizeSp,
-                    onScroll = { scroll -> scrollBehavior.state.contentOffset = -scroll.toFloat() },
+                    onScroll = { scroll -> scrollBehavior.contentOffset = -scroll.toFloat() },
                 )
                 EditorSymbolBar(
                     onSymbol = { action ->

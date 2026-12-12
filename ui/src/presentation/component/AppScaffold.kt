@@ -30,38 +30,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.LocalRootOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ToolbarPosition
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Route-level [Scaffold] whose top bar can progressively blur the body content scrolling under it. Creates a
- * [top.yukonga.miuix.kmp.blur.LayerBackdrop] capturing the body (opaque surface underlay first, so translucent pages
- * don't bleed through; keyed on the surface color so a theme switch re-records), provides it as [LocalTopBarBackdrop]
- * for `TopBar` and [contentOverlay], and creates a full-page capture for [pageOverlay] (anchored popups/menus composed
- * outside the Scaffold so they can sample both the top bar and body without self-sampling).
+ * Pane and route layout. With glass chrome slots, records the opaque body for the top bar and [contentOverlay].
+ * [pageOverlay] is composed outside the full-page capture so menus can sample both the bar and body without sampling
+ * themselves. A shell with only [content] owns its captures and popup host.
  */
 @Composable
-fun GlassScaffold(
-    topBar: @Composable () -> Unit,
+fun AppScaffold(
     modifier: Modifier = Modifier,
-    floatingToolbar: @Composable () -> Unit = {},
-    floatingToolbarPosition: ToolbarPosition = ToolbarPosition.BottomEnd,
+    topBar: (@Composable () -> Unit)? = null,
+    floatingToolbar: (@Composable () -> Unit)? = null,
     // Consumers of the body backdrop must be siblings of the recorded body, not its descendants.
-    contentOverlay: @Composable (PaddingValues) -> Unit = {},
+    contentOverlay: (@Composable (PaddingValues) -> Unit)? = null,
     // Page-root overlays (GlassPopup / GlassIconDropdownMenu) live outside the Scaffold capture so they
     // can sample the full page (topBar + body + contentOverlay) without self-sampling.
     pageOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    val bodyBackdrop = rememberLayerBackdrop()
-    val pageBackdrop = rememberLayerBackdrop()
+    if (topBar == null && floatingToolbar == null && contentOverlay == null && pageOverlay == null) {
+        Scaffold(modifier = modifier, content = content)
+        return
+    }
+
+    val surfaceColor = AppTheme.scheme.surface
+    val bodyBackdrop = rememberAppLayerBackdrop()
+    val pageBackdrop = if (pageOverlay != null) rememberAppLayerBackdrop() else null
     val sheetBackdrop = LocalRootOverlayBackdrop.current ?: bodyBackdrop
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -72,20 +72,22 @@ fun GlassScaffold(
             Scaffold(
                 modifier =
                     Modifier.fillMaxSize().let { base ->
-                        if (pageOverlay != null) base.layerBackdrop(pageBackdrop) else base
+                        if (pageBackdrop != null) base.appLayerBackdrop(pageBackdrop) else base
                     },
-                topBar = topBar,
-                floatingToolbar = floatingToolbar,
-                floatingToolbarPosition = floatingToolbarPosition,
+                topBar = topBar ?: {},
+                floatingToolbar = floatingToolbar ?: {},
+                floatingToolbarPosition = ToolbarPosition.BottomEnd,
             ) { innerPadding ->
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().layerBackdrop(bodyBackdrop).background(surfaceColor)) {
+                    Box(Modifier.fillMaxSize().appLayerBackdrop(bodyBackdrop).background(surfaceColor)) {
                         content(innerPadding)
                     }
                     // contentOverlay is inside the root pane capture, so keep its overlay backdrop scoped to
                     // bodyBackdrop rather than LocalRootOverlayBackdrop to prevent self-sampling.
-                    CompositionLocalProvider(LocalOverlayBackdrop provides bodyBackdrop) {
-                        contentOverlay(innerPadding)
+                    if (contentOverlay != null) {
+                        CompositionLocalProvider(LocalOverlayBackdrop provides bodyBackdrop) {
+                            contentOverlay(innerPadding)
+                        }
                     }
                 }
             }

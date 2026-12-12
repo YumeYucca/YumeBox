@@ -35,15 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReservedHeight
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 fun ScreenLazyColumn(
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     innerPadding: PaddingValues,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues? = null,
@@ -107,7 +107,7 @@ fun combinePaddingValues(
  */
 @Composable
 fun StandalonePageList(
-    scrollBehavior: ScrollBehavior,
+    scrollBehavior: AppScrollBehavior,
     scaffoldPadding: PaddingValues,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues? = null,

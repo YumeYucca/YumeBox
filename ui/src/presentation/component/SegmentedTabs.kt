@@ -63,13 +63,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.UiSp
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.glass.glass
@@ -108,7 +106,7 @@ fun SegmentedTabRow(
     modifier: Modifier = Modifier,
     // Defaults to [UiDp.dp40]; pass a matching height to align with a sibling (e.g. the 42dp glass top bar).
     tabHeight: Dp = UiDp.dp40,
-    backdrop: LayerBackdrop? = null,
+    backdrop: AppLayerBackdrop? = null,
     scrollable: Boolean = false,
     scrollState: ScrollState? = null,
 ) {
@@ -133,7 +131,7 @@ fun SegmentedTabRow(
             tabs = tabs,
             selectedIndex = selectedTabIndex,
             onSelect = onTabSelected,
-            backdrop = backdrop,
+            backdrop = backdrop.delegate,
             modifier = modifier,
             height = tabHeight,
             shadow = null,
@@ -146,12 +144,12 @@ fun SegmentedTabRow(
     }
 
     val colors = segmentedTabColors()
-    val shape = RoundedCornerShape(100.dp)
-    val indicatorInset = 4.dp
-    val indicatorGap = 4.dp
+    val shape = RoundedCornerShape(UiDp.dp100)
+    val indicatorInset = UiDp.dp4
+    val indicatorGap = UiDp.dp4
     val textStyle =
         MiuixTheme.textStyles.main.copy(
-            fontSize = 13.sp,
+            fontSize = UiSp.sp13,
             fontWeight = FontWeight.Medium,
         )
 
@@ -162,7 +160,9 @@ fun SegmentedTabRow(
         val clampedSelectedTabIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex)
         val tabCount = tabs.size
         val tabWidth =
-            remember(maxWidth, tabCount) { ((maxWidth - indicatorGap * (tabCount - 1)) / tabCount).coerceAtLeast(0.dp) }
+            remember(maxWidth, tabCount) {
+                ((maxWidth - indicatorGap * (tabCount - 1)) / tabCount).coerceAtLeast(UiDp.dp0)
+            }
         val targetOffset =
             remember(tabWidth, clampedSelectedTabIndex) { (tabWidth + indicatorGap) * clampedSelectedTabIndex }
         val indicatorOffset by
@@ -208,7 +208,7 @@ private fun ScrollableSegmentedTabRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier,
     tabHeight: Dp,
-    backdrop: LayerBackdrop?,
+    backdrop: AppLayerBackdrop?,
     scrollState: ScrollState?,
 ) {
     val colors = segmentedTabColors()
@@ -245,7 +245,7 @@ private fun ScrollableSegmentedTabRow(
                 .then(
                     if (backdrop != null && isRuntimeShaderSupported()) {
                         Modifier.glass(
-                            backdrop = backdrop,
+                            backdrop = backdrop.delegate,
                             shape = shape,
                             style = GlassDefaults.Style,
                             material = GlassSegmentedTabRowDefaults.material(),
@@ -340,7 +340,7 @@ private fun SegmentedTabItem(
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    horizontalPadding: Dp = 0.dp,
+    horizontalPadding: Dp = UiDp.dp0,
     onBoundsChanged: ((Rect) -> Unit)? = null,
 ) {
     val textColor by

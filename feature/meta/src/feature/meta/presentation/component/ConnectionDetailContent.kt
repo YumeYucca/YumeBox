@@ -237,21 +237,18 @@ private fun InterruptConnectionButton(
     onInterrupt: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppPrimaryButton(
+    AppButton(
         onClick = onInterrupt,
         enabled = !isInterrupting,
         modifier = modifier,
-    ) {
-        AppText(
-            text =
-                if (isInterrupting) {
-                    YumeTxt.Connection.Detail.Action.Interrupting
-                } else {
-                    YumeTxt.Connection.Detail.Action.Interrupt
-                },
-            color = AppTheme.scheme.destructive,
-        )
-    }
+        emphasis = AppButtonEmphasis.Primary,
+        text =
+            if (isInterrupting) {
+                YumeTxt.Connection.Detail.Action.Interrupting
+            } else {
+                YumeTxt.Connection.Detail.Action.Interrupt
+            },
+    )
 }
 
 @Composable

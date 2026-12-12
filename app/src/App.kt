@@ -35,7 +35,7 @@ import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.di.appModule
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.CustomRoutingBootstrapper
-import com.github.yumeyucca.yumebox.presentation.component.NavTrace
+import com.github.yumeyucca.yumebox.presentation.navigation.NavTrace
 import com.github.yumeyucca.yumebox.runtime.api.Components
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter

@@ -22,24 +22,50 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 
-/** How much weight a button carries. [Primary] paints the accent, [Destructive] the error colour. */
 enum class AppButtonEmphasis {
     Standard,
+
+    /** A filled accent surface with its matching foreground. */
     Primary,
+
+    /** Accent text on the same quiet surface as the adjacent dismiss action. */
+    DialogConfirm,
     Destructive,
+}
+
+enum class AppButtonStyle {
+    Standard,
+    GlassDialog,
 }
 
 @Composable
@@ -49,68 +75,141 @@ fun AppButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     emphasis: AppButtonEmphasis = AppButtonEmphasis.Standard,
+    style: AppButtonStyle = AppButtonStyle.Standard,
 ) {
-    TextButton(
-        text = text,
+    AppButton(onClick = onClick, modifier = modifier, enabled = enabled, emphasis = emphasis, style = style) {
+        AppText(text = text, style = AppTheme.type.button)
+    }
+}
+
+@Composable
+fun AppButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    emphasis: AppButtonEmphasis = AppButtonEmphasis.Standard,
+    style: AppButtonStyle = AppButtonStyle.Standard,
+    content: @Composable RowScope.() -> Unit,
+) {
+    if (style == AppButtonStyle.GlassDialog) {
+        GlassDialogButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            role =
+                when (emphasis) {
+                    AppButtonEmphasis.Standard,
+                    AppButtonEmphasis.DialogConfirm -> GlassDialogButtonRole.Normal
+                    AppButtonEmphasis.Primary -> GlassDialogButtonRole.Primary
+                    AppButtonEmphasis.Destructive -> GlassDialogButtonRole.Destructive
+                },
+            content = content,
+        )
+        return
+    }
+    Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         colors =
             when (emphasis) {
-                AppButtonEmphasis.Standard -> ButtonDefaults.textButtonColors()
-                AppButtonEmphasis.Primary -> ButtonDefaults.textButtonColorsPrimary()
-                AppButtonEmphasis.Destructive ->
-                    ButtonDefaults.textButtonColors(textColor = AppTheme.scheme.destructive)
+                AppButtonEmphasis.Standard -> ButtonDefaults.buttonColors()
+                AppButtonEmphasis.Primary ->
+                    ButtonDefaults.buttonColorsPrimary(
+                        color = AppTheme.scheme.accent,
+                        contentColor = AppTheme.scheme.onAccent,
+                    )
+                AppButtonEmphasis.DialogConfirm -> ButtonDefaults.buttonColors(contentColor = AppTheme.scheme.accent)
+                AppButtonEmphasis.Destructive -> ButtonDefaults.buttonColors(contentColor = AppTheme.scheme.destructive)
             },
-    )
-}
-
-/** Filled accent button for the single decisive action of a sheet or dialog. */
-@Composable
-fun AppPrimaryButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColorsPrimary(),
         content = content,
     )
 }
 
+enum class AppIconButtonStyle {
+    Plain,
+    Rounded,
+    SoftAccent,
+
+    /** Inherits the glass material from the enclosing toolbar or sheet header. */
+    Glass,
+
+    /** Uses the navigation bar's backdrop and floating shadow. */
+    NavigationGlass,
+}
+
+/** An icon action whose size or minimum size can be overridden with [modifier]. */
 @Composable
 fun AppIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    minWidth: Dp = 40.dp,
-    minHeight: Dp = 40.dp,
-    cornerRadius: Dp = 40.dp,
-    backgroundColor: Color = Color.Unspecified,
+    style: AppIconButtonStyle = AppIconButtonStyle.Plain,
     content: @Composable () -> Unit,
 ) {
-    IconButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        minWidth = minWidth,
-        minHeight = minHeight,
-        cornerRadius = cornerRadius,
-        backgroundColor = backgroundColor,
-        content = content,
-    )
-}
-
-/** Icon button on the glass material; the toolbar and sheet header slot for page actions. */
-@Composable
-fun AppGlassIconButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    GlassIconButton(onClick = onClick, modifier = modifier, content = content)
+    val scheme = AppTheme.scheme
+    val opacity = AppTheme.opacity
+    val accent = style == AppIconButtonStyle.SoftAccent
+    val contentColor = if (accent) scheme.accent else scheme.content
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        when {
+            enabled && style == AppIconButtonStyle.Glass ->
+                GlassIconButton(
+                    onClick = onClick,
+                    modifier = modifier.semantics { role = Role.Button },
+                    content = content,
+                )
+            enabled && style == AppIconButtonStyle.NavigationGlass ->
+                GlassIconButton(
+                    onClick = onClick,
+                    modifier = modifier.semantics { role = Role.Button },
+                    backdrop = LocalGlassBackdrop.current?.delegate,
+                    size = GlassNavigationBarDefaults.Height,
+                    shadow = GlassShadows.Float,
+                    content = content,
+                )
+            else -> {
+                val glass = style == AppIconButtonStyle.Glass || style == AppIconButtonStyle.NavigationGlass
+                val size =
+                    when (style) {
+                        AppIconButtonStyle.Glass -> Modifier.size(AppGlassDefaults.ButtonSize)
+                        AppIconButtonStyle.NavigationGlass -> Modifier.size(GlassNavigationBarDefaults.Height)
+                        else -> Modifier.defaultMinSize(minWidth = UiDp.dp40, minHeight = UiDp.dp40)
+                    }
+                val surface =
+                    when {
+                        // The glass renderer always installs a clickable. Use its quiet solid treatment when disabled.
+                        glass -> Modifier.background(GlassTopAppBarDefaults.buttonFill().copy(alpha = opacity.disabled))
+                        accent -> Modifier.background(scheme.accent.copy(alpha = opacity.subtle))
+                        else -> Modifier
+                    }
+                val shape =
+                    if (style == AppIconButtonStyle.Rounded) {
+                        Modifier.appSquircleClip(UiDp.dp12)
+                    } else {
+                        Modifier.clip(CircleShape)
+                    }
+                val interaction =
+                    if (enabled) {
+                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                    } else {
+                        Modifier.semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            disabled()
+                        }
+                    }
+                Box(
+                    modifier = modifier.then(size).then(shape).then(surface).then(interaction),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (enabled) {
+                        content()
+                    } else {
+                        // Dim explicitly tinted icons too, without suppressing their accessibility labels.
+                        Box(modifier = Modifier.alpha(opacity.disabled)) { content() }
+                    }
+                }
+            }
+        }
+    }
 }

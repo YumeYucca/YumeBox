@@ -24,29 +24,14 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.ToolbarPosition
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.pressable
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-
-/** Toolbar slot position of [GlassScaffold]'s floating toolbar. */
-typealias AppToolbarPosition = ToolbarPosition
-
-/** Route-level scaffold, kept for screens that build their own pane instead of [GlassScaffold]. */
-@Composable
-fun AppScaffold(
-    modifier: Modifier = Modifier,
-    content: @Composable (PaddingValues) -> Unit,
-) {
-    Scaffold(modifier = modifier, content = content)
-}
 
 /** Compact top bar for pages that scroll their own list without the glass band. */
 @Composable
@@ -59,7 +44,7 @@ fun AppSmallTopAppBar(
 ) {
     SmallTopAppBar(
         title = title,
-        scrollBehavior = scrollBehavior,
+        scrollBehavior = scrollBehavior.delegate,
         modifier = modifier,
         color = color,
         titleColor = titleColor,

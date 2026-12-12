@@ -38,7 +38,12 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgePlus
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalNavigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
+import com.github.yumeyucca.yumebox.presentation.profile.ProfileAction
+import com.github.yumeyucca.yumebox.presentation.profile.ProfileActionsMenu
+import com.github.yumeyucca.yumebox.presentation.profile.ProfileCard
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTrailingAction
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
@@ -154,7 +159,7 @@ internal fun ProfilesPageContent(
     val menuAnchor = target?.anchor ?: fallbackAnchor
 
     Box(Modifier.fillMaxSize()) {
-        GlassScaffold(
+        AppScaffold(
             topBar = {
                 TopBar(
                     title = YumeTxt.ProfilesPage.Title,

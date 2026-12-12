@@ -287,9 +287,6 @@ private fun ProviderCard(
     onUpload: () -> Unit,
     onOpenMenu: (AppPopupAnchor) -> Unit,
 ) {
-    val colorScheme = AppTheme.scheme
-    val updateBg = remember(colorScheme) { colorScheme.accent.copy(alpha = 0.1f) }
-    val updateTint = remember(colorScheme) { colorScheme.accent }
     val formattedUpdatedAt = remember(provider.updatedAt) { formatTimestamp(provider.updatedAt) }
 
     AppCard(modifier = Modifier.padding(vertical = UiDp.dp4)) {
@@ -345,13 +342,9 @@ private fun ProviderCard(
                 val actionAnchor = rememberAppPopupAnchor()
                 AppIconButton(
                     modifier =
-                        Modifier.appPopupAnchor(
-                            anchor = actionAnchor,
-                            cornerRadius = UiDp.dp35 / 2,
-                        ),
-                    backgroundColor = updateBg,
-                    minHeight = UiDp.dp35,
-                    minWidth = UiDp.dp35,
+                        Modifier.appPopupAnchor(anchor = actionAnchor, cornerRadius = UiDp.dp35 / 2)
+                            .sizeIn(minWidth = UiDp.dp35, minHeight = UiDp.dp35),
+                    style = AppIconButtonStyle.SoftAccent,
                     enabled = !isUpdating,
                     onClick = {
                         when {
@@ -369,7 +362,6 @@ private fun ProviderCard(
                         AppIcon(
                             modifier = Modifier.size(UiDp.dp20).appPopupAnchorContent(actionAnchor),
                             imageVector = Yume.Edit,
-                            tint = updateTint,
                             contentDescription = YumeTxt.Providers.Action.Operation,
                         )
                         AppText(
@@ -382,7 +374,6 @@ private fun ProviderCard(
                                 } else {
                                     YumeTxt.Providers.Action.Upload
                                 },
-                            color = updateTint,
                             fontWeight = FontWeight.Medium,
                             fontSize = 15.sp,
                         )

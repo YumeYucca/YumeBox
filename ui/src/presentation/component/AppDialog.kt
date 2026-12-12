@@ -24,27 +24,63 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.window.WindowDialog
+
+sealed interface AppDialogHost {
+    /** The default solid dialog in the scaffold's overlay host. */
+    data object Overlay : AppDialogHost
+
+    /** A scaffold overlay with frosted material, or an opaque fallback if [backdrop] is null. */
+    data class Glass(val backdrop: AppLayerBackdrop?) : AppDialogHost
+
+    /** A separate dialog window, independent of the scaffold's overlay host. */
+    data object Window : AppDialogHost
+}
 
 @Composable
 fun AppDialog(
     show: Boolean,
+    title: String = "",
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "",
     summary: String? = null,
     onDismissFinished: (() -> Unit)? = null,
+    host: AppDialogHost = AppDialogHost.Overlay,
     content: @Composable () -> Unit,
 ) {
-    // Colours, margins and dimming stay at the library defaults here: a dialog that needs to look
-    // different is a different component, not this function with six more arguments.
-    OverlayDialog(
-        show = show,
-        modifier = modifier,
-        title = title,
-        summary = summary,
-        onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished,
-        content = content,
-    )
+    when (host) {
+        AppDialogHost.Overlay ->
+            OverlayDialog(
+                show = show,
+                modifier = modifier,
+                title = title,
+                summary = summary,
+                onDismissRequest = onDismissRequest,
+                onDismissFinished = onDismissFinished,
+                content = content,
+            )
+        is AppDialogHost.Glass ->
+            GlassDialog(
+                show = show,
+                modifier = modifier,
+                title = title,
+                summary = summary,
+                backdrop = host.backdrop?.delegate,
+                onDismissRequest = onDismissRequest,
+                onDismissFinished = onDismissFinished,
+                content = content,
+            )
+        AppDialogHost.Window ->
+            WindowDialog(
+                show = show,
+                modifier = modifier,
+                title = title,
+                summary = summary,
+                onDismissRequest = onDismissRequest,
+                onDismissFinished = onDismissFinished,
+                content = content,
+            )
+    }
 }

@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.AppActionBottomSheet
+import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetCloseAction
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -81,7 +81,7 @@ internal fun ProfileAddSheetContent(
     val currentPhase by rememberUpdatedState(phase)
     val importType by rememberUpdatedState(selectedImportType)
 
-    AppActionBottomSheet(
+    AppBottomSheet(
         show = show,
         title = YumeTxt.ProfilesPage.Sheet.AddTitle,
         startAction = {

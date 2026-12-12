@@ -24,6 +24,8 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.foundation.Indication
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -47,19 +49,41 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.getRoundedCorner
 
-typealias AppLayerBackdrop = LayerBackdrop
+/** A capture shared by app glass components; only the renderer can access the underlying layer. */
+@Stable class AppLayerBackdrop internal constructor(internal val delegate: LayerBackdrop)
 
-typealias AppBlurColors = BlurColors
+class AppBlurColors(blendColors: List<AppBlendColorEntry> = emptyList()) {
+    internal val delegate =
+        BlurColors(blendColors = blendColors.map { BlendColorEntry(it.color, it.blendMode.delegate) })
+}
 
-typealias AppBlendColorEntry = BlendColorEntry
+data class AppBlendColorEntry(val color: Color, val blendMode: AppBlurBlendMode = AppBlurBlendMode.SrcOver)
 
-typealias AppBlurBlendMode = BlurBlendMode
+enum class AppBlurBlendMode(internal val delegate: BlurBlendMode) {
+    SrcOver(BlurBlendMode.SrcOver),
+    ColorDodge(BlurBlendMode.ColorDodge),
+    LinearLight(BlurBlendMode.LinearLight),
+    Lab(BlurBlendMode.Lab),
+    ColorBurn(BlurBlendMode.ColorBurn),
+    Luminosity(BlurBlendMode.Luminosity),
+    PlusDarker(BlurBlendMode.PlusDarker),
+    Overlay(BlurBlendMode.Overlay),
+    HardLight(BlurBlendMode.HardLight),
+}
 
-typealias AppRuntimeShader = RuntimeShader
+class AppRuntimeShader internal constructor(internal val delegate: RuntimeShader) {
+    fun setFloatUniform(name: String, value: Float) = delegate.setFloatUniform(name, value)
 
-@Composable fun rememberAppLayerBackdrop(): AppLayerBackdrop = rememberLayerBackdrop()
+    fun setFloatUniform(name: String, values: FloatArray) = delegate.setFloatUniform(name, values)
+}
 
-fun Modifier.appLayerBackdrop(backdrop: AppLayerBackdrop): Modifier = layerBackdrop(backdrop)
+@Composable
+fun rememberAppLayerBackdrop(): AppLayerBackdrop {
+    val backdrop = rememberLayerBackdrop()
+    return remember(backdrop) { AppLayerBackdrop(backdrop) }
+}
+
+fun Modifier.appLayerBackdrop(backdrop: AppLayerBackdrop): Modifier = layerBackdrop(backdrop.delegate)
 
 fun Modifier.appTextureBlur(
     backdrop: AppLayerBackdrop,
@@ -69,10 +93,10 @@ fun Modifier.appTextureBlur(
     contentBlendMode: BlendMode = BlendMode.SrcOver,
 ): Modifier =
     textureBlur(
-        backdrop = backdrop,
+        backdrop = backdrop.delegate,
         shape = shape,
         blurRadius = blurRadius,
-        colors = colors,
+        colors = colors.delegate,
         contentBlendMode = contentBlendMode,
     )
 
@@ -83,6 +107,16 @@ fun Modifier.appSquircleBackground(
     color: Color,
     radius: Dp,
 ): Modifier = squircleBackground(color, radius)
+
+@Composable
+fun Modifier.appSquircleBackground(
+    color: Color,
+    topStart: Dp,
+    topEnd: Dp,
+    bottomEnd: Dp,
+    bottomStart: Dp,
+): Modifier =
+    squircleBackground(color, topStart = topStart, topEnd = topEnd, bottomEnd = bottomEnd, bottomStart = bottomStart)
 
 @Composable
 fun Modifier.appSquircleSurface(
@@ -100,9 +134,9 @@ fun Modifier.appSquircleBorder(
 /** True when the device can run the glass shaders; every glass surface has a solid fallback for older devices. */
 fun appRuntimeShaderSupported(): Boolean = isRuntimeShaderSupported()
 
-fun appRuntimeShader(fragment: String): AppRuntimeShader = RuntimeShader(fragment)
+fun appRuntimeShader(fragment: String): AppRuntimeShader = AppRuntimeShader(RuntimeShader(fragment))
 
-fun AppRuntimeShader.appBrush(): Brush = asBrush()
+fun AppRuntimeShader.appBrush(): Brush = delegate.asBrush()
 
 /** Physical corner radius reported by the device, used to keep the Moe home chrome in step with the screen. */
 @Composable fun appCornerRadius(): Dp = getRoundedCorner()

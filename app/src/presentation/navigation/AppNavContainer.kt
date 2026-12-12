@@ -41,9 +41,7 @@ import com.arkivanov.decompose.extensions.compose.stack.animation.slide
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.essenty.backhandler.BackHandler
 import com.github.yumeyucca.yumebox.MainActivity
-import com.github.yumeyucca.yumebox.presentation.component.BottomBarDestination
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
-import com.github.yumeyucca.yumebox.presentation.component.rememberWindowLayoutMode
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
 
 internal fun <C : Any, T : Any> yumeStackAnimation(): StackAnimation<C, T> =
     stackAnimation(fade(tween(300)) + slide(tween(400)) + scale(tween(500)))

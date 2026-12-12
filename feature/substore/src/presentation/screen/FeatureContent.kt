@@ -59,7 +59,7 @@ fun FeatureContent(
 
     LaunchedEffect(Unit) { viewModel.initializeSubStoreStatus() }
 
-    GlassScaffold(topBar = { TopBar(title = YumeTxt.Feature.Title, scrollBehavior = scrollBehavior) }) { innerPadding ->
+    AppScaffold(topBar = { TopBar(title = YumeTxt.Feature.Title, scrollBehavior = scrollBehavior) }) { innerPadding ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,
             scaffoldPadding = innerPadding,

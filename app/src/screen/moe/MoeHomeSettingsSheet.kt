@@ -58,7 +58,7 @@ internal fun MoeHomeSettingsSheet(
         onDismiss()
     }
 
-    AppActionBottomSheet(
+    AppBottomSheet(
         show = show,
         title = YumeTxt.Home.Settings.Title,
         endAction = { AppBottomSheetConfirmAction(onClick = save) },

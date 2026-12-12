@@ -36,12 +36,12 @@ import com.github.yumeyucca.yumebox.feature.editor.component.EditorExitGuard
 import com.github.yumeyucca.yumebox.feature.editor.component.EditorSurface
 import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCodeEditorState
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
-import com.github.yumeyucca.yumebox.presentation.component.Navigator
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Atom
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Save
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -68,28 +68,28 @@ fun FullscreenEditorScreen(
         onNavigateUp = navigator::navigateUp,
     )
 
-    GlassScaffold(
+    AppScaffold(
         topBar = {
             TopBar(
                 title = title,
                 scrollBehavior = scrollBehavior,
             )
         },
-        floatingToolbarPosition = AppToolbarPosition.BottomEnd,
         floatingToolbar = {
             AppGlassFloatingToolbar(backdrop = LocalTopBarBackdrop.current) {
                 Row(
                     modifier = Modifier.padding(UiDp.dp4),
                     horizontalArrangement = Arrangement.spacedBy(UiDp.dp4),
                 ) {
-                    AppGlassIconButton(
+                    AppIconButton(
+                        style = AppIconButtonStyle.Glass,
                         onClick = {
                             if (editorState.format()) {
                                 context.toast(YumeTxt.Editor.Message.FormatSuccess)
                             } else {
                                 context.toast(YumeTxt.Editor.Message.FormatSkipped)
                             }
-                        }
+                        },
                     ) {
                         AppIcon(
                             imageVector = Yume.Atom,
@@ -98,12 +98,13 @@ fun FullscreenEditorScreen(
                             tint = AppTheme.scheme.content,
                         )
                     }
-                    AppGlassIconButton(
+                    AppIconButton(
+                        style = AppIconButtonStyle.Glass,
                         onClick = {
                             onSave(editorState.content)
                             editorState.resetModified()
                             navigator.navigateUp()
-                        }
+                        },
                     ) {
                         AppIcon(
                             imageVector = Yume.Save,

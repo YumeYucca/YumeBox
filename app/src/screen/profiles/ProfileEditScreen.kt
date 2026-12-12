@@ -39,6 +39,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
 import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewRequest
 import com.github.yumeyucca.yumebox.presentation.navigation.ConfigPreviewSlot
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalConfigPreviewSlot
+import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -118,7 +119,7 @@ private fun ProfileEditTopActions(
     onSave: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(UiDp.dp8)) {
-        AppGlassIconButton(onClick = onOpenConfig) {
+        AppIconButton(onClick = onOpenConfig, style = AppIconButtonStyle.Glass) {
             AppIcon(
                 imageVector = Yume.Edit,
                 contentDescription = YumeTxt.ProfilesPage.SettingsDialog.OpenConfig,
@@ -126,7 +127,7 @@ private fun ProfileEditTopActions(
                 tint = AppTheme.scheme.content,
             )
         }
-        AppGlassIconButton(onClick = onSave) {
+        AppIconButton(onClick = onSave, style = AppIconButtonStyle.Glass) {
             AppIcon(
                 imageVector = Yume.Check,
                 contentDescription = YumeTxt.ProfilesPage.Button.Confirm,

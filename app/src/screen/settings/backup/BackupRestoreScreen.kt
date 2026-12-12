@@ -25,7 +25,7 @@ package com.github.yumeyucca.yumebox.screen.settings.backup
 import androidx.compose.runtime.Composable
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.GlassScaffold
+import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 
@@ -34,9 +34,8 @@ import com.github.yumeyucca.yumebox.presentation.component.TopBar
 fun BackupRestoreScreen() {
     val scrollBehavior = rememberAppScrollBehavior()
 
-    GlassScaffold(
-        topBar = { TopBar(title = YumeTxt.Settings.Section.BackupRestore, scrollBehavior = scrollBehavior) }
-    ) { innerPadding ->
+    AppScaffold(topBar = { TopBar(title = YumeTxt.Settings.Section.BackupRestore, scrollBehavior = scrollBehavior) }) {
+        innerPadding ->
         StandalonePageList(
             scrollBehavior = scrollBehavior,
             scaffoldPadding = innerPadding,

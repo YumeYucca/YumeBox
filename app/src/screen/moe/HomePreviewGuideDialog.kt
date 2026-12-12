@@ -71,12 +71,13 @@ internal fun HomePreviewGuideDialog(
     // Keep the dialog body within ~70% of screen height so title/buttons stay reachable.
     val contentMaxHeight = (configuration.screenHeightDp * 0.70f).dp
 
-    AppWindowDialog(
+    AppDialog(
         show = show,
         modifier = Modifier,
         title = page.text.title,
         summary = page.text.summary,
         onDismissRequest = {},
+        host = AppDialogHost.Window,
         content = {
             Column(
                 modifier =
