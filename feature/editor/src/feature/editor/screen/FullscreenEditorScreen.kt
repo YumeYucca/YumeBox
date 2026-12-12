@@ -25,7 +25,6 @@ package com.github.yumeyucca.yumebox.feature.editor.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -94,7 +93,6 @@ fun FullscreenEditorScreen(
                         AppIcon(
                             imageVector = Yume.Atom,
                             contentDescription = YumeTxt.Editor.Action.Format,
-                            modifier = Modifier.size(UiDp.dp22),
                             tint = AppTheme.scheme.content,
                         )
                     }
@@ -109,7 +107,6 @@ fun FullscreenEditorScreen(
                         AppIcon(
                             imageVector = Yume.Save,
                             contentDescription = YumeTxt.Editor.Action.Save,
-                            modifier = Modifier.size(UiDp.dp22),
                             tint = AppTheme.scheme.content,
                         )
                     }

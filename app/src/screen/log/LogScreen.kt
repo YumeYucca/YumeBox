@@ -50,7 +50,6 @@ import com.github.yumeyucca.yumebox.presentation.search.SearchPager
 import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
 import com.github.yumeyucca.yumebox.presentation.search.rememberSearchPagerState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -72,7 +71,6 @@ private fun LogLevelFilterGlyph() {
         imageVector = Yume.ListChevronsUpDown,
         contentDescription = null,
         tint = AppTheme.scheme.content,
-        modifier = Modifier.size(UiDp.dp22),
     )
 }
 
@@ -282,7 +280,7 @@ private fun LogTopBar(
                     imageVector = Yume.ListChevronsUpDown,
                     contentDescription = YumeTxt.Log.Level.Filter,
                     tint = AppTheme.scheme.content,
-                    modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(levelFilterAnchor),
+                    modifier = Modifier.appPopupAnchorContent(levelFilterAnchor),
                 )
             }
         },

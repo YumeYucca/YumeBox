@@ -110,6 +110,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 private const val SEARCH_TOP_BAR_BLUR_RADIUS = 50f
 private const val SEARCH_TRANSITION_MILLIS = 400L
@@ -203,10 +204,9 @@ internal enum class SearchPagerPhase {
 fun SearchPagerState.SearchActionButton() {
     AppIconButton(onClick = ::expand, style = AppIconButtonStyle.Glass) {
         AppIcon(
-            painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+            imageVector = remember { MiuixIcons.Symbol.Search.toImageVector() },
             contentDescription = YumeTxt.Component.Editor.Action.Search,
             tint = AppTheme.scheme.content,
-            modifier = Modifier.size(UiDp.dp28),
         )
     }
 }

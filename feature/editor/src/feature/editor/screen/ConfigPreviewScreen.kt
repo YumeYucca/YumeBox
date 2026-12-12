@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -142,7 +141,6 @@ fun ConfigPreviewScreen(
                             AppIcon(
                                 imageVector = Yume.Check,
                                 contentDescription = YumeTxt.Editor.Action.Save,
-                                modifier = Modifier.size(UiDp.dp22),
                             )
                         }
                         AppIconButton(
@@ -158,7 +156,7 @@ fun ConfigPreviewScreen(
                             AppIcon(
                                 imageVector = Yume.ListChevronsUpDown,
                                 contentDescription = YumeTxt.Proxy.Action.More,
-                                modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(actionsAnchor),
+                                modifier = Modifier.appPopupAnchorContent(actionsAnchor),
                                 tint = AppTheme.scheme.content,
                             )
                         }

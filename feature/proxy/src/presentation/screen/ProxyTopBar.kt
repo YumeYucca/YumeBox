@@ -20,7 +20,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
@@ -30,7 +29,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.search.SearchPagerState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
 /**
  * 顶栏只做 chrome:菜单锚点留在页面根。策略组和节点组的切换在分组列表里,不进顶栏——`bottomContent` 的高度会计进大标题的折叠量,tab 会跟着被顶上去。
@@ -65,7 +63,7 @@ internal fun ProxyTopBar(
                 AppIcon(
                     imageVector = Yume.ListChevronsUpDown,
                     contentDescription = YumeTxt.Proxy.Action.Sort,
-                    modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(menuAnchor),
+                    modifier = Modifier.appPopupAnchorContent(menuAnchor),
                     tint = AppTheme.scheme.content,
                 )
             }

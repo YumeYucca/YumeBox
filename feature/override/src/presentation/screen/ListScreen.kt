@@ -181,7 +181,6 @@ fun OverrideListScreen(
                                 AppIcon(
                                     imageVector = Yume.BadgePlus,
                                     contentDescription = YumeTxt.Override.Action.Create,
-                                    modifier = Modifier.size(UiDp.dp22),
                                     tint = AppTheme.scheme.content,
                                 )
                             }
@@ -192,7 +191,6 @@ fun OverrideListScreen(
                                 AppIcon(
                                     imageVector = Lucide.Download,
                                     contentDescription = YumeTxt.Override.Action.NetworkImport,
-                                    modifier = Modifier.size(UiDp.dp22),
                                     tint = AppTheme.scheme.content,
                                 )
                             }

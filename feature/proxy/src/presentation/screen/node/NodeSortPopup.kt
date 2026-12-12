@@ -171,7 +171,6 @@ private fun NodeMenuGlyph(imageVector: ImageVector) {
     AppIcon(
         imageVector = imageVector,
         contentDescription = null,
-        modifier = Modifier.size(UiDp.dp22),
         tint = AppTheme.scheme.content,
     )
 }

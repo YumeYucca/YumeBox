@@ -26,7 +26,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.common.util.formatDateTime
 import com.github.yumeyucca.yumebox.common.util.toast
@@ -123,7 +122,6 @@ private fun ProfileEditTopActions(
             AppIcon(
                 imageVector = Yume.Edit,
                 contentDescription = YumeTxt.ProfilesPage.SettingsDialog.OpenConfig,
-                modifier = Modifier.size(UiDp.dp22),
                 tint = AppTheme.scheme.content,
             )
         }
@@ -131,7 +129,6 @@ private fun ProfileEditTopActions(
             AppIcon(
                 imageVector = Yume.Check,
                 contentDescription = YumeTxt.ProfilesPage.Button.Confirm,
-                modifier = Modifier.size(UiDp.dp22),
                 tint = AppTheme.scheme.content,
             )
         }

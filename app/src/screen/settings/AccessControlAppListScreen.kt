@@ -145,7 +145,6 @@ private fun AccessControlMenuGlyph(imageVector: ImageVector) {
     AppIcon(
         imageVector = imageVector,
         contentDescription = null,
-        modifier = Modifier.size(UiDp.dp22),
         tint = AppTheme.scheme.content,
     )
 }
@@ -261,7 +260,7 @@ private fun AccessControlAppListTopActions(
             AppIcon(
                 imageVector = Yume.ListChevronsUpDown,
                 contentDescription = YumeTxt.AccessControl.Settings.SortMode,
-                modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(sortMenuAnchor),
+                modifier = Modifier.appPopupAnchorContent(sortMenuAnchor),
                 tint = AppTheme.scheme.content,
             )
         }
@@ -278,7 +277,7 @@ private fun AccessControlAppListTopActions(
             AppIcon(
                 imageVector = Yume.Bolt,
                 contentDescription = YumeTxt.AccessControl.Settings.Title,
-                modifier = Modifier.size(UiDp.dp22).appPopupAnchorContent(operationsMenuAnchor),
+                modifier = Modifier.appPopupAnchorContent(operationsMenuAnchor),
                 tint = AppTheme.scheme.content,
             )
         }

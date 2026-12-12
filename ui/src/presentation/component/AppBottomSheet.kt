@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
 
 private val DefaultSheetMargin = DpSize(UiDp.dp24, UiDp.dp16)
@@ -180,13 +180,16 @@ fun AppBottomSheetIconAction(
     onClick: () -> Unit,
     enabled: Boolean = true,
     tint: Color = Color.Unspecified,
-    iconModifier: Modifier = Modifier,
+    popupAnchor: AppPopupAnchor? = null,
 ) {
-    AppIconButton(onClick = onClick, enabled = enabled, style = AppIconButtonStyle.Glass) {
+    val buttonModifier =
+        if (popupAnchor == null) Modifier
+        else Modifier.appPopupAnchor(popupAnchor, cornerRadius = GlassBottomSheetDefaults.ButtonSize / 2)
+    AppIconButton(onClick = onClick, modifier = buttonModifier, enabled = enabled, style = AppIconButtonStyle.Glass) {
         AppIcon(
             imageVector = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(UiDp.dp28).then(iconModifier),
+            modifier = if (popupAnchor == null) Modifier else Modifier.appPopupAnchorContent(popupAnchor),
             tint = if (tint == Color.Unspecified) AppTheme.scheme.content else tint,
         )
     }

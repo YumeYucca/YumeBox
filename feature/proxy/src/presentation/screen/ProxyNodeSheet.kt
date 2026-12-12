@@ -24,7 +24,6 @@ package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.PROXY_SHEET_HEIGHT_FRACTION_DEFAULT
@@ -97,7 +96,7 @@ internal fun ProxySheetSortAction(
         icon = Yume.ListChevronsUpDown,
         contentDescription = YumeTxt.Proxy.Action.Sort,
         onClick = onClick,
-        iconModifier = Modifier.appPopupAnchor(anchor = anchor, cornerRadius = UiDp.dp12).appPopupAnchorContent(anchor),
+        popupAnchor = anchor,
     )
 }
 
