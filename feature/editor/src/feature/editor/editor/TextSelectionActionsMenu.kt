@@ -268,6 +268,6 @@ private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
     AppIcon(
         imageVector = imageVector,
         contentDescription = null,
-        modifier = modifier.size(UiDp.dp18),
+        modifier = modifier,
     )
 }

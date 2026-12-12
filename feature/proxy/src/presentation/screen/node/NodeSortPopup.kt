@@ -23,7 +23,6 @@
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
@@ -35,7 +34,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.ArrowUpDown
@@ -122,7 +120,7 @@ internal fun BoxScope.NodeActionsMenu(
 
 @Composable
 private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
-    AppIcon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
+    AppIcon(imageVector, contentDescription = null, modifier = modifier)
 }
 
 /** The sort modes alone, for the sheet header's sort button. */

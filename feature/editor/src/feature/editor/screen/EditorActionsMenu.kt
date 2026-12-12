@@ -20,7 +20,6 @@
 package com.github.yumeyucca.yumebox.feature.editor.screen
 
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -30,7 +29,6 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ListChevronsUpDown
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.Redo2
@@ -139,7 +137,7 @@ private fun MenuIcon(imageVector: ImageVector, modifier: Modifier) {
     AppIcon(
         imageVector = imageVector,
         contentDescription = null,
-        modifier = modifier.size(UiDp.dp18),
+        modifier = modifier,
     )
 }
 

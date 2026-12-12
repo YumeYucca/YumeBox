@@ -34,18 +34,12 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.*
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Delete
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Share
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ShieldCheck
 import com.github.yumeyucca.yumebox.presentation.icon.yume.ShieldMinus
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.Spacing
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.glassSurfaceBackdrop
-import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.TextCursorInput
 
 private val overrideConfigItemGap = Spacing().space12
 
@@ -154,35 +148,19 @@ internal fun BoxScope.OverrideConfigActionsMenu(
                     items =
                         buildList {
                             add(
-                                AppMenuItem(
-                                    text = YumeTxt.Override.Card.Edit,
-                                    icon = { MenuIcon(Yume.Edit, it) },
-                                    onClick = run(actions.onEdit),
-                                )
+                                AppMenuItem(text = YumeTxt.Override.Card.Edit, onClick = run(actions.onEdit))
                             )
                             if (!actions.isBuiltIn) {
                                 add(
-                                    AppMenuItem(
-                                        text = YumeTxt.Override.Card.Rename,
-                                        icon = { MenuIcon(Lucide.TextCursorInput, it) },
-                                        onClick = run(actions.onRename),
-                                    )
+                                    AppMenuItem(text = YumeTxt.Override.Card.Rename, onClick = run(actions.onRename))
                                 )
                             }
                             add(
-                                AppMenuItem(
-                                    text = YumeTxt.Override.Card.Export,
-                                    icon = { MenuIcon(Yume.Share, it) },
-                                    onClick = run(actions.onExport),
-                                )
+                                AppMenuItem(text = YumeTxt.Override.Card.Export, onClick = run(actions.onExport))
                             )
                             actions.onDelete?.let { delete ->
                                 add(
-                                    AppMenuItem(
-                                        text = YumeTxt.Override.Card.Delete,
-                                        icon = { MenuIcon(Yume.Delete, it) },
-                                        onClick = run(delete),
-                                    )
+                                    AppMenuItem(text = YumeTxt.Override.Card.Delete, onClick = run(delete))
                                 )
                             }
                         }
@@ -197,14 +175,6 @@ internal fun BoxScope.OverrideConfigActionsMenu(
         entries = entries,
         backdrop = glassSurfaceBackdrop(),
     )
-}
-
-@Composable
-private fun MenuIcon(
-    imageVector: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier,
-) {
-    AppIcon(imageVector, contentDescription = null, modifier = modifier.size(UiDp.dp18))
 }
 
 /** The single badge the card and its menu anchor share: built-in wins over in-use. */
