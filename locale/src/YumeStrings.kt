@@ -136,6 +136,8 @@ public data class YumeStrings_AccessControl_Button(
 
 public data class YumeStrings_AccessControl(
     public val Title: String,
+    public val Filter: String,
+    public val Display: String,
     public val Search: YumeStrings_AccessControl_Search,
     public val AppList: YumeStrings_AccessControl_AppList,
     public val Settings: YumeStrings_AccessControl_Settings,
@@ -175,6 +177,8 @@ public data class YumeStrings_AppSettings_Interface(
     public val LanguageJapanese: String,
     public val LanguageRussian: String,
     public val TopBarBlurTitle: String,
+    public val LiquidGlassTitle: String,
+    public val LiquidGlassSummary: String,
     public val PageScaleTitle: String,
     public val PageScaleDialogSummary: String,
     public val PredictiveBackTitle: String,
@@ -845,6 +849,7 @@ public data class YumeStrings_MetaFeature_AgeKey(
     public val PublicKey: String,
     public val Generate: String,
     public val DerivePublicKey: String,
+    public val InvalidSecretKey: String,
 )
 
 public data class YumeStrings_MetaFeature(
@@ -928,7 +933,8 @@ public data class YumeStrings_NetworkSettings_Kernel(
     public val BundledAlpha: String,
     public val RefreshTitle: String,
     public val DownloadTitle: String,
-    public val FetchButton: String,
+    public val FetchFailed: String,
+    public val DownloadFailed: String,
     public val DownloadButton: String,
 )
 
@@ -1406,6 +1412,7 @@ public data class YumeStrings_ProfilesVM(
 
 public data class YumeStrings_Providers_Action(
     public val UpdateAll: String,
+    public val Refresh: String,
     public val Update: String,
     public val Upload: String,
     public val Operation: String,
@@ -1473,6 +1480,7 @@ public data class YumeStrings_Proxy_Node(
 
 public data class YumeStrings_Proxy_Empty(
     public val NoNodes: String,
+    public val NoResults: String,
     public val Hint: String,
 )
 

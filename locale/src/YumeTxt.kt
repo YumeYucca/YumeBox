@@ -380,6 +380,12 @@ public object YumeTxt {
             else
                 String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.AccessControl.Title, *args)
 
+        public val Filter: String
+            get() = YumeLocaleManager.activeStrings.AccessControl.Filter
+
+        public val Display: String
+            get() = YumeLocaleManager.activeStrings.AccessControl.Display
+
         public object Search {
             public val Placeholder: String
                 get() = YumeLocaleManager.activeStrings.AccessControl.Search.Placeholder
@@ -1195,6 +1201,32 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.AppSettings.Interface.TopBarBlurTitle,
+                        *args,
+                    )
+
+            public val LiquidGlassTitle: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle
+
+            @androidx.compose.runtime.Composable
+            public fun LiquidGlassTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle,
+                        *args,
+                    )
+
+            public val LiquidGlassSummary: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassSummary
+
+            @androidx.compose.runtime.Composable
+            public fun LiquidGlassSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassSummary,
                         *args,
                     )
 
@@ -5813,6 +5845,19 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val InvalidSecretKey: String
+                get() = YumeLocaleManager.activeStrings.MetaFeature.AgeKey.InvalidSecretKey
+
+            @androidx.compose.runtime.Composable
+            public fun InvalidSecretKey(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.AgeKey.InvalidSecretKey
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.MetaFeature.AgeKey.InvalidSecretKey,
+                        *args,
+                    )
+
             public val Summary: String
                 get() = YumeLocaleManager.activeStrings.MetaFeature.AgeKey.Summary
 
@@ -6542,16 +6587,29 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val FetchButton: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchButton
+            public val FetchFailed: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchFailed
 
             @androidx.compose.runtime.Composable
-            public fun FetchButton(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchButton
+            public fun FetchFailed(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchButton,
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchFailed,
+                        *args,
+                    )
+
+            public val DownloadFailed: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadFailed
+
+            @androidx.compose.runtime.Composable
+            public fun DownloadFailed(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadFailed
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadFailed,
                         *args,
                     )
 
@@ -9765,6 +9823,19 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val Refresh: String
+                get() = YumeLocaleManager.activeStrings.Providers.Action.Refresh
+
+            @androidx.compose.runtime.Composable
+            public fun Refresh(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Providers.Action.Refresh
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Providers.Action.Refresh,
+                        *args,
+                    )
+
             public val Update: String
                 get() = YumeLocaleManager.activeStrings.Providers.Action.Update
 
@@ -10188,6 +10259,19 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.Proxy.Empty.NoNodes,
+                        *args,
+                    )
+
+            public val NoResults: String
+                get() = YumeLocaleManager.activeStrings.Proxy.Empty.NoResults
+
+            @androidx.compose.runtime.Composable
+            public fun NoResults(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Empty.NoResults
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Proxy.Empty.NoResults,
                         *args,
                     )
 
