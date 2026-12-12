@@ -40,6 +40,10 @@ flowchart LR
     class D runtime;
 ```
 
+## 管理覆写
+
+打开**配置 → 覆写配置**，可以查看已导入的覆写和内置覆写. 点击 **+** 后，添加弹窗默认显示**订阅**. 切到右侧的**覆写配置**，点击**类型**右侧的箭头，选择新建配置、本地文件或链接导入. 新建时可选择 YAML 或 JavaScript.
+
 ## 内置覆写
 
 | 名称 | 作用 |
@@ -53,21 +57,9 @@ flowchart LR
 
 ## 应用覆写
 
-两种入口的效果相同，都会把选中的覆写应用到订阅
+回到**配置 → 订阅**，点击订阅卡片，在操作菜单中选择**覆写**，选择需要绑定的覆写后保存.
 
-<Steps>
-  <Step title="从订阅卡片应用">
-    打开订阅卡片，进入**编辑订阅 → 设置类型 → 覆写配置**.
-
-    <Frame><img src="/images/guide/override-profile-settings.jpg" alt="在订阅设置中选择覆写配置" noZoom={true} /></Frame>
-  </Step>
-
-  <Step title="从覆写配置应用">
-    选择覆写，点击**应用**，勾选目标订阅后确认保存.
-
-    <Frame><img src="/images/guide/override-apply-to-profile.jpg" alt="将覆写应用到订阅" noZoom={true} /></Frame>
-  </Step>
-</Steps>
+<Frame><img src="/images/guide/override-profile-settings.jpg" alt="在订阅设置中选择覆写配置" noZoom={true} /></Frame>
 
 
 ### 执行顺序
