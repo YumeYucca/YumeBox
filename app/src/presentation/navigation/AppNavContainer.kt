@@ -47,6 +47,7 @@ import com.arkivanov.essenty.backhandler.BackHandler
 import com.github.yumeyucca.yumebox.MainActivity
 import com.github.yumeyucca.yumebox.feature.editor.engine.LocalEditorFocusReady
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
+import com.github.yumeyucca.yumebox.screen.profiles.ConfigTab
 
 private val pageMotion = fade(tween(300)) + slide(tween(400)) + scale(tween(500))
 
@@ -90,6 +91,7 @@ class AppNavigationComponent(
     val predictiveBackEnabledAtLaunch: Boolean,
 ) {
     private val mainDestinationState = mutableStateOf(BottomBarDestination.Home)
+    internal val configTab = mutableStateOf(ConfigTab.Subscription)
 
     val navigator = Navigator()
     val detailNavigator = Navigator()
@@ -128,7 +130,13 @@ class AppNavigationComponent(
 
     fun handleDeepLink(link: DeepLink, inDetailPane: Boolean) {
         when (link) {
-            is DeepLink.Page -> updateMainDestination(link.destination)
+            is DeepLink.Page -> {
+                if (link.destination == BottomBarDestination.Config) {
+                    configTab.value = if (link.openOverrides) ConfigTab.Overrides else ConfigTab.Subscription
+                    navigator.popUntil { it == Route.Main }
+                }
+                updateMainDestination(link.destination)
+            }
             is DeepLink.Screen -> (if (inDetailPane) detailNavigator else navigator).push(link.route)
         }
     }
@@ -163,6 +171,7 @@ fun AppNavContainer(component: AppNavigationComponent) {
             MainRouteArgs(
                 destination = { component.mainDestination },
                 onDestinationSettled = onDestinationSettled,
+                configTab = component.configTab,
                 rootStack = component.routeStack,
                 detailStack = component.detailStack,
             )

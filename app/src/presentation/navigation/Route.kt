@@ -77,8 +77,6 @@ sealed interface Route {
 
     data object OpenSourceLicenses : Route
 
-    data object Override : Route
-
     /**
      * The config editor, showing the handoff [previewId] from the stack's config-preview slot.
      *
@@ -87,9 +85,6 @@ sealed interface Route {
      * re-entered.
      */
     data class OverrideConfigPreview(val previewId: Long) : Route
-
-    /** "编辑配置" page for one profile: profile fields and config-file facts. */
-    data class ProfileEdit(val profileId: String) : Route
 
     /** "覆写" page for one profile: custom routing and override selection. */
     data class ProfileOverride(val profileId: String) : Route

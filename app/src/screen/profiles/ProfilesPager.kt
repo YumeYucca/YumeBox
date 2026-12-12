@@ -41,7 +41,7 @@ fun ProfilesPager(
     val pendingImportUrl by MainActivity.pendingImportUrl.collectAsState()
     LaunchedEffect(pendingImportUrl) {
         if (pendingImportUrl != null) {
-            dialogs.addRequest = AddProfileRequest(importUrl = pendingImportUrl)
+            dialogs.openAdd(importUrl = pendingImportUrl)
             MainActivity.clearPendingImportUrl()
         }
     }

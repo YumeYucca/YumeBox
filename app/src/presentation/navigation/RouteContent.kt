@@ -29,7 +29,6 @@ import com.github.yumeyucca.yumebox.screen.connection.ConnectionScreen
 import com.github.yumeyucca.yumebox.screen.extensions.ExtensionsScreen
 import com.github.yumeyucca.yumebox.screen.log.LogScreen
 import com.github.yumeyucca.yumebox.screen.navigation.*
-import com.github.yumeyucca.yumebox.screen.profiles.ProfileEditScreen
 import com.github.yumeyucca.yumebox.screen.profiles.ProfileOverrideScreen
 import com.github.yumeyucca.yumebox.screen.rules.RulesAndProvidersScreen
 import com.github.yumeyucca.yumebox.screen.settings.*
@@ -129,16 +128,8 @@ internal fun RouteContent(
             OpenSourceLicensesScreen(navigator)
         }
 
-        Route.Override -> {
-            OverrideScreen(navigator)
-        }
-
         is Route.OverrideConfigPreview -> {
             OverrideConfigPreviewRoute(navigator, route.previewId)
-        }
-
-        is Route.ProfileEdit -> {
-            ProfileEditScreen(navigator, route.profileId)
         }
 
         is Route.ProfileOverride -> {

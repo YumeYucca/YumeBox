@@ -39,6 +39,15 @@ internal class ProfilesDialogState {
         get() = addRequest != null
 
     /**
+     * Opens the add sheet on a fresh draft. The reset runs here, before [showAdd] flips, so the sheet's first
+     * composition is already the final form instead of shrinking and growing while it presents.
+     */
+    fun openAdd(importUrl: String? = null) {
+        addForm.reset()
+        addRequest = AddProfileRequest(importUrl)
+    }
+
+    /**
      * Whether the delete dialog is still on screen. It is kept apart from [deleteTarget] because the dialog must keep
      * rendering the profile while it animates out: this flag flips first, the payload is cleared once the exit
      * animation has finished.
@@ -46,6 +55,23 @@ internal class ProfilesDialogState {
     var showDelete by mutableStateOf(false)
 
     var deleteTarget by mutableStateOf<Profile?>(null)
+
+    /**
+     * The profile the edit sheet is showing, and whether that sheet is still on screen. The payload outlives [showEdit]
+     * so the sheet keeps rendering its fields while it animates out; [editSession] changes on every open so reopening a
+     * profile starts a fresh draft instead of resurrecting the previous edits.
+     */
+    var editTarget by mutableStateOf<Profile?>(null)
+
+    var showEdit by mutableStateOf(false)
+
+    var editSession by mutableStateOf(0)
+
+    fun openEdit(profile: Profile) {
+        editTarget = profile
+        editSession++
+        showEdit = true
+    }
 
     /**
      * The add form, owned here rather than inside the sheet: it outlives the sheet's exit animation, and keeping it in

@@ -29,13 +29,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.common.util.toast
+import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 
 @Composable
 internal fun ProfilesDialogHost(
     state: ProfilesDialogState,
     profiles: List<Profile>,
     profilesViewModel: ProfilesViewModel,
+    homeViewModel: HomeViewModel,
+    overrides: OverrideConfigViewModel,
+    onAdded: (ConfigTab) -> Unit,
 ) {
     val context = LocalContext.current
     val downloadProgress by profilesViewModel.downloadProgress.collectAsState()
@@ -54,6 +59,11 @@ internal fun ProfilesDialogHost(
 
     AddProfileSheet(
         show = state.showAdd,
+        overrides = overrides,
+        onOverrideAdded = {
+            state.addRequest = null
+            onAdded(ConfigTab.Overrides)
+        },
         form = state.addForm,
         onDismiss = { state.addRequest = null },
         importUrl = state.addRequest?.importUrl,
@@ -62,9 +72,19 @@ internal fun ProfilesDialogHost(
         },
         downloadProgress = downloadProgress,
         onDownloadComplete = {
+            if (state.showAdd) onAdded(ConfigTab.Subscription)
             state.addRequest = null
             profilesViewModel.clearDownloadProgress()
         },
+    )
+
+    ProfileEditSheet(
+        show = state.showEdit,
+        profile = state.editTarget?.let { target -> profiles.firstOrNull { it.uuid == target.uuid } ?: target },
+        session = state.editSession,
+        profilesViewModel = profilesViewModel,
+        homeViewModel = homeViewModel,
+        onDismiss = { state.showEdit = false },
     )
 
     ProfileDeleteDialog(state, profilesViewModel)

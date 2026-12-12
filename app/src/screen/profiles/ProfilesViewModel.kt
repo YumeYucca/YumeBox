@@ -193,7 +193,7 @@ class ProfilesViewModel(
     }
 
     /**
-     * Commits the 编辑配置 page's draft and makes it actually reach the config file.
+     * Commits the 编辑配置 sheet's draft and makes it actually reach the config file.
      *
      * A picked YAML is copied over `config.yaml` first, so the re-import below reads the new bytes rather than the
      * previous ones, and the row patch comes second so the re-import sees the new source. Patching alone only rewrites
