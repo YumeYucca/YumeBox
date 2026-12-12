@@ -55,7 +55,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** Which card's actions menu is on screen, and the badge it morphs out of. */
 private class ProfileActionsTarget(
-    val profileId: String,
+    val profile: Profile,
     val anchor: AppPopupAnchor,
 )
 
@@ -91,9 +91,19 @@ internal fun ProfilesPageContent(
     var actionsTarget by remember { mutableStateOf<ProfileActionsTarget?>(null) }
     var actionsShow by remember { mutableStateOf(false) }
 
-    val onProfileAction: (Profile, ProfileAction) -> Unit = { profile, action ->
+    fun onProfileAction(profile: Profile, action: ProfileAction) {
+        // Consume the menu once. Ignore a second tap during dismissal or a callback from the previous card.
+        if (!actionsShow || actionsTarget?.profile?.uuid != profile.uuid) return
+        actionsShow = false
         ifIdle {
             when (action) {
+                ProfileAction.Toggle -> {
+                    scope.launch {
+                        if (profile.active && isRunning) homeViewModel.stopProxy()
+                        profilesViewModel.setProfileActive(profile.uuid, !profile.active)
+                    }
+                }
+
                 // Editing goes straight to the full 编辑配置 page; the old options dialog is gone.
                 ProfileAction.Edit -> {
                     navigator.push(Route.ProfileEdit(profile.uuid.toString()))
@@ -121,19 +131,14 @@ internal fun ProfilesPageContent(
             }
         }
     }
-    val onToggleProfile: (Profile, Boolean) -> Unit = { profile, active ->
+
+    val openProfileActions: (Profile, AppPopupAnchor) -> Unit = { profile, anchor ->
         ifIdle {
-            scope.launch {
-                if (!active && profile.active && isRunning) {
-                    homeViewModel.stopProxy()
-                }
-                profilesViewModel.setProfileActive(profile.uuid, active)
+            if (!actionsShow) {
+                actionsTarget = ProfileActionsTarget(profile, anchor)
+                actionsShow = true
             }
         }
-    }
-    val openProfileActions: (Profile, AppPopupAnchor) -> Unit = { profile, anchor ->
-        actionsTarget = ProfileActionsTarget(profile.uuid.toString(), anchor)
-        actionsShow = true
     }
 
     // Adding a profile is the page's own command, so it lives in the navigation bar's trailing slot
@@ -148,14 +153,10 @@ internal fun ProfilesPageContent(
     }
     val fallbackAnchor = rememberAppPopupAnchor()
     val target = actionsTarget
-    val targetProfile = target?.let { current -> profiles.firstOrNull { it.uuid.toString() == current.profileId } }
-    // Keep the profile the menu opened on. Looking it up live drops the panel the moment that
-    // profile leaves the list,
-    // which is also when the menu is supposed to collapse.
-    var displayedProfile by remember { mutableStateOf<Profile?>(null) }
-    if (targetProfile != null) displayedProfile = targetProfile
+    val targetProfile = target?.let { current -> profiles.firstOrNull { it.uuid == current.profile.uuid } }
     LaunchedEffect(target, targetProfile) { if (target != null && targetProfile == null) actionsShow = false }
-    val menuProfile = displayedProfile
+    // Keep the original icon and anchor while a removed profile's menu animates out.
+    val menuProfile = targetProfile ?: target?.profile
     val menuAnchor = target?.anchor ?: fallbackAnchor
 
     Box(Modifier.fillMaxSize()) {
@@ -168,13 +169,12 @@ internal fun ProfilesPageContent(
             },
             pageOverlay = {
                 ProfileActionsMenu(
-                    show = actionsShow,
+                    show = actionsShow && targetProfile != null,
                     onDismiss = { actionsShow = false },
                     anchor = menuAnchor,
                     profile = menuProfile,
                     isDownloading = isBusy,
-                    onToggleRequest = { profile -> onToggleProfile(profile, !profile.active) },
-                    onAction = onProfileAction,
+                    onAction = ::onProfileAction,
                 )
             },
         ) { innerPadding ->
@@ -196,7 +196,6 @@ internal fun ProfilesPageContent(
                         isDownloading = isBusy,
                         onReorderProfiles = profilesViewModel::reorderProfiles,
                         onActionsOpen = openProfileActions,
-                        onToggleProfile = onToggleProfile,
                     )
                 }
                 // Sheet composition is hosted here; dual-pane renders overlays in the left-pane
@@ -221,7 +220,6 @@ private fun ProfilesList(
     isDownloading: Boolean,
     onReorderProfiles: (Int, Int) -> Unit,
     onActionsOpen: (Profile, AppPopupAnchor) -> Unit,
-    onToggleProfile: (Profile, Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val reorderState =
@@ -241,7 +239,6 @@ private fun ProfilesList(
                     actionsAnchor = actionsAnchor,
                     onActionsClick = { onActionsOpen(profile, actionsAnchor) },
                     modifier = Modifier.longPressDraggableHandle(),
-                    onToggleEnabled = onToggleProfile,
                 )
             }
         }
