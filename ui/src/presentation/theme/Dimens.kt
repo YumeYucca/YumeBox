@@ -23,11 +23,14 @@ package com.github.yumeyucca.yumebox.presentation.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 object UiDp {
     val dp0: Dp = 0.dp
     val dp0_5: Dp = 0.5.dp
+    val dp0_75: Dp = 0.75.dp
     val dp1: Dp = 1.dp
+    val dp1_25: Dp = 1.25.dp
     val dp2: Dp = 2.dp
     val dp3: Dp = 3.dp
     val dp4: Dp = 4.dp
@@ -56,11 +59,16 @@ object UiDp {
     val dp46: Dp = 46.dp
     val dp48: Dp = 48.dp
     val dp52: Dp = 52.dp
+    val dp54: Dp = 54.dp
     val dp56: Dp = 56.dp
+    val dp60: Dp = 60.dp
+    val dp66: Dp = 66.dp
     val dp72: Dp = 72.dp
     val dp84: Dp = 84.dp
+    val dp86: Dp = 86.dp
     val dp100: Dp = 100.dp
     val dp122: Dp = 122.dp
+    val dp136: Dp = 136.dp
     val dp176: Dp = 176.dp
     val dp188: Dp = 188.dp
     val dp200: Dp = 200.dp
@@ -72,6 +80,18 @@ object UiDp {
     val dp420: Dp = 420.dp
     val dp560: Dp = 560.dp
     val dp999: Dp = 999.dp
+}
+
+object UiSp {
+    val sp10 = 10.sp
+    val sp11 = 11.sp
+    val sp12 = 12.sp
+    val sp13 = 13.sp
+    val sp14 = 14.sp
+    val sp17 = 17.sp
+    val sp18 = 18.sp
+    val sp28 = 28.sp
+    val tightNumericTracking = (-0.8).sp
 }
 
 data class Spacing(

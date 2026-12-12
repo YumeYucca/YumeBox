@@ -37,8 +37,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Surface
@@ -125,7 +125,7 @@ fun AppIcon(
 @Composable
 fun AppDivider(
     modifier: Modifier = Modifier,
-    thickness: Dp = 0.75.dp,
+    thickness: Dp = UiDp.dp0_75,
     color: Color = AppTheme.scheme.divider,
 ) {
     HorizontalDivider(modifier = modifier, thickness = thickness, color = color)
@@ -134,7 +134,7 @@ fun AppDivider(
 @Composable
 fun AppVerticalDivider(
     modifier: Modifier = Modifier,
-    thickness: Dp = 0.75.dp,
+    thickness: Dp = UiDp.dp0_75,
     color: Color = AppTheme.scheme.divider,
 ) {
     VerticalDivider(modifier = modifier, thickness = thickness, color = color)
