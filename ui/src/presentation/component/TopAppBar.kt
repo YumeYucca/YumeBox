@@ -22,6 +22,7 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -33,9 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -46,12 +50,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
+import io.github.neoruaa.glasmio.core.LocalGlassDimensions
 import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionGroup
 import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionStyle
 import io.github.neoruaa.glasmio.glass.GlassSurfaceStyle
+import io.github.neoruaa.glasmio.glass.LocalGlasmioTopBarAnchorSide
 import io.github.neoruaa.glasmio.glass.LocalGlassSurfaceBrightness
 import io.github.neoruaa.glasmio.glass.LocalGlassSurfaceStyle
 import io.github.neoruaa.glasmio.glass.render.Backdrop as GlassBackdrop
@@ -156,13 +163,46 @@ private fun PageTopBar(
             behavior = behavior,
             modifier = contentModifier,
             titleAlpha = titleAlpha,
-            navigation = { AppBarActionGroup(Modifier.padding(start = 4.dp).offset(y = 1.dp)) { navigation() } },
-            actions = { AppBarActionGroup(Modifier.padding(end = 4.dp).offset(y = 1.dp), actions) },
+            navigation = {
+                AppBarActionGroup(Modifier.padding(start = 4.dp).offset(y = 1.dp)) {
+                    CompositionLocalProvider(LocalGlasmioTopBarAnchorSide provides Alignment.Start) {
+                        navigation()
+                    }
+                }
+            },
+            actions = {
+                AppBarActionGroup(Modifier.padding(end = 4.dp).offset(y = 1.dp)) {
+                    CompositionLocalProvider(LocalGlasmioTopBarAnchorSide provides Alignment.End) { actions() }
+                }
+            },
         )
     }
 }
 
 internal val LocalBarActions = staticCompositionLocalOf { false }
+
+/**
+ * Animates an optional action by resizing its own glass button on the toolbar spring. The merged Glasmio action group
+ * derives its shared surface from each member's measured bounds; resizing the real button keeps those bounds in step, so
+ * neighbours slide instead of overlapping while the capsule grows. [content] receives the current button size.
+ */
+@Composable
+fun RowScope.AnimatedAppBarAction(
+    visible: Boolean,
+    content: @Composable (size: Dp) -> Unit,
+) {
+    val progress by
+        animateFloatAsState(
+            targetValue = if (visible) 1f else 0f,
+            animationSpec = AnimationSpecs.TopBar.ActionSpring,
+            label = "app_bar_action",
+        )
+    if (progress <= 0f) return
+    val alpha = progress.coerceIn(0f, 1f)
+    Box(if (alpha < 1f) Modifier.alpha(alpha) else Modifier) {
+        content(LocalGlassDimensions.current.iconButtonSize * progress)
+    }
+}
 
 @Composable
 fun AppBarActionGroup(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
@@ -181,9 +221,10 @@ fun AppBarIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    size: Dp? = null,
     content: @Composable () -> Unit,
 ) {
-    GlasmioIconButton(onClick = onClick, modifier = modifier, enabled = enabled) { content() }
+    GlasmioIconButton(onClick = onClick, modifier = modifier, enabled = enabled, size = size) { content() }
 }
 
 /** Adapt the existing page capture for the action capsules instead of recording the page a second time. */

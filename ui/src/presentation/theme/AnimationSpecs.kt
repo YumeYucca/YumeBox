@@ -24,6 +24,7 @@ package com.github.yumeyucca.yumebox.presentation.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 
 /** Shared motion vocabulary; every entry here must have a real call site. */
 object AnimationSpecs {
@@ -34,6 +35,15 @@ object AnimationSpecs {
     // FastOutSlowInEasing is exactly CubicBezierEasing(0.4, 0, 0.2, 1); the legacy sheets ask
     // for that same curve under an older name, so alias it rather than build a second instance.
     val Legacy = StandardEasing
+
+    object TopBar {
+        /**
+         * UIKit's toolbar transaction: `Spring(duration: .416, bounce: .25)`, shared with Glasmio's header groups.
+         * Keep the slot size and fade on one curve so a changing action count reads as one motion.
+         */
+        val ActionSpring =
+            spring<Float>(dampingRatio = 0.75f, stiffness = 228.125102f, visibilityThreshold = 0.0005f)
+    }
 
     object Proxy {
         const val SheetSlideInDuration = 340

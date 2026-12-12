@@ -85,9 +85,10 @@ class PageSearchState internal constructor() {
 
 /** The top bar's search action; re-focuses the docked toolbar when search is already open. */
 @Composable
-fun PageSearchState.SearchAction(contentDescription: String) {
+fun PageSearchState.SearchAction(contentDescription: String, size: Dp? = null) {
     val keyboard = LocalSoftwareKeyboardController.current
     AppBarIconButton(
+        size = size,
         onClick = {
             if (isActive) {
                 focusRequester.requestFocus()
