@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -50,8 +52,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ArrowRight
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -251,7 +251,12 @@ private fun SettingsToggleControl(toggle: AppSettingsBehavior.Toggle, enabled: B
 @Composable
 private fun SettingsNavigationArrow(modifier: Modifier, segmented: Boolean, tint: Color) {
     if (segmented) {
-        AppIcon(Yume.ArrowRight, contentDescription = null, modifier = modifier.size(UiDp.dp24), tint = tint)
+        AppIcon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            modifier = modifier.size(UiDp.dp24),
+            tint = tint,
+        )
     } else {
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         AppIcon(
