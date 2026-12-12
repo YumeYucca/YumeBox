@@ -22,357 +22,48 @@
 
 package com.github.yumeyucca.yumebox.presentation.component
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.UiSp
-import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
-import top.yukonga.miuix.kmp.glass.glass
-import top.yukonga.miuix.kmp.material.GlassDefaults
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val SegmentedTabTextAnimationDurationMillis = 220
-private const val SegmentedTabIndicatorAnimationDurationMillis = 280
-
-private val SegmentedTabTextAnimationSpec =
-    tween<Color>(
-        durationMillis = SegmentedTabTextAnimationDurationMillis,
-        easing = FastOutSlowInEasing,
-    )
-private val SegmentedTabIndicatorAnimationSpec =
-    tween<Dp>(
-        durationMillis = SegmentedTabIndicatorAnimationDurationMillis,
-        easing = FastOutSlowInEasing,
-    )
-private val ScrollableSegmentedTabIndicatorAnimationSpec =
-    tween<Float>(
-        durationMillis = SegmentedTabIndicatorAnimationDurationMillis,
-        easing = FastOutSlowInEasing,
-    )
-
-/**
- * zashboard-style segmented tab: 40dp tall, 13sp text, palette borrowed from the bottom bar — primary label on a
- * translucent primary pill when selected, onSurface when not, sliding on a surfaceVariant track.
- */
 @Composable
 fun SegmentedTabRow(
     tabs: List<String>,
     selectedTabIndex: Int,
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    // Defaults to [UiDp.dp40]; pass a matching height to align with a sibling (e.g. the 42dp glass top bar).
-    tabHeight: Dp = UiDp.dp40,
+    tabHeight: Dp = GlassSegmentedTabRowDefaults.Height,
     backdrop: AppLayerBackdrop? = null,
-    scrollable: Boolean = false,
-    scrollState: ScrollState? = null,
+    showShadow: Boolean = true,
 ) {
     if (tabs.isEmpty()) return
 
-    if (scrollable) {
-        ScrollableSegmentedTabRow(
-            tabs = tabs,
-            selectedTabIndex = selectedTabIndex,
-            onTabSelected = onTabSelected,
-            modifier = modifier,
-            tabHeight = tabHeight,
-            backdrop = backdrop,
-            scrollState = scrollState,
-        )
-        return
-    }
-
-    if (backdrop != null && isRuntimeShaderSupported()) {
-        val colors = segmentedTabColors()
+    Box(modifier = modifier.fillMaxWidth()) {
+        // A sticky header is inside the page capture. Sample a sibling instead of its own ancestor.
+        val trackBackdrop = backdrop ?: rememberSurfaceBackdrop(AppTheme.scheme.surface)
+        if (backdrop == null) {
+            Spacer(Modifier.matchParentSize().appLayerBackdrop(trackBackdrop))
+        }
         GlassSegmentedTabRow(
             tabs = tabs,
             selectedIndex = selectedTabIndex,
             onSelect = onTabSelected,
-            backdrop = backdrop.delegate,
-            modifier = modifier,
-            height = tabHeight,
-            shadow = null,
-            trackColor = colors.trackColor,
-            indicatorColor = colors.selectedPillColor,
-            selectedContentColor = colors.selectedTextColor,
-            contentColor = colors.unselectedTextColor,
-        )
-        return
-    }
-
-    val colors = segmentedTabColors()
-    val shape = RoundedCornerShape(UiDp.dp100)
-    val indicatorInset = UiDp.dp4
-    val indicatorGap = UiDp.dp4
-    val textStyle =
-        MiuixTheme.textStyles.main.copy(
-            fontSize = UiSp.sp13,
-            fontWeight = FontWeight.Medium,
-        )
-
-    BoxWithConstraints(
-        modifier =
-            modifier.fillMaxWidth().height(tabHeight).clip(shape).background(colors.trackColor).padding(indicatorInset)
-    ) {
-        val clampedSelectedTabIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex)
-        val tabCount = tabs.size
-        val tabWidth =
-            remember(maxWidth, tabCount) {
-                ((maxWidth - indicatorGap * (tabCount - 1)) / tabCount).coerceAtLeast(UiDp.dp0)
-            }
-        val targetOffset =
-            remember(tabWidth, clampedSelectedTabIndex) { (tabWidth + indicatorGap) * clampedSelectedTabIndex }
-        val indicatorOffset by
-            animateDpAsState(
-                targetValue = targetOffset,
-                animationSpec = SegmentedTabIndicatorAnimationSpec,
-                label = "segmented_tab_indicator_offset",
-            )
-
-        Box(
-            modifier =
-                Modifier.offset(x = indicatorOffset)
-                    .width(tabWidth)
-                    .fillMaxHeight()
-                    .clip(shape)
-                    .background(colors.selectedPillColor)
-        )
-
-        Row(
+            backdrop = trackBackdrop.delegate,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(indicatorGap),
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                SegmentedTabItem(
-                    text = tab,
-                    selected = clampedSelectedTabIndex == index,
-                    colors = colors,
-                    selectedTextStyle = textStyle,
-                    unselectedTextStyle = textStyle,
-                    shape = shape,
-                    onClick = { onTabSelected(index) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScrollableSegmentedTabRow(
-    tabs: List<String>,
-    selectedTabIndex: Int,
-    onTabSelected: (Int) -> Unit,
-    modifier: Modifier,
-    tabHeight: Dp,
-    backdrop: AppLayerBackdrop?,
-    scrollState: ScrollState?,
-) {
-    val colors = segmentedTabColors()
-    val shape = GlassSegmentedTabRowDefaults.shape(tabHeight)
-    val indicatorShape = GlassSegmentedTabRowDefaults.shape(tabHeight - GlassSegmentedTabRowDefaults.TrackPadding * 2)
-    val selectedTextStyle = MiuixTheme.textStyles.subtitle
-    val unselectedTextStyle = MiuixTheme.textStyles.body2
-    val density = LocalDensity.current
-    val resolvedScrollState = scrollState ?: rememberScrollState()
-    val tabBounds = remember { mutableStateMapOf<Int, Rect>() }
-    val clampedSelectedTabIndex = selectedTabIndex.coerceIn(0, tabs.lastIndex)
-    val selectedBounds = tabBounds[clampedSelectedTabIndex]
-    val indicatorLeft by
-        animateFloatAsState(
-            targetValue = selectedBounds?.left ?: 0f,
-            animationSpec = ScrollableSegmentedTabIndicatorAnimationSpec,
-            label = "scrollable_segmented_tab_indicator_left",
-        )
-    val indicatorWidth by
-        animateFloatAsState(
-            targetValue = selectedBounds?.width ?: 0f,
-            animationSpec = ScrollableSegmentedTabIndicatorAnimationSpec,
-            label = "scrollable_segmented_tab_indicator_width",
-        )
-
-    LaunchedEffect(tabs) { tabBounds.clear() }
-
-    BoxWithConstraints(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(tabHeight)
-                .clip(shape)
-                .then(
-                    if (backdrop != null && isRuntimeShaderSupported()) {
-                        Modifier.glass(
-                            backdrop = backdrop.delegate,
-                            shape = shape,
-                            style = GlassDefaults.Style,
-                            material = GlassSegmentedTabRowDefaults.material(),
-                            stroke = GlassSegmentedTabRowDefaults.stroke(),
-                            shading = false,
-                        )
-                    } else {
-                        Modifier.background(colors.trackColor)
-                    }
-                )
-                .padding(GlassSegmentedTabRowDefaults.TrackPadding)
-    ) {
-        val viewportWidthPx = with(density) { maxWidth.toPx() }
-        LaunchedEffect(
-            clampedSelectedTabIndex,
-            selectedBounds,
-            resolvedScrollState.maxValue,
-            viewportWidthPx,
-        ) {
-            if (selectedBounds != null) {
-                val target =
-                    (selectedBounds.center.x - viewportWidthPx / 2f)
-                        .roundToInt()
-                        .coerceIn(0, resolvedScrollState.maxValue)
-                resolvedScrollState.animateScrollTo(target)
-            }
-        }
-
-        Box(modifier = Modifier.fillMaxWidth().fillMaxHeight().horizontalScroll(resolvedScrollState)) {
-            Box(modifier = Modifier.fillMaxHeight()) {
-                if (indicatorWidth > 0f) {
-                    Box(
-                        modifier =
-                            Modifier.offset { IntOffset(indicatorLeft.roundToInt(), 0) }
-                                .width(with(density) { indicatorWidth.toDp() })
-                                .fillMaxHeight()
-                                .clip(indicatorShape)
-                                .background(colors.selectedPillColor)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxHeight(),
-                    horizontalArrangement = Arrangement.spacedBy(GlassSegmentedTabRowDefaults.TabGap),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    tabs.forEachIndexed { index, tab ->
-                        SegmentedTabItem(
-                            text = tab,
-                            selected = clampedSelectedTabIndex == index,
-                            colors = colors,
-                            selectedTextStyle = selectedTextStyle,
-                            unselectedTextStyle = unselectedTextStyle,
-                            shape = indicatorShape,
-                            onClick = { onTabSelected(index) },
-                            horizontalPadding = GlassSegmentedTabRowDefaults.TabPaddingHorizontal,
-                            onBoundsChanged = { bounds -> tabBounds[index] = bounds },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private data class SegmentedTabColors(
-    val trackColor: Color,
-    val selectedPillColor: Color,
-    val selectedTextColor: Color,
-    val unselectedTextColor: Color,
-)
-
-@Composable
-private fun segmentedTabColors(): SegmentedTabColors {
-    val colorScheme = MiuixTheme.colorScheme
-    val opacity = AppTheme.opacity
-    return SegmentedTabColors(
-        trackColor = colorScheme.surfaceVariant,
-        selectedPillColor = colorScheme.primary.copy(alpha = opacity.subtle),
-        selectedTextColor = colorScheme.primary,
-        // Unselected labels use the prominent tier, not the secondary one.
-        unselectedTextColor = colorScheme.onSurface.copy(alpha = opacity.prominentText),
-    )
-}
-
-@Composable
-private fun SegmentedTabItem(
-    text: String,
-    selected: Boolean,
-    colors: SegmentedTabColors,
-    selectedTextStyle: TextStyle,
-    unselectedTextStyle: TextStyle,
-    shape: Shape,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    horizontalPadding: Dp = UiDp.dp0,
-    onBoundsChanged: ((Rect) -> Unit)? = null,
-) {
-    val textColor by
-        animateColorAsState(
-            targetValue = if (selected) colors.selectedTextColor else colors.unselectedTextColor,
-            animationSpec = SegmentedTabTextAnimationSpec,
-            label = "segmented_tab_text_$text",
-        )
-    val boundsModifier =
-        onBoundsChanged?.let { callback ->
-            Modifier.onGloballyPositioned { coordinates -> callback(coordinates.boundsInParent()) }
-        } ?: Modifier
-
-    Box(
-        modifier =
-            modifier
-                .fillMaxHeight()
-                .then(boundsModifier)
-                .clip(shape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                )
-                .padding(horizontal = horizontalPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = if (selected) selectedTextStyle else unselectedTextStyle,
-            color = textColor,
-            maxLines = 1,
+            shadow = if (showShadow) GlassShadows.Float else null,
+            height = tabHeight,
         )
     }
 }
@@ -386,7 +77,7 @@ fun LazyListScope.stickySegmentedTabs(
     tabs: List<String>,
     selectedTabIndex: Int,
     onTabSelected: (Int) -> Unit,
-    tabHeight: Dp = UiDp.dp40,
+    tabHeight: Dp = GlassSegmentedTabRowDefaults.Height,
     // Horizontal inset of the row itself; pass [UiDp.dp0] for a full-bleed row.
     tabRowPadding: Dp = UiDp.dp12,
 ) {
