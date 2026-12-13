@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,6 +63,8 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.nodeTagColor
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** Measured delay rendered as a chip label plus the colour its bucket resolves to. */
 @Immutable internal data class NodeLatency(val text: String, val color: Color)
@@ -155,13 +158,13 @@ internal fun RotatingCircleGauge(
     contentDescription: String? = YumeTxt.Proxy.Action.Test,
 ) {
     val iconModifier = if (isRotating) {
-        val rotation by rememberInfiniteTransition(label = "circle_gauge_rotation").animateFloat(
+        val rotation = rememberInfiniteTransition(label = "circle_gauge_rotation").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(animation = tween(durationMillis = 1000, easing = LinearEasing)),
             label = "circle_gauge_rotation_value",
         )
-        modifier.graphicsLayer { rotationZ = rotation }
+        modifier.graphicsLayer { rotationZ = rotation.value }
     } else {
         modifier
     }
@@ -185,11 +188,12 @@ internal fun NodeSelectableCard(
     content: @Composable BoxScope.(isSelected: Boolean) -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
-    val selection by animateFloatAsState(
+    val selection = animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = tween(360),
         label = "node_card_selection",
     )
+    val showBorder by remember { derivedStateOf { selection.value > 0.001f } }
     AppCard(
         modifier = modifier.fillMaxWidth().semantics { selected = isSelected },
         applyHorizontalPadding = false,
@@ -207,13 +211,15 @@ internal fun NodeSelectableCard(
                 content(isSelected)
             }
             // Draw over the Miuix card, not behind its opaque fill. Compact grid cards have no tag.
-            if (selection > 0f) {
+            if (showBorder) {
                 Spacer(
-                    Modifier.matchParentSize().appSquircleBorder(
-                        width = AppTheme.sizes.nodeCardBorderWidth,
-                        color = AppTheme.scheme.accent.copy(alpha = selection),
-                        cornerRadius = cornerRadius,
-                    )
+                    Modifier.matchParentSize()
+                        .graphicsLayer { alpha = selection.value }
+                        .appSquircleBorder(
+                            width = AppTheme.sizes.nodeCardBorderWidth,
+                            color = AppTheme.scheme.accent,
+                            cornerRadius = cornerRadius,
+                        )
                 )
             }
         }
@@ -226,7 +232,7 @@ internal fun NodeCard(
     isSelected: Boolean,
     onClick: ((String) -> Unit)?,
     onTestClick: ((String) -> Unit)? = null,
-    isDelayTesting: Boolean = false,
+    isDelayTesting: Boolean? = null,
     modifier: Modifier = Modifier,
     showCountryFlag: Boolean = true,
     compact: Boolean = false,
@@ -314,7 +320,7 @@ internal fun NodeCard(
 private fun NodeCompactCardContent(
     proxy: Proxy,
     presentation: ProxyDisplayPresentation,
-    isDelayTesting: Boolean,
+    isDelayTesting: Boolean?,
     onTestClick: ((String) -> Unit)?,
     showCountryFlag: Boolean,
 ) {
@@ -377,14 +383,26 @@ private fun NodeDisplayName(name: String, modifier: Modifier = Modifier) {
 @Composable
 private fun LiveNodeLatencyChip(
     proxy: Proxy,
-    isDelayTesting: Boolean,
+    isDelayTesting: Boolean?,
     onTestClick: ((String) -> Unit)?,
 ) {
     val latency = rememberNodeDelayLabel(proxy)
+    val testing =
+        if (isDelayTesting != null) {
+            isDelayTesting
+        } else {
+            val delayTestsFlow = LocalDelayTestStateFlow.current
+            val derived by
+                remember(delayTestsFlow, proxy.name) {
+                    delayTestsFlow.map { proxy.name in it.proxyNames }.distinctUntilChanged()
+                }
+                    .collectAsState(initial = false)
+            derived
+        }
     NodeLatencyChip(
         label = latency.text,
         color = latency.color,
-        isTesting = isDelayTesting,
+        isTesting = testing,
         onClick = onTestClick?.let { test -> { test(proxy.name) } },
     )
 }

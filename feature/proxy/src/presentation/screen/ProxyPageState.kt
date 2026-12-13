@@ -141,15 +141,27 @@ internal fun rememberProxyPageState(
         onDispose { proxyViewModel.ensureCoreLoaded(false, source = coreSource) }
     }
 
-    return ProxyPageState(
-        pane = pane,
-        queryState = queryState,
-        selectionController = selectionController,
-        groups = groups,
-        sections = sections,
-        activeGroup = activeGroup,
-        groupListState = groupListState,
-        nodeListState = nodeListState,
-        nodeGridState = nodeGridState,
-    )
+    return remember(
+        pane,
+        queryState,
+        selectionController,
+        groups,
+        sections,
+        activeGroup,
+        groupListState,
+        nodeListState,
+        nodeGridState,
+    ) {
+        ProxyPageState(
+            pane = pane,
+            queryState = queryState,
+            selectionController = selectionController,
+            groups = groups,
+            sections = sections,
+            activeGroup = activeGroup,
+            groupListState = groupListState,
+            nodeListState = nodeListState,
+            nodeGridState = nodeGridState,
+        )
+    }
 }

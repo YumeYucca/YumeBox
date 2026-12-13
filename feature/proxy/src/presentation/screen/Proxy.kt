@@ -107,7 +107,6 @@ private fun ProxyPageShell(
 ) {
     val proxyViewModel = koinViewModel<ProxyViewModel>()
     val proxyGroups by proxyViewModel.sortedProxyGroups.collectAsState()
-    val delayTests by proxyViewModel.delayTests.collectAsState()
     val sortMode by proxyViewModel.sortMode.collectAsState()
     val uiSelectedGroupName by proxyViewModel.uiSelectedGroupName.collectAsState()
 
@@ -237,7 +236,6 @@ private fun ProxyPageShell(
                             ProxyNodesPage(
                                 state = state,
                                 sortMode = sortMode,
-                                delayTests = delayTests,
                                 contentPadding = contentPadding,
                                 scrollBehavior = scrollBehavior,
                                 proxyViewModel = proxyViewModel,

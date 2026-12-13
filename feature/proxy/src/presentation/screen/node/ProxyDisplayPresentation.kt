@@ -33,11 +33,23 @@ internal fun resolveProxyDisplayPresentation(
 ): ProxyDisplayPresentation {
     val normalizedName = name.trim()
     val normalizedTitle = title?.trim().orEmpty()
-    val primary = extractFlaggedName(normalizedTitle.ifBlank { normalizedName })
-    val fallback = extractFlaggedName(normalizedName)
+    if (normalizedTitle.isEmpty() || normalizedTitle == normalizedName) {
+        val result = extractFlaggedName(normalizedName)
+        return ProxyDisplayPresentation(
+            countryCode = result.countryCode,
+            displayName = result.displayName.ifBlank { normalizedName },
+        )
+    }
+    val primary = extractFlaggedName(normalizedTitle)
+    val fallback =
+        if (primary.countryCode == null || primary.displayName.isBlank()) {
+            extractFlaggedName(normalizedName)
+        } else {
+            null
+        }
 
     return ProxyDisplayPresentation(
-        countryCode = primary.countryCode ?: fallback.countryCode,
-        displayName = primary.displayName.ifBlank { fallback.displayName.ifBlank { normalizedName } },
+        countryCode = primary.countryCode ?: fallback?.countryCode,
+        displayName = primary.displayName.ifBlank { fallback?.displayName.orEmpty().ifBlank { normalizedName } },
     )
 }

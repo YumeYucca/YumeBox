@@ -24,14 +24,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 private val NoProxyDelay = MutableStateFlow<Int?>(null)
+private val NoDelayTestState = MutableStateFlow(DelayTestState())
 
 /** Resolves the live delay flow for a node without rebuilding the group list on every result. */
 internal val LocalProxyDelayFlow = staticCompositionLocalOf<(String) -> StateFlow<Int?>> { { NoProxyDelay } }
+
+/** Exposes active delay-test state flow so cards and group headers can observe only their own key. */
+internal val LocalDelayTestStateFlow = staticCompositionLocalOf<StateFlow<DelayTestState>> { NoDelayTestState }
 
 @Composable
 internal fun ProvideProxyDelayFlows(
@@ -41,6 +46,7 @@ internal fun ProvideProxyDelayFlows(
     val provider = remember(viewModel) { viewModel::proxyDelayFlow }
     CompositionLocalProvider(
         LocalProxyDelayFlow provides provider,
+        LocalDelayTestStateFlow provides viewModel.delayTests,
         content = content,
     )
 }

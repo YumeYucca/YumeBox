@@ -20,7 +20,9 @@
 
 package com.github.yumeyucca.yumebox.presentation.util
 
-private val nodeKeywords =
+import android.util.LruCache
+
+private val nodeKeywordEntries =
     listOf(
         "IEPL",
         "BGP",
@@ -38,9 +40,11 @@ private val nodeKeywords =
         "Netflix",
         "Disney",
         "GPT",
-    )
+    ).map { it to it.uppercase() }
 
 private val multiplierRegex = Regex("""(?<![.\d])[xX×✕](\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)[xX×✕](?![.\d])""")
+
+private val nodeTagsCache = LruCache<String, NodeTags>(256)
 
 data class NodeTags(
     val keywords: List<String>,
@@ -48,12 +52,16 @@ data class NodeTags(
 )
 
 fun extractNodeTags(name: String): NodeTags {
+    nodeTagsCache.get(name)?.let { return it }
     val upperName = name.uppercase()
-    val keywords = nodeKeywords.filter { keyword -> upperName.contains(keyword.uppercase()) }
+    val keywords =
+        nodeKeywordEntries.mapNotNull { (label, upperKeyword) ->
+            if (upperName.contains(upperKeyword)) label else null
+        }
     val multiplierMatch = multiplierRegex.find(name)
     val multiplier = multiplierMatch?.let { match ->
         val value = match.groupValues[1].ifEmpty { match.groupValues[2] }
         value.toFloatOrNull()
     }
-    return NodeTags(keywords = keywords, multiplier = multiplier)
+    return NodeTags(keywords = keywords, multiplier = multiplier).also { nodeTagsCache.put(name, it) }
 }

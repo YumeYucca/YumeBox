@@ -71,10 +71,8 @@ internal class ProxyGroupSorter {
                 val originalIndex = originalOrder.withIndex().associate { (index, name) -> name to index }
                 proxies
                     .sortedWith(
-                        compareBy<Proxy>(
-                            { it.name.lowercase() },
-                            { originalIndex[it.name] ?: Int.MAX_VALUE },
-                        )
+                        compareBy<Proxy, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+                            .thenBy { originalIndex[it.name] ?: Int.MAX_VALUE }
                     )
                     .takeUnless { it.hasSameProxyOrderAs(proxies) } ?: proxies
             }
@@ -209,9 +207,12 @@ internal class ProxyGroupSorter {
         if (latestNames.isEmpty()) return emptyList()
 
         val latestSet = latestNames.toHashSet()
+        val seen = HashSet<String>(latestNames.size)
         val merged = ArrayList<String>(latestNames.size)
-        previousOrder.forEach { name -> if (name in latestSet) merged += name }
-        latestNames.forEach { name -> if (name !in merged) merged += name }
+        previousOrder.forEach { name ->
+            if (name in latestSet && seen.add(name)) merged += name
+        }
+        latestNames.forEach { name -> if (seen.add(name)) merged += name }
         return merged
     }
 

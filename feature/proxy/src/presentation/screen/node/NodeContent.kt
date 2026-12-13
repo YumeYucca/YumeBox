@@ -49,7 +49,6 @@ internal fun LazyListScope.nodeCardItems(
     selectedProxyName: String,
     onProxyClick: ((String) -> Unit)? = null,
     onProxyTest: ((String) -> Unit)? = null,
-    testingProxyNames: Set<String> = emptySet(),
     itemVerticalPadding: Dp = UiDp.dp0,
 ) {
     itemsIndexed(
@@ -62,7 +61,6 @@ internal fun LazyListScope.nodeCardItems(
             isSelected = proxy.name == selectedProxyName,
             onClick = onProxyClick,
             onTestClick = onProxyTest,
-            isDelayTesting = testingProxyNames.contains(proxy.name),
             showCountryFlag = true,
             modifier = Modifier.animateItem().padding(vertical = itemVerticalPadding),
         )
