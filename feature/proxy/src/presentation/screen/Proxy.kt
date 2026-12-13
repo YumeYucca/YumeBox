@@ -22,16 +22,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,40 +30,34 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
-import com.github.yumeyucca.yumebox.presentation.component.rememberAppScrollBehavior
+import com.github.yumeyucca.yumebox.presentation.component.ScrollingTabPager
+import com.github.yumeyucca.yumebox.presentation.component.expandedListPadding
+import com.github.yumeyucca.yumebox.presentation.component.rememberListHeaderScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
 import com.github.yumeyucca.yumebox.presentation.screen.node.ProvideProxyDelayFlows
 import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
 import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarAccessory
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarListLocator
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTrailingAction
+import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import io.github.yumeyucca.lucide.Gauge
 import io.github.yumeyucca.lucide.Lucide
 import org.koin.androidx.compose.koinViewModel
-
-/**
- * The search field filters node pages by proxy name; on the group list it filters the group names, so the bar's
- * search action is never inert.
- */
-private fun List<ProxyGroupInfo>.matchingQuery(query: String): List<ProxyGroupInfo> {
-    val normalized = query.trim()
-    return if (normalized.isEmpty()) this else filter { it.name.contains(normalized, ignoreCase = true) }
-}
 
 internal enum class ProxyPageMode {
     Compact,
@@ -81,8 +65,13 @@ internal enum class ProxyPageMode {
     SplitDetail,
 }
 
+private enum class ProxyPageTab {
+    Nodes,
+    Resources,
+}
+
 @Composable
-fun ProxyPager(
+fun ProxyPage(
     mainInnerPadding: PaddingValues,
     isActive: Boolean,
 ) {
@@ -101,9 +90,7 @@ fun ProxyPager(
 
 /** Proxy page as rendered in the split shell's right pane. */
 @Composable
-fun ProxyShellNodeDetail(
-    mainInnerPadding: PaddingValues,
-) {
+fun ProxyShellNodeDetail(mainInnerPadding: PaddingValues) {
     ProxyPageShell(
         pane = ProxyPageMode.SplitDetail,
         mainInnerPadding = mainInnerPadding,
@@ -111,6 +98,7 @@ fun ProxyShellNodeDetail(
     )
 }
 
+/** Only the pane hosting the main navigation publishes the group accessory and delay test. */
 @Composable
 private fun ProxyPageShell(
     pane: ProxyPageMode,
@@ -123,10 +111,11 @@ private fun ProxyPageShell(
     val sortMode by proxyViewModel.sortMode.collectAsState()
     val uiSelectedGroupName by proxyViewModel.uiSelectedGroupName.collectAsState()
 
-    // Which selection the page uses is decided by pane: the phone split keeps its own,
-    // while the split shell shares it with the left side through the ViewModel.
-    // The local holder always stays in composition, so switching back to the phone
-    // split restores the previous selection.
+    // Which selection the page uses is decided by pane: the phone page keeps its own, while the
+    // split shell shares it
+    // with the other side through the ViewModel. The local holder always stays in composition, so
+    // switching back to
+    // the phone page restores the previous selection.
     val localSelection = rememberSelectedGroupController()
     val selectionController =
         if (pane == ProxyPageMode.Compact) {
@@ -139,35 +128,55 @@ private fun ProxyPageShell(
             pane = pane,
             isActive = isActive,
             proxyViewModel = proxyViewModel,
-            proxyGroups = proxyGroups,
+            visibleProxyGroups = proxyGroups,
             selectionController = selectionController,
         )
-    val scrollBehavior = rememberAppScrollBehavior(state.activeScrollSurface)
-    val tabListState = if (state.proxyListTabs.isEmpty()) null else state.activeScrollSurface as? LazyListState
-    val nodeName = state.nodePage?.group?.name
     val search = rememberPageSearchState()
-    var showProviders by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(nodeName) {
-        if (nodeName != null) scrollBehavior.contentOffset = 0f
+    var selectedPageTab by rememberSaveable { mutableStateOf(ProxyPageTab.Nodes) }
+    val resources = pane != ProxyPageMode.SplitMaster && selectedPageTab == ProxyPageTab.Resources
+    val providerListState = rememberLazyListState()
+    val surface = if (resources) providerListState else state.activeSurface
+    val scrollBehavior = rememberListHeaderScrollBehavior(surface)
+    val providers = koinViewModel<ProvidersViewModel>()
+    var showGroupPicker by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.activeGroup?.name) {
+        if (state.activeGroup == null) showGroupPicker = false
     }
-    // Only leaving the page closes search; keying the node name here collapsed it the moment a node page opened.
-    LaunchedEffect(isActive) {
-        if (!isActive) {
+    LaunchedEffect(isActive, resources) {
+        if (!isActive || resources) {
+            showGroupPicker = false
             search.close()
-            state.nodeSearchQuery = ""
+            state.query = ""
         }
     }
 
+    val ownsBar = isActive && pane != ProxyPageMode.SplitDetail
+    val master = pane == ProxyPageMode.SplitMaster
+    val list = if (master) state.groupListState else state.nodeListState
+    val locator = remember(list) { BottomBarListLocator(list) }
+    val activeGroup = state.activeGroup
+    if (ownsBar && !resources && !search.isActive && activeGroup != null) {
+        BottomBarAccessory(
+            item = rememberProxyGroupBarItem(activeGroup, state.groups, master),
+            onClick = { showGroupPicker = true },
+            locator = locator,
+            locateDescription = YumeTxt.Proxy.Action.LocateSelection,
+        ) { item, compactProgress ->
+            ProvideProxyDelayFlows(proxyViewModel) {
+                ProxyGroupBar(item, compactProgress)
+            }
+        }
+    }
     BottomBarTrailingAction(
-        isActive = isActive && pane != ProxyPageMode.SplitDetail,
-        scrollSurface = state.activeScrollSurface,
+        isActive = ownsBar,
+        scrollSurface = surface,
         onClick = { proxyViewModel.testDelay() },
         icon = Lucide.Gauge,
         contentDescription = YumeTxt.Proxy.Action.Test,
     )
 
     // The shell supplies only the system-bar edges belonging to this pane. Inset the whole
-    // page once so the title, anchored menu, search field, tabs and rows share those edges.
+    // page once so the title, anchored menu, search field and rows share those edges.
     val direction = LocalLayoutDirection.current
     ProvideProxyDelayFlows(proxyViewModel) {
         Box(
@@ -181,129 +190,94 @@ private fun ProxyPageShell(
                 topBar = {
                     ProxyTopBar(
                         title = YumeTxt.Proxy.Title,
-                        searchEnabled = state.nodePage != null,
+                        searchEnabled = !resources && state.groups.isNotEmpty(),
+                        providers = if (resources) providers else null,
                         scrollBehavior = scrollBehavior,
                         sortMode = sortMode,
                         onSortSelected = proxyViewModel::setSortMode,
-                        onResourcesClick = { showProviders = true },
                         search = search,
                     )
-                },
+                }
             ) { scaffoldPadding ->
                 val contentPadding =
-                    proxyPagePadding(
-                        scaffoldPadding = scaffoldPadding,
+                    proxyListPadding(
+                        scaffoldPadding = scrollBehavior.expandedListPadding(scaffoldPadding),
                         mainPadding = mainInnerPadding,
-                        hasTabs = tabListState != null,
                         searching = search.isActive,
                     )
-                // Only the body moves. Keep the title, actions and category row in the scaffold.
-                AnimatedContent(
-                    targetState = state.nodePage,
-                    contentKey = { it?.group?.name },
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        val forward =
-                            if (pane == ProxyPageMode.SplitDetail) {
-                                val from = initialState?.group?.name
-                                val to = targetState?.group?.name
-                                proxyGroups.indexOfFirst { it.name == to } >= proxyGroups.indexOfFirst { it.name == from }
-                            } else {
-                                targetState != null
-                            }
-                        proxyGroupContentTransform(forward)
-                    },
-                    label = "proxy_content_slide",
-                ) { page ->
-                    Box(Modifier.fillMaxSize()) {
-                        if (page != null) {
-                            ProxyNodePage(
-                                page = page,
+                if (pane == ProxyPageMode.SplitMaster) {
+                    ProxyGroupListPage(
+                        groups = state.groups,
+                        allGroups = state.groups,
+                        query = state.query,
+                        selectedGroupName = state.activeGroup?.name,
+                        listState = state.groupListState,
+                        contentPadding = contentPadding,
+                        scrollBehavior = scrollBehavior,
+                        onGroupClick = state::selectGroup,
+                        modifier = locator.modifier,
+                    )
+                } else {
+                    ScrollingTabPager(
+                        tabs = listOf(YumeTxt.Proxy.Tab.Nodes, YumeTxt.Providers.Title),
+                        selected = selectedPageTab.ordinal,
+                        onSelect = { selectedPageTab = ProxyPageTab.entries[it] },
+                        scrollBehavior = scrollBehavior,
+                        contentPadding = contentPadding,
+                        modifier = if (pane == ProxyPageMode.Compact && !resources) locator.modifier else Modifier,
+                    ) { page ->
+                        if (page == ProxyPageTab.Resources.ordinal) {
+                            ProvidersPageContent(
+                                viewModel = providers,
+                                listState = providerListState,
+                                contentPadding = contentPadding,
+                                scrollBehavior = scrollBehavior,
+                            )
+                        } else {
+                            ProxyNodesPage(
+                                state = state,
                                 sortMode = sortMode,
                                 delayTests = delayTests,
                                 contentPadding = contentPadding,
                                 scrollBehavior = scrollBehavior,
-                                showCategoryTabs = tabListState != null,
                                 proxyViewModel = proxyViewModel,
+                                locator = locator,
                             )
-                        } else if (pane != ProxyPageMode.SplitDetail && proxyGroups.isNotEmpty()) {
-                            ProxyCategoryPager(
-                                pageCount = state.proxyListTabs.size.coerceAtLeast(1),
-                                selectedPage = state.proxyListTabIndex,
-                            ) { index ->
-                                ProxyContent(
-                                    proxyGroups = state.groupsForTab(index).matchingQuery(state.nodeSearchQuery),
-                                    scrollBehavior = scrollBehavior,
-                                    contentPadding = contentPadding,
-                                    onGroupClick = selectionController::selectGroup,
-                                    listState = state.listStateForTab(index),
-                                    showCategoryTabs = tabListState != null,
-                                    // The pager keeps every page mounted, so the chosen tab only takes over the
-                                    // scroll once the slide is over; anchoring on sibling disposal keeps the card
-                                    // under the finger instead of letting the new page jump to its own scroll.
-                                    anchoredPages = state.proxyListTabs.size > 1,
-                                )
-                            }
                         }
                     }
                 }
-                if (tabListState != null) {
-                    ProxyGroupTabs(
-                        labels = state.proxyListTabs,
-                        selectedIndex = state.proxyListTabIndex,
-                        onSelect = state::selectProxyListTab,
-                        listState = tabListState,
-                        scrollBehavior = scrollBehavior,
-                    )
-                }
             }
-            if (state.nodePage != null) search.PageSearchLayout(
-                query = state.nodeSearchQuery,
-                onQueryChange = { state.nodeSearchQuery = it },
-                placeholder = YumeTxt.Component.Editor.Action.Search,
-                // Consume the shell inset so IME and navigation padding add only the uncovered portion.
-                modifier = Modifier.windowInsetsPadding(WindowInsets(bottom = mainInnerPadding.calculateBottomPadding())),
+            // Always composed: its own dismiss path clears the query after the exit animation, so
+            // the list cannot swap
+            // back under the disappearing field.
+            search.PageSearchLayout(
+                query = state.query,
+                onQueryChange = { state.query = it },
+                placeholder =
+                    if (pane == ProxyPageMode.SplitMaster) {
+                        YumeTxt.Component.Editor.Action.Search
+                    } else {
+                        YumeTxt.Proxy.Action.SearchNodes
+                    },
+                // The search field replaces the accessory, so it only needs the navigation
+                // clearance.
+                modifier =
+                    if (search.isActive) {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets(bottom = mainInnerPadding.calculateBottomPadding())
+                        )
+                    } else Modifier,
             )
-            ProvidersSheet(show = showProviders, onDismiss = { showProviders = false })
+            ProxyGroupSheet(
+                show = showGroupPicker && state.activeGroup != null,
+                sections = state.sections,
+                activeGroupName = state.activeGroup?.name,
+                onSelect = { group ->
+                    state.selectGroup(group)
+                    showGroupPicker = false
+                },
+                onDismiss = { showGroupPicker = false },
+            )
         }
     }
-}
-
-/**
- * Category tabs (strategy / node groups) as full-width pages. Only the tab row moves the pager, and it scrolls the
- * outgoing page all the way off while the incoming page comes in from the other side.
- */
-@Composable
-private fun ProxyCategoryPager(
-    pageCount: Int,
-    selectedPage: Int,
-    content: @Composable (page: Int) -> Unit,
-) {
-    val pagerState = rememberPagerState(initialPage = selectedPage.coerceIn(0, pageCount - 1)) { pageCount }
-    LaunchedEffect(selectedPage, pageCount) {
-        val page = selectedPage.coerceIn(0, pageCount - 1)
-        // A second tap can cancel a slide before the nearest page changes.
-        if (pagerState.currentPage != page || pagerState.currentPageOffsetFraction != 0f) {
-            pagerState.animateScrollToPage(page, animationSpec = tween(durationMillis = 300, easing = EaseInOut))
-        }
-    }
-    HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize(),
-        beyondViewportPageCount = (pageCount - 1).coerceAtLeast(0),
-        userScrollEnabled = false,
-    ) { page ->
-        content(page)
-    }
-}
-
-/** Match the route stack's fade, slide and scale without putting either pane on a second back stack. */
-private fun AnimatedContentTransitionScope<*>.proxyGroupContentTransform(forward: Boolean): ContentTransform {
-    val direction =
-        if (forward) AnimatedContentTransitionScope.SlideDirection.Start
-        else AnimatedContentTransitionScope.SlideDirection.End
-    return (slideIntoContainer(direction, tween(400)) + fadeIn(tween(300)) + scaleIn(tween(500), initialScale = 0.95f))
-        .togetherWith(
-            slideOutOfContainer(direction, tween(400)) + fadeOut(tween(300)) + scaleOut(tween(500), targetScale = 0.95f)
-        )
 }

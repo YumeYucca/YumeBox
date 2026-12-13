@@ -18,8 +18,6 @@
  *
  */
 
-@file:Suppress("FunctionName")
-
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
 import androidx.compose.foundation.background
@@ -28,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,15 +49,83 @@ import com.github.yumeyucca.yumebox.presentation.component.AppChip
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
+import com.github.yumeyucca.yumebox.presentation.component.appSquircleBorder
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.chevron
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
 
+/**
+ * What a group is currently dialing, resolved once for every surface that shows a group (page switcher, sheet row and
+ * card). [proxyName] is the name whose live delay flow carries the measurement; [fallbackDelay] is the snapshot value.
+ */
+@Immutable
+internal data class ProxyGroupSelection(
+    val proxyName: String,
+    val displayName: String,
+    val countryCode: String?,
+    val fallbackDelay: Int,
+)
+
+@Composable
+internal fun rememberProxyGroupSelection(
+    group: ProxyGroupInfo,
+    allGroups: List<ProxyGroupInfo>,
+): ProxyGroupSelection {
+    val currentProxy =
+        remember(group.name, group.now, allGroups) {
+            allGroups.resolveTerminalProxy(group.now) ?: group.proxies.firstOrNull { it.name == group.now }
+        }
+    val presentation =
+        remember(currentProxy?.name, currentProxy?.title, group.now) {
+            resolveProxyDisplayPresentation(
+                name = currentProxy?.name ?: group.now,
+                title = currentProxy?.title,
+            )
+        }
+    val displayName =
+        remember(presentation.displayName, group.now) {
+            presentation.displayName.ifBlank { group.now.trim() }.ifBlank { YumeTxt.Proxy.Mode.Direct }
+        }
+    val fallbackDelay = remember(group.name, allGroups) { allGroups.displayedSelectionDelay(group) }
+    val proxyName = currentProxy?.name ?: group.now
+    return remember(proxyName, displayName, presentation.countryCode, fallbackDelay) {
+        ProxyGroupSelection(
+            proxyName = proxyName,
+            displayName = displayName,
+            countryCode = presentation.countryCode,
+            fallbackDelay = fallbackDelay,
+        )
+    }
+}
+
+/** The selected node's latency, or `null` while it has no measurement to show. */
+@Composable
+internal fun rememberGroupLatencyLabel(selection: ProxyGroupSelection): NodeLatency? {
+    val delay = rememberLiveNodeDelay(selection.proxyName, selection.fallbackDelay)
+    return if (delay != 0) nodeLatencyLabel(delay) else null
+}
+
+@Composable
+internal fun rememberProxyGroupIconUri(group: ProxyGroupInfo): String =
+    remember(group.name, group.type, group.icon) {
+        ProxyGroupIconMatcher.resolveIconUrl(
+            groupName = group.name,
+            groupType = group.type,
+            explicitIcon = group.icon,
+        )
+    }
+
+/**
+ * One row per group. [allGroups] stays the full visible list even when [groups] is filtered, because a nested group's
+ * selected node is resolved through the unfiltered set.
+ */
 internal fun LazyListScope.nodeGroupItems(
     groups: List<ProxyGroupInfo>,
+    allGroups: List<ProxyGroupInfo>,
     onGroupClick: (ProxyGroupInfo) -> Unit,
+    selectedGroupName: String? = null,
     itemVerticalPadding: Dp = UiDp.dp5,
 ) {
     itemsIndexed(
@@ -68,7 +135,8 @@ internal fun LazyListScope.nodeGroupItems(
     ) { _, group ->
         NodeGroupCard(
             group = group,
-            allGroups = groups,
+            allGroups = allGroups,
+            selected = group.name == selectedGroupName,
             onClick = onGroupClick,
             modifier = Modifier.fillMaxWidth().padding(vertical = itemVerticalPadding),
         )
@@ -81,125 +149,115 @@ internal fun NodeGroupCard(
     allGroups: List<ProxyGroupInfo>,
     onClick: (ProxyGroupInfo) -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
-    val currentProxy =
-        remember(group.now, allGroups) {
-            allGroups.resolveTerminalProxy(group.now) ?: group.proxies.firstOrNull { it.name == group.now }
-        }
-    val currentNode =
-        remember(currentProxy?.name, currentProxy?.title, group.now) {
-            resolveProxyDisplayPresentation(
-                name = currentProxy?.name ?: group.now,
-                title = currentProxy?.title,
-            )
-        }
-    val currentNodeName =
-        remember(currentNode.displayName, group.now) {
-            currentNode.displayName.ifBlank { group.now.trim() }.ifBlank { YumeTxt.Proxy.Mode.Direct }
-        }
-    val iconUri =
-        remember(group.name, group.type, group.icon) {
-            ProxyGroupIconMatcher.resolveIconUrl(
-                groupName = group.name,
-                groupType = group.type,
-                explicitIcon = group.icon,
-            )
-        }
-    val currentDelay = remember(group.now, allGroups) { allGroups.displayedSelectionDelay(group) }
+    val selection = rememberProxyGroupSelection(group, allGroups)
+    val iconUri = rememberProxyGroupIconUri(group)
     val selectionInset = UiDp.dp10
+    val cornerRadius = UiDp.dp24
 
-    AppCard(
-        modifier = modifier,
-        applyHorizontalPadding = false,
-        insideMargin = PaddingValues(horizontal = UiDp.dp16, vertical = UiDp.dp10),
-        onClick = { onClick(group) },
-        pressFeedback = true,
-    ) {
-        Row(
+    Box(modifier) {
+        AppCard(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(UiDp.dp16),
+            applyHorizontalPadding = false,
+            cornerRadius = cornerRadius,
+            insideMargin = PaddingValues(horizontal = UiDp.dp16, vertical = UiDp.dp10),
+            onClick = { onClick(group) },
+            pressFeedback = true,
         ) {
-            NodeGroupIcon(
-                iconUri = iconUri,
-                modifier = Modifier.size(UiDp.dp44).clip(RoundedCornerShape(UiDp.dp14)),
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(UiDp.dp10),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(UiDp.dp16),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppText(
-                        text = group.name,
-                        style = AppTheme.type.body1,
-                        color = AppTheme.scheme.content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(start = selectionInset),
-                    )
-                    AppChip(
-                        text = group.type,
-                        color = AppTheme.scheme.accent,
-                    )
-                }
+                NodeGroupIcon(
+                    iconUri = iconUri,
+                    modifier = Modifier.size(UiDp.dp44).clip(RoundedCornerShape(UiDp.dp14)),
+                )
 
-                Box(
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(UiDp.dp14))
-                            .background(inactiveSurfaceColor())
-                            .padding(horizontal = selectionInset, vertical = UiDp.dp6)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(UiDp.dp10),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            CountryFlagCircle(
-                                countryCode = currentNode.countryCode,
-                                size = UiDp.dp20,
-                            )
-                            AppText(
-                                text = currentNodeName,
-                                style = AppTheme.type.body2,
-                                color = AppTheme.scheme.secondaryContent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        AppText(
+                            text = group.name,
+                            style = AppTheme.type.body1,
+                            color = AppTheme.scheme.content,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(start = selectionInset),
+                        )
+                        AppChip(
+                            text = group.type,
+                            color = AppTheme.scheme.accent,
+                        )
+                    }
 
-                        Box(
-                            modifier = Modifier.padding(start = UiDp.dp8),
-                            contentAlignment = Alignment.CenterEnd,
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(UiDp.dp14))
+                                .background(inactiveSurfaceColor())
+                                .padding(horizontal = selectionInset, vertical = UiDp.dp6)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            GroupDelayLabel(
-                                proxyName = currentProxy?.name ?: group.now,
-                                fallbackDelay = currentDelay,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                CountryFlagCircle(
+                                    countryCode = selection.countryCode,
+                                    size = UiDp.dp20,
+                                )
+                                AppText(
+                                    text = selection.displayName,
+                                    style = AppTheme.type.body2,
+                                    color = AppTheme.scheme.secondaryContent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier.padding(start = UiDp.dp8),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                GroupDelayLabel(selection)
+                            }
                         }
                     }
                 }
             }
         }
+        // The split pane marks the group whose nodes it is showing; without it the two panes read as unrelated lists.
+        if (selected) {
+            Spacer(
+                Modifier.matchParentSize()
+                    .appSquircleBorder(
+                        width = UiDp.dp2,
+                        color = AppTheme.scheme.accent,
+                        cornerRadius = cornerRadius,
+                    )
+            )
+        }
     }
 }
 
 @Composable
-private fun GroupDelayLabel(proxyName: String, fallbackDelay: Int) {
+private fun GroupDelayLabel(selection: ProxyGroupSelection) {
     // The group card keeps its navigation chevron until a real delay is available. The number is
     // the selected node's measurement, including a copy published on another group.
-    val delay = rememberLiveNodeDelay(proxyName, fallbackDelay)
-    val latency = if (delay != 0) nodeLatencyLabel(delay) else null
+    val latency = rememberGroupLatencyLabel(selection)
     if (latency != null) {
         AppText(
             text = latency.text,
@@ -217,7 +275,7 @@ private fun GroupDelayLabel(proxyName: String, fallbackDelay: Int) {
 }
 
 @Composable
-private fun NodeGroupIcon(iconUri: String, modifier: Modifier = Modifier) {
+internal fun NodeGroupIcon(iconUri: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val placeholderColorInt = AppTheme.scheme.content.copy(alpha = 0.10f).toArgb()
     val request =

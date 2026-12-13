@@ -43,7 +43,7 @@ import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.WindowLayoutMode
 import com.github.yumeyucca.yumebox.presentation.navigation.rememberMainPageModel
 import com.github.yumeyucca.yumebox.presentation.navigation.rememberWindowLayoutMode
-import com.github.yumeyucca.yumebox.presentation.screen.ProxyPager
+import com.github.yumeyucca.yumebox.presentation.screen.ProxyPage
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTrailingActionState
 import com.github.yumeyucca.yumebox.presentation.shell.LocalBottomBarTrailingAction
@@ -266,7 +266,7 @@ internal fun MainRootPageContent(state: MainRootPageState) {
         }
 
         BottomBarDestination.Proxy -> {
-            ProxyPager(
+            ProxyPage(
                 mainInnerPadding = state.mainInnerPadding,
                 isActive = state.isActive,
             )

@@ -21,7 +21,6 @@
 package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -35,8 +34,7 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 /**
  * 选中分组的唯一可变入口。
  *
- * 页面不再区分"选中项由谁托管":本地保存([rememberSelectedGroupController])和分栏共享 ViewModel 的那份([rememberSelectedGroupController]
- * 的托管重载)都只是这个 holder 的两种 构造,调用方只需交出一个 holder,而不是"名字 + 回调"两个参数。
+ * 手机页把它存在 `rememberSaveable` 里,分栏 shell 把它交给 ViewModel,两侧只是同一个 holder 的两种构造。页面不再区分"选中项由谁托管"。
  */
 @Stable
 class SelectedGroupController
@@ -47,21 +45,12 @@ internal constructor(
     val name: String?
         get() = nameState.value
 
-    /** 选中 [name];传 `null` 表示清空选中。 */
-    fun select(name: String?) {
-        onSelect(name)
-    }
-
     fun selectGroup(group: ProxyGroupInfo) {
-        select(group.name)
-    }
-
-    fun clear() {
-        select(null)
+        onSelect(group.name)
     }
 }
 
-/** 页面自己保存选中项(手机分栏、sheet)。 */
+/** 页面自己保存选中项(手机页)。 */
 @Composable
 fun rememberSelectedGroupController(): SelectedGroupController {
     val nameState = rememberSaveable { mutableStateOf<String?>(null) }
@@ -79,56 +68,25 @@ fun rememberSelectedGroupController(
     return remember { SelectedGroupController(nameState) { next -> latestOnSelect(next) } }
 }
 
-/** [SelectedGroupController.name] 在 [proxyGroups] 里解析出的分组;纯值,不含回调。 */
-@Immutable
-data class ProxyGroupSelectionState(
-    val selectedGroupName: String?,
-    val selectedGroup: ProxyGroupInfo?,
-    val displayGroup: ProxyGroupInfo?,
-)
-
+/**
+ * The group the page renders: the controller's selection while it still exists in [proxyGroups], otherwise the first
+ * group. Missing or stale selections are written back so the split panes, the switcher bar and the picker sheet never
+ * disagree about what is open.
+ */
 @Composable
-fun rememberProxyGroupSelectionState(
+internal fun rememberActiveProxyGroup(
     proxyGroups: List<ProxyGroupInfo>,
-    onRefreshGroup: (String) -> Unit,
-    retainLastKnownGroup: Boolean,
     controller: SelectedGroupController,
-): ProxyGroupSelectionState {
-    val selectedGroupName = controller.name
-    val selectedGroupSnapshotState = remember { mutableStateOf<ProxyGroupInfo?>(null) }
-    val selectedGroup =
-        remember(selectedGroupName, proxyGroups) {
-            selectedGroupName?.let { groupName -> proxyGroups.firstOrNull { group -> group.name == groupName } }
+): ProxyGroupInfo? {
+    val name = controller.name
+    val selected =
+        remember(name, proxyGroups) {
+            name?.let { groupName -> proxyGroups.firstOrNull { group -> group.name == groupName } }
         }
-    val displayGroup =
-        remember(selectedGroup, selectedGroupSnapshotState.value, retainLastKnownGroup) {
-            selectedGroup ?: selectedGroupSnapshotState.value.takeIf { retainLastKnownGroup }
-        }
-
-    LaunchedEffect(selectedGroup, retainLastKnownGroup) {
-        if (retainLastKnownGroup) {
-            selectedGroup?.let { selectedGroupSnapshotState.value = it }
+    LaunchedEffect(controller, selected, proxyGroups) {
+        if (proxyGroups.isNotEmpty() && selected == null) {
+            controller.selectGroup(proxyGroups.first())
         }
     }
-
-    LaunchedEffect(
-        controller,
-        selectedGroupName,
-        selectedGroup,
-        retainLastKnownGroup,
-    ) {
-        if (!retainLastKnownGroup && selectedGroupName != null && selectedGroup == null) {
-            controller.clear()
-        }
-    }
-
-    LaunchedEffect(selectedGroupName) { selectedGroupName?.let(onRefreshGroup) }
-
-    return remember(selectedGroupName, selectedGroup, displayGroup) {
-        ProxyGroupSelectionState(
-            selectedGroupName = selectedGroupName,
-            selectedGroup = selectedGroup,
-            displayGroup = displayGroup,
-        )
-    }
+    return selected ?: proxyGroups.firstOrNull()
 }

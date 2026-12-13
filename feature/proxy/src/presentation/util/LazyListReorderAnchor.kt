@@ -28,7 +28,7 @@ import kotlin.math.abs
 
 @Stable
 private data class LazyGridTopAnchor(
-    val key: String,
+    val key: Any,
     val offset: Int,
 )
 
@@ -39,7 +39,7 @@ private data class LazyGridTopAnchor(
 @Composable
 fun KeepLazyGridTopAnchorOnReorder(
     gridState: LazyGridState,
-    itemKeys: List<String>,
+    itemKeys: List<*>,
     enabled: Boolean,
     scrollToTopOnEnabled: Boolean = false,
 ) {
@@ -78,6 +78,5 @@ fun KeepLazyGridTopAnchorOnReorder(
 
 private fun LazyGridState.captureTopAnchor(): LazyGridTopAnchor? {
     val topItem = layoutInfo.visibleItemsInfo.minByOrNull { it.offset.y } ?: return null
-    val key = topItem.key as? String ?: return null
-    return LazyGridTopAnchor(key = key, offset = firstVisibleItemScrollOffset.coerceAtLeast(0))
+    return LazyGridTopAnchor(key = topItem.key, offset = firstVisibleItemScrollOffset.coerceAtLeast(0))
 }
