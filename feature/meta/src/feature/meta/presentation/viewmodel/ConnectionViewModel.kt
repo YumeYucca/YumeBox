@@ -82,7 +82,6 @@ class ConnectionViewModel(private val appContext: Context) :
     /** Derived from [state] alone, so the snapshot and its projection can never disagree. */
     val screenState: StateFlow<ConnectionScreenState> =
         state
-            .distinctUntilChanged()
             .map { current -> ConnectionScreenState(current, buildFilteredConnections(current)) }
             .flowOn(Dispatchers.Default)
             .stateIn(
