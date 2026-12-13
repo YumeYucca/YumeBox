@@ -27,7 +27,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -47,7 +46,7 @@ val EditorFontFamily: FontFamily = FontFamily(Font(R.font.jetbrains_mono_regular
 val LocalEditorContentInsets = compositionLocalOf<PaddingValues> { PaddingValues(0.dp) }
 
 /** 转场结束前不抢焦点，避免键盘在页面还没落定的时候弹出来。 */
-val LocalEditorFocusReady = staticCompositionLocalOf { true }
+val LocalEditorFocusReady = compositionLocalOf { true }
 
 /** 选区菜单和搜索栏在当前页面内处理返回，切换页面时重新绑定分发器。 */
 @Composable

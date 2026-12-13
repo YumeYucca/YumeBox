@@ -35,6 +35,77 @@ object CodeFormatter {
             LanguageScope.Text -> content
         }
 
+    /** Match tokens rather than absolute offsets: formatting changes the whitespace between them. */
+    internal fun mapOffset(
+        source: String,
+        formatted: String,
+        language: LanguageScope,
+        offset: Int,
+        stickLeft: Boolean,
+    ): Int {
+        if (offset == 0) return 0
+        if (offset == source.length) return formatted.length
+        val json = language == LanguageScope.Json
+        var old = 0
+        var new = 0
+        while (old < source.length && new < formatted.length) {
+            val gapStart = old
+            val mappedGapStart = new
+            while (old < source.length && source[old].isWhitespace()) old++
+            while (new < formatted.length && formatted[new].isWhitespace()) new++
+            if (offset <= old) {
+                if (offset == gapStart && stickLeft) return mappedGapStart
+                if (offset == old) return new
+                // Stay on the same line when trailing spaces disappear; never consume the next line's indent.
+                var mapped = mappedGapStart
+                for (i in gapStart until offset) {
+                    if (source[i] == '\n') {
+                        while (mapped < new && formatted[mapped] != '\n') mapped++
+                        if (mapped < new) mapped++
+                    } else if (mapped < new && formatted[mapped] != '\n') mapped++
+                }
+                return mapped
+            }
+            val oldEnd = source.tokenEnd(old, json)
+            val newEnd = formatted.tokenEnd(new, json)
+            if (offset < oldEnd) {
+                if (json && source[old] == '"' && oldEnd - old != newEnd - new) {
+                    // A JSON escape and its unescaped character represent the same UTF-16 unit.
+                    while (old < offset && new < newEnd) {
+                        old = source.nextStringUnit(old)
+                        new = formatted.nextStringUnit(new)
+                    }
+                    return new
+                }
+                return minOf(newEnd, new + (offset - old))
+            }
+            old = oldEnd
+            new = newEnd
+        }
+        return new
+    }
+
+    private fun String.nextStringUnit(index: Int): Int =
+        when {
+            this[index] != '\\' -> index + 1
+            this[index + 1] == 'u' -> index + 6
+            else -> index + 2
+        }
+
+    // JSON serialization may rewrite escapes and numbers. Keep each literal together so a change in
+    // its spelling doesn't move every subsequent offset. YAML only loses whitespace.
+    private fun String.tokenEnd(start: Int, json: Boolean): Int {
+        if (start == length) return length
+        var i = start + 1
+        if (json && this[start] == '"') {
+            while (i < length && this[i] != '"') i = nextStringUnit(i)
+            return minOf(i + 1, length)
+        } else if (!json || this[start] !in "{}[]:,") {
+            while (i < length && !this[i].isWhitespace() && (!json || this[i] !in "{}[]:,")) i++
+        }
+        return i
+    }
+
     private fun formatJson(content: String): String? =
         try {
             val trimmed = content.trim()

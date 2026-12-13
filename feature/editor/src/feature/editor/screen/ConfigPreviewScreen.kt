@@ -25,10 +25,12 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
@@ -37,7 +39,9 @@ import com.github.yumeyucca.yumebox.feature.editor.editor.rememberConfiguredCode
 import com.github.yumeyucca.yumebox.feature.editor.format.CodeFormatter
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ConfigPreviewScreen(
@@ -51,20 +55,19 @@ fun ConfigPreviewScreen(
     val coroutineScope = rememberCoroutineScope()
     var isSaving by remember { mutableStateOf(false) }
 
-    val formattedContent =
-        remember(initialContent, language) {
-            if (language == LanguageScope.Json) {
-                CodeFormatter.format(initialContent, language) ?: initialContent
-            } else {
-                initialContent
-            }
-        }
-
     val editorState =
         rememberConfiguredCodeEditorState(
-            initialContent = formattedContent,
+            initialContent = initialContent,
             language = language,
         )
+    LaunchedEffect(initialContent, language, editorState) {
+        if (language != LanguageScope.Json) return@LaunchedEffect
+        val formatted =
+            withContext(Dispatchers.Default) { CodeFormatter.format(initialContent, language) }
+        if (formatted != null && formatted != initialContent && !editorState.isModified) {
+            editorState.loadContent(formatted)
+        }
+    }
 
 
     val saveContent: () -> Unit = {

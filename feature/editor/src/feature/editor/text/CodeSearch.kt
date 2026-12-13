@@ -41,12 +41,13 @@ fun findCodeMatches(
     source: String,
     query: String,
     matchCase: Boolean,
+    maxMatches: Int = 10_000,
     ensureActive: () -> Unit = {},
 ): CodeSearchResult {
     val matches = ArrayList<TextRange>()
-    if (query.isNotEmpty()) {
+    if (query.isNotEmpty() && maxMatches > 0) {
         var offset = 0
-        while (offset <= source.length - query.length) {
+        while (offset <= source.length - query.length && matches.size < maxMatches) {
             ensureActive()
             val start = source.indexOf(query, offset, ignoreCase = !matchCase)
             if (start < 0) break

@@ -106,9 +106,9 @@ import io.github.neoruaa.glasmio.glass.InteractiveHighlight
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
-import io.github.neoruaa.glasmio.glass.glassBackdropSource
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
 import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenu
@@ -564,7 +564,7 @@ private fun BoxScope.GlasmioTextBackdropHost(
         Modifier.matchParentSize()
             .then(
                 if (editingHost.magnifying)
-                    Modifier.glassBackdropSource(editingHost.recording)
+                    Modifier.layerBackdrop(editingHost.recording, reuseContent = true)
                         .trackBackdropPosition(editingHost.recording)
                 else Modifier,
             ),
@@ -584,9 +584,13 @@ private fun GlasmioTextSelectionMenuOverlay(
     onToolbarBoundsChanged: (Rect?) -> Unit,
 ) {
     var retainedPresentation by remember { mutableStateOf<TextSelectionToolbarPresentation?>(null) }
-    val root = coordinatesProvider()?.takeIf { it.isAttached }
     val session = toolbar.session
     val legacy = toolbar.legacy
+    if (session == null && legacy == null && retainedPresentation == null) {
+        onToolbarBoundsChanged(null)
+        return
+    }
+    val root = coordinatesProvider()?.takeIf { it.isAttached }
     val activePresentation =
         if (root != null && (session != null || legacy != null)) {
             val editingBounds = editingHost.active?.takeIf { it.chromeVisible }?.selectionBounds()

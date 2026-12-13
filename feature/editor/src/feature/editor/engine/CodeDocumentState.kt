@@ -44,6 +44,7 @@ class CodeDocumentState(initialText: String) {
 
     private val undoValues = ArrayDeque<TextFieldValue>()
     private val redoValues = ArrayDeque<TextFieldValue>()
+    private var historyChars = 0L
     private var lastEditNanos: Long? = null
 
     fun edit(value: TextFieldValue) {
@@ -58,17 +59,24 @@ class CodeDocumentState(initialText: String) {
         if (previousTime == null || now - previousTime !in 0..800_000_000L) {
             rememberValue(undoValues, this.value)
         }
-        redoValues.clear()
+        clearHistory(redoValues)
         currentValue = next
         lastEditNanos = now
         publishHistory()
     }
 
+    /** 格式化是独立的撤销步骤，不能与前后的连续输入合并。 */
+    internal fun applyFormat(value: TextFieldValue) {
+        lastEditNanos = null
+        edit(value)
+        lastEditNanos = null
+    }
+
     fun syncExternal(source: String) {
         if (source == value.text) return
         currentValue = TextFieldValue(source, clampSelection(source, value.selection))
-        undoValues.clear()
-        redoValues.clear()
+        clearHistory(undoValues)
+        clearHistory(redoValues)
         lastEditNanos = null
         publishHistory()
     }
@@ -77,6 +85,7 @@ class CodeDocumentState(initialText: String) {
         lastEditNanos = null
         if (undoValues.isEmpty()) return
         val previous = undoValues.removeLast()
+        historyChars -= previous.text.length
         rememberValue(redoValues, value)
         currentValue = previous
         publishHistory()
@@ -86,30 +95,35 @@ class CodeDocumentState(initialText: String) {
         lastEditNanos = null
         if (redoValues.isEmpty()) return
         val next = redoValues.removeLast()
+        historyChars -= next.text.length
         rememberValue(undoValues, value)
         currentValue = next
         publishHistory()
     }
 
+    private fun clearHistory(history: ArrayDeque<TextFieldValue>) {
+        if (history.isEmpty()) return
+        for (entry in history) historyChars -= entry.text.length
+        history.clear()
+    }
+
     private fun rememberValue(history: ArrayDeque<TextFieldValue>, snapshot: TextFieldValue) {
         if (snapshot.text.length > MaxHistoryChars) {
             // 无法保留相邻状态时截断该方向，避免跳过这一事务进行撤销或重做。
-            history.clear()
+            clearHistory(history)
             return
         }
         history.addLast(snapshot.copy(composition = null))
+        historyChars += snapshot.text.length
     }
 
     private fun publishHistory() {
-        var characters =
-            undoValues.sumOf { it.text.length.toLong() } +
-                redoValues.sumOf { it.text.length.toLong() }
         while (
-            undoValues.size + redoValues.size > MaxHistoryEntries || characters > MaxHistoryChars
+            undoValues.size + redoValues.size > MaxHistoryEntries || historyChars > MaxHistoryChars
         ) {
             val removed =
                 if (undoValues.isNotEmpty()) undoValues.removeFirst() else redoValues.removeFirst()
-            characters -= removed.text.length
+            historyChars -= removed.text.length
         }
         undoAvailable = undoValues.isNotEmpty()
         redoAvailable = redoValues.isNotEmpty()

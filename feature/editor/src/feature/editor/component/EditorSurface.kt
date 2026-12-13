@@ -103,7 +103,7 @@ internal fun EditorSurface(
         },
         overlay = {
             EditorTextSearch(
-                source = state.content,
+                sourceProvider = { state.content },
                 search = search,
                 visible = searching,
                 enabled = !saving,

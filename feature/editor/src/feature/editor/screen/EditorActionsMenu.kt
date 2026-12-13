@@ -32,11 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -51,12 +53,12 @@ import com.github.yumeyucca.yumebox.feature.editor.engine.GithubGrammarIndex
 import com.github.yumeyucca.yumebox.presentation.component.AppBarIconButton
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenu
 import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenuItem
 import io.github.yumeyucca.lucide.Check
-import io.github.yumeyucca.lucide.EllipsisVertical
 import io.github.yumeyucca.lucide.Languages
 import io.github.yumeyucca.lucide.ListOrdered
 import io.github.yumeyucca.lucide.Lucide
@@ -66,6 +68,7 @@ import io.github.yumeyucca.lucide.Search
 import io.github.yumeyucca.lucide.TextWrap
 import io.github.yumeyucca.lucide.Undo2
 import io.github.yumeyucca.lucide.WandSparkles
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun EditorActionsMenu(
@@ -88,33 +91,40 @@ internal fun EditorActionsMenu(
     val strings = currentYumeStrings.Editor
     val menu = strings.Menu
     val anchor = rememberGlasmioMenuAnchorState()
+    val coroutineScope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
-    var screenOrigin by remember { mutableStateOf(Offset.Zero) }
+    var formatting by remember { mutableStateOf(false) }
+    val anchorCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val open = { expanded = true }
+    val effectiveEnabled = enabled && !formatting
     // The cascading menu emits an empty anchor. Keep that out of the merged button row.
     Box(
-        modifier.onGloballyPositioned {
-            screenOrigin = it.localToScreen(Offset.Zero) - it.localToWindow(Offset.Zero)
-        },
+        modifier.onGloballyPositioned { anchorCoords[0] = it },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (onSave != null) {
-                AppBarIconButton(onClick = onSave, enabled = enabled) {
+                AppBarIconButton(onClick = onSave, enabled = effectiveEnabled) {
                     AppIcon(Lucide.Check, contentDescription = strings.Action.Save, tint = GlasmioTheme.colors.content)
                 }
             }
             AppBarIconButton(
                 onClick = open,
-                enabled = enabled,
-                modifier = Modifier.glasmioMenuAnchor(anchor, if (enabled) open else null),
+                enabled = effectiveEnabled,
+                modifier = Modifier.glasmioMenuAnchor(anchor, if (effectiveEnabled) open else null),
             ) {
-                AppIcon(Lucide.EllipsisVertical, contentDescription = menu.More, tint = GlasmioTheme.colors.content)
+                // The toolbar menu uses the library's horizontal ellipsis, not a vertical dot column.
+                SfIcon("ellipsis", menu.More, tint = GlasmioTheme.colors.content)
             }
         }
-        if (expanded && enabled) {
+        if (expanded && effectiveEnabled) {
             val context = LocalContext.current
             val margin = with(LocalDensity.current) { 12.dp.toPx() }
             val language = GithubGrammarIndex.forScope(syntax)?.name
+            val screenOrigin =
+                anchorCoords[0]
+                    ?.takeIf { it.isAttached }
+                    ?.let { it.localToScreen(Offset.Zero) - it.localToWindow(Offset.Zero) }
+                    ?: Offset.Zero
             GlasmioCascadingMenu(
                 anchorBounds = anchor.bounds?.translate(Offset(0f, margin)),
                 menuAnchorState = anchor,
@@ -178,12 +188,21 @@ internal fun EditorActionsMenu(
                                 GlasmioCascadingMenuItem(
                                     title = strings.Action.Format,
                                     icon = { MenuIcon(Lucide.WandSparkles) },
+                                    enabled = !formatting,
                                     onClick = {
-                                        if (state.format()) {
-                                            onTextChange(state.content)
-                                            context.toast(strings.Message.FormatSuccess)
-                                        } else {
-                                            context.toast(strings.Message.FormatSkipped)
+                                        if (formatting) return@GlasmioCascadingMenuItem
+                                        formatting = true
+                                        coroutineScope.launch {
+                                            try {
+                                                if (state.formatAsync()) {
+                                                    onTextChange(state.content)
+                                                    context.toast(strings.Message.FormatSuccess)
+                                                } else {
+                                                    context.toast(strings.Message.FormatSkipped)
+                                                }
+                                            } finally {
+                                                formatting = false
+                                            }
                                         }
                                     },
                                 ),

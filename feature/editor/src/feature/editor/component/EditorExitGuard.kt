@@ -25,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.github.yumeyucca.yumebox.feature.editor.engine.EditorBackHandler
 
 /** The toolbar button and system back must make exactly the same exit decision. */
@@ -37,16 +39,26 @@ internal fun EditorExitGuard(
     dismissSearch: (() -> Unit)?,
     content: @Composable (onBack: () -> Unit) -> Unit,
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var showDiscardDialog by remember { mutableStateOf(false) }
+    val dismissAndNavigateUp: () -> Unit = {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+        onNavigateUp()
+    }
     val onBack: () -> Unit = {
         when {
             locked -> Unit
             dismissSearch != null -> dismissSearch()
             hasUnsavedChanges -> showDiscardDialog = true
-            else -> onNavigateUp()
+            else -> dismissAndNavigateUp()
         }
     }
-    EditorBackHandler(onBack = onBack)
+    EditorBackHandler(
+        enabled = locked || dismissSearch != null || hasUnsavedChanges,
+        onBack = onBack,
+    )
     content(onBack)
 
     DiscardChangesDialog(
@@ -54,7 +66,7 @@ internal fun EditorExitGuard(
         onDismiss = { showDiscardDialog = false },
         onDiscard = {
             onDiscard()
-            onNavigateUp()
+            dismissAndNavigateUp()
         },
     )
 }

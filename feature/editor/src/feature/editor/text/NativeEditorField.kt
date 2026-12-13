@@ -48,15 +48,34 @@ private class EditorFieldBinding(initial: TextFieldValue) {
     }
 
     suspend fun observe(onValueChange: (TextFieldValue) -> Unit) {
-        snapshotFlow { TextFieldValue(state.text.toString(), state.selection, state.composition) }
-            .collect { native ->
+        var lastRawText: CharSequence? = null
+        var lastString: String = published.text
+        snapshotFlow { Triple(state.text, state.selection, state.composition) }
+            .collect { (raw, selection, composition) ->
+                val str =
+                    if (raw === lastRawText) {
+                        lastString
+                    } else {
+                        lastRawText = raw
+                        val candidate = raw.toString()
+                        val resolved =
+                            if (candidate.length == published.text.length && candidate == published.text) {
+                                published.text
+                            } else {
+                                candidate
+                            }
+                        lastString = resolved
+                        resolved
+                    }
                 val next =
-                    if (native.text == published.text) {
+                    if (str === published.text) {
                         published.copy(
-                            selection = native.selection,
-                            composition = native.composition,
+                            selection = selection,
+                            composition = composition,
                         )
-                    } else native
+                    } else {
+                        TextFieldValue(str, selection, composition)
+                    }
                 if (next != published) {
                     published = next
                     onValueChange(next)

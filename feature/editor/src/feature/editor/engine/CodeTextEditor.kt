@@ -14,10 +14,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalRouteExiting
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -77,11 +79,16 @@ fun CodeTextEditor(
     }
     val contentInsets = viewportInsets ?: LocalEditorContentInsets.current
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusReady = LocalEditorFocusReady.current
+    val exiting = LocalRouteExiting.current
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(editable, focusReady, placed, searching) {
-        if (editable && focusReady && placed && !searching) {
+    LaunchedEffect(editable, focusReady, placed, searching, exiting) {
+        if (exiting) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        } else if (editable && focusReady && placed && !searching) {
             withFrameNanos {}
             focus.requestFocus()
             keyboard?.show()
@@ -92,13 +99,16 @@ fun CodeTextEditor(
     val highlightingLock = remember(highlighter) { Mutex() }
     val colors = GlasmioTheme.colors
     val text = state.value.text
+    val bodyStyle = GlasmioTheme.textStyles.body
     val editorTextStyle =
-        GlasmioTheme.textStyles.body.copy(
-            color = colors.content,
-            fontFamily = EditorFontFamily,
-            fontSize = fontSize.sp,
-            lineHeight = (fontSize * 24f / 14f).sp,
-        )
+        remember(bodyStyle, colors.content, fontSize) {
+            bodyStyle.copy(
+                color = colors.content,
+                fontFamily = EditorFontFamily,
+                fontSize = fontSize.sp,
+                lineHeight = (fontSize * 24f / 14f).sp,
+            )
+        }
     val syntaxPainter =
         key(state, language, colors.isDark) { rememberGlasmioCodeSyntaxPainter(editorTextStyle) }
     // TextMate 在后台生成 token；纯文本和颜色共用可见行绘制，不改变原生输入布局。
@@ -106,7 +116,8 @@ fun CodeTextEditor(
         remember(state, language, colors.isDark) {
             mutableStateOf(EditorSyntax(text, emptyList()))
         }
-    LaunchedEffect(state, text, language, colors.isDark) {
+    LaunchedEffect(state, text, language, colors.isDark, exiting) {
+        if (exiting) return@LaunchedEffect
         delay(150)
         val result =
             withContext(Dispatchers.Default) {

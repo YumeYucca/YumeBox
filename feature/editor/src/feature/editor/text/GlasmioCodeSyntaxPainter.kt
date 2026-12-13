@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -105,8 +106,15 @@ public class GlasmioCodeSyntaxPainter(
             cachedLayout = layout
         }
 
-        val validSyntax = syntax?.takeIf { it.source == source }
-        val search = searchHighlights?.takeIf { it.result.source == source }
+        val validSyntax =
+            syntax?.takeIf {
+                it.source === source || (it.source.length == source.length && it.source == source)
+            }
+        val search =
+            searchHighlights?.takeIf {
+                it.result.source === source ||
+                    (it.result.source.length == source.length && it.result.source == source)
+            }
         val searchRadius =
             if (search != null) CornerRadius(with(scope) { 3.dp.toPx() }) else CornerRadius.Zero
         val searchStroke = if (search != null) Stroke(width = scope.density) else null
@@ -189,26 +197,33 @@ public class GlasmioCodeSyntaxPainter(
             // 使用原生文字布局的范围路径，横滚、软换行、字号与 Unicode 共用同一套坐标。
             if (search != null) {
                 val matches = search.result.matches
+                val rectTop = layout.getLineTop(line)
+                val rectHeight = (layout.getLineBottom(line) - rectTop).coerceAtLeast(1f)
                 for (index in visibleCodeSearchMatches(matches, start, end)) {
                     val match = matches[index]
-                    val path =
-                        layout.getPathForRange(maxOf(start, match.start), minOf(end, match.end))
+                    val matchStart = maxOf(start, match.start)
+                    val matchEnd = minOf(end, match.end)
+                    val leftPos = layout.getHorizontalPosition(matchStart, usePrimaryDirection = true)
+                    val rightPos = layout.getHorizontalPosition(matchEnd, usePrimaryDirection = true)
+                    val rectLeft = minOf(leftPos, rightPos)
+                    val rectWidth = (maxOf(leftPos, rightPos) - rectLeft).coerceAtLeast(1f)
+                    val topLeft = Offset(rectLeft, rectTop)
+                    val rectSize = Size(rectWidth, rectHeight)
                     val current = index == search.currentIndex
                     with(scope) {
                         translate(textOrigin.x, textOrigin.y) {
-                            val bounds = path.getBounds()
                             drawRoundRect(
                                 searchColor.copy(alpha = if (current) 0.32f else 0.16f),
-                                topLeft = bounds.topLeft,
-                                size = bounds.size,
+                                topLeft = topLeft,
+                                size = rectSize,
                                 cornerRadius = searchRadius,
                             )
                             drawRoundRect(
                                 (if (current) searchBorderColor else searchColor).copy(
                                     alpha = if (current) 0.85f else 0.55f,
                                 ),
-                                topLeft = bounds.topLeft,
-                                size = bounds.size,
+                                topLeft = topLeft,
+                                size = rectSize,
                                 cornerRadius = searchRadius,
                                 style = searchStroke!!,
                             )

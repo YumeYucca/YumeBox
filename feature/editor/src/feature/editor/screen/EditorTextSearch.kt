@@ -102,7 +102,14 @@ internal fun rememberEditorSearchState(state: CodeEditorState, visible: Boolean)
         if (!visible) return@LaunchedEffect
         snapshotFlow { state.content to search.query.text }
             .collectLatest { (text, query) ->
-                if (query.isNotEmpty()) delay(100)
+                if (query.isEmpty()) {
+                    search.accept(
+                        CodeSearchResult(text, query, matchCase = false, emptyList()),
+                        state.caret,
+                    )
+                    return@collectLatest
+                }
+                delay(100)
                 val next =
                     withContext(Dispatchers.Default) {
                         val context = currentCoroutineContext()
@@ -117,7 +124,7 @@ internal fun rememberEditorSearchState(state: CodeEditorState, visible: Boolean)
 /** 底部悬浮搜索栏。系统和键盘 inset 由编辑视口统一消费，这里只报自己的高度。 */
 @Composable
 internal fun EditorTextSearch(
-    source: String,
+    sourceProvider: () -> String,
     search: EditorSearchState,
     visible: Boolean,
     enabled: Boolean,
@@ -128,6 +135,7 @@ internal fun EditorTextSearch(
     val progress = transition.progress.coerceIn(0f, 1f)
     if (!visible && progress == 0f) return
 
+    val source = sourceProvider()
     val active = visible && enabled
     val strings = currentYumeStrings.Editor.Search
     val colors = GlasmioTheme.colors
