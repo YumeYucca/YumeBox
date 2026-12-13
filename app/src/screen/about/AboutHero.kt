@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -131,7 +132,9 @@ internal class AboutHeroMetrics {
     }
 
     fun updateSpacerBottom(bottom: Float) {
-        if (bounds.spacerBottom != bottom) bounds = bounds.copy(spacerBottom = bottom)
+        if (kotlin.math.abs(bounds.spacerBottom - bottom) >= 0.5f) {
+            bounds = bounds.copy(spacerBottom = bottom)
+        }
     }
 
     fun updateIconBottom(bottom: Float) {
@@ -156,9 +159,10 @@ internal class AboutHeroMetrics {
 }
 
 /** One hero stage dissolving while it shrinks by [HeroStageShrinkFraction]. */
-private fun Modifier.heroStage(progress: Float): Modifier = graphicsLayer {
-    alpha = 1f - progress
-    val scale = 1f - progress * HeroStageShrinkFraction
+private fun Modifier.heroStage(progress: () -> Float): Modifier = graphicsLayer {
+    val p = progress()
+    alpha = 1f - p
+    val scale = 1f - p * HeroStageShrinkFraction
     scaleX = scale
     scaleY = scale
 }
@@ -169,12 +173,14 @@ internal fun AboutHero(
     version: String,
     backdrop: AppLayerBackdrop?,
     logoBlend: List<AppBlendColorEntry>,
-    progress: AboutHeroProgress,
+    progress: State<AboutHeroProgress>,
     metrics: AboutHeroMetrics,
     onVersionClick: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val colors = AppTheme.scheme
+    val onBackground = AppTheme.scheme.onBackground
+    val logoTint = remember(onBackground) { ColorFilter.tint(onBackground) }
+    val blurColors = remember(logoBlend) { AppBlurColors(blendColors = logoBlend) }
     val blur =
         if (backdrop == null) {
             Modifier
@@ -183,7 +189,7 @@ internal fun AboutHero(
                 backdrop = backdrop,
                 shape = RectangleShape,
                 blurRadius = HeroLogoBlurRadius,
-                colors = AppBlurColors(blendColors = logoBlend),
+                colors = blurColors,
                 contentBlendMode = BlendMode.DstIn,
             )
         }
@@ -196,15 +202,18 @@ internal fun AboutHero(
     ) {
         Box(
             modifier =
-                Modifier.size(HeroLogoSize).clipToBounds().heroStage(progress.icon).onGloballyPositioned { coords ->
-                    metrics.updateIconBottom(coords.positionInWindow().y + coords.size.height)
-                },
+                Modifier.size(HeroLogoSize)
+                    .clipToBounds()
+                    .heroStage { progress.value.icon }
+                    .onGloballyPositioned { coords ->
+                        metrics.updateIconBottom(coords.positionInWindow().y + coords.size.height)
+                    },
             contentAlignment = Alignment.Center,
         ) {
             Image(
                 modifier = Modifier.size(HeroLogoSize).then(blur),
                 painter = painterResource(R.drawable.ic_logo_service),
-                colorFilter = ColorFilter.tint(AppTheme.scheme.onBackground),
+                colorFilter = logoTint,
                 contentDescription = name,
             )
         }
@@ -215,11 +224,11 @@ internal fun AboutHero(
                     .onGloballyPositioned { coords ->
                         metrics.updateNameBottom(coords.positionInWindow().y + coords.size.height)
                     }
-                    .heroStage(progress.name)
+                    .heroStage { progress.value.name }
                     .then(blur),
             fontSize = HeroNameFontSizeSp.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = AppTheme.scheme.onBackground,
+            color = onBackground,
         )
         AppText(
             text = version,
@@ -228,7 +237,7 @@ internal fun AboutHero(
                     .onGloballyPositioned { coords ->
                         metrics.updateVersionBottom(coords.positionInWindow().y + coords.size.height)
                     }
-                    .heroStage(progress.version)
+                    .heroStage { progress.value.version }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

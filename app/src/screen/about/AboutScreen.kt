@@ -89,14 +89,16 @@ fun AboutScreen(navigator: Navigator) {
     val logoBlend = remember(isDark) { logoBlendColors(isDark) }
     val cardBlend = remember(isDark) { cardBlendColors(isDark) }
     val heroMetrics = remember { AboutHeroMetrics() }
-    val scrollProgress by rememberAboutScrollProgress(listState, heroMetrics)
-    val heroProgress by rememberAboutHeroProgress(listState, heroMetrics)
+    val scrollProgress = rememberAboutScrollProgress(listState, heroMetrics)
+    val heroProgress = rememberAboutHeroProgress(listState, heroMetrics)
     val linkGroups =
-        aboutLinkGroups(
-            context = context,
-            navigator = navigator,
-            onExportLogs = { exportLogsLauncher.launch("yumebox_diagnostics_${System.currentTimeMillis()}.log") },
-        )
+        remember(context, navigator, exportLogsLauncher) {
+            aboutLinkGroups(
+                context = context,
+                navigator = navigator,
+                onExportLogs = { exportLogsLauncher.launch("yumebox_diagnostics_${System.currentTimeMillis()}.log") },
+            )
+        }
 
     AppScaffold(topBar = { AboutTopBar(scrollBehavior = scrollBehavior, progress = scrollProgress) }) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
@@ -222,14 +224,15 @@ private fun AboutPageList(
 @Composable
 private fun AboutTopBar(
     scrollBehavior: AppScrollBehavior,
-    progress: Float,
+    progress: State<Float>,
 ) {
+    val scrolled by remember(progress) { derivedStateOf { progress.value == 1f } }
     TopBar(
         title = YumeTxt.About.Title,
         scrollBehavior = scrollBehavior,
         expandable = false,
-        isContentScrolled = progress == 1f,
-        titleAlpha = { ((progress - TitleFadeStart) / TitleFadeRange).coerceIn(0f, 1f) },
+        isContentScrolled = scrolled,
+        titleAlpha = { ((progress.value - TitleFadeStart) / TitleFadeRange).coerceIn(0f, 1f) },
     )
 }
 
@@ -239,7 +242,7 @@ private fun AboutDynamicBackground(
     listState: LazyListState,
     backdrop: AppLayerBackdrop,
     blur: Boolean,
-    scrollProgress: Float,
+    scrollProgress: State<Float>,
 ) {
     // Keyed on the list: the state object is re-created when the page is re-entered, and an unkeyed
     // derived state would keep reading the list that is no longer on screen.
@@ -249,7 +252,7 @@ private fun AboutDynamicBackground(
         modifier = Modifier.fillMaxSize(),
         bgModifier = if (blur) Modifier.appLayerBackdrop(backdrop) else Modifier,
         isFullSize = true,
-        alpha = { 1f - scrollProgress },
+        alpha = { 1f - scrollProgress.value },
     )
 }
 
@@ -360,7 +363,7 @@ private fun AboutHeroLayer(
     coreVersion: String,
     backdrop: AppLayerBackdrop?,
     logoBlend: List<AppBlendColorEntry>,
-    progress: AboutHeroProgress,
+    progress: State<AboutHeroProgress>,
     metrics: AboutHeroMetrics,
     onShowDebugPanel: () -> Unit,
 ) {
@@ -498,6 +501,7 @@ private fun AboutLinkCard(
     rows: List<AboutLinkRow>,
 ) {
     val cornerRadius = AppTheme.radii.radius24
+    val blurColors = remember(blendColors) { AppBlurColors(blendColors = blendColors) }
     AppCard(
         modifier =
             Modifier.padding(horizontal = AppTheme.spacing.screenHorizontal)
@@ -507,7 +511,7 @@ private fun AboutLinkCard(
                             backdrop = backdrop,
                             shape = RoundedCornerShape(cornerRadius),
                             blurRadius = AboutCardBlurRadius,
-                            colors = AppBlurColors(blendColors = blendColors),
+                            colors = blurColors,
                         )
                     } else {
                         Modifier
