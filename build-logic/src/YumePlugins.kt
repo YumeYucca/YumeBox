@@ -1,5 +1,6 @@
 package dev.yume.build
 
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
@@ -12,6 +13,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
@@ -29,6 +31,7 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
@@ -36,6 +39,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.UntrackedTask
+import org.gradle.process.ExecOperations
 import org.tukaani.xz.LZMA2Options
 import org.tukaani.xz.XZOutputStream
 
@@ -208,11 +212,67 @@ class YumeBuildPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         project.pluginManager.withPlugin("com.android.application") {
             val components = project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
-            components.onVariants { variant -> project.wireBuildInfo(variant.name, variant.namespace, variant) }
+            val libs = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
+            val sources = project.configurations.create("glasmioSymbolSources") { configuration ->
+                configuration.isCanBeConsumed = false
+                configuration.isTransitive = false
+            }
+            for (alias in libs.libraryAliases.filter { it.startsWith("glasmio.") }) {
+                val library = libs.findLibrary(alias).get().get()
+                project.dependencies.add(sources.name, "${library.module}:${library.version}:sources@jar")
+            }
+            components.onVariants { variant ->
+                project.wireBuildInfo(variant.name, variant.namespace, variant)
+                val subset = project.tasks.register("${variant.name}SubsetGlasmioSymbols", SubsetGlasmioSymbols::class.java) { task ->
+                    task.script.set(project.rootProject.layout.projectDirectory.file("scripts/subset_glasmio.py"))
+                    task.sources.from(sources)
+                    for (dir in listOf("app/src", "ui/src", "feature")) {
+                        task.sources.from(project.fileTree(project.rootProject.file(dir)) { tree ->
+                            tree.include("**/*.kt", "**/*.java")
+                            tree.exclude("**/build/**")
+                        })
+                    }
+                }
+                variant.artifacts.use(subset)
+                    .wiredWithDirectories(SubsetGlasmioSymbols::input, SubsetGlasmioSymbols::output)
+                    .toTransform(SingleArtifact.ASSETS)
+            }
         }
         project.pluginManager.withPlugin("com.android.library") {
             val components = project.extensions.getByType(LibraryAndroidComponentsExtension::class.java)
             components.onVariants { variant -> project.wireBuildInfo(variant.name, variant.namespace, variant) }
+        }
+    }
+}
+
+@CacheableTask
+abstract class SubsetGlasmioSymbols : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val input: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val script: RegularFileProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+    @get:Inject abstract val processes: ExecOperations
+
+    @TaskAction
+    fun subset() {
+        val symbols = "glasmio/sfcompose"
+        fs.sync { spec ->
+            spec.from(input)
+            spec.exclude("$symbols/**")
+            spec.into(output)
+        }
+        // A manifest avoids the Windows command-line limit for the source file list.
+        val manifest = temporaryDir.resolve("sources.txt")
+        manifest.bufferedWriter().use { writer -> sources.forEach { writer.appendLine(it.absolutePath) } }
+        processes.exec { command ->
+            command.commandLine(
+                if (File.separatorChar == '\\') "python" else "python3",
+                script.get().asFile,
+                input.dir(symbols).get().asFile,
+                output.dir(symbols).get().asFile,
+                manifest,
+            )
         }
     }
 }
