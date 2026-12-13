@@ -93,3 +93,7 @@ __pycache__/
 
 .qodana_work/
 /output_*/
+
+# Agent audit notes and session state
+/docs/audit/
+.omp/
