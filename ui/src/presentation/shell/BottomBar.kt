@@ -25,12 +25,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -48,10 +49,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.github.yumeyucca.yumebox.core.locale.YumeLocaleManager
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
@@ -74,6 +79,8 @@ import io.github.yumeyucca.lucide.ArrowDownUp
 import io.github.yumeyucca.lucide.House
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.PackageCheck
+import kotlin.math.PI
+import kotlin.math.pow
 
 
 object MainBottomBarDefaults {
@@ -103,7 +110,12 @@ object MainBottomBarDefaults {
 }
 
 private const val BarWidthDurationMillis = 380
-private const val BarVisibilityDurationMillis = 220
+
+/** Miuix `navShowHide`: critically damped with a 0.3 s response, so the bar settles instead of snapping. */
+private val BarVisibilitySpec = spring<Float>(
+    dampingRatio = 1f,
+    stiffness = (2 * PI / 0.3).pow(2).toFloat(),
+)
 
 @Composable
 fun rememberMainPagerFlingBehavior(pagerState: PagerState): TargetedFlingBehavior =
@@ -182,9 +194,14 @@ private fun GlasmioBottomBar(
 ) {
     AnimatedVisibility(
         visible = isVisible,
-        enter = slideInVertically(tween(BarVisibilityDurationMillis)) { it } + fadeIn(tween(BarVisibilityDurationMillis)),
-        exit = slideOutVertically(tween(BarVisibilityDurationMillis)) { it } + fadeOut(tween(BarVisibilityDurationMillis)),
+        enter = scaleIn(initialScale = 0.6f, animationSpec = BarVisibilitySpec) + fadeIn(animationSpec = BarVisibilitySpec),
+        exit = scaleOut(targetScale = 0.6f, animationSpec = BarVisibilitySpec) + fadeOut(animationSpec = BarVisibilitySpec),
     ) {
+        // Miuix faded, scaled and defocused the bar on the same spring; keep that motion instead of a slide.
+        val visibility by transition.animateFloat(
+            transitionSpec = { BarVisibilitySpec },
+            label = "bottom_bar_visibility",
+        ) { shown -> if (shown) 1f else 0f }
         val items = remember(tabs, YumeLocaleManager.activeStrings) {
             tabs.map { destination ->
                 GlasmioTabItem<BottomBarDestination>(
@@ -210,7 +227,12 @@ private fun GlasmioBottomBar(
                 Modifier.fillMaxWidth()
                     .padding(horizontal = UiDp.dp16)
                     .padding(bottom = bottomBarMargin())
-                    .glasmioNavigationScrollHint(navigationScroll.scrollHintProgress),
+                    .glasmioNavigationScrollHint(navigationScroll.scrollHintProgress)
+                    .graphicsLayer {
+                        val blurPx = (1f - visibility) * 18.dp.toPx()
+                        renderEffect =
+                            if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                    },
         ) {
             // Only the gap is flexible. Neither control changes its anchor during the morph.
             Box(Modifier.weight(1f).padding(end = UiDp.dp8)) {
