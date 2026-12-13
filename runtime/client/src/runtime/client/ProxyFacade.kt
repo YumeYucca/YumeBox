@@ -168,9 +168,10 @@ class ProxyFacade(
                 delayStore = delayStore,
             )
         runtimeSnapshot = session.runtimeSnapshot
-        isRunning =
-            session.runtimeSnapshot.map { snapshot -> snapshot.running }.stateIn(scope, SharingStarted.Eagerly, false)
-        isConfigReloading = session.isConfigReloading
+        // Projected from the published snapshot instead of subscribing to the session a second time: both used to read
+        // the same flow, and only one of them carried the initial value.
+        isRunning = runtimeSnapshot.map { snapshot -> snapshot.running }.stateIn(scope, SharingStarted.Eagerly, false)
+        isConfigReloading = runtimeSnapshot.map { snapshot -> snapshot.reloading }.stateIn(scope, SharingStarted.Eagerly, false)
         currentProfile = session.currentProfile
         trafficNow = session.trafficNow
         trafficTotal = session.trafficTotal

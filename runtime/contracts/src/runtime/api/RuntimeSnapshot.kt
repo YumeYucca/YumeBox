@@ -69,6 +69,8 @@ data class RuntimeSnapshot(
     val lastError: String? = null,
     val startedAt: Long? = null,
     val generation: Long = 0L,
+    /** A config reload is in flight; the runtime keeps serving on the previous config meanwhile. */
+    val reloading: Boolean = false,
 ) {
     val running: Boolean
         get() = phase.running

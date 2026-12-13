@@ -72,9 +72,6 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
         MutableStateFlow(RuntimeStateMapper.idleSnapshot(networkSettingsStorage.runMode.value))
     val runtimeSnapshot: StateFlow<RuntimeSnapshot> = _runtimeSnapshot.asStateFlow()
 
-    private val _isConfigReloading = MutableStateFlow(false)
-    val isConfigReloading: StateFlow<Boolean> = _isConfigReloading.asStateFlow()
-
     private val _currentProfile = MutableStateFlow<Profile?>(null)
     val currentProfile: StateFlow<Profile?> = _currentProfile.asStateFlow()
 
@@ -202,10 +199,13 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
      */
     private fun applyLocalLocked(state: RuntimeState, forceRefresh: Boolean) {
         if (isRemoteControllerActive() || _runtimeSnapshot.value.owner == RuntimeOwner.RemoteController) {
-            _isConfigReloading.value = false
+            // The remote controller owns the published snapshot; a reload that was still in flight locally must not
+            // survive as a stale flag on it.
+            if (_runtimeSnapshot.value.reloading) {
+                publishSnapshot(_runtimeSnapshot.value.copy(reloading = false))
+            }
             return
         }
-        _isConfigReloading.value = state.reloading
         val previous = _runtimeSnapshot.value
         val next = mapLocal(state, previous)
         if (previous.running && !next.running && !state.reloading) clearRuntimePayload()
@@ -248,6 +248,7 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
             lastError = state.lastError,
             startedAt = state.startedAt,
             generation = nextGeneration(),
+            reloading = state.reloading,
         )
     }
 
