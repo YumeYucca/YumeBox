@@ -1,9 +1,5 @@
 package com.github.yumeyucca.yumebox.screen.moe
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
@@ -24,17 +20,10 @@ internal fun SystemWallpaperPreferenceItem(
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnCheckedChange by rememberUpdatedState(onCheckedChange)
     var waitingForAccess by rememberSaveable { mutableStateOf(false) }
-    val readPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            waitingForAccess = false
-            if (granted && SystemWallpaperAccess.isGranted(context)) {
-                currentOnCheckedChange(true)
-            }
-        }
 
     DisposableEffect(lifecycleOwner, waitingForAccess) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && waitingForAccess && SystemWallpaperAccess.isGranted(context)) {
+            if (event == Lifecycle.Event.ON_RESUME && waitingForAccess && SystemWallpaperAccess.isGranted()) {
                 waitingForAccess = false
                 currentOnCheckedChange(true)
             }
@@ -51,13 +40,10 @@ internal fun SystemWallpaperPreferenceItem(
                 onCheckedChange = { enabled ->
                     if (!enabled) {
                         onCheckedChange(false)
-                    } else if (SystemWallpaperAccess.isGranted(context)) {
+                    } else if (SystemWallpaperAccess.isGranted()) {
                         onCheckedChange(true)
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        waitingForAccess = context.startActivitySafely(SystemWallpaperAccess.settingsIntent(context))
                     } else {
-                        waitingForAccess = true
-                        readPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                        waitingForAccess = context.startActivitySafely(SystemWallpaperAccess.settingsIntent(context))
                     }
                 },
             ),

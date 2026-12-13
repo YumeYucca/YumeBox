@@ -29,18 +29,50 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalOverlayBackdrop
-import com.github.yumeyucca.yumebox.presentation.theme.LocalRootOverlayBackdrop
-import com.github.yumeyucca.yumebox.presentation.theme.LocalTopBarBackdrop
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ToolbarPosition
 
+internal val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+
+/** Sheets can be siblings of the scaffold. Give them the same source as the page body, not the shell. */
+@Composable
+fun AppPageBackdrop(
+    backdrop: LayerBackdrop = rememberLayerBackdrop(),
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalPageBackdrop provides backdrop, LocalBlurBackdrop provides backdrop, content = content)
+}
+
+/** Record the body once, before headers and overlays, including on custom pages without a top bar. */
+@Composable
+fun Modifier.recordAppPageBody(): Modifier {
+    val source = LocalPageBackdrop.current ?: return this
+    return layerBackdrop(source, reuseContent = true).trackBackdropPosition(source)
+}
+
+@Composable
+fun AppPageBody(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().recordAppPageBody().background(AppTheme.scheme.surface)) {
+        CompositionLocalProvider(LocalPageBackdrop provides null, content = content)
+    }
+}
+
 /**
- * Pane and route layout. With glass chrome slots, records the opaque body for the top bar and [contentOverlay].
- * [pageOverlay] is composed outside the full-page capture so menus can sample both the bar and body without sampling
- * themselves. A shell with only [content] owns its captures and popup host.
+ * Pane and route layout. Records the opaque body once into the route's page layer, so the top bar band, Glasmio sheets,
+ * dialogs and [pageOverlay] all sample that recording through [LocalBlurBackdrop]. [contentOverlay] and [pageOverlay]
+ * are composed outside the body capture so they can cover it without sampling themselves. A shell with only [content]
+ * owns its captures and popup host.
+ *
+ * A page hosted by [AppPageBackdrop] (every pager page) reuses that recording. A route pushed at the root stack has no
+ * host, so the scaffold installs its own page layer for its band and sheets instead of leaving them empty.
  */
 @Composable
 fun AppScaffold(
@@ -59,46 +91,51 @@ fun AppScaffold(
         return
     }
 
-    val surfaceColor = AppTheme.scheme.surface
-    val bodyBackdrop = rememberAppLayerBackdrop()
-    val pageBackdrop = if (pageOverlay != null) rememberAppLayerBackdrop() else null
-    val sheetBackdrop = LocalRootOverlayBackdrop.current ?: bodyBackdrop
+    if (LocalPageBackdrop.current != null) {
+        GlassScaffold(
+            modifier = modifier,
+            topBar = topBar,
+            floatingToolbar = floatingToolbar,
+            contentOverlay = contentOverlay,
+            pageOverlay = pageOverlay,
+            content = content,
+        )
+        return
+    }
+    val pageBackdrop = rememberLayerBackdrop()
+    CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop, LocalBlurBackdrop provides pageBackdrop) {
+        GlassScaffold(
+            modifier = modifier,
+            topBar = topBar,
+            floatingToolbar = floatingToolbar,
+            contentOverlay = contentOverlay,
+            pageOverlay = pageOverlay,
+            content = content,
+        )
+    }
+}
 
+@Composable
+private fun GlassScaffold(
+    modifier: Modifier,
+    topBar: (@Composable () -> Unit)?,
+    floatingToolbar: (@Composable () -> Unit)?,
+    contentOverlay: (@Composable (PaddingValues) -> Unit)?,
+    pageOverlay: (@Composable BoxScope.() -> Unit)?,
+    content: @Composable (PaddingValues) -> Unit,
+) {
     Box(modifier = modifier.fillMaxSize()) {
-        CompositionLocalProvider(
-            LocalTopBarBackdrop provides bodyBackdrop,
-            LocalOverlayBackdrop provides sheetBackdrop,
-        ) {
-            Scaffold(
-                modifier =
-                    Modifier.fillMaxSize().let { base ->
-                        if (pageBackdrop != null) base.appLayerBackdrop(pageBackdrop) else base
-                    },
-                topBar = topBar ?: {},
-                floatingToolbar = floatingToolbar ?: {},
-                floatingToolbarPosition = ToolbarPosition.BottomEnd,
-            ) { innerPadding ->
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().appLayerBackdrop(bodyBackdrop).background(surfaceColor)) {
-                        content(innerPadding)
-                    }
-                    // contentOverlay is inside the root pane capture, so keep its overlay backdrop scoped to
-                    // bodyBackdrop rather than LocalRootOverlayBackdrop to prevent self-sampling.
-                    if (contentOverlay != null) {
-                        CompositionLocalProvider(LocalOverlayBackdrop provides bodyBackdrop) {
-                            contentOverlay(innerPadding)
-                        }
-                    }
-                }
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = topBar ?: {},
+            floatingToolbar = floatingToolbar ?: {},
+            floatingToolbarPosition = ToolbarPosition.BottomEnd,
+        ) { innerPadding ->
+            Box(Modifier.fillMaxSize()) {
+                AppPageBody { content(innerPadding) }
+                contentOverlay?.invoke(innerPadding)
             }
         }
-        if (pageOverlay != null) {
-            CompositionLocalProvider(
-                LocalTopBarBackdrop provides pageBackdrop,
-                LocalOverlayBackdrop provides pageBackdrop,
-            ) {
-                pageOverlay()
-            }
-        }
+        pageOverlay?.invoke(this)
     }
 }

@@ -22,13 +22,15 @@
 
 package com.github.yumeyucca.yumebox.presentation.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ThemeMode
@@ -36,6 +38,7 @@ import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.LocalGlasmioDisplayCutoutFixEnabled
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
@@ -70,38 +73,44 @@ val ThemeMode.label: String
 @Composable
 fun YumeTheme(
     themeMode: ThemeMode? = null,
-    liquidGlass: Boolean = true,
+    liquidGlass: Boolean = false,
     content: @Composable () -> Unit,
 ) = ProvideYumeStrings {
     val isDark = (themeMode ?: ThemeMode.Auto).isDark()
     LocalPlatformSystemUiEffect.current(isDark)
     val colorScheme = remember(isDark) { seedColorScheme(isDark) }
 
-    CompositionLocalProvider(LocalLiquidGlassEnabled provides liquidGlass) {
-        MiuixTheme(colors = colorScheme) { ProvideAppTokens { content() } }
+    val accent = colorScheme.primary
+    val glassScheme = remember(isDark, accent) { glasmioColorScheme(isDark, accent) }
+    // The activity owns window insets. Liquid glass only changes the material, never the page recording.
+    CompositionLocalProvider(LocalGlasmioDisplayCutoutFixEnabled provides false) {
+        GlasmioTheme(
+            isDark = isDark,
+            colorScheme = glassScheme,
+            appearance = GlassAppearance(liquidGlassEnabled = liquidGlass),
+        ) {
+            MiuixTheme(colors = colorScheme) {
+                ProvideAppTokens {
+                    // The root records just the window background; every page then records its own body into the
+                    // layer its route owns, so glass overlays sample the page instead of the shell.
+                    GlasmioBackdropHost(
+                        modifier = Modifier.fillMaxSize(),
+                        sampledContent = {
+                            Box(Modifier.fillMaxSize().background(AppTheme.scheme.surface))
+                        },
+                        overlayContent = { content() },
+                    )
+                }
+            }
+        }
     }
 }
 
-/** Scope Material typography and glass sampling to the control, never to the page behind it. */
+/** Scope a control's own glass source without installing another theme. */
 @Composable
 fun AppGlassContent(
     backdrop: Backdrop = rememberCanvasBackdrop(AppTheme.scheme.surface),
     content: @Composable () -> Unit,
 ) {
-    val accent = AppTheme.scheme.accent
-    val dark = isDarkSurface(AppTheme.scheme.surface)
-    val scheme = remember(dark, accent) { glasmioColorScheme(dark, accent) }
-    // Keep the sampled backdrop stable; the preference changes Glasmio's material effect, not the capture source.
-    val currentBackdrop by rememberUpdatedState(backdrop)
-    val liquidGlass = LocalLiquidGlassEnabled.current
-    // The activity owns window insets. Local controls must not install a view-wide inset listener.
-    CompositionLocalProvider(LocalGlasmioDisplayCutoutFixEnabled provides false) {
-        GlasmioTheme(
-            isDark = dark,
-            colorScheme = scheme,
-            appearance = GlassAppearance(liquidGlassEnabled = liquidGlass),
-        ) {
-            GlasmioBackdropProvider(currentBackdrop, content)
-        }
-    }
+    GlasmioBackdropProvider(backdrop, content)
 }

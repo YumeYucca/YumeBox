@@ -13,20 +13,25 @@
 
 package com.github.yumeyucca.yumebox.screen.moe
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
+import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
 import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
-import com.github.yumeyucca.yumebox.presentation.component.PagerFormSheet
-import io.github.neoruaa.glasmio.ui.GlasmioSheetState
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.neoruaa.glasmio.ui.GlasmioTextField
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 
 /**
  * The part of the home settings the sheet edits as a draft: it is only written back when the user confirms, so a
@@ -41,38 +46,44 @@ internal data class MoeHomeCopy(
 @Composable
 internal fun MoeHomeSettingsSheet(
     show: Boolean,
-    /** Caller-owned so dismissal never re-presents a stale measured height. */
-    sheetState: GlasmioSheetState,
+    session: Int,
     copy: MoeHomeCopy,
     onSaveCopy: (MoeHomeCopy) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Keep the current text during dismissal; start a fresh draft only when the sheet opens.
-    var draft by remember { mutableStateOf(copy) }
-    LaunchedEffect(show) { if (show) draft = copy }
-    PagerFormSheet(
+    // Keep the current text during dismissal; the caller starts a fresh session before opening.
+    var draft by remember(session) { mutableStateOf(copy) }
+    AppBottomSheet(
         show = show,
         title = YumeTxt.Home.Settings.Title,
-        sheetState = sheetState,
-        onDismiss = onDismiss,
-        onConfirm = {
-            onSaveCopy(draft)
-            onDismiss()
+        onDismissRequest = onDismiss,
+        // Two detents, no content sizing: the sheet keeps one height through the keyboard instead of
+        // re-measuring its body on every IME frame.
+        sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = false),
+        endAction = {
+            AppBottomSheetConfirmAction(
+                onClick = {
+                    onSaveCopy(draft)
+                    onDismiss()
+                },
+            )
         },
     ) {
-        FormSheetSection(YumeTxt.Home.Settings.Quote) {
-            GlasmioTextField(
-                value = draft.quote,
-                onValueChange = { draft = draft.copy(quote = it) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            )
-        }
-        FormSheetSection(YumeTxt.Home.Settings.Author) {
-            GlasmioTextField(
-                value = draft.author,
-                onValueChange = { draft = draft.copy(author = it) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            )
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UiDp.dp12)) {
+            FormSheetSection(YumeTxt.Home.Settings.Quote) {
+                GlasmioTextField(
+                    value = draft.quote,
+                    onValueChange = { draft = draft.copy(quote = it) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                )
+            }
+            FormSheetSection(YumeTxt.Home.Settings.Author) {
+                GlasmioTextField(
+                    value = draft.author,
+                    onValueChange = { draft = draft.copy(author = it) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                )
+            }
         }
     }
 }

@@ -27,11 +27,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import io.github.neoruaa.glasmio.glass.render.Backdrop as GlassBackdrop
+import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBlurBackdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurColors
@@ -83,6 +91,27 @@ fun rememberAppLayerBackdrop(): AppLayerBackdrop {
     return remember(backdrop) { AppLayerBackdrop(backdrop) }
 }
 
+/** Samples a Glasmio capture through the Miuix blur API, so one recording feeds both pipelines. */
+@Stable
+class MiuixBackdrop internal constructor(private val source: GlassBackdrop) : MiuixBlurBackdrop {
+    override val isCoordinatesDependent: Boolean get() = source.isCoordinatesDependent
+
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?,
+        downscaleFactor: Float,
+    ) {
+        scale(1f / downscaleFactor, pivot = Offset.Zero) {
+            with(source) { drawBackdrop(density, coordinates, layerBlock) }
+        }
+    }
+}
+
+@Composable
+fun rememberMiuixBackdrop(backdrop: GlassBackdrop?): MiuixBlurBackdrop? =
+    remember(backdrop) { backdrop?.let(::MiuixBackdrop) }
+
 fun Modifier.appLayerBackdrop(backdrop: AppLayerBackdrop): Modifier = layerBackdrop(backdrop.delegate)
 
 fun Modifier.appTextureBlur(
@@ -123,6 +152,16 @@ fun Modifier.appSquircleSurface(
     color: Color,
     radius: Dp,
 ): Modifier = squircleSurface(color, radius)
+
+@Composable
+fun Modifier.appSquircleSurface(
+    color: Color,
+    topStart: Dp,
+    topEnd: Dp,
+    bottomEnd: Dp,
+    bottomStart: Dp,
+): Modifier =
+    squircleSurface(color, topStart = topStart, topEnd = topEnd, bottomEnd = bottomEnd, bottomStart = bottomStart)
 
 @Composable
 fun Modifier.appSquircleBorder(

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -397,7 +398,7 @@ private fun readWallpaperBounds(context: Context, source: String): Pair<Int, Int
         .getOrNull()
 
     val custom = if (source.isBlank()) null else decode { context.contentResolver.openInputStream(source.toUri()) }
-    return custom ?: decode { context.resources.openRawResource(R.drawable.wallpaper) }
+    return custom ?: decode { context.resources.openRawResource(R.raw.wallpaper) }
 }
 
 /**
@@ -546,7 +547,7 @@ private fun SidebarPreviewSwitch(
                 .padding(3.dp)
     ) {
         val halfWidth = maxWidth / 2
-        val thumbOffset by
+        val thumbOffset =
             animateDpAsState(
                 targetValue = if (expanded) halfWidth else 0.dp,
                 animationSpec = tween(durationMillis = 280),
@@ -554,7 +555,7 @@ private fun SidebarPreviewSwitch(
             )
         Box(
             modifier =
-                Modifier.offset(x = thumbOffset)
+                Modifier.offset { IntOffset(thumbOffset.value.roundToPx(), 0) }
                     .width(halfWidth)
                     .fillMaxHeight()
                     .clip(CircleShape)

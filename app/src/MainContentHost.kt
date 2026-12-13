@@ -33,12 +33,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -47,7 +44,6 @@ import androidx.compose.ui.unit.Dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.PaneRestingRoute
-import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStackHost
 import com.github.yumeyucca.yumebox.presentation.navigation.WindowLayoutMode
@@ -61,19 +57,12 @@ import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReserved
 import com.github.yumeyucca.yumebox.presentation.shell.rememberMainPagerFlingBehavior
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
-import com.github.yumeyucca.yumebox.presentation.theme.LocalOverlayBackdrop
-import com.github.yumeyucca.yumebox.presentation.theme.LocalRootOverlayBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.verticalBounceContentTransform
-import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
-import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
-import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
-import io.github.neoruaa.glasmio.glass.glassBackdropSource
-import io.github.neoruaa.glasmio.glass.rememberDetachedSharedGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
-import io.github.neoruaa.glasmio.glass.trackBackdropPosition
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 
 /**
  * Hosts the main pager (and optional tablet dual-pane shell).
@@ -93,7 +82,6 @@ internal fun MainContentHost(
     onSplitLeftFractionChange: (Float) -> Unit,
     onOpenPanel: () -> Unit,
 ) {
-    val detailNavigator = detailStack.navigator
     val visibleBottomBarReservedHeight = rememberBottomBarReservedHeight()
     // The bar yields to the page that hides it, and the space it takes has to yield with it:
     // reserving a full bar's worth of padding while it is hidden left a dead band under every list.
@@ -115,80 +103,58 @@ internal fun MainContentHost(
         DualPaneLayout(
             left = {
                 val surfaceColor = AppTheme.scheme.surface
-                val leftOverlayBackdrop = rememberAppLayerBackdrop()
-                CompositionLocalProvider(
-                    LocalRootOverlayBackdrop provides leftOverlayBackdrop,
-                    LocalOverlayBackdrop provides leftOverlayBackdrop,
-                ) {
-                    AppScaffold { leftPadding ->
-                        Box(Modifier.fillMaxSize().appLayerBackdrop(leftOverlayBackdrop).background(surfaceColor)) {
-                            MainPagerHost(
-                                layoutMode = leftLayoutMode,
-                                mainInnerPadding =
-                                    paneInnerPadding(
-                                        scaffoldPadding = leftPadding,
-                                        reserveBottomBar = true,
-                                        bottomBarReservedHeight = bottomBarReservedHeight,
-                                        horizontalInset = PaneHorizontalInset.Start,
-                                    ),
-                                mainPagerState = mainPagerState,
-                                pagerFlingBehavior = pagerFlingBehavior,
-                                tabs = tabs,
-                                bottomBarVisible = bottomBarVisible,
-                                home = home,
-                                onOpenPanel = onOpenPanel,
-                            )
-                        }
+                AppScaffold { leftPadding ->
+                    Box(Modifier.fillMaxSize().background(surfaceColor)) {
+                        MainPagerHost(
+                            layoutMode = leftLayoutMode,
+                            mainInnerPadding =
+                                paneInnerPadding(
+                                    scaffoldPadding = leftPadding,
+                                    reserveBottomBar = true,
+                                    bottomBarReservedHeight = bottomBarReservedHeight,
+                                    horizontalInset = PaneHorizontalInset.Start,
+                                ),
+                            mainPagerState = mainPagerState,
+                            pagerFlingBehavior = pagerFlingBehavior,
+                            tabs = tabs,
+                            bottomBarVisible = bottomBarVisible,
+                            home = home,
+                            onOpenPanel = onOpenPanel,
+                        )
                     }
                 }
             },
             right = {
                 val surfaceColor = AppTheme.scheme.surface
-                val rightOverlayBackdrop = rememberAppLayerBackdrop()
-                CompositionLocalProvider(
-                    LocalGlassBackdrop provides null,
-                    LocalRootOverlayBackdrop provides rightOverlayBackdrop,
-                    LocalOverlayBackdrop provides rightOverlayBackdrop,
-                ) {
-                    AppScaffold { rightPadding ->
-                        val rightInnerPadding =
-                            paneInnerPadding(
-                                scaffoldPadding = rightPadding,
-                                // The bar belongs to the shell's own bottom, not to this pane.
-                                reserveBottomBar = false,
-                                bottomBarReservedHeight = bottomBarReservedHeight,
-                                horizontalInset = PaneHorizontalInset.End,
-                            )
-                        // The pane shows the node detail only while the stack still holds nothing
-                        // but the
-                        // placeholder root that the proxy tab resets to: anything the user opened
-                        // (a deep
-                        // link, the routing page) therefore always wins over the node pane.
-                        // Remembered so the node pane keeps skipping: a fresh lambda would make it
-                        // recompose every time this pane does.
-                        val openRoutingInPane: () -> Unit =
-                            remember(detailNavigator) {
-                                { detailNavigator.push(Route.RulesAndProviders(RulesProvidersTab.Rules)) }
-                            }
-                        val detailChildStack by detailStack.value.subscribeAsState()
-                        val showProxyNodes =
-                            tabs.settled == BottomBarDestination.Proxy &&
-                                detailChildStack.active.configuration == PaneRestingRoute
-                        Box(Modifier.fillMaxSize().appLayerBackdrop(rightOverlayBackdrop).background(surfaceColor)) {
-                            AnimatedContent(
-                                targetState = showProxyNodes,
-                                modifier = Modifier.fillMaxSize(),
-                                transitionSpec = { verticalBounceContentTransform(forward = targetState) },
-                                label = "split_shell_right_pane",
-                            ) { nodesVisible ->
-                                if (nodesVisible) {
-                                    ProxyShellNodeDetail(
-                                        mainInnerPadding = rightInnerPadding,
-                                        onOpenRouting = openRoutingInPane,
-                                    )
-                                } else {
-                                    RouteStackHost(stack = detailStack)
+                AppScaffold { rightPadding ->
+                    val rightInnerPadding =
+                        paneInnerPadding(
+                            scaffoldPadding = rightPadding,
+                            // The bar belongs to the shell's own bottom, not to this pane.
+                            reserveBottomBar = false,
+                            bottomBarReservedHeight = bottomBarReservedHeight,
+                            horizontalInset = PaneHorizontalInset.End,
+                        )
+                    // The pane shows the node detail only while the stack still holds nothing
+                    // but the placeholder root that the proxy tab resets to: anything the user
+                    // opened therefore always wins over the node pane.
+                    val detailChildStack by detailStack.value.subscribeAsState()
+                    val showProxyNodes =
+                        tabs.settled == BottomBarDestination.Proxy &&
+                            detailChildStack.active.configuration == PaneRestingRoute
+                    Box(Modifier.fillMaxSize().background(surfaceColor)) {
+                        AnimatedContent(
+                            targetState = showProxyNodes,
+                            modifier = Modifier.fillMaxSize(),
+                            transitionSpec = { verticalBounceContentTransform(forward = targetState) },
+                            label = "split_shell_right_pane",
+                        ) { nodesVisible ->
+                            if (nodesVisible) {
+                                AppPageBackdrop {
+                                    ProxyShellNodeDetail(mainInnerPadding = rightInnerPadding)
                                 }
+                            } else {
+                                RouteStackHost(stack = detailStack)
                             }
                         }
                     }
@@ -202,30 +168,24 @@ internal fun MainContentHost(
         )
     } else {
         val surfaceColor = AppTheme.scheme.surface
-        val overlayBackdrop = rememberAppLayerBackdrop()
-        CompositionLocalProvider(
-            LocalRootOverlayBackdrop provides overlayBackdrop,
-            LocalOverlayBackdrop provides overlayBackdrop,
-        ) {
-            AppScaffold { innerPadding ->
-                Box(Modifier.fillMaxSize().appLayerBackdrop(overlayBackdrop).background(surfaceColor)) {
-                    MainPagerHost(
-                        layoutMode = windowLayoutMode,
-                        mainInnerPadding =
-                            paneInnerPadding(
-                                scaffoldPadding = innerPadding,
-                                reserveBottomBar = true,
-                                bottomBarReservedHeight = bottomBarReservedHeight,
-                                horizontalInset = PaneHorizontalInset.Both,
-                            ),
-                        mainPagerState = mainPagerState,
-                        pagerFlingBehavior = pagerFlingBehavior,
-                        tabs = tabs,
-                        bottomBarVisible = bottomBarVisible,
-                        home = home,
-                        onOpenPanel = onOpenPanel,
-                    )
-                }
+        AppScaffold { innerPadding ->
+            Box(Modifier.fillMaxSize().background(surfaceColor)) {
+                MainPagerHost(
+                    layoutMode = windowLayoutMode,
+                    mainInnerPadding =
+                        paneInnerPadding(
+                            scaffoldPadding = innerPadding,
+                            reserveBottomBar = true,
+                            bottomBarReservedHeight = bottomBarReservedHeight,
+                            horizontalInset = PaneHorizontalInset.Both,
+                        ),
+                    mainPagerState = mainPagerState,
+                    pagerFlingBehavior = pagerFlingBehavior,
+                    tabs = tabs,
+                    bottomBarVisible = bottomBarVisible,
+                    home = home,
+                    onOpenPanel = onOpenPanel,
+                )
             }
         }
     }
@@ -273,37 +233,28 @@ private fun MainPagerHost(
     home: MoeHomeFrame,
     onOpenPanel: () -> Unit,
 ) {
-    // The floating bar samples the live pager without replaying it: recording only, no reuse.
-    val pagerBackdrop = rememberLayerBackdrop()
-    val bottomBackdrop = rememberSharedGlassBackdrop(pagerBackdrop, pagerBackdrop)
-    // Sheets and dialogs sample this instead of replaying the live pager display list on every frame of
-    // their open/drag animation. The detached capture is off until a modal is up; while the pager is
-    // parked its texture stays valid, and pages (the home clock included) draw rather than animate
-    // RenderThread-only, so a parked frame means unchanged pixels.
-    val modalActive = remember { mutableStateOf(false) }
-    val pageBackdrop = rememberDetachedSharedGlassBackdrop(bottomBackdrop) { modalActive.value }
-    // Releases the flag when the tab changes under an open modal, so a capture is never held over a
-    // pager that is sliding.
-    val pagerMotion = remember { mutableStateOf(false) }
-    LaunchedEffect(mainPagerState.pagerState) {
-        snapshotFlow { mainPagerState.pagerState.isScrollInProgress }.collect { pagerMotion.value = it }
-    }
-    LaunchedEffect(pagerMotion.value) {
-        if (pagerMotion.value) modalActive.value = false
-    }
+    // Each mounted tab owns its recording. Only the bar shares the settled tab over a solid base.
+    val homeBackdrop = rememberLayerBackdrop()
+    val proxyBackdrop = rememberLayerBackdrop()
+    val configBackdrop = rememberLayerBackdrop()
+    val pageBackdrops =
+        remember(homeBackdrop, proxyBackdrop, configBackdrop) {
+            mapOf(
+                BottomBarDestination.Home to homeBackdrop,
+                BottomBarDestination.Proxy to proxyBackdrop,
+                BottomBarDestination.Config to configBackdrop,
+            )
+        }
+    val base = rememberCanvasBackdrop(AppTheme.scheme.surface)
+    val bottomBackdrop = rememberSharedGlassBackdrop(base, pageBackdrops.getValue(tabs.settled))
     val surface = LocalBottomBarTrailingAction.current?.scrollSurface
     val navigationScroll = rememberGlasmioNavigationScrollState(scrollState = surface, enabled = bottomBarVisible)
     LaunchedEffect(surface, bottomBarVisible) {
         if (surface == null || !bottomBarVisible) navigationScroll.expand()
     }
-    val pagerModifier =
-        Modifier.fillMaxSize()
-            .nestedScroll(navigationScroll.nestedScrollConnection)
-            .glassBackdropSource(pagerBackdrop)
-            .trackBackdropPosition(pagerBackdrop)
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
-            modifier = pagerModifier,
+            modifier = Modifier.fillMaxSize().nestedScroll(navigationScroll.nestedScrollConnection),
             state = mainPagerState.pagerState,
             beyondViewportPageCount = (tabs.visible.size - 1).coerceAtLeast(0),
             flingBehavior = pagerFlingBehavior,
@@ -315,12 +266,10 @@ private fun MainPagerHost(
                     orientation = Orientation.Horizontal,
                 ),
         ) { page ->
+            // While Proxy is being inserted, the old and new slots can briefly both resolve to Config.
+            if (tabs.isTransitioning && page >= tabs.previous.size) return@HorizontalPager
             val destination = tabs.destinationAt(page)
-            // The dialog samples the recorded pager, not the bottom bar or its own window.
-            LaunchedEffect(destination, pagerMotion.value) {
-                modalActive.value = destination == tabs.settled && !pagerMotion.value
-            }
-            CompositionLocalProvider(LocalBlurBackdrop provides pageBackdrop) {
+            AppPageBackdrop(pageBackdrops.getValue(destination)) {
                 MainRootPageContent(
                     state =
                         MainRootPageState(

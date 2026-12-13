@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.markdown.MarkdownContent
@@ -43,8 +44,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 /**
  * Update/changelog dialog with a GitHub-flavored Markdown body and an optional download state.
@@ -102,21 +101,27 @@ fun AppMarkdownDialog(
                     val glasmio = LocalGlasmioDialogButtons.current
                     Box(
                         modifier =
-                            Modifier.matchParentSize().background(
-                                if (glasmio) {
-                                    LocalGlassColors.current.groupedBackground
-                                } else {
-                                    AppTheme.scheme.background
-                                }
-                            ),
+                            Modifier.matchParentSize()
+                                .background(
+                                    if (glasmio) {
+                                        LocalGlassColors.current.groupedBackground
+                                    } else {
+                                        AppTheme.scheme.background
+                                    }
+                                )
+                                // The overlay covers a WebView; consume pointers so links stay inert while busy.
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) awaitPointerEvent()
+                                    }
+                                },
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
                         ) {
-                            if (glasmio) GlasmioProgressIndicator(size = UiDp.dp24)
-                            else InfiniteProgressIndicator()
+                            AppProgress()
                             busyText?.let { text ->
                                 AppText(
                                     text = text,

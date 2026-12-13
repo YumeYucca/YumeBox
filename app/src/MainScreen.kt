@@ -37,10 +37,8 @@ import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
-import com.github.yumeyucca.yumebox.presentation.navigation.LocalNavigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.PaneRestingRoute
-import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.WindowLayoutMode
 import com.github.yumeyucca.yumebox.presentation.navigation.rememberMainPageModel
@@ -52,13 +50,10 @@ import com.github.yumeyucca.yumebox.presentation.shell.LocalBottomBarTrailingAct
 import com.github.yumeyucca.yumebox.presentation.shell.LocalHandlePageChange
 import com.github.yumeyucca.yumebox.presentation.shell.LocalMainPagerState
 import com.github.yumeyucca.yumebox.presentation.shell.MainPagerState
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.moe.LocalUseSystemWallpaper
 import com.github.yumeyucca.yumebox.screen.moe.MoeHomePage
 import com.github.yumeyucca.yumebox.screen.profiles.ProfilesPager
-import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
 import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -88,12 +83,6 @@ internal fun MainScreen(
         )
     val mainPagerState = pageModel.pager
 
-    // Glass backdrop feeding the floating bottom bar's frosted capsule — force-enabled:
-    // glass is the design now (solid fallback only on devices without RuntimeShader), the
-    // legacy blur toggle no longer gates it. The capture draws an opaque surface first so
-    // translucent pages don't bleed through (miuix-blur pattern); keyed on the surface color
-    // so a theme switch re-records with the right base.
-    val glassBackdrop = rememberSurfaceBackdrop(AppTheme.scheme.surface)
     val splitLeftFraction by appSettingsViewModel.splitLeftRatio.state.collectAsState()
     val moeWallpaperUri by appSettingsViewModel.moeWallpaperUri.state.collectAsState()
     val moeWallpaperZoom by appSettingsViewModel.moeWallpaperZoom.state.collectAsState()
@@ -194,7 +183,6 @@ internal fun MainScreen(
         LocalBottomBarTrailingAction provides bottomBarTrailingAction,
         LocalMainPagerState provides mainPagerState,
         LocalHandlePageChange provides handlePageChange,
-        LocalGlassBackdrop provides glassBackdrop,
         LocalUseSystemWallpaper provides useSystemWallpaper,
     ) {
         MainContentHost(
@@ -263,11 +251,6 @@ internal data class MainRootPageState(
 
 @Composable
 internal fun MainRootPageContent(state: MainRootPageState) {
-    val navigator = LocalNavigator.current
-    val detailNavigator = LocalDetailNavigator.current
-    val openRoutingFromProxy: () -> Unit = {
-        (detailNavigator ?: navigator).push(Route.RulesAndProviders(RulesProvidersTab.Rules))
-    }
     when (state.destination) {
         BottomBarDestination.Home -> {
             MoeHomePage(
@@ -285,7 +268,6 @@ internal fun MainRootPageContent(state: MainRootPageState) {
         BottomBarDestination.Proxy -> {
             ProxyPager(
                 mainInnerPadding = state.mainInnerPadding,
-                onOpenRouting = openRoutingFromProxy,
                 isActive = state.isActive,
             )
         }

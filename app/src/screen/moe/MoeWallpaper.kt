@@ -66,7 +66,7 @@ internal fun MoeWallpaperBackground(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val bundledWallpaper = newResourceUri(R.drawable.wallpaper)
+    val bundledWallpaper = newResourceUri(R.raw.wallpaper)
     val useSystemWallpaper = LocalUseSystemWallpaper.current
     val wallpaperRefreshKey = LocalWallpaperRefreshKey.current
     val model by
@@ -160,7 +160,7 @@ private suspend fun readImageBounds(context: Context, model: String): Pair<Int, 
     }
 
 private fun resolveWallpaperModel(context: Context, uri: String): String {
-    val bundledWallpaper = newResourceUri(R.drawable.wallpaper)
+    val bundledWallpaper = newResourceUri(R.raw.wallpaper)
     if (uri.isBlank()) return bundledWallpaper
     if (uri.startsWith("file://")) {
         val path = uri.removePrefix("file://")
@@ -177,7 +177,7 @@ private val systemWallpaperCopyLock = Any()
 
 @SuppressLint("NewApi")
 private fun copySystemWallpaper(context: Context): String {
-    if (!SystemWallpaperAccess.isGranted(context)) return ""
+    if (!SystemWallpaperAccess.isGranted()) return ""
     val target = File(context.cacheDir, "system-wallpaper.jpg")
     // The theme seed and the home backdrop both resolve the system wallpaper; serialize their copies so one never
     // reads a half-written cache file.
@@ -208,9 +208,10 @@ internal fun rememberMoeWallpaperAccentColor(
     val refresh = LocalWallpaperRefreshKey.current
     val accent by
         produceState(fallback, wallpaperUri, useSystemWallpaper, refresh, surface, fallback) {
-            value = withContext(Dispatchers.IO) {
-                readWallpaperAccent(context, wallpaperUri, useSystemWallpaper, isDarkSurface(surface), fallback)
-            }
+            value =
+                withContext(Dispatchers.IO) {
+                    readWallpaperAccent(context, wallpaperUri, useSystemWallpaper, isDarkSurface(surface), fallback)
+                }
         }
     return accent
 }
@@ -221,13 +222,12 @@ private fun readWallpaperAccent(
     useSystemWallpaper: Boolean,
     surfaceIsDark: Boolean,
     fallback: Color,
-): Color =
-    runCatching {
-            val sourceUri = if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
-            val model = resolveWallpaperModel(context, sourceUri)
-            decodeWallpaperAccentSample(context, model)?.let { vibrantWallpaperAccent(it, surfaceIsDark) } ?: fallback
-        }
-        .getOrDefault(fallback)
+): Color = runCatching {
+    val sourceUri = if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
+    val model = resolveWallpaperModel(context, sourceUri)
+    decodeWallpaperAccentSample(context, model)?.let { vibrantWallpaperAccent(it, surfaceIsDark) } ?: fallback
+}
+    .getOrDefault(fallback)
 
 private fun decodeWallpaperAccentSample(context: Context, model: String): Bitmap? = runCatching {
     openWallpaperStream(context, model)?.use { input ->
@@ -244,7 +244,7 @@ private fun decodeWallpaperAccentSample(context: Context, model: String): Bitmap
     .getOrNull()
 
 private fun openWallpaperStream(context: Context, model: String): InputStream? {
-    fun bundled(): InputStream? = runCatching { context.resources.openRawResource(R.drawable.wallpaper) }.getOrNull()
+    fun bundled(): InputStream? = runCatching { context.resources.openRawResource(R.raw.wallpaper) }.getOrNull()
 
     if (model.isBlank()) return bundled()
     val direct =

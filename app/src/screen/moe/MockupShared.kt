@@ -31,7 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 
@@ -69,8 +70,8 @@ internal fun MockupPhoneFrame(
 ) {
     // Cap height so the guide dialog never overflows on tablets / landscape.
     // Portrait phone aspect (~0.46 w/h) is preserved within that cap.
-    val configuration = LocalConfiguration.current
-    val maxFrameHeight = minOf(240.dp, (configuration.screenHeightDp * 0.34f).dp)
+    val density = LocalDensity.current
+    val maxFrameHeight = with(density) { minOf(240.dp, (LocalWindowInfo.current.containerSize.height * 0.34f).toDp()) }
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,

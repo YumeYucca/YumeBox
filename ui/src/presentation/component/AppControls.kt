@@ -24,10 +24,12 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.state.ToggleableState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.RadioButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
@@ -133,4 +135,15 @@ fun AppSlider(
         hapticEffect =
             if (hapticFeedback) SliderDefaults.SliderHapticEffect.Step else SliderDefaults.SliderHapticEffect.Edge,
     )
+}
+
+/**
+ * The app's only progress indicator, always drawn at Miuix's default diameter. It deliberately exposes neither a size
+ * nor a modifier parameter: call-site sizing is banned repo-wide, so wrap it in a Box to centre it instead. It is
+ * Miuix's [InfiniteProgressIndicator]; the Glasmio ring is disabled repo-wide, so call this instead of importing
+ * `GlasmioProgressIndicator` or `InfiniteProgressIndicator` directly.
+ */
+@Composable
+fun AppProgress(color: Color = AppTheme.scheme.content) {
+    InfiniteProgressIndicator(color = color)
 }

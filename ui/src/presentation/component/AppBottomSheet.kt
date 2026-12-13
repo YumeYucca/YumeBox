@@ -27,13 +27,17 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -130,7 +134,7 @@ fun AppBottomSheet(
             visible = show,
             onDismissRequest = onDismissRequest,
             modifier = modifier,
-            fitContent = fitContent,
+            fitContent = fitContent || busyCompact,
             title = title,
             sheetState = sheetState,
             skipPartiallyExpanded = sheetState.skipPartiallyExpanded,
@@ -145,8 +149,8 @@ fun AppBottomSheet(
         ) {
             trackContent()
             val viewport = when {
-                !fitContent -> Modifier.fillMaxSize()
                 busyCompact -> Modifier.fillMaxWidth()
+                !fitContent -> Modifier.fillMaxSize()
                 else -> Modifier.fillMaxWidth().animateContentSize(SheetSizeSpec)
             }
             Box(viewport.padding(LocalGlasmioSheetContentPadding.current).clipToBounds()) {
@@ -155,8 +159,26 @@ fun AppBottomSheet(
                     AnimatedContent(
                         targetState = busy,
                         transitionSpec = {
-                            fadeIn(tween(140)) togetherWith fadeOut(tween(90)) using
-                                SizeTransform(clip = false) { _, _ -> tween(240) }
+                            val enter =
+                                if (targetState) {
+                                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } +
+                                        fadeIn(tween(240))
+                                } else {
+                                    slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 } +
+                                        fadeIn(tween(200))
+                                }
+                            val exit =
+                                if (targetState) {
+                                    slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 } +
+                                        fadeOut(tween(200))
+                                } else {
+                                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } +
+                                        fadeOut(tween(240))
+                                }
+                            (enter togetherWith exit) using
+                                SizeTransform(clip = false) { _, _ ->
+                                    tween(300, easing = FastOutSlowInEasing)
+                                }
                         },
                         label = "sheet_compact_progress",
                     ) { loading ->
@@ -169,8 +191,9 @@ fun AppBottomSheet(
                             }
                         } else {
                             val body = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+                            val form = if (fitContent) Modifier else Modifier.fillMaxHeight()
                             Column(
-                                Modifier.fillMaxWidth().then(body)
+                                form.fillMaxWidth().then(body)
                                     .padding(horizontal = insideMargin.width)
                                     .padding(bottom = insideMargin.height)
                             ) { content() }

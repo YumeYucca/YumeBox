@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
+import com.github.yumeyucca.yumebox.presentation.component.AppProgress
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import java.util.Locale
 import org.commonmark.ext.autolink.AutolinkExtension
@@ -58,7 +59,6 @@ import org.commonmark.ext.gfm.tables.TablesExtension
 import org.commonmark.ext.task.list.items.TaskListItemsExtension
 import org.commonmark.parser.Parser
 import org.commonmark.renderer.html.HtmlRenderer
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val MarkdownBaseUrl = "https://github.com/YumeYucca/YumeBox/"
@@ -158,7 +158,7 @@ fun MarkdownContent(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                InfiniteProgressIndicator()
+                AppProgress()
             }
         }
     }

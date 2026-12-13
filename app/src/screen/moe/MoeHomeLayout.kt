@@ -20,7 +20,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -210,13 +209,12 @@ private fun MoeHomePanel(
         modifier =
             Modifier.fillMaxSize()
                 .padding(start = lerpDp(UiDp.dp0, contentStart, sidebar))
-                .background(
+                .appSquircleSurface(
                     color = state.contentSurface,
-                    shape =
-                        RoundedCornerShape(
-                            topStart = corner,
-                            bottomStart = corner,
-                        ),
+                    topStart = corner,
+                    topEnd = UiDp.dp0,
+                    bottomEnd = UiDp.dp0,
+                    bottomStart = corner,
                 )
     ) {
         MoeHeroCard(
@@ -444,7 +442,7 @@ private fun MoeTabletHomeLayout(
         // No wallpaper sits behind this pane, so the glass has nothing to separate the rail from
         // the panel with; a hairline draws the boundary instead.
         AppVerticalDivider()
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             MoeTabletHomePanel(
                 state = state,
                 greetingColor = greetingColor,

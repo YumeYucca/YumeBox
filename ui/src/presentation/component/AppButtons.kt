@@ -40,16 +40,13 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalGlassBackdrop
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 
 enum class AppButtonEmphasis {
@@ -133,9 +130,6 @@ enum class AppIconButtonStyle {
 
     /** Inherits the glass material from the enclosing toolbar or sheet header. */
     Glass,
-
-    /** Uses the navigation bar's backdrop and floating shadow. */
-    NavigationGlass,
 }
 
 /** An icon action whose size or minimum size can be overridden with [modifier]. */
@@ -163,21 +157,11 @@ fun AppIconButton(
                     modifier = modifier.semantics { role = Role.Button },
                     content = content,
                 )
-            enabled && style == AppIconButtonStyle.NavigationGlass ->
-                GlassIconButton(
-                    onClick = onClick,
-                    modifier = modifier.semantics { role = Role.Button },
-                    backdrop = LocalGlassBackdrop.current?.delegate,
-                    size = GlassNavigationBarDefaults.Height,
-                    shadow = GlassShadows.Float,
-                    content = content,
-                )
             else -> {
-                val glass = style == AppIconButtonStyle.Glass || style == AppIconButtonStyle.NavigationGlass
+                val glass = style == AppIconButtonStyle.Glass
                 val size =
                     when (style) {
                         AppIconButtonStyle.Glass -> Modifier.size(AppGlassDefaults.ButtonSize)
-                        AppIconButtonStyle.NavigationGlass -> Modifier.size(GlassNavigationBarDefaults.Height)
                         else -> Modifier.defaultMinSize(minWidth = UiDp.dp40, minHeight = UiDp.dp40)
                     }
                 val surface =

@@ -33,8 +33,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,20 +57,19 @@ internal fun HomePreviewGuideDialog(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var page by remember { mutableStateOf(GuidePage.Preview) }
-    var accessGranted by remember { mutableStateOf(SystemWallpaperAccess.isGranted(context)) }
-    LaunchedEffect(show) { if (show) page = GuidePage.Preview }
+    var accessGranted by remember { mutableStateOf(SystemWallpaperAccess.isGranted()) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                accessGranted = SystemWallpaperAccess.isGranted(context)
+                accessGranted = SystemWallpaperAccess.isGranted()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val configuration = LocalConfiguration.current
-    // Keep the dialog body within ~70% of screen height so title/buttons stay reachable.
-    val contentMaxHeight = (configuration.screenHeightDp * 0.70f).dp
+    val density = LocalDensity.current
+    // Keep the dialog body within ~70% of the window height so title/buttons stay reachable.
+    val contentMaxHeight = with(density) { (LocalWindowInfo.current.containerSize.height * 0.70f).toDp() }
 
     AppDialog(
         show = show,

@@ -29,10 +29,13 @@ import android.os.BatteryManager
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +51,7 @@ import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
 import com.github.yumeyucca.yumebox.presentation.component.AppMarkdownDialog
+import com.github.yumeyucca.yumebox.presentation.component.recordAppPageBody
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
 import com.github.yumeyucca.yumebox.presentation.icon.yume.PackageCheck
@@ -68,7 +72,6 @@ import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
 import com.github.yumeyucca.yumebox.update.AppUpdateDownloadState
 import com.github.yumeyucca.yumebox.update.AppUpdateViewModel
-import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
@@ -117,9 +120,7 @@ fun MoeHomePage(
 
     val batteryPercent = rememberMoeBatteryPercent(context)
     var showHomeSettingsSheet by remember { mutableStateOf(false) }
-    // Owned here, not inside the sheet: dismissal restores the state, and a sheet-scoped one would re-present with the
-    // stale content height it was measured at. A large-detent state also keeps the sheet out of content sizing.
-    val homeSettingsSheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
+    var homeSettingsSession by remember { mutableIntStateOf(0) }
     var showUpdateDialog by remember(update) { mutableStateOf(false) }
     var wallpaperRefreshKey by remember { mutableIntStateOf(0) }
 
@@ -312,17 +313,22 @@ fun MoeHomePage(
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                 openWallpaperEditor()
             },
-            openSettings = { showHomeSettingsSheet = true },
+            openSettings = {
+                homeSettingsSession++
+                showHomeSettingsSheet = true
+            },
             toggleProxy = handleProxyAction,
             openUpdate = { showUpdateDialog = true },
         )
     CompositionLocalProvider(LocalWallpaperRefreshKey provides wallpaperRefreshKey) {
-        with(actions) { MoeHomeLayout(layoutState, homeLayout) }
+        Box(Modifier.fillMaxSize().recordAppPageBody()) {
+            with(actions) { MoeHomeLayout(layoutState, homeLayout) }
+        }
     }
 
     MoeHomeSettingsSheet(
         show = showHomeSettingsSheet,
-        sheetState = homeSettingsSheetState,
+        session = homeSettingsSession,
         copy =
             MoeHomeCopy(
                 quote = moe.moeHomeQuote,

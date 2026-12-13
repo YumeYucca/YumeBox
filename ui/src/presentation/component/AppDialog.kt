@@ -34,7 +34,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.Backdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -43,8 +46,8 @@ sealed interface AppDialogHost {
     /** The default solid dialog in the scaffold's overlay host. */
     data object Overlay : AppDialogHost
 
-    /** A scaffold overlay with frosted material, or an opaque fallback if [backdrop] is null. */
-    data class Glass(val backdrop: AppLayerBackdrop?) : AppDialogHost
+    /** A frosted alert sampling [backdrop], or an opaque fallback if [backdrop] is null. */
+    data class Glass(val backdrop: Backdrop?) : AppDialogHost
 
     /** A separate dialog window, independent of the scaffold's overlay host. */
     data object Window : AppDialogHost
@@ -77,12 +80,22 @@ fun AppDialog(
         )
         return
     }
+    // [AppDialogHost.Glass] feeds a frosted alert its own capture; a null backdrop keeps the documented
+    // opaque fallback. Everything else samples the page recording the scaffold's body shares through
+    // [LocalBlurBackdrop], so an alert and its page sheet see the same capture.
+    val glassBackdrop: Backdrop =
+        if (host is AppDialogHost.Glass) {
+            host.backdrop ?: rememberCanvasBackdrop(AppTheme.scheme.surface)
+        } else {
+            LocalBlurBackdrop.current
+        }
     GlasmioPresentation(show, onDismissFinished) { trackContent ->
         GlasmioAlertDialog(
             visible = show,
             modifier = modifier,
             title = title,
             message = summary,
+            backdrop = glassBackdrop,
             buttons = buttons,
             onDismissRequest = onDismissRequest,
         ) {
@@ -117,12 +130,10 @@ internal fun GlasmioPresentation(
         return
     }
     if (!presented) SideEffect { presented = true }
-    AppGlassContent {
-        presentation {
-            DisposableEffect(Unit) {
-                mounted = true
-                onDispose { mounted = false }
-            }
+    presentation {
+        DisposableEffect(Unit) {
+            mounted = true
+            onDispose { mounted = false }
         }
     }
 }

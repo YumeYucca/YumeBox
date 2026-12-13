@@ -35,7 +35,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
-import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -45,32 +44,46 @@ fun SegmentedTabRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     tabHeight: Dp = GlassSegmentedTabRowDefaults.Height,
-    backdrop: AppLayerBackdrop? = null,
-    showShadow: Boolean = true,
 ) {
     if (tabs.isEmpty()) return
 
     Box(modifier = modifier.fillMaxWidth()) {
         // A sticky header is inside the page capture. Sample a sibling instead of its own ancestor.
-        val trackBackdrop = backdrop ?: rememberSurfaceBackdrop(AppTheme.scheme.surface)
-        if (backdrop == null) {
-            Spacer(Modifier.matchParentSize().appLayerBackdrop(trackBackdrop))
-        }
+        val trackBackdrop = rememberSurfaceBackdrop(AppTheme.scheme.surface)
+        Spacer(Modifier.matchParentSize().appLayerBackdrop(trackBackdrop))
         GlassSegmentedTabRow(
             tabs = tabs,
             selectedIndex = selectedTabIndex,
             onSelect = onTabSelected,
             backdrop = trackBackdrop.delegate,
             modifier = Modifier.fillMaxWidth(),
-            shadow = if (showShadow) GlassShadows.Float else null,
+            // No shadow anywhere: the row sits on the page, not above it.
+            shadow = null,
             height = tabHeight,
         )
     }
 }
 
+/** Vertical band padding of a pinned segmented row, so rows scrolling underneath never reach the row itself. */
+private val SegmentedTabBandPadding: Dp = UiDp.dp4
+
+/**
+ * The surface band a pinned row sits in. The tab row's gutter is transparent and the row casts no shadow, so the band
+ * is what hides the rows scrolling underneath it; [bottomPadding] adds clearance under the band for content docked
+ * right beneath it.
+ */
+@Composable
+private fun segmentedTabsBand(bottomPadding: Dp = UiDp.dp0): Modifier =
+    Modifier.fillMaxWidth()
+        .background(MiuixTheme.colorScheme.surface)
+        .padding(top = SegmentedTabBandPadding, bottom = SegmentedTabBandPadding + bottomPadding)
+
 /**
  * Pins a segmented row to the top of a lazy list. The surface-coloured band is load-bearing: the tab row's gutter is
  * transparent, so rows scrolling underneath would otherwise show through it.
+ *
+ * [bottomPadding] adds clearance under the band for content docked directly beneath it instead of following the row in
+ * the list: a spacer row ahead of such a plugin would scroll away while the tab row stays pinned.
  */
 fun LazyListScope.stickySegmentedTabs(
     key: Any,
@@ -80,11 +93,10 @@ fun LazyListScope.stickySegmentedTabs(
     tabHeight: Dp = GlassSegmentedTabRowDefaults.Height,
     // Horizontal inset of the row itself; pass [UiDp.dp0] for a full-bleed row.
     tabRowPadding: Dp = UiDp.dp12,
+    bottomPadding: Dp = UiDp.dp0,
 ) {
     stickyHeader(key = key) {
-        Box(
-            modifier = Modifier.fillMaxWidth().background(MiuixTheme.colorScheme.surface).padding(vertical = UiDp.dp4)
-        ) {
+        Box(modifier = segmentedTabsBand(bottomPadding)) {
             SegmentedTabRow(
                 tabs = tabs,
                 selectedTabIndex = selectedTabIndex,

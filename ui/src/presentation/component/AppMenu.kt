@@ -29,6 +29,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.Backdrop
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
@@ -97,7 +99,8 @@ private fun AppDropdownEntry.toDropdownEntry(): DropdownEntry =
 
 /**
  * The anchored glass dropdown: the icon in [anchorContent] morphs into a menu of [entries]. The anchor must also be
- * attached to the pressed control with [appPopupAnchor]/[appPopupAnchorContent].
+ * attached to the pressed control with [appPopupAnchor]/[appPopupAnchorContent]. The menu samples the page recording by
+ * default, like every other modal surface.
  */
 @Composable
 fun BoxScope.AppIconDropdownMenu(
@@ -106,7 +109,7 @@ fun BoxScope.AppIconDropdownMenu(
     anchor: AppPopupAnchor,
     anchorContent: @Composable () -> Unit,
     entries: List<AppDropdownEntry>,
-    backdrop: AppLayerBackdrop? = null,
+    backdrop: Backdrop? = LocalBlurBackdrop.current,
 ) {
     GlassIconDropdownMenu(
         show = show,
@@ -114,6 +117,6 @@ fun BoxScope.AppIconDropdownMenu(
         anchor = anchor.delegate,
         anchorContent = anchorContent,
         entries = entries.map { it.toDropdownEntry() },
-        backdrop = backdrop?.delegate,
+        backdrop = rememberMiuixBackdrop(backdrop),
     )
 }
