@@ -291,6 +291,26 @@ class YumePackagingPlugin : Plugin<Project> {
             val allowUnsigned = project.providers.gradleProperty("allow.unsigned").map(String::toBoolean).orElse(false)
             listOf("debug", "release").forEach { variant ->
                 val suffix = variant.replaceFirstChar(Char::uppercaseChar)
+                val runtimeCoordinates =
+                    app.tasks.register("write${suffix}RuntimeCoordinates", WriteRuntimeCoordinatesTask::class.java) {
+                        task ->
+                        task.coordinates.set(
+                            app.configurations.named("${variant}RuntimeClasspath").map { configuration ->
+                                configuration.incoming.resolutionResult.allComponents
+                                    .mapNotNull { component ->
+                                        val identifier = component.id
+                                        if (identifier is ModuleComponentIdentifier)
+                                            "${identifier.group}:${identifier.module}:${identifier.version}"
+                                        else null
+                                    }
+                                    .distinct()
+                                    .sorted()
+                            }
+                        )
+                        task.outputFile.set(
+                            app.layout.buildDirectory.file("intermediates/yumebox/$variant-runtime-coordinates.txt")
+                        )
+                    }
                 val packageTask =
                     project.tasks.register("package$suffix", PackageApkTask::class.java) { task ->
                         task.dependsOn(write)
@@ -306,16 +326,7 @@ class YumePackagingPlugin : Plugin<Project> {
                                 if (signedApk.get().asFile.isFile) signedApk.get() else unsignedApk.get()
                             }
                         )
-                        task.coordinates.set(
-                            app.configurations.named("${variant}RuntimeClasspath").map { configuration ->
-                                configuration.incoming.resolutionResult.allComponents.mapNotNull { component ->
-                                    val identifier = component.id
-                                    if (identifier is ModuleComponentIdentifier)
-                                        "${identifier.group}:${identifier.module}:${identifier.version}"
-                                    else null
-                                }
-                            }
-                        )
+                        task.coordinatesFile.set(runtimeCoordinates.flatMap { it.outputFile })
                         if (variant == "release") {
                             val pack = project.project(":pack")
                             task.dependsOn(pack.tasks.named("assembleRelease"))
@@ -325,6 +336,20 @@ class YumePackagingPlugin : Plugin<Project> {
                 packageTask.configure { it.group = "distribution" }
             }
         }
+    }
+}
+
+@CacheableTask
+abstract class WriteRuntimeCoordinatesTask : DefaultTask() {
+    @get:Input abstract val coordinates: ListProperty<String>
+
+    @get:OutputFile abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun write() {
+        val destination = outputFile.get().asFile
+        destination.parentFile?.mkdirs()
+        destination.writeText(coordinates.get().joinToString(System.lineSeparator()))
     }
 }
 
@@ -340,22 +365,25 @@ abstract class PackageApkTask : DefaultTask() {
 
     @get:Optional @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val loaderAar: RegularFileProperty
 
-    @get:Input abstract val coordinates: ListProperty<String>
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val coordinatesFile: RegularFileProperty
 
     @TaskAction
     fun pack() {
+        val coordinates =
+            coordinatesFile
+                .get()
+                .asFile
+                .readLines()
+                .filter { it.isNotBlank() }
+                .map { value ->
+                    val parts = value.split(':')
+                    Coordinate(parts[0], parts[1], parts[2])
+                }
         packageCompiledApk(
             File(rootPath.get()),
             variant.get(),
             allowUnsigned.get(),
-            CompiledAndroidOutput(
-                apk.get().asFile,
-                loaderAar.orNull?.asFile,
-                coordinates.get().map { value ->
-                    val parts = value.split(':')
-                    Coordinate(parts[0], parts[1], parts[2])
-                },
-            ),
+            CompiledAndroidOutput(apk.get().asFile, loaderAar.orNull?.asFile, coordinates),
         )
     }
 }
