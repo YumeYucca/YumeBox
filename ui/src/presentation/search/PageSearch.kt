@@ -23,6 +23,12 @@
 package com.github.yumeyucca.yumebox.presentation.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +44,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +63,9 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import io.github.neoruaa.glasmio.ui.GlasmioSearchToolbar
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.Search
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Presentation state of one screen's page search: whether the Glasmio search toolbar is docked at the page bottom.
@@ -106,7 +116,8 @@ fun PageSearchState.SearchAction(contentDescription: String, enabled: Boolean = 
  * Docks [GlasmioSearchToolbar] over the page content while [PageSearchState.isActive].
  *
  * The internal [TextFieldValue] carries the selection the user is editing; [query] remains the source of truth and
- * resets it whenever the owner changes the query from outside.
+ * resets it whenever the owner changes the query from outside. Closing keeps the query until the exit animation
+ * settles, so the list does not swap back underneath the disappearing field.
  */
 @Composable
 fun PageSearchState.PageSearchLayout(
@@ -117,54 +128,77 @@ fun PageSearchState.PageSearchLayout(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
     var input by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    var pendingClear by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(query) {
         if (input.text != query) input = TextFieldValue(query, TextRange(query.length))
+    }
+
+    // Reopening during the exit cancels the clear: the query never left, so the field and list stay in sync.
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            pendingClear?.cancel()
+            pendingClear = null
+        }
     }
 
     fun dismiss() {
         close()
         focusManager.clearFocus(force = true)
         keyboard?.hide()
-        input = TextFieldValue()
-        currentOnQueryChange("")
+        pendingClear?.cancel()
+        pendingClear =
+            scope.launch {
+                delay(SearchExitMillis)
+                input = TextFieldValue()
+                currentOnQueryChange("")
+            }
     }
 
     BackHandler(enabled = isActive) { dismiss() }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        if (!isActive) return@Box
-        AppGlassContent {
-            GlasmioSearchToolbar(
-                query = input,
-                onQueryChange = {
-                    input = it
-                    currentOnQueryChange(it.text)
-                },
-                onSearch = {
-                    focusManager.clearFocus(force = true)
-                    keyboard?.hide()
-                },
-                onCancel = { dismiss() },
-                cancelLabel = YumeTxt.Component.Button.Cancel,
-                placeholder = placeholder,
-                autoFocus = true,
-                focusRequester = focusRequester,
-                modifier =
-                    modifier
-                        .fillMaxWidth()
-                        .imePadding()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 12.dp),
-            )
+        AnimatedVisibility(
+            visible = isActive,
+            enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 },
+            exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 },
+        ) {
+            AppGlassContent {
+                GlasmioSearchToolbar(
+                    query = input,
+                    onQueryChange = {
+                        input = it
+                        currentOnQueryChange(it.text)
+                    },
+                    onSearch = {
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                    },
+                    onCancel = { dismiss() },
+                    cancelLabel = YumeTxt.Component.Button.Cancel,
+                    placeholder = placeholder,
+                    autoFocus = true,
+                    focusRequester = focusRequester,
+                    modifier =
+                        modifier
+                            .fillMaxWidth()
+                            .imePadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }
 
 /** Height a page list appends to its bottom padding while the docked search pill is open. */
 val SearchClearance: Dp = 80.dp
+
+/** Exit fade/slide (120 ms); the query clears after it settles so the list cannot swap under the field. */
+private const val SearchExitMillis = 180L
 
 /** Reserves the docked toolbar's height at the end of a page list while search is open. */
 fun LazyListScope.pageSearchClearance(visible: Boolean) {

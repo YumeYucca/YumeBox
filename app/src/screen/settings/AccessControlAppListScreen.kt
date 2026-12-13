@@ -22,35 +22,28 @@
 
 package com.github.yumeyucca.yumebox.screen.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
+import com.github.yumeyucca.yumebox.presentation.search.PageSearchState
+import com.github.yumeyucca.yumebox.presentation.search.SearchAction
+import com.github.yumeyucca.yumebox.presentation.search.SearchClearance
+import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import io.github.neoruaa.glasmio.ui.GlasmioSearchToolbar
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.ListFilter
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.Search
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
@@ -72,33 +65,8 @@ fun AccessControlAppListScreen() {
 
     var filtersVisible by remember { mutableStateOf(false) }
     var filtersSession by remember { mutableIntStateOf(0) }
-    var searching by remember { mutableStateOf(false) }
-    var searchInput by remember { mutableStateOf(TextFieldValue()) }
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val searchFocus = remember { FocusRequester() }
-    val searchBarInset by
-        animateDpAsState(
-            targetValue = if (searching) SearchBarHeight else 0.dp,
-            animationSpec = tween(180),
-            label = "accessControlSearchBarInset",
-        )
-    val closeSearch: () -> Unit = {
-        focus.clearFocus(force = true)
-        keyboard?.hide()
-        searching = false
-    }
-    // Clear the query only after the bar's exit and the inset settle: clearing it together with the
-    // flag swaps the whole list back to the unfiltered set underneath the disappearing field.
-    LaunchedEffect(searching) {
-        // Skip the first composition: there is nothing to clear until a query was typed.
-        if (searching || searchInput.text.isEmpty()) return@LaunchedEffect
-        delay(SearchBarExitMillis)
-        searchInput = TextFieldValue()
-        viewModel.onSearchQueryChange("")
-    }
-
-    BackHandler(enabled = searching, onBack = closeSearch)
+    val search = rememberPageSearchState()
+    val searchClearance = if (search.isActive) SearchClearance else UiDp.dp0
 
     InstalledAppsPermissionRequest(
         needsPermission = uiState.needsMiuiPermission,
@@ -111,38 +79,24 @@ fun AccessControlAppListScreen() {
             viewModel = viewModel,
             apps = result.apps,
             refreshing = refreshing || result.criteria != criteria || uiState.isLoading,
-            searchBarInset = searchBarInset,
-            onSearchClick = {
-                if (searching) searchFocus.requestFocus() else searching = true
-            },
+            searchClearance = searchClearance,
+            search = search,
             onFilterClick = {
                 // Leave search first so the sheet never opens over a live query.
-                if (searching) closeSearch()
+                if (search.isActive) {
+                    search.close()
+                    viewModel.onSearchQueryChange("")
+                }
                 filtersSession++
                 filtersVisible = true
             },
         )
 
-        AnimatedVisibility(
-            visible = searching,
-            modifier =
-                Modifier.align(Alignment.BottomCenter)
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
-            enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 },
-            exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 },
-        ) {
-            AccessControlAppListSearchBar(
-                query = searchInput,
-                onQueryChange = {
-                    searchInput = it
-                    viewModel.onSearchQueryChange(it.text)
-                },
-                onCancel = closeSearch,
-                focusRequester = searchFocus,
-            )
-        }
+        search.PageSearchLayout(
+            query = uiState.searchQuery,
+            onQueryChange = viewModel::onSearchQueryChange,
+            placeholder = YumeTxt.AccessControl.Search.Placeholder,
+        )
     }
 
     AccessControlFilterSheet(
@@ -168,8 +122,8 @@ private fun AccessControlAppListScaffold(
     viewModel: AccessControlViewModel,
     apps: List<AccessControlViewModel.AppInfo>,
     refreshing: Boolean,
-    searchBarInset: Dp,
-    onSearchClick: () -> Unit,
+    searchClearance: Dp,
+    search: PageSearchState,
     onFilterClick: () -> Unit,
 ) {
     val scrollBehavior = key(refreshing) { rememberAppScrollBehavior() }
@@ -180,7 +134,7 @@ private fun AccessControlAppListScaffold(
         topBar = {
             AccessControlAppListTopBar(
                 scrollBehavior = scrollBehavior,
-                onSearchClick = onSearchClick,
+                search = search,
                 onFilterClick = onFilterClick,
             )
         }
@@ -212,7 +166,7 @@ private fun AccessControlAppListScaffold(
                     apps = apps,
                     uiState = uiState,
                     viewModel = viewModel,
-                    searchBarInset = searchBarInset,
+                    searchClearance = searchClearance,
                 )
             }
         }
@@ -223,19 +177,14 @@ private fun AccessControlAppListScaffold(
 @Composable
 private fun AccessControlAppListTopBar(
     scrollBehavior: AppScrollBehavior,
-    onSearchClick: () -> Unit,
+    search: PageSearchState,
     onFilterClick: () -> Unit,
 ) {
     TopBar(
         title = YumeTxt.AccessControl.AppList.ScreenTitle,
         scrollBehavior = scrollBehavior,
         actions = {
-            AppBarIconButton(onClick = onSearchClick) {
-                AppIcon(
-                    imageVector = Lucide.Search,
-                    contentDescription = YumeTxt.Component.Editor.Action.Search,
-                )
-            }
+            search.SearchAction(YumeTxt.Component.Editor.Action.Search)
             AppBarIconButton(onClick = onFilterClick) {
                 AppIcon(
                     imageVector = Lucide.ListFilter,
@@ -281,7 +230,7 @@ private fun AccessControlAppListContent(
     apps: List<AccessControlViewModel.AppInfo>,
     uiState: AccessControlViewModel.UiState,
     viewModel: AccessControlViewModel,
-    searchBarInset: Dp,
+    searchClearance: Dp,
 ) {
     val spacing = AppTheme.spacing
     if (apps.isEmpty() && uiState.searchQuery.isNotBlank()) {
@@ -294,7 +243,7 @@ private fun AccessControlAppListContent(
                 Modifier.fillMaxSize()
                     .padding(
                         top = innerPadding.calculateTopPadding(),
-                        bottom = maxOf(innerPadding.calculateBottomPadding(), keyboard) + searchBarInset,
+                        bottom = maxOf(innerPadding.calculateBottomPadding(), keyboard) + searchClearance,
                         start = startPadding,
                         end = endPadding,
                     ),
@@ -309,7 +258,7 @@ private fun AccessControlAppListContent(
         contentPadding =
             PaddingValues(
                 top = innerPadding.calculateTopPadding() + spacing.space6,
-                bottom = innerPadding.calculateBottomPadding() + searchBarInset,
+                bottom = innerPadding.calculateBottomPadding() + searchClearance,
                 start = startPadding,
                 end = endPadding,
             ),
@@ -317,38 +266,3 @@ private fun AccessControlAppListContent(
         accessControlAppItems(apps, uiState, viewModel)
     }
 }
-
-/** The Glasmio search pill docked above the navigation bar; the list underneath filters live. */
-@Composable
-private fun AccessControlAppListSearchBar(
-    query: TextFieldValue,
-    onQueryChange: (TextFieldValue) -> Unit,
-    onCancel: () -> Unit,
-    focusRequester: FocusRequester,
-) {
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-
-    // The route body owns the only page backdrop; sampling it from inside would blur its own ancestors.
-    AppGlassContent {
-        GlasmioSearchToolbar(
-            query = query,
-            onQueryChange = onQueryChange,
-            onSearch = {
-                focus.clearFocus(force = true)
-                keyboard?.hide()
-            },
-            onCancel = onCancel,
-            cancelLabel = YumeTxt.Component.Button.Cancel,
-            placeholder = YumeTxt.AccessControl.Search.Placeholder,
-            focusRequester = focusRequester,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/** The toolbar's 48dp pill plus the caller's vertical padding, reserved at the list's end. */
-private val SearchBarHeight = 72.dp
-
-/** Exit fade/slide (120 ms) outlasted by the inset (180 ms); the query clears after both settle. */
-private const val SearchBarExitMillis = 180L
