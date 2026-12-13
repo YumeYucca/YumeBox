@@ -51,17 +51,6 @@ internal fun deepLinkOf(uri: Uri): DeepLink? =
 
         "screen" ->
             if (uri.lastPathSegment == "override") DeepLink.Page(BottomBarDestination.Config, openOverrides = true)
-            else screenRouteOf(uri.lastPathSegment)?.let(DeepLink::Screen)
-        else -> null
-    }
-
-private fun screenRouteOf(name: String?): Route? =
-    when (name) {
-        "appsettings" -> Route.AppSettings
-        "network" -> Route.NetworkSettings
-        "about" -> Route.About
-        "access" -> Route.AccessControl
-        "traffic" -> Route.TrafficStatistics
-        "connection" -> Route.Connection
+            else RouteCatalog.screenOf(uri.lastPathSegment)?.let(DeepLink::Screen)
         else -> null
     }
