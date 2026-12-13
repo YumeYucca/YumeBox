@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
 class ProfilesViewModel(
@@ -61,6 +63,11 @@ class ProfilesViewModel(
     val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
 
     private var refreshGeneration = 0
+    private val orderLock = Mutex()
+    private var orderGeneration = 0
+
+    private val _updatingProfiles = MutableStateFlow<Set<UUID>>(emptySet())
+    val updatingProfiles = _updatingProfiles.asStateFlow()
 
     private val _downloadProgress = MutableStateFlow<DownloadProgress?>(null)
     val downloadProgress: StateFlow<DownloadProgress?> = _downloadProgress.asStateFlow()
@@ -76,10 +83,14 @@ class ProfilesViewModel(
         viewModelScope.launch {
             try {
                 setLoading(true)
-                val allProfiles = profilesRepository.queryAllProfiles()
-
-                if (generation != refreshGeneration) return@launch
-                _profiles.value = allProfiles
+                // A drag can move rows while the query is suspended. Read again after its write.
+                while (generation == refreshGeneration) {
+                    val order = orderGeneration
+                    val allProfiles = orderLock.withLock { profilesRepository.queryAllProfiles() }
+                    if (order != orderGeneration) continue
+                    if (generation == refreshGeneration) _profiles.value = allProfiles
+                    break
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 if (generation != refreshGeneration) return@launch
@@ -178,16 +189,16 @@ class ProfilesViewModel(
     @Suppress("TooGenericExceptionCaught")
     fun updateProfile(uuid: UUID) {
         viewModelScope.launch {
+            if (uuid in _updatingProfiles.value) return@launch
+            _updatingProfiles.value += uuid
             try {
-                setLoading(true)
                 importProfile(uuid)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.e(error, "Failed to update profile")
                 showError(YumeTxt.ProfilesVM.Message.UpdateFailed.format(error.message ?: "Unknown"))
-                _downloadProgress.value = null
             } finally {
-                setLoading(false)
+                _updatingProfiles.value -= uuid
             }
         }
     }
@@ -210,8 +221,9 @@ class ProfilesViewModel(
     ) {
         if (patch == null && pickedConfigFile == null) return
         viewModelScope.launch {
+            if (uuid in _updatingProfiles.value) return@launch
+            _updatingProfiles.value += uuid
             try {
-                setLoading(true)
                 pickedConfigFile?.let { uri -> getApplication<Application>().copyProfileImport(uri, uuid) }
                 patch?.let { profilesRepository.patchProfile(uuid, it) }
                 if (reimport) {
@@ -225,27 +237,15 @@ class ProfilesViewModel(
                 if (error is CancellationException) throw error
                 Timber.e(error, "Failed to apply profile edits")
                 showError(YumeTxt.ProfilesVM.Message.UpdateFailed.format(error.message ?: "Unknown"))
-                _downloadProgress.value = null
                 refreshProfiles()
             } finally {
-                setLoading(false)
+                _updatingProfiles.value -= uuid
             }
         }
     }
 
-    /** One refresh/import of [uuid]; the caller owns the surrounding loading and error barrier. */
     private suspend fun importProfile(uuid: UUID) {
-        _downloadProgress.value = DownloadProgress(message = YumeTxt.ProfilesVM.Progress.Preparing)
-
-        val observer = FetchObserver { status -> _downloadProgress.value = status.toDownloadProgress() }
-
-        val report = profilesRepository.updateProfile(uuid, observer)
-
-        _downloadProgress.value =
-            DownloadProgress(
-                message = YumeTxt.ProfilesVM.Progress.ImportComplete,
-                isCompleted = true,
-            )
+        val report = profilesRepository.updateProfile(uuid)
         val displayName = profilesRepository.queryProfileByUUID(uuid)?.name ?: uuid.toString()
         showMessage(successMessage(report, displayName = displayName, isCreate = false))
         refreshProfiles()
@@ -254,49 +254,24 @@ class ProfilesViewModel(
 
     // Fault barrier: any reorder failure logs and re-syncs the list from storage (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
-    fun reorderProfiles(
-        from: Int,
-        to: Int,
-    ) {
+    fun reorderProfiles(source: UUID, destination: UUID) {
+        val current = _profiles.value
+        val from = current.indexOfFirst { it.uuid == source }
+        val to = current.indexOfFirst { it.uuid == destination }
+        if (from < 0 || to < 0 || from == to) return
+
+        val reordered = current.toMutableList().apply { add(to, removeAt(from)) }
+        _profiles.value = reordered
+        val order = ++orderGeneration
         viewModelScope.launch {
             try {
-                val current = _profiles.value
-                if (from !in current.indices || to !in current.indices || from == to) return@launch
-
-                val reordered = current.toMutableList()
-                val moved = reordered.removeAt(from)
-                reordered.add(to, moved)
-
-                _profiles.value = reordered
-                profilesRepository.reorderProfiles(reordered.map { it.uuid })
-                Timber.d("Profiles reordered: $from->$to")
+                orderLock.withLock {
+                    if (order == orderGeneration) profilesRepository.reorderProfiles(reordered.map { it.uuid })
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.e(error, "Failed to reorder profiles")
-                refreshProfiles()
-            }
-        }
-    }
-
-    // Sort sheet commits its whole draft order once on drag release (no per-move writes).
-    // Fault barrier mirrors reorderProfiles: failures log and re-sync from storage (CE rethrown).
-    @Suppress("TooGenericExceptionCaught")
-    fun commitProfileOrder(uuids: List<UUID>) {
-        viewModelScope.launch {
-            try {
-                val current = _profiles.value
-                if (uuids.size != current.size) return@launch
-                val byId = current.associateBy { it.uuid }
-                val reordered = uuids.mapNotNull { byId[it] }
-                if (reordered.size != current.size) return@launch
-
-                _profiles.value = reordered
-                profilesRepository.reorderProfiles(uuids)
-                Timber.d("Profiles order committed: ${uuids.size} items")
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                Timber.e(error, "Failed to commit profiles order")
-                refreshProfiles()
+                if (order == orderGeneration) refreshProfiles()
             }
         }
     }

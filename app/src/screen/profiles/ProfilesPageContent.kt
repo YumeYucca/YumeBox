@@ -75,6 +75,7 @@ import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.yumeyucca.lucide.BadgePlus
 import io.github.yumeyucca.lucide.Lucide
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -174,56 +175,38 @@ internal fun ProfilesPageContent(
     LaunchedEffect(tab) {
         pager.animateScrollToPage(tab.ordinal, animationSpec = tween(300, easing = EaseInOut))
     }
-    val downloadProgress by profilesViewModel.downloadProgress.collectAsState()
-    val isBusy = downloadProgress != null
+    val updatingProfiles by profilesViewModel.updatingProfiles.collectAsState()
     val addProfile: () -> Unit = {
         if (!state.showAdd && profilesViewModel.downloadProgress.value == null) {
             state.openAdd(section = tab)
         }
     }
-    // List actions are ignored while an import or update is in flight. Read live at click time, not
-    // captured, so a click that lands after the download finished still goes through.
-    val ifIdle: (() -> Unit) -> Unit = { action -> if (profilesViewModel.downloadProgress.value == null) action() }
     // The menu lives at the page root: its layers are page-sized and the card sits in a clipping
     // list.
     var actionsTarget by remember { mutableStateOf<ProfileActionsTarget?>(null) }
 
     fun onProfileAction(profile: Profile, action: ProfileAction) {
-        ifIdle {
-            when (action) {
-                ProfileAction.Toggle -> {
-                    scope.launch {
-                        if (profile.active && isRunning) homeViewModel.stopProxy()
-                        profilesViewModel.setProfileActive(profile.uuid, !profile.active)
-                    }
+        if (profile.uuid in profilesViewModel.updatingProfiles.value) return
+        when (action) {
+            ProfileAction.Toggle -> {
+                scope.launch {
+                    if (profile.active && isRunning) homeViewModel.stopProxy()
+                    profilesViewModel.setProfileActive(profile.uuid, !profile.active)
                 }
-
-                // Editing is a sheet on this page; the full 编辑配置 page and its options dialog are both gone.
-                ProfileAction.Edit -> {
-                    state.openEdit(profile)
-                }
-
-                ProfileAction.OverrideSettings -> {
-                    navigator.push(Route.ProfileOverride(profile.uuid.toString()))
-                }
-
-                // The view model owns the in-flight window: it raises download
-                // progress before its first IPC and clears it when the import ends.
-                ProfileAction.Update -> {
-                    profilesViewModel.updateProfile(profile.uuid)
-                }
-
-                ProfileAction.Delete -> {
-                    state.deleteTarget = profile
-                    state.showDelete = true
-                }
+            }
+            ProfileAction.Edit -> state.openEdit(profile)
+            ProfileAction.OverrideSettings -> navigator.push(Route.ProfileOverride(profile.uuid.toString()))
+            ProfileAction.Update -> profilesViewModel.updateProfile(profile.uuid)
+            ProfileAction.Delete -> {
+                state.deleteTarget = profile
+                state.showDelete = true
             }
         }
     }
 
     val openProfileActions: (ProfileActionsTarget) -> Unit = { target ->
-        ifIdle {
-            if (isActive && actionsTarget == null) actionsTarget = target
+        if (isActive && actionsTarget == null && target.profile.uuid !in profilesViewModel.updatingProfiles.value) {
+            actionsTarget = target
         }
     }
 
@@ -298,7 +281,7 @@ internal fun ProfilesPageContent(
                             profiles = profiles,
                             innerPadding = padding,
                             scrollBehavior = subscriptionsScroll,
-                            isDownloading = isBusy,
+                            updatingProfiles = updatingProfiles,
                             onReorderProfiles = profilesViewModel::reorderProfiles,
                             onActionsOpen = openProfileActions,
                         )
@@ -328,7 +311,7 @@ internal fun ProfilesPageContent(
                     cardBounds = target.cardBounds,
                     backdrop = menuBackdrop,
                     profile = targetProfile,
-                    isDownloading = isBusy,
+                    isDownloading = targetProfile.uuid in updatingProfiles,
                     onClosed = { action ->
                         if (actionsTarget === target) {
                             actionsTarget = null
@@ -347,12 +330,16 @@ private fun ProfilesList(
     profiles: List<Profile>,
     innerPadding: PaddingValues,
     scrollBehavior: AppScrollBehavior,
-    isDownloading: Boolean,
-    onReorderProfiles: (Int, Int) -> Unit,
+    updatingProfiles: Set<UUID>,
+    onReorderProfiles: (UUID, UUID) -> Unit,
     onActionsOpen: (ProfileActionsTarget) -> Unit,
 ) {
     val reorderState =
-        rememberReorderableLazyListState(listState) { from, to -> onReorderProfiles(from.index, to.index) }
+        rememberReorderableLazyListState(listState) { from, to ->
+            val source = (from.key as? String)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            val destination = (to.key as? String)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            if (source != null && destination != null) onReorderProfiles(source, destination)
+        }
     ScreenLazyColumn(
         lazyListState = listState,
         scrollBehavior = scrollBehavior,
@@ -366,7 +353,7 @@ private fun ProfilesList(
             ReorderableItem(reorderState, key = profile.uuid.toString()) { _ ->
                 ProfileCard(
                     profile = profile,
-                    isDownloading = isDownloading,
+                    isDownloading = profile.uuid in updatingProfiles,
                     actionsAnchor = actionsAnchor,
                     onActionsClick = {
                         val bounds = card?.takeIf { it.isAttached }?.boundsInWindow()
