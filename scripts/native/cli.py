@@ -87,6 +87,9 @@ def main(argv: list[str] | None = None) -> int:
     if build_compat:
         compat_builder(config, ndk_tools).build_all()
     if download_geo:
-        ResourceDownloader(config).download_geo_files()
+        failed = ResourceDownloader(config).download_geo_files()
+        if failed:
+            print(f"[Geo] Missing required databases: {', '.join(failed)}")
+            return 1
     print("=== Build Complete ===")
     return 0

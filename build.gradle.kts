@@ -17,6 +17,10 @@ subprojects {
                 requested.group == "org.bouncycastle" -> useVersion("1.86")
                 requested.group == "io.netty" -> useVersion("4.1.136.Final")
                 requested.group.startsWith("tools.jackson") -> useVersion("3.1.8")
+                requested.group == "org.apache.httpcomponents" && requested.name == "httpclient" ->
+                    useVersion("4.5.14")
+                requested.group == "org.apache.commons" && requested.name == "commons-lang3" ->
+                    useVersion("3.20.0")
             }
         }
     }

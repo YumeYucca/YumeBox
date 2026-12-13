@@ -73,7 +73,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.hiddenapibypass)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
-    implementation("org.apache.commons:commons-lang3:3.20.0")
+    implementation(libs.commons.lang3)
 }

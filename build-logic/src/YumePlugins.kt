@@ -144,7 +144,10 @@ class YumeAndroidApplicationPlugin : Plugin<Project> {
 
 private fun Project.configureYumeAndroid(application: Boolean) {
     extensions.configure(CommonExtension::class.java) { android ->
-        android.compileSdk { version = release(37) { minorApiLevel = 2 } }
+        // Compose 1.13 and Miuix 0.9.5 AARs require compiling against platform android-37.2.
+        android.compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         android.buildToolsVersion = "37.0.0"
         android.ndkVersion = "30.0.16248370"
         android.compileOptions.sourceCompatibility = JavaVersion.toVersion(25)

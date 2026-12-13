@@ -13,6 +13,7 @@ dependencies {
     api(project(":core"))
     api(project(":locale"))
     api(project(":runtime:contracts"))
+    implementation(project(":common"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

@@ -11,8 +11,10 @@ use jni::{Env, EnvUnowned};
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use crate::compiler::compile_request;
-use crate::compiler::result::{compile_error_json, encode_compile_result};
+use crate::compiler::result::{
+    compile_error_json, compile_raw_error_json, encode_compile_raw_result, encode_compile_result,
+};
+use crate::compiler::{compile_raw_request, compile_request};
 use crate::model::CompileRequest;
 
 // Age x25519 keygen, moved off the (deleted) Go core path. Bound to the Kotlin `Compiler` object.
@@ -76,22 +78,61 @@ pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_bridge_Compiler_na
 }
 
 fn handle_compile_request(env: &mut Env, request_json: JString) -> jstring {
+    handle_request(
+        env,
+        request_json,
+        |request| compile_request(request, false),
+        encode_compile_result,
+        compile_error_json,
+    )
+}
+
+// Raw compile: returns CompileRawResult{configRaw,...}. This is the only mode that decrypts an
+// age-encrypted profile; the YAML mode refuses it so plaintext never lands on disk. The corollary
+// is that an encrypted profile can only be consumed from the returned JSON, never from finalYaml.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_bridge_Compiler_nativeCompileRaw<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    _compiler: JObject<'local>,
+    request_json: JString<'local>,
+) -> jstring {
+    env.with_env(|env| {
+        Ok::<_, jni::errors::Error>(handle_request(
+            env,
+            request_json,
+            compile_raw_request,
+            encode_compile_raw_result,
+            compile_raw_error_json,
+        ))
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+fn handle_request<T>(
+    env: &mut Env,
+    request_json: JString,
+    compile: impl FnOnce(CompileRequest) -> Result<T, String>,
+    encode: impl FnOnce(T) -> String,
+    error_json: impl FnOnce(String) -> String,
+) -> jstring {
     let payload = match request_json.try_to_string(env) {
         Ok(value) => value,
         Err(err) => {
             env.exception_clear();
-            return new_java_string(env, compile_error_json(format!("read JNI request: {err}")));
+            return new_java_string(env, error_json(format!("read JNI request: {err}")));
         }
     };
 
     let result = catch_compiler_panic(|| match serde_json::from_str::<CompileRequest>(&payload) {
-        Ok(request) => compile_request(request, false),
+        Ok(request) => compile(request),
         Err(err) => Err(format!("decode override request: {err}")),
     });
 
     let response_json = match result {
-        Ok(result) => encode_compile_result(result),
-        Err(err) => compile_error_json(err),
+        Ok(result) => encode(result),
+        Err(err) => error_json(err),
     };
     new_java_string(env, response_json)
 }

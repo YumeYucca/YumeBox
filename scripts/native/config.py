@@ -12,6 +12,16 @@ from .command import command_exists
 SUPPORTED_ANDROID_ABI = "arm64-v8a"
 
 
+def version_key(value: str) -> tuple[int, ...]:
+    """Numeric version key so ``3.22.1`` sorts above ``3.9``."""
+    parts: list[int] = []
+    for part in value.split("."):
+        if not part.isdigit():
+            break
+        parts.append(int(part))
+    return tuple(parts)
+
+
 class ProjectConfig:
     def __init__(self, project_root: Path):
         self.project_root = project_root
@@ -190,7 +200,7 @@ class NdkTools:
             compatible = [path for path in versions if path.name.startswith("3.")]
             candidates = sorted(
                 (path / "bin" / f"{name}{extension}" for path in (compatible or versions)),
-                key=lambda path: path.parent.parent.name,
+                key=lambda path: version_key(path.parent.parent.name),
                 reverse=True,
             )
             for candidate in candidates:

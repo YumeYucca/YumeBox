@@ -2,6 +2,8 @@
 agp = "9.6.0-alpha09"
 kotlin = "2.4.21"
 ksp = "2.3.15"
+# Formatter loaded in an isolated class loader by build-logic/ktfmt.
+ktfmt = "0.64"
 lyricist = "1.9.0"
 soraEditor = "0.24.7"
 composeBom = "2026.12.00"
@@ -27,11 +29,15 @@ mlkitBarcodeScanning = "17.3.0"
 reorderable = "3.1.0"
 aboutLibraries = "15.3.0"
 commonsCompress = "1.28.0"
-javetNodeAndroid = "6.0.4"
+# Pinned by the root resolutionStrategy for netty's transitive copy.
+commons-lang3 = "3.20.0"
+# Only 6.0.2 has a published libjavet native and the digests NativeLibraryManager verifies.
+javetNodeAndroid = "6.0.2"
 mmkv64 = "2.4.3"
 decompose = "3.6.2"
 hiddenApiBypass = "6.2"
 biometric = "1.4.0"
+appcompat = "1.7.1"
 xz = "1.12"
 shapes = "1.2.1"
 snakeYaml = "v1.18-android"
@@ -62,6 +68,7 @@ androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx"
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-annotation-jvm = { module = "androidx.annotation:annotation-jvm", version.ref = "annotationJvm" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 decompose = { module = "com.arkivanov.decompose:decompose", version.ref = "decompose" }
 decompose-extensions-compose = { module = "com.arkivanov.decompose:extensions-compose", version.ref = "decompose" }
 androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "lifecycle" }
@@ -113,6 +120,7 @@ hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", vers
 shapes = { module = "io.github.kyant0:shapes", version.ref = "shapes" }
 snake-yaml = { module = "com.github.bmoliveira:snake-yaml", version.ref = "snakeYaml" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
+commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
 javet-node-android = { module = "com.caoccao.javet:javet-node-android", version.ref = "javetNodeAndroid" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }

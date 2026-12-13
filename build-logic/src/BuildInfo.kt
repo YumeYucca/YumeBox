@@ -8,7 +8,6 @@ import java.util.Locale
 import java.util.Properties
 import kotlinx.serialization.json.*
 
-
 fun loadProperties(file: File): Properties =
     Properties().apply { if (file.isFile) file.reader(Charsets.UTF_8).use(::load) }
 
@@ -53,8 +52,11 @@ fun resolveCoreIdentity(root: File, request: Properties): Map<String, String> {
             .map(::loadProperties)
             .firstOrNull { it.getProperty("core.commit", "unknown") != "unknown" } ?: Properties()
     val explicitCommit = request.getProperty("core.commit")?.takeIf(String::isNotBlank)
-    val fromStamp = explicitCommit == null && liveCommit == null && stamp.getProperty("core.commit") != null
-    val commit = explicitCommit ?: liveCommit ?: stamp.getProperty("core.commit", "unknown")
+    // The stamp describes the .so that is actually packaged; the checkout can move without a native rebuild
+    // (sync_kernel
+    // reclones), so it is only a fallback for artifacts whose stamp is missing.
+    val fromStamp = explicitCommit == null && stamp.getProperty("core.commit") != null
+    val commit = explicitCommit ?: stamp.getProperty("core.commit") ?: liveCommit ?: "unknown"
     val configuredBranch =
         config.getProperty("external.mihomo.branch", "Alpha") + config.getProperty("external.mihomo.suffix", "")
     val branch =
