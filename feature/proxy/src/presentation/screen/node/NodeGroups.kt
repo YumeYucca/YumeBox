@@ -22,6 +22,7 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,12 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -59,12 +54,11 @@ import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.chevron
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
 
 internal fun LazyListScope.nodeGroupItems(
     groups: List<ProxyGroupInfo>,
     onGroupClick: (ProxyGroupInfo) -> Unit,
-    onGroupTest: (ProxyGroupInfo) -> Unit,
-    testingGroupNames: Set<String> = emptySet(),
     itemVerticalPadding: Dp = UiDp.dp5,
 ) {
     itemsIndexed(
@@ -75,9 +69,7 @@ internal fun LazyListScope.nodeGroupItems(
         NodeGroupCard(
             group = group,
             allGroups = groups,
-            isDelayTesting = testingGroupNames.contains(group.name),
             onClick = onGroupClick,
-            onTestClick = onGroupTest,
             modifier = Modifier.fillMaxWidth().padding(vertical = itemVerticalPadding),
         )
     }
@@ -87,9 +79,7 @@ internal fun LazyListScope.nodeGroupItems(
 internal fun NodeGroupCard(
     group: ProxyGroupInfo,
     allGroups: List<ProxyGroupInfo>,
-    isDelayTesting: Boolean,
     onClick: (ProxyGroupInfo) -> Unit,
-    onTestClick: (ProxyGroupInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentProxy =
@@ -119,8 +109,7 @@ internal fun NodeGroupCard(
     val selectionInset = UiDp.dp10
 
     AppCard(
-        // Clear only the card's pixels, never the page or a neighbouring row during a transition.
-        modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        modifier = modifier,
         applyHorizontalPadding = false,
         insideMargin = PaddingValues(horizontal = UiDp.dp16, vertical = UiDp.dp10),
         onClick = { onClick(group) },
@@ -156,27 +145,14 @@ internal fun NodeGroupCard(
                     AppChip(
                         text = group.type,
                         color = AppTheme.scheme.accent,
-                        onClick = { onTestClick(group) },
-                        enabled = !isDelayTesting,
-                        leading = {
-                            RotatingCircleGauge(
-                                isRotating = isDelayTesting,
-                                modifier = Modifier.size(AppTheme.sizes.nodeTagIconSize),
-                            )
-                        },
                     )
                 }
 
                 Box(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .drawBehind {
-                                drawRoundRect(
-                                    color = Color.Transparent,
-                                    cornerRadius = CornerRadius(UiDp.dp14.toPx()),
-                                    blendMode = BlendMode.Clear,
-                                )
-                            }
+                            .clip(RoundedCornerShape(UiDp.dp14))
+                            .background(inactiveSurfaceColor())
                             .padding(horizontal = selectionInset, vertical = UiDp.dp6)
                 ) {
                     Row(

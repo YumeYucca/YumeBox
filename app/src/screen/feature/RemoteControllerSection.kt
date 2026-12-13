@@ -343,6 +343,13 @@ private fun parseHostPortInput(
             .substringBefore('/')
             .substringBefore('?')
             .trimEnd('/')
+    // `[::1]:9090` is the only colon-separated form whose last colon still belongs to the port.
+    Regex("^\\[([^]]+)](?::(\\d{1,5}))?$").matchEntire(endpoint)?.let { bracketed ->
+        return HostPortInput(
+            host = bracketed.groupValues[1],
+            port = bracketed.groupValues[2].ifBlank { currentPort },
+        )
+    }
     val lastColonIndex = endpoint.lastIndexOf(':')
     if (lastColonIndex > 0 && endpoint.indexOf(':') == lastColonIndex) {
         val possiblePort = endpoint.substring(lastColonIndex + 1)

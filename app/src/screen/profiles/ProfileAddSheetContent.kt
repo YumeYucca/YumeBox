@@ -22,24 +22,88 @@
 
 package com.github.yumeyucca.yumebox.screen.profiles
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppProgress
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.PagerFormSheet
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.ProfileImportType
+import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
 import io.github.neoruaa.glasmio.ui.GlasmioSheetState
+import io.github.yumeyucca.lucide.Lucide
+import io.github.yumeyucca.lucide.PackageCheck
 import kotlinx.coroutines.launch
+
+/** Values kept for the exit animation. Plain fields: retaining them must not invalidate composition. */
+private class RetainedProgress {
+    var progress: DownloadProgress? = null
+    var saving = false
+}
+
+/** Keep the progress icon steady as the message changes. */
+private val ImportProgressMinHeight = UiDp.dp122
+
+@Composable
+private fun DownloadProgressContent(progress: DownloadProgress) {
+    Column(
+        modifier = Modifier.fillMaxWidth().heightIn(min = ImportProgressMinHeight).padding(horizontal = UiDp.dp16),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(UiDp.dp12, Alignment.CenterVertically),
+    ) {
+        Crossfade(targetState = progress.isCompleted, animationSpec = tween(300), label = "ImportProgressIcon") {
+            complete ->
+            if (complete) {
+                AppIcon(
+                    imageVector = Lucide.PackageCheck,
+                    contentDescription = null,
+                    modifier = Modifier.size(UiDp.dp35),
+                    tint = GlasmioTheme.colors.accent,
+                )
+            } else {
+                AppProgress()
+            }
+        }
+        AppText(
+            text = progress.message,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.content,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        AppText(
+            text = progress.itemProgress.orEmpty(),
+            style = GlasmioTheme.textStyles.footnote,
+            color = GlasmioTheme.colors.secondaryContent,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
 internal class ProfileAddSheetActions(
     val dismiss: () -> Unit,
@@ -60,16 +124,25 @@ internal fun ProfileAddSheetContent(
     overrideForm: OverrideAddForm,
     onSubmitOverride: () -> Unit,
     show: Boolean,
-    phase: ProfileSheetPhase,
     selectedImportType: ProfileImportType,
     form: ProfileAddFormState,
     hasCameraPermission: Boolean,
     showCameraPreview: Boolean,
     sheetState: GlasmioSheetState,
+    downloadProgress: DownloadProgress?,
 ) {
     val scope = rememberCoroutineScope()
     val tab = ConfigTab.entries[pager.currentPage]
-    val busy = phase.showsProgress || overrideForm.busy
+    // The host clears the progress in the same frame it closes the sheet. Keep the last busy signal and panel
+    // through the exit animation, or the form fades back in (or swaps to a bare spinner) while sliding away.
+    // Plain fields, not snapshot state: retaining them must not schedule another composition on every progress tick.
+    val retained = remember(form.session) { RetainedProgress() }
+    if (show) SideEffect {
+        retained.progress = downloadProgress
+        retained.saving = overrideForm.busy
+    }
+    val shownProgress = if (show) downloadProgress else retained.progress
+    val busy = if (show) downloadProgress != null || overrideForm.busy else retained.progress != null || retained.saving
     // The header check stays visible and is only gated: an incomplete form or an in-flight page change disables it,
     // and the QR flow adds on scan, so it stays disabled there too.
     val confirm = if (tab == ConfigTab.Overrides) onSubmitOverride else actions.submit
@@ -79,28 +152,42 @@ internal fun ProfileAddSheetContent(
     PagerFormSheet(
         show = show,
         title = YumeTxt.Override.Dialog.Create.Title,
-        busy = busy,
         onDismiss = actions.dismiss,
         onConfirm = confirm,
         confirmEnabled = confirmEnabled,
+        partiallyExpanded = true,
         sheetState = sheetState,
-        // The form stays mounted: the busy spinner is an overlay from PagerFormSheet, so starting a download or an
-        // override save never swaps the body, empties the sheet or leaves it to regrow from a smaller height.
-        keepContentWhileBusy = true,
-        // The tab row is never swapped for another layout: the header participates in the sheet's measured
-        // height, so hiding it while busy would resize the sheet too. It only greys out.
+        busy = busy,
+        busyCompact = true,
+        busyContent = {
+            if (shownProgress != null) {
+                DownloadProgressContent(shownProgress)
+            } else {
+                AppProgress()
+            }
+        },
         tabs = {
-            GlasmioSegmentedControl(
-                items =
-                    listOf(
-                        ConfigTab.Subscription to YumeTxt.ProfilesPage.SettingsDialog.SectionSubscription,
-                        ConfigTab.Overrides to YumeTxt.Override.Title,
-                    ),
-                selected = tab,
-                onSelected = { next -> scope.launch { pager.animateScrollToPage(next.ordinal) } },
-                enabled = !pager.isScrollInProgress && !busy,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp12, vertical = UiDp.dp8),
-            )
+            AnimatedVisibility(
+                visible = !busy,
+                enter =
+                    expandVertically(tween(300), expandFrom = Alignment.Top) +
+                        fadeIn(tween(220)),
+                exit =
+                    shrinkVertically(tween(260), shrinkTowards = Alignment.Top) +
+                        fadeOut(tween(180)),
+            ) {
+                GlasmioSegmentedControl(
+                    items =
+                        listOf(
+                            ConfigTab.Subscription to YumeTxt.ProfilesPage.SettingsDialog.SectionSubscription,
+                            ConfigTab.Overrides to YumeTxt.Override.Title,
+                        ),
+                    selected = tab,
+                    onSelected = { next -> scope.launch { pager.animateScrollToPage(next.ordinal) } },
+                    enabled = !busy && !pager.isScrollInProgress,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp12, vertical = UiDp.dp8),
+                )
+            }
         },
     ) {
         val focus = LocalFocusManager.current

@@ -59,21 +59,21 @@ internal fun ProfilesDialogHost(
 
     AddProfileSheet(
         show = state.showAdd,
+        section = state.addSection,
         overrides = overrides,
         onOverrideAdded = {
-            state.addRequest = null
+            state.showAdd = false
             onAdded(ConfigTab.Overrides)
         },
         form = state.addForm,
-        onDismiss = { state.addRequest = null },
-        importUrl = state.addRequest?.importUrl,
+        onDismiss = { state.showAdd = false },
         onAddProfile = { name, source, type, interval, fileUri, ageSecretKey ->
             profilesViewModel.createProfile(type, name, source, interval, fileUri, ageSecretKey)
         },
         downloadProgress = downloadProgress,
         onDownloadComplete = {
             if (state.showAdd) onAdded(ConfigTab.Subscription)
-            state.addRequest = null
+            state.showAdd = false
             profilesViewModel.clearDownloadProgress()
         },
     )

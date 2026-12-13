@@ -16,7 +16,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -100,7 +99,7 @@ internal class WifiPermissionFlow(
      */
     fun request(action: WifiPermissionAction) {
         pendingAction = action
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O && !systemLocationEnabled()) {
+        if (!systemLocationEnabled()) {
             showPrompt(WifiPermissionPrompt.Location)
         } else {
             resumePending(hasSsidPermission()) {
@@ -174,11 +173,9 @@ internal class WifiPermissionFlow(
     fun onPermissionsResult() {
         resumePending(hasSsidPermission()) {
             when {
-                // A coarse-only grant still identifies the network from S on, so say so before
-                // falling back to the denial wording.
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ->
-                    WifiPermissionPrompt.Approximate
+                // A coarse-only grant still identifies the network, so say so before falling back
+                // to the denial wording.
+                hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) -> WifiPermissionPrompt.Approximate
 
                 rationaleSuppressed() -> WifiPermissionPrompt.Settings
                 else -> WifiPermissionPrompt.Denied
@@ -210,21 +207,10 @@ internal class WifiPermissionFlow(
         pendingAction = null
     }
 
-    private fun hasSsidPermission(): Boolean =
-        when {
-            Build.VERSION.SDK_INT <= Build.VERSION_CODES.O -> true
-            Build.VERSION.SDK_INT <= Build.VERSION_CODES.P ->
-                hasPermission(
-                    context,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ) || hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-
-            else -> hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-        }
+    private fun hasSsidPermission(): Boolean = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
 
     private fun systemLocationEnabled(): Boolean =
-        Build.VERSION.SDK_INT <= Build.VERSION_CODES.O ||
-            LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java))
+        LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java))
 
     /** True once the OS stopped explaining the request, i.e. the user denied it for good. */
     private fun rationaleSuppressed(): Boolean =
@@ -284,9 +270,4 @@ private fun hasPermission(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 private fun requiredLocationPermissions(): Array<String> =
-    when {
-        Build.VERSION.SDK_INT <= Build.VERSION_CODES.O -> emptyArray()
-        Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
-        Build.VERSION.SDK_INT <= Build.VERSION_CODES.R -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        else -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-    }
+    arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)

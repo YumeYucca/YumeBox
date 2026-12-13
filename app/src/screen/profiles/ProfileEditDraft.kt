@@ -181,8 +181,9 @@ internal class ProfileEditDraft internal constructor() {
  * Remembers the [ProfileEditDraft] of [profileId] and keeps it fed from [profile].
  *
  * [session] is the sheet's open counter: reopening the same profile must start a fresh draft, otherwise the previous
- * session's edits reappear. Both loads keep the keys the sheet used to hold inline: the size re-reads after a re-import
- * ([Profile.updatedAt]), while the seed only runs for a new draft so a list refresh cannot wipe edits in progress.
+ * session's edits reappear. Both loads keep the keys the sheet used to hold inline: the size re-reads for every fresh
+ * draft and after a re-import ([Profile.updatedAt]), while the seed only runs for a new draft so a list refresh cannot
+ * wipe edits in progress.
  */
 @Composable
 internal fun rememberProfileEditDraft(
@@ -191,7 +192,8 @@ internal fun rememberProfileEditDraft(
     session: Int = 0,
 ): ProfileEditDraft {
     val draft = remember(profileId, session) { ProfileEditDraft().apply { profile?.let(::seedFrom) } }
-    LaunchedEffect(profile?.uuid, profile?.updatedAt) { draft.loadConfigFileSize(profile) }
+    // The draft is a key: a new session must load the size into the new draft even when the profile itself is unchanged.
+    LaunchedEffect(draft, profile?.uuid, profile?.updatedAt) { draft.loadConfigFileSize(profile) }
     return draft
 }
 

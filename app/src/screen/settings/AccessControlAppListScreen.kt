@@ -47,7 +47,6 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator as AppProgress
 import io.github.neoruaa.glasmio.ui.GlasmioSearchToolbar
 import io.github.yumeyucca.lucide.ListFilter
 import io.github.yumeyucca.lucide.Lucide
@@ -61,10 +60,10 @@ fun AccessControlAppListScreen() {
     val uiState by viewModel.uiState.collectAsState()
     val result by viewModel.filteredApps.collectAsState()
     val criteria = uiState.listCriteria
-    // Keep the indicator visible through rapid edits, even when two queries yield identical rows.
+    // Keep one continuous indicator while typing. A slow load counts toward the minimum.
     var refreshing by remember(criteria) { mutableStateOf(true) }
     LaunchedEffect(criteria) {
-        delay(180L)
+        delay(500L)
         refreshing = false
     }
 
@@ -72,6 +71,7 @@ fun AccessControlAppListScreen() {
     CollectAccessControlErrors(viewModel)
 
     var filtersVisible by remember { mutableStateOf(false) }
+    var filtersSession by remember { mutableIntStateOf(0) }
     var searching by remember { mutableStateOf(false) }
     var searchInput by remember { mutableStateOf(TextFieldValue()) }
     val focus = LocalFocusManager.current
@@ -118,6 +118,7 @@ fun AccessControlAppListScreen() {
             onFilterClick = {
                 // Leave search first so the sheet never opens over a live query.
                 if (searching) closeSearch()
+                filtersSession++
                 filtersVisible = true
             },
         )
@@ -146,6 +147,7 @@ fun AccessControlAppListScreen() {
 
     AccessControlFilterSheet(
         show = filtersVisible,
+        session = filtersSession,
         uiState = uiState,
         onDismiss = { filtersVisible = false },
         onSortSelected = viewModel::onSortModeChange,
@@ -181,19 +183,23 @@ private fun AccessControlAppListScaffold(
                 onSearchClick = onSearchClick,
                 onFilterClick = onFilterClick,
             )
-        },
+        }
     ) { innerPadding ->
         val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
 
-        if (refreshing) {
-            // One indicator for the first read and for every later refresh of the same list.
+        AnimatedVisibility(
+            visibleState = remember { MutableTransitionState(false) }.apply { targetState = refreshing },
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(200)),
+        ) {
             AccessControlAppListLoading(
                 topPadding = combinedInnerPadding.calculateTopPadding(),
                 bottomPadding = combinedInnerPadding.calculateBottomPadding(),
                 startPadding = startPadding,
                 endPadding = endPadding,
             )
-        } else {
+        }
+        if (!refreshing) {
             AnimatedVisibility(
                 visibleState = remember { MutableTransitionState(false).apply { targetState = true } },
                 enter = fadeIn(ListEnterSpec),
@@ -278,30 +284,37 @@ private fun AccessControlAppListContent(
     searchBarInset: Dp,
 ) {
     val spacing = AppTheme.spacing
+    if (apps.isEmpty() && uiState.searchQuery.isNotBlank()) {
+        val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        EmptyState(
+            scene = EmptyScene.Search,
+            title = YumeTxt.AccessControl.Search.Empty,
+            description = uiState.searchQuery,
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = maxOf(innerPadding.calculateBottomPadding(), keyboard) + searchBarInset,
+                        start = startPadding,
+                        end = endPadding,
+                    ),
+            verticalBias = 0f,
+        )
+        return
+    }
 
     ScreenLazyColumn(
         scrollBehavior = scrollBehavior,
         innerPadding = innerPadding,
         contentPadding =
             PaddingValues(
-                top = spacing.space6,
+                top = innerPadding.calculateTopPadding() + spacing.space6,
                 bottom = innerPadding.calculateBottomPadding() + searchBarInset,
                 start = startPadding,
                 end = endPadding,
             ),
     ) {
-        if (apps.isEmpty() && uiState.searchQuery.isNotBlank()) {
-            item(key = "empty-search") {
-                EmptyState(
-                    scene = EmptyScene.Search,
-                    title = YumeTxt.AccessControl.Search.Empty,
-                    description = uiState.searchQuery,
-                    modifier = Modifier.fillParentMaxHeight(0.75f),
-                )
-            }
-        } else {
-            accessControlAppItems(apps, uiState, viewModel)
-        }
+        accessControlAppItems(apps, uiState, viewModel)
     }
 }
 

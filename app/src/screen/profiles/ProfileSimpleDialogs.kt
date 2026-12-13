@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.appGlassSurfaceBackdrop
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 
 @Composable
 internal fun DeleteConfirmDialog(
@@ -46,7 +46,7 @@ internal fun DeleteConfirmDialog(
         summary = YumeTxt.ProfilesPage.DeleteDialog.Message.format(profileName),
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-        host = AppDialogHost.Glass(backdrop = appGlassSurfaceBackdrop()),
+        host = AppDialogHost.Glass(backdrop = LocalBlurBackdrop.current),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

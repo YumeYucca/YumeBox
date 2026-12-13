@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.feature.meta.presentation.component.ConnectionCard
@@ -64,7 +65,17 @@ fun ConnectionScreen(navigator: Navigator) {
     val scrollBehavior = rememberAppScrollBehavior()
     val mainListState = rememberLazyListState()
 
-    LaunchedEffect(Unit) { viewModel.startPolling() }
+    // Polling runs in the view model scope, so it has to stop with the screen: pushing the detail page disposes this
+    // composition while the view model survives, and the loop would otherwise keep querying the core unseen.
+    DisposableEffect(viewModel) {
+        viewModel.startPolling()
+        onDispose {
+            viewModel.stopPolling()
+            // The query outlives this composition in the activity-scoped view model; clear it so a restored page cannot
+            // stay filtered with no visible search UI.
+            viewModel.setSearchQuery("")
+        }
+    }
 
     fun openConnectionDetail(connection: ConnectionInfo) {
         // Leave search mode before the detail push so its keyboard never races the page transition.
@@ -141,6 +152,8 @@ private fun ConnectionListScaffold(
         }
     ) { innerPadding ->
         val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
+        // The docked search pill follows the keyboard; without the same inset the list's last rows stay behind it.
+        val imeBottom = if (search.isActive) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
         ScreenLazyColumn(
             scrollBehavior = scrollBehavior,
             innerPadding = combinedInnerPadding,
@@ -150,7 +163,7 @@ private fun ConnectionListScaffold(
                     start = listStartPadding,
                     end = listEndPadding,
                     top = combinedInnerPadding.calculateTopPadding(),
-                    bottom = combinedInnerPadding.calculateBottomPadding() + spacing.space12,
+                    bottom = combinedInnerPadding.calculateBottomPadding() + spacing.space12 + imeBottom,
                 ),
         ) {
             stickySegmentedTabs(

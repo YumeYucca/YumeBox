@@ -38,20 +38,23 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.presentation.util.*
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import io.github.neoruaa.glasmio.ui.GlasmioSheetValue
 import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import java.util.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
 internal fun AddProfileSheet(
     show: Boolean,
+    section: ConfigTab,
     overrides: OverrideConfigViewModel,
     onOverrideAdded: () -> Unit,
     form: ProfileAddFormState,
     onDismiss: () -> Unit,
-    importUrl: String? = null,
     onAddProfile:
         (
             name: String,
@@ -64,11 +67,12 @@ internal fun AddProfileSheet(
     downloadProgress: DownloadProgress?,
     onDownloadComplete: () -> Unit,
 ) {
-    val pager = rememberPagerState { ConfigTab.entries.size }
-    // The caller owns the large-detent state: the sheet then keeps one presentation height through a busy
-    // round-trip instead of re-showing itself from a remembered content height while it closes.
-    val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
-    var overrideForm by remember { mutableStateOf(OverrideAddForm()) }
+    val pager = key(form.session) { rememberPagerState(initialPage = section.ordinal) { ConfigTab.entries.size } }
+    val overrideForm = form.overrideForm
+    val canHide by rememberUpdatedState(!show || (downloadProgress == null && !overrideForm.busy))
+    val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = false) { value ->
+        value != GlasmioSheetValue.Hidden || canHide
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -83,14 +87,27 @@ internal fun AddProfileSheet(
     // import fails or the sheet finishes, so the sheet never owns a second copy of that fact.
     val isDownloading = downloadProgress != null
 
+    // A clipboard result can remeasure the URL field. Keep that work out of the entrance animation.
+    LaunchedEffect(show, form.session) {
+        if (!show || section != ConfigTab.Subscription || form.url.value.text.isNotBlank()) return@LaunchedEffect
+        snapshotFlow { !sheetState.isAnimationRunning && sheetState.currentValue != GlasmioSheetValue.Hidden }
+            .first { it }
+        val prefill = withContext(Dispatchers.IO) { readClipboardSubscriptionUrl(context) }
+        if (prefill != null && form.url.value.text.isBlank() && pager.currentPage == ConfigTab.Subscription.ordinal) {
+            form.url.value = textValueAtEnd(prefill)
+        }
+    }
+
     val phase =
         profileSheetPhase(
             isDownloading = isDownloading,
             downloadCompleted = downloadProgress?.isCompleted == true,
         )
 
-    LaunchedEffect(phase) {
+    LaunchedEffect(phase, show) {
         if (phase == ProfileSheetPhase.Completed) {
+            // Let the success icon finish fading in before the host clears the progress.
+            if (show) delay(600)
             onDownloadComplete()
         }
     }
@@ -126,18 +143,6 @@ internal fun AddProfileSheet(
         if (scanning && !hasCameraPermission) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    LaunchedEffect(show, importUrl) {
-        if (!show) return@LaunchedEffect
-        // The form is reset by the open action, before the sheet presents, so opening never rewrites the body it
-        // just laid out. The clipboard is a binder call: read it off the main thread or it stalls the first frame.
-        overrideForm = OverrideAddForm()
-        selectedImportType = ProfileImportType.Url
-        pager.requestScrollToPage(ConfigTab.Subscription.ordinal)
-        val prefill =
-            importUrl?.takeIf { it.isNotBlank() }
-                ?: withContext(Dispatchers.IO) { readClipboardSubscriptionUrl(context) }
-        prefill?.let(applyUrlText)
-    }
     val selectQrImage = rememberQrImagePicker(context = context, onQrDecoded = applyScannedUrl)
     val pickConfigFile =
         rememberProfileConfigFilePicker(
@@ -211,11 +216,11 @@ internal fun AddProfileSheet(
             scope.launch { overrideForm.submit(context, overrides, onOverrideAdded) }
         },
         show = show,
-        phase = phase,
         selectedImportType = selectedImportType,
         form = form,
         hasCameraPermission = hasCameraPermission,
         showCameraPreview = scanning && hasCameraPermission,
         sheetState = sheetState,
+        downloadProgress = downloadProgress,
     )
 }

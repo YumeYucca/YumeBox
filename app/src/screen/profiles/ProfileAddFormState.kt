@@ -33,11 +33,7 @@ internal enum class ProfileSheetPhase {
     Downloading,
 
     /** The work finished; the sheet holds the completed state until it closes. */
-    Completed;
-
-    /** True while the sheet reports progress; the form stays mounted under the overlay. */
-    val showsProgress: Boolean
-        get() = this != Editing
+    Completed,
 }
 
 @Stable
@@ -49,13 +45,20 @@ internal class ProfileAddFormState {
     // Shown at the right edge of the file row: a non-zero size is the "file already picked" signal.
     val fileSize = mutableStateOf(0L)
     val ageSecretKey = mutableStateOf(TextFieldValue())
+    var overrideForm by mutableStateOf(OverrideAddForm())
+        private set
+    var session by mutableIntStateOf(0)
+        private set
 
     fun reset() {
+        importType.value = ProfileImportType.Url
         name.value = textValueAtEnd("")
         url.value = textValueAtEnd("")
         filePath.value = ""
         fileSize.value = 0L
         ageSecretKey.value = TextFieldValue()
+        overrideForm = OverrideAddForm()
+        session++
     }
 }
 

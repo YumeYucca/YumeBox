@@ -22,6 +22,12 @@
 
 package com.github.yumeyucca.yumebox.screen.profiles
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.component.AppProgress
 import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.FormSheetEntry
 import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
@@ -55,7 +62,6 @@ import io.github.yumeyucca.lucide.EyeOff
 import io.github.yumeyucca.lucide.Images
 import io.github.yumeyucca.lucide.KeyRound
 import io.github.yumeyucca.lucide.Lucide
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 /** The mask is a [VisualTransformation] because [GlasmioTextField] takes no other masking hook. */
 @Composable
@@ -130,7 +136,11 @@ internal fun ProfileFormContent(
                 )
             }
         }
-        if (showKey) {
+        AnimatedVisibility(
+            visible = showKey,
+            enter = expandVertically(tween(300), expandFrom = Alignment.Top) + fadeIn(tween(220)),
+            exit = shrinkVertically(tween(260), shrinkTowards = Alignment.Top) + fadeOut(tween(180)),
+        ) {
             var visible by remember { mutableStateOf(false) }
             val mask = remember { PasswordVisualTransformation() }
             FormSheetSection(input.AgeSecretKey) {
@@ -178,7 +188,7 @@ private fun QrScannerContent(
             } else if (!hasCameraPermission) {
                 AppText(YumeTxt.ProfilesPage.QrScanner.NeedPermission)
             } else {
-                InfiniteProgressIndicator(color = AppTheme.scheme.content)
+                AppProgress(color = AppTheme.scheme.content)
             }
         }
 

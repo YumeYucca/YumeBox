@@ -137,33 +137,31 @@ class OverrideConfigViewModel(
         // Runs on the editor's own save coroutine: the write and the reload stay together, so the
         // caller only learns "saved" once the active profile has actually been re-applied.
         if (!configRepo.saveConfigContent(configId, content)) return false
-
-        activeProfileOverrideReloader.reapplyActiveProfileIfUsingOverride(configId)
+        val applied = activeProfileOverrideReloader.reapplyActiveProfileIfUsingOverride(configId)
         refreshNow()
-        return true
+        return applied
     }
 
-    suspend fun createConfig(name: String, contentType: OverrideContentType): Result<OverrideConfig> =
-        runCatching {
-                val now = System.currentTimeMillis()
-                val config =
-                    OverrideConfig(
-                        id = OverrideMetadata.generateId(),
-                        name = name,
-                        contentType = contentType,
-                        content = "",
-                        createdAt = now,
-                        updatedAt = now,
-                    )
-                configRepo.save(config)
-                _pendingRevealConfigId.value = config.id
-                refreshNow()
-                config
-            }
-            .onFailure { error ->
-                if (error is CancellationException) throw error
-                Timber.tag(TAG).e(error, "Failed to create override")
-            }
+    suspend fun createConfig(name: String, contentType: OverrideContentType): Result<OverrideConfig> = runCatching {
+        val now = System.currentTimeMillis()
+        val config =
+            OverrideConfig(
+                id = OverrideMetadata.generateId(),
+                name = name,
+                contentType = contentType,
+                content = "",
+                createdAt = now,
+                updatedAt = now,
+            )
+        configRepo.save(config)
+        _pendingRevealConfigId.value = config.id
+        refreshNow()
+        config
+    }
+        .onFailure { error ->
+            if (error is CancellationException) throw error
+            Timber.tag(TAG).e(error, "Failed to create override")
+        }
 
     fun deleteConfig(id: String) {
         if (isBuiltInConfig(id)) return
@@ -330,11 +328,8 @@ class OverrideConfigViewModel(
     }
 
     private suspend fun loadUsageCounts() {
-        val countMap = mutableMapOf<String, Int>()
-        (_builtInConfigs.value + _userConfigs.value).forEach { config ->
-            countMap[config.id] = resolver.getOverrideUsageCount(config.id)
-        }
-        _usageCountMap.value = countMap
+        val ids = (_builtInConfigs.value + _userConfigs.value).map { it.id }
+        _usageCountMap.value = resolver.getOverrideUsageCounts(ids)
     }
 }
 

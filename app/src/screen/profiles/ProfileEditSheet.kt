@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.github.yumeyucca.yumebox.common.util.formatDateTime
 import com.github.yumeyucca.yumebox.common.util.toast
+import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
@@ -51,6 +52,7 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.util.readDisplaySize
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import com.github.yumeyucca.yumebox.runtime.service.util.sendProfileChanged
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
@@ -61,6 +63,7 @@ import io.github.yumeyucca.lucide.Eye
 import io.github.yumeyucca.lucide.EyeOff
 import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.SquarePen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -116,7 +119,7 @@ internal fun ProfileEditSheet(
         busy = draft.isSaving,
         partiallyExpanded = true,
         endActions = {
-            GlasmioIconButton(onClick = openConfig) {
+            GlasmioIconButton(onClick = openConfig, enabled = !draft.isSaving) {
                 AppIcon(
                     Lucide.SquarePen,
                     YumeTxt.ProfilesPage.SettingsDialog.OpenConfig,
@@ -184,8 +187,8 @@ internal fun ProfileEditSheet(
 }
 
 /**
- * The age-secret row; [draft] holds the key and whether it is revealed. The mask is a [VisualTransformation]
- * because [GlasmioTextField] takes no other masking hook.
+ * The age-secret row; [draft] holds the key and whether it is revealed. The mask is a [VisualTransformation] because
+ * [GlasmioTextField] takes no other masking hook.
  */
 @Composable
 @Suppress("DEPRECATION")
@@ -253,13 +256,17 @@ private fun openProfileConfigInEditor(
                     content = content,
                     language = LanguageScope.Yaml,
                     onSave = { updatedContent ->
-                        runCatching { configFile.writeText(updatedContent) }
-                            .getOrElse { error ->
-                                throw IllegalStateException(
-                                    error.message ?: YumeTxt.ProfilesPage.SettingsDialog.SaveFailed,
-                                    error,
-                                )
-                            }
+                        try {
+                            withContext(Dispatchers.IO) { configFile.writeTextAtomically(updatedContent) }
+                            context.sendProfileChanged(profile.uuid, affectsRuntime = profile.active)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            throw IllegalStateException(
+                                error.message ?: YumeTxt.ProfilesPage.SettingsDialog.SaveFailed,
+                                error,
+                            )
+                        }
                     },
                 )
             )

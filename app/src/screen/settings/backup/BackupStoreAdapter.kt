@@ -36,7 +36,11 @@ internal class BackupStoreAdapter(
     private val proxyFacade: ProxyFacade,
     private val mmkvProvider: MMKVProvider,
 ) {
-    fun collectPayload(): BackupPayload =
+    /**
+     * [redactRemoteSecrets] is true for anything the user can share (export, merge base). The pre-restore rollback
+     * keeps the secrets: that snapshot is the only recovery path after a failed restore has already cleared MMKV.
+     */
+    fun collectPayload(redactRemoteSecrets: Boolean = true): BackupPayload =
         BackupPayload(
             appSettings =
                 AppSettingsBackup(
@@ -47,7 +51,6 @@ internal class BackupStoreAdapter(
                     autoUpdateCurrentProfileOnStart = appSettings.autoUpdateCurrentProfileOnStart.value,
                     excludeFromRecents = appSettings.excludeFromRecents.value,
                     showTrafficNotification = appSettings.showTrafficNotification.value,
-                    topBarBlurEnabled = appSettings.topBarBlurEnabled.value,
                     liquidGlassEnabled = appSettings.liquidGlassEnabled.value,
                     classicHomeEnabled = appSettings.classicHomeEnabled.value,
                     useSystemWallpaper = appSettings.useSystemWallpaper.value,
@@ -117,7 +120,11 @@ internal class BackupStoreAdapter(
             remoteController =
                 RemoteControllerBackup(
                     controllerEnabled = remoteController.controllerEnabled.value,
-                    backends = remoteController.backends.value,
+                    // Backups are plaintext ZIPs: never write the bearer tokens meant to stay inside the encrypted
+                    // store.
+                    backends =
+                        if (redactRemoteSecrets) remoteController.backends.value.map { it.copy(secret = "") }
+                        else remoteController.backends.value,
                     activeBackendId = remoteController.activeBackendId.value,
                 ),
             profiles =
@@ -129,13 +136,15 @@ internal class BackupStoreAdapter(
         )
 
     fun clearAndApply(payload: BackupPayload) {
+        // Clearing drops the encrypted backend list; keep it so a restore can reattach secrets the backup omits.
+        val previousRemoteBackends = remoteController.backends.value
         clearConfigurationStores()
         applyAppSettings(payload.appSettings)
         applyNetworkSettings(payload.networkSettings)
         applyFeatureSettings(payload.featureSettings)
         applyProxyDisplaySettings(payload.proxyDisplaySettings)
         applyProfileLinks(payload.profileLinks)
-        applyRemoteController(payload.remoteController)
+        applyRemoteController(payload.remoteController, previousRemoteBackends)
         applyProfiles(payload.profiles)
         ServiceStore().activeProfile = payload.service.activeProfile?.let(UUID::fromString)
     }
@@ -165,7 +174,6 @@ internal class BackupStoreAdapter(
             appSettings.autoUpdateCurrentProfileOnStart,
             appSettings.excludeFromRecents,
             appSettings.showTrafficNotification,
-            appSettings.topBarBlurEnabled,
             appSettings.liquidGlassEnabled,
             appSettings.classicHomeEnabled,
             appSettings.useSystemWallpaper,
@@ -242,7 +250,6 @@ internal class BackupStoreAdapter(
         appSettings.autoUpdateCurrentProfileOnStart.set(value.autoUpdateCurrentProfileOnStart)
         appSettings.excludeFromRecents.set(value.excludeFromRecents)
         appSettings.showTrafficNotification.set(value.showTrafficNotification)
-        appSettings.topBarBlurEnabled.set(value.topBarBlurEnabled)
         appSettings.liquidGlassEnabled.set(value.liquidGlassEnabled)
         appSettings.classicHomeEnabled.set(value.classicHomeEnabled)
         appSettings.useSystemWallpaper.set(value.useSystemWallpaper)
@@ -310,8 +317,18 @@ internal class BackupStoreAdapter(
         profileLinks.defaultLinkId.set(value.defaultLinkId)
     }
 
-    private fun applyRemoteController(value: RemoteControllerBackup) {
-        remoteController.backends.set(value.backends)
+    private fun applyRemoteController(
+        value: RemoteControllerBackup,
+        previousBackends: List<RemoteBackend>,
+    ) {
+        // Backup payloads carry no secrets. A same-device restore keeps the stored token for the same backend id;
+        // restoring on another device requires entering it again.
+        val previousSecrets = previousBackends.associate { it.id to it.secret }
+        remoteController.backends.set(
+            value.backends.map { backend ->
+                if (backend.secret.isBlank()) backend.copy(secret = previousSecrets[backend.id].orEmpty()) else backend
+            }
+        )
         remoteController.activeBackendId.set(value.activeBackendId)
         remoteController.controllerEnabled.set(value.controllerEnabled)
         proxyFacade.applyRemoteControllerState()

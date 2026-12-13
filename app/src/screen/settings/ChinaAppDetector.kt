@@ -23,7 +23,6 @@ package com.github.yumeyucca.yumebox.screen.settings
 import android.content.Context
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
-import android.os.Build
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.github.yumeyucca.yumebox.screen.settings.ChinaAppDetector.Companion.MAX_SCANNABLE_DEX_BYTES
 import com.tencent.mmkv.MMKV
@@ -111,14 +110,7 @@ class ChinaAppDetector(context: Context) {
                     PackageManager.GET_RECEIVERS or
                     PackageManager.GET_PROVIDERS
             val packageInfo =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    packageManager.getPackageInfo(
-                        packageName,
-                        PackageManager.PackageInfoFlags.of(flags.toLong()),
-                    )
-                } else {
-                    @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, flags)
-                }
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
             val components =
                 buildList<ComponentInfo> {
                     packageInfo.activities?.let { addAll(it) }

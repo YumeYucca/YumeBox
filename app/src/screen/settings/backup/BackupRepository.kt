@@ -61,7 +61,8 @@ internal constructor(
 
                 val currentPayload =
                     if (strategy == BackupRestoreStrategy.Merge) storeAdapter.collectPayload() else null
-                rollbackFile.outputStream().use(::writeCurrentBackup)
+                // The rollback snapshot is private recovery state, not a shareable export: it must keep the secrets.
+                rollbackFile.outputStream().use { writeCurrentBackup(it, redactRemoteSecrets = false) }
                 try {
                     stopRuntimeBeforeRestore()
                     applyBackup(extracted, strategy, currentPayload)
@@ -88,7 +89,7 @@ internal constructor(
         return "YumeBox-backup-$timestamp.zip"
     }
 
-    private fun writeCurrentBackup(output: OutputStream) {
+    private fun writeCurrentBackup(output: OutputStream, redactRemoteSecrets: Boolean = true) {
         archiveManager.writeArchive(
             output = output,
             manifest =
@@ -112,7 +113,7 @@ internal constructor(
                             "moe_wallpaper",
                         ),
                 ),
-            payload = storeAdapter.collectPayload(),
+            payload = storeAdapter.collectPayload(redactRemoteSecrets),
             files = currentFiles(),
         )
     }

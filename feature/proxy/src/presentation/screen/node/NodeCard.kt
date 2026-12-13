@@ -58,6 +58,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Tags
 import com.github.yumeyucca.yumebox.presentation.icon.yume.clock
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
 
 /** Measured delay rendered as a chip label plus the colour its bucket resolves to. */
@@ -454,7 +455,8 @@ private fun NodeLatencyChip(
     AppChip(
         text = label,
         color = color,
-        background = AppTheme.scheme.surfaceVariant,
+        // surfaceVariant equals the card's surfaceContainer in both themes, which erased the capsule.
+        background = inactiveSurfaceColor(),
         onClick = onClick,
         enabled = !isTesting,
         leading = {

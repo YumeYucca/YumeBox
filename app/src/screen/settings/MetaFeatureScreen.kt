@@ -125,21 +125,16 @@ fun MetaFeatureScreen(navigator: Navigator) {
     }
 }
 
-/** Logs and connection entries. */
+/** Connection entries. */
 @Composable
 private fun MetaNavigationSection(navigator: Navigator) {
-    Title(YumeTxt.MetaFeature.Section.LogsAndConnections)
+    Title(YumeTxt.Connection.Title)
     AppCard {
-        AppSettingsItem(
-            title = YumeTxt.Settings.More.Logs,
-            behavior = AppSettingsBehavior.Navigate { navigator.push(Route.Log) },
-        )
         AppSettingsItem(
             title = YumeTxt.Connection.Title,
             behavior = AppSettingsBehavior.Navigate { navigator.push(Route.Connection) },
         )
     }
-    SectionSummary(YumeTxt.MetaFeature.Section.LogsAndConnectionsSummary)
 }
 
 /** Entry point to the traffic statistics page. */

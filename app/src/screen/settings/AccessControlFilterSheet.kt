@@ -24,7 +24,6 @@ package com.github.yumeyucca.yumebox.screen.settings
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,13 +51,19 @@ internal val AccessControlSortMode.displayName: String
             AccessControlSortMode.UPDATE_TIME -> YumeTxt.AccessControl.SortMode.UpdateTime
         }
 
-/**
- * The list's filter sheet: sort mode, display toggles, batch operations and region presets as grouped sections.
- * Selections are confirmed together; commands run and close the sheet.
- */
+private enum class PendingSelectionAction {
+    SelectAll,
+    DeselectAll,
+    Invert,
+    ChinaApps,
+    NonChinaApps,
+}
+
+/** The list's filter sheet: sort mode, display toggles, batch operations and region presets as grouped sections. */
 @Composable
 internal fun AccessControlFilterSheet(
     show: Boolean,
+    session: Int,
     uiState: AccessControlViewModel.UiState,
     onDismiss: () -> Unit,
     onSortSelected: (AccessControlSortMode) -> Unit,
@@ -71,23 +76,24 @@ internal fun AccessControlFilterSheet(
     onSelectNonChinaApps: () -> Unit,
 ) {
     val settings = YumeTxt.AccessControl.Settings
-    var draftSort by remember { mutableStateOf(uiState.sortMode) }
-    var draftShowSystemApps by remember { mutableStateOf(uiState.showSystemApps) }
-    var draftSelectedFirst by remember { mutableStateOf(uiState.selectedFirst) }
-    // Keep the drafts during dismissal; start fresh ones only when the sheet opens.
-    LaunchedEffect(show) {
-        if (show) {
-            draftSort = uiState.sortMode
-            draftShowSystemApps = uiState.showSystemApps
-            draftSelectedFirst = uiState.selectedFirst
-        }
-    }
+    var draftSort by remember(session) { mutableStateOf(uiState.sortMode) }
+    var draftShowSystemApps by remember(session) { mutableStateOf(uiState.showSystemApps) }
+    var draftSelectedFirst by remember(session) { mutableStateOf(uiState.selectedFirst) }
+    var pendingSelectionAction by remember(session) { mutableStateOf<PendingSelectionAction?>(null) }
 
     PagerFormSheet(
         show = show,
         title = YumeTxt.AccessControl.Filter,
         onDismiss = onDismiss,
         onConfirm = {
+            when (pendingSelectionAction) {
+                PendingSelectionAction.SelectAll -> onSelectAll()
+                PendingSelectionAction.DeselectAll -> onDeselectAll()
+                PendingSelectionAction.Invert -> onInvertSelection()
+                PendingSelectionAction.ChinaApps -> onSelectChinaApps()
+                PendingSelectionAction.NonChinaApps -> onSelectNonChinaApps()
+                null -> Unit
+            }
             if (draftSort != uiState.sortMode) {
                 onSortSelected(draftSort)
             }
@@ -128,50 +134,35 @@ internal fun AccessControlFilterSheet(
         FormSheetSection(settings.BatchOperation) {
             FilterRow(
                 title = settings.SelectAll,
-                selected = false,
+                selected = pendingSelectionAction == PendingSelectionAction.SelectAll,
                 showTopSeparator = false,
-                onClick = {
-                    onSelectAll()
-                    onDismiss()
-                },
+                onClick = { pendingSelectionAction = PendingSelectionAction.SelectAll },
             )
             FilterRow(
                 title = settings.DeselectAll,
-                selected = false,
+                selected = pendingSelectionAction == PendingSelectionAction.DeselectAll,
                 showTopSeparator = true,
-                onClick = {
-                    onDeselectAll()
-                    onDismiss()
-                },
+                onClick = { pendingSelectionAction = PendingSelectionAction.DeselectAll },
             )
             FilterRow(
                 title = settings.Invert,
-                selected = false,
+                selected = pendingSelectionAction == PendingSelectionAction.Invert,
                 showTopSeparator = true,
-                onClick = {
-                    onInvertSelection()
-                    onDismiss()
-                },
+                onClick = { pendingSelectionAction = PendingSelectionAction.Invert },
             )
         }
         FormSheetSection(settings.RegionQuickSelect) {
             FilterRow(
                 title = settings.ChinaApps,
-                selected = false,
+                selected = pendingSelectionAction == PendingSelectionAction.ChinaApps,
                 showTopSeparator = false,
-                onClick = {
-                    onSelectChinaApps()
-                    onDismiss()
-                },
+                onClick = { pendingSelectionAction = PendingSelectionAction.ChinaApps },
             )
             FilterRow(
                 title = settings.OverseasApps,
-                selected = false,
+                selected = pendingSelectionAction == PendingSelectionAction.NonChinaApps,
                 showTopSeparator = true,
-                onClick = {
-                    onSelectNonChinaApps()
-                    onDismiss()
-                },
+                onClick = { pendingSelectionAction = PendingSelectionAction.NonChinaApps },
             )
         }
     }

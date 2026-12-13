@@ -38,8 +38,6 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Wifi
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 /** Which permission dialog is on screen for the pending Wi-Fi action. */
 internal enum class WifiPermissionPrompt {
@@ -63,6 +61,7 @@ private val SheetSizeSpec: FiniteAnimationSpec<IntSize> =
 @Composable
 internal fun WifiScanSheet(
     show: Boolean,
+    session: Int,
     phase: WifiScanPhase,
     profiles: List<Profile>,
     onDismiss: () -> Unit,
@@ -71,20 +70,9 @@ internal fun WifiScanSheet(
 ) {
     val spacing = AppTheme.spacing
     val scanning = phase == WifiScanPhase.Scanning
-    // The scan keeps one fixed detent; its content-sized counterpart would re-measure while the spinner sits at a
-    // different height than the results, which makes the sheet jump mid-scan.
-    val scanSheetState = rememberGlasmioSheetState(skipPartiallyExpanded = true)
-    var selectedSsid by remember { mutableStateOf<String?>(null) }
-    var action by remember { mutableStateOf(WifiAutomationAction.Start) }
-    var profileUuid by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(show) {
-        if (show) {
-            selectedSsid = null
-            action = WifiAutomationAction.Start
-            profileUuid = null
-        }
-    }
+    var selectedSsid by remember(session) { mutableStateOf<String?>(null) }
+    var action by remember(session) { mutableStateOf(WifiAutomationAction.Start) }
+    var profileUuid by remember(session) { mutableStateOf<String?>(null) }
     // A scan the platform refuses is announced by the screen's toast; the sheet closes instead of drawing the failure.
     LaunchedEffect(phase) {
         if (phase == WifiScanPhase.Unavailable) onDismiss()
@@ -92,7 +80,6 @@ internal fun WifiScanSheet(
 
     AppBottomSheet(
         show = show,
-        sheetState = scanSheetState,
         title = YumeTxt.NetworkSettings.WifiAutomation.ManualDialogTitle,
         endAction = {
             AppBottomSheetConfirmAction(
@@ -112,6 +99,7 @@ internal fun WifiScanSheet(
             verticalArrangement = Arrangement.spacedBy(spacing.space16),
         ) {
             when (phase) {
+                WifiScanPhase.Idle,
                 WifiScanPhase.Scanning -> {
                     Column(
                         modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp176),
@@ -122,7 +110,7 @@ internal fun WifiScanSheet(
                                 Alignment.CenterVertically,
                             ),
                     ) {
-                        InfiniteProgressIndicator()
+                        AppProgress()
                         AppText(
                             text = YumeTxt.NetworkSettings.WifiAutomation.Scanning,
                             style = AppTheme.type.body2,
@@ -164,7 +152,6 @@ internal fun WifiScanSheet(
                     }
                 }
 
-                WifiScanPhase.Idle -> Unit
             }
         }
     }
@@ -173,6 +160,7 @@ internal fun WifiScanSheet(
 @Composable
 internal fun WifiRuleEditSheet(
     show: Boolean,
+    session: Int,
     rules: List<WifiAutomationRule>,
     profiles: List<Profile>,
     onDismiss: () -> Unit,
@@ -182,9 +170,7 @@ internal fun WifiRuleEditSheet(
     val spacing = AppTheme.spacing
     // One draft rule is the whole editor state: the list row and the editor below it read the same
     // value, so a selection and its pending edits can never disagree.
-    var draft by remember { mutableStateOf<WifiAutomationRule?>(null) }
-
-    LaunchedEffect(show) { if (show) draft = null }
+    var draft by remember(session) { mutableStateOf<WifiAutomationRule?>(null) }
 
     AppBottomSheet(
         show = show,

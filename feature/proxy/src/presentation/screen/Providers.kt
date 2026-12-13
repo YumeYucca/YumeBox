@@ -22,34 +22,37 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.common.util.formatDateTime
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
-import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.component.AppCard
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
+import com.github.yumeyucca.yumebox.presentation.component.EmptyState
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
+import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioListValuePill
 import org.koin.androidx.compose.koinViewModel
 
 private fun Provider.VehicleType.localizedDisplayName(): String =
@@ -60,23 +63,50 @@ private fun Provider.VehicleType.localizedDisplayName(): String =
         Provider.VehicleType.Compatible -> YumeTxt.Providers.VehicleType.Compatible
     }
 
-private data class ProviderSection(
+internal data class ProviderSection(
     val title: String,
     val providers: List<Provider>,
 )
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Splits the controller list into the two sections the sheet shows, in a stable order. */
+@Composable
+internal fun rememberProviderSections(providers: List<Provider>): List<ProviderSection> =
+    remember(providers) {
+        val (proxyProviders, ruleProviders) = providers.partition { it.type == Provider.Type.Proxy }
+        buildList {
+            if (proxyProviders.isNotEmpty()) {
+                add(
+                    ProviderSection(
+                        title = YumeTxt.Providers.Type.ProxyProviders.format(proxyProviders.size),
+                        providers = proxyProviders,
+                    )
+                )
+            }
+            if (ruleProviders.isNotEmpty()) {
+                add(
+                    ProviderSection(
+                        title = YumeTxt.Providers.Type.RuleProviders.format(ruleProviders.size),
+                        providers = ruleProviders,
+                    )
+                )
+            }
+        }
+    }
+
+/**
+ * Sheet body for [ProvidersSheet]: plain grouped rows, with each provider's actions written directly on its row. The
+ * sheet header owns the section tabs; this list only renders the section it was given.
+ */
 @Suppress("KotlinConstantConditions")
 @Composable
-fun ProvidersContent(
+internal fun ProvidersContent(
+    viewModel: ProvidersViewModel = koinViewModel(),
+    sections: List<ProviderSection>,
+    activeSectionIndex: Int,
     contentPadding: PaddingValues = PaddingValues(),
-    scrollBehaviorOverride: AppScrollBehavior? = null,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val viewModel = koinViewModel<ProvidersViewModel>()
-    val scrollBehavior = scrollBehaviorOverride ?: rememberAppScrollBehavior(listState)
-    val context = LocalContext.current
-    // One launcher for the whole list; a launcher per card registers N activity results on entry.
+    // One launcher for the whole list; a launcher per row registers N activity results on entry.
     var pendingUploadProvider by remember { mutableStateOf<Provider?>(null) }
     val filePicker =
         rememberLauncherForActivityResult(contract = ActivityResultContracts.GetContent()) { uri ->
@@ -101,313 +131,94 @@ fun ProvidersContent(
         }
     }
 
-    LaunchedEffect(uiState.message) {
-        uiState.message?.let {
-            context.toast(it)
-            viewModel.clearMessage()
-        }
-    }
-
-    LaunchedEffect(uiState.error) {
-        uiState.error?.let {
-            context.toast(it, Toast.LENGTH_LONG)
-            viewModel.clearError()
-        }
-    }
-
-    val sections =
-        remember(providers) {
-            val (proxyProviders, ruleProviders) = providers.partition { it.type == Provider.Type.Proxy }
-            buildList {
-                if (proxyProviders.isNotEmpty()) {
-                    add(
-                        ProviderSection(
-                            title = YumeTxt.Providers.Type.ProxyProviders.format(proxyProviders.size),
-                            providers = proxyProviders,
-                        )
-                    )
-                }
-                if (ruleProviders.isNotEmpty()) {
-                    add(
-                        ProviderSection(
-                            title = YumeTxt.Providers.Type.RuleProviders.format(ruleProviders.size),
-                            providers = ruleProviders,
-                        )
-                    )
-                }
-            }
-        }
-
-    var selectedSectionIndex by rememberSaveable { mutableStateOf(0) }
-    // The edit menu lives at the page root, where its panel layers can span the page; each row
-    // registers the anchor it opened from, so the panel grows out of that button.
-    var menuProvider by remember { mutableStateOf<Provider?>(null) }
-    var menuVisible by remember { mutableStateOf(false) }
-    val initialMenuAnchor = rememberAppPopupAnchor()
-    var menuAnchor by remember { mutableStateOf(initialMenuAnchor) }
-    // A refresh can drop the row the menu belongs to. Close it without dropping the provider:
-    // `show` follows the
-    // provider, so clearing it here removes the panel before it can collapse.
-    LaunchedEffect(providers, menuProvider) {
-        val provider = menuProvider ?: return@LaunchedEffect
-        if (providers.none { providerKey(it) == providerKey(provider) }) menuVisible = false
-    }
-
-    val providersBackdrop = rememberSurfaceBackdrop(AppTheme.scheme.surface)
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().appLayerBackdrop(providersBackdrop)) {
-            if (!isRunning) {
-                EmptyState(
-                    scene = EmptyScene.Offline,
-                    title = YumeTxt.Providers.Empty.NotRunning,
-                    description = YumeTxt.Providers.Empty.NotRunningHint,
-                    modifier = Modifier.fillMaxSize().padding(contentPadding),
-                )
-            } else if (providers.isEmpty() && !uiState.isLoading) {
-                EmptyState(
-                    scene = EmptyScene.Inbox,
-                    title = YumeTxt.Providers.Empty.NoProviders,
-                    description = YumeTxt.Providers.Empty.NoProvidersHint,
-                    modifier = Modifier.fillMaxSize().padding(contentPadding),
-                )
-            } else {
-                val showProviderTabs = sections.size >= 2
-                val activeSectionIndex =
-                    if (showProviderTabs) selectedSectionIndex.coerceIn(0, sections.lastIndex) else 0
-                // A provider refresh can drop a section; keep the stored index inside the list
-                // instead of
-                // leaving a value that only looks right while it is being read.
-                LaunchedEffect(sections.size, activeSectionIndex) {
-                    if (showProviderTabs && selectedSectionIndex != activeSectionIndex) {
-                        selectedSectionIndex = activeSectionIndex
-                    }
-                }
-                // The tab row already names the visible section, so that section drops its own
-                // header.
-                val visibleSections = if (showProviderTabs) listOf(sections[activeSectionIndex]) else sections
-                ScreenLazyColumn(
-                    scrollBehavior = scrollBehavior,
-                    innerPadding = contentPadding,
-                    lazyListState = listState,
-                ) {
-                    if (showProviderTabs) {
-                        stickySegmentedTabs(
-                            key = "__provider_tabs__",
-                            tabs = sections.map { it.title },
-                            selectedTabIndex = activeSectionIndex,
-                            onTabSelected = { selectedSectionIndex = it },
-                        )
-                    }
-                    visibleSections.forEach { section ->
-                        providerSection(
-                            section = section,
-                            showTitle = !showProviderTabs,
-                            isUpdating = { key -> uiState.updatingProviders.contains(key) },
-                            onUpdate = { provider -> viewModel.updateProvider(provider) },
-                            onUpload = requestUpload,
-                            onOpenMenu = { provider, anchor ->
-                                menuAnchor = anchor
-                                menuProvider = provider
-                                menuVisible = true
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        ProviderActionsMenu(
-            provider = menuProvider,
-            show = menuVisible,
-            anchor = menuAnchor,
-            backdrop = providersBackdrop,
-            onDismiss = { menuVisible = false },
-            onUpdate = { provider ->
-                menuVisible = false
-                viewModel.updateProvider(provider)
-            },
-            onUpload = { provider ->
-                menuVisible = false
-                requestUpload(provider)
-            },
+    if (!isRunning) {
+        EmptyState(
+            scene = EmptyScene.Offline,
+            title = YumeTxt.Providers.Empty.NotRunning,
+            description = YumeTxt.Providers.Empty.NotRunningHint,
+            modifier = Modifier.fillMaxSize().padding(contentPadding),
         )
+        return
+    }
+    if (providers.isEmpty() && !uiState.isLoading) {
+        EmptyState(
+            scene = EmptyScene.Inbox,
+            title = YumeTxt.Providers.Empty.NoProviders,
+            description = YumeTxt.Providers.Empty.NoProvidersHint,
+            modifier = Modifier.fillMaxSize().padding(contentPadding),
+        )
+        return
+    }
+
+    val section = sections.getOrNull(activeSectionIndex) ?: return
+    GlasmioCard(modifier = Modifier.padding(contentPadding)) {
+        LazyColumn(state = listState, overscrollEffect = null) {
+            itemsIndexed(section.providers, key = { _, provider -> providerKey(provider) }) { index, provider ->
+                ProviderRow(
+                    provider = provider,
+                    showTopSeparator = index > 0,
+                    isUpdating = providerKey(provider) in uiState.updatingProviders,
+                    onUpdate = { viewModel.updateProvider(provider) },
+                    onUpload = { requestUpload(provider) },
+                )
+            }
+        }
     }
 }
 
-/** Update/upload rows for the provider that opened the menu, composed by the page root. */
 @Composable
-private fun BoxScope.ProviderActionsMenu(
-    provider: Provider?,
-    show: Boolean,
-    anchor: AppPopupAnchor,
-    backdrop: AppLayerBackdrop,
-    onDismiss: () -> Unit,
-    onUpdate: (Provider) -> Unit,
-    onUpload: (Provider) -> Unit,
-) {
-    AppIconDropdownMenu(
-        show = show && provider != null,
-        onDismissRequest = onDismiss,
-        anchor = anchor,
-        anchorContent = {
-            AppIcon(
-                imageVector = Yume.Edit,
-                contentDescription = null,
-                modifier = Modifier.size(UiDp.dp20),
-                tint = AppTheme.scheme.accent,
-            )
-        },
-        entries =
-            listOf(
-                AppDropdownEntry(
-                    items =
-                        listOf(
-                            AppMenuItem(
-                                text = YumeTxt.Providers.Action.Update,
-                                onClick = { provider?.let(onUpdate) },
-                            ),
-                            AppMenuItem(
-                                text = YumeTxt.Providers.Action.Upload,
-                                onClick = { provider?.let(onUpload) },
-                            ),
-                        )
-                )
-            ),
-        backdrop = backdrop,
-    )
-}
-
-@Suppress("KotlinConstantConditions")
-@Composable
-private fun ProviderCard(
+private fun ProviderRow(
     provider: Provider,
+    showTopSeparator: Boolean,
     isUpdating: Boolean,
     onUpdate: () -> Unit,
     onUpload: () -> Unit,
-    onOpenMenu: (AppPopupAnchor) -> Unit,
 ) {
-    val formattedUpdatedAt = remember(provider.updatedAt) { formatTimestamp(provider.updatedAt) }
-
-    AppCard(modifier = Modifier.padding(vertical = UiDp.dp4)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp16, vertical = UiDp.dp12),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                AppText(
-                    text = provider.name,
-                    style = AppTheme.type.body1,
-                    color = AppTheme.scheme.content,
-                )
-                Spacer(modifier = Modifier.size(UiDp.dp4))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppText(
-                        text = provider.vehicleType.localizedDisplayName(),
-                        style = AppTheme.type.body2,
-                        color = AppTheme.scheme.secondaryContent,
-                    )
-                    if (provider.updatedAt > 0) {
-                        AppText(
-                            text = "•",
-                            style = AppTheme.type.body2,
-                            color = AppTheme.scheme.secondaryContent,
-                        )
-                        AppText(
-                            text = formattedUpdatedAt,
-                            style = AppTheme.type.body2,
-                            color = AppTheme.scheme.secondaryContent,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(UiDp.dp8))
-
-            // REST list payloads do not include path (website/api/openapi.json). Gate by
-            // vehicleType instead: HTTP always updates via PUT; File can upload only when
-            // path is known (local import path). Inline/Compatible have no actions.
-            val canUpdate =
-                provider.vehicleType == Provider.VehicleType.HTTP || provider.vehicleType == Provider.VehicleType.File
-            val canUpload = provider.vehicleType == Provider.VehicleType.File && provider.path.isNotBlank()
-
-            if (canUpdate || canUpload) {
-                // Update and upload share one control: a provider that offers only one of them
-                // fires it straight away, one that offers both grows this menu out of the button.
-                val hasActionMenu = canUpdate && canUpload
-                val actionAnchor = rememberAppPopupAnchor()
-                AppIconButton(
-                    modifier =
-                        Modifier.appPopupAnchor(anchor = actionAnchor, cornerRadius = UiDp.dp35 / 2)
-                            .sizeIn(minWidth = UiDp.dp35, minHeight = UiDp.dp35),
-                    style = AppIconButtonStyle.SoftAccent,
-                    enabled = !isUpdating,
-                    onClick = {
-                        when {
-                            hasActionMenu -> onOpenMenu(actionAnchor)
-                            canUpdate -> onUpdate()
-                            else -> onUpload()
-                        }
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = UiDp.dp10),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(UiDp.dp2),
-                    ) {
-                        AppIcon(
-                            modifier = Modifier.size(UiDp.dp20).appPopupAnchorContent(actionAnchor),
-                            imageVector = Yume.Edit,
-                            contentDescription = YumeTxt.Providers.Action.Operation,
-                        )
-                        AppText(
-                            modifier = Modifier.padding(end = UiDp.dp3),
-                            text =
-                                if (hasActionMenu) {
-                                    YumeTxt.Providers.Action.Operation
-                                } else if (canUpdate) {
-                                    YumeTxt.Providers.Action.Update
-                                } else {
-                                    YumeTxt.Providers.Action.Upload
-                                },
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp,
-                        )
-                    }
+    val subtitle =
+        remember(provider.vehicleType, provider.updatedAt) {
+            buildString {
+                append(provider.vehicleType.localizedDisplayName())
+                if (provider.updatedAt > 0) {
+                    append(" • ")
+                    append(formatTimestamp(provider.updatedAt))
                 }
             }
         }
-    }
-}
 
-private fun LazyListScope.providerSection(
-    section: ProviderSection,
-    isUpdating: (String) -> Boolean,
-    onUpdate: (Provider) -> Unit,
-    onUpload: (Provider) -> Unit,
-    onOpenMenu: (Provider, AppPopupAnchor) -> Unit,
-    showTitle: Boolean = true,
-) {
-    if (showTitle) {
-        item(key = "title_${section.title}") { Title(section.title) }
-    }
-    items(
-        items = section.providers,
-        key = { provider -> providerKey(provider) },
-        contentType = { "ProviderCard" },
-    ) { provider ->
-        ProviderCard(
-            provider = provider,
-            isUpdating = isUpdating(providerKey(provider)),
-            onUpdate = { onUpdate(provider) },
-            onUpload = { onUpload(provider) },
-            onOpenMenu = { anchor -> onOpenMenu(provider, anchor) },
-        )
-    }
+    // REST list payloads do not include path (website/api/openapi.json). Gate by vehicleType
+    // instead: HTTP always updates via PUT; File can upload only when path is known (local import
+    // path). Inline/Compatible have no actions.
+    val canUpdate =
+        provider.vehicleType == Provider.VehicleType.HTTP || provider.vehicleType == Provider.VehicleType.File
+    val canUpload = provider.vehicleType == Provider.VehicleType.File && provider.path.isNotBlank()
+
+    GlasmioListRow(
+        title = provider.name,
+        subtitle = subtitle,
+        showTopSeparator = showTopSeparator,
+        showDisclosure = false,
+        trailing = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (canUpload) {
+                    GlasmioListValuePill(
+                        text = YumeTxt.Providers.Action.Upload,
+                        onClick = onUpload,
+                        enabled = !isUpdating,
+                    )
+                }
+                if (canUpdate) {
+                    GlasmioListValuePill(
+                        text = YumeTxt.Providers.Action.Update,
+                        onClick = onUpdate,
+                        enabled = !isUpdating,
+                    )
+                }
+            }
+        },
+    )
 }
 
 private fun formatTimestamp(ts: Long): String = formatDateTime(ts, "MM-dd HH:mm")

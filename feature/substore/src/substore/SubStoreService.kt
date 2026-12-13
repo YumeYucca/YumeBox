@@ -39,7 +39,7 @@ class SubStoreService : Service() {
         val request = SubStoreServiceController.requestFrom(intent)
         if (caseEngine != null && activeRequest == request) {
             SubStoreServiceController.markRunning()
-            return START_STICKY
+            return START_NOT_STICKY
         }
         if (caseEngine != null) {
             cleanupService()
@@ -71,7 +71,9 @@ class SubStoreService : Service() {
             activeRequest = request
             SubStoreServiceController.markRunning()
 
-            START_STICKY
+            // A sticky restart delivers a null intent, which would rebuild the engine on the default
+            // ports and without the user's LAN setting; the request only exists in the start intent.
+            START_NOT_STICKY
         }
             .getOrElse { error ->
                 Timber.e(error, "Sub-Store service start failed")

@@ -23,28 +23,27 @@ package com.github.yumeyucca.yumebox.screen.profiles
 import androidx.compose.runtime.*
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 
-/** One add request: the sheet opens blank (clipboard guess) or prefilled from an imported URL. */
-@Immutable internal data class AddProfileRequest(val importUrl: String? = null)
-
 @Stable
 internal class ProfilesDialogState {
-    /**
-     * The pending add request, or null when the sheet is closed. It is one nullable value rather than a visibility flag
-     * plus a URL: a sheet that closed has nothing to prefill, and a URL that survived a close would silently prefill
-     * the next open.
-     */
-    var addRequest by mutableStateOf<AddProfileRequest?>(null)
-
-    val showAdd: Boolean
-        get() = addRequest != null
+    var showAdd by mutableStateOf(false)
 
     /**
-     * Opens the add sheet on a fresh draft. The reset runs here, before [showAdd] flips, so the sheet's first
-     * composition is already the final form instead of shrinking and growing while it presents.
+     * Which section the add sheet opens on. The sheet still offers its own switch while the form is editable, but the
+     * add action belongs to the page tab it was invoked from: an override starts on the overrides page and a
+     * subscription on the subscriptions page. The value outlives [showAdd] so the sheet keeps rendering the same
+     * form while it exits.
      */
-    fun openAdd(importUrl: String? = null) {
+    var addSection by mutableStateOf(ConfigTab.Subscription)
+        private set
+
+    fun openAdd(importUrl: String? = null, section: ConfigTab = ConfigTab.Subscription) {
         addForm.reset()
-        addRequest = AddProfileRequest(importUrl)
+        // An imported subscription URL only ever belongs to the subscription form.
+        addSection = if (importUrl.isNullOrBlank()) section else ConfigTab.Subscription
+        if (!importUrl.isNullOrBlank()) {
+            addForm.url.value = textValueAtEnd(importUrl)
+        }
+        showAdd = true
     }
 
     /**

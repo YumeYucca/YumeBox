@@ -154,16 +154,7 @@ private fun AppInterfaceSettingsSection(viewModel: AppSettingsViewModel) {
             },
         )
         AppSettingsItem(
-            title = YumeTxt.AppSettings.Interface.TopBarBlurTitle,
-            behavior =
-                AppSettingsBehavior.Toggle(
-                    checked = section.topBarBlurEnabled,
-                    onCheckedChange = viewModel::onTopBarBlurEnabledChange,
-                ),
-        )
-        AppSettingsItem(
             title = YumeTxt.AppSettings.Interface.LiquidGlassTitle,
-            summary = YumeTxt.AppSettings.Interface.LiquidGlassSummary,
             behavior =
                 AppSettingsBehavior.Toggle(
                     checked = section.liquidGlassEnabled,

@@ -37,7 +37,7 @@ import timber.log.Timber
  * Scan lifecycle of the manual-add sheet.
  *
  * [Results] carries the networks it renders so the list can never drift from the phase it belongs to; [Idle] is the
- * state before the first scan finishes, where the sheet shows nothing but its chrome.
+ * state before the scan starts, presented with the same progress body as [Scanning].
  */
 sealed interface WifiScanPhase {
     data object Idle : WifiScanPhase

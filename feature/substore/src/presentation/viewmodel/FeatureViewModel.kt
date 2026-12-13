@@ -46,6 +46,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Independently downloadable payloads of the Sub-Store runtime. */
 enum class SubStoreResource {
@@ -191,7 +192,15 @@ class FeatureViewModel(
     fun setAllowLanAccess(allow: Boolean) {
         allowLanAccess.set(allow)
         if (serviceRunningState.value) {
-            SubStoreServiceController.startService(application, currentServiceRequest())
+            // Restart through the same guarded path as the toggle: a restricted start throws on the
+            // main thread otherwise.
+            viewModelScope.launch {
+                runCatching { SubStoreServiceController.startService(application, currentServiceRequest()) }
+                    .onFailure { error ->
+                        if (error is CancellationException) throw error
+                        showToast(error.message ?: YumeTxt.Util.Error.UnknownError)
+                    }
+            }
         }
     }
 
@@ -247,14 +256,18 @@ class FeatureViewModel(
                 successMessage = YumeTxt.Feature.SubStore.JavetDownloadSuccess,
                 failureMessage = YumeTxt.Feature.SubStore.JavetDownloadFailed,
             ) {
-                NativeLibraryManager.initialize(application)
-                val temporaryFile = requireNotNull(NativeLibraryManager.getDownloadTempFile())
-                temporaryFile.delete()
-                // Versioned asset first, legacy fixed tag as fallback.
-                NativeLibraryManager.JAVET_ARCHIVE_URLS.any { url ->
-                    downloadClient.download(url, temporaryFile) &&
-                        NativeLibraryManager.installDownloadedArchive(temporaryFile)
-                } && NativeLibraryManager.loadJniLibrary()
+                // XZ expansion, SHA-256 verification, and System.load are all blocking file/native
+                // work: the VM scope runs on Main, so confine the whole install to IO.
+                withContext(Dispatchers.IO) {
+                    NativeLibraryManager.initialize(application)
+                    val temporaryFile = requireNotNull(NativeLibraryManager.getDownloadTempFile())
+                    temporaryFile.delete()
+                    // Versioned asset first, legacy fixed tag as fallback.
+                    NativeLibraryManager.JAVET_ARCHIVE_URLS.any { url ->
+                        downloadClient.download(url, temporaryFile) &&
+                            NativeLibraryManager.installDownloadedArchive(temporaryFile)
+                    } && NativeLibraryManager.loadJniLibrary()
+                }
             }
         _isJavetLoaded.value = downloaded || wasJavetLoaded
         return _isJavetLoaded.value
@@ -301,8 +314,10 @@ class FeatureViewModel(
         failureMessage: String,
         action: suspend () -> Boolean,
     ): Boolean {
-        if (resource in _downloading.value) return false
-        _downloading.update { it + resource }
+        // Atomic claim: two callers (a double tap on install, install while a payload download
+        // is in flight) must not both start writing the same payload file.
+        val previous = _downloading.getAndUpdate { if (resource in it) it else it + resource }
+        if (resource in previous) return false
         return try {
             val success = action()
             showToast(if (success) successMessage else failureMessage)

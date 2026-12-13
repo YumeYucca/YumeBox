@@ -81,8 +81,6 @@ internal fun ProxyContent(
     scrollBehavior: AppScrollBehavior,
     contentPadding: PaddingValues,
     onGroupClick: (ProxyGroupInfo) -> Unit,
-    onGroupTest: (ProxyGroupInfo) -> Unit,
-    testingGroupNames: Set<String>,
     listState: LazyListState,
     showCategoryTabs: Boolean,
     anchoredPages: Boolean,
@@ -107,8 +105,6 @@ internal fun ProxyContent(
         nodeGroupItems(
             groups = proxyGroups,
             onGroupClick = onGroupClick,
-            onGroupTest = onGroupTest,
-            testingGroupNames = testingGroupNames,
             itemVerticalPadding = ProxyRowInset,
         )
     }

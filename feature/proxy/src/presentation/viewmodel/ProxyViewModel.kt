@@ -26,7 +26,9 @@ import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.data.store.ProxyDisplaySettingsStore
+import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTarget
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
+import com.github.yumeyucca.yumebox.domain.model.planProxyDelayTests
 import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
 import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
@@ -37,21 +39,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-sealed interface ProxyDelayTestProgress {
-    data class Running(
-        val completed: Int,
-        val total: Int,
-    ) : ProxyDelayTestProgress
-}
-
 /**
  * The delay tests currently in flight.
  *
  * Group tests and proxy tests are two facts, not one: a group health check and per-node tests can run at the same time
- * ([testDelay] only latches against another group test, [testProxyDelay] is independent), and the UI reports them on
- * different surfaces — the sheet/header refresh indicator keys off [groupNames], the per-node spinners key off
- * [proxyNames]. They are kept as two sets in one observed state so the boundary collects a single flow instead of one
- * per name set.
+ * ([testDelay] only latches against another group test, [testProxyDelay] is independent). [groupNames] gates sort
+ * anchoring; [proxyNames] drives every node card's test capsule — a group test claims its reachable leaves there and
+ * retires each one as its result lands. They are kept as two sets in one observed state so the boundary collects a
+ * single flow instead of one per name set.
  */
 data class DelayTestState(
     val groupNames: Set<String> = emptySet(),
@@ -64,9 +59,6 @@ class ProxyViewModel(
 ) : ContractStateViewModel<ProxyViewModel.ProxyUiState, ProxyViewModel.ProxyUiEffect>(ProxyUiState()) {
     private val _delayTests = MutableStateFlow(DelayTestState())
     val delayTests: StateFlow<DelayTestState> = _delayTests.asStateFlow()
-
-    private val _delayTestProgress = MutableStateFlow<ProxyDelayTestProgress?>(null)
-    val delayTestProgress: StateFlow<ProxyDelayTestProgress?> = _delayTestProgress.asStateFlow()
 
     // Re-entrancy latch for [testDelay] only. It is not derivable from [DelayTestState]: the name
     // set is published inside the launched coroutine, so a second call in the same frame would slip
@@ -108,6 +100,14 @@ class ProxyViewModel(
                 .flowOn(Dispatchers.Default)
                 .collect { groups -> groupSorter.track(groups) }
         }
+        viewModelScope.launch {
+            proxyFacade.proxyDelayMeasurements().collect { measured ->
+                _delayTests.update { state ->
+                    val completed = measured.filterTo(HashSet()) { name -> name in state.proxyNames }
+                    if (completed.isEmpty()) state else state.copy(proxyNames = state.proxyNames - completed)
+                }
+            }
+        }
     }
 
     val sortedProxyGroups: StateFlow<List<ProxyGroupInfo>> =
@@ -147,44 +147,59 @@ class ProxyViewModel(
         if (groupDelayTestInProgress) return
         groupDelayTestInProgress = true
         viewModelScope.launch {
+            var claimedGroups: Set<String> = emptySet()
+            var claimedProxies: Set<String> = emptySet()
             try {
                 clearError()
                 val currentGroups = proxyGroups.value
-                val testingTargets: Set<String> =
+                claimedGroups =
                     if (groupName != null) {
                         setOf(groupName)
                     } else {
                         currentGroups.mapTo(linkedSetOf()) { it.name }
                     }
-                if (testingTargets.isNotEmpty()) {
-                    _delayTests.update { it.copy(groupNames = it.groupNames + testingTargets) }
-                }
-
-                val onProgress: (Int, Int) -> Unit = { completed, total ->
-                    val next = ProxyDelayTestProgress.Running(completed, total)
-                    if (_delayTestProgress.value != next) {
-                        _delayTestProgress.value = next
+                // The runtime probes reachable leaves, so claim the same leaves for the cards. Hidden
+                // groups stay in the planning map because a visible group can nest one of them. Direct
+                // members join the set so a nested group card also shows the test capsule.
+                val proxiesByGroup =
+                    proxyFacade.proxyGroups.value.ifEmpty { currentGroups }.associate { group ->
+                        group.name to group.proxies
+                    }
+                val leafNames =
+                    planProxyDelayTests(groupNames = claimedGroups.toList(), proxiesByGroup = proxiesByGroup)
+                        .filterIsInstance<ProxyDelayTarget.Node>()
+                        .map { target -> target.name }
+                val memberNames = claimedGroups.flatMap { name -> proxiesByGroup[name].orEmpty() }.map { it.name }
+                claimedProxies = (leafNames + memberNames).filterTo(linkedSetOf()) { it.isNotBlank() }
+                if (claimedGroups.isNotEmpty() || claimedProxies.isNotEmpty()) {
+                    _delayTests.update {
+                        it.copy(
+                            groupNames = it.groupNames + claimedGroups,
+                            proxyNames = it.proxyNames + claimedProxies,
+                        )
                     }
                 }
                 val result = runCatching {
                     if (groupName != null) {
-                        proxyFacade.healthCheck(groupName, onProgress)
+                        proxyFacade.healthCheck(groupName)
                     } else {
-                        proxyFacade.healthCheckAll(onProgress)
+                        proxyFacade.healthCheckAll()
                     }
                 }
-
-                if (testingTargets.isNotEmpty()) {
-                    _delayTests.update { it.copy(groupNames = it.groupNames - testingTargets) }
-                }
-
-                _delayTestProgress.value = null
 
                 result.exceptionOrNull()?.let { error ->
                     if (error is CancellationException) throw error
                     showError(YumeTxt.Proxy.Testing.Failed.format(error.message))
                 }
             } finally {
+                if (claimedGroups.isNotEmpty() || claimedProxies.isNotEmpty()) {
+                    _delayTests.update {
+                        it.copy(
+                            groupNames = it.groupNames - claimedGroups,
+                            proxyNames = it.proxyNames - claimedProxies,
+                        )
+                    }
+                }
                 groupDelayTestInProgress = false
             }
         }

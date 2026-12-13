@@ -24,6 +24,7 @@ package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.controller.ActiveProfileOverrideReloader
@@ -109,9 +110,11 @@ class CustomRoutingViewModel(
     private suspend fun persist(content: String) {
         overrideConfigRepository.saveCustomRoutingContent(content)
         applyContentState(content)
-        activeProfileOverrideReloader.reapplyActiveProfileIfUsingOverride(
-            OverrideInternalConstants.CUSTOM_ROUTING_OVERRIDE_ID
-        )
+        val applied =
+            activeProfileOverrideReloader.reapplyActiveProfileIfUsingOverride(
+                OverrideInternalConstants.CUSTOM_ROUTING_OVERRIDE_ID
+            )
+        check(applied) { YumeTxt.Override.Save.Failed }
     }
 
     private suspend fun applyContentState(content: String?) {

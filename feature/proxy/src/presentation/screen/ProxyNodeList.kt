@@ -34,7 +34,6 @@ import com.github.yumeyucca.yumebox.presentation.component.EmptyState
 import com.github.yumeyucca.yumebox.presentation.component.KeepLazyListTopAnchorOnDataChange
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
-import com.github.yumeyucca.yumebox.presentation.screen.node.GroupDelayRefreshIndicator
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGridItems
@@ -54,11 +53,6 @@ private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
 }
 
 @Composable
-private fun NoMatchingNodes() {
-    EmptyState(scene = EmptyScene.Search, title = YumeTxt.Proxy.Empty.NoResults)
-}
-
-@Composable
 internal fun ProxyNodePage(
     page: ProxyNodePageState,
     sortMode: ProxySortMode,
@@ -72,16 +66,26 @@ internal fun ProxyNodePage(
     val searchQuery = page.query.value
     val testingGroupNames = delayTests.groupNames
     val testingProxyNames = delayTests.proxyNames
-    val delayTestProgress = proxyViewModel.delayTestProgress
     val onTestProxyDelay = proxyViewModel::testProxyDelay
     val visibleProxies = remember(group.proxies, searchQuery) { group.filterNodes(searchQuery) }
     val noMatches = visibleProxies.isEmpty() && searchQuery.isNotBlank()
     val hasTabs = showCategoryTabs && page is ProxyNodePageState.ListPage
+    // Keep the list mounted for the tab slot and delay indicator, but center outside its rows.
+    if (noMatches) {
+        EmptyState(
+            scene = EmptyScene.Search,
+            title = YumeTxt.Proxy.Empty.NoResults,
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(contentPadding)
+                    .padding(top = if (hasTabs) ProxyTabRowHeight else UiDp.dp0),
+            verticalBias = 0f,
+        )
+    }
     val anchoredItemKeys =
         remember(visibleProxies, hasTabs) {
             buildList {
                 if (hasTabs) add(ProxyTabsKey)
-                add("__refresh_indicator__")
                 visibleProxies.forEach { add(it.name) }
             }
         }
@@ -112,17 +116,6 @@ internal fun ProxyNodePage(
                     modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, page.surface),
                     overscrollEffect = null,
                 ) {
-                    // Keep the zero-height indicator out of the row spacing when the test ends.
-                    item(key = "__refresh_indicator__", span = { GridItemSpan(maxLineSpan) }) {
-                        GroupDelayRefreshIndicator(
-                            groupName = group.name,
-                            testingGroupNames = testingGroupNames,
-                            progress = delayTestProgress,
-                        )
-                    }
-                    if (noMatches) {
-                        item(span = { GridItemSpan(maxLineSpan) }) { NoMatchingNodes() }
-                    }
                     items(visibleProxies, key = { it.name }) { proxy ->
                         NodeCard(
                             proxy = proxy,
@@ -151,16 +144,6 @@ internal fun ProxyNodePage(
         contentPadding = contentPadding,
     ) {
         if (hasTabs) proxyTabsSlot()
-        item(key = "__refresh_indicator__") {
-            GroupDelayRefreshIndicator(
-                groupName = group.name,
-                testingGroupNames = testingGroupNames,
-                progress = delayTestProgress,
-            )
-        }
-        if (noMatches) {
-            item { NoMatchingNodes() }
-        }
         nodeGridItems(
             proxies = visibleProxies,
             selectedProxyName = group.now,

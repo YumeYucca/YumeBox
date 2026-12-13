@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -172,7 +174,6 @@ internal fun TrafficBarChart(
                 ) {
                     displayItems.forEachIndexed { index, item ->
                         val targetFraction = (item.value.toFloat() / safeMaxValue.toFloat()).coerceIn(0f, 1f)
-                        val heightFraction = targetFraction * growth.value
                         Box(
                             modifier =
                                 Modifier.weight(1f).fillMaxHeight().clickable(
@@ -184,11 +185,11 @@ internal fun TrafficBarChart(
                                 },
                             contentAlignment = Alignment.BottomCenter,
                         ) {
-                            if (heightFraction > 0f) {
+                            if (targetFraction > 0f) {
                                 Spacer(
                                     modifier =
                                         Modifier.width(actualBarWidth)
-                                            .fillMaxHeight(heightFraction)
+                                            .fillMaxHeight(targetFraction)
                                             .appSquircleBackground(
                                                 if (index == activeIndex && showSelectionTip) {
                                                     barColor
@@ -200,6 +201,12 @@ internal fun TrafficBarChart(
                                                 bottomEnd = UiDp.dp0,
                                                 bottomStart = UiDp.dp0,
                                             )
+                                            // Scaling in the draw layer keeps the entrance animation off the
+                                            // composition and layout phases: a tab switch only redraws bars.
+                                            .graphicsLayer {
+                                                scaleY = growth.value
+                                                transformOrigin = TransformOrigin(0.5f, 1f)
+                                            }
                                 )
                             }
                         }

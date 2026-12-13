@@ -43,7 +43,9 @@ fun WifiAutomationSettingsSection() {
             onPermissionAsked = viewModel::markLocationPermissionRequested,
         )
     var scanSheetVisible by remember { mutableStateOf(false) }
+    var scanSheetSession by remember { mutableIntStateOf(0) }
     var editSheetVisible by remember { mutableStateOf(false) }
+    var editSheetSession by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
@@ -75,17 +77,23 @@ fun WifiAutomationSettingsSection() {
     WifiNameSection(
         onAddManual = {
             viewModel.resetScan()
+            scanSheetSession++
             scanSheetVisible = true
             permissionFlow.request(WifiPermissionAction.Scan)
         },
-        onEditRules = { editSheetVisible = true },
+        onEditRules = {
+            editSheetSession++
+            editSheetVisible = true
+        },
     )
     WifiNetworkChangeSection(state = state, viewModel = viewModel)
 
     WifiAutomationSheetHosts(
         scanVisible = scanSheetVisible,
+        scanSession = scanSheetSession,
         onScanVisibleChange = { scanSheetVisible = it },
         editVisible = editSheetVisible,
+        editSession = editSheetSession,
         onEditVisibleChange = { editSheetVisible = it },
         state = state,
         viewModel = viewModel,
@@ -164,14 +172,17 @@ private fun WifiNetworkChangeSection(
 @Composable
 private fun WifiAutomationSheetHosts(
     scanVisible: Boolean,
+    scanSession: Int,
     onScanVisibleChange: (Boolean) -> Unit,
     editVisible: Boolean,
+    editSession: Int,
     onEditVisibleChange: (Boolean) -> Unit,
     state: WifiAutomationViewModel.UiState,
     viewModel: WifiAutomationViewModel,
 ) {
     WifiScanSheet(
         show = scanVisible,
+        session = scanSession,
         phase = state.scanPhase,
         profiles = state.profiles,
         onDismiss = { onScanVisibleChange(false) },
@@ -184,6 +195,7 @@ private fun WifiAutomationSheetHosts(
 
     WifiRuleEditSheet(
         show = editVisible,
+        session = editSession,
         rules = state.rules,
         profiles = state.profiles,
         onDismiss = { onEditVisibleChange(false) },

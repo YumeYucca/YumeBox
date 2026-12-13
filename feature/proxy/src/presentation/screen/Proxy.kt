@@ -47,6 +47,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
@@ -82,7 +85,6 @@ internal enum class ProxyPageMode {
 fun ProxyPager(
     mainInnerPadding: PaddingValues,
     isActive: Boolean,
-    onOpenRouting: (() -> Unit)? = null,
 ) {
     val pane =
         if (LocalDetailNavigator.current != null) {
@@ -94,7 +96,6 @@ fun ProxyPager(
         pane = pane,
         mainInnerPadding = mainInnerPadding,
         isActive = isActive,
-        onOpenRouting = onOpenRouting,
     )
 }
 
@@ -102,13 +103,11 @@ fun ProxyPager(
 @Composable
 fun ProxyShellNodeDetail(
     mainInnerPadding: PaddingValues,
-    onOpenRouting: (() -> Unit)? = null,
 ) {
     ProxyPageShell(
         pane = ProxyPageMode.SplitDetail,
         mainInnerPadding = mainInnerPadding,
         isActive = true,
-        onOpenRouting = onOpenRouting,
     )
 }
 
@@ -117,7 +116,6 @@ private fun ProxyPageShell(
     pane: ProxyPageMode,
     mainInnerPadding: PaddingValues,
     isActive: Boolean,
-    onOpenRouting: (() -> Unit)? = null,
 ) {
     val proxyViewModel = koinViewModel<ProxyViewModel>()
     val proxyGroups by proxyViewModel.sortedProxyGroups.collectAsState()
@@ -148,6 +146,7 @@ private fun ProxyPageShell(
     val tabListState = if (state.proxyListTabs.isEmpty()) null else state.activeScrollSurface as? LazyListState
     val nodeName = state.nodePage?.group?.name
     val search = rememberPageSearchState()
+    var showProviders by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(nodeName) {
         if (nodeName != null) scrollBehavior.contentOffset = 0f
     }
@@ -186,7 +185,7 @@ private fun ProxyPageShell(
                         scrollBehavior = scrollBehavior,
                         sortMode = sortMode,
                         onSortSelected = proxyViewModel::setSortMode,
-                        onResourcesClick = onOpenRouting,
+                        onResourcesClick = { showProviders = true },
                         search = search,
                     )
                 },
@@ -236,9 +235,7 @@ private fun ProxyPageShell(
                                     proxyGroups = state.groupsForTab(index).matchingQuery(state.nodeSearchQuery),
                                     scrollBehavior = scrollBehavior,
                                     contentPadding = contentPadding,
-                                    testingGroupNames = delayTests.groupNames,
                                     onGroupClick = selectionController::selectGroup,
-                                    onGroupTest = { group -> proxyViewModel.testDelay(group.name) },
                                     listState = state.listStateForTab(index),
                                     showCategoryTabs = tabListState != null,
                                     // The pager keeps every page mounted, so the chosen tab only takes over the
@@ -267,6 +264,7 @@ private fun ProxyPageShell(
                 // Consume the shell inset so IME and navigation padding add only the uncovered portion.
                 modifier = Modifier.windowInsetsPadding(WindowInsets(bottom = mainInnerPadding.calculateBottomPadding())),
             )
+            ProvidersSheet(show = showProviders, onDismiss = { showProviders = false })
         }
     }
 }

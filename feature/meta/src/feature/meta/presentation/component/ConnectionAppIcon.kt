@@ -29,20 +29,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
+import com.github.yumeyucca.yumebox.data.controller.AppIdentity
 import com.github.yumeyucca.yumebox.data.controller.AppIdentityResolver
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppIconBitmap
 import com.github.yumeyucca.yumebox.presentation.theme.AppColors
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import org.koin.compose.koinInject
 
 private const val CONNECTION_APP_ICON_BITMAP_SIZE = 80
 
@@ -55,15 +58,19 @@ internal fun ConnectionLeadingIcon(
     bitmapSize: Int = CONNECTION_APP_ICON_BITMAP_SIZE,
 ) {
     val sizes = AppTheme.sizes
-    val context = LocalContext.current
-    val appIdentityResolver = remember(context) { AppIdentityResolver(context) }
-    val identity = remember(metadata, appIdentityResolver) { appIdentityResolver.resolve(metadata) }
+    // The resolver caches package lookups, so rows must share the app-scoped instance; resolving is a binder call and
+    // belongs off the composition thread, exactly like the icon decode below it.
+    val appIdentityResolver = koinInject<AppIdentityResolver>()
+    val identity by
+        produceState<AppIdentity?>(initialValue = null, metadata, appIdentityResolver) {
+            value = withContext(Dispatchers.IO) { appIdentityResolver.resolve(metadata) }
+        }
     val resolvedSize = size.takeOrElse { sizes.connectionLeadingIconSize }
-    val bitmap = rememberAppIconBitmap(identity.packageName, bitmapSize)
+    val bitmap = rememberAppIconBitmap(identity?.packageName, bitmapSize)
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
-            contentDescription = identity.appName.ifEmpty { network },
+            contentDescription = identity?.appName?.ifEmpty { network } ?: network,
             modifier = modifier.size(resolvedSize).clip(RoundedCornerShape(sizes.connectionLeadingIconCornerRadius)),
         )
         return

@@ -25,6 +25,8 @@ package com.github.yumeyucca.yumebox.screen.profiles
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -43,10 +45,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideListMenu
 import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideListMenuState
@@ -71,7 +75,7 @@ import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.yumeyucca.lucide.BadgePlus
 import io.github.yumeyucca.lucide.Lucide
-import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
@@ -79,28 +83,63 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 internal enum class ConfigTab { Subscription, Overrides }
 
+private const val ConfigTabsKey = "__config_tabs_slot__"
+
+/** Height of the tab row, including the surface band's vertical padding. */
+internal val ConfigTabRowHeight: Dp = UiDp.dp40 + AppTheme.spacing.space12 + UiDp.dp4
+
 /**
- * The page's one tab row, inside the scrolling list like the proxy page's category row.
- *
- * A sticky header pins it under the collapsed title by itself: the row travels exactly as far as the list scrolls, so
- * there is no overlay translation of its own to drift out of step with the content under it.
+ * Only the space for the tab row travels with each pager page. The row itself lives outside the pager, like the proxy
+ * page's category row, so a tab switch slides the content alone instead of dragging a second copy of the row in.
  */
-internal fun LazyListScope.configTabs(
+internal fun LazyListScope.configTabsSlot() {
+    item(key = ConfigTabsKey) { Spacer(Modifier.height(ConfigTabRowHeight)) }
+}
+
+@Composable
+private fun ConfigTabRow(
     selected: ConfigTab,
     onSelect: (ConfigTab) -> Unit,
+    listState: LazyListState?,
+    scrollBehavior: AppScrollBehavior,
+    padding: PaddingValues,
 ) {
-    stickyHeader(key = "__config_tabs__") {
-        SegmentedTabRow(
-            tabs = listOf(YumeTxt.ProfilesPage.SettingsDialog.SectionSubscription, YumeTxt.Override.Title),
-            selectedTabIndex = selected.ordinal,
-            onTabSelected = { onSelect(ConfigTab.entries[it]) },
-            tabHeight = UiDp.dp40,
-            showShadow = false,
-            modifier =
-                Modifier.background(AppTheme.scheme.surface)
+    val direction = LocalLayoutDirection.current
+    val scroll =
+        if (listState == null) Modifier
+        else Modifier.appPageScroll(scrollBehavior, listState)
+            .scrollable(state = listState, orientation = Orientation.Vertical, reverseDirection = true)
+    Layout(
+        modifier = Modifier.padding(
+            start = padding.calculateStartPadding(direction),
+            end = padding.calculateEndPadding(direction),
+        ),
+        content = {
+            SegmentedTabRow(
+                tabs = listOf(YumeTxt.ProfilesPage.SettingsDialog.SectionSubscription, YumeTxt.Override.Title),
+                selectedTabIndex = selected.ordinal,
+                onTabSelected = { onSelect(ConfigTab.entries[it]) },
+                tabHeight = UiDp.dp40,
+                modifier = Modifier.background(AppTheme.scheme.surface)
+                    .then(scroll)
                     .padding(horizontal = AppTheme.spacing.screenHorizontal)
                     .padding(top = AppTheme.spacing.space12, bottom = UiDp.dp4),
-        )
+            )
+        },
+    ) { measurables, constraints ->
+        val row = measurables.single().measure(constraints.copy(minHeight = 0))
+        layout(row.width, constraints.maxHeight) {
+            if (listState == null) {
+                row.placeRelative(0, padding.calculateTopPadding().roundToPx())
+            } else {
+                val info = listState.layoutInfo
+                val slot = info.visibleItemsInfo.firstOrNull()
+                if (slot?.key == ConfigTabsKey) {
+                    val y = slot.offset - info.viewportStartOffset + scrollBehavior.overscrollOffset.roundToInt()
+                    row.placeRelative(0, y)
+                }
+            }
+        }
     }
 }
 
@@ -138,11 +177,8 @@ internal fun ProfilesPageContent(
     val downloadProgress by profilesViewModel.downloadProgress.collectAsState()
     val isBusy = downloadProgress != null
     val addProfile: () -> Unit = {
-        scope.launch {
-            delay(100)
-            if (!state.showAdd && profilesViewModel.downloadProgress.value == null) {
-                state.openAdd()
-            }
+        if (!state.showAdd && profilesViewModel.downloadProgress.value == null) {
+            state.openAdd(section = tab)
         }
     }
     // List actions are ignored while an import or update is in flight. Read live at click time, not
@@ -193,13 +229,13 @@ internal fun ProfilesPageContent(
 
     // Adding a profile is the page's own command, so it lives in the navigation bar's trailing slot
     // instead of the top bar's action area. Sorting is drag-and-drop on the list itself.
+    val activeList = when (tab) {
+        ConfigTab.Subscription -> subscriptionsList.takeIf { profiles.isNotEmpty() }
+        ConfigTab.Overrides -> overridesList
+    }
     BottomBarTrailingAction(
         isActive = isActive,
-        scrollSurface =
-            when (tab) {
-                ConfigTab.Subscription -> subscriptionsList.takeIf { profiles.isNotEmpty() }
-                ConfigTab.Overrides -> overridesList
-            },
+        scrollSurface = activeList,
         onClick = addProfile,
         icon = Lucide.BadgePlus,
         contentDescription = YumeTxt.ProfilesPage.Action.AddProfile,
@@ -232,42 +268,49 @@ internal fun ProfilesPageContent(
             pageOverlay = menuOverlay,
         ) { innerPadding ->
             val padding = combinePaddingValues(innerPadding, mainInnerPadding)
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = false,
-            ) { page ->
-                if (page == ConfigTab.Overrides.ordinal) {
-                    ProfileOverrides(
-                        listState = overridesList,
-                        navigator = navigator,
-                        innerPadding = padding,
-                        scrollBehavior = overridesScroll,
-                        menu = overrideMenu,
-                        overrideConfigViewModel = overrides,
-                        header = { configTabs(tab) { tab = it } },
-                    )
-                } else if (profiles.isEmpty()) {
-                    EmptyState(
-                        scene = EmptyScene.Inbox,
-                        title = YumeTxt.ProfilesPage.Empty.NoProfiles,
-                        description = YumeTxt.ProfilesPage.Empty.Hint,
-                        modifier = Modifier.fillMaxSize().padding(padding),
-                        playIllustration = isActive && tab == ConfigTab.Subscription,
-                    )
-                } else {
-                    ProfilesList(
-                        listState = subscriptionsList,
-                        profiles = profiles,
-                        innerPadding = padding,
-                        scrollBehavior = subscriptionsScroll,
-                        isDownloading = isBusy,
-                        selectedTab = tab,
-                        onSelectTab = { tab = it },
-                        onReorderProfiles = profilesViewModel::reorderProfiles,
-                        onActionsOpen = openProfileActions,
-                    )
+            Box(Modifier.fillMaxSize()) {
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = false,
+                ) { page ->
+                    if (page == ConfigTab.Overrides.ordinal) {
+                        ProfileOverrides(
+                            listState = overridesList,
+                            navigator = navigator,
+                            innerPadding = padding,
+                            scrollBehavior = overridesScroll,
+                            menu = overrideMenu,
+                            overrideConfigViewModel = overrides,
+                            header = { configTabsSlot() },
+                        )
+                    } else if (profiles.isEmpty()) {
+                        EmptyState(
+                            scene = EmptyScene.Inbox,
+                            title = YumeTxt.ProfilesPage.Empty.NoProfiles,
+                            description = YumeTxt.ProfilesPage.Empty.Hint,
+                            modifier = Modifier.fillMaxSize().padding(padding).padding(top = ConfigTabRowHeight),
+                            playIllustration = isActive && tab == ConfigTab.Subscription,
+                        )
+                    } else {
+                        ProfilesList(
+                            listState = subscriptionsList,
+                            profiles = profiles,
+                            innerPadding = padding,
+                            scrollBehavior = subscriptionsScroll,
+                            isDownloading = isBusy,
+                            onReorderProfiles = profilesViewModel::reorderProfiles,
+                            onActionsOpen = openProfileActions,
+                        )
+                    }
                 }
+                ConfigTabRow(
+                    selected = tab,
+                    onSelect = { tab = it },
+                    listState = activeList,
+                    scrollBehavior = scrollBehavior,
+                    padding = padding,
+                )
             }
             ProfilesDialogHost(
                 state = state,
@@ -305,8 +348,6 @@ private fun ProfilesList(
     innerPadding: PaddingValues,
     scrollBehavior: AppScrollBehavior,
     isDownloading: Boolean,
-    selectedTab: ConfigTab,
-    onSelectTab: (ConfigTab) -> Unit,
     onReorderProfiles: (Int, Int) -> Unit,
     onActionsOpen: (ProfileActionsTarget) -> Unit,
 ) {
@@ -318,7 +359,7 @@ private fun ProfilesList(
         innerPadding = innerPadding,
         contentPadding = innerPadding,
     ) {
-        configTabs(selectedTab, onSelectTab)
+        configTabsSlot()
         items(items = profiles, key = { it.uuid.toString() }) { profile ->
             val actionsAnchor = rememberGlasmioMenuAnchorState()
             var card by remember { mutableStateOf<LayoutCoordinates?>(null) }

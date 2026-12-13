@@ -32,7 +32,6 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Speed
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeSheetContent
-import com.github.yumeyucca.yumebox.presentation.screen.node.sheetScrollOffsetPx
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
@@ -60,27 +59,23 @@ internal fun ProxyNodeGlassSheet(
     val sheetGroup = group
     AppBottomSheet(
         show = show && sheetGroup != null,
-        scroll = AppBottomSheetScroll.Custom(offsetPx = { listState.sheetScrollOffsetPx() }),
+        scrollable = false,
         insideMargin = DpSize.Zero,
         title = sheetGroup?.name.orEmpty(),
         startAction = { ProxySheetSortAction(anchor = sortAnchor, onClick = onOpenSort) },
         endAction = { ProxySheetTestAction(onClick = { sheetGroup?.let { proxyViewModel.testDelay(it.name) } }) },
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-        interaction = AppBottomSheetInteraction.Embedded,
-    ) { innerPadding ->
+    ) {
         if (sheetGroup != null) {
             NodeSheetContent(
                 group = sheetGroup,
-                testingGroupNames = delayTests.groupNames,
-                delayTestProgress = proxyViewModel.delayTestProgress,
                 onSelectProxy = { proxyName -> proxyViewModel.selectProxy(sheetGroup.name, proxyName) },
                 onTestDelay = { proxyViewModel.testDelay(sheetGroup.name) },
                 testingProxyNames = delayTests.proxyNames,
                 onTestProxyDelay = proxyViewModel::testProxyDelay,
                 sheetHeightFraction = PROXY_SHEET_HEIGHT_FRACTION_DEFAULT,
                 listState = listState,
-                topContentPadding = innerPadding.calculateTopPadding(),
                 horizontalContentPadding = UiDp.dp12,
             )
         }

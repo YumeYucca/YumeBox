@@ -28,7 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
-import com.github.yumeyucca.yumebox.presentation.component.AnimatedAppBarAction
+import com.github.yumeyucca.yumebox.presentation.component.AnimatedAppBarActionGroup
+import com.github.yumeyucca.yumebox.presentation.component.AppBarAction
 import com.github.yumeyucca.yumebox.presentation.component.AppBarIconButton
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
@@ -45,7 +46,7 @@ import io.github.yumeyucca.lucide.Lucide
 
 private val ProxySortModes = listOf(ProxySortMode.DEFAULT, ProxySortMode.BY_NAME, ProxySortMode.BY_LATENCY)
 
-/** Proxy actions share one trailing group; optional actions animate in place as the page context changes. */
+/** Proxy actions share one trailing group; the page context adds or removes whole slots. */
 @Composable
 internal fun ProxyTopBar(
     title: String,
@@ -53,7 +54,7 @@ internal fun ProxyTopBar(
     sortMode: ProxySortMode,
     onSortSelected: (ProxySortMode) -> Unit,
     onResourcesClick: (() -> Unit)?,
-    search: PageSearchState? = null,
+    search: PageSearchState,
     searchEnabled: Boolean = true,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
@@ -61,54 +62,61 @@ internal fun ProxyTopBar(
     TopBar(
         title = title,
         scrollBehavior = scrollBehavior,
-        actions = {
-            AnimatedAppBarAction(visible = searchEnabled && search != null) { size ->
-                search?.SearchAction(
-                    contentDescription = YumeTxt.Component.Editor.Action.Search,
-                    size = size,
-                )
-            }
-            AnimatedAppBarAction(visible = onResourcesClick != null) { size ->
-                onResourcesClick?.let { onClick ->
-                    AppBarIconButton(onClick = onClick, size = size) {
-                        AppIcon(
-                            imageVector = Lucide.Gift,
-                            contentDescription = YumeTxt.Providers.TabTitle,
-                        )
-                    }
-                }
-            }
-            AppBarIconButton(
-                onClick = { sortExpanded = true },
-                modifier = Modifier.glasmioMenuAnchor(sortAnchor) { sortExpanded = true },
-            ) {
-                AppIcon(
-                    imageVector = Lucide.ListFilter,
-                    contentDescription = YumeTxt.Proxy.Action.Sort,
-                )
-                // Composed inside the button so the empty menu anchor adds no slot to the action row. It morphs out of
-                // this icon instead of waiting for a dialog window.
-                GlasmioMenu(
-                    expanded = sortExpanded,
-                    onExpandedChange = { sortExpanded = it },
-                    itemCount = ProxySortModes.size,
-                    menuAnchorState = sortAnchor,
-                    externalAnchorBounds = sortAnchor.liveBounds,
-                    anchor = {},
-                ) { menuBackdrop, close ->
-                    ProxySortModes.forEach { mode ->
-                        GlasmioMenuItem(
-                            title = mode.displayName,
-                            onClick = {
-                                if (mode != sortMode) onSortSelected(mode)
-                                close()
-                            },
-                            checked = mode == sortMode,
-                            backdrop = menuBackdrop,
-                        )
-                    }
-                }
-            }
+        actionsContent = {
+            AnimatedAppBarActionGroup(
+                actions =
+                    listOf(
+                        AppBarAction(key = "search", visible = searchEnabled) { visible ->
+                            search.SearchAction(
+                                contentDescription = YumeTxt.Component.Editor.Action.Search,
+                                enabled = visible,
+                            )
+                        },
+                        AppBarAction(key = "resources", visible = onResourcesClick != null) { visible ->
+                            onResourcesClick?.let { onClick ->
+                                AppBarIconButton(onClick = onClick, enabled = visible) {
+                                    AppIcon(
+                                        imageVector = Lucide.Gift,
+                                        contentDescription = YumeTxt.Providers.TabTitle,
+                                    )
+                                }
+                            }
+                        },
+                        AppBarAction(key = "sort", visible = true) {
+                            AppBarIconButton(
+                                onClick = { sortExpanded = true },
+                                modifier = Modifier.glasmioMenuAnchor(sortAnchor) { sortExpanded = true },
+                            ) {
+                                AppIcon(
+                                    imageVector = Lucide.ListFilter,
+                                    contentDescription = YumeTxt.Proxy.Action.Sort,
+                                )
+                                // Composed inside the button so the empty menu anchor adds no slot to the action
+                                // group. It morphs out of this icon instead of waiting for a dialog window.
+                                GlasmioMenu(
+                                    expanded = sortExpanded,
+                                    onExpandedChange = { sortExpanded = it },
+                                    itemCount = ProxySortModes.size,
+                                    menuAnchorState = sortAnchor,
+                                    externalAnchorBounds = sortAnchor.liveBounds,
+                                    anchor = {},
+                                ) { menuBackdrop, close ->
+                                    ProxySortModes.forEach { mode ->
+                                        GlasmioMenuItem(
+                                            title = mode.displayName,
+                                            onClick = {
+                                                if (mode != sortMode) onSortSelected(mode)
+                                                close()
+                                            },
+                                            checked = mode == sortMode,
+                                            backdrop = menuBackdrop,
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                    ),
+            )
         },
     )
 }

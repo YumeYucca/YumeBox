@@ -27,6 +27,7 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
 import com.github.yumeyucca.yumebox.data.controller.ProvidersController
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,8 +52,12 @@ class ProvidersViewModel(
 
     val isRunning: StateFlow<Boolean> = proxyFacade.isRunning
 
+    private var refreshJob: Job? = null
+
     fun refreshProviders() {
-        viewModelScope.launch {
+        // Overlapping refreshes can finish out of order and overwrite a newer list; one in flight is enough.
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
             if (!proxyFacade.isRunning.value) {
                 _providers.value = emptyList()
                 return@launch
@@ -92,7 +97,7 @@ class ProvidersViewModel(
             _uiState.update { it.copy(updatingProviders = it.updatingProviders + key) }
             request()
                 .onSuccess {
-                    refreshProviders()
+                    refreshProvidersAfterUpdate()
                     _uiState.update { it.copy(message = successMessage()) }
                 }
                 .onFailure { error ->
@@ -102,6 +107,12 @@ class ProvidersViewModel(
                 }
             _uiState.update { it.copy(updatingProviders = it.updatingProviders - key) }
         }
+    }
+
+    /** A completed update must reload the new provider state even if a pre-update refresh is still in flight. */
+    private fun refreshProvidersAfterUpdate() {
+        refreshJob?.cancel()
+        refreshProviders()
     }
 
     fun updateProvider(provider: Provider) {
@@ -118,14 +129,15 @@ class ProvidersViewModel(
             val httpProviders = _providers.value.filter { it.vehicleType == Provider.VehicleType.HTTP }
             if (httpProviders.isEmpty()) return@launch
 
-            _uiState.update { it.copy(isUpdatingAll = true) }
             val providerKeys = httpProviders.map(::providerKey).toSet()
-            _uiState.update { it.copy(updatingProviders = providerKeys) }
+            _uiState.update {
+                it.copy(isUpdatingAll = true, updatingProviders = it.updatingProviders + providerKeys)
+            }
 
             val result = providersRepository.updateAllProviders(httpProviders)
             result
                 .onSuccess { updateResult ->
-                    refreshProviders()
+                    refreshProvidersAfterUpdate()
                     if (updateResult.failedProviders.isEmpty()) {
                         _uiState.update { it.copy(message = YumeTxt.Providers.Message.AllUpdated) }
                     } else {
@@ -150,7 +162,11 @@ class ProvidersViewModel(
                     }
                 }
 
-            _uiState.update { it.copy(isUpdatingAll = false, updatingProviders = emptySet()) }
+            // Merge instead of clearing: a single-provider update started before (or during) the
+            // batch may still be in flight and owns its own key.
+            _uiState.update {
+                it.copy(isUpdatingAll = false, updatingProviders = it.updatingProviders - providerKeys)
+            }
         }
     }
 

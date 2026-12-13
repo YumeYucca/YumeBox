@@ -65,7 +65,6 @@ internal fun ProxyGroupTabs(
                 selectedTabIndex = selectedIndex,
                 onTabSelected = onSelect,
                 tabHeight = TabHeight,
-                showShadow = false,
                 modifier =
                     Modifier.background(AppTheme.scheme.surface)
                         .appPageScroll(scrollBehavior, listState)

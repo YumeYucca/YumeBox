@@ -22,25 +22,27 @@
 
 package com.github.yumeyucca.yumebox.screen.traffic
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.controller.AppIdentityResolver
 import com.github.yumeyucca.yumebox.data.model.AppTrafficUsage
 import com.github.yumeyucca.yumebox.data.model.StatisticsTimeRange
-import com.github.yumeyucca.yumebox.data.model.TrafficStatisticsBuckets
+import com.github.yumeyucca.yumebox.data.model.maxAttributedBytes
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.TrafficStatisticsUiState
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.TrafficStatisticsViewModel
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.TrafficTotals
@@ -102,31 +104,44 @@ private fun trafficRangePresentation(range: StatisticsTimeRange): TrafficRangePr
     )
 }
 
+private const val TrafficSummaryCardKey = "__traffic_summary_card__"
+private const val TrafficAppsHeaderKey = "__traffic_apps_header__"
+
 /**
  * Screen-time-style traffic statistics with day/week charts and one app-usage list. Large TopBar title is left as-is.
+ *
+ * Only [TrafficSummaryCard] is rebuilt on a live update, so a switch between today and the week walks the same keyed
+ * rows and the app list keeps its icons, names and positions.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrafficStatisticsScreen() {
     val viewModel = koinViewModel<TrafficStatisticsViewModel>()
     val scrollBehavior = rememberAppScrollBehavior()
     val spacing = AppTheme.spacing
+    // The tab row travels with this page, so it keeps its position across range switches.
+    val listState = rememberLazyListState()
 
     val uiState by viewModel.uiState.collectAsState()
+    // The row follows the tap; the cards follow the derived state, which changes only when its range is computed.
+    val selectedRange by viewModel.selectedTimeRange.collectAsState()
     var appSortMode by rememberSaveable { mutableStateOf(AppTrafficSortMode.USAGE) }
-    val appNameCollator = remember { Collator.getInstance() }
+    // The collator binds the locale it was created with; an in-app language switch must not keep the old collation.
+    val locale = LocalConfiguration.current.locales[0]
+    val appNameCollator = remember(locale) { Collator.getInstance(locale) }
     val displayedApps =
         remember(uiState.topApps, appSortMode, appNameCollator) {
             when (appSortMode) {
                 AppTrafficSortMode.NAME ->
-                    uiState.topApps.sortedWith { left, right -> appNameCollator.compare(left.appName, right.appName) }
+                    uiState.topApps.sortedWith { left, right ->
+                        appNameCollator.compare(left.appName, right.appName)
+                    }
 
                 AppTrafficSortMode.USAGE -> uiState.topApps.sortedByDescending(AppTrafficUsage::totalBytes)
             }
         }
     val timeRanges = StatisticsTimeRange.entries
-    val selectedTabIndex = uiState.selectedTimeRange.ordinal
-    val activeSummary = uiState.summary
+    val selectedTabIndex = selectedRange.ordinal
+    // Reads the theme, so it recomposes with the screen on a theme switch like the cards below it.
     val presentation = trafficRangePresentation(uiState.selectedTimeRange)
     val chartAverage = uiState.chartAverage.takeIf { !presentation.isToday && it > 0L }
 
@@ -141,6 +156,7 @@ fun TrafficStatisticsScreen() {
         StandalonePageList(
             scrollBehavior = scrollBehavior,
             scaffoldPadding = innerPadding,
+            lazyListState = listState,
         ) {
             stickySegmentedTabs(
                 key = "__time_range_tabs__",
@@ -148,10 +164,12 @@ fun TrafficStatisticsScreen() {
                 selectedTabIndex = selectedTabIndex,
                 onTabSelected = { index -> timeRanges.getOrNull(index)?.let(viewModel::setTimeRange) },
                 tabRowPadding = spacing.screenHorizontal,
+                // The band owns the 4dp band gutters; this adds the card's 8dp top gap, so the row-to-card spacing is
+                // one 12dp constant that stays put instead of a spacer row scrolling away under the pinned row.
+                bottomPadding = spacing.space8,
             )
 
-            item {
-                Spacer(modifier = Modifier.height(spacing.space12))
+            item(key = TrafficSummaryCardKey) {
                 TrafficSummaryCard(
                     state = uiState,
                     presentation = presentation,
@@ -159,16 +177,49 @@ fun TrafficStatisticsScreen() {
                 )
             }
 
-            item {
+            item(key = TrafficAppsHeaderKey) {
                 Spacer(modifier = Modifier.height(spacing.space12))
-                TrafficAppsCard(
+                TrafficAppsHeader(
                     presentation = presentation,
                     appSortMode = appSortMode,
-                    apps = displayedApps,
                     onSortModeChange = { appSortMode = it },
                 )
             }
+
+            trafficAppItems(displayedApps, uiState.summary)
         }
+    }
+}
+
+/**
+ * The card header with the sort dropdown.
+ *
+ * A lazy item cannot open a card that later items fill, so the rows continue the card themselves: each draws its slice
+ * of the card surface, and only the header above and the last row below round their corners.
+ */
+@Composable
+private fun TrafficAppsHeader(
+    presentation: TrafficRangePresentation,
+    appSortMode: AppTrafficSortMode,
+    onSortModeChange: (AppTrafficSortMode) -> Unit,
+) {
+    val radii = AppTheme.radii
+    Box(
+        modifier =
+            Modifier
+                .padding(horizontal = AppTheme.spacing.screenHorizontal)
+                .background(
+                    AppTheme.scheme.surfaceContainer,
+                    RoundedCornerShape(topStart = radii.radius24, topEnd = radii.radius24),
+                )
+    ) {
+        GlassDropdownPreference(
+            options = AppTrafficSortMode.entries.map { GlassDropdownOption(it, it.label) },
+            selected = appSortMode,
+            title = presentation.appsSectionTitle,
+            maxHeight = UiDp.dp200,
+            onSelected = onSortModeChange,
+        )
     }
 }
 
@@ -203,37 +254,37 @@ private fun TrafficSummaryCard(
     }
 }
 
-/** The per-app list with its sort dropdown and the empty line it falls back to. */
+/**
+ * The card's body when no app has traffic. The total still shows — an unnamed bucket that skipped recording would
+ * otherwise leave a week of traffic looking like a week of nothing — and the card closes here as it would on a row.
+ */
 @Composable
-private fun TrafficAppsCard(
-    presentation: TrafficRangePresentation,
-    appSortMode: AppTrafficSortMode,
-    apps: List<AppTrafficUsage>,
-    onSortModeChange: (AppTrafficSortMode) -> Unit,
-) {
+private fun TrafficAppsEmpty(summary: TrafficTotals) {
     val spacing = AppTheme.spacing
-    AppCard(insideMargin = PaddingValues(spacing.space0)) {
-        GlassDropdownPreference(
-            options = AppTrafficSortMode.entries.map { GlassDropdownOption(it, it.label) },
-            selected = appSortMode,
-            title = presentation.appsSectionTitle,
-            maxHeight = UiDp.dp200,
-            onSelected = onSortModeChange,
-        )
-
-        if (apps.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.space16, vertical = spacing.space24),
-                contentAlignment = Alignment.Center,
-            ) {
-                AppText(
-                    text = YumeTxt.TrafficStatistics.Section.EmptyApps,
-                    style = AppTheme.type.body2,
-                    color = AppTheme.scheme.secondaryContent,
+    val radii = AppTheme.radii
+    Box(
+        modifier =
+            Modifier.padding(horizontal = spacing.screenHorizontal)
+                .background(
+                    AppTheme.scheme.surfaceContainer,
+                    RoundedCornerShape(bottomStart = radii.radius24, bottomEnd = radii.radius24),
                 )
-            }
-        } else {
-            TrafficAppsContent(apps)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.space16, vertical = spacing.space16),
+            verticalArrangement = Arrangement.spacedBy(spacing.space6),
+        ) {
+            AppText(
+                text = ByteFormatter.format(summary.total),
+                style = AppTheme.type.title3,
+                color = AppTheme.scheme.content,
+                fontWeight = FontWeight.SemiBold,
+            )
+            AppText(
+                text = YumeTxt.TrafficStatistics.Section.EmptyApps,
+                style = AppTheme.type.footnote1,
+                color = AppTheme.scheme.secondaryContent,
+            )
         }
     }
 }
@@ -268,35 +319,74 @@ private fun TrafficTodaySummary(caption: String, totals: TrafficTotals) {
     }
 }
 
+private const val TrafficAppsEmptyKey = "__traffic_apps_empty__"
+
+/** What one app row needs besides its own usage: its bar scale and whether it closes the card. */
+private data class TrafficAppRow(
+    val usage: AppTrafficUsage,
+    val progress: Float,
+    val isLast: Boolean,
+)
+
 /**
- * The per-app usage list below the sort dropdown.
+ * The per-app usage rows below the sort header, one list item each so a range switch swaps rows by key instead of
+ * recomposing one long block.
  *
  * The bar length is relative to the busiest *attributed* app: unattributed and unknown buckets carry the aggregate of
  * everything the resolver could not name, which would otherwise pin every real app to a sliver of the track.
  */
+private fun LazyListScope.trafficAppItems(
+    apps: List<AppTrafficUsage>,
+    summary: TrafficTotals,
+) {
+    if (apps.isEmpty()) {
+        item(key = TrafficAppsEmptyKey) { TrafficAppsEmpty(summary) }
+        return
+    }
+    val maxBytes = apps.maxAttributedBytes().coerceAtLeast(1L)
+    items(
+        items = apps.mapIndexed { index, usage ->
+            TrafficAppRow(
+                usage = usage,
+                progress = (usage.totalBytes.toFloat() / maxBytes.toFloat()).coerceIn(0f, 1f),
+                isLast = index == apps.lastIndex,
+            )
+        },
+        key = { row -> row.usage.appKey },
+        contentType = { "traffic_app" },
+    ) { row ->
+        TrafficAppRowCard(row)
+    }
+}
+
+/** One app row on the card surface, rounded only when it closes the card. */
 @Composable
-private fun TrafficAppsContent(apps: List<AppTrafficUsage>) {
+private fun TrafficAppRowCard(row: TrafficAppRow) {
     val spacing = AppTheme.spacing
     val componentSizes = AppTheme.sizes
-    val maxBytes =
-        apps
-            .filterNot {
-                it.appKey == TrafficStatisticsBuckets.UNATTRIBUTED_APP_KEY ||
-                    it.appKey == AppIdentityResolver.UNKNOWN_APP_KEY
+    val radii = AppTheme.radii
+    Box(
+        modifier =
+            Modifier.padding(horizontal = spacing.screenHorizontal)
+                .background(
+                    AppTheme.scheme.surfaceContainer,
+                    RoundedCornerShape(
+                        topStart = UiDp.dp0,
+                        topEnd = UiDp.dp0,
+                        bottomEnd = if (row.isLast) radii.radius24 else UiDp.dp0,
+                        bottomStart = if (row.isLast) radii.radius24 else UiDp.dp0,
+                    ),
+                )
+    ) {
+        Column {
+            AppTrafficProgressRow(usage = row.usage, progress = row.progress)
+            if (!row.isLast) {
+                AppDivider(
+                    modifier = Modifier.padding(start = UiDp.dp72, end = spacing.space16),
+                    thickness = componentSizes.thinDividerThickness,
+                    color = AppTheme.scheme.outline.copy(alpha = AppTheme.opacity.outline),
+                )
             }
-            .maxOfOrNull(AppTrafficUsage::totalBytes)
-            ?.coerceAtLeast(1L) ?: 1L
-    apps.forEachIndexed { index, usage ->
-        AppTrafficProgressRow(
-            usage = usage,
-            progress = (usage.totalBytes.toFloat() / maxBytes.toFloat()).coerceIn(0f, 1f),
-        )
-        if (index < apps.lastIndex) {
-            AppDivider(
-                modifier = Modifier.padding(start = UiDp.dp72, end = spacing.space16),
-                thickness = componentSizes.thinDividerThickness,
-                color = AppTheme.scheme.outline.copy(alpha = AppTheme.opacity.outline),
-            )
         }
     }
 }
