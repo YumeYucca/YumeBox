@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalRouteTransitionSettled
 import com.github.yumeyucca.yumebox.presentation.navigation.PaneRestingRoute
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStack
 import com.github.yumeyucca.yumebox.presentation.navigation.RouteStackHost
@@ -282,6 +283,7 @@ private fun MainPagerHost(
                     }
                 }
             } else mainInnerPadding
+        val routeSettled = LocalRouteTransitionSettled.current
         HorizontalPager(
             modifier =
                 Modifier.fillMaxSize()
@@ -289,7 +291,7 @@ private fun MainPagerHost(
                     .trackBackdropPosition(pagerBackdrop)
                     .nestedScroll(scrollConnection),
             state = mainPagerState.pagerState,
-            beyondViewportPageCount = (tabs.visible.size - 1).coerceAtLeast(0),
+            beyondViewportPageCount = if (routeSettled) (tabs.visible.size - 1).coerceAtLeast(0) else 0,
             flingBehavior = pagerFlingBehavior,
             userScrollEnabled = true,
             overscrollEffect = null,

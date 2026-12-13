@@ -20,10 +20,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import android.os.ParcelFileDescriptor
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -41,7 +43,6 @@ import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.github.panpf.sketch.request.ImageRequest
 import com.github.panpf.sketch.resize.Precision
 import com.github.panpf.sketch.resize.Scale
-import com.github.panpf.sketch.util.Size
 import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
 import com.github.yumeyucca.yumebox.presentation.theme.isDarkSurface
@@ -54,6 +55,15 @@ import kotlinx.coroutines.withContext
 
 internal val LocalUseSystemWallpaper = compositionLocalOf { false }
 internal val LocalWallpaperRefreshKey = compositionLocalOf { 0 }
+
+@Immutable
+private data class ResolvedWallpaperSource(
+    val model: String,
+    val signature: String,
+    val bounds: Pair<Int, Int>?,
+)
+
+private val wallpaperAccentCache = LruCache<String, Color>(16)
 
 @Composable
 internal fun MoeWallpaperBackground(
@@ -69,8 +79,13 @@ internal fun MoeWallpaperBackground(
     val bundledWallpaper = newResourceUri(R.raw.wallpaper)
     val useSystemWallpaper = LocalUseSystemWallpaper.current
     val wallpaperRefreshKey = LocalWallpaperRefreshKey.current
-    val model by
-        produceState(bundledWallpaper, wallpaperUri, useSystemWallpaper, wallpaperRefreshKey) {
+    val resolved by
+        produceState(
+            initialValue = ResolvedWallpaperSource(bundledWallpaper, "bundled", null),
+            wallpaperUri,
+            useSystemWallpaper,
+            wallpaperRefreshKey,
+        ) {
             value =
                 withContext(Dispatchers.IO) {
                     val sourceUri =
@@ -79,18 +94,22 @@ internal fun MoeWallpaperBackground(
                         } else {
                             wallpaperUri
                         }
-                    resolveWallpaperModel(context, sourceUri)
+                    resolveWallpaperWithBounds(context, sourceUri, bundledWallpaper, wallpaperRefreshKey)
                 }
-        }
-    val imageBounds by
-        produceState<Pair<Int, Int>?>(null, model) {
-            value = if (model == bundledWallpaper) null else readImageBounds(context, model)
         }
 
     BoxWithConstraints(modifier = modifier) {
         val width = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val height = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val painter = rememberWallpaperPainter(context, model, width, height, qualityMode)
+        val painter =
+            rememberWallpaperPainter(
+                context = context,
+                resolved = resolved,
+                width = width,
+                height = height,
+                zoom = wallpaperZoom,
+                quality = qualityMode,
+            )
         val intrinsic = painter.intrinsicSize
         val layout =
             calculateWallpaperViewportLayout(
@@ -98,10 +117,10 @@ internal fun MoeWallpaperBackground(
                 containerHeightPx = height,
                 imageWidthPx =
                     intrinsic.width.takeIf { it > 0f && it.isFinite() }
-                        ?: imageBounds?.first?.toFloat(),
+                        ?: resolved.bounds?.first?.toFloat(),
                 imageHeightPx =
                     intrinsic.height.takeIf { it > 0f && it.isFinite() }
-                        ?: imageBounds?.second?.toFloat(),
+                        ?: resolved.bounds?.second?.toFloat(),
                 zoom = wallpaperZoom.coerceIn(1f, 5f),
                 biasX = wallpaperBiasX,
                 biasY = wallpaperBiasY,
@@ -119,30 +138,61 @@ internal fun MoeWallpaperBackground(
 @Composable
 private fun rememberWallpaperPainter(
     context: Context,
-    model: String,
+    resolved: ResolvedWallpaperSource,
     width: Float,
     height: Float,
+    zoom: Float,
     quality: MoeWallpaperQualityMode,
 ) =
     rememberAsyncImagePainter(
         request =
-            ImageRequest(context, model) {
+            ImageRequest(context, resolved.model) {
                 scale(Scale.CENTER_CROP)
-                memoryCachePolicy(CachePolicy.DISABLED)
-                downloadCachePolicy(CachePolicy.DISABLED)
-                resultCachePolicy(CachePolicy.DISABLED)
+                memoryCachePolicy(CachePolicy.ENABLED)
+                downloadCachePolicy(CachePolicy.ENABLED)
+                resultCachePolicy(CachePolicy.ENABLED)
+                val targetW: Int
+                val targetH: Int
                 if (quality == MoeWallpaperQualityMode.BackgroundBlur) {
-                    size(
-                        kotlin.math.ceil(width * 1.2f).toInt(),
-                        kotlin.math.ceil(height * 1.2f).toInt(),
-                    )
-                    precision(Precision.LESS_PIXELS)
+                    targetW = kotlin.math.ceil(width * 1.2f).toInt().coerceIn(256, 1600)
+                    targetH = kotlin.math.ceil(height * 1.2f).toInt().coerceIn(256, 1600)
                 } else {
-                    size(Size.Origin)
-                    precision(Precision.EXACTLY)
+                    val safeZoom = zoom.coerceIn(1f, 3f)
+                    targetW = kotlin.math.ceil(width * safeZoom).toInt().coerceIn(512, 2560)
+                    targetH = kotlin.math.ceil(height * safeZoom).toInt().coerceIn(512, 2560)
                 }
+                size(targetW, targetH)
+                precision(Precision.LESS_PIXELS)
+                val cacheKey = "${resolved.model}|${resolved.signature}|${quality.name}|${targetW}x${targetH}"
+                memoryCacheKey(cacheKey)
+                resultCacheKey(cacheKey)
             }
     )
+
+private fun wallpaperSignature(model: String, refreshKey: Int): String =
+    if (model.startsWith("file://")) {
+        val file = File(model.removePrefix("file://"))
+        "${file.lastModified()}:${file.length()}:$refreshKey"
+    } else {
+        "$model:$refreshKey"
+    }
+
+private suspend fun resolveWallpaperWithBounds(
+    context: Context,
+    uri: String,
+    bundledWallpaper: String,
+    refreshKey: Int,
+): ResolvedWallpaperSource {
+    if (uri.isBlank()) {
+        return ResolvedWallpaperSource(bundledWallpaper, "bundled", null)
+    }
+    val bounds = readImageBounds(context, uri)
+    return if (bounds != null) {
+        ResolvedWallpaperSource(uri, wallpaperSignature(uri, refreshKey), bounds)
+    } else {
+        ResolvedWallpaperSource(bundledWallpaper, "bundled", null)
+    }
+}
 
 private suspend fun readImageBounds(context: Context, model: String): Pair<Int, Int>? =
     withContext(Dispatchers.IO) {
@@ -223,6 +273,7 @@ internal fun rememberMoeWallpaperAccentColor(
                         context,
                         wallpaperUri,
                         useSystemWallpaper,
+                        refresh,
                         isDarkSurface(surface),
                         fallback,
                     )
@@ -235,6 +286,7 @@ private suspend fun readWallpaperAccent(
     context: Context,
     wallpaperUri: String,
     useSystemWallpaper: Boolean,
+    refreshKey: Int,
     surfaceIsDark: Boolean,
     fallback: Color,
 ): Color =
@@ -243,9 +295,18 @@ private suspend fun readWallpaperAccent(
                 val sourceUri =
                     if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
                 val model = resolveWallpaperModel(context, sourceUri)
-                decodeWallpaperAccentSample(context, model)?.let {
-                    vibrantWallpaperAccent(it, surfaceIsDark)
-                } ?: fallback
+                val cacheKey = "$model|${wallpaperSignature(model, refreshKey)}|$surfaceIsDark"
+                wallpaperAccentCache.get(cacheKey)?.let { return@runCatching it }
+                val computed =
+                    decodeWallpaperAccentSample(context, model)?.let { bitmap ->
+                        try {
+                            vibrantWallpaperAccent(bitmap, surfaceIsDark)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    } ?: fallback
+                wallpaperAccentCache.put(cacheKey, computed)
+                computed
             }
             .getOrDefault(fallback)
     }

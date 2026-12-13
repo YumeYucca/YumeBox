@@ -90,7 +90,11 @@ private fun AccessControlAppIcon(
     bitmapSize: Int,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap = rememberAppIconBitmap(packageName, bitmapSize) ?: return
+    val bitmap = rememberAppIconBitmap(packageName, bitmapSize)
+    if (bitmap == null) {
+        Spacer(modifier = modifier.size(imageSize))
+        return
+    }
     Image(
         bitmap = bitmap,
         contentDescription = null,

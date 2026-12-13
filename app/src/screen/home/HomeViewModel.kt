@@ -70,6 +70,11 @@ class HomeViewModel(
     val trafficNow = proxyFacade.trafficNow
     val trafficTotal = proxyFacade.trafficTotal
     val nodeSession = proxyFacade.nodeSession
+    val nodesEverReady: StateFlow<Boolean> =
+        nodeSession
+            .map { it.everReady }
+            .distinctUntilChanged()
+            .stateInWhileSubscribed(viewModelScope, nodeSession.value.everReady)
 
     private val _startAttempt = MutableStateFlow<StartAttempt>(StartAttempt.None)
 
@@ -117,12 +122,10 @@ class HomeViewModel(
         combine(
                 combine(
                     controlState,
-                    trafficNow,
                     _homeProfiles,
-                ) { control, traffic, homeProfiles ->
+                ) { control, homeProfiles ->
                     HomeScreenState(
                         controlState = control,
-                        trafficNow = traffic,
                         profiles = homeProfiles?.all ?: emptyList(),
                         profilesLoaded = homeProfiles != null,
                         hasEnabledProfile = homeProfiles?.hasEnabled ?: false,

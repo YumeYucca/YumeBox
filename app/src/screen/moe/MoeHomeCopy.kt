@@ -13,6 +13,9 @@ package com.github.yumeyucca.yumebox.screen.moe
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,7 +28,7 @@ import java.util.*
 
 @Composable
 internal fun MoeHomeCopyBlock(
-    nowMillis: Long,
+    nowState: State<Long>,
     quoteText: String,
     quoteAuthor: String,
     greetingColor: Color,
@@ -33,7 +36,7 @@ internal fun MoeHomeCopyBlock(
     modifier: Modifier = Modifier,
     launchContent: @Composable (() -> Unit)? = null,
 ) {
-    val greeting = remember(nowMillis) { moeGreetingText(nowMillis) }
+    val greeting by remember(nowState) { derivedStateOf { moeGreetingText(nowState.value) } }
     Column(modifier, Arrangement.spacedBy(MoeUi.Quote.contentGap)) {
         AppText(
             text = greeting,

@@ -22,8 +22,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +44,9 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
+import kotlinx.coroutines.flow.StateFlow
 
+@Stable
 internal data class MoeHomeLayoutState(
     val wallpaperUri: String,
     val wallpaperZoom: Float,
@@ -51,16 +57,16 @@ internal data class MoeHomeLayoutState(
     // plain Float in this state would recompose the whole home layout as the pager moves.
     val pageProgress: State<Float>,
     val sidebarProgress: State<Float>,
-    val sidebarToggleProgress: Float,
-    val duration: MoeDurationPair,
+    val sidebarToggleProgress: State<Float>,
     val batteryPercent: Int?,
     val sidebarIcons: List<MoeSidebarIconItem>,
     val contentSurface: Color,
     val isRunning: Boolean,
-    val traffic: TrafficData,
+    val runtimeStartedAt: Long?,
+    val trafficNow: StateFlow<Long>?,
     val selectedServerName: String?,
     val selectedServerPing: Int?,
-    val now: Long,
+    val now: State<Long>,
     val quote: String,
     val quoteAuthor: String,
     val controlState: HomeProxyControlState,
@@ -69,6 +75,7 @@ internal data class MoeHomeLayoutState(
     val hasUpdate: Boolean,
 )
 
+@Stable
 internal class MoeHomeActions(
     val toggleSidebar: () -> Unit,
     val pickWallpaper: () -> Unit,
@@ -153,48 +160,90 @@ private fun BoxScope.MoePhoneHomeLayout(
     val sidebarWidth = maxWidth * MoeUi.Sidebar.fraction
     val contentStart = (sidebarWidth - MoeUi.Sidebar.contentOverlap).coerceAtLeast(UiDp.dp0)
     val sidebarDecorationWidth = maxOf(sidebarWidth, contentStart + screenCorner)
-    val sidebar = state.sidebarProgress.value.coerceIn(0f, 1f) * state.sidebarToggleProgress
-    val sidebarWidthVisible = lerpDp(MoeUi.Sidebar.collapsedVisibleWidth, contentStart, sidebar)
-    // Glass blur needs a RuntimeShader (API 33+); miuix falls back to a solid surface without
-    // one. Skip the effect entirely while the rail is fully collapsed.
-    val blurEnabled = sidebar > 0.03f
-    MoeWallpaperBackground(
-        wallpaperUri = state.wallpaperUri,
-        wallpaperZoom = state.wallpaperZoom,
-        wallpaperBiasX = state.wallpaperBiasX,
-        wallpaperBiasY = state.wallpaperBiasY,
-        qualityMode = MoeWallpaperQualityMode.BackgroundBlur,
-        modifier = Modifier.matchParentSize().appLayerBackdrop(sidebarBackdrop),
-    )
-    MoeSidebarDecoration(
-        backdrop = sidebarBackdrop,
-        blurEnabled = blurEnabled,
-        blurProgress = sidebar,
-        modifier =
-            Modifier.align(Alignment.CenterStart)
-                .width(sidebarDecorationWidth)
-                .fillMaxHeight()
-                .graphicsLayer {
-                    translationX = with(density) { lerpDp((-56).dp, UiDp.dp0, sidebar).toPx() }
-                    alpha =
-                        lerpFloat(0.78f, 1f, sidebar) * state.pageProgress.value.coerceIn(0f, 1f)
-                },
-    ) {
-        MoeSidebarContent(
-            topValue = state.duration.top,
-            bottomValue = state.duration.bottom,
-            batteryPercent = state.batteryPercent,
-            icons = state.sidebarIcons,
-            visibleWidth = sidebarWidthVisible,
+    val sidebarState =
+        remember(state.sidebarProgress, state.sidebarToggleProgress) {
+            derivedStateOf {
+                state.sidebarProgress.value.coerceIn(0f, 1f) *
+                    state.sidebarToggleProgress.value.coerceIn(0f, 1f)
+            }
+        }
+    val sidebarVisible by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.001f } }
+    val blurEnabled by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.03f } }
+    if (sidebarVisible) {
+        MoeWallpaperBackground(
+            wallpaperUri = state.wallpaperUri,
+            wallpaperZoom = state.wallpaperZoom,
+            wallpaperBiasX = state.wallpaperBiasX,
+            wallpaperBiasY = state.wallpaperBiasY,
+            qualityMode = MoeWallpaperQualityMode.BackgroundBlur,
+            modifier = Modifier.matchParentSize().appLayerBackdrop(sidebarBackdrop),
         )
+        MoeSidebarDecoration(
+            backdrop = sidebarBackdrop,
+            blurEnabled = blurEnabled,
+            blurProgress = 0.7f,
+            modifier =
+                Modifier.align(Alignment.CenterStart)
+                    .width(sidebarDecorationWidth)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        val s = sidebarState.value
+                        translationX = with(density) { lerpDp((-56).dp, UiDp.dp0, s).toPx() }
+                        alpha =
+                            lerpFloat(0.78f, 1f, s) * state.pageProgress.value.coerceIn(0f, 1f)
+                    },
+        ) {
+            MoePhoneSidebarContent(
+                state = state,
+                contentStart = contentStart,
+                sidebar = sidebarState,
+            )
+        }
     }
     MoeHomePanel(
         state = state,
         greetingColor = greetingColor,
         contentStart = contentStart,
         hero = hero,
-        sidebar = sidebar,
+        sidebarState = sidebarState,
         screenCorner = screenCorner,
+    )
+}
+
+@Composable
+private fun MoePhoneSidebarContent(
+    state: MoeHomeLayoutState,
+    contentStart: Dp,
+    sidebar: State<Float>,
+) {
+    val visibleWidth = lerpDp(MoeUi.Sidebar.collapsedVisibleWidth, contentStart, sidebar.value)
+    MoeSidebarClockContent(
+        state = state,
+        visibleWidth = visibleWidth,
+    )
+}
+
+@Composable
+private fun MoeSidebarClockContent(
+    state: MoeHomeLayoutState,
+    visibleWidth: Dp,
+) {
+    val now = state.now.value
+    val startedAt = state.runtimeStartedAt
+    val duration =
+        remember(state.isRunning, state.isRemoteController, startedAt, now) {
+            if (state.isRunning && startedAt != null && !state.isRemoteController) {
+                formatMoeDuration((now - startedAt).coerceAtLeast(0L))
+            } else {
+                formatMoeClock(now)
+            }
+        }
+    MoeSidebarContent(
+        topValue = duration.top,
+        bottomValue = duration.bottom,
+        batteryPercent = state.batteryPercent,
+        icons = state.sidebarIcons,
+        visibleWidth = visibleWidth,
     )
 }
 
@@ -205,9 +254,10 @@ private fun MoeHomePanel(
     greetingColor: Color,
     contentStart: Dp,
     hero: MoeHeroGeometry,
-    sidebar: Float,
+    sidebarState: State<Float>,
     screenCorner: Dp,
 ) {
+    val sidebar = sidebarState.value
     val corner = lerpDp(UiDp.dp0, screenCorner, sidebar)
     Box(
         modifier =
@@ -296,21 +346,20 @@ private fun BoxScope.MoeHeroOverlay(
         qualityMode = MoeWallpaperQualityMode.Foreground,
         modifier = Modifier.matchParentSize(),
     )
-    Box(
-        Modifier.matchParentSize()
-            .background(
-                Brush.verticalGradient(
-                    // Fully opaque from 0.92 so the rounded corner band never lets the
-                    // wallpaper bleed through as a colored line (issue #151 item 6); the
-                    // longer fade avoids the hard mid-way cut (item 5).
-                    0f to Color.Transparent,
-                    0.52f to Color.Transparent,
-                    0.82f to state.contentSurface.copy(alpha = 0.88f),
-                    0.92f to state.contentSurface,
-                    1f to state.contentSurface,
-                )
+    val overlayGradient =
+        remember(state.contentSurface) {
+            Brush.verticalGradient(
+                // Fully opaque from 0.92 so the rounded corner band never lets the
+                // wallpaper bleed through as a colored line (issue #151 item 6); the
+                // longer fade avoids the hard mid-way cut (item 5).
+                0f to Color.Transparent,
+                0.52f to Color.Transparent,
+                0.82f to state.contentSurface.copy(alpha = 0.88f),
+                0.92f to state.contentSurface,
+                1f to state.contentSurface,
             )
-    )
+        }
+    Box(Modifier.matchParentSize().background(overlayGradient))
     headerContent()
     AnimatedVisibility(
         visible = state.isRunning,
@@ -326,7 +375,7 @@ private fun BoxScope.MoeHeroOverlay(
         exit = fadeOut() + slideOutVertically { it / 3 },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(MoeUi.Hero.runtimeInfoTopGap)) {
-            MoeTrafficStrip(state.traffic.download, state.traffic.upload)
+            MoeLiveTrafficStrip(state.trafficNow)
             MoeHomeInfoPanel(
                 serverName = state.selectedServerName.takeIf { state.isRunning },
                 serverPing = state.selectedServerPing.takeIf { state.isRunning },
@@ -334,6 +383,18 @@ private fun BoxScope.MoeHeroOverlay(
             )
         }
     }
+}
+
+@Composable
+private fun MoeLiveTrafficStrip(trafficNow: StateFlow<Long>?) {
+    val traffic =
+        if (trafficNow != null) {
+            val raw by trafficNow.collectAsState()
+            remember(raw) { TrafficData.from(raw) }
+        } else {
+            TrafficData.zero
+        }
+    MoeTrafficStrip(traffic.download, traffic.upload)
 }
 
 @Composable
@@ -358,7 +419,7 @@ private fun MoeHomeCopySection(
         verticalArrangement = Arrangement.spacedBy(MoeUi.Hero.belowHeroContentGap),
     ) {
         MoeHomeCopyBlock(
-            nowMillis = state.now,
+            nowState = state.now,
             quoteText = state.quote,
             quoteAuthor = state.quoteAuthor,
             greetingColor = greetingColor,
@@ -438,11 +499,8 @@ private fun MoeTabletHomeLayout(
             blurProgress = 0f,
             modifier = Modifier.width(TabletSidebarWidth).fillMaxHeight(),
         ) {
-            MoeSidebarContent(
-                topValue = state.duration.top,
-                bottomValue = state.duration.bottom,
-                batteryPercent = state.batteryPercent,
-                icons = state.sidebarIcons,
+            MoeSidebarClockContent(
+                state = state,
                 visibleWidth = TabletSidebarWidth,
             )
         }

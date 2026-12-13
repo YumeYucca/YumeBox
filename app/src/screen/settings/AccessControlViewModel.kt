@@ -53,7 +53,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,19 +137,51 @@ class AccessControlViewModel(
 
     data class AppListResult(val apps: List<AppInfo>, val criteria: AppListCriteria?)
 
+    private data class FilterInput(
+        val apps: List<AppInfo>,
+        val initialSelectedPackages: Set<String>,
+        val query: String,
+        val showSystemApps: Boolean,
+        val sortMode: AccessControlSortMode,
+        val selectedFirst: Boolean,
+        val includeCrossUserApps: Boolean,
+    )
+
     val filteredApps: StateFlow<AppListResult> =
-        combine(uiState, settings.runMode.state) { state, runMode ->
-                val apps = filterApps(
-                    apps = state.apps,
-                    initialSelectedPackages = state.initialSelectedPackages,
-                    query = state.searchQuery,
-                    showSystemApps = state.showSystemApps,
-                    includeCrossUserApps = runMode == RunMode.Tun,
-                    sortMode = state.sortMode,
-                    selectedFirst = state.selectedFirst,
+        combine(
+                uiState
+                    .map { state -> Triple(state.apps, state.initialSelectedPackages, state.listCriteria) }
+                    .distinctUntilChanged(),
+                settings.runMode.state.map { it == RunMode.Tun }.distinctUntilChanged(),
+            ) { (apps, initialSelectedPackages, criteria), includeCrossUserApps ->
+                FilterInput(
+                    apps = apps,
+                    initialSelectedPackages = initialSelectedPackages,
+                    query = criteria.query,
+                    showSystemApps = criteria.showSystemApps,
+                    sortMode = criteria.sortMode,
+                    selectedFirst = criteria.selectedFirst,
+                    includeCrossUserApps = includeCrossUserApps,
                 )
-                AppListResult(apps, state.listCriteria)
             }
+            .distinctUntilChanged()
+            .map { input ->
+                val apps =
+                    filterApps(
+                        apps = input.apps,
+                        initialSelectedPackages = input.initialSelectedPackages,
+                        query = input.query,
+                        showSystemApps = input.showSystemApps,
+                        includeCrossUserApps = input.includeCrossUserApps,
+                        sortMode = input.sortMode,
+                        selectedFirst = input.selectedFirst,
+                    )
+                AppListResult(
+                    apps,
+                    AppListCriteria(input.query, input.sortMode, input.selectedFirst, input.showSystemApps),
+                )
+            }
+            .flowOn(Dispatchers.Default)
             .stateInWhileSubscribed(viewModelScope, AppListResult(emptyList(), null))
 
     sealed interface AccessControlUiEffect {
@@ -172,24 +207,31 @@ class AccessControlViewModel(
 
     /** Ask for MIUI/HyperOS's extra app-list permission as soon as the screen is opened. */
     private fun checkInstalledAppsPermission() {
-        val context = getApplication<Application>()
-        val supported = runCatching {
-            context.packageManager.getPermissionInfo(GET_INSTALLED_APPS_PERMISSION, 0).packageName ==
-                "com.lbe.security.miui"
-        }
-            .getOrDefault(false)
-        if (!supported) return
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val supported =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.packageManager.getPermissionInfo(GET_INSTALLED_APPS_PERMISSION, 0).packageName ==
+                            "com.lbe.security.miui"
+                    }
+                        .getOrDefault(false)
+                }
+            if (!supported) return@launch
 
-        val granted =
-            ContextCompat.checkSelfPermission(context, GET_INSTALLED_APPS_PERMISSION) ==
-                PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            if (_uiState.value.needsMiuiPermission) {
-                _uiState.update { it.copy(needsMiuiPermission = false) }
-                loadApps()
+            val granted =
+                withContext(Dispatchers.IO) {
+                    ContextCompat.checkSelfPermission(context, GET_INSTALLED_APPS_PERMISSION) ==
+                        PackageManager.PERMISSION_GRANTED
+                }
+            if (granted) {
+                if (_uiState.value.needsMiuiPermission) {
+                    _uiState.update { it.copy(needsMiuiPermission = false) }
+                    loadApps()
+                }
+            } else {
+                _uiState.update { it.copy(needsMiuiPermission = true) }
             }
-        } else {
-            _uiState.update { it.copy(needsMiuiPermission = true) }
         }
     }
 
@@ -502,11 +544,12 @@ class AccessControlViewModel(
         val comparator =
             when (sortMode) {
                 AccessControlSortMode.PACKAGE_NAME ->
-                    compareBy<AppInfo> { it.packageName.lowercase() }.thenBy { it.userId }
+                    compareBy<AppInfo, String>(String.CASE_INSENSITIVE_ORDER) { it.packageName }
+                        .thenBy { it.userId }
 
                 AccessControlSortMode.LABEL ->
-                    compareBy<AppInfo> { it.label.lowercase() }
-                        .thenBy { it.packageName.lowercase() }
+                    compareBy<AppInfo, String>(String.CASE_INSENSITIVE_ORDER) { it.label }
+                        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.packageName }
                         .thenBy { it.userId }
 
                 AccessControlSortMode.INSTALL_TIME -> compareBy<AppInfo> { it.installTime }.thenBy { it.userId }

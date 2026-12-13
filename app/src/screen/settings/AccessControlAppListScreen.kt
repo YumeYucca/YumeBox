@@ -44,7 +44,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.ListFilter
 import io.github.yumeyucca.lucide.Lucide
-import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -52,13 +51,6 @@ fun AccessControlAppListScreen() {
     val viewModel = koinViewModel<AccessControlViewModel>()
     val uiState by viewModel.uiState.collectAsState()
     val result by viewModel.filteredApps.collectAsState()
-    val criteria = uiState.listCriteria
-    // Keep one continuous indicator while typing. A slow load counts toward the minimum.
-    var refreshing by remember(criteria) { mutableStateOf(true) }
-    LaunchedEffect(criteria) {
-        delay(500L)
-        refreshing = false
-    }
 
     LaunchedEffect(viewModel) { viewModel.refreshSelection() }
     CollectAccessControlErrors(viewModel)
@@ -78,7 +70,7 @@ fun AccessControlAppListScreen() {
             uiState = uiState,
             viewModel = viewModel,
             apps = result.apps,
-            refreshing = refreshing || result.criteria != criteria || uiState.isLoading,
+            refreshing = uiState.isLoading,
             searchClearance = searchClearance,
             search = search,
             onFilterClick = {
@@ -126,7 +118,7 @@ private fun AccessControlAppListScaffold(
     search: PageSearchState,
     onFilterClick: () -> Unit,
 ) {
-    val scrollBehavior = key(refreshing) { rememberAppScrollBehavior() }
+    val scrollBehavior = rememberAppScrollBehavior()
     val startPadding = AppTheme.spacing.screenHorizontal
     val endPadding = AppTheme.spacing.screenHorizontal
 

@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.domain.model.TrafficData
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
@@ -81,7 +80,6 @@ import com.github.yumeyucca.yumebox.screen.moe.MoeHomeLayoutState
 import com.github.yumeyucca.yumebox.screen.moe.MoeSidebarIconItem
 import com.github.yumeyucca.yumebox.screen.moe.MoeUi
 import com.github.yumeyucca.yumebox.screen.moe.SystemWallpaperPreferenceItem
-import com.github.yumeyucca.yumebox.screen.moe.formatMoeClock
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
@@ -155,7 +153,9 @@ fun MoeWallpaperCropScreen(
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(1_000)
+            val current = System.currentTimeMillis()
+            val millisUntilNextMinute = 60_000L - (current % 60_000L)
+            delay(millisUntilNextMinute.coerceAtLeast(1_000L))
             now = System.currentTimeMillis()
         }
     }
@@ -439,12 +439,13 @@ private fun HomePreview(
     now: Long,
     statusBarTop: Dp,
 ) {
-    val sidebarToggleProgress by
+    val sidebarToggleProgressState =
         animateFloatAsState(
             targetValue = if (sidebarExpanded) 1f else 0f,
             animationSpec = tween(durationMillis = 320),
             label = "wallpaper_sidebar_preview",
         )
+    val nowState = rememberUpdatedState(now)
     val settledProgress = remember { mutableFloatStateOf(1f) }
     val icons = remember {
         listOf(
@@ -472,16 +473,16 @@ private fun HomePreview(
             statusBarTop = statusBarTop,
             pageProgress = settledProgress,
             sidebarProgress = settledProgress,
-            sidebarToggleProgress = sidebarToggleProgress,
-            duration = formatMoeClock(now),
+            sidebarToggleProgress = sidebarToggleProgressState,
             batteryPercent = null,
             sidebarIcons = icons,
             contentSurface = if (isDarkSurface) AppTheme.scheme.surface else Color.White,
             isRunning = false,
-            traffic = TrafficData.zero,
+            runtimeStartedAt = null,
+            trafficNow = null,
             selectedServerName = null,
             selectedServerPing = null,
-            now = now,
+            now = nowState,
             quote = quote,
             quoteAuthor = quoteAuthor,
             controlState = HomeProxyControlState.Idle,

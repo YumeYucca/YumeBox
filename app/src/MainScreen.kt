@@ -75,11 +75,11 @@ internal fun MainScreen(
     val featureStore = koinInject<FeatureStore>()
     val remoteControllerStore = koinInject<RemoteControllerStore>()
     val localNetworkGate = rememberLocalNetworkGate()
-    val nodeSession by homeViewModel.nodeSession.collectAsState()
+    val nodesEverReady by homeViewModel.nodesEverReady.collectAsState()
     val pageModel =
         rememberMainPageModel(
             initialDestination = initialDestination,
-            everReady = nodeSession.everReady,
+            everReady = nodesEverReady,
         )
     val mainPagerState = pageModel.pager
 

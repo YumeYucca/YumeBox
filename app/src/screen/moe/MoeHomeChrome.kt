@@ -84,6 +84,10 @@ internal fun MoeSidebarDecoration(
         } else {
             AppTheme.scheme.surface.copy(alpha = 0.16f)
         }
+    val glassGradientBrush =
+        remember(glassGradientStart, glassGradientEnd) {
+            Brush.horizontalGradient(colors = listOf(glassGradientStart, glassGradientEnd))
+        }
     val clampedBlurProgress = blurProgress.coerceIn(0f, 1f)
     val blurRadius = lerpDp(30.dp, 52.dp, clampedBlurProgress)
     val blurModifier =
@@ -109,7 +113,7 @@ internal fun MoeSidebarDecoration(
             modifier
                 .then(blurModifier)
                 .background(
-                    brush = Brush.horizontalGradient(colors = listOf(glassGradientStart, glassGradientEnd)),
+                    brush = glassGradientBrush,
                     shape = RectangleShape,
                 )
                 .padding(

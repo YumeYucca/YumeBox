@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -59,8 +60,8 @@ internal fun MoeHomeSkeletonMockup(
     markWallpaper: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val loop = rememberMockupWallpaperLoop()
     val wallpaper = demo == HomeMockupDemo.Wallpaper
+    val loop = if (wallpaper) rememberMockupWallpaperLoop() else null
 
     MockupPhoneFrame(palette = mockupPalette(), modifier = modifier) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -74,7 +75,7 @@ internal fun MoeHomeSkeletonMockup(
             )
         }
 
-        if (wallpaper) {
+        if (loop != null) {
             MockupWallpaperSheetOverlay(loop = loop)
         }
     }
@@ -211,7 +212,7 @@ private fun MockupNavIconRail(modifier: Modifier = Modifier) {
 /** Right content (~78%): hero card on top, quote + launch controls block underneath. */
 @Composable
 private fun MockupHomeContent(
-    loop: MockupWallpaperLoop,
+    loop: MockupWallpaperLoop?,
     wallpaper: Boolean,
     animateLaunch: Boolean,
     markWallpaper: Boolean,
@@ -239,7 +240,7 @@ private fun MockupHomeContent(
 /** Hero card: traffic strip + node info bottom-aligned, the demo overlay painted over them. */
 @Composable
 private fun MockupHeroCard(
-    loop: MockupWallpaperLoop,
+    loop: MockupWallpaperLoop?,
     wallpaper: Boolean,
     markWallpaper: Boolean,
     modifier: Modifier = Modifier,
@@ -256,7 +257,7 @@ private fun MockupHeroCard(
         }
 
         // Wallpaper demo: a looping long-press effect centered on the hero.
-        if (wallpaper) {
+        if (wallpaper && loop != null) {
             MockupHeroLongPressRipple(
                 loop = loop,
                 modifier = Modifier.align(Alignment.Center),
@@ -400,10 +401,15 @@ private fun MockupWallpaperSheetOverlay(
     loop: MockupWallpaperLoop,
     modifier: Modifier = Modifier,
 ) {
-    val sheetProgress by loop.sheetProgress
+    val sheetProgress = loop.sheetProgress
 
     Box(modifier = modifier.fillMaxSize().clip(RoundedCornerShape(15.dp))) {
-        Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.40f * sheetProgress)))
+        Box(
+            modifier =
+                Modifier.matchParentSize().drawBehind {
+                    drawRect(Color.Black.copy(alpha = 0.40f * sheetProgress.value))
+                }
+        )
         PhotoPickerSheet(
             sheetProgress = sheetProgress,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -415,7 +421,7 @@ private fun MockupWallpaperSheetOverlay(
 private fun HighlightedLaunchRow(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "start_chip")
     // A press that reads as a tap: hold, snap down, snap back, then rest until the next cycle.
-    val animatedPressScale by
+    val animatedPressScale =
         transition.loopKeyframes(
             label = "press_scale",
             initialValue = 1f,
@@ -428,7 +434,7 @@ private fun HighlightedLaunchRow(modifier: Modifier = Modifier) {
             1f at 560
             1f at 1500
         }
-    val animatedRippleScale by
+    val animatedRippleScale =
         transition.animateFloat(
             initialValue = 0.6f,
             targetValue = 2.6f,
@@ -439,7 +445,7 @@ private fun HighlightedLaunchRow(modifier: Modifier = Modifier) {
                 ),
             label = "ripple_scale",
         )
-    val animatedRippleAlpha by
+    val animatedRippleAlpha =
         transition.animateFloat(
             initialValue = 0.5f,
             targetValue = 0f,
@@ -453,16 +459,16 @@ private fun HighlightedLaunchRow(modifier: Modifier = Modifier) {
 
     LaunchRow(
         modifier = modifier,
-        pressScale = animatedPressScale,
+        pressScale = { animatedPressScale.value },
         behind = {
             MockupLaunchTapRipple(
-                scale = animatedRippleScale,
-                alpha = animatedRippleAlpha,
+                scale = { animatedRippleScale.value },
+                alpha = { animatedRippleAlpha.value },
             )
         },
         front = {
             // Prominent touch dot over the capsule's center, pressing in sync with it.
-            MockupLaunchTapDot(scale = animatedPressScale)
+            MockupLaunchTapDot(scale = { animatedPressScale.value })
         },
     )
 }
@@ -475,7 +481,7 @@ private fun HighlightedLaunchRow(modifier: Modifier = Modifier) {
 @Composable
 private fun LaunchRow(
     modifier: Modifier = Modifier,
-    pressScale: Float = 1f,
+    pressScale: () -> Float = { 1f },
     behind: @Composable BoxScope.() -> Unit = {},
     front: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -514,7 +520,7 @@ private fun LaunchConfigButton(modifier: Modifier = Modifier) {
 @Composable
 private fun LaunchCapsule(
     modifier: Modifier = Modifier,
-    pressScale: Float = 1f,
+    pressScale: () -> Float = { 1f },
 ) {
     val palette = mockupPalette()
 
@@ -524,8 +530,9 @@ private fun LaunchCapsule(
             modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
+                    val s = pressScale()
+                    scaleX = s
+                    scaleY = s
                 }
                 .height(22.dp)
                 .clip(RoundedCornerShape(50))
@@ -546,14 +553,14 @@ private fun LaunchCapsule(
 }
 
 @Composable
-private fun PhotoPickerSheet(sheetProgress: Float, modifier: Modifier = Modifier) {
+private fun PhotoPickerSheet(sheetProgress: State<Float>, modifier: Modifier = Modifier) {
 
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.7f)
-                .graphicsLayer { translationY = (1f - sheetProgress) * size.height }
+                .graphicsLayer { translationY = (1f - sheetProgress.value) * size.height }
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(AppTheme.scheme.surface)
                 .padding(8.dp)
@@ -621,15 +628,16 @@ private fun InfiniteTransition.loopKeyframes(
 /** Launch demo: the ripple painted behind the capsule, expanding as it fades. */
 @Composable
 private fun MockupLaunchTapRipple(
-    scale: Float,
-    alpha: Float,
+    scale: () -> Float,
+    alpha: () -> Float,
 ) {
     Box(
         modifier =
             Modifier.graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    this.alpha = alpha
+                    val s = scale()
+                    scaleX = s
+                    scaleY = s
+                    this.alpha = alpha()
                 }
                 .size(26.dp)
                 .clip(CircleShape)
@@ -639,13 +647,14 @@ private fun MockupLaunchTapRipple(
 
 /** Launch demo: the touch dot painted over the capsule, pressing with it. */
 @Composable
-private fun MockupLaunchTapDot(scale: Float) {
+private fun MockupLaunchTapDot(scale: () -> Float) {
     Box(
         modifier =
             Modifier.offset(x = 4.dp, y = 4.dp)
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    val s = scale()
+                    scaleX = s
+                    scaleY = s
                 }
                 .size(20.dp)
                 .clip(CircleShape)

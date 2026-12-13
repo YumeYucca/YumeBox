@@ -45,11 +45,11 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
-import com.github.yumeyucca.yumebox.domain.model.TrafficData
 import com.github.yumeyucca.yumebox.presentation.component.recordAppPageBody
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
@@ -72,7 +72,11 @@ import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
 import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
 import com.github.yumeyucca.yumebox.update.AppUpdateSheet
 import com.github.yumeyucca.yumebox.update.AppUpdateViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
 // The moe home backs its translucent cards with paper white in light mode; the themed surface
@@ -158,33 +162,32 @@ fun MoeHomePage(
         }
     }
 
-    // Tick once a second whether running or idle: running drives the elapsed timer, idle drives the
-    // wall-clock shown in the rail so it always reflects the real time instead of a frozen 00:00.
-    val now by
-        produceState(initialValue = System.currentTimeMillis()) {
-            PollingTimers.ticks(PollingTimerSpecs.MoeElapsedClock).collect {
-                value = System.currentTimeMillis()
-            }
-        }
-    val startedAt = screen.runtimeStartedAt
     val isRunning = screen.controlState == HomeProxyControlState.Running
-    val elapsedMillis =
-        if (isRunning && startedAt != null && !screen.isRemoteController) {
-            (now - startedAt).coerceAtLeast(0L)
-        } else {
-            0L
-        }
-    val durationPair =
-        remember(isRunning, screen.isRemoteController, elapsedMillis, now) {
-            if (isRunning && !screen.isRemoteController) {
-                formatMoeDuration(elapsedMillis)
-            } else {
-                formatMoeClock(now)
+    // Tick at 1s only while visibly showing live running duration; otherwise update at minute boundaries.
+    val nowState =
+        produceState(
+            initialValue = System.currentTimeMillis(),
+            isActive,
+            isRunning,
+            screen.isRemoteController,
+            lifecycleOwner,
+        ) {
+            if (!isActive) return@produceState
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                value = System.currentTimeMillis()
+                if (isRunning && !screen.isRemoteController) {
+                    PollingTimers.ticks(PollingTimerSpecs.MoeElapsedClock).collect {
+                        value = System.currentTimeMillis()
+                    }
+                } else {
+                    while (isActive) {
+                        val current = System.currentTimeMillis()
+                        val millisUntilNextMinute = 60_000L - (current % 60_000L)
+                        delay(millisUntilNextMinute.coerceAtLeast(1_000L))
+                        value = System.currentTimeMillis()
+                    }
+                }
             }
-        }
-    val trafficData =
-        remember(screen.trafficNow, isRunning) {
-            if (isRunning) TrafficData.from(screen.trafficNow) else TrafficData.zero
         }
     val isDarkHomeSurface = moe.themeMode.isDark()
     val contentSurface = if (isDarkHomeSurface) AppTheme.scheme.surface else MoeHomeSurfaceLight
@@ -204,7 +207,7 @@ fun MoeHomePage(
             { targetNavigator.push(Route.Settings) }
         }
     val quoteText = moe.moeHomeQuote.ifBlank { YumeTxt.AppSettings.Interface.HomeQuoteDefault }
-    val animatedSidebarToggleProgress by
+    val animatedSidebarToggleProgressState =
         animateFloatAsState(
             targetValue = if (sidebarExpanded) 1f else 0f,
             animationSpec =
@@ -284,16 +287,16 @@ fun MoeHomePage(
             statusBarTop = statusBarTop,
             pageProgress = pageProgress,
             sidebarProgress = pageProgress,
-            sidebarToggleProgress = animatedSidebarToggleProgress,
-            duration = durationPair,
+            sidebarToggleProgress = animatedSidebarToggleProgressState,
             batteryPercent = batteryPercent,
             sidebarIcons = homeSidebarIcons,
             contentSurface = contentSurface,
             isRunning = isRunning,
-            traffic = trafficData,
+            runtimeStartedAt = screen.runtimeStartedAt,
+            trafficNow = if (isRunning && isActive) homeViewModel.trafficNow else null,
             selectedServerName = screen.selectedServerName,
             selectedServerPing = screen.selectedServerPing,
-            now = now,
+            now = nowState,
             quote = quoteText,
             quoteAuthor = moeHomeQuoteAuthor,
             controlState = screen.controlState,
@@ -302,24 +305,28 @@ fun MoeHomePage(
             isRemoteController = screen.isRemoteController,
             hasUpdate = update != null,
         )
+    val currentToggleSidebar by rememberUpdatedState(newValue = {
+        if (homeLayout == MoeHomeLayoutMode.Phone) {
+            appSettingsViewModel.onMoeSidebarExpandedChange(!sidebarExpanded)
+        }
+    })
+    val currentToggleProxy by rememberUpdatedState(handleProxyAction)
     val actions =
-        MoeHomeActions(
-            toggleSidebar = {
-                if (homeLayout == MoeHomeLayoutMode.Phone) {
-                    appSettingsViewModel.onMoeSidebarExpandedChange(!sidebarExpanded)
-                }
-            },
-            pickWallpaper = {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                openWallpaperEditor()
-            },
-            openSettings = {
-                homeSettingsSession++
-                showHomeSettingsSheet = true
-            },
-            toggleProxy = handleProxyAction,
-            openUpdate = { showUpdateSheet = true },
-        )
+        remember(hapticFeedback, openWallpaperEditor) {
+            MoeHomeActions(
+                toggleSidebar = { currentToggleSidebar() },
+                pickWallpaper = {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    openWallpaperEditor()
+                },
+                openSettings = {
+                    homeSettingsSession++
+                    showHomeSettingsSheet = true
+                },
+                toggleProxy = { currentToggleProxy() },
+                openUpdate = { showUpdateSheet = true },
+            )
+        }
     CompositionLocalProvider(
         LocalWallpaperRefreshKey provides (wallpaperRefreshKey + wallpaperRevision.toInt())
     ) {
@@ -390,15 +397,17 @@ private fun HomeStatusBarAppearance(
 private fun rememberMoeBatteryPercent(context: Context): Int? {
     val percent by
         produceState<Int?>(initialValue = null, context) {
-            val batteryIntent =
-                context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-            val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
             value =
-                if (level >= 0 && scale > 0) {
-                    ((level / scale.toFloat()) * 100).toInt().coerceIn(0, 100)
-                } else {
-                    null
+                withContext(Dispatchers.IO) {
+                    val batteryIntent =
+                        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                    if (level >= 0 && scale > 0) {
+                        ((level / scale.toFloat()) * 100).toInt().coerceIn(0, 100)
+                    } else {
+                        null
+                    }
                 }
         }
     return percent

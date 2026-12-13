@@ -66,7 +66,6 @@ internal data class HomeProfiles(val all: List<Profile>, val recommended: Profil
 
 data class HomeScreenState(
     val controlState: HomeProxyControlState = HomeProxyControlState.Idle,
-    val trafficNow: Traffic = 0L,
     val profiles: List<Profile> = emptyList(),
     val profilesLoaded: Boolean = false,
     val hasEnabledProfile: Boolean = false,
