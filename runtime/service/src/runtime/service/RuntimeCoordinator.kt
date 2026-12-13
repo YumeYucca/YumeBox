@@ -30,9 +30,12 @@ import android.os.SystemClock
 import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
 import com.github.yumeyucca.yumebox.core.Global
+import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.util.AppVisibilityTracker
 import com.github.yumeyucca.yumebox.core.util.requireBuiltinGeoAssets
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
+import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
 import com.github.yumeyucca.yumebox.runtime.api.Intents
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeControl
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
@@ -45,6 +48,8 @@ import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
+import com.github.yumeyucca.yumebox.runtime.service.preview.PreviewNodeState
+import com.github.yumeyucca.yumebox.runtime.service.preview.PreviewRuntimeManager
 import com.github.yumeyucca.yumebox.runtime.service.session.ConnectionTracker
 import com.github.yumeyucca.yumebox.runtime.service.session.ReloadRejectedException
 import com.github.yumeyucca.yumebox.runtime.service.session.RootRuntime
@@ -65,6 +70,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -132,6 +139,25 @@ object RuntimeCoordinator : RuntimeControl {
     private val connectionTracker by lazy { ConnectionTracker(context, scope) }
     private val publicState = _state.asStateFlow()
 
+    /**
+     * The inspect-only runtime, owned here instead of by the UI.
+     *
+     * Its lifecycle used to be driven from `ProxyFacade`: foreground visibility and the published snapshot decided when
+     * the preview process started and stopped, so the UI could start a core process on its own. The same inputs now
+     * feed [observePreviewRuntime], and callers only use the operations below.
+     */
+    private val preview: PreviewRuntimeManager by lazy { PreviewRuntimeManager(context, delayStore) }
+
+    /** Delay measurements shared by the preview runtime and the node list; one store, one truth. */
+    val delayStore: ProxyDelayStore by lazy { ProxyDelayStore() }
+
+    val previewNodeState: StateFlow<PreviewNodeState>
+        get() = preview.state
+
+    init {
+        scope.launch { observePreviewRuntime() }
+    }
+
     /** First access reattaches a surviving root daemon or restores the last failure. */
     override val state: StateFlow<RuntimeState>
         get() {
@@ -140,6 +166,54 @@ object RuntimeCoordinator : RuntimeControl {
             }
             return publicState
         }
+
+    /** Stops the preview process; blocking, so UI callers hop to IO first. */
+    fun stopPreview() {
+        preview.stop()
+    }
+
+    suspend fun ensurePreviewRunning() = preview.ensureRunning()
+
+    suspend fun refreshPreviewGroup(name: String, sort: ProxySort) = preview.refreshGroup(name, sort)
+
+    suspend fun previewHealthCheck(group: String, onProgress: (Int, Int) -> Unit) =
+        preview.healthCheck(group, onProgress)
+
+    suspend fun previewHealthCheckAll(onProgress: (Int, Int) -> Unit) = preview.healthCheckAll(onProgress)
+
+    suspend fun previewHealthCheckProxy(proxyName: String): Int = preview.healthCheckProxy(proxyName)
+
+    /** Resume point for the preview after a real core stops. */
+    suspend fun resumePreviewWhenEligible() {
+        if (AppVisibilityTracker.isForeground.value && usePreviewForNodes()) preview.ensureRunning()
+    }
+
+    /** Whether the node list should be served by the inspect-only process. */
+    suspend fun usePreviewForNodes(): Boolean =
+        !state.value.phase.isActiveOrStopping &&
+            !RemoteControllerStore.isActive() &&
+            withContext(Dispatchers.IO) { preview.hasActiveProfile() }
+
+    private fun observePreviewRuntime() {
+        scope.launch {
+            combine(AppVisibilityTracker.isForeground, state) { foreground, runtime -> foreground to runtime }
+                .collectLatest { (foreground, runtime) ->
+                    val realCoreOwnsRuntime =
+                        runtime.phase.isActiveOrStopping || RemoteControllerStore.isActive()
+                    // The profile probe is a SQLite read; keep it off whatever thread published the state.
+                    val hasActiveProfile = withContext(Dispatchers.IO) { preview.hasActiveProfile() }
+                    when {
+                        !foreground || realCoreOwnsRuntime -> withContext(Dispatchers.IO) { preview.stop() }
+                        !hasActiveProfile -> preview.reset()
+                        else ->
+                            runCatching { preview.ensureRunning() }.onFailure { error ->
+                                if (error is CancellationException) throw error
+                                Timber.w(error, "Preview runtime unavailable")
+                            }
+                    }
+                }
+        }
+    }
 
     override suspend fun start(
         mode: RunMode,

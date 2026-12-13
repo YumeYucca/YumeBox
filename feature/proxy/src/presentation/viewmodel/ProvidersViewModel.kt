@@ -21,7 +21,8 @@
 package com.github.yumeyucca.yumebox.presentation.viewmodel
 
 import android.net.Uri
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
@@ -43,12 +44,9 @@ internal fun providerKey(provider: Provider): String = "${provider.type}_${provi
 class ProvidersViewModel(
     private val proxyFacade: ProxyFacade,
     private val providersRepository: ProvidersController,
-) : ViewModel() {
+) : ContractStateViewModel<ProvidersViewModel.ProvidersUiState, Unit>(ProvidersUiState()) {
     private val _providers = MutableStateFlow<List<Provider>>(emptyList())
     val providers: StateFlow<List<Provider>> = _providers.asStateFlow()
-
-    private val _uiState = MutableStateFlow(ProvidersUiState())
-    val uiState: StateFlow<ProvidersUiState> = _uiState.asStateFlow()
 
     val runtime = proxyFacade.runtimeSnapshot
 
@@ -199,10 +197,16 @@ class ProvidersViewModel(
     data class ProvidersUiState(
         /** False until the first completed query, so loading is distinct from an empty list. */
         val hasLoaded: Boolean = false,
-        val isLoading: Boolean = false,
+        override val isLoading: Boolean = false,
         val isUpdatingAll: Boolean = false,
         val updatingProviders: Set<String> = emptySet(),
-        val message: String? = null,
-        val error: String? = null,
-    )
+        override val message: String? = null,
+        override val error: String? = null,
+    ) : LoadableState<ProvidersUiState> {
+        override fun withLoading(loading: Boolean): ProvidersUiState = copy(isLoading = loading)
+
+        override fun withError(error: String?): ProvidersUiState = copy(error = error)
+
+        override fun withMessage(message: String?): ProvidersUiState = copy(message = message)
+    }
 }

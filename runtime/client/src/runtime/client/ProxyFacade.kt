@@ -37,7 +37,7 @@ import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeCoreOps
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeGroupHub
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeSession
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeSessionDeps
-import com.github.yumeyucca.yumebox.runtime.service.preview.PreviewRuntimeManager
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import timber.log.Timber
@@ -103,13 +103,14 @@ class ProxyFacade(
         const val RUNTIME_PAYLOAD_REFRESH_TICKS = 15
     }
 
-    private val appContext: Context = context.appContextOrSelf
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val delayStore = ProxyDelayStore()
+
+    /** Shared with the coordinator, which owns the preview runtime that measures delays. */
+    private val delayStore: ProxyDelayStore
+        get() = RuntimeCoordinator.delayStore
     private val session: RuntimeSession
     private val coreOps = RuntimeCoreOps(connect = { session.connectBackend() })
     private val groups: RuntimeGroupHub
-    private val preview = PreviewRuntimeManager(appContext, delayStore)
     private val _nodeSession = MutableStateFlow(NodeSessionState())
 
     private var previewWarmupJob: Job? = null
@@ -136,7 +137,7 @@ class ProxyFacade(
                     queryTrafficNowAction = { coreOps.queryTrafficNow() },
                     queryTrafficTotalAction = { coreOps.queryTrafficTotal() },
                     onAfterRunning = {
-                        preview.stop()
+                        RuntimeCoordinator.stopPreview()
                         if (AppVisibilityTracker.isForeground.value) {
                             refreshAllSafely()
                         }
@@ -179,7 +180,6 @@ class ProxyFacade(
         resolvedPrimaryNode = groups.resolvedPrimaryNode
         session.bootstrap()
         observeNodeSession()
-        observePreviewRuntime()
         observeProxyGroupSyncPriority()
         observeAppVisibility()
     }
@@ -227,11 +227,11 @@ class ProxyFacade(
     suspend fun startProxy(request: RuntimeStartRequest) {
         // Stopping the inspect-only process kills and reaps a real process, and this is called from
         // the UI scope while the node list is on screen.
-        withContext(Dispatchers.IO) { preview.stop() }
+        withContext(Dispatchers.IO) { RuntimeCoordinator.stopPreview() }
         try {
             session.start(request)
         } catch (error: Throwable) {
-            resumePreviewWhenEligible()
+            RuntimeCoordinator.resumePreviewWhenEligible()
             throw error
         }
     }
@@ -243,7 +243,7 @@ class ProxyFacade(
         try {
             session.stop(request)
         } finally {
-            resumePreviewWhenEligible()
+            RuntimeCoordinator.resumePreviewWhenEligible()
         }
     }
 
@@ -259,21 +259,21 @@ class ProxyFacade(
     suspend fun healthCheck(group: String, onProgress: (Int, Int) -> Unit) =
         onNodeOwner(
             onActive = { groups.healthCheck(group, onProgress) },
-            onPreview = { preview.healthCheck(group, onProgress) },
+            onPreview = { RuntimeCoordinator.previewHealthCheck(group, onProgress) },
             onNone = {},
         )
 
     suspend fun healthCheckAll(onProgress: (Int, Int) -> Unit) =
         onNodeOwner(
             onActive = { groups.healthCheckAll(onProgress) },
-            onPreview = { preview.healthCheckAll(onProgress) },
+            onPreview = { RuntimeCoordinator.previewHealthCheckAll(onProgress) },
             onNone = {},
         )
 
     suspend fun healthCheckProxy(proxyName: String): Int =
         onNodeOwner(
             onActive = { groups.healthCheckProxy(proxyName) },
-            onPreview = { preview.healthCheckProxy(proxyName) },
+            onPreview = { RuntimeCoordinator.previewHealthCheckProxy(proxyName) },
             onNone = { 0 },
         )
 
@@ -307,8 +307,8 @@ class ProxyFacade(
     suspend fun queryTrafficNow(): Long = session.queryTrafficNow { coreOps.queryTrafficNow() }
 
     suspend fun refreshProxyGroups() {
-        if (shouldUsePreviewRuntime()) {
-            preview.ensureRunning()
+        if (RuntimeCoordinator.usePreviewForNodes()) {
+            RuntimeCoordinator.ensurePreviewRunning()
         } else {
             groups.refreshProxyGroups()
         }
@@ -316,7 +316,7 @@ class ProxyFacade(
 
     suspend fun refreshProxyGroup(name: String, sort: ProxySort = ProxySort.Default) {
         if (nodeSession.value.source == NodeDataSource.Preview) {
-            preview.refreshGroup(name, sort)
+            RuntimeCoordinator.refreshPreviewGroup(name, sort)
         } else {
             groups.refreshProxyGroup(name, sort)
         }
@@ -352,7 +352,7 @@ class ProxyFacade(
     private suspend fun refreshPreviewStateSafely() {
         bestEffort("Refresh preview data skipped") {
             refreshCurrentProfile()
-            resumePreviewWhenEligible()
+            RuntimeCoordinator.resumePreviewWhenEligible()
         }
     }
 
@@ -393,36 +393,13 @@ class ProxyFacade(
         }
     }
 
-    private fun observePreviewRuntime() {
-        scope.launch {
-            combine(
-                    AppVisibilityTracker.isForeground,
-                    session.runtimeSnapshot,
-                ) { foreground, snapshot ->
-                    foreground to snapshot
-                }
-                .collectLatest { (foreground, snapshot) ->
-                    val realCoreOwnsRuntime =
-                        snapshot.phase.isActiveOrStopping || snapshot.owner == RuntimeOwner.RemoteController
-                    // The profile probe is a SQLite read; keep it off whatever thread published the
-                    // snapshot, since this loop also runs while the node page is on screen.
-                    val hasActiveProfile = withContext(Dispatchers.IO) { preview.hasActiveProfile() }
-                    when {
-                        !foreground || realCoreOwnsRuntime -> withContext(Dispatchers.IO) { preview.stop() }
-                        !hasActiveProfile -> preview.reset()
-                        else -> bestEffort("Preview runtime unavailable") { preview.ensureRunning() }
-                    }
-                }
-        }
-    }
-
     private fun observeNodeSession() {
         scope.launch {
             combine(
                     session.currentProfile,
                     session.runtimeSnapshot,
                     groups.groups,
-                    preview.state,
+                    RuntimeCoordinator.previewNodeState,
                 ) { profile, snapshot, activeGroups, previewState ->
                     NodeInputs(profile != null, snapshot, activeGroups, previewState.groups, previewState.ready)
                 }
@@ -440,23 +417,6 @@ class ProxyFacade(
                 }
         }
     }
-
-    private suspend fun resumePreviewWhenEligible() {
-        if (AppVisibilityTracker.isForeground.value && shouldUsePreviewRuntime()) {
-            preview.ensureRunning()
-        }
-    }
-
-    /**
-     * Whether the node list should be served by the inspect-only process.
-     *
-     * The profile check is a SQLite read, and every caller is a UI coroutine, so it hops to IO instead of trusting the
-     * caller's dispatcher.
-     */
-    private suspend fun shouldUsePreviewRuntime(): Boolean =
-        !session.snapshotValue().phase.isActiveOrStopping &&
-            !session.isRemoteControllerActive() &&
-            withContext(Dispatchers.IO) { preview.hasActiveProfile() }
 
     /** Callers only publish non-empty groups. */
     private fun publishNodeSession(source: NodeDataSource, nodeGroups: List<ProxyGroupInfo>) {

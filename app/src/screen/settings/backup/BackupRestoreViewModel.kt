@@ -22,7 +22,8 @@ package com.github.yumeyucca.yumebox.screen.settings.backup
 
 import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import kotlinx.coroutines.CancellationException
@@ -32,7 +33,18 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class BackupRestoreUiState(val isBusy: Boolean = false)
+data class BackupRestoreUiState(
+    val isBusy: Boolean = false,
+    override val isLoading: Boolean = false,
+    override val error: String? = null,
+    override val message: String? = null,
+) : LoadableState<BackupRestoreUiState> {
+    override fun withLoading(loading: Boolean): BackupRestoreUiState = copy(isLoading = loading)
+
+    override fun withError(error: String?): BackupRestoreUiState = copy(error = error)
+
+    override fun withMessage(message: String?): BackupRestoreUiState = copy(message = message)
+}
 
 sealed interface BackupRestoreEvent {
     data class Message(val text: String) : BackupRestoreEvent
@@ -41,10 +53,7 @@ sealed interface BackupRestoreEvent {
 class BackupRestoreViewModel(
     private val application: Application,
     private val repository: BackupRepository,
-) : ViewModel() {
-    private val _uiState = MutableStateFlow(BackupRestoreUiState())
-    val uiState: StateFlow<BackupRestoreUiState> = _uiState.asStateFlow()
-
+) : ContractStateViewModel<BackupRestoreUiState, Unit>(BackupRestoreUiState()) {
     // Buffered, so an event raised while the screen is not collecting (the user left the page
     // mid-restore) parks here instead of suspending the operation that raised it.
     private val _events =

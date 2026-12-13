@@ -23,7 +23,8 @@
 package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
 import android.content.Context
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
@@ -50,7 +51,8 @@ import timber.log.Timber
  * The list screen hands the tapped row over through a staged snapshot, so the first frame already shows real numbers;
  * everything after that comes from polling here.
  */
-class ConnectionDetailViewModel(private val appContext: Context) : ViewModel() {
+class ConnectionDetailViewModel(private val appContext: Context) :
+    ContractStateViewModel<ConnectionDetailViewModel.ConnectionDetailState, Unit>(ConnectionDetailState()) {
     data class ConnectionDetailState(
         val info: ConnectionInfo? = null,
         /** False once the connection has closed: the page freezes its last snapshot. */
@@ -58,10 +60,18 @@ class ConnectionDetailViewModel(private val appContext: Context) : ViewModel() {
         val isInterrupting: Boolean = false,
         /** False until the first poll answers, so the page can tell "gone" from "not yet asked". */
         val hasLoaded: Boolean = false,
-    )
+        override val isLoading: Boolean = false,
+        override val error: String? = null,
+        override val message: String? = null,
+    ) : LoadableState<ConnectionDetailState> {
+        override fun withLoading(loading: Boolean): ConnectionDetailState = copy(isLoading = loading)
 
-    private val _state = MutableStateFlow(ConnectionDetailState())
-    val state: StateFlow<ConnectionDetailState> = _state.asStateFlow()
+        override fun withError(error: String?): ConnectionDetailState = copy(error = error)
+
+        override fun withMessage(message: String?): ConnectionDetailState = copy(message = message)
+    }
+
+    val state: StateFlow<ConnectionDetailState> = uiState
 
     /**
      * Emitted once per successful interrupt; replay is intentionally off, so a page re-opened later does not
@@ -84,14 +94,14 @@ class ConnectionDetailViewModel(private val appContext: Context) : ViewModel() {
         val initial = staged?.takeIf { it.id == connectionId }
         // The route carries whether the core still had this connection; a missing staged snapshot
         // (process death, or a link opened the page directly) must not disable the button.
-        _state.value =
+        _uiState.value =
             ConnectionDetailState(
                 info = initial,
                 canInterrupt = canInterrupt,
             )
         pollingJob = viewModelScope.launch {
             val gone = pollOnce(connectionId)
-            _state.update { it.copy(hasLoaded = true) }
+            _uiState.update { it.copy(hasLoaded = true) }
             if (gone) return@launch
             PollingTimers.ticks(PollingTimerSpecs.ConnectionsPolling).takeWhile { !pollOnce(connectionId) }.collect {}
         }
@@ -106,15 +116,15 @@ class ConnectionDetailViewModel(private val appContext: Context) : ViewModel() {
 
     /** Asks the core to drop this connection; the page leaves when the core confirms. */
     fun interrupt() {
-        val connection = _state.value.info ?: return
-        if (_state.value.isInterrupting) return
-        _state.update { it.copy(isInterrupting = true) }
+        val connection = _uiState.value.info ?: return
+        if (_uiState.value.isInterrupting) return
+        _uiState.update { it.copy(isInterrupting = true) }
         viewModelScope.launch {
             try {
                 if (closeConnection(connection.id)) _closed.tryEmit(Unit)
             } finally {
                 // Runs on cancellation too: a page that comes back must not show a stuck spinner.
-                _state.update { it.copy(isInterrupting = false) }
+                _uiState.update { it.copy(isInterrupting = false) }
             }
         }
     }
@@ -139,13 +149,13 @@ class ConnectionDetailViewModel(private val appContext: Context) : ViewModel() {
             val match = connections?.firstOrNull { it.id == connectionId }
             when {
                 match != null -> {
-                    _state.update { it.copy(info = match) }
+                    _uiState.update { it.copy(info = match) }
                     false
                 }
                 // A snapshot without this id means the core dropped it; a failed query means we
                 // know nothing, so the loop must survive.
-                connections != null && _state.value.info != null -> {
-                    _state.update { it.copy(canInterrupt = false) }
+                connections != null && _uiState.value.info != null -> {
+                    _uiState.update { it.copy(canInterrupt = false) }
                     true
                 }
                 else -> false

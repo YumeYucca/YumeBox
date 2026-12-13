@@ -23,7 +23,8 @@
 package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
 import android.content.Context
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.domain.ConnectionHistoryManager
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
@@ -55,16 +56,23 @@ enum class ConnectionTab {
 
 data class ConnectionState(
     val snapshot: ConnectionSnapshot? = null,
-    val isLoading: Boolean = true,
+    override val isLoading: Boolean = true,
     val searchQuery: String = "",
     val sortBy: ConnectionSort = ConnectionSort.Time,
     val selectedTab: ConnectionTab = ConnectionTab.ACTIVE,
-    val error: String? = null,
-)
+    override val error: String? = null,
+    override val message: String? = null,
+) : LoadableState<ConnectionState> {
+    override fun withLoading(loading: Boolean): ConnectionState = copy(isLoading = loading)
 
-class ConnectionViewModel(private val appContext: Context) : ViewModel() {
-    private val _state = MutableStateFlow(ConnectionState())
-    val state: StateFlow<ConnectionState> = _state.asStateFlow()
+    override fun withError(error: String?): ConnectionState = copy(error = error)
+
+    override fun withMessage(message: String?): ConnectionState = copy(message = message)
+}
+
+class ConnectionViewModel(private val appContext: Context) :
+    ContractStateViewModel<ConnectionState, Unit>(ConnectionState()) {
+    val state: StateFlow<ConnectionState> = uiState
 
     data class ConnectionScreenState(
         val state: ConnectionState = ConnectionState(),
@@ -101,7 +109,7 @@ class ConnectionViewModel(private val appContext: Context) : ViewModel() {
         } catch (error: Exception) { // fault barrier: keep the polling loop alive on any failure
             if (error is CancellationException) throw error
             Timber.w(error, "Failed to poll connections")
-            _state.update { it.copy(error = error.message) }
+            _uiState.update { it.copy(error = error.message) }
         }
     }
 
@@ -111,19 +119,19 @@ class ConnectionViewModel(private val appContext: Context) : ViewModel() {
     }
 
     fun setSearchQuery(query: String) {
-        _state.update { it.copy(searchQuery = query) }
+        _uiState.update { it.copy(searchQuery = query) }
     }
 
     fun setSortBy(sort: ConnectionSort) {
-        _state.update { it.copy(sortBy = sort) }
+        _uiState.update { it.copy(sortBy = sort) }
     }
 
     fun setTab(tab: ConnectionTab) {
-        _state.update { it.copy(selectedTab = tab) }
+        _uiState.update { it.copy(selectedTab = tab) }
     }
 
     fun clearError() {
-        _state.update { it.copy(error = null) }
+        _uiState.update { it.copy(error = null) }
     }
 
     suspend fun closeConnection(id: String): Boolean =
@@ -135,7 +143,7 @@ class ConnectionViewModel(private val appContext: Context) : ViewModel() {
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         Timber.w(error, "Failed to close connection: %s", id)
-                        _state.update { it.copy(error = error.message) }
+                        _uiState.update { it.copy(error = error.message) }
                     }
                     .getOrDefault(false)
             }
@@ -148,7 +156,7 @@ class ConnectionViewModel(private val appContext: Context) : ViewModel() {
                 RuntimeAccess.connect(appContext)
                 val snapshot = RuntimeAccess.core().queryConnections()
                 ConnectionHistoryManager.updateConnections(snapshot.connections)
-                _state.update {
+                _uiState.update {
                     it.copy(
                         snapshot = snapshot,
                         error = null,
@@ -158,7 +166,7 @@ class ConnectionViewModel(private val appContext: Context) : ViewModel() {
             } catch (error: Exception) { // fault barrier: service IPC failure becomes UI error state
                 if (error is CancellationException) throw error
                 Timber.w(error, "Failed to query connections")
-                _state.update { it.copy(error = error.message, isLoading = false) }
+                _uiState.update { it.copy(error = error.message, isLoading = false) }
             }
         }
     }
