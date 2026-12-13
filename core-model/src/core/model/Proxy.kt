@@ -79,5 +79,5 @@ data class Proxy(
 val Proxy.isProxyGroup: Boolean
     get() = isGroup || type in Proxy.Type.groupTypes
 
-internal val String.isManuallySelectable: Boolean
+val String.isManuallySelectable: Boolean
     get() = this in Proxy.Type.manuallySelectable

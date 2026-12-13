@@ -42,9 +42,4 @@ object Compiler {
      */
     external fun nativeCompileRaw(requestJson: String): String
 
-    /** Generate an age x25519 key pair; returns JSON `{secretKey, publicKey}`. */
-    external fun nativeGenAgeKey(): String
-
-    /** Derive the age public key for [secretKey], or "" if it does not parse. */
-    external fun nativeAgePublicKey(secretKey: String): String
 }

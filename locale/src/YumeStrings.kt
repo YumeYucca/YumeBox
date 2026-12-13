@@ -795,18 +795,6 @@ public data class YumeStrings_MetaFeature_Download(
     public val DownloadComplete: String,
 )
 
-public data class YumeStrings_MetaFeature_AgeKey(
-    public val Section: String,
-    public val Summary: String,
-    public val X25519Title: String,
-    public val HybridTitle: String,
-    public val SecretKey: String,
-    public val PublicKey: String,
-    public val Generate: String,
-    public val DerivePublicKey: String,
-    public val InvalidSecretKey: String,
-)
-
 public data class YumeStrings_MetaFeature(
     public val Title: String,
     public val Section: YumeStrings_MetaFeature_Section,
@@ -814,7 +802,6 @@ public data class YumeStrings_MetaFeature(
     public val CustomRouting: YumeStrings_MetaFeature_CustomRouting,
     public val RuntimeRules: YumeStrings_MetaFeature_RuntimeRules,
     public val Download: YumeStrings_MetaFeature_Download,
-    public val AgeKey: YumeStrings_MetaFeature_AgeKey,
 )
 
 // ==================== NetworkSettings ====================

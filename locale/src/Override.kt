@@ -88,8 +88,8 @@ internal val ZhHansYumeStrings_Override: YumeStrings_Override =
                 Delete =
                     YumeStrings_Override_Dialog_Delete(
                         Title = "删除配置",
-                        InUseMessage = "配置 %s 正在被订阅使用，删除后将解除绑定关系.确定要删除吗？此操作不可恢复",
-                        Message = "确定要删除配置 %s 吗？此操作不可恢复",
+                        InUseMessage = "订阅正在使用配置「%s」。删除后将解除绑定，且无法恢复。确定要删除吗？",
+                        Message = "确定要删除配置「%s」吗？此操作无法恢复。",
                     ),
                 Rename = "重命名",
                 Button =
@@ -199,8 +199,8 @@ internal val ZhYumeStrings_Override: YumeStrings_Override =
                 Delete =
                     YumeStrings_Override_Dialog_Delete(
                         Title = "刪除設定",
-                        InUseMessage = "設定 %s 正在被訂閱使用，刪除後將解除綁定關係.確定要刪除嗎？此操作無法復原",
-                        Message = "確定要刪除設定 %s 嗎？此操作無法復原",
+                        InUseMessage = "訂閱正在使用設定「%s」。刪除後將解除綁定，且無法復原。確定要刪除嗎？",
+                        Message = "確定要刪除設定「%s」嗎？此操作無法復原。",
                     ),
                 Rename = "重新命名",
                 Button =

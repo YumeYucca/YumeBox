@@ -3,64 +3,18 @@
 //! The exported symbol names are part of the app's contract — see
 //! `core/src/core/bridge/Compiler.kt`. Do not rename them.
 
-use age::secrecy::ExposeSecret;
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JObject, JString};
 use jni::sys::jstring;
 use jni::{Env, EnvUnowned};
 use std::any::Any;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::compiler::result::{
     compile_error_json, compile_raw_error_json, encode_compile_raw_result, encode_compile_result,
 };
 use crate::compiler::{compile_raw_request, compile_request};
 use crate::model::CompileRequest;
-
-// Age x25519 keygen, moved off the (deleted) Go core path. Bound to the Kotlin `Compiler` object.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_bridge_Compiler_nativeGenAgeKey<
-    'local,
->(
-    mut env: EnvUnowned<'local>,
-    _compiler: JObject<'local>,
-) -> jstring {
-    env.with_env(|env| {
-        let identity = age::x25519::Identity::generate();
-        let secret = identity.to_string().expose_secret().to_string();
-        let public = identity.to_public().to_string();
-        let json = serde_json::json!({ "secretKey": secret, "publicKey": public }).to_string();
-        Ok::<_, jni::errors::Error>(new_java_string(env, json))
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
-
-/// Derives the age public key for a secret key, or "" when it does not parse.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_bridge_Compiler_nativeAgePublicKey<
-    'local,
->(
-    mut env: EnvUnowned<'local>,
-    _compiler: JObject<'local>,
-    secret: JString<'local>,
-) -> jstring {
-    env.with_env(|env| {
-        let secret_str = match secret.try_to_string(env) {
-            Ok(value) => value,
-            Err(_) => {
-                env.exception_clear();
-                return Ok::<_, jni::errors::Error>(new_java_string(env, String::new()));
-            }
-        };
-        let public = secret_str
-            .trim()
-            .parse::<age::x25519::Identity>()
-            .map(|identity| identity.to_public().to_string())
-            .unwrap_or_default();
-        Ok::<_, jni::errors::Error>(new_java_string(env, public))
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
-}
 
 // Full compile (write_output = false): returns CompileResult{finalYaml,...}. This is the compiler
 // seam for the out-of-process core — the app compiles here and streams finalYaml to the core; there

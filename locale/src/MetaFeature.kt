@@ -52,18 +52,6 @@ internal val ZhHansYumeStrings_MetaFeature: YumeStrings_MetaFeature =
                 DialogTitle = "更新 GeoX",
                 DownloadComplete = "下载完成：%d/%d",
             ),
-        AgeKey =
-            YumeStrings_MetaFeature_AgeKey(
-                Section = "Age 密钥",
-                Summary = "生成用于 Age 加密的 X25519 或 mlkem768-x25519 密钥对，公钥可用于配置，私钥请妥善保管",
-                X25519Title = "X25519",
-                HybridTitle = "mlkem768-x25519",
-                SecretKey = "私钥",
-                PublicKey = "公钥",
-                Generate = "生成",
-                DerivePublicKey = "推导公钥",
-                InvalidSecretKey = "私钥格式无效",
-            ),
     )
 
 internal val ZhYumeStrings_MetaFeature: YumeStrings_MetaFeature =
@@ -117,18 +105,6 @@ internal val ZhYumeStrings_MetaFeature: YumeStrings_MetaFeature =
             YumeStrings_MetaFeature_Download(
                 DialogTitle = "線上更新 GeoX",
                 DownloadComplete = "下載完成：%d/%d",
-            ),
-        AgeKey =
-            YumeStrings_MetaFeature_AgeKey(
-                Section = "Age 金鑰",
-                Summary = "產生用於 Age 加密的 X25519 或 mlkem768-x25519 金鑰對，公鑰可用於設定，私鑰請妥善保管",
-                X25519Title = "X25519",
-                HybridTitle = "mlkem768-x25519",
-                SecretKey = "私鑰",
-                PublicKey = "公鑰",
-                Generate = "產生",
-                DerivePublicKey = "推導公鑰",
-                InvalidSecretKey = "私鑰格式無效",
             ),
     )
 
@@ -185,19 +161,6 @@ internal val EnYumeStrings_MetaFeature: YumeStrings_MetaFeature =
                 DialogTitle = "Update GeoX Online",
                 DownloadComplete = "Download complete: %d/%d",
             ),
-        AgeKey =
-            YumeStrings_MetaFeature_AgeKey(
-                Section = "Age Keys",
-                Summary =
-                    "Generate an X25519 or mlkem768-x25519 key pair for Age encryption; use the public key in your configuration and keep the secret key safe",
-                X25519Title = "X25519",
-                HybridTitle = "mlkem768-x25519",
-                SecretKey = "Secret Key",
-                PublicKey = "Public Key",
-                Generate = "Generate",
-                DerivePublicKey = "Derive Public",
-                InvalidSecretKey = "Invalid secret key",
-            ),
     )
 
 internal val JaYumeStrings_MetaFeature: YumeStrings_MetaFeature =
@@ -251,18 +214,6 @@ internal val JaYumeStrings_MetaFeature: YumeStrings_MetaFeature =
             YumeStrings_MetaFeature_Download(
                 DialogTitle = "GeoX をオンライン更新",
                 DownloadComplete = "ダウンロード完了: %d/%d",
-            ),
-        AgeKey =
-            YumeStrings_MetaFeature_AgeKey(
-                Section = "Age キー",
-                Summary = "Age 暗号化用の X25519 または mlkem768-x25519 キーペアを生成します；公開鍵は設定に使用でき、秘密鍵は安全に保管してください",
-                X25519Title = "X25519",
-                HybridTitle = "mlkem768-x25519",
-                SecretKey = "秘密鍵",
-                PublicKey = "公開鍵",
-                Generate = "生成",
-                DerivePublicKey = "公開鍵を導出",
-                InvalidSecretKey = "秘密鍵の形式が正しくありません",
             ),
     )
 
@@ -319,18 +270,5 @@ internal val RuYumeStrings_MetaFeature: YumeStrings_MetaFeature =
             YumeStrings_MetaFeature_Download(
                 DialogTitle = "Онлайн-обновление GeoX",
                 DownloadComplete = "Загрузка завершена: %d/%d",
-            ),
-        AgeKey =
-            YumeStrings_MetaFeature_AgeKey(
-                Section = "Ключи Age",
-                Summary =
-                    "Создайте пару ключей X25519 или mlkem768-x25519 для шифрования Age; открытый ключ можно использовать в конфигурации, а секретный ключ следует хранить в безопасности",
-                X25519Title = "X25519",
-                HybridTitle = "mlkem768-x25519",
-                SecretKey = "Секретный ключ",
-                PublicKey = "Открытый ключ",
-                Generate = "Сгенерировать",
-                DerivePublicKey = "Вывести открытый ключ",
-                InvalidSecretKey = "Неверный секретный ключ",
             ),
     )
