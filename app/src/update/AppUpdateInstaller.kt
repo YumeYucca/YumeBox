@@ -29,6 +29,7 @@ import com.github.yumeyucca.yumebox.common.util.startActivitySafely
 import com.github.yumeyucca.yumebox.data.update.AppUpdateRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -75,6 +76,7 @@ internal object AppUpdateInstaller {
                 }
                 output.use { stream ->
                     repository.download(update.downloadUrl, stream, update.sizeBytes) { bytesRead, total ->
+                        ensureActive()
                         onProgress(
                             if (total > 0) {
                                 (bytesRead.toDouble() / total).toFloat().coerceIn(0f, 1f)
@@ -84,9 +86,11 @@ internal object AppUpdateInstaller {
                         )
                     }
                 }
+                ensureActive()
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
+                ensureActive()
                 completed = true
             } catch (cancellation: CancellationException) {
                 throw cancellation

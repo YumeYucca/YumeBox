@@ -27,6 +27,7 @@ import com.github.yumeyucca.yumebox.core.util.moeWallpaperFile
 import com.github.yumeyucca.yumebox.runtime.api.Intents
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
+import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
 import com.github.yumeyucca.yumebox.substore.SubStorePaths
 import com.github.yumeyucca.yumebox.substore.SubStoreServiceController
 import java.io.File
@@ -45,7 +46,8 @@ internal constructor(
     private val storeAdapter: BackupStoreAdapter,
     private val archiveManager: BackupArchiveManager = BackupArchiveManager(),
 ) {
-    suspend fun exportBackup(output: OutputStream) = withContext(Dispatchers.IO) { writeCurrentBackup(output) }
+    suspend fun exportBackup(output: OutputStream) =
+        withContext(Dispatchers.IO) { writeCurrentBackup(output) }
 
     internal suspend fun restoreBackup(input: InputStream, strategy: BackupRestoreStrategy) =
         withContext(Dispatchers.IO) {
@@ -55,14 +57,20 @@ internal constructor(
 
             try {
                 val extracted = archiveManager.readArchive(input, extractDir)
-                require(isCompatibleBackupAppId(extracted.manifest.appId, application.packageName)) {
+                require(
+                    isCompatibleBackupAppId(extracted.manifest.appId, application.packageName)
+                ) {
                     "Backup belongs to ${extracted.manifest.appId}"
                 }
 
                 val currentPayload =
-                    if (strategy == BackupRestoreStrategy.Merge) storeAdapter.collectPayload() else null
-                // The rollback snapshot is private recovery state, not a shareable export: it must keep the secrets.
-                rollbackFile.outputStream().use { writeCurrentBackup(it, redactRemoteSecrets = false) }
+                    if (strategy == BackupRestoreStrategy.Merge) storeAdapter.collectPayload()
+                    else null
+                // The rollback snapshot is private recovery state, not a shareable export: it must
+                // keep the secrets.
+                rollbackFile.outputStream().use {
+                    writeCurrentBackup(it, redactRemoteSecrets = false)
+                }
                 try {
                     stopRuntimeBeforeRestore()
                     applyBackup(extracted, strategy, currentPayload)
@@ -72,7 +80,9 @@ internal constructor(
                         val stagingDir = freshCacheDir("backup-rollback")
                         rollbackDir = stagingDir
                         rollbackFile.inputStream().use { input ->
-                            archiveManager.readArchive(input, stagingDir).also { rollback -> applyBackup(rollback) }
+                            archiveManager.readArchive(input, stagingDir).also { rollback ->
+                                applyBackup(rollback)
+                            }
                         }
                     } catch (_: Throwable) {}
                     throw error
@@ -135,10 +145,13 @@ internal constructor(
             }
         val localWallpaperFile = application.moeWallpaperFile().takeIf(File::isFile)
         val restoredWallpaperFile =
-            if (strategy == BackupRestoreStrategy.Merge) localWallpaperFile ?: wallpaperFile else wallpaperFile
+            if (strategy == BackupRestoreStrategy.Merge) localWallpaperFile ?: wallpaperFile
+            else wallpaperFile
         val appBackup =
             if (restoredWallpaperFile != null) {
-                payload.appSettings.copy(moeWallpaperUri = "file://${application.moeWallpaperFile().absolutePath}")
+                payload.appSettings.copy(
+                    moeWallpaperUri = "file://${application.moeWallpaperFile().absolutePath}"
+                )
             } else {
                 payload.appSettings
             }
@@ -156,16 +169,19 @@ internal constructor(
             }
             BackupRestoreStrategy.Merge -> {
                 mergeBackupDirectory(extracted.importedDir, application.importedDir)
-                mergeBackupDirectory(extracted.overridesDir, application.filesDir.resolve("overrides"))
+                mergeBackupDirectory(
+                    extracted.overridesDir,
+                    application.filesDir.resolve("overrides"),
+                )
                 mergeBackupDirectory(extracted.subStoreDataDir, SubStorePaths.dataDir)
             }
         }
 
-        if (wallpaperFile != null && (strategy == BackupRestoreStrategy.Overwrite || localWallpaperFile == null)) {
-            application.moeWallpaperFile().also { target ->
-                target.parentFile?.mkdirs()
-                wallpaperFile.copyTo(target, overwrite = true)
-            }
+        if (
+            wallpaperFile != null &&
+                (strategy == BackupRestoreStrategy.Overwrite || localWallpaperFile == null)
+        ) {
+            wallpaperFile.inputStream().use { MoeWallpaperImporter.replaceLocal(application, it) }
         } else if (strategy == BackupRestoreStrategy.Overwrite && wallpaperFile == null) {
             application.moeWallpaperFile().delete()
         }
@@ -174,7 +190,8 @@ internal constructor(
     private suspend fun stopRuntimeBeforeRestore() {
         // Swallowing cancellation here would let the restore carry on overwriting files after the
         // caller was cancelled; only a genuine stop failure is best-effort.
-        runCatching { proxyFacade.stopProxy() }.onFailure { error -> if (error is CancellationException) throw error }
+        runCatching { proxyFacade.stopProxy() }
+            .onFailure { error -> if (error is CancellationException) throw error }
         try {
             SubStoreServiceController.stopService(application)
         } catch (_: Throwable) {}
@@ -182,10 +199,12 @@ internal constructor(
 
     private suspend fun notifyRestored() {
         application.sendBroadcast(
-            Intent(Intents.actionProfileChanged(application.packageName)).setPackage(application.packageName)
+            Intent(Intents.actionProfileChanged(application.packageName))
+                .setPackage(application.packageName)
         )
         application.sendBroadcast(
-            Intent(Intents.actionOverrideChanged(application.packageName)).setPackage(application.packageName)
+            Intent(Intents.actionOverrideChanged(application.packageName))
+                .setPackage(application.packageName)
         )
         runCatching { proxyFacade.reconcileRuntimeState() }
             .onFailure { error -> if (error is CancellationException) throw error }
@@ -236,7 +255,9 @@ private fun File.mergeIntoBackupTarget(target: File) {
     if (isDirectory) {
         if (target.exists() && !target.isDirectory) return
         target.mkdirs()
-        listFiles().orEmpty().forEach { file -> file.mergeIntoBackupTarget(target.resolve(file.name)) }
+        listFiles().orEmpty().forEach { file ->
+            file.mergeIntoBackupTarget(target.resolve(file.name))
+        }
     } else if (!target.exists()) {
         target.parentFile?.mkdirs()
         copyTo(target)

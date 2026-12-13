@@ -171,10 +171,14 @@ private fun BoxScope.MoePhoneHomeLayout(
         blurEnabled = blurEnabled,
         blurProgress = sidebar,
         modifier =
-            Modifier.align(Alignment.CenterStart).width(sidebarDecorationWidth).fillMaxHeight().graphicsLayer {
-                translationX = with(density) { lerpDp((-56).dp, UiDp.dp0, sidebar).toPx() }
-                alpha = lerpFloat(0.78f, 1f, sidebar) * state.pageProgress.value.coerceIn(0f, 1f)
-            },
+            Modifier.align(Alignment.CenterStart)
+                .width(sidebarDecorationWidth)
+                .fillMaxHeight()
+                .graphicsLayer {
+                    translationX = with(density) { lerpDp((-56).dp, UiDp.dp0, sidebar).toPx() }
+                    alpha =
+                        lerpFloat(0.78f, 1f, sidebar) * state.pageProgress.value.coerceIn(0f, 1f)
+                },
     ) {
         MoeSidebarContent(
             topValue = state.duration.top,
@@ -233,8 +237,8 @@ private fun MoeHomePanel(
 }
 
 /**
- * Hero card shell shared by both layouts: [MoeHeroOverlay] owns wallpaper, scrim and runtime info; this only owns the
- * card frame, its gestures and the page-turn transform.
+ * Hero card shell shared by both layouts: [MoeHeroOverlay] owns wallpaper, scrim and runtime info;
+ * this only owns the card frame, its gestures and the page-turn transform.
  */
 @Composable
 context(actions: MoeHomeActions)
@@ -267,7 +271,8 @@ private fun MoeHeroCard(
                 // At rest the eased term is exactly 0, so the hero sits at scale 1 without a
                 // special case. Derived here rather than in the caller so a page turn only
                 // re-runs this layer block instead of recomposing the card.
-                val pageTurn = FastOutSlowInEasing.transform(1f - state.pageProgress.value.coerceIn(0f, 1f))
+                val pageTurn =
+                    FastOutSlowInEasing.transform(1f - state.pageProgress.value.coerceIn(0f, 1f))
                 val scale = lerpFloat(1f, MoeUi.Hero.pageTurnScale, pageTurn)
                 scaleX = scale
                 scaleY = scale
@@ -398,7 +403,9 @@ private fun moeTabletPanelModifier(
 ): Modifier =
     when (flow) {
         MoeTabletFlow.Scrolling -> {
-            Modifier.fillMaxWidth().padding(horizontal = horizontalGutter).verticalScroll(scrollState)
+            Modifier.fillMaxWidth()
+                .padding(horizontal = horizontalGutter)
+                .verticalScroll(scrollState)
         }
 
         MoeTabletFlow.Filling -> {

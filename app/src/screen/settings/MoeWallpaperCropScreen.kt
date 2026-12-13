@@ -107,14 +107,16 @@ private val EditorToolButtonPadding = 7.dp
 private val EditorToolRowHeight = EditorToolButtonSize + EditorToolButtonPadding * 2
 private val EditorWindowMinCorner = 20.dp
 
-/** Width of the preview window relative to the screen; its height follows the screen's own aspect. */
+/**
+ * Width of the preview window relative to the screen; its height follows the screen's own aspect.
+ */
 private const val EditorWindowWidthFraction = 0.7f
 
 /**
- * The home appearance editor. The real home page is laid out at full screen size and scaled down into a window that
- * keeps the screen's aspect, so nothing inside it is squeezed; everything around the window is a flat dark scrim. The
- * tool row below picks a picture (or clears it back to the bundled one) and opens the layout options. Nothing is
- * written back until confirm.
+ * The home appearance editor. The real home page is laid out at full screen size and scaled down
+ * into a window that keeps the screen's aspect, so nothing inside it is squeezed; everything around
+ * the window is a flat dark scrim. The tool row below picks a picture (or clears it back to the
+ * bundled one) and opens the layout options. Nothing is written back until confirm.
  */
 @Composable
 fun MoeWallpaperCropScreen(
@@ -192,7 +194,8 @@ fun MoeWallpaperCropScreen(
             val screenWidth = maxWidth
             val screenHeight = maxHeight
             val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val navigationBarInset =
+                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val topReserved = statusBarInset + EditorTopBarTopPadding + EditorCapsuleHeight + 16.dp
             val bottomReserved = navigationBarInset + EditorToolRowHeight + 16.dp
 
@@ -240,19 +243,25 @@ fun MoeWallpaperCropScreen(
                                 scaleY = previewScale
                             }
                 ) {
-                    CompositionLocalProvider(LocalUseSystemWallpaper provides previewUsesSystemWallpaper) {
+                    CompositionLocalProvider(
+                        LocalUseSystemWallpaper provides previewUsesSystemWallpaper
+                    ) {
                         HomePreview(
                             wallpaperUri = wallpaperSource,
                             zoom = zoom,
                             biasX = viewportLayout.biasX,
                             biasY = viewportLayout.biasY,
                             sidebarExpanded = sidebarExpanded,
-                            quote = moe.moeHomeQuote.ifBlank { YumeTxt.AppSettings.Interface.HomeQuoteDefault },
+                            quote =
+                                moe.moeHomeQuote.ifBlank {
+                                    YumeTxt.AppSettings.Interface.HomeQuoteDefault
+                                },
                             quoteAuthor = quoteAuthor,
                             isDarkSurface = moe.themeMode.isDark(),
                             now = now,
                             statusBarTop =
-                                if (statusBarSpacing) statusBarInset else MoeUi.Hero.containerHorizontalInset,
+                                if (statusBarSpacing) statusBarInset
+                                else MoeUi.Hero.containerHorizontalInset,
                         )
                     }
                 }
@@ -299,7 +308,9 @@ fun MoeWallpaperCropScreen(
                     val savedZoom = zoom
                     val savedBiasX = viewportLayout.biasX
                     val savedBiasY = viewportLayout.biasY
-                    val saveCrop = { viewModel.onMoeWallpaperCropChange(savedZoom, savedBiasX, savedBiasY) }
+                    val saveCrop = {
+                        viewModel.onMoeWallpaperCropChange(savedZoom, savedBiasX, savedBiasY)
+                    }
                     viewModel.onMoeSidebarExpandedChange(sidebarExpanded)
                     viewModel.onMoeStatusBarSpacingChange(statusBarSpacing)
                     when {
@@ -326,7 +337,9 @@ fun MoeWallpaperCropScreen(
 
                         else -> {
                             saveCrop()
-                            viewModel.applyMoeWallpaper(sourceUri = wallpaperSource) { navigator.pop() }
+                            viewModel.applyMoeWallpaper(sourceUri = wallpaperSource) {
+                                navigator.pop()
+                            }
                         }
                     }
                 },
@@ -370,7 +383,10 @@ fun MoeWallpaperCropScreen(
                     title = YumeTxt.Home.Settings.StatusBarSpacing,
                     onClick = { statusBarSpacing = !statusBarSpacing },
                     trailing = {
-                        GlasmioSwitch(checked = statusBarSpacing, onCheckedChange = { statusBarSpacing = it })
+                        GlasmioSwitch(
+                            checked = statusBarSpacing,
+                            onCheckedChange = { statusBarSpacing = it },
+                        )
                     },
                 )
             }
@@ -384,25 +400,31 @@ private fun panBias(bias: Float, delta: Float, maxShift: Float): Float {
     return (next / maxShift).coerceIn(-1f, 1f)
 }
 
-/** Reads the picture's pixel size; an unreadable or blank source measures the bundled wallpaper it falls back to. */
+/**
+ * Reads the picture's pixel size; an unreadable or blank source measures the bundled wallpaper it
+ * falls back to.
+ */
 private fun readWallpaperBounds(context: Context, source: String): Pair<Int, Int>? {
     fun decode(open: () -> java.io.InputStream?): Pair<Int, Int>? = runCatching {
         open()?.use { input ->
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeStream(input, null, options)
-            if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
+            if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight
+            else null
         }
     }
         .getOrNull()
 
-    val custom = if (source.isBlank()) null else decode { context.contentResolver.openInputStream(source.toUri()) }
+    val custom =
+        if (source.isBlank()) null
+        else decode { context.contentResolver.openInputStream(source.toUri()) }
     return custom ?: decode { context.resources.openRawResource(R.raw.wallpaper) }
 }
 
 /**
- * The real home layout rendered non-interactively at full screen size, so the preview cannot drift from the page it
- * edits. It keeps the live clock and the draft wallpaper/rail state; the actions are no-ops because this is not the
- * home.
+ * The real home layout rendered non-interactively at full screen size, so the preview cannot drift
+ * from the page it edits. It keeps the live clock and the draft wallpaper/rail state; the actions
+ * are no-ops because this is not the home.
  */
 @Composable
 private fun HomePreview(
@@ -610,7 +632,8 @@ private fun WallpaperEditorToolRow(
             EditorToolButton(
                 icon = if (hasCustomWallpaper) Yume.Close else Yume.Palette,
                 contentDescription =
-                    if (hasCustomWallpaper) YumeTxt.Component.Button.Clear else YumeTxt.Home.Settings.ChangeWallpaper,
+                    if (hasCustomWallpaper) YumeTxt.Component.Button.Clear
+                    else YumeTxt.Home.Settings.ChangeWallpaper,
                 container = if (hasCustomWallpaper) EditorClearContainer else EditorToolContainer,
                 onClick = if (hasCustomWallpaper) onClearWallpaper else onPickWallpaper,
             )

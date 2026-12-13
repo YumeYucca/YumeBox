@@ -50,7 +50,6 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
-import com.github.yumeyucca.yumebox.presentation.component.AppMarkdownDialog
 import com.github.yumeyucca.yumebox.presentation.component.recordAppPageBody
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
@@ -70,7 +69,8 @@ import com.github.yumeyucca.yumebox.presentation.util.findActivity
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
-import com.github.yumeyucca.yumebox.update.AppUpdateDownloadState
+import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
+import com.github.yumeyucca.yumebox.update.AppUpdateSheet
 import com.github.yumeyucca.yumebox.update.AppUpdateViewModel
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -95,6 +95,7 @@ fun MoeHomePage(
     val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
     val appSettingsViewModel = koinViewModel<AppSettingsViewModel>()
     val context = LocalContext.current
+    val wallpaperRevision by MoeWallpaperImporter.localRevision.collectAsState()
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -102,8 +103,6 @@ fun MoeHomePage(
     val screen by homeViewModel.screenState.collectAsState()
     val appUpdate by appUpdateViewModel.uiState.collectAsState()
     val update = appUpdate.update
-    val downloadState = appUpdate.downloadState
-    val downloadError = appUpdate.downloadError
     val appSettings by appSettingsViewModel.uiState.collectAsState()
     val moe = appSettings.moeHome
     val moeHomeQuoteAuthor by appSettingsViewModel.moeHomeQuoteAuthor.state.collectAsState()
@@ -123,7 +122,7 @@ fun MoeHomePage(
     val batteryPercent = rememberMoeBatteryPercent(context)
     var showHomeSettingsSheet by remember { mutableStateOf(false) }
     var homeSettingsSession by remember { mutableIntStateOf(0) }
-    var showUpdateDialog by remember(update) { mutableStateOf(false) }
+    var showUpdateSheet by remember(update?.versionCode) { mutableStateOf(false) }
     var wallpaperRefreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(isActive) {
@@ -152,12 +151,6 @@ fun MoeHomePage(
             homeViewModel.consumeError()
         }
     }
-    LaunchedEffect(downloadError) {
-        downloadError?.let { error ->
-            context.toast(error, Toast.LENGTH_LONG)
-            appUpdateViewModel.consumeDownloadError()
-        }
-    }
     LaunchedEffect(screen.uiMessage) {
         screen.uiMessage?.let { message ->
             context.toast(message, Toast.LENGTH_SHORT)
@@ -169,7 +162,9 @@ fun MoeHomePage(
     // wall-clock shown in the rail so it always reflects the real time instead of a frozen 00:00.
     val now by
         produceState(initialValue = System.currentTimeMillis()) {
-            PollingTimers.ticks(PollingTimerSpecs.MoeElapsedClock).collect { value = System.currentTimeMillis() }
+            PollingTimers.ticks(PollingTimerSpecs.MoeElapsedClock).collect {
+                value = System.currentTimeMillis()
+            }
         }
     val startedAt = screen.runtimeStartedAt
     val isRunning = screen.controlState == HomeProxyControlState.Running
@@ -269,7 +264,9 @@ fun MoeHomePage(
         remember(onOpenPanel, handlePageChange, openSettingsPage, openWallpaperEditor) {
             listOf(
                 MoeSidebarIconItem(Yume.Zashboard) { onOpenPanel?.invoke() },
-                MoeSidebarIconItem(Yume.PackageCheck) { handlePageChange(BottomBarDestination.Config) },
+                MoeSidebarIconItem(Yume.PackageCheck) {
+                    handlePageChange(BottomBarDestination.Config)
+                },
                 MoeSidebarIconItem(Yume.Bolt) { openSettingsPage() },
                 MoeSidebarIconItem(Yume.Palette) {
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -300,7 +297,8 @@ fun MoeHomePage(
             quote = quoteText,
             quoteAuthor = moeHomeQuoteAuthor,
             controlState = screen.controlState,
-            canLaunch = screen.profilesLoaded && screen.profiles.isNotEmpty() && !screen.isRemoteController,
+            canLaunch =
+                screen.profilesLoaded && screen.profiles.isNotEmpty() && !screen.isRemoteController,
             isRemoteController = screen.isRemoteController,
             hasUpdate = update != null,
         )
@@ -320,9 +318,11 @@ fun MoeHomePage(
                 showHomeSettingsSheet = true
             },
             toggleProxy = handleProxyAction,
-            openUpdate = { showUpdateDialog = true },
+            openUpdate = { showUpdateSheet = true },
         )
-    CompositionLocalProvider(LocalWallpaperRefreshKey provides wallpaperRefreshKey) {
+    CompositionLocalProvider(
+        LocalWallpaperRefreshKey provides (wallpaperRefreshKey + wallpaperRevision.toInt())
+    ) {
         Box(Modifier.fillMaxSize().recordAppPageBody()) {
             with(actions) { MoeHomeLayout(layoutState, homeLayout) }
         }
@@ -343,29 +343,21 @@ fun MoeHomePage(
         onDismiss = { showHomeSettingsSheet = false },
     )
 
-    update?.let { availableUpdate ->
-        val download = downloadState as? AppUpdateDownloadState.Downloading
-        AppMarkdownDialog(
-            show = showUpdateDialog,
-            title = YumeTxt.Home.Update.Title,
-            markdown = availableUpdate.notes.ifBlank { YumeTxt.Home.Update.NoNotes },
-            onDismissRequest = {
-                if (download != null) appUpdateViewModel.cancelDownload()
-                showUpdateDialog = false
-            },
-            onConfirm = { appUpdateViewModel.startDownload() },
-            confirmText = YumeTxt.Home.Update.Action,
-            dismissText = YumeTxt.Home.Update.Later,
-            busy = download != null,
-            busyText = download?.percent?.let { "$it%" },
-        )
-    }
+    AppUpdateSheet(
+        show = showUpdateSheet,
+        state = appUpdate,
+        onDownload = appUpdateViewModel::startDownload,
+        onDismiss = {
+            showUpdateSheet = false
+            appUpdateViewModel.cancelDownload()
+        },
+    )
 }
 
 /**
- * Light status-bar icons over the hero, and only while the home surface is actually showing. Leaving the page (or
- * turning the dynamic status-bar inset off) hands the icons back to the app-wide system-night-mode appearance, hence
- * the restore in [DisposableEffect].
+ * Light status-bar icons over the hero, and only while the home surface is actually showing.
+ * Leaving the page (or turning the dynamic status-bar inset off) hands the icons back to the
+ * app-wide system-night-mode appearance, hence the restore in [DisposableEffect].
  */
 @Composable
 private fun HomeStatusBarAppearance(
@@ -375,13 +367,22 @@ private fun HomeStatusBarAppearance(
 ) {
     val view = LocalView.current
     val activity = view.context.findActivity()
-    val controller = remember(view, activity) { activity?.let { WindowCompat.getInsetsController(it.window, view) } }
+    val controller =
+        remember(view, activity) {
+            activity?.let { WindowCompat.getInsetsController(it.window, view) }
+        }
     val heroOwnsStatusBar = isActive && !statusBarSpacing
-    SideEffect { controller?.let { bar -> bar.isAppearanceLightStatusBars = !heroOwnsStatusBar && !isDarkHomeSurface } }
+    SideEffect {
+        controller?.let { bar ->
+            bar.isAppearanceLightStatusBars = !heroOwnsStatusBar && !isDarkHomeSurface
+        }
+    }
     // Remembered so dispose restores the latest appearance instead of the first composed one.
     val currentIsDarkHomeSurface by rememberUpdatedState(isDarkHomeSurface)
     DisposableEffect(controller) {
-        onDispose { controller?.let { bar -> bar.isAppearanceLightStatusBars = !currentIsDarkHomeSurface } }
+        onDispose {
+            controller?.let { bar -> bar.isAppearanceLightStatusBars = !currentIsDarkHomeSurface }
+        }
     }
 }
 
@@ -389,7 +390,8 @@ private fun HomeStatusBarAppearance(
 private fun rememberMoeBatteryPercent(context: Context): Int? {
     val percent by
         produceState<Int?>(initialValue = null, context) {
-            val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val batteryIntent =
+                context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
             value =

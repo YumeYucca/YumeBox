@@ -24,7 +24,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
@@ -52,7 +54,8 @@ internal fun MoeHomeSettingsSheet(
     onDismiss: () -> Unit,
 ) {
     // Keep the current text during dismissal; the caller starts a fresh session before opening.
-    var draft by remember(session) { mutableStateOf(copy) }
+    var quote by remember(session) { mutableStateOf(TextFieldValue(copy.quote, TextRange(copy.quote.length))) }
+    var author by remember(session) { mutableStateOf(TextFieldValue(copy.author, TextRange(copy.author.length))) }
     AppBottomSheet(
         show = show,
         title = YumeTxt.Home.Settings.Title,
@@ -63,7 +66,7 @@ internal fun MoeHomeSettingsSheet(
         endAction = {
             AppBottomSheetConfirmAction(
                 onClick = {
-                    onSaveCopy(draft)
+                    onSaveCopy(MoeHomeCopy(quote.text, author.text))
                     onDismiss()
                 },
             )
@@ -72,15 +75,15 @@ internal fun MoeHomeSettingsSheet(
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UiDp.dp12)) {
             FormSheetSection(YumeTxt.Home.Settings.Quote) {
                 GlasmioTextField(
-                    value = draft.quote,
-                    onValueChange = { draft = draft.copy(quote = it) },
+                    value = quote,
+                    onValueChange = { quote = it },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
             }
             FormSheetSection(YumeTxt.Home.Settings.Author) {
                 GlasmioTextField(
-                    value = draft.author,
-                    onValueChange = { draft = draft.copy(author = it) },
+                    value = author,
+                    onValueChange = { author = it },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 )
             }

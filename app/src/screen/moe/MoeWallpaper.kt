@@ -96,8 +96,12 @@ internal fun MoeWallpaperBackground(
             calculateWallpaperViewportLayout(
                 containerWidthPx = width,
                 containerHeightPx = height,
-                imageWidthPx = intrinsic.width.takeIf { it > 0f && it.isFinite() } ?: imageBounds?.first?.toFloat(),
-                imageHeightPx = intrinsic.height.takeIf { it > 0f && it.isFinite() } ?: imageBounds?.second?.toFloat(),
+                imageWidthPx =
+                    intrinsic.width.takeIf { it > 0f && it.isFinite() }
+                        ?: imageBounds?.first?.toFloat(),
+                imageHeightPx =
+                    intrinsic.height.takeIf { it > 0f && it.isFinite() }
+                        ?: imageBounds?.second?.toFloat(),
                 zoom = wallpaperZoom.coerceIn(1f, 5f),
                 biasX = wallpaperBiasX,
                 biasY = wallpaperBiasY,
@@ -143,10 +147,16 @@ private fun rememberWallpaperPainter(
 private suspend fun readImageBounds(context: Context, model: String): Pair<Int, Int>? =
     withContext(Dispatchers.IO) {
         runCatching {
-            context.contentResolver.openInputStream(model.toUri())?.use { input ->
+            val input =
+                if (model.startsWith("file://")) {
+                    File(model.removePrefix("file://")).inputStream()
+                } else {
+                    context.contentResolver.openInputStream(model.toUri())
+                }
+            input?.use {
                 BitmapFactory.Options()
                     .apply { inJustDecodeBounds = true }
-                    .also { options -> BitmapFactory.decodeStream(input, null, options) }
+                    .also { options -> BitmapFactory.decodeStream(it, null, options) }
                     .takeIf { it.outWidth > 0 && it.outHeight > 0 }
                     ?.let { it.outWidth to it.outHeight }
             }
@@ -159,18 +169,10 @@ private suspend fun readImageBounds(context: Context, model: String): Pair<Int, 
             .getOrNull()
     }
 
-private fun resolveWallpaperModel(context: Context, uri: String): String {
+private suspend fun resolveWallpaperModel(context: Context, uri: String): String {
     val bundledWallpaper = newResourceUri(R.raw.wallpaper)
     if (uri.isBlank()) return bundledWallpaper
-    if (uri.startsWith("file://")) {
-        val path = uri.removePrefix("file://")
-        return if (File(path).exists()) uri else bundledWallpaper
-    }
-    val readable = runCatching {
-        context.contentResolver.openInputStream(uri.toUri())?.use { true } ?: false
-    }
-        .getOrDefault(false)
-    return if (readable) uri else bundledWallpaper
+    return if (readImageBounds(context, uri) != null) uri else bundledWallpaper
 }
 
 private val systemWallpaperCopyLock = Any()
@@ -178,20 +180,27 @@ private val systemWallpaperCopyLock = Any()
 @SuppressLint("NewApi")
 private fun copySystemWallpaper(context: Context): String {
     if (!SystemWallpaperAccess.isGranted()) return ""
-    val target = File(context.cacheDir, "system-wallpaper.jpg")
-    // The theme seed and the home backdrop both resolve the system wallpaper; serialize their copies so one never
-    // reads a half-written cache file.
+    val wallpaperManager = WallpaperManager.getInstance(context)
+    val wallpaperId = wallpaperManager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+    val target = File(context.cacheDir, "system-wallpaper-$wallpaperId.jpg")
     return synchronized(systemWallpaperCopyLock) {
         runCatching {
-                WallpaperManager.getInstance(context).getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.let { file ->
-                    file.use {
-                        ParcelFileDescriptor.AutoCloseInputStream(it).use { input ->
-                            target.outputStream().use { output -> input.copyTo(output) }
+                if (!target.isFile || target.length() == 0L) {
+                    val temporary = File(context.cacheDir, "system-wallpaper-$wallpaperId.tmp")
+                    wallpaperManager.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.let { file ->
+                        file.use {
+                            ParcelFileDescriptor.AutoCloseInputStream(it).use { input ->
+                                temporary.outputStream().use { output -> input.copyTo(output) }
+                            }
                         }
-                    }
-                    "file://${target.absolutePath}"
-                } ?: ""
+                        check(temporary.renameTo(target)) {
+                            "Failed to publish system wallpaper snapshot"
+                        }
+                    } ?: return@runCatching ""
+                }
+                "file://${target.absolutePath}"
             }
+            .onFailure { File(context.cacheDir, "system-wallpaper-$wallpaperId.tmp").delete() }
             .getOrDefault("")
     }
 }
@@ -210,24 +219,36 @@ internal fun rememberMoeWallpaperAccentColor(
         produceState(fallback, wallpaperUri, useSystemWallpaper, refresh, surface, fallback) {
             value =
                 withContext(Dispatchers.IO) {
-                    readWallpaperAccent(context, wallpaperUri, useSystemWallpaper, isDarkSurface(surface), fallback)
+                    readWallpaperAccent(
+                        context,
+                        wallpaperUri,
+                        useSystemWallpaper,
+                        isDarkSurface(surface),
+                        fallback,
+                    )
                 }
         }
     return accent
 }
 
-private fun readWallpaperAccent(
+private suspend fun readWallpaperAccent(
     context: Context,
     wallpaperUri: String,
     useSystemWallpaper: Boolean,
     surfaceIsDark: Boolean,
     fallback: Color,
-): Color = runCatching {
-    val sourceUri = if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
-    val model = resolveWallpaperModel(context, sourceUri)
-    decodeWallpaperAccentSample(context, model)?.let { vibrantWallpaperAccent(it, surfaceIsDark) } ?: fallback
-}
-    .getOrDefault(fallback)
+): Color =
+    withContext(Dispatchers.IO) {
+        runCatching {
+                val sourceUri =
+                    if (useSystemWallpaper) copySystemWallpaper(context) else wallpaperUri
+                val model = resolveWallpaperModel(context, sourceUri)
+                decodeWallpaperAccentSample(context, model)?.let {
+                    vibrantWallpaperAccent(it, surfaceIsDark)
+                } ?: fallback
+            }
+            .getOrDefault(fallback)
+    }
 
 private fun decodeWallpaperAccentSample(context: Context, model: String): Bitmap? = runCatching {
     openWallpaperStream(context, model)?.use { input ->
@@ -244,7 +265,10 @@ private fun decodeWallpaperAccentSample(context: Context, model: String): Bitmap
     .getOrNull()
 
 private fun openWallpaperStream(context: Context, model: String): InputStream? {
-    fun bundled(): InputStream? = runCatching { context.resources.openRawResource(R.raw.wallpaper) }.getOrNull()
+    fun bundled(): InputStream? = runCatching {
+        context.resources.openRawResource(R.raw.wallpaper)
+    }
+        .getOrNull()
 
     if (model.isBlank()) return bundled()
     val direct =
@@ -257,8 +281,8 @@ private fun openWallpaperStream(context: Context, model: String): InputStream? {
 }
 
 /**
- * Picks a vibrant seed the way a palette extractor would: hue buckets that cover many saturated pixels outrank a single
- * neon speck. Clamp the winning colour for the greeting's actual surface.
+ * Picks a vibrant seed the way a palette extractor would: hue buckets that cover many saturated
+ * pixels outrank a single neon speck. Clamp the winning colour for the greeting's actual surface.
  */
 private fun vibrantWallpaperAccent(bitmap: Bitmap, surfaceIsDark: Boolean): Color? {
     val pixels = IntArray(bitmap.width * bitmap.height)

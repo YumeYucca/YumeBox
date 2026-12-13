@@ -29,6 +29,7 @@ import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.update.AppUpdateManifest
 import com.github.yumeyucca.yumebox.data.update.AppUpdateRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
@@ -43,7 +44,7 @@ data class AppUpdateInfo(
     val sizeBytes: Long,
 )
 
-/** Progress of the in-dialog update download; `percent` is null until the total is known. */
+/** Progress of the update download; `percent` is null until the total is known. */
 sealed interface AppUpdateDownloadState {
     data object Idle : AppUpdateDownloadState
 
@@ -79,6 +80,7 @@ class AppUpdateViewModel(
                         refresh()
                     } else {
                         refreshJob?.cancel()
+                        cancelDownload()
                         _uiState.update { it.copy(update = null) }
                     }
                 }
@@ -86,7 +88,7 @@ class AppUpdateViewModel(
     }
 
     fun refresh() {
-        if (!autoCheckUpdate.value) return
+        if (!autoCheckUpdate.value || downloadJob?.isActive == true) return
         if (baseUrl.isBlank()) return
         val channel = AppUpdateChannel.resolve(settings.updateChannel.value, BuildInfo.UPDATE_CHANNEL).key
         refreshJob?.cancel()
@@ -97,21 +99,19 @@ class AppUpdateViewModel(
                     ?.takeIf { it.versionCode > BuildInfo.VERSION_CODE }
                     ?.toInfo()
                     ?.takeIf { it.versionCode != dismissedVersionCode }
-            _uiState.update { it.copy(update = info) }
+            _uiState.update { state ->
+                if (state.update?.versionCode == info?.versionCode) state.copy(update = info)
+                else state.copy(update = info, downloadError = null)
+            }
         }
-    }
-
-    /** Called after the user starts the update; keeps the icon hidden for this process. */
-    fun dismissForSession() {
-        dismissedVersionCode = _uiState.value.update?.versionCode ?: return
-        _uiState.update { it.copy(update = null) }
     }
 
     /** Downloads the current update into the public Download folder and starts the installer. */
     fun startDownload() {
         val info = _uiState.value.update ?: return
         if (downloadJob?.isActive == true) return
-        _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Downloading(null)) }
+        refreshJob?.cancel()
+        _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Downloading(null), downloadError = null) }
         downloadJob = viewModelScope.launch {
             var lastPercent: Int? = null
             val installed =
@@ -119,27 +119,30 @@ class AppUpdateViewModel(
                     val percent = progress?.let { (it * 100).toInt() }
                     if (percent != lastPercent) {
                         lastPercent = percent
-                        // Whole-percent steps keep the dialog from recomposing on every chunk.
-                        _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Downloading(percent)) }
+                        _uiState.update {
+                            ensureActive()
+                            it.copy(downloadState = AppUpdateDownloadState.Downloading(percent))
+                        }
                     }
                 }
             if (installed) {
-                dismissForSession()
+                dismissedVersionCode = info.versionCode
+                _uiState.update { it.copy(update = null, downloadState = AppUpdateDownloadState.Idle) }
             } else {
-                _uiState.update { it.copy(downloadError = YumeTxt.Home.Update.DownloadFailed) }
+                _uiState.update {
+                    it.copy(
+                        downloadState = AppUpdateDownloadState.Idle,
+                        downloadError = YumeTxt.Home.Update.DownloadFailed,
+                    )
+                }
             }
-            _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Idle) }
         }
     }
 
     fun cancelDownload() {
         downloadJob?.cancel()
         downloadJob = null
-        _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Idle) }
-    }
-
-    fun consumeDownloadError() {
-        _uiState.update { it.copy(downloadError = null) }
+        _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Idle, downloadError = null) }
     }
 }
 
