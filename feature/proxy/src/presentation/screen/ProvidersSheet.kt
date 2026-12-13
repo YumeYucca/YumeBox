@@ -46,7 +46,6 @@ import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
 import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import io.github.yumeyucca.lucide.CloudDownload
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.RefreshCw
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -102,11 +101,6 @@ fun ProvidersSheet(show: Boolean, onDismiss: () -> Unit) {
         insideMargin = DpSize.Zero,
         scrollable = false,
         endAction = {
-            AppBottomSheetIconAction(
-                icon = Lucide.RefreshCw,
-                contentDescription = YumeTxt.Providers.Action.Refresh,
-                onClick = viewModel::refreshProviders,
-            )
             AppBottomSheetIconAction(
                 icon = Lucide.CloudDownload,
                 contentDescription = YumeTxt.Providers.Action.UpdateAll,
