@@ -23,7 +23,8 @@
 package com.github.yumeyucca.yumebox.screen.settings
 
 import android.app.Application
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.BuildInfo
 import com.github.yumeyucca.yumebox.common.util.XiaomiAutoStart
@@ -50,12 +51,30 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+data class AppSettingsUiState(
+    val behavior: AppSettingsViewModel.BehaviorSectionState = AppSettingsViewModel.BehaviorSectionState(),
+    val interfaceSection: AppSettingsViewModel.InterfaceSectionState = AppSettingsViewModel.InterfaceSectionState(),
+    val shizuku: AppSettingsViewModel.ShizukuAccessState = AppSettingsViewModel.ShizukuAccessState(),
+    val privacy: AppSettingsViewModel.PrivacySectionState = AppSettingsViewModel.PrivacySectionState(),
+    val network: AppSettingsViewModel.NetworkSectionState = AppSettingsViewModel.NetworkSectionState(),
+    val moeHome: AppSettingsViewModel.MoeHomeSectionState = AppSettingsViewModel.MoeHomeSectionState(),
+    override val isLoading: Boolean = false,
+    override val error: String? = null,
+    override val message: String? = null,
+) : LoadableState<AppSettingsUiState> {
+    override fun withLoading(loading: Boolean): AppSettingsUiState = copy(isLoading = loading)
+
+    override fun withError(error: String?): AppSettingsUiState = copy(error = error)
+
+    override fun withMessage(message: String?): AppSettingsUiState = copy(message = message)
+}
+
 class AppSettingsViewModel(
     private val application: Application,
     private val settings: AppSettingsStore,
     private val featureStore: FeatureStore,
     private val controller: AppSettingsController,
-) : ViewModel() {
+) : ContractStateViewModel<AppSettingsUiState, Unit>(AppSettingsUiState()) {
     val themeMode: Preference<ThemeMode> = settings.themeMode
     val appLanguage: Preference<AppLanguage> = settings.appLanguage
     val automaticRestart: Preference<Boolean> = settings.automaticRestart
@@ -95,7 +114,7 @@ class AppSettingsViewModel(
         val autoUpdateCurrentProfileOnStart: Boolean = false,
     )
 
-    val behaviorSectionState: StateFlow<BehaviorSectionState> =
+    private val behaviorSectionState: StateFlow<BehaviorSectionState> =
         combine(automaticRestart.state, autoUpdateCurrentProfileOnStart.state) { restart, autoUpdate ->
                 BehaviorSectionState(
                     automaticRestart = restart,
@@ -119,7 +138,7 @@ class AppSettingsViewModel(
         val useSystemWallpaper: Boolean = true,
     )
 
-    val interfaceSectionState: StateFlow<InterfaceSectionState> =
+    private val interfaceSectionState: StateFlow<InterfaceSectionState> =
         combine(
                 combine(themeMode.state, appLanguage.state) { theme, lang ->
                     InterfaceSectionState(themeMode = theme, appLanguage = lang)
@@ -180,7 +199,7 @@ class AppSettingsViewModel(
     }
 
     private val _shizukuAccess = MutableStateFlow(ShizukuAccessState(islandSupported = HyperOsIsland.isSupported()))
-    val shizukuAccess: StateFlow<ShizukuAccessState> = _shizukuAccess.asStateFlow()
+    private val shizukuAccess: StateFlow<ShizukuAccessState> = _shizukuAccess.asStateFlow()
 
     /** Called when the section appears and on every resume. */
     fun refreshShizukuAccess() {
@@ -229,7 +248,7 @@ class AppSettingsViewModel(
 
     data class PrivacySectionState(val excludeFromRecents: Boolean = false)
 
-    val privacySectionState: StateFlow<PrivacySectionState> =
+    private val privacySectionState: StateFlow<PrivacySectionState> =
         excludeFromRecents.state
             .map { exclude -> PrivacySectionState(excludeFromRecents = exclude) }
             .stateInWhileSubscribed(
@@ -243,7 +262,7 @@ class AppSettingsViewModel(
         val updateChannel: AppUpdateChannel = AppUpdateChannel.Release,
     )
 
-    val networkSectionState: StateFlow<NetworkSectionState> =
+    private val networkSectionState: StateFlow<NetworkSectionState> =
         combine(
                 customUserAgent.state,
                 autoCheckUpdate.state,
@@ -272,7 +291,7 @@ class AppSettingsViewModel(
         val sidebarExpanded: Boolean = false,
     )
 
-    val moeHomeSectionState: StateFlow<MoeHomeSectionState> =
+    private val moeHomeSectionState: StateFlow<MoeHomeSectionState> =
         combine(
                 themeMode.state,
                 classicHomeEnabled.state,
@@ -298,6 +317,26 @@ class AppSettingsViewModel(
                     sidebarExpanded = moeSidebarExpanded.value,
                 ),
             )
+
+    override val uiState: StateFlow<AppSettingsUiState> =
+        combine(
+                behaviorSectionState,
+                interfaceSectionState,
+                shizukuAccess,
+                privacySectionState,
+                networkSectionState,
+                moeHomeSectionState,
+            ) { behavior, interfaceSection, shizuku, privacy, network, moe ->
+                AppSettingsUiState(
+                    behavior = behavior,
+                    interfaceSection = interfaceSection,
+                    shizuku = shizuku,
+                    privacy = privacy,
+                    network = network,
+                    moeHome = moe,
+                )
+            }
+            .stateInWhileSubscribed(viewModelScope, AppSettingsUiState())
 
     fun onThemeModeChange(mode: ThemeMode) = themeMode.set(mode)
 

@@ -104,7 +104,8 @@ fun MoeHomePage(
     val update = appUpdate.update
     val downloadState = appUpdate.downloadState
     val downloadError = appUpdate.downloadError
-    val moe by appSettingsViewModel.moeHomeSectionState.collectAsState()
+    val appSettings by appSettingsViewModel.uiState.collectAsState()
+    val moe = appSettings.moeHome
     val moeHomeQuoteAuthor by appSettingsViewModel.moeHomeQuoteAuthor.state.collectAsState()
     val sidebarExpanded = moe.sidebarExpanded
     val statusBarSpacing by appSettingsViewModel.moeStatusBarSpacing.state.collectAsState()

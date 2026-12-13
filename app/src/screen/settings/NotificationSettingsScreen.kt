@@ -136,7 +136,8 @@ private fun NotificationSettingsContent(
     val firstLineText by viewModel.notificationFirstLineText.state.collectAsState()
     val secondLineText by viewModel.notificationSecondLineText.state.collectAsState()
     val superIslandEnabled by viewModel.superIslandEnabled.state.collectAsState()
-    val shizukuAccess by viewModel.shizukuAccess.collectAsState()
+    val settingsUi by viewModel.uiState.collectAsState()
+    val shizukuAccess = settingsUi.shizuku
 
     // Refreshes on first composition and on every resume, matching what the section shows.
     LifecycleResumeEffect(Unit) {

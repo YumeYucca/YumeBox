@@ -128,7 +128,8 @@ fun MoeWallpaperCropScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val hapticFeedback = LocalHapticFeedback.current
-    val moe by viewModel.moeHomeSectionState.collectAsState()
+    val settingsUi by viewModel.uiState.collectAsState()
+    val moe = settingsUi.moeHome
     val quoteAuthor by viewModel.moeHomeQuoteAuthor.state.collectAsState()
     val storedWallpaperUri by viewModel.moeWallpaperUri.state.collectAsState()
     val useSystemWallpaper by viewModel.useSystemWallpaper.state.collectAsState()
