@@ -47,10 +47,11 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
 import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
 import com.github.yumeyucca.yumebox.presentation.component.EmptyState
+import com.github.yumeyucca.yumebox.presentation.component.LazyGroupedRow
+import com.github.yumeyucca.yumebox.presentation.component.Title
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
-import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioListValuePill
 import org.koin.androidx.compose.koinViewModel
@@ -151,9 +152,23 @@ internal fun ProvidersContent(
     }
 
     val section = sections.getOrNull(activeSectionIndex) ?: return
-    GlasmioCard(modifier = Modifier.padding(contentPadding)) {
-        LazyColumn(state = listState, overscrollEffect = null) {
-            itemsIndexed(section.providers, key = { _, provider -> providerKey(provider) }) { index, provider ->
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        overscrollEffect = null,
+    ) {
+        if (sections.size == 1) {
+            item(key = "__provider_section_title__") {
+                Title(section.title)
+            }
+        }
+        itemsIndexed(
+            items = section.providers,
+            key = { _, provider -> providerKey(provider) },
+            contentType = { _, _ -> "provider" },
+        ) { index, provider ->
+            LazyGroupedRow(index = index, count = section.providers.size) {
                 ProviderRow(
                     provider = provider,
                     showTopSeparator = index > 0,

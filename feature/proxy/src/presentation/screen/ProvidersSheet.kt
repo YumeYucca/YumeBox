@@ -42,7 +42,6 @@ import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetIconAction
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
-import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 import io.github.neoruaa.glasmio.ui.GlasmioSegmentedControl
 import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 import io.github.yumeyucca.lucide.CloudDownload
@@ -123,8 +122,6 @@ fun ProvidersSheet(show: Boolean, onDismiss: () -> Unit) {
                     onSelected = { selectedSectionIndex = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp12, vertical = UiDp.dp8),
                 )
-            } else if (sections.size == 1) {
-                GlasmioSectionTitle(sections.first().title, modifier = Modifier.padding(horizontal = UiDp.dp12))
             }
         },
     ) {
