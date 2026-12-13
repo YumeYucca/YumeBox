@@ -29,7 +29,6 @@ import com.github.yumeyucca.yumebox.runtime.service.session.WifiSsidScanResult
 import com.github.yumeyucca.yumebox.runtime.service.session.WifiSsidScanner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
