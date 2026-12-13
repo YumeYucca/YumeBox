@@ -38,9 +38,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.PaneRestingRoute
@@ -52,6 +58,7 @@ import com.github.yumeyucca.yumebox.presentation.shell.BottomBarContent
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarTabs
 import com.github.yumeyucca.yumebox.presentation.shell.LocalBottomBarTrailingAction
+import com.github.yumeyucca.yumebox.presentation.shell.MainBottomBarDefaults
 import com.github.yumeyucca.yumebox.presentation.shell.MainPagerState
 import com.github.yumeyucca.yumebox.presentation.shell.rememberBottomBarReservedHeight
 import com.github.yumeyucca.yumebox.presentation.shell.rememberMainPagerFlingBehavior
@@ -60,15 +67,18 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.verticalBounceContentTransform
 import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.trackBackdropPosition
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 
 /**
  * Hosts the main pager (and optional tablet dual-pane shell).
  *
- * Split shell: each pane owns a Scaffold root so sheets/dialogs stay pane-local and can cover the floating bottom bar
- * on the left without spanning the full window.
+ * Split shell: each pane owns a Scaffold root so sheets/dialogs stay pane-local and can cover the
+ * floating bottom bar on the left without spanning the full window.
  */
 @Composable
 internal fun MainContentHost(
@@ -146,7 +156,9 @@ internal fun MainContentHost(
                         AnimatedContent(
                             targetState = showProxyNodes,
                             modifier = Modifier.fillMaxSize(),
-                            transitionSpec = { verticalBounceContentTransform(forward = targetState) },
+                            transitionSpec = {
+                                verticalBounceContentTransform(forward = targetState)
+                            },
                             label = "split_shell_right_pane",
                         ) { nodesVisible ->
                             if (nodesVisible) {
@@ -191,7 +203,9 @@ internal fun MainContentHost(
     }
 }
 
-/** Which screen edges a pane actually touches; the divider-facing edge has no system bar to clear. */
+/**
+ * Which screen edges a pane actually touches; the divider-facing edge has no system bar to clear.
+ */
 private enum class PaneHorizontalInset {
     Both,
     Start,
@@ -199,8 +213,9 @@ private enum class PaneHorizontalInset {
 }
 
 /**
- * Inner padding of a pager pane: the Scaffold's own insets plus the floating bottom bar's reserved height when the pane
- * draws the bar, and the system bars horizontally on whichever side the pane sits.
+ * Inner padding of a pager pane: the Scaffold's own insets plus the floating bottom bar's reserved
+ * height when the pane draws the bar, and the system bars horizontally on whichever side the pane
+ * sits.
  */
 @Composable
 private fun paneInnerPadding(
@@ -233,28 +248,46 @@ private fun MainPagerHost(
     home: MoeHomeFrame,
     onOpenPanel: () -> Unit,
 ) {
-    // Each mounted tab owns its recording. Only the bar shares the settled tab over a solid base.
-    val homeBackdrop = rememberLayerBackdrop()
-    val proxyBackdrop = rememberLayerBackdrop()
-    val configBackdrop = rememberLayerBackdrop()
-    val pageBackdrops =
-        remember(homeBackdrop, proxyBackdrop, configBackdrop) {
-            mapOf(
-                BottomBarDestination.Home to homeBackdrop,
-                BottomBarDestination.Proxy to proxyBackdrop,
-                BottomBarDestination.Config to configBackdrop,
-            )
-        }
+    // The bar samples both pages at their live positions. Page-local glass still reads its own body,
+    // and the floating controls are siblings of the recording so they never sample themselves.
+    val pagerBackdrop = rememberLayerBackdrop()
     val base = rememberCanvasBackdrop(AppTheme.scheme.surface)
-    val bottomBackdrop = rememberSharedGlassBackdrop(base, pageBackdrops.getValue(tabs.settled))
-    val surface = LocalBottomBarTrailingAction.current?.scrollSurface
-    val navigationScroll = rememberGlasmioNavigationScrollState(scrollState = surface, enabled = bottomBarVisible)
+    val bottomBackdrop = rememberSharedGlassBackdrop(base, pagerBackdrop)
+    val controls = LocalBottomBarTrailingAction.current
+    val surface = controls?.scrollSurface
+    val navigationScroll =
+        rememberGlasmioNavigationScrollState(scrollState = surface, enabled = bottomBarVisible)
     LaunchedEffect(surface, bottomBarVisible) {
         if (surface == null || !bottomBarVisible) navigationScroll.expand()
     }
-    Box(Modifier.fillMaxSize()) {
+    val hasAccessory = bottomBarVisible && controls?.hasAccessory == true
+    val scrollConnection =
+        if (hasAccessory) rememberAccessoryScrollConnection(navigationScroll)
+        else navigationScroll.nestedScrollConnection
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Only a short, wide pane has enough room between the *expanded* tabs and the test button.
+        val inline = maxWidth > maxHeight && maxHeight < 600.dp && maxWidth >= 480.dp
+        val proxyPadding =
+            if (hasAccessory && !inline) {
+                // Only the proxy list reads the changing clearance; don't recompose the pager on
+                // spring frames.
+                remember(mainInnerPadding, navigationScroll) {
+                    object : PaddingValues by mainInnerPadding {
+                        override fun calculateBottomPadding(): Dp {
+                            val visible =
+                                (1f - navigationScroll.compactProgress.value).coerceIn(0f, 1f)
+                            return mainInnerPadding.calculateBottomPadding() +
+                                MainBottomBarDefaults.AccessoryReservation * visible
+                        }
+                    }
+                }
+            } else mainInnerPadding
         HorizontalPager(
-            modifier = Modifier.fillMaxSize().nestedScroll(navigationScroll.nestedScrollConnection),
+            modifier =
+                Modifier.fillMaxSize()
+                    .layerBackdrop(pagerBackdrop, reuseContent = true)
+                    .trackBackdropPosition(pagerBackdrop)
+                    .nestedScroll(scrollConnection),
             state = mainPagerState.pagerState,
             beyondViewportPageCount = (tabs.visible.size - 1).coerceAtLeast(0),
             flingBehavior = pagerFlingBehavior,
@@ -266,15 +299,18 @@ private fun MainPagerHost(
                     orientation = Orientation.Horizontal,
                 ),
         ) { page ->
-            // While Proxy is being inserted, the old and new slots can briefly both resolve to Config.
+            // While Proxy is being inserted, the old and new slots can briefly both resolve to
+            // Config.
             if (tabs.isTransitioning && page >= tabs.previous.size) return@HorizontalPager
             val destination = tabs.destinationAt(page)
-            AppPageBackdrop(pageBackdrops.getValue(destination)) {
+            AppPageBackdrop {
                 MainRootPageContent(
                     state =
                         MainRootPageState(
                             destination = destination,
-                            mainInnerPadding = mainInnerPadding,
+                            mainInnerPadding =
+                                if (destination == BottomBarDestination.Proxy) proxyPadding
+                                else mainInnerPadding,
                             home = home,
                             isActive = destination == tabs.settled,
                             windowLayoutMode = layoutMode,
@@ -290,7 +326,69 @@ private fun MainPagerHost(
             verticalArrangement = Arrangement.Bottom,
         ) {
             AppGlassContent(bottomBackdrop) {
-                BottomBarContent(navigationScroll, isVisible = bottomBarVisible, destinations = tabs.visible)
+                BottomBarContent(
+                    navigationScroll,
+                    isVisible = bottomBarVisible,
+                    destinations = tabs.visible,
+                    inlineAccessory = inline,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Glasmio reveals at the list boundary. Also reveal the accessory on a deliberate reverse scroll
+ * mid-list.
+ */
+@Composable
+private fun rememberAccessoryScrollConnection(
+    navigation: GlasmioNavigationScrollState
+): NestedScrollConnection {
+    val threshold = with(LocalDensity.current) { 64.dp.toPx() }
+    val driver = navigation.nestedScrollConnection
+    return remember(navigation, threshold) {
+        object : NestedScrollConnection by driver {
+            private var reverse = 0f
+            private var dragging = false
+            private var flinging = false
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f && !dragging) {
+                    dragging = true
+                    flinging = false
+                    reverse = 0f
+                }
+                return driver.onPreScroll(available, source)
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val result = driver.onPostScroll(consumed, available, source)
+                if (!navigation.isCompact) {
+                    reverse = 0f
+                } else if (source == NestedScrollSource.UserInput || flinging) {
+                    reverse = (reverse + consumed.y).coerceAtLeast(0f)
+                    if (reverse >= threshold) {
+                        navigation.expand()
+                        reverse = 0f
+                    }
+                }
+                return result
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                flinging = dragging && available.y != 0f
+                dragging = false
+                return driver.onPreFling(available)
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                flinging = false
+                return driver.onPostFling(consumed, available)
             }
         }
     }

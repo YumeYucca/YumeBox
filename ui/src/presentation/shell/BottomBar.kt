@@ -21,8 +21,12 @@
 @file:Suppress("UnusedSymbol", "FunctionName")
 
 package com.github.yumeyucca.yumebox.presentation.shell
+
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -33,6 +37,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -50,13 +55,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.github.yumeyucca.yumebox.core.locale.YumeLocaleManager
@@ -66,8 +76,9 @@ import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.glass.BottomNavigationContact
-import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop as GlasmioGlassBackdrop
 import io.github.neoruaa.glasmio.glass.GlassSurfaceStyle
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop as GlasmioGlassBackdrop
+import io.github.neoruaa.glasmio.glass.createAnimatedBlurComposeRenderEffect
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationScrollHint
 import io.github.neoruaa.glasmio.ui.CompactBottomControlIconSize
@@ -82,13 +93,14 @@ import io.github.yumeyucca.lucide.Lucide
 import io.github.yumeyucca.lucide.PackageCheck
 import kotlin.math.PI
 import kotlin.math.pow
-
+import kotlin.math.roundToInt
 
 object MainBottomBarDefaults {
     // The demo caps four destinations at 344dp; retain that per-item width for smaller tab sets.
     val MaxWidthPerTab = UiDp.dp86
     val MinBottomInset = UiDp.dp12
     val BottomMargin = UiDp.dp8
+    val AccessoryReservation = CompactBottomControlSize + UiDp.dp8
 
     private const val PagerNavigationDurationMillis = 360
 
@@ -112,11 +124,15 @@ object MainBottomBarDefaults {
 
 private const val BarWidthDurationMillis = 380
 
-/** Miuix `navShowHide`: critically damped with a 0.3 s response, so the bar settles instead of snapping. */
-private val BarVisibilitySpec = spring<Float>(
-    dampingRatio = 1f,
-    stiffness = (2 * PI / 0.3).pow(2).toFloat(),
-)
+/**
+ * Miuix `navShowHide`: critically damped with a 0.3 s response, so the bar settles instead of
+ * snapping.
+ */
+private val BarVisibilitySpec =
+    spring<Float>(
+        dampingRatio = 1f,
+        stiffness = (2 * PI / 0.3).pow(2).toFloat(),
+    )
 
 @Composable
 fun rememberMainPagerFlingBehavior(pagerState: PagerState): TargetedFlingBehavior =
@@ -141,7 +157,8 @@ private fun bottomBarMargin(): Dp {
                 )
                 .toDp()
         }
-    return maxOf(MainBottomBarDefaults.MinBottomInset, systemBottomInset) + MainBottomBarDefaults.BottomMargin
+    return maxOf(MainBottomBarDefaults.MinBottomInset, systemBottomInset) +
+        MainBottomBarDefaults.BottomMargin
 }
 
 /** Floating navigation with the settled page's [BottomBarTrailingAction] beside the tabs. */
@@ -150,6 +167,7 @@ fun BottomBarContent(
     navigationScroll: GlasmioNavigationScrollState,
     isVisible: Boolean = true,
     destinations: List<BottomBarDestination> = BottomBarDestination.entries,
+    inlineAccessory: Boolean = false,
 ) {
     val mainPagerState = LocalMainPagerState.current
     val pagerState = mainPagerState.pagerState
@@ -158,10 +176,11 @@ fun BottomBarContent(
     val tabs = remember(destinations) { destinations.filter { it != BottomBarDestination.Home } }
     if (tabs.isEmpty()) return
     // Follow the target on a tap and the physical page on a swipe. Home has no tab during exit.
-    val page = if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage
+    val page =
+        if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage
     val selectedTabIndex = (page - 1).coerceIn(0, tabs.lastIndex)
     val onItemClick = LocalHandlePageChange.current
-    val trailingAction = LocalBottomBarTrailingAction.current?.action
+    val actions = LocalBottomBarTrailingAction.current
     val capsuleWidth by
         animateDpAsState(
             targetValue = MainBottomBarDefaults.MaxWidthPerTab * tabs.size,
@@ -179,7 +198,9 @@ fun BottomBarContent(
         onSelect = onItemClick,
         isVisible = isVisible,
         capsuleWidth = capsuleWidth,
-        trailingAction = trailingAction,
+        accessory = actions?.accessory,
+        inlineAccessory = inlineAccessory,
+        trailingAction = actions?.action,
     )
 }
 
@@ -191,91 +212,193 @@ private fun GlasmioBottomBar(
     onSelect: (BottomBarDestination) -> Unit,
     isVisible: Boolean,
     capsuleWidth: Dp,
+    accessory: BottomBarAccessorySlot?,
+    inlineAccessory: Boolean,
     trailingAction: BottomBarAction?,
 ) {
     AnimatedVisibility(
         visible = isVisible,
-        enter = scaleIn(initialScale = 0.6f, animationSpec = BarVisibilitySpec) + fadeIn(animationSpec = BarVisibilitySpec),
-        exit = scaleOut(targetScale = 0.6f, animationSpec = BarVisibilitySpec) + fadeOut(animationSpec = BarVisibilitySpec),
+        enter =
+            scaleIn(initialScale = 0.6f, animationSpec = BarVisibilitySpec) +
+                fadeIn(animationSpec = BarVisibilitySpec),
+        exit =
+            scaleOut(targetScale = 0.6f, animationSpec = BarVisibilitySpec) +
+                fadeOut(animationSpec = BarVisibilitySpec),
     ) {
-        // Miuix faded, scaled and defocused the bar on the same spring; keep that motion instead of a slide.
-        val visibility by transition.animateFloat(
-            transitionSpec = { BarVisibilitySpec },
-            label = "bottom_bar_visibility",
-        ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
-        val items = remember(tabs, YumeLocaleManager.activeStrings) {
-            tabs.map { destination ->
-                GlasmioTabItem<BottomBarDestination>(
-                    key = destination,
-                    label = destination.label,
-                    iconContent = { iconModifier, iconSize, tint ->
-                        AppIcon(
-                            imageVector = destination.icon,
-                            contentDescription = destination.label,
-                            modifier = iconModifier.then(Modifier.size(iconSize)),
-                            tint = tint,
-                        )
-                    },
-                )
+        // Miuix faded, scaled and defocused the bar on the same spring; keep that motion instead of
+        // a slide.
+        val visibility by
+            transition.animateFloat(
+                transitionSpec = { BarVisibilitySpec },
+                label = "bottom_bar_visibility",
+            ) { state ->
+                if (state == EnterExitState.Visible) 1f else 0f
             }
-        }
+        val items =
+            remember(tabs, YumeLocaleManager.activeStrings) {
+                tabs.map { destination ->
+                    GlasmioTabItem<BottomBarDestination>(
+                        key = destination,
+                        label = destination.label,
+                        iconContent = { iconModifier, iconSize, tint ->
+                            AppIcon(
+                                imageVector = destination.icon,
+                                contentDescription = destination.label,
+                                modifier = iconModifier.then(Modifier.size(iconSize)),
+                                tint = tint,
+                            )
+                        },
+                    )
+                }
+            }
         val compactProgress = navigationScroll.compactProgress
         val onExpand = remember(navigationScroll) { navigationScroll::expand }
         val backdrop = GlasmioGlassBackdrop.current
-        BottomNavigationContact(
-            backdrop = backdrop,
+        // The shared hint pivots around the whole regular allocation, even with the accessory
+        // inline.
+        Box(
+            contentAlignment = Alignment.BottomCenter,
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(horizontal = UiDp.dp16)
-                    .padding(bottom = bottomBarMargin())
                     .glasmioNavigationScrollHint(navigationScroll.scrollHintProgress)
+                    .padding(bottom = bottomBarMargin())
                     .graphicsLayer {
                         val blurPx = (1f - visibility) * 18.dp.toPx()
                         renderEffect =
                             if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                     },
         ) {
-            // Only the gap is flexible. Neither control changes its anchor during the morph.
-            Box(Modifier.weight(1f).padding(end = UiDp.dp8)) {
-                GlasmioNavigationBar(
-                    items = items,
-                    selectedKey = selected,
-                    onSelected = onSelect,
-                    onReselect = onSelect,
-                    onExpand = onExpand,
-                    compactProgress = compactProgress,
-                    compactSize = CompactBottomControlSize,
-                    modifier = Modifier.width(capsuleWidth),
-                )
-            }
-            if (trailingAction != null) {
-                Box(Modifier.size(NavigationBarSurfaceHeight), contentAlignment = Alignment.Center) {
-                    GlasmioIconButton(
-                        onClick = trailingAction.onClick,
-                        backdrop = backdrop,
-                        style = GlassSurfaceStyle.Navigation,
-                        nativeNavigationFlex = true,
-                        morphProgress = compactProgress,
-                        morphCaptureWidth = NavigationBarSurfaceHeight,
-                        modifier =
-                            Modifier.layout { measurable, constraints ->
-                                val side =
-                                    lerp(NavigationBarSurfaceHeight, CompactBottomControlSize, compactProgress.value)
-                                        .roundToPx()
-                                        .coerceIn(0, constraints.maxWidth)
-                                val button = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(side, side))
-                                layout(side, side) { button.placeRelative(0, 0) }
-                            },
+            BottomNavigationContact(backdrop = backdrop) {
+                Box(Modifier.weight(1f).padding(end = UiDp.dp8)) {
+                    GlasmioNavigationBar(
+                        items = items,
+                        selectedKey = selected,
+                        onSelected = onSelect,
+                        onReselect = onSelect,
+                        onExpand = onExpand,
+                        compactProgress = compactProgress,
+                        compactSize = CompactBottomControlSize,
+                        modifier = Modifier.width(capsuleWidth),
+                    )
+                }
+                // Reuse one glass surface across page changes. Only its symbol changes in place.
+                BottomControlTransition(trailingAction, contentKey = { it != null }) { action ->
+                    Box(
+                        Modifier.size(NavigationBarSurfaceHeight),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        AppIcon(
-                            imageVector = trailingAction.icon(),
-                            contentDescription = trailingAction.contentDescription(),
-                            modifier = Modifier.size(CompactBottomControlIconSize),
-                            tint = LocalGlassColors.current.content,
-                        )
+                        GlasmioIconButton(
+                            onClick = action.onClick,
+                            enabled = trailingAction != null,
+                            backdrop = backdrop,
+                            style = GlassSurfaceStyle.Navigation,
+                            nativeNavigationFlex = true,
+                            morphProgress = compactProgress,
+                            morphCaptureWidth = NavigationBarSurfaceHeight,
+                            modifier =
+                                Modifier.layout { measurable, constraints ->
+                                    val side =
+                                        lerp(
+                                                NavigationBarSurfaceHeight,
+                                                CompactBottomControlSize,
+                                                compactProgress.value,
+                                            )
+                                            .roundToPx()
+                                            .coerceIn(0, constraints.maxWidth)
+                                    val button =
+                                        measurable.measure(
+                                            androidx.compose.ui.unit.Constraints.fixed(side, side)
+                                        )
+                                    layout(side, side) { button.placeRelative(0, 0) }
+                                },
+                        ) {
+                            BottomControlTransition(action.icon()) { icon ->
+                                AppIcon(
+                                    imageVector = icon,
+                                    contentDescription = action.contentDescription(),
+                                    modifier =
+                                        Modifier.size(CompactBottomControlIconSize).graphicsLayer {
+                                            val p = compactProgress.value.coerceIn(0f, 1f)
+                                            scaleX = 1f - .18f * p
+                                            scaleY = scaleX
+                                        },
+                                    tint = LocalGlassColors.current.content,
+                                )
+                            }
+                        }
                     }
                 }
             }
+            // Reopening during an exit replaces the slot instead of mounting two group capsules.
+            BottomControlTransition(accessory, contentKey = { it != null }) { slot ->
+                BottomAccessorySurface(slot, navigationScroll, capsuleWidth, inlineAccessory)
+            }
+        }
+    }
+}
+
+/**
+ * Keep outgoing controls mounted until their spring finishes, without animating the bar's
+ * allocation.
+ */
+@Composable
+internal fun <T : Any> BottomControlTransition(
+    target: T?,
+    modifier: Modifier = Modifier,
+    contentKey: (T?) -> Any? = { it },
+    content: @Composable (T) -> Unit,
+) {
+    AnimatedContent(
+        targetState = target,
+        contentKey = contentKey,
+        modifier = modifier,
+        contentAlignment = Alignment.BottomCenter,
+        transitionSpec = { (EnterTransition.None togetherWith ExitTransition.None) using null },
+        label = "bottom_control",
+    ) { item ->
+        if (item == null) return@AnimatedContent
+        val progress =
+            transition.animateFloat(
+                transitionSpec = { AnimationSpecs.TopBar.ActionSpring },
+                label = "bottom_control_presence",
+            ) {
+                if (it == EnterExitState.Visible) 1f else 0f
+            }
+        val layer = rememberGraphicsLayer()
+        Box(
+            Modifier.graphicsLayer {
+                    val p = progress.value.coerceIn(0f, 1f)
+                    alpha = p * p
+                    scaleX = .24f + .92f * p - .16f * p * p
+                    scaleY = scaleX
+                }
+                .drawWithContent {
+                    val blur = UiDp.dp10.toPx() * (1f - progress.value.coerceIn(0f, 1f))
+                    if (blur <= .01f) {
+                        drawContent()
+                    } else {
+                        // Only record during the transition. Pad the clipped layer for the blur
+                        // halo.
+                        val pad = UiDp.dp32.roundToPx()
+                        layer.clip = true
+                        layer.record(
+                            size =
+                                IntSize(
+                                    size.width.roundToInt() + pad * 2,
+                                    size.height.roundToInt() + pad * 2,
+                                )
+                        ) {
+                            translate(pad.toFloat(), pad.toFloat()) {
+                                this@drawWithContent.drawContent()
+                            }
+                        }
+                        layer.renderEffect = createAnimatedBlurComposeRenderEffect(blur)
+                        translate(-pad.toFloat(), -pad.toFloat()) { drawLayer(layer) }
+                    }
+                }
+        ) {
+            content(item)
         }
     }
 }
