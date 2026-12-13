@@ -23,8 +23,11 @@ package com.github.yumeyucca.yumebox.domain.model
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.core.model.ProxyGroup
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * Live delay values keyed by proxy name. Node rows observe only their own flow, so one result updates one badge instead
@@ -35,11 +38,19 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class ProxyDelayStore {
     private val delays = ConcurrentHashMap<String, MutableStateFlow<Int?>>()
+    private val _measurements = MutableSharedFlow<Set<String>>(extraBufferCapacity = 128)
+    private val measurements = _measurements.asSharedFlow()
 
     fun delayFlow(name: String): StateFlow<Int?> = delays.computeIfAbsent(name) { MutableStateFlow(null) }
 
+    /** Names whose measurement just landed. Snapshot publishes go through [publish] and never reach this stream. */
+    fun measurementFlow(): SharedFlow<Set<String>> = measurements
+
     fun apply(measured: Map<String, Int>) {
-        measured.forEach { (name, delay) -> set(name, delay) }
+        val applied = measured.filterValues { delay -> delay != 0 }
+        if (applied.isEmpty()) return
+        applied.forEach { (name, delay) -> set(name, delay) }
+        _measurements.tryEmit(applied.keys)
     }
 
     fun publish(groups: List<ProxyGroupInfo>) {

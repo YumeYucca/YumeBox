@@ -87,6 +87,7 @@ internal data class RawRuleExtra(
 internal data class TimedTrafficSample(
     val sample: RawTraffic,
     val capturedAtNanos: Long,
+    val endpointKey: String,
 )
 
 internal data class ProviderSnapshot(
@@ -101,4 +102,5 @@ internal data class ProviderSnapshot(
 internal data class TimedProviderSnapshot(
     val snapshot: ProviderSnapshot,
     val capturedAtNanos: Long,
+    val endpointKey: String,
 )

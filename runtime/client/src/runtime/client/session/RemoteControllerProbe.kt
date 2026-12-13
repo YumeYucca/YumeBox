@@ -7,30 +7,23 @@
 package com.github.yumeyucca.yumebox.runtime.client.session
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
-/** Three attempts take at most 700 ms, leaving room for the 250 ms watchdog interval. */
+/**
+ * One probe per watchdog tick. Retrying inside a tick would multiply the worst case, and the switch already debounces
+ * consecutive misses; 1500 ms covers a cold DNS + TCP + TLS handshake on a WAN backend.
+ */
 internal object RemoteControllerProbe {
-    private const val ATTEMPTS = 3
-    private const val ATTEMPT_TIMEOUT_MS = 200L
-    private const val RETRY_DELAY_MS = 50L
+    private const val ATTEMPT_TIMEOUT_MS = 1_500L
 
-    suspend fun isReachable(probe: suspend () -> Boolean): Boolean {
-        repeat(ATTEMPTS) { attempt ->
-            val reachable =
-                try {
-                    withTimeoutOrNull(ATTEMPT_TIMEOUT_MS) { probe() } == true
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    Timber.d(error, "Remote controller probe skipped")
-                    false
-                }
-            if (reachable) return true
-            if (attempt < ATTEMPTS - 1) delay(RETRY_DELAY_MS)
+    suspend fun isReachable(probe: suspend () -> Boolean): Boolean =
+        try {
+            withTimeoutOrNull(ATTEMPT_TIMEOUT_MS) { probe() } == true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.d(error, "Remote controller probe skipped")
+            false
         }
-        return false
-    }
 }

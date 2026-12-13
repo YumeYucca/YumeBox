@@ -74,16 +74,18 @@ class Channel(private val fd: Int) : Closeable {
      * calls.
      */
     override fun close() {
+        // The whole two-phase close runs under closeLock: a second concurrent caller must not return
+        // before the descriptor is released, or it may act as though the channel were already reaped.
         synchronized(closeLock) {
-            if (closing) return
+            if (closed) return
             closing = true
-        }
-        nativeShutdown(fd)
-        synchronized(readLock) {
-            synchronized(writeLock) {
-                if (!closed) {
-                    closed = true
-                    android.os.ParcelFileDescriptor.adoptFd(fd).close()
+            nativeShutdown(fd)
+            synchronized(readLock) {
+                synchronized(writeLock) {
+                    if (!closed) {
+                        closed = true
+                        android.os.ParcelFileDescriptor.adoptFd(fd).close()
+                    }
                 }
             }
         }

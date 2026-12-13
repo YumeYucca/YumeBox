@@ -35,6 +35,7 @@ import com.github.yumeyucca.yumebox.runtime.service.util.sendProfileChanged
 import java.io.FileNotFoundException
 import java.util.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class ProfileService(private val context: Context) : ProfileApi {
@@ -65,12 +66,17 @@ class ProfileService(private val context: Context) : ProfileApi {
                 ageSecretKey = normalizeAgeSecretKey(ageSecretKey),
             )
 
-        ImportedDao.insert(imported)
+        ProfileProcessor.profileLock.withLock { ImportedDao.insert(imported) }
 
         return uuid
     }
 
-    override suspend fun clone(uuid: UUID): UUID {
+    override suspend fun clone(uuid: UUID): UUID =
+        ProfileProcessor.profileLock.withLock {
+            cloneLocked(uuid)
+        }
+
+    private fun cloneLocked(uuid: UUID): UUID {
         val newUUID = generateProfileUUID()
 
         val imported = ImportedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
@@ -112,22 +118,26 @@ class ProfileService(private val context: Context) : ProfileApi {
         updateAgeSecretKey: Boolean,
         ageSecretKey: String?,
     ) {
-        val imported = ImportedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
+        // The read, the edit and the write share the profile lock: a subscription update committing in
+        // between would otherwise lose this patch.
+        ProfileProcessor.profileLock.withLock {
+            val imported = ImportedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
 
-        val updated =
-            imported.copy(
-                name = name,
-                source = source,
-                interval = interval,
-                ageSecretKey =
-                    if (updateAgeSecretKey) {
-                        normalizeAgeSecretKey(ageSecretKey)
-                    } else {
-                        imported.ageSecretKey
-                    },
-            )
+            val updated =
+                imported.copy(
+                    name = name,
+                    source = source,
+                    interval = interval,
+                    ageSecretKey =
+                        if (updateAgeSecretKey) {
+                            normalizeAgeSecretKey(ageSecretKey)
+                        } else {
+                            imported.ageSecretKey
+                        },
+                )
 
-        ImportedDao.update(updated)
+            ImportedDao.update(updated)
+        }
         context.sendProfileChanged(uuid, affectsRuntime = store.activeProfile == uuid)
     }
 

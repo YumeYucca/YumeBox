@@ -29,6 +29,14 @@ data class DailyTrafficSummary(
     val dateMillis: Long,
     val totalUpload: Long,
     val totalDownload: Long,
+    /**
+     * This day's share for [appKey] after [totalUpload]/[totalDownload] are summed: the day query groups by day and app
+     * without grouping the app columns away, one row per app.
+     */
+    val appKey: String = "",
+    val appName: String = "",
+    val packageName: String? = null,
+    val lastActiveAt: Long = 0L,
 ) {
     val total: Long
         get() = totalUpload + totalDownload
@@ -59,7 +67,16 @@ data class AppTrafficUsage(
 ) {
     val totalBytes: Long
         get() = totalUpload + totalDownload
+
+    /** Unattributed and unresolved traffic stand for everything the resolver could not name. */
+    val isAggregateBucket: Boolean
+        get() =
+            appKey == TrafficStatisticsBuckets.UNATTRIBUTED_APP_KEY || appKey == TrafficStatisticsBuckets.UNKNOWN_APP_KEY
 }
+
+/** Largest total in the list, ignoring the aggregate buckets that would otherwise flatten every real app. */
+fun List<AppTrafficUsage>.maxAttributedBytes(): Long =
+    fold(0L) { max, usage -> if (usage.isAggregateBucket) max else maxOf(max, usage.totalBytes) }
 
 data class AppTrafficDeltaRecord(
     val appKey: String,
@@ -73,6 +90,8 @@ data class AppTrafficDeltaRecord(
 
 object TrafficStatisticsBuckets {
     const val UNATTRIBUTED_APP_KEY = "system:unattributed"
+    // Written by AppIdentityResolver; it cannot name this file's type, so the key lives here.
+    const val UNKNOWN_APP_KEY = "unknown"
     const val UNATTRIBUTED_APP_NAME = "未归属流量"
     const val UNATTRIBUTED_ROUTE_KEY = "route:unattributed"
     const val UNATTRIBUTED_ROUTE_NAME = "未归属线路"

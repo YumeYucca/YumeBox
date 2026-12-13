@@ -112,8 +112,19 @@ class ApiClient(
         path: String,
         query: Map<String, String> = emptyMap(),
         body: JsonElement? = null,
+    ): JsonElement = requestSegments(method, segmentsOf(path), query, body)
+
+    /**
+     * Same as [request] with an explicit segment list. Values that are not paths (proxy, group, provider and connection
+     * names) must reach this overload as one segment so a name containing `/` stays one path component.
+     */
+    private suspend fun requestSegments(
+        method: HttpMethod,
+        segments: List<String>,
+        query: Map<String, String> = emptyMap(),
+        body: JsonElement? = null,
     ): JsonElement {
-        val response = requestText(method, path, query, body)
+        val response = requestTextSegments(method, segments, query, body)
         if (response.isBlank()) return JsonNull
         return try {
             json.parseToJsonElement(response)
@@ -148,9 +159,16 @@ class ApiClient(
         path: String,
         query: Map<String, String> = emptyMap(),
         body: JsonElement? = null,
+    ): String = requestTextSegments(method, segmentsOf(path), query, body)
+
+    private suspend fun requestTextSegments(
+        method: HttpMethod,
+        segments: List<String>,
+        query: Map<String, String>,
+        body: JsonElement?,
     ): String {
         val response =
-            client.request(buildUrl(path, query)) {
+            client.request(buildUrl(segments, query)) {
                 this.method = method
                 applyAuthorization()
                 body?.let { jsonBody ->
@@ -182,12 +200,12 @@ class ApiClient(
 
     suspend fun proxies(): JsonObject = getObject("proxies")
 
-    suspend fun proxy(name: String): JsonObject = getObject("proxies/$name")
+    suspend fun proxy(name: String): JsonObject = getObject(listOf("proxies", name))
 
     suspend fun selectProxy(group: String, name: String) {
-        request(
+        requestSegments(
             HttpMethod.Put,
-            "proxies/$group",
+            listOf("proxies", group),
             body = buildJsonObject { put("name", name) },
         )
     }
@@ -198,11 +216,11 @@ class ApiClient(
         timeoutMillis: Long = DEFAULT_DELAY_TIMEOUT_MILLIS,
     ): JsonObject =
         getObject(
-            "proxies/$name/delay",
+            listOf("proxies", name, "delay"),
             mapOf("url" to testUrl, "timeout" to timeoutMillis.toString()),
         )
 
-    suspend fun group(name: String): JsonObject = getObject("group/$name")
+    suspend fun group(name: String): JsonObject = getObject(listOf("group", name))
 
     suspend fun groupDelay(
         name: String,
@@ -210,25 +228,29 @@ class ApiClient(
         timeoutMillis: Long = DEFAULT_DELAY_TIMEOUT_MILLIS,
     ): JsonObject =
         getObject(
-            "group/$name/delay",
+            listOf("group", name, "delay"),
             mapOf("url" to testUrl, "timeout" to timeoutMillis.toString()),
         )
 
-    suspend fun connections(intervalMillis: Long? = null): JsonObject =
-        getObject("connections", intervalMillis?.let { mapOf("interval" to it.toString()) } ?: emptyMap())
+    /**
+     * One-shot connection snapshot. The controller's `interval` parameter turns the route into an endless server-push
+     * stream; this client reads a response to completion, so a streaming variant needs a `Flow` return type rather than
+     * a timeout-bounded snapshot.
+     */
+    suspend fun connections(): JsonObject = getObject("connections")
 
     suspend fun closeConnection(id: String) {
-        request(HttpMethod.Delete, "connections/$id")
+        requestSegments(HttpMethod.Delete, listOf("connections", id))
     }
 
     suspend fun closeAllConnections() {
         request(HttpMethod.Delete, "connections")
     }
 
-    suspend fun providers(type: ProviderType): JsonObject = getObject("providers/${type.path}")
+    suspend fun providers(type: ProviderType): JsonObject = getObject(listOf("providers", type.path))
 
     suspend fun updateProvider(type: ProviderType, name: String) {
-        request(HttpMethod.Put, "providers/${type.path}/$name")
+        requestSegments(HttpMethod.Put, listOf("providers", type.path, name))
     }
 
     suspend fun rules(): JsonObject = getObject("rules")
@@ -247,18 +269,24 @@ class ApiClient(
     }
 
     private suspend fun getObject(path: String, query: Map<String, String> = emptyMap()): JsonObject =
-        requireObject(get(path, query))
+        getObject(segmentsOf(path), query)
 
-    private fun buildUrl(path: String, query: Map<String, String>): String {
+    private suspend fun getObject(segments: List<String>, query: Map<String, String> = emptyMap()): JsonObject =
+        requireObject(requestSegments(HttpMethod.Get, segments, query))
+
+    private fun segmentsOf(path: String): List<String> {
         require(!path.contains("://")) { "path must be relative to the configured endpoint" }
-        return URLBuilder()
+        return path.trim('/').split('/').filter(String::isNotBlank)
+    }
+
+    private fun buildUrl(segments: List<String>, query: Map<String, String>): String =
+        URLBuilder()
             .apply {
                 takeFrom(config.normalizedEndpoint)
-                appendPathSegments(*path.trim('/').split('/').filter(String::isNotBlank).toTypedArray())
+                appendPathSegments(*segments.toTypedArray())
                 query.forEach { (key, value) -> parameters.append(key, value) }
             }
             .buildString()
-    }
 
     private fun HttpRequestBuilder.applyAuthorization() {
         val secret = config.secret.trim()

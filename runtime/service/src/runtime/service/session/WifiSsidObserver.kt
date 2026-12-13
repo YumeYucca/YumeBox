@@ -217,7 +217,10 @@ class WifiSsidObserver(
                     continuation.invokeOnCancellation { observer.stop() }
                     observer.start()
                 }
-            } ?: WifiSsidObservation.NoWifi
+                // A missing callback is a registration/permission failure, not proof that Wi-Fi is off: reporting
+                // NoWifi
+                // here would trigger the "no Wi-Fi" fallback rule for a device whose state was never observed.
+            } ?: WifiSsidObservation.Unavailable
 
         /** Removes Android's legacy display quotes but preserves every other SSID byte/character. */
         fun normalizeSsid(raw: String?): String? =

@@ -23,6 +23,7 @@
 package com.github.yumeyucca.yumebox.data.store
 
 import android.content.Context
+import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
 import com.github.yumeyucca.yumebox.data.model.*
 import java.io.File
@@ -118,10 +119,7 @@ class OverrideConfigStore(
                 val metadataIndex = loadMetadataIndexForMutation()
                 val existingMetadata = metadataIndex.getById(config.id)
                 configsDir.mkdirs()
-                OverrideMetadataIO.writeTextAtomic(
-                    resolveConfigFile(config.id, config.contentType),
-                    config.content,
-                )
+                resolveConfigFile(config.id, config.contentType).writeTextAtomically(config.content)
                 cleanupStaleConfigFiles(config.id, keepExtension = config.contentType.extension)
 
                 val metadata =
@@ -241,8 +239,7 @@ class OverrideConfigStore(
                 val metadata = index.getById(id) ?: return@synchronized false
                 runCatching {
                     val file = findConfigFile(metadata) ?: resolveConfigFile(id, metadata.contentType)
-                    file.parentFile?.mkdirs()
-                    OverrideMetadataIO.writeTextAtomic(file, content)
+                    file.writeTextAtomically(content)
 
                     val updatedMetadata = metadata.copy(updatedAt = System.currentTimeMillis())
                     val updatedIndex = index.upsert(updatedMetadata)

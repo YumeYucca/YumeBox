@@ -20,14 +20,11 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.model.MetadataIndex
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import timber.log.Timber
 
 /** Shared monitor for the two stores that read and rewrite overrides/metadata.yaml. */
@@ -76,39 +73,7 @@ internal object OverrideMetadataIO {
         }
 
     fun save(file: File, index: MetadataIndex) {
-        val parent = file.parentFile ?: error("metadata file has no parent: ${file.path}")
-        parent.mkdirs()
         val encoded = YamlCodec.encode(MetadataIndex.serializer(), index)
-        writeTextAtomic(file, encoded)
-    }
-
-    fun writeTextAtomic(file: File, text: String) {
-        val parent = file.parentFile ?: error("target file has no parent: ${file.path}")
-        check(parent.exists() || parent.mkdirs()) { "Failed to create directory: ${parent.path}" }
-        val tmp = File.createTempFile("${file.name}.", ".tmp", parent)
-        try {
-            FileOutputStream(tmp).bufferedWriter().use { writer ->
-                writer.write(text)
-                writer.flush()
-            }
-            FileOutputStream(tmp, true).use { output -> output.fd.sync() }
-            val tmpPath = tmp.toPath()
-            val targetPath = file.toPath()
-            try {
-                Files.move(
-                    tmpPath,
-                    targetPath,
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(tmpPath, targetPath, StandardCopyOption.REPLACE_EXISTING)
-            }
-        } catch (error: Exception) {
-            try {
-                tmp.delete()
-            } catch (_: Throwable) {}
-            throw error
-        }
+        file.writeTextAtomically(encoded)
     }
 }

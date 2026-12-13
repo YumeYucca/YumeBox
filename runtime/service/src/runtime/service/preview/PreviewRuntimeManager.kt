@@ -11,7 +11,6 @@ import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.core.model.ProxyGroup
 import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
-import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTestProgressCallback
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTestSession
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupOverlay
 import com.github.yumeyucca.yumebox.domain.model.membersByGroup
@@ -94,6 +93,13 @@ class PreviewRuntimeManager(
                 if (!process.isAlive() || _state.value.fingerprint != compiled.fingerprint) {
                     delayOverlay.clear()
                     process.start(compiled.finalYaml)
+                    // stop() does not take the lifecycle lock, so it can land between the generation
+                    // check above and this launch: reap the process we just started instead of
+                    // leaving it unowned after the cancelled handoff.
+                    if (generation.get() != requestGeneration) {
+                        process.stop()
+                        return@withLock
+                    }
                 }
                 val groups = awaitGroups(requestGeneration)
                 if (generation.get() == requestGeneration && process.isAlive()) {
@@ -116,11 +122,9 @@ class PreviewRuntimeManager(
     }
 
     /** Preview is read-only for selection, but mihomo's delay probes are safe and useful here. */
-    suspend fun healthCheck(group: String, onProgress: ProxyDelayTestProgressCallback? = null) =
-        runDelayTests(onProgress) { listOf(group) }
+    suspend fun healthCheck(group: String) = runDelayTests { listOf(group) }
 
-    suspend fun healthCheckAll(onProgress: ProxyDelayTestProgressCallback? = null) =
-        runDelayTests(onProgress) { proxiesByGroup -> proxiesByGroup.keys.toList() }
+    suspend fun healthCheckAll() = runDelayTests { proxiesByGroup -> proxiesByGroup.keys.toList() }
 
     suspend fun healthCheckProxy(proxyName: String): Int {
         val previewGeneration = generation.get()
@@ -167,21 +171,17 @@ class PreviewRuntimeManager(
     /** Keep a direct delay probe from being overwritten by the controller's lagging history. */
     private fun mergeReportedDelays(incoming: List<ProxyGroup>): List<ProxyGroup> {
         delayOverlay.prune(membersByGroup(incoming.map { group -> group.name to group.proxies }))
-        val previousByGroup = _state.value.groups.associateBy(ProxyGroup::name)
         return incoming
             .map { group ->
-                val previousByProxy = previousByGroup[group.name]?.proxies?.associateBy { it.name }
                 group.copy(
                     proxies =
                         group.proxies.map { proxy ->
-                            val previousDelay = previousByProxy?.get(proxy.name)?.delay
                             proxy.copy(
                                 delay =
                                     delayOverlay.mergeDelay(
                                         groupName = group.name,
                                         proxyName = proxy.name,
                                         reportedDelay = proxy.delay,
-                                        previousDelay = previousDelay,
                                     )
                             )
                         }
@@ -191,10 +191,7 @@ class PreviewRuntimeManager(
     }
 
     /** Refreshes the groups under the lock, then probes outside it so selection reads stay live. */
-    private suspend fun runDelayTests(
-        onProgress: ProxyDelayTestProgressCallback?,
-        groupNames: (proxiesByGroup: Map<String, List<Proxy>>) -> List<String>,
-    ) {
+    private suspend fun runDelayTests(groupNames: (proxiesByGroup: Map<String, List<Proxy>>) -> List<String>) {
         val previewGeneration = generation.get()
         val (controller, proxiesByGroup) =
             withContext(Dispatchers.Default) {
@@ -217,7 +214,6 @@ class PreviewRuntimeManager(
                         onResult = { batch -> recordDirectDelays(previewGeneration, batch) },
                         measureNode = { proxyName -> controller.healthCheckProxy(proxyName) },
                         measureGroup = { groupName -> controller.healthCheck(groupName) },
-                        onProgress = onProgress,
                     )
                     .run()
             } ?: return

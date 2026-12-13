@@ -90,13 +90,14 @@ class ProxyGroupOverlay(
 
     /**
      * Merges one aggregate delay with a direct measurement, if it is still authoritative. An aggregate value equal to
-     * the direct response confirms the controller has caught up.
+     * the direct response confirms the controller has caught up. A reported zero wins once no direct result is live:
+     * carrying the previously displayed value forward had no expiry, so a node whose history was reset (failed test,
+     * provider refresh, profile reload) kept showing its old latency indefinitely.
      */
     fun mergeDelay(
         groupName: String,
         proxyName: String,
         reportedDelay: Int,
-        previousDelay: Int?,
     ): Int {
         val key = Key(groupName, proxyName)
         val directDelay = directDelays[key]
@@ -104,11 +105,7 @@ class ProxyGroupOverlay(
             if (reportedDelay != directDelay.delay) return directDelay.delay
             directDelays.remove(key, directDelay)
         }
-        return if (reportedDelay == 0 && previousDelay != null && previousDelay != 0) {
-            previousDelay
-        } else {
-            reportedDelay
-        }
+        return reportedDelay
     }
 
     fun mergeNow(groupName: String, reportedNow: String): String {

@@ -25,6 +25,7 @@ package com.github.yumeyucca.yumebox.data.store
 import com.github.yumeyucca.yumebox.core.util.LenientJson
 import com.github.yumeyucca.yumebox.core.util.enumByNameOrNull
 import com.tencent.mmkv.MMKV
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -256,32 +257,37 @@ abstract class MMKVPreference(
         private val setter: (key: String, value: T) -> Unit,
         private val skipEqualityCheck: Boolean = false,
     ) : ReadOnlyProperty<Any?, Preference<T>> {
-        private var cached: Preference<T>? = null
+        // One Preference per property even when two threads read the delegate at once: a duplicated
+        // MutableStateFlow would split notifications between readers and writers.
+        private val preferences = ConcurrentHashMap<String, Preference<T>>()
 
         override fun getValue(thisRef: Any?, property: KProperty<*>): Preference<T> =
-            cached
-                ?: run {
-                    val key = property.name
-                    val initialValue = getter(key, default)
-                    val flow = MutableStateFlow(initialValue)
-                    Preference(
-                            state = flow.asStateFlow(),
-                            update = { value ->
-                                if (skipEqualityCheck || value != flow.value) {
-                                    setter(key, value)
-                                    flow.value = value
-                                }
-                            },
-                            get = { getter(key, default) },
-                            refreshState = {
-                                val latest = getter(key, default)
-                                if (skipEqualityCheck || latest != flow.value) {
-                                    flow.value = latest
-                                }
-                            },
-                        )
-                        .also { cached = it }
-                }
+            preferences.computeIfAbsent(property.name) { key ->
+                val flow = MutableStateFlow(getter(key, default))
+                // The flow mirror is compare-and-set under one lock: two writers may see the same
+                // old value, and refresh() may land between a read and its write otherwise.
+                val lock = Any()
+                Preference(
+                    state = flow.asStateFlow(),
+                    update = { value ->
+                        synchronized(lock) {
+                            if (skipEqualityCheck || value != flow.value) {
+                                setter(key, value)
+                                flow.value = value
+                            }
+                        }
+                    },
+                    get = { getter(key, default) },
+                    refreshState = {
+                        synchronized(lock) {
+                            val latest = getter(key, default)
+                            if (skipEqualityCheck || latest != flow.value) {
+                                flow.value = latest
+                            }
+                        }
+                    },
+                )
+            }
     }
 }
 

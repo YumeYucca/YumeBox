@@ -61,6 +61,9 @@ class AppTrafficStatisticsCollector(
                     monitoringJob = startTrafficMonitoring()
                 } else {
                     if (previousMonitoring != null) {
+                        // Final sample while the core is still tearing down: the runtime publishes
+                        // Stopping before it terminates the process, so the controller can still
+                        // answer. Skip it if the window is already gone.
                         collectTrafficDataSafely()
                     }
                     resetBaselines()
@@ -69,14 +72,12 @@ class AppTrafficStatisticsCollector(
         }
     }
 
-    private fun startTrafficMonitoring(): Job = scope.launch {
-        lastTotalUpload = trafficStatisticsStore.getLastTrafficUpload()
-        lastTotalDownload = trafficStatisticsStore.getLastTrafficDownload()
-        lastProfileId = trafficStatisticsStore.getLastProfileId()
-        lastCollectionAtNanos = 0L
-        connectionBaselines.clear()
-        collectTrafficDataSafely()
-        PollingTimers.ticks(PollingTimerSpecs.TrafficStatsCollection).collect { collectTrafficDataSafely() }
+    private fun startTrafficMonitoring(): Job {
+        resetBaselines()
+        return scope.launch {
+            collectTrafficDataSafely()
+            PollingTimers.ticks(PollingTimerSpecs.TrafficStatsCollection).collect { collectTrafficDataSafely() }
+        }
     }
 
     private suspend fun collectTrafficDataSafely() {
@@ -103,15 +104,9 @@ class AppTrafficStatisticsCollector(
             }
         lastCollectionAtNanos = nowNanos
         val timestamp = System.currentTimeMillis()
-        val currentProfileId = querySource.currentProfileId() ?: bestEffortActiveProfileId()
+        val currentProfileId = querySource.currentProfileId() ?: bestEffortActiveProfileId() ?: lastProfileId
 
         if (lastTotalUpload < 0L || lastTotalDownload < 0L || currentProfileId != lastProfileId) {
-            rebaseline(totalTraffic, currentProfileId, snapshot.connections)
-            return
-        }
-
-        if (connectionBaselines.isEmpty()) {
-            // Never record the persisted gap as one delta after a process restart.
             rebaseline(totalTraffic, currentProfileId, snapshot.connections)
             return
         }
@@ -280,11 +275,6 @@ class AppTrafficStatisticsCollector(
         lastTotalUpload = totalTraffic.upload
         lastTotalDownload = totalTraffic.download
         lastProfileId = profileId
-        trafficStatisticsStore.setLastTraffic(
-            upload = totalTraffic.upload,
-            download = totalTraffic.download,
-            profileId = profileId,
-        )
     }
 
     private fun resetBaselines() {

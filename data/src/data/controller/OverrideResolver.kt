@@ -44,7 +44,8 @@ class OverrideResolver(
         return specs
     }
 
-    suspend fun getOverrideUsageCount(overrideId: String): Int = bindingProvider.getOverrideUsageCount(overrideId)
+    suspend fun getOverrideUsageCounts(overrideIds: Collection<String>): Map<String, Int> =
+        bindingProvider.getOverrideUsageCounts(overrideIds)
 
     private fun resolveBindingIds(binding: ProfileBinding?): List<String> {
         if (binding == null) {

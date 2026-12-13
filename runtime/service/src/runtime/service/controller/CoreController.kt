@@ -57,6 +57,13 @@ class CoreController(
         val secret: () -> String,
     )
 
+    /** One resolved target for a single request: URL and Authorization come from the same backend snapshot. */
+    private class Endpoint(
+        val baseUrl: String,
+        val secret: String,
+        val key: String,
+    )
+
     private val json = LenientJson
 
     @Volatile private var trafficSampleCache: TimedTrafficSample? = null
@@ -66,7 +73,7 @@ class CoreController(
 
     @Volatile private var providerSnapshotCache: TimedProviderSnapshot? = null
 
-    @Volatile private var providerSnapshotJob: Deferred<ProviderSnapshot>? = null
+    @Volatile private var providerSnapshotJob: Pair<String, Deferred<ProviderSnapshot>>? = null
 
     private val clientDelegate = lazy {
         HttpClient(OkHttp) {
@@ -86,8 +93,10 @@ class CoreController(
         CoreControllerLogStream(
             client = client,
             json = json,
-            logUrl = { buildUrl("logs", query = LOG_QUERY) },
-            applyAuth = { applyAuth() },
+            logTarget = {
+                val endpoint = endpoint()
+                LogTarget(buildUrl(endpoint, "logs", query = LOG_QUERY), endpoint.secret)
+            },
         )
     }
     private val logStream by logStreamDelegate
@@ -97,20 +106,26 @@ class CoreController(
      * session) calls this; the shared local and remote controllers live for the whole process.
      */
     internal fun close() {
-        providerSnapshotJob?.cancel()
+        providerSnapshotJob?.second?.cancel()
         providerSnapshotJob = null
         providerScope.cancel()
         if (logStreamDelegate.isInitialized()) logStream.close()
         if (clientDelegate.isInitialized()) client.close()
     }
 
-    /** Active target secret (local token or remote backend). */
-    private fun activeSecret(): String = local?.secret?.invoke() ?: (backendProvider()?.secret.orEmpty())
+    override val endpointKey: String
+        get() = local?.let { LOCAL_ENDPOINT_KEY } ?: backendProvider()?.let(::remoteEndpointKey) ?: REMOTE_NONE_KEY
 
-    private fun ensureEndpointReady() {
-        if (local != null) return
-        if (backendProvider() == null) {
-            error("No active remote controller backend")
+    private fun remoteEndpointKey(backend: RemoteBackend): String = "remote:${backend.id}:${backend.normalizedBaseUrl}"
+
+    /** Resolve the URL and secret once so a backend switch mid-request cannot send one target's token to another. */
+    private fun endpoint(): Endpoint {
+        val local = local
+        return if (local != null) {
+            Endpoint(LOCAL_BASE_URL, local.secret(), LOCAL_ENDPOINT_KEY)
+        } else {
+            val backend = requireBackend()
+            Endpoint(backend.normalizedBaseUrl, backend.secret, remoteEndpointKey(backend))
         }
     }
 
@@ -136,17 +151,16 @@ class CoreController(
 
     /** Absolute URL under the active endpoint base. */
     private fun buildUrl(
+        endpoint: Endpoint,
         vararg pathSegments: String,
         query: Map<String, String> = emptyMap(),
-    ): String {
-        val base = if (local != null) LOCAL_BASE_URL else requireBackend().normalizedBaseUrl
-        return URLBuilder(base)
+    ): String =
+        URLBuilder(endpoint.baseUrl)
             .apply {
                 appendPathSegments(*pathSegments)
                 query.forEach { (key, value) -> parameters.append(key, value) }
             }
             .buildString()
-    }
 
     private suspend fun request(
         method: HttpMethod,
@@ -154,20 +168,20 @@ class CoreController(
         query: Map<String, String> = emptyMap(),
         body: Any? = null,
     ): HttpResponse {
-        ensureEndpointReady()
-        val url = buildUrl(*pathSegments, query = query)
+        val endpoint = endpoint()
+        val url = buildUrl(endpoint, *pathSegments, query = query)
         return when (method) {
             HttpMethod.Get -> {
-                client.get(url) { applyAuth() }
+                client.get(url) { applyAuth(endpoint) }
             }
 
             HttpMethod.Delete -> {
-                client.delete(url) { applyAuth() }
+                client.delete(url) { applyAuth(endpoint) }
             }
 
             HttpMethod.Put -> {
                 client.put(url) {
-                    applyAuth()
+                    applyAuth(endpoint)
                     if (body != null) {
                         contentType(ContentType.Application.Json)
                         setBody(body)
@@ -177,7 +191,7 @@ class CoreController(
 
             HttpMethod.Patch -> {
                 client.patch(url) {
-                    applyAuth()
+                    applyAuth(endpoint)
                     if (body != null) {
                         contentType(ContentType.Application.Json)
                         setBody(body)
@@ -191,10 +205,9 @@ class CoreController(
         }
     }
 
-    private fun io.ktor.client.request.HttpRequestBuilder.applyAuth() {
-        val secret = activeSecret()
-        if (secret.isNotBlank()) {
-            header(HttpHeaders.Authorization, "Bearer $secret")
+    private fun io.ktor.client.request.HttpRequestBuilder.applyAuth(endpoint: Endpoint) {
+        if (endpoint.secret.isNotBlank()) {
+            header(HttpHeaders.Authorization, "Bearer ${endpoint.secret}")
         }
     }
 
@@ -220,15 +233,16 @@ class CoreController(
 
     /** Reuse one stream sample for the adjacent now/total reads performed by the UI. */
     private suspend fun readTrafficSample(): RawTraffic? {
+        val endpoint = endpoint()
         val now = System.nanoTime()
         trafficSampleCache
-            ?.takeIf { now - it.capturedAtNanos <= TRAFFIC_SAMPLE_CACHE_NS }
+            ?.takeIf { it.endpointKey == endpoint.key && now - it.capturedAtNanos <= TRAFFIC_SAMPLE_CACHE_NS }
             ?.let {
                 return it.sample
             }
         return runCatching {
             client
-                .prepareGet(buildUrl("traffic")) { applyAuth() }
+                .prepareGet(buildUrl(endpoint, "traffic")) { applyAuth(endpoint) }
                 .execute { response ->
                     val line = response.bodyAsChannel().readLine()
                     line?.let { json.decodeFromString<RawTraffic>(it) }
@@ -236,28 +250,36 @@ class CoreController(
         }
             .onFailure { error -> if (error is CancellationException) throw error }
             .getOrNull()
-            ?.also { sample -> trafficSampleCache = TimedTrafficSample(sample, System.nanoTime()) }
+            ?.also { sample ->
+                trafficSampleCache = TimedTrafficSample(sample, System.nanoTime(), endpoint.key)
+            }
     }
 
-    override suspend fun queryConnections(): ConnectionSnapshot =
-        client
-            .prepareGet(buildUrl("connections", query = CONNECTIONS_QUERY)) { applyAuth() }
+    override suspend fun queryConnections(): ConnectionSnapshot {
+        val endpoint = endpoint()
+        return client
+            .prepareGet(buildUrl(endpoint, "connections", query = CONNECTIONS_QUERY)) { applyAuth(endpoint) }
             .execute { response ->
                 val line =
                     response.bodyAsChannel().readLine() ?: error("connections stream ended before the first snapshot")
                 json.decodeFromString<ConnectionSnapshot>(line)
             }
+    }
 
     override suspend fun queryAllProxyGroups(): List<ProxyGroup> = withGroupQueryTimeout {
         val nodes = fetchProxies()
         orderGroups(fetchGroups(), nodes).map { buildGroup(it, nodes, ProxySort.Default) }
     }
 
+    // A timeout is a normal query failure, not cancellation: every caller rethrows CancellationException to
+    // propagate a disposed screen, so throwing TimeoutCancellationException here would silently kill the
+    // refresh instead of letting the fallback path run.
     private suspend fun <T> withGroupQueryTimeout(block: suspend () -> T): T =
-        if (local != null) {
-            withTimeout(LOCAL_GROUP_QUERY_TIMEOUT_MS) { block() }
-        } else {
+        if (local == null) {
             block()
+        } else {
+            withTimeoutOrNull(LOCAL_GROUP_QUERY_TIMEOUT_MS) { block() }
+                ?: error("Local proxy group query timed out after ${LOCAL_GROUP_QUERY_TIMEOUT_MS}ms")
         }
 
     /** Prefer GLOBAL.all order, then name. */
@@ -317,37 +339,46 @@ class CoreController(
         waitMillis: Long = PROVIDER_SNAPSHOT_WAIT_MS,
         forceRefresh: Boolean = false,
     ): ProviderSnapshot {
+        val key = endpointKey
         if (!forceRefresh) {
             providerSnapshotCache
-                ?.takeIf { System.nanoTime() - it.capturedAtNanos <= PROVIDER_SNAPSHOT_CACHE_NS }
+                ?.takeIf {
+                    it.endpointKey == key && System.nanoTime() - it.capturedAtNanos <= PROVIDER_SNAPSHOT_CACHE_NS
+                }
                 ?.let {
                     return it.snapshot
                 }
         }
-        val refresh = refreshProviderSnapshot()
+        val refresh = refreshProviderSnapshot(key)
         return withTimeoutOrNull(waitMillis) { refresh.await() }
-            ?: providerSnapshotCache?.snapshot
+            ?: providerSnapshotCache?.takeIf { it.endpointKey == key }?.snapshot
             ?: ProviderSnapshot.Empty
     }
 
     @Synchronized
-    private fun refreshProviderSnapshot(): Deferred<ProviderSnapshot> {
-        providerSnapshotJob
-            ?.takeIf { it.isActive }
-            ?.let {
-                return it
-            }
+    private fun refreshProviderSnapshot(key: String = endpointKey): Deferred<ProviderSnapshot> {
+        providerSnapshotJob?.let { (jobKey, job) ->
+            if (jobKey == key && job.isActive) return job
+            // An in-flight fetch belongs to the previous endpoint; it must not seed the new one's cache.
+            if (jobKey != key) job.cancel()
+        }
         return providerScope
             .async {
                 runCatching { fetchProviderSnapshot() }
-                    .onSuccess { providerSnapshotCache = TimedProviderSnapshot(it, System.nanoTime()) }
+                    .onSuccess { snapshot ->
+                        if (endpointKey == key) {
+                            providerSnapshotCache = TimedProviderSnapshot(snapshot, System.nanoTime(), key)
+                        }
+                    }
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         Timber.d(error, "provider node snapshot unavailable")
                     }
-                    .getOrElse { providerSnapshotCache?.snapshot ?: ProviderSnapshot.Empty }
+                    .getOrElse {
+                        providerSnapshotCache?.takeIf { it.endpointKey == key }?.snapshot ?: ProviderSnapshot.Empty
+                    }
             }
-            .also { providerSnapshotJob = it }
+            .also { providerSnapshotJob = key to it }
     }
 
     private suspend fun fetchProviderSnapshot(): ProviderSnapshot {
@@ -407,11 +438,16 @@ class CoreController(
      * cold cache still resolves ownership once instead of per proxy.
      */
     override suspend fun warmUpProviderSnapshot() {
+        val key = endpointKey
         val snapshot = providerSnapshotCache
-        if (snapshot != null && System.nanoTime() - snapshot.capturedAtNanos <= PROVIDER_SNAPSHOT_CACHE_NS) {
+        if (
+            snapshot != null &&
+                snapshot.endpointKey == key &&
+                System.nanoTime() - snapshot.capturedAtNanos <= PROVIDER_SNAPSHOT_CACHE_NS
+        ) {
             return
         }
-        refreshProviderSnapshot()
+        refreshProviderSnapshot(key)
     }
 
     override suspend fun healthCheck(group: String): Map<String, Int> = runCatching {
@@ -632,6 +668,8 @@ class CoreController(
         const val PROVIDER_DELAY_OWNER_WAIT_MS = 5_000L
         const val PROVIDER_SNAPSHOT_CACHE_NS = 5_000_000_000L
         const val LOCAL_BASE_URL = "http://localhost"
+        const val LOCAL_ENDPOINT_KEY = "local"
+        const val REMOTE_NONE_KEY = "remote:none"
 
         val delayQuery =
             mapOf(

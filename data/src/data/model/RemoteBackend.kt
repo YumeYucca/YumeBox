@@ -43,9 +43,13 @@ data class RemoteBackend(
     val secret: String = "",
     val protocol: RemoteProtocol = RemoteProtocol.HTTP,
 ) {
-    /** Base URL assembled from [protocol], [host], and [port]. */
+    /** Base URL assembled from [protocol], [host], and [port]. IPv6 literals need brackets to parse. */
     val baseUrl: String
-        get() = "${protocol.scheme}://${host.trim()}:$port"
+        get() {
+            val rawHost = host.trim()
+            val hostPart = if (rawHost.contains(':') && !rawHost.startsWith('[')) "[$rawHost]" else rawHost
+            return "${protocol.scheme}://$hostPart:$port"
+        }
 
     /** Base URL with any trailing slash stripped so paths can be appended directly. */
     val normalizedBaseUrl: String

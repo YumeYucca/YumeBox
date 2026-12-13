@@ -51,6 +51,9 @@ class CoreRouter(
 
     private fun pick(): CoreApi = if (isRemoteControllerActive()) remote else local
 
+    override val endpointKey: String
+        get() = pick().endpointKey
+
     override suspend fun queryTrafficNow(): Long = pick().queryTrafficNow()
 
     override suspend fun queryTrafficTotal(): Long = pick().queryTrafficTotal()
@@ -88,6 +91,7 @@ class CoreRouter(
         activeLogToken = token
 
         var target = pick()
+        var targetKey = target.endpointKey
         routedLogSubscription = target.subscribeLogs(observer)
         logRoutingJob = logScope.launch {
             while (isActive) {
@@ -95,12 +99,14 @@ class CoreRouter(
                 synchronized(this@CoreRouter) {
                     if (activeLogToken !== token) return@launch
                     val nextTarget = pick()
-                    if (nextTarget !== target) {
+                    val nextKey = nextTarget.endpointKey
+                    if (nextTarget !== target || nextKey != targetKey) {
                         runCatching { nextTarget.subscribeLogs(observer) }
                             .onSuccess { nextSubscription ->
                                 routedLogSubscription?.close()
                                 routedLogSubscription = nextSubscription
                                 target = nextTarget
+                                targetKey = nextKey
                             }
                             .onFailure { error -> Timber.w(error, "Log stream rebind failed; keeping the current one") }
                     }

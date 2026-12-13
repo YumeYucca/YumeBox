@@ -40,7 +40,7 @@ interface ProfileBindingProvider {
 
     suspend fun isOverrideInUse(overrideId: String): Boolean
 
-    suspend fun getOverrideUsageCount(overrideId: String): Int
+    suspend fun getOverrideUsageCounts(overrideIds: Collection<String>): Map<String, Int>
 
     suspend fun addOverride(profileId: String, overrideId: String, index: Int? = null)
 

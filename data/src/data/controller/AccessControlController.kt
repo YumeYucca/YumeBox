@@ -42,7 +42,6 @@ class AccessControlController(
     val applyErrors = _applyErrors.asSharedFlow()
     private val restarter =
         DebouncedProxyRestarter(
-            timerName = "access_control_apply_packages",
             debounceMillis = AccessControlApplyDebounceMillis,
             isRunning = isRunning,
         )
@@ -56,16 +55,16 @@ class AccessControlController(
     fun applyPackages(packages: Set<String>) {
         if (store.accessControlPackages.value == packages) return
         store.accessControlPackages.set(packages)
+        // Accept-all carries no UID list, so a package edit cannot change the running spec. A mode
+        // change still schedules (the mode is already written when this runs, so a mode change and a
+        // package edit inside one debounce window end up as one restart).
+        if (store.accessControlMode.value == AccessControlMode.ALLOW_ALL) return
         scheduleApply()
     }
 
     private fun scheduleApply() {
         restarter.schedule {
             val targetMode = resolveActiveMode() ?: store.runMode.value
-            // Accept-all has no uid list to hand over, so nothing is applied here: the running
-            // session keeps the spec it was started with until it is restarted.
-            if (store.accessControlMode.value == AccessControlMode.ALLOW_ALL) return@schedule
-
             try {
                 beforeRestart(targetMode)
                 restartProxy(targetMode)

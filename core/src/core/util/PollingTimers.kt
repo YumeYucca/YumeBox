@@ -48,7 +48,8 @@ object PollingTimerSpecs {
     val RuntimeProxyGroupSyncSlow = PollingTimerSpec("runtime_proxy_group_sync_slow", 3_000L, 0L)
     val ServiceTrafficNotification = PollingTimerSpec("service_traffic_notification", 1_000L, 0L)
     val SessionConnectionTracking = PollingTimerSpec("session_connection_tracking", 5_000L, 0L)
-    val RemoteControllerProbe = PollingTimerSpec("remote_controller_probe", 250L, 250L)
+    // A tick may await a 1.5 s network probe; conflate() in the switch drops the ticks that pile up meanwhile.
+    val RemoteControllerProbe = PollingTimerSpec("remote_controller_probe", 1_000L, 1_000L)
     val TrafficStatsCollection = PollingTimerSpec("traffic_stats_collection", 15_000L, 0L)
     val ProxyHealthcheckRefresh = PollingTimerSpec("proxy_healthcheck_refresh", 1_500L, 1_500L)
 

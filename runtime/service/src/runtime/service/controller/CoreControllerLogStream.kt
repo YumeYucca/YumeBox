@@ -27,6 +27,7 @@ import io.ktor.client.*
 import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
+import io.ktor.http.*
 import io.ktor.utils.io.*
 import java.io.IOException
 import java.util.*
@@ -37,12 +38,17 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 
+/**
+ * One snapshot of the log endpoint. The URL and the token must be resolved together, or a backend switch between the
+ * two reads could send the new backend's token to the previous host.
+ */
+internal data class LogTarget(val url: String, val secret: String)
+
 /** Owns the single REST log-stream subscription for one controller endpoint. */
 internal class CoreControllerLogStream(
     private val client: HttpClient,
     private val json: Json,
-    private val logUrl: () -> String,
-    private val applyAuth: HttpRequestBuilder.() -> Unit,
+    private val logTarget: () -> LogTarget,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sink = AtomicReference<LogSink?>(null)
@@ -90,9 +96,12 @@ internal class CoreControllerLogStream(
     }
 
     private suspend fun streamOnce(sink: LogSink) {
+        val target = logTarget()
         client
-            .prepareGet(logUrl()) {
-                applyAuth()
+            .prepareGet(target.url) {
+                if (target.secret.isNotBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer ${target.secret}")
+                }
                 timeout {
                     requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                     socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS

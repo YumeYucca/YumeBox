@@ -25,6 +25,7 @@ import android.content.Context
 import com.github.yumeyucca.yumebox.core.util.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import timber.log.Timber
 
@@ -38,6 +39,8 @@ internal object ProfileConfigTester {
     private const val TAG = "ProfileConfigTester"
     private const val TIMEOUT_MS = 20_000L
     private const val MAX_ERROR_CHARS = 400
+    private const val MAX_OUTPUT_CHARS = 64 * 1024
+    private const val OUTPUT_BUFFER_CHARS = 4096
     private const val CORE_FATAL_PREFIX = "mihomo:"
     private const val TEST_FAILED_MARKER = "test failed:"
 
@@ -52,7 +55,7 @@ internal object ProfileConfigTester {
         if (!configFile.isFile || configFile.length() <= 0L) {
             return reject(IllegalArgumentException("config.yaml is missing or empty"))
         }
-        if (isAgeEncrypted(configFile)) {
+        if (configFile.isAgeEncryptedSource()) {
             // Ciphertext cannot be parsed by mihomo; age-key handling stays on the existing path.
             Timber.tag(TAG).i("Skip mihomo test for age-encrypted profile config")
             return Result.success(Unit)
@@ -86,16 +89,45 @@ internal object ProfileConfigTester {
                         env["LD_LIBRARY_PATH"] = if (existing.isBlank()) nativeLibDir else "$nativeLibDir:$existing"
                     }
                     .start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }
+            // Drain stdout on a helper thread: reading inline would block past the timeout whenever the
+            // child stops writing without closing the pipe, which is exactly the hung-core case the
+            // timeout exists for.
+            val output = StringBuilder()
+            val drained = CountDownLatch(1)
+            Thread(
+                    {
+                        runCatching {
+                            process.inputStream.bufferedReader().use { input ->
+                                val buffer = CharArray(OUTPUT_BUFFER_CHARS)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    if (output.length < MAX_OUTPUT_CHARS) {
+                                        output.append(buffer, 0, count.coerceAtMost(MAX_OUTPUT_CHARS - output.length))
+                                    }
+                                }
+                            }
+                            drained.countDown()
+                        }
+                            .onFailure { drained.countDown() }
+                    },
+                    "mihomo-config-test",
+                )
+                .apply {
+                    isDaemon = true
+                    start()
+                }
             val finished = process.waitFor(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             if (!finished) {
                 process.destroyForcibly()
+                drained.await(1, TimeUnit.SECONDS)
                 return reject(IllegalStateException("mihomo config test timed out after ${TIMEOUT_MS}ms"))
             }
+            drained.await(1, TimeUnit.SECONDS)
             if (process.exitValue() == 0) {
                 Result.success(Unit)
             } else {
-                reject(IllegalArgumentException(readableError(output)))
+                reject(IllegalArgumentException(readableError(output.toString())))
             }
         } catch (error: Exception) {
             Timber.tag(TAG).e(error, "mihomo config test failed to run")
@@ -109,16 +141,6 @@ internal object ProfileConfigTester {
     }
 
     private fun reject(error: Throwable): Result<Unit> = Result.failure(error)
-
-    private fun isAgeEncrypted(configFile: File): Boolean {
-        val header =
-            configFile.inputStream().use { input ->
-                val buffer = ByteArray(48)
-                val read = input.read(buffer)
-                if (read <= 0) "" else buffer.decodeToString(0, read)
-            }
-        return header.startsWith("age-encryption.org/v1") || header.startsWith("-----BEGIN AGE ENCRYPTED FILE-----")
-    }
 
     private fun resolveCoreBinary(context: Context): File? {
         val bundled = CoreArtifacts.shell(context)

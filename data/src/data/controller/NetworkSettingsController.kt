@@ -38,7 +38,6 @@ class NetworkSettingsController(
 ) {
     private val restarter =
         DebouncedProxyRestarter(
-            timerName = "network_settings_restart_debounce",
             debounceMillis = RESTART_DEBOUNCE_DELAY_MS,
             isRunning = isRunning,
         )

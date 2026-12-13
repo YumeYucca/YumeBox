@@ -28,15 +28,20 @@ import com.github.yumeyucca.yumebox.data.store.room.RouteTrafficDelta
 import com.github.yumeyucca.yumebox.data.store.room.TrafficStatisticsDao
 import com.tencent.mmkv.MMKV
 import java.util.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 
 /**
  * Facade over traffic statistics persistence.
  *
  * Daily per-app / per-route aggregation lives in Room (see [TrafficStatisticsDao]); each record is a row-level
- * accumulate rather than a whole-history JSON rewrite. The only state that stays in MMKV is the collector's resume
- * baseline (last total upload/download + profile id), kept synchronous.
+ * accumulate rather than a whole-history JSON rewrite.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TrafficStatisticsStore(
     private val mmkv: MMKV,
     private val dao: TrafficStatisticsDao,
@@ -108,13 +113,11 @@ class TrafficStatisticsStore(
 
     // region reads (SQL aggregation)
 
-    fun getAppUsagesFlow(range: StatisticsTimeRange): Flow<List<AppTrafficUsage>> =
-        dao.getAppUsagesFlow(rangeCutoff(range))
-
     fun getDailyTotalsFlow(range: StatisticsTimeRange): Flow<List<DailyTrafficSummary>> =
-        dao.getDailyTotalsFlow(rangeCutoff(range))
+        dayStartFlow().flatMapLatest { dayStart -> dao.getDailyTotalsFlow(rangeCutoff(dayStart, range)) }
 
-    fun getTodayHourlyTotalsFlow(): Flow<List<HourlyTrafficSummary>> = dao.getHourlyTotalsFlow(startOfDay(now()))
+    fun getTodayHourlyTotalsFlow(): Flow<List<HourlyTrafficSummary>> =
+        dayStartFlow().flatMapLatest { dayStart -> dao.getHourlyTotalsFlow(dayStart) }
 
     // endregion
 
@@ -122,37 +125,7 @@ class TrafficStatisticsStore(
 
     suspend fun clearAll() {
         dao.clearAll()
-        mmkv.removeValueForKey(KEY_LAST_TRAFFIC_UPLOAD)
-        mmkv.removeValueForKey(KEY_LAST_TRAFFIC_DOWNLOAD)
-        mmkv.removeValueForKey(KEY_LAST_PROFILE_ID)
     }
-
-    // endregion
-
-    // region resume baseline (synchronous MMKV scalars)
-
-    fun getLastTrafficUpload(): Long = mmkv.decodeLong(KEY_LAST_TRAFFIC_UPLOAD, NO_PERSISTED_TRAFFIC)
-
-    fun getLastTrafficDownload(): Long = mmkv.decodeLong(KEY_LAST_TRAFFIC_DOWNLOAD, NO_PERSISTED_TRAFFIC)
-
-    fun getLastProfileId(): String? = mmkv.decodeString(KEY_LAST_PROFILE_ID)
-
-    /** Persists the resume baseline scalars. Room/MMKV writes are already immediate. */
-    fun setLastTraffic(
-        upload: Long,
-        download: Long,
-        profileId: String?,
-    ) {
-        mmkv.encode(KEY_LAST_TRAFFIC_UPLOAD, upload)
-        mmkv.encode(KEY_LAST_TRAFFIC_DOWNLOAD, download)
-        if (profileId.isNullOrBlank()) {
-            mmkv.removeValueForKey(KEY_LAST_PROFILE_ID)
-        } else {
-            mmkv.encode(KEY_LAST_PROFILE_ID, profileId)
-        }
-    }
-
-    // endregion
 
     // region helpers
 
@@ -173,21 +146,60 @@ class TrafficStatisticsStore(
         return calendar.timeInMillis
     }
 
-    private fun rangeCutoff(range: StatisticsTimeRange): Long = startOfDay(now()) - ((range.days - 1) * DAY_MS)
+    /**
+     * Today is the one-day range, so today's rows already are the day slice and the caller can derive every week value
+     * from them instead of querying the seven-day aggregate on each range switch.
+     */
+    fun getTodayAppUsagesFlow(): Flow<List<AppTrafficUsage>> =
+        dayStartFlow().flatMapLatest { dayStart -> dao.getTodayAppUsagesFlow(dayStart) }
+
+    /**
+     * Local midnights as they happen. The screen keeps its subscriptions alive across a range switch, so a cutoff
+     * evaluated once when the Flow object was built would still be yesterday's after midnight, or after a timezone
+     * change. Repeated day starts are dropped so an unchanged window never re-queries.
+     */
+    private fun dayStartFlow(): Flow<Long> = flow {
+        while (true) {
+            val current = now()
+            emit(startOfDay(current))
+            delay(minOf(millisUntilNextDayStart(current), DAY_RECHECK_MS).coerceAtLeast(MIN_DAY_TICK_MS))
+        }
+    }
+        .distinctUntilChanged()
+
+    /** Day arithmetic goes through [Calendar]; a fixed 24 h step is off by the DST shift and drops the last day. */
+    private fun rangeCutoff(
+        dayStart: Long,
+        range: StatisticsTimeRange,
+    ): Long =
+        Calendar.getInstance()
+            .apply {
+                timeInMillis = dayStart
+                add(Calendar.DAY_OF_YEAR, -(range.days - 1))
+            }
+            .timeInMillis
+
+    private fun millisUntilNextDayStart(timestamp: Long): Long =
+        Calendar.getInstance()
+            .apply {
+                timeInMillis = startOfDay(timestamp)
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+            .timeInMillis - timestamp
 
     // endregion
 
     companion object {
         private const val KEY_DAILY_APP_SUMMARIES = "daily_app_summaries_v2"
         private const val KEY_DAILY_ROUTE_SUMMARIES = "daily_route_summaries_v2"
-        private const val KEY_LAST_TRAFFIC_UPLOAD = "last_traffic_upload_v2"
-        private const val KEY_LAST_TRAFFIC_DOWNLOAD = "last_traffic_download_v2"
-        private const val KEY_LAST_PROFILE_ID = "last_profile_id_v2"
         private const val KEY_STATS_SCHEMA_VERSION = "traffic_stats_schema_version"
         private const val LEGACY_KEY_DAILY_SUMMARIES = "daily_summaries"
         private const val LEGACY_KEY_PROFILE_USAGES = "profile_usages"
         private const val DAY_MS = 24 * 60 * 60 * 1000L
         private const val MAX_APP_DAYS_TO_KEEP = 90
-        private const val NO_PERSISTED_TRAFFIC = -1L
+
+        /** How often the day window is re-checked while subscribed, so clock and timezone changes are picked up. */
+        private const val DAY_RECHECK_MS = 60_000L
+        private const val MIN_DAY_TICK_MS = 1_000L
     }
 }

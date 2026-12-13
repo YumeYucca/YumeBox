@@ -70,7 +70,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
@@ -106,11 +105,27 @@ object RuntimeCoordinator : RuntimeControl {
 
     @Volatile private var vpnAttach: CompletableDeferred<TunService>? = null
 
+    /**
+     * Set when a start gives up on its in-flight service request (stop or attach timeout). The service can still be
+     * created afterwards; it must be finished instead of being adopted as a system-redelivered start.
+     */
+    @Volatile private var abandonVpnAttach = false
+
     @Volatile private var vpnDestroy: CompletableDeferred<Unit>? = null
 
     @Volatile private var startJob: Job? = null
+
+    /**
+     * Guards the reload handoff: the pending timestamp, the job reference and the "drain and exit" decision must be
+     * read and written under one lock, or a change written between the job's final empty check and its exit finds an
+     * active job and is never applied.
+     */
+    private val reloadLock = Any()
     private var reloadJob: Job? = null
     private var watchJob: Job? = null
+
+    /** Latest config change that still needs a reload; guarded by [reloadLock]. */
+    private var reloadPendingAt = 0L
 
     /** elapsedRealtime right before the running owner last read its spec. */
     @Volatile private var specReadAt = 0L
@@ -162,9 +177,16 @@ object RuntimeCoordinator : RuntimeControl {
     internal fun onVpnServiceStarted(service: TunService) {
         vpnService = service
         val attach = vpnAttach
-        if (attach != null) {
-            attach.complete(service)
-        } else if (activeVpn !== service) {
+        attach?.complete(service)
+        // The flag is set by awaitVpnService's catch before teardown runs, so a service that attaches
+        // early is cleaned by teardown (it already sees vpnService) and one that attaches late lands
+        // here. Never adopt an abandoned request: that would connect after the user stopped it.
+        if (abandonVpnAttach) {
+            abandonVpnAttach = false
+            // Do not let startVpnLocked reuse an instance that is about to be torn down.
+            if (activeVpn !== service && vpnService === service) vpnService = null
+            scope.launch { withContext(Dispatchers.Main) { service.finish() } }
+        } else if (attach == null && activeVpn !== service) {
             scope.launch { adoptVpnService(service) }
         }
     }
@@ -189,8 +211,11 @@ object RuntimeCoordinator : RuntimeControl {
                 runOp {
                     if (activeVpn !== service) return@runOp
                     Timber.tag(TAG).w("TunService destroyed while its session was active")
-                    teardownQuietly(RuntimeOwner.VpnService)
-                    publish(RuntimeOwner.None, _state.value.mode, RuntimePhase.Idle)
+                    if (teardownQuietly(RuntimeOwner.VpnService)) {
+                        publish(RuntimeOwner.None, _state.value.mode, RuntimePhase.Idle)
+                    } else {
+                        fail(RunMode.VpnService, STOP_FAILED)
+                    }
                 }
             }
         }
@@ -367,10 +392,19 @@ object RuntimeCoordinator : RuntimeControl {
 
     private suspend fun awaitVpnService(): TunService {
         val attach = CompletableDeferred<TunService>()
+        abandonVpnAttach = false
         vpnAttach = attach
         try {
             ContextCompat.startForegroundService(context, Intent(context, TunService::class.java))
-            return withTimeout(VPN_ATTACH_TIMEOUT_MS) { attach.await() }
+            // A timeout must surface as a start failure, not as cancellation: the caller keeps the
+            // "Connecting" attempt only until the phase settles, and a cancellation here would leave
+            // the runtime Idle with no error after a service that never attached.
+            return withTimeoutOrNull(VPN_ATTACH_TIMEOUT_MS) { attach.await() }
+                ?: error("TunService did not attach within ${VPN_ATTACH_TIMEOUT_MS}ms")
+        } catch (error: Exception) {
+            // The request is already with the system. Whoever owns the service now must end it.
+            abandonVpnAttach = true
+            throw error
         } finally {
             vpnAttach = null
         }
@@ -492,8 +526,13 @@ object RuntimeCoordinator : RuntimeControl {
             }
         if (alive) return
         Timber.tag(TAG).w("%s core vanished", current.owner)
-        teardownQuietly(current.owner)
-        publish(RuntimeOwner.None, current.mode, RuntimePhase.Idle, lastError = BACKEND_UNAVAILABLE)
+        if (teardownQuietly(current.owner)) {
+            publish(RuntimeOwner.None, current.mode, RuntimePhase.Idle, lastError = BACKEND_UNAVAILABLE)
+        } else {
+            val mode = current.mode
+            if (mode != null) fail(mode, STOP_FAILED)
+            else publish(current.owner, mode, RuntimePhase.Failed, lastError = STOP_FAILED)
+        }
     }
 
     private fun onRunning(owner: RuntimeOwner) {
@@ -522,6 +561,7 @@ object RuntimeCoordinator : RuntimeControl {
             return
         }
         if (CoreProcess.isLocalCoreAlive()) {
+            watchJob?.cancel()
             watchJob = watchVpnCore()
             return
         }
@@ -556,38 +596,47 @@ object RuntimeCoordinator : RuntimeControl {
     }
 
     /**
-     * [teardownLocked] reports a core it could not stop. Every caller except [stopLocked] has already chosen the phase
-     * that follows, so a failure is logged and the caller's phase wins: a teardown error must never strand the state
-     * machine above it.
+     * [teardownLocked] reports a core it could not stop. Callers still publish their chosen phase, but a caller that
+     * would publish Idle must use the result: claiming "off" while the core still owns the tun is worse than a failure.
      */
-    private suspend fun teardownQuietly(owner: RuntimeOwner) {
+    private suspend fun teardownQuietly(owner: RuntimeOwner): Boolean =
         try {
             withContext(NonCancellable) { teardownLocked(owner) }
+            true
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             Timber.tag(TAG).e(error, "Teardown of %s failed", owner)
+            false
         }
-    }
 
     /** Returns only after the child core is gone and the TunService instance is destroyed. */
     private suspend fun stopVpnLocked() {
         val service = activeVpn ?: vpnService
         activeVpn = null
         if (service != null) {
-            withContext(Dispatchers.IO) { service.session.stop() }
-            if (vpnService === service) {
-                val destroyed = CompletableDeferred<Unit>()
-                vpnDestroy = destroyed
-                withContext(Dispatchers.Main) { service.finish() }
-                if (withTimeoutOrNull(VPN_DESTROY_TIMEOUT_MS) { destroyed.await() } == null) {
-                    Timber.tag(TAG).w("TunService did not reach onDestroy in time")
+            // Register the destroy latch before the session unwinds: the system can destroy the service
+            // mid-stop, and a latch installed afterwards would never be completed.
+            val destroyed =
+                if (vpnService === service) {
+                    CompletableDeferred<Unit>().also { vpnDestroy = it }
+                } else {
+                    null
                 }
-                vpnDestroy = null
+            withContext(Dispatchers.IO) { service.session.stop() }
+            if (destroyed != null) {
+                if (!destroyed.isCompleted) {
+                    withContext(Dispatchers.Main) { service.finish() }
+                    if (withTimeoutOrNull(VPN_DESTROY_TIMEOUT_MS) { destroyed.await() } == null) {
+                        Timber.tag(TAG).w("TunService did not reach onDestroy in time")
+                    }
+                }
+                if (vpnDestroy === destroyed) vpnDestroy = null
             }
         }
         if (CoreProcess.isLocalCoreAlive()) {
             withContext(Dispatchers.IO) { CoreProcess.killRunning() }
+            if (CoreProcess.isLocalCoreAlive()) error("VPN core is still running after SIGKILL")
         }
     }
 
@@ -661,17 +710,41 @@ object RuntimeCoordinator : RuntimeControl {
         )
     }
 
-    /** Main thread. Bursts of changes collapse into one reload. */
+    /**
+     * Main thread. Bursts of changes collapse into one reload, and a change arriving while a reload is in flight folds
+     * into a single follow-up run instead of cancelling nothing and starting a competing reload.
+     */
     private fun scheduleReload(changedAt: Long) {
         if (!_state.value.active) return
-        reloadJob?.cancel()
-        reloadJob = scope.launch {
-            delay(RELOAD_DEBOUNCE_MS)
-            runCatching { runOp { reloadLocked(changedAt) } }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    Timber.tag(TAG).w(error, "Config reload failed")
+        synchronized(reloadLock) {
+            reloadPendingAt = maxOf(reloadPendingAt, changedAt)
+            if (reloadJob?.isActive == true) return
+            reloadJob = scope.launch {
+                while (true) {
+                    delay(RELOAD_DEBOUNCE_MS)
+                    val pending =
+                        synchronized(reloadLock) {
+                            val value = reloadPendingAt
+                            reloadPendingAt = 0L
+                            value
+                        }
+                    runCatching { runOp { reloadLocked(changedAt = pending) } }
+                        .onFailure { error ->
+                            if (error is CancellationException) throw error
+                            Timber.tag(TAG).w(error, "Config reload failed")
+                        }
+                    val drained =
+                        synchronized(reloadLock) {
+                            val empty = reloadPendingAt == 0L
+                            // Clearing the job in the same critical section as the empty
+                            // check makes the next scheduleReload either fold into this job
+                            // (non-zero pending) or launch a fresh one (null job).
+                            if (empty) reloadJob = null
+                            empty
+                        }
+                    if (drained) return@launch
                 }
+            }
         }
     }
 

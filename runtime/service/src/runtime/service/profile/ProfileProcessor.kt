@@ -41,7 +41,8 @@ import timber.log.Timber
  * provider prefetch. Heavy lifting lives in focused modules under this package.
  */
 object ProfileProcessor {
-    private val profileLock = Mutex()
+    /** Serializes every profile list read-modify-write, including [ProfileService]'s create/clone/patch. */
+    internal val profileLock = Mutex()
     private val processLock = Mutex()
 
     private data class UpdateSnapshot(

@@ -26,11 +26,17 @@ import android.content.Context
 import com.github.yumeyucca.yumebox.data.model.MetadataIndex
 import com.github.yumeyucca.yumebox.data.model.ProfileBinding
 import java.io.File
+import java.util.LinkedHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -38,16 +44,33 @@ class ProfileBindingStore(context: Context) : ProfileBindingProvider {
     private val metadataFile = File(context.filesDir, "overrides/metadata.yaml")
 
     private val bindingsStateFlow = MutableStateFlow<Map<String, ProfileBinding>>(emptyMap())
+    private val bindingsHydrated = AtomicBoolean(false)
+    private val hydrationMutex = Mutex()
 
-    init {
-        bindingsStateFlow.value = loadBindings()
+    /**
+     * Loads the persisted bindings once, on the collector's IO context. Koin builds this store while the Config page
+     * composes during startup, so an eager read here would parse metadata.yaml on the main thread on every cold start.
+     * The read and the flow write happen under the metadata monitor: a mutation that lands between them must not be
+     * overwritten by the older snapshot.
+     */
+    private suspend fun ensureHydrated() {
+        if (bindingsHydrated.get()) return
+        hydrationMutex.withLock {
+            if (bindingsHydrated.get()) return
+            withContext(Dispatchers.IO) {
+                synchronized(OverrideMetadataFileLock.monitor) { bindingsStateFlow.value = loadBindings() }
+            }
+            bindingsHydrated.set(true)
+        }
     }
 
     override suspend fun getBinding(profileId: String): ProfileBinding? =
         withContext(Dispatchers.IO) { loadBindings()[profileId] }
 
-    override fun getBindingFlow(profileId: String): Flow<ProfileBinding?> =
-        bindingsStateFlow.asStateFlow().map { bindings -> bindings[profileId] }
+    override fun getBindingFlow(profileId: String): Flow<ProfileBinding?> = flow {
+        ensureHydrated()
+        emitAll(bindingsStateFlow.asStateFlow().map { bindings -> bindings[profileId] })
+    }
 
     override suspend fun setBinding(binding: ProfileBinding) =
         withContext(Dispatchers.IO) {
@@ -75,8 +98,10 @@ class ProfileBindingStore(context: Context) : ProfileBindingProvider {
     override suspend fun getAllBindings(): List<ProfileBinding> =
         withContext(Dispatchers.IO) { loadBindings().values.toList() }
 
-    override fun getAllBindingsFlow(): Flow<List<ProfileBinding>> =
-        bindingsStateFlow.asStateFlow().map { bindings -> bindings.values.toList() }
+    override fun getAllBindingsFlow(): Flow<List<ProfileBinding>> = flow {
+        ensureHydrated()
+        emitAll(bindingsStateFlow.asStateFlow().map { bindings -> bindings.values.toList() })
+    }
 
     override suspend fun getProfilesUsingOverride(overrideId: String): List<String> =
         withContext(Dispatchers.IO) {
@@ -86,9 +111,17 @@ class ProfileBindingStore(context: Context) : ProfileBindingProvider {
     override suspend fun isOverrideInUse(overrideId: String): Boolean =
         withContext(Dispatchers.IO) { loadBindings().values.any { binding -> isOverrideApplied(binding, overrideId) } }
 
-    override suspend fun getOverrideUsageCount(overrideId: String): Int =
+    override suspend fun getOverrideUsageCounts(overrideIds: Collection<String>): Map<String, Int> =
         withContext(Dispatchers.IO) {
-            loadBindings().values.count { binding -> isOverrideApplied(binding, overrideId) }
+            val counts = overrideIds.associateWithTo(LinkedHashMap()) { 0 }
+            for (binding in loadBindings().values) {
+                for (overrideId in counts.keys) {
+                    if (binding.isOverrideEnabled(overrideId)) {
+                        counts[overrideId] = counts.getValue(overrideId) + 1
+                    }
+                }
+            }
+            counts
         }
 
     /** Single locked RMW so concurrent editors of the same profileId cannot clobber each other. */

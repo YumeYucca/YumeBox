@@ -18,7 +18,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.jvm.javaio.copyTo
+import io.ktor.utils.io.readAvailable
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -42,6 +42,7 @@ object KernelManager {
     private const val LEGACY_SHELL_ABI = 1
     private const val SHELL_ABI = 2
     private const val MAX_KERNEL_BYTES = 128L * 1024 * 1024
+    private const val COPY_BUFFER_BYTES = 64 * 1024
     private const val CAPABILITY_EBPF = "ebpf"
     private const val LEGACY_EBPF_ID = "ebpf"
 
@@ -98,8 +99,10 @@ object KernelManager {
         withContext(Dispatchers.IO) {
             require(url.startsWith("https://")) { "Kernel index must use HTTPS" }
             val response = client.get(url)
+            // Read the body before checking the status: an unconsumed error body leaks the connection.
+            val body = response.bodyAsText()
             check(response.status.isSuccess()) { "Kernel index request failed: ${response.status}" }
-            val index = json.decodeFromString<Index>(response.bodyAsText())
+            val index = json.decodeFromString<Index>(body)
             validateIndex(index)
             index
         }
@@ -206,11 +209,33 @@ object KernelManager {
     private suspend fun download(kernel: Kernel, target: File) {
         target.delete()
         val response = client.get(kernel.downloadUrl)
-        check(response.status.isSuccess()) { "Kernel download failed: ${response.status}" }
+        if (!response.status.isSuccess()) {
+            // Abandoning an unread body holds the connection until GC; close it explicitly.
+            response.bodyAsChannel().cancel(IllegalStateException("Kernel download failed: ${response.status}"))
+            error("Kernel download failed: ${response.status}")
+        }
         response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { length ->
             check(length == kernel.sizeBytes) { "Kernel archive size does not match the index" }
         }
-        target.outputStream().buffered().use { output -> response.bodyAsChannel().copyTo(output) }
+        target.outputStream().buffered().use { output ->
+            val channel = response.bodyAsChannel()
+            try {
+                val buffer = ByteArray(COPY_BUFFER_BYTES)
+                var written = 0L
+                while (true) {
+                    val read = channel.readAvailable(buffer, 0, buffer.size)
+                    if (read < 0) break
+                    written += read
+                    // A chunked or lying server must not fill the disk before the size check below.
+                    check(written <= kernel.sizeBytes) { "Kernel archive is larger than the index declares" }
+                    output.write(buffer, 0, read)
+                }
+            } catch (error: Exception) {
+                // An aborted read must release the connection, not wait for the response to be collected.
+                channel.cancel(error)
+                throw error
+            }
+        }
         check(target.length() == kernel.sizeBytes) { "Kernel archive size does not match the index" }
     }
 

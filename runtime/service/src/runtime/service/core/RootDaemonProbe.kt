@@ -30,9 +30,10 @@ import java.io.File
  */
 internal object RootDaemonProbe {
     fun trackedAlive(): Boolean {
-        val pid = RootDaemonState.load()?.pid ?: return false
-        if (pid <= 0) return false
-        return exec("kill -0 $pid")?.isSuccess == true
+        val record = RootDaemonState.load() ?: return false
+        if (record.pid <= 0) return false
+        // Unknown counts as alive: never launch a second daemon on top of one this shell cannot inspect.
+        return identity(record) != false
     }
 
     fun isAlive(): Boolean {
@@ -100,8 +101,8 @@ internal object RootDaemonProbe {
     }
 
     private fun signal(pid: Int): Boolean {
-        val terminated = exec("kill -TERM $pid") ?: return false
-        if (!terminated.isSuccess || waitUntilDead(pid, TERM_ATTEMPTS)) return true
+        exec("kill -TERM $pid")
+        if (waitUntilDead(pid, TERM_ATTEMPTS)) return true
         exec("kill -KILL $pid")
         return waitUntilDead(pid, KILL_ATTEMPTS)
     }
@@ -109,7 +110,11 @@ internal object RootDaemonProbe {
     private fun waitUntilDead(pid: Int, attempts: Int): Boolean {
         repeat(attempts) { attempt ->
             val result = exec("kill -0 $pid") ?: return false
-            if (!result.isSuccess) return true
+            if (!result.isSuccess) {
+                // A denied root shell cannot signal the pid (EPERM); only a missing /proc entry proves death.
+                val exists = exec("test -e /proc/$pid") ?: return false
+                if (!exists.isSuccess) return true
+            }
             if (attempt < attempts - 1) Thread.sleep(POLL_MS)
         }
         return false
@@ -117,7 +122,11 @@ internal object RootDaemonProbe {
 
     private fun pidState(pid: Int): PidState {
         val alive = exec("kill -0 $pid") ?: return PidState.Unreachable
-        if (!alive.isSuccess) return PidState.Gone
+        if (!alive.isSuccess) {
+            val exists = exec("test -e /proc/$pid") ?: return PidState.Unreachable
+            // Exists but unsignalable: unknown liveness, never "gone".
+            return if (exists.isSuccess) PidState.Unreachable else PidState.Gone
+        }
         val link = exec("readlink /proc/$pid/exe") ?: return PidState.Unreachable
         if (!link.isSuccess) return PidState.Present(executable = null)
         val name = link.out.firstOrNull()?.substringBefore(" (deleted)")?.let(::File)?.name
@@ -125,9 +134,10 @@ internal object RootDaemonProbe {
     }
 
     private fun startTimeMatches(record: RootDaemonState.Record): Boolean? {
+        // A command failure is unknown, not evidence that the pid was reused; false would discard the record.
         val stat = exec("cat /proc/${record.pid}/stat") ?: return null
-        if (!stat.isSuccess) return false
-        val ticks = startTimeTicks(stat.out.joinToString(" ")) ?: return false
+        if (!stat.isSuccess) return null
+        val ticks = startTimeTicks(stat.out.joinToString(" ")) ?: return null
         return record.startTimeTicks <= 0L || ticks == record.startTimeTicks
     }
 

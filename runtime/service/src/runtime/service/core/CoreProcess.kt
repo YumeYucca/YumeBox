@@ -39,6 +39,7 @@ import com.topjohnwu.superuser.Shell
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.*
@@ -148,13 +149,20 @@ class CoreProcess(private val context: Context) {
                 }
             }
             handoff.getOrElse { error ->
-                try {
-                    proc.kill()
-                } catch (_: Throwable) {}
+                val stopped = stopVpnProcess(proc)
                 stopOwnerQueryLoop()
-                if (running === proc) running = null
-                current = null
-                throw IllegalStateException("config/fd handoff failed", error)
+                if (stopped) {
+                    if (running === proc) running = null
+                    current = null
+                }
+                throw IllegalStateException(
+                    if (stopped) {
+                        "config/fd handoff failed"
+                    } else {
+                        "config/fd handoff failed and core ${proc.pid} survived SIGKILL"
+                    },
+                    error,
+                )
             }
 
             return CoreEndpoint(sock, secret).also { current = it }
@@ -270,6 +278,11 @@ class CoreProcess(private val context: Context) {
                 Timber.tag(TAG).w("VpnService refused core socket protection")
             }
             protected
+        } catch (error: Exception) {
+            // A refused/failed protect is one RPC failure, not a reason to tear down the owner loop: the core would
+            // lose protection for every later socket. Reply failed and keep serving.
+            Timber.tag(TAG).w(error, "core socket protection failed")
+            false
         } finally {
             closeReceivedFd(fd)
         }
@@ -419,12 +432,15 @@ class CoreProcess(private val context: Context) {
             }
         writer.join(FIFO_WRITE_TIMEOUT_MS)
         if (writer.isAlive) {
-            // No reader turned up: open one ourselves to release the blocked writer thread. The
-            // dead daemon then surfaces via the startup probe (core.log shows the read failure).
-            Timber.tag(TAG).w("root config handoff timed out; core likely died on launch")
+            // The daemon never opened the pipe. Kill it before opening the read end: consuming the config while a live
+            // reader could still arrive would unlink the FIFO under it and strand the daemon on a dead inode.
+            Timber.tag(TAG).w("root config handoff timed out; killing pid %d", pid)
+            runCatching { Shell.cmd("kill -KILL $pid").exec() }
             try {
                 FileInputStream(fifo).use { it.readBytes() }
             } catch (_: Throwable) {}
+            fifo.delete()
+            error("root core config handoff timed out; pid $pid did not read its config")
         }
         fifo.delete()
 
@@ -509,8 +525,8 @@ class CoreProcess(private val context: Context) {
         PreviewCoreProcess.stopActive()
         val child = running
         if (child != null) {
-            stopVpnProcess(child)
-            if (isVpnProcessAlive(child.pid)) {
+            val stopped = stopVpnProcess(child)
+            if (!stopped || isVpnProcessAlive(child.pid)) {
                 error("VPN core ${child.pid} is still running")
             }
             if (running === child) running = null
@@ -521,19 +537,23 @@ class CoreProcess(private val context: Context) {
     /**
      * A selector change is persisted by mihomo during its orderly shutdown. The VpnService child used to be killed
      * here, which bypassed that flush and lost every selected node on restart.
+     *
+     * Returns true only after the pid is confirmed gone.
      */
-    private fun stopVpnProcess(process: NativeProcess) {
+    private fun stopVpnProcess(process: NativeProcess): Boolean {
         try {
             process.terminate()
         } catch (_: Throwable) {}
-        if (waitVpnExit(process.pid, VPN_STOP_GRACE_MS)) return
+        if (waitVpnExit(process.pid, VPN_STOP_GRACE_MS)) return true
         Timber.tag(TAG).w("VPN core did not exit after SIGTERM; sending SIGKILL")
         try {
             process.kill()
         } catch (_: Throwable) {}
         if (!waitVpnExit(process.pid, VPN_STOP_KILL_WAIT_MS)) {
             Timber.tag(TAG).w("VPN core %d still alive after SIGKILL", process.pid)
+            return false
         }
+        return true
     }
 
     private fun stopOwnerQueryLoop() {
@@ -618,15 +638,18 @@ class CoreProcess(private val context: Context) {
         /** True while the non-root VPN child core is alive. */
         fun isLocalCoreAlive(): Boolean = running?.pid?.let(::isVpnProcessAlive) == true
 
-        /** Last non-blank line of `<runtimeHome>/core.log`. */
+        /** Last non-blank line of `<runtimeHome>/core.log`, read from the tail instead of loading the whole file. */
         fun coreLogTail(context: Context): String? = runCatching {
-            context.runtimeHomeDir
-                .resolve(CORE_LOG)
-                .takeIf { it.exists() }
-                ?.readLines()
-                ?.lastOrNull { it.isNotBlank() }
-                ?.trim()
-                ?.take(300)
+            val file = context.runtimeHomeDir.resolve(CORE_LOG)
+            if (!file.isFile) return@runCatching null
+            val length = file.length()
+            if (length == 0L) return@runCatching null
+            val chunk = ByteArray(minOf(length, CORE_LOG_TAIL_BYTES).toInt())
+            RandomAccessFile(file, "r").use { input ->
+                input.seek(length - chunk.size)
+                input.readFully(chunk)
+            }
+            chunk.toString(Charsets.UTF_8).lineSequence().lastOrNull { it.isNotBlank() }?.trim()?.take(300)
         }
             .getOrNull()
 
@@ -699,6 +722,9 @@ class CoreProcess(private val context: Context) {
 
         /** Core stdout/stderr log under [runtimeHomeDir]; launcher redirects both modes here. */
         const val CORE_LOG = "core.log"
+
+        /** Enough of the log tail for the final non-blank line; a diagnostic read must not load the file. */
+        private const val CORE_LOG_TAIL_BYTES = 16L * 1024L
 
         private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 

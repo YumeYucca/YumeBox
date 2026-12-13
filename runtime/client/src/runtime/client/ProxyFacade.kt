@@ -29,7 +29,6 @@ import com.github.yumeyucca.yumebox.data.store.MMKVProvider
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
-import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTestProgressCallback
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.toInfo
 import com.github.yumeyucca.yumebox.runtime.api.*
@@ -188,6 +187,9 @@ class ProxyFacade(
 
     fun proxyDelayFlow(name: String) = delayStore.delayFlow(name)
 
+    /** Fresh per-node measurements, used to retire one test spinner at a time. */
+    fun proxyDelayMeasurements() = delayStore.measurementFlow()
+
     fun applyRemoteControllerState() = session.applyRemoteControllerState()
 
     fun setProxyGroupSyncPriority(
@@ -253,20 +255,17 @@ class ProxyFacade(
             false
         }
 
-    suspend fun healthCheck(
-        group: String,
-        onProgress: ProxyDelayTestProgressCallback? = null,
-    ) =
+    suspend fun healthCheck(group: String) =
         onNodeOwner(
-            onActive = { groups.healthCheck(group, onProgress) },
-            onPreview = { preview.healthCheck(group, onProgress) },
+            onActive = { groups.healthCheck(group) },
+            onPreview = { preview.healthCheck(group) },
             onNone = {},
         )
 
-    suspend fun healthCheckAll(onProgress: ProxyDelayTestProgressCallback? = null) =
+    suspend fun healthCheckAll() =
         onNodeOwner(
-            onActive = { groups.healthCheckAll(onProgress) },
-            onPreview = { preview.healthCheckAll(onProgress) },
+            onActive = { groups.healthCheckAll() },
+            onPreview = { preview.healthCheckAll() },
             onNone = {},
         )
 
@@ -293,7 +292,10 @@ class ProxyFacade(
         }
 
     suspend fun queryConnections(): ConnectionSnapshot {
-        if (!session.snapshotValue().running) {
+        // Stopping still serves: the traffic collector takes one final sample after the phase leaves
+        // Running but before teardown finishes the core. Once the runtime is idle the controller is
+        // gone and the query must not be attempted.
+        if (!session.snapshotValue().phase.isActiveOrStopping) {
             return ConnectionSnapshot()
         }
         return coreOps.queryConnections()

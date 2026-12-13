@@ -210,13 +210,9 @@ abstract class TrafficStatisticsDao {
     // region reads (aggregation)
 
     /**
-     * Reactive per-app aggregation over `[cutoffMillis, +inf)`, summed and sorted.
-     *
-     * The unattributed bucket (`app_key = 'system:unattributed'`,
-     * [com.github.yumeyucca.yumebox.data.model.TrafficStatisticsBuckets.UNATTRIBUTED_APP_KEY]) always sorts LAST
-     * regardless of its total; every other app is ordered by total bytes descending. `app_name`/`package_name` are
-     * taken from the most-recent row via the SQLite single-`max()` bare-column rule (`MAX(last_active_at)` picks the
-     * winning row's bare columns).
+     * Today's rows only: the write path keeps one row per app per day (`date_millis` is today's start), so the result
+     * is one row per app and a range switch needs no re-sort there. Oldest activity first, so a stable sort keeps the
+     * more recent app ahead; unnamed aggregates stay last.
      */
     @Query(
         """
@@ -230,23 +226,27 @@ abstract class TrafficStatisticsDao {
         WHERE date_millis >= :cutoffMillis
         GROUP BY app_key
         ORDER BY (app_key = 'system:unattributed') ASC,
-                 (SUM(total_upload) + SUM(total_download)) DESC
+                 last_active_at ASC
         """
     )
-    abstract fun getAppUsagesFlow(cutoffMillis: Long): Flow<List<AppTrafficUsage>>
+    abstract fun getTodayAppUsagesFlow(cutoffMillis: Long): Flow<List<AppTrafficUsage>>
 
     /**
-     * Daily totals over `[cutoffMillis, +inf)`, one row per day, oldest first. Used by the week bar chart (screen-time
-     * style).
+     * Daily rows over `[cutoffMillis, +inf)`, one per day and app, oldest first. The week's per-app totals and its day
+     * buckets fold the same rows.
      */
     @Query(
         """
         SELECT date_millis AS dateMillis,
                SUM(total_upload) AS totalUpload,
-               SUM(total_download) AS totalDownload
+               SUM(total_download) AS totalDownload,
+               app_key AS appKey,
+               app_name AS appName,
+               package_name AS packageName,
+               MAX(last_active_at) AS lastActiveAt
         FROM app_traffic_daily
         WHERE date_millis >= :cutoffMillis
-        GROUP BY date_millis
+        GROUP BY date_millis, app_key
         ORDER BY date_millis ASC
         """
     )

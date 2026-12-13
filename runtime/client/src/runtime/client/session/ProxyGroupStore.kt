@@ -151,21 +151,17 @@ internal class ProxyGroupStore(
     @Synchronized
     fun mergeReportedDelays(incoming: List<ProxyGroupInfo>): List<ProxyGroupInfo> {
         overlay.prune(membersByGroup(incoming.map { group -> group.name to group.proxies }))
-        val previousByGroup = _groups.value.associateBy(ProxyGroupInfo::name)
         return incoming.map { group ->
-            val previousByProxy = previousByGroup[group.name]?.proxies?.associateBy(Proxy::name)
             group.copy(
                 now = overlay.mergeNow(group.name, group.now.trim()),
                 proxies =
                     group.proxies.map { proxy ->
-                        val previousDelay = previousByProxy?.get(proxy.name)?.delay
                         proxy.copy(
                             delay =
                                 overlay.mergeDelay(
                                     groupName = group.name,
                                     proxyName = proxy.name,
                                     reportedDelay = proxy.delay,
-                                    previousDelay = previousDelay,
                                 )
                         )
                     },

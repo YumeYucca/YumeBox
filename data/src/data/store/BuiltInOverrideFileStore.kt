@@ -20,6 +20,7 @@
 package com.github.yumeyucca.yumebox.data.store
 
 import android.content.Context
+import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.data.model.BuiltInOverrideCatalog
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import java.io.File
@@ -47,10 +48,7 @@ class BuiltInOverrideFileStore(
                 val currentHash =
                     target.takeIf(File::isFile)?.let { file -> runCatching { sha256(file.readBytes()) }.getOrNull() }
                 if (currentHash == null || !currentHash.contentEquals(assetHash)) {
-                    OverrideMetadataIO.writeTextAtomic(
-                        target,
-                        String(assetBytes, StandardCharsets.UTF_8),
-                    )
+                    target.writeTextAtomically(String(assetBytes, StandardCharsets.UTF_8))
                 }
                 target
             }

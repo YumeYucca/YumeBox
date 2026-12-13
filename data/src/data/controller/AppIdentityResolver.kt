@@ -22,14 +22,19 @@
 
 package com.github.yumeyucca.yumebox.data.controller
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import com.github.yumeyucca.yumebox.data.model.TrafficStatisticsBuckets
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import timber.log.Timber
 
 data class AppIdentity(
     val appKey: String,
@@ -45,6 +50,40 @@ class AppIdentityResolver(context: Context) {
     private val uidCache = ConcurrentHashMap<Int, String?>()
 
     @Volatile private var installedAppsCache: List<InstalledAppIdentity>? = null
+
+    init {
+        // The caches are process-lifetime. Without a package-change hook, a rename, install or uninstall
+        // keeps feeding the old label/package into traffic stats until the process dies.
+        val filter =
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addDataScheme("package")
+            }
+        runCatching {
+            appContext.registerReceiver(
+                object : BroadcastReceiver() {
+                    override fun onReceive(
+                        context: Context?,
+                        intent: Intent?,
+                    ) = invalidate()
+                },
+                filter,
+                Context.RECEIVER_NOT_EXPORTED,
+            )
+        }
+            .onFailure { error -> Timber.w(error, "Package change listener unavailable") }
+    }
+
+    /** Drops every resolved identity so a package change is reflected immediately. */
+    fun invalidate() {
+        packageCache.clear()
+        labelCache.clear()
+        uidCache.clear()
+        installedAppsCache = null
+    }
 
     fun resolve(metadata: JsonObject): AppIdentity {
         val explicitPackageName = metadata["packageName"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
@@ -188,7 +227,7 @@ class AppIdentityResolver(context: Context) {
     )
 
     companion object {
-        const val UNKNOWN_APP_KEY = "unknown"
+        val UNKNOWN_APP_KEY = TrafficStatisticsBuckets.UNKNOWN_APP_KEY
         const val UNKNOWN_APP_NAME = "未知应用"
     }
 }

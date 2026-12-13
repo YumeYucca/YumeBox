@@ -22,6 +22,7 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.content.Context
 import com.github.yumeyucca.yumebox.core.bridge.Compiler
+import com.github.yumeyucca.yumebox.core.model.CompileRawResult
 import com.github.yumeyucca.yumebox.core.model.CompileRequest
 import com.github.yumeyucca.yumebox.core.model.CompileResult
 import com.github.yumeyucca.yumebox.core.model.OverrideSpec
@@ -30,6 +31,7 @@ import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.model.BuiltInOverrideCatalog
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.data.store.BuiltInOverrideFileStore
+import com.github.yumeyucca.yumebox.runtime.service.profile.isAgeEncryptedSource
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -66,18 +68,35 @@ class CompiledConfigPipeline(private val context: Context) {
     /**
      * Compiles the profile + override chain to the final mihomo config (liboverride). The caller streams
      * [CompileResult.finalYaml] to the core over the socketpair; it is never written to disk.
+     *
+     * An age-encrypted profile compiles through the raw mode: the YAML mode refuses encrypted sources so no decrypted
+     * copy can land in the profiles directory. The raw result is JSON, but [CompileResult.finalYaml] is a contract for
+     * line-oriented readers (controller secret, system-proxy port), so it is converted back to YAML here rather than
+     * teaching every consumer a second syntax.
      */
     suspend fun compile(spec: RuntimeSpec): CompileResult =
         withContext(Dispatchers.Default) {
-            val result =
-                PersistedJson.decodeFromString(
-                    CompileResult.serializer(),
-                    Compiler.nativeCompile(
-                        PersistedJson.encodeToString(CompileRequest.serializer(), buildRequest(spec))
-                    ),
+            val request = buildRequest(spec)
+            val requestJson = PersistedJson.encodeToString(CompileRequest.serializer(), request)
+            if (!File(request.profilePath).isAgeEncryptedSource()) {
+                val result =
+                    PersistedJson.decodeFromString(CompileResult.serializer(), Compiler.nativeCompile(requestJson))
+                check(result.success) { result.error ?: "override compile failed" }
+                result
+            } else {
+                val result =
+                    PersistedJson.decodeFromString(
+                        CompileRawResult.serializer(),
+                        Compiler.nativeCompileRaw(requestJson),
+                    )
+                check(result.success) { result.error ?: "override raw compile failed" }
+                CompileResult(
+                    success = true,
+                    fingerprint = result.fingerprint,
+                    finalYaml = YamlCodec.dumpValue(YamlCodec.loadValue(result.configRaw)),
+                    warnings = result.warnings,
                 )
-            check(result.success) { result.error ?: "override compile failed" }
-            result
+            }
         }
 
     fun extractProxyGroupNames(finalYaml: String): List<String> = runCatching {

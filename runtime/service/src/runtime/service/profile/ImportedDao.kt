@@ -25,6 +25,9 @@ import java.util.*
 object ImportedDao {
     fun queryByUUID(uuid: UUID): Imported? = ProfileStore.loadImported().find { it.uuid == uuid }
 
+    // Mutations are load-modify-save sequences. ProfileService and ProfileProcessor commit from different
+    // coroutines, and only one of them holds profileLock, so the whole sequence must be atomic here.
+    @Synchronized
     fun insert(imported: Imported): Long {
         val list = ProfileStore.loadImported().toMutableList()
         list.add(imported)
@@ -32,6 +35,7 @@ object ImportedDao {
         return 1L
     }
 
+    @Synchronized
     fun update(imported: Imported) {
         val list = ProfileStore.loadImported().toMutableList()
         val index = list.indexOfFirst { it.uuid == imported.uuid }
@@ -41,6 +45,7 @@ object ImportedDao {
         }
     }
 
+    @Synchronized
     fun remove(uuid: UUID) {
         val list = ProfileStore.loadImported().toMutableList()
         list.removeAll { it.uuid == uuid }

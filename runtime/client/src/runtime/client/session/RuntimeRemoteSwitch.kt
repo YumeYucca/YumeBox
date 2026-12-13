@@ -24,6 +24,7 @@ import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.core.util.enumByNameOrNull
+import com.github.yumeyucca.yumebox.data.model.RemoteBackend
 import com.github.yumeyucca.yumebox.data.store.PausedLocalRuntime
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
@@ -76,19 +77,17 @@ internal class RuntimeRemoteSwitch(
         checkRemote(refresh = true)
     }
 
-    private suspend fun watchdogTick() {
+    private suspend fun applyRemoteResult(
+        reachable: Boolean,
+        backend: RemoteBackend?,
+        refresh: Boolean,
+    ) {
         if (!store.isWanted()) {
             detachIfHolding()
             return
         }
-        checkRemote(refresh = false)
-    }
-
-    private suspend fun checkRemote(refresh: Boolean) {
-        val backend = store.activeBackend()
-        val reachable = RemoteControllerProbe.isReachable(probe)
         // A setting change queues another apply; never attach using the previous target's reply.
-        if (!store.isWanted() || store.activeBackend() != backend) return
+        if (store.activeBackend() != backend) return
         if (reachable) {
             unreachableStreak = 0
             attach(refresh)
@@ -101,11 +100,20 @@ internal class RuntimeRemoteSwitch(
         detachIfHolding()
     }
 
+    private suspend fun checkRemote(refresh: Boolean) {
+        val backend = store.activeBackend()
+        val reachable = RemoteControllerProbe.isReachable(probe)
+        applyRemoteResult(reachable, backend, refresh)
+    }
+
     private fun startWatch() {
         if (probeJob?.isActive == true) return
         probeJob = scope.launch {
             PollingTimers.ticks(PollingTimerSpecs.RemoteControllerProbe).conflate().collect {
-                mutex.withLock { watchdogTick() }
+                // The probe is a network round trip; holding the state mutex across it would queue every apply().
+                val backend = store.activeBackend()
+                val reachable = if (store.isWanted()) RemoteControllerProbe.isReachable(probe) else false
+                mutex.withLock { applyRemoteResult(reachable, backend, refresh = false) }
             }
         }
     }

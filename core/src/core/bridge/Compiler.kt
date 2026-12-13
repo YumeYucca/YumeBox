@@ -36,6 +36,12 @@ object Compiler {
     /** Compile [requestJson] (a CompileRequest); returns a CompileResult JSON with `finalYaml`. */
     external fun nativeCompile(requestJson: String): String
 
+    /**
+     * Compile [requestJson] (a CompileRequest); returns a CompileRawResult JSON with `configRaw`. The only mode that
+     * decrypts an age-encrypted profile: the YAML mode refuses it so plaintext never reaches the profiles directory.
+     */
+    external fun nativeCompileRaw(requestJson: String): String
+
     /** Generate an age x25519 key pair; returns JSON `{secretKey, publicKey}`. */
     external fun nativeGenAgeKey(): String
 

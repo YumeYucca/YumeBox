@@ -24,7 +24,6 @@ import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
-import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTestProgressCallback
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTestSession
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.planProxyDelayTests
@@ -117,14 +116,14 @@ internal class RuntimeGroupHub(
         }
     }
 
-    suspend fun healthCheck(group: String, onProgress: ProxyDelayTestProgressCallback? = null) {
+    suspend fun healthCheck(group: String) {
         Timber.d("Health check request: group=%s", group)
-        runDelayTests(onProgress) { listOf(group) }
+        runDelayTests { listOf(group) }
     }
 
-    suspend fun healthCheckAll(onProgress: ProxyDelayTestProgressCallback? = null) {
+    suspend fun healthCheckAll() {
         Timber.d("Health check all request")
-        runDelayTests(onProgress) { groups -> groups.map(ProxyGroupInfo::name) }
+        runDelayTests { groups -> groups.map(ProxyGroupInfo::name) }
     }
 
     suspend fun healthCheckProxy(proxyName: String): Int {
@@ -250,10 +249,7 @@ internal class RuntimeGroupHub(
         }
     }
 
-    private suspend fun runDelayTests(
-        onProgress: ProxyDelayTestProgressCallback?,
-        groupNames: (groups: List<ProxyGroupInfo>) -> List<String>,
-    ) {
+    private suspend fun runDelayTests(groupNames: (groups: List<ProxyGroupInfo>) -> List<String>) {
         val context =
             delayTestMutex.withLock { withContext(Dispatchers.Default) { currentDelayTestContext() } } ?: return
         // Resolve provider ownership once in the background; probes share the in-flight refresh.
@@ -273,7 +269,6 @@ internal class RuntimeGroupHub(
                             onResult = groupStore::recordDirectDelays,
                             measureNode = { proxyName -> coreOps.healthCheckProxy(proxyName) },
                             measureGroup = { groupName -> coreOps.healthCheck(groupName) },
-                            onProgress = onProgress,
                         )
                         .run()
                 } finally {

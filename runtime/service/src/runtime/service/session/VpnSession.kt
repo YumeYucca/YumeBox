@@ -51,13 +51,24 @@ internal class VpnSession(service: VpnService) {
     }
 
     /**
-     * Swaps the running config. If the new one does not come up, the previous one is relaunched and
-     * [ReloadRejectedException] reports the rejected config; any other throw means nothing is serving any more.
+     * Swaps the running config. A compile rejection leaves the current core untouched; a failed launch relaunches the
+     * previous one. Either way [ReloadRejectedException] reports the rejected config; any other throw means nothing is
+     * serving any more.
      */
     suspend fun reload(spec: RuntimeSpec) {
         val previous = checkNotNull(loaded) { "runtime not started" }
         log.i(RuntimeLog.Type.Reload, "begin profile=${spec.profileName}")
-        val runtime = LoadedRuntime(spec, pipeline.compile(spec).finalYaml)
+        // A rejected compile never touched the running core: report it as a rejected reload so the
+        // coordinator keeps the previous profile, instead of relaunching a config that still serves.
+        val runtime =
+            try {
+                LoadedRuntime(spec, pipeline.compile(spec).finalYaml)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                log.e(RuntimeLog.Type.Reload, "rejected; previous config still running", error)
+                throw ReloadRejectedException(previous.spec, error)
+            }
         try {
             launch(runtime)
         } catch (error: CancellationException) {
@@ -117,6 +128,6 @@ internal class VpnSession(service: VpnService) {
     private fun elapsedSince(startedAt: Long): Long = SystemClock.elapsedRealtime() - startedAt
 }
 
-/** The new config failed; [restored] is serving again. */
+/** The new config failed; [restored] is still serving. */
 internal class ReloadRejectedException(val restored: RuntimeSpec, cause: Throwable) :
     IllegalStateException(cause.message ?: "reload rejected", cause)

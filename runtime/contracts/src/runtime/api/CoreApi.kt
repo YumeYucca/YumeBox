@@ -28,6 +28,13 @@ import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.core.model.RuntimeRule
 
 interface CoreApi {
+    /**
+     * Identifies the endpoint this instance currently talks to. A remote controller keeps one instance while the
+     * selected backend changes, so consumers that cache or hold a stream must compare this value, not the instance.
+     */
+    val endpointKey: String
+        get() = ""
+
     suspend fun queryTrafficNow(): Long
 
     suspend fun queryTrafficTotal(): Long

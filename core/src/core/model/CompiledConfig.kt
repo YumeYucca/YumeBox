@@ -55,3 +55,13 @@ data class CompileResult(
     val warnings: List<String> = emptyList(),
     val error: String? = null,
 )
+
+/** Raw JSON config, the only output that can carry a decrypted age profile. */
+@Serializable
+data class CompileRawResult(
+    val success: Boolean,
+    val fingerprint: String = "",
+    val configRaw: String = "",
+    val warnings: List<String> = emptyList(),
+    val error: String? = null,
+)

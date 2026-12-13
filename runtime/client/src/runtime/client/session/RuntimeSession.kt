@@ -38,6 +38,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -168,18 +169,19 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
 
     fun setCurrentProfile(profile: Profile?) {
         _currentProfile.value = profile
-        val snapshot = _runtimeSnapshot.value
-        publishSnapshot(
+        // A compare-and-set merge keeps a lifecycle publish that landed meanwhile; read-copy-write here
+        // could republish an older phase/owner over it.
+        _runtimeSnapshot.update { snapshot ->
             snapshot.copy(
                 profileReady = profile != null,
                 profileUuid = profile?.uuid?.toString() ?: snapshot.profileUuid,
                 profileName = profile?.name ?: snapshot.profileName,
             )
-        )
+        }
     }
 
     fun updateGroupsReady(ready: Boolean) {
-        publishSnapshot(_runtimeSnapshot.value.copy(groupsReady = ready))
+        _runtimeSnapshot.update { snapshot -> snapshot.copy(groupsReady = ready) }
     }
 
     private fun updateTrafficReady() {
