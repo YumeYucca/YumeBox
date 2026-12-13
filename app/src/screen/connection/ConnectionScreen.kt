@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,7 @@ import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
 import com.github.yumeyucca.yumebox.presentation.search.PageSearchState
 import com.github.yumeyucca.yumebox.presentation.search.SearchAction
+import com.github.yumeyucca.yumebox.presentation.search.SearchClearance
 import com.github.yumeyucca.yumebox.presentation.search.pageSearchClearance
 import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
@@ -131,9 +134,8 @@ private fun ConnectionListScaffold(
     onOpenConnection: (ConnectionInfo) -> Unit,
 ) {
     val spacing = AppTheme.spacing
-    val listStartPadding = spacing.screenHorizontal
-    val listEndPadding = spacing.screenHorizontal
     val tabs = ConnectionTab.entries.map { it.label }
+    val selectTab: (Int) -> Unit = { onTabSelected(ConnectionTab.entries[it]) }
     val emptyScene = if (screen.state.searchQuery.isNotEmpty()) EmptyScene.Search else EmptyScene.Inbox
     val emptyTitle =
         when {
@@ -151,17 +153,44 @@ private fun ConnectionListScaffold(
             )
         }
     ) { innerPadding ->
-        val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
         // The docked search pill follows the keyboard; without the same inset the list's last rows stay behind it.
         val imeBottom = if (search.isActive) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
+        if (screen.filteredConnections.isEmpty()) {
+            // A lazy item wraps its content. Give the illustration the space left after measuring the tabs instead.
+            val systemBottom = rememberStandalonePageMainPadding().calculateBottomPadding()
+            val bottom = maxOf(innerPadding.calculateBottomPadding(), systemBottom, imeBottom)
+            Column(
+                Modifier.fillMaxSize()
+                    .padding(horizontal = spacing.screenHorizontal)
+                    .padding(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = bottom + if (search.isActive) SearchClearance else 0.dp,
+                    )
+            ) {
+                SegmentedTabRow(
+                    tabs = tabs,
+                    selectedTabIndex = screen.state.selectedTab.ordinal,
+                    onTabSelected = selectTab,
+                    modifier = Modifier.padding(vertical = UiDp.dp4),
+                )
+                EmptyState(
+                    scene = emptyScene,
+                    title = emptyTitle,
+                    modifier = Modifier.weight(1f).wrapContentHeight().verticalScroll(rememberScrollState()),
+                    verticalBias = 0f,
+                )
+            }
+            return@AppScaffold
+        }
+        val combinedInnerPadding = standalonePageInnerPadding(innerPadding)
         ScreenLazyColumn(
             scrollBehavior = scrollBehavior,
             innerPadding = combinedInnerPadding,
             lazyListState = listState,
             contentPadding =
                 PaddingValues(
-                    start = listStartPadding,
-                    end = listEndPadding,
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
                     top = combinedInnerPadding.calculateTopPadding(),
                     bottom = combinedInnerPadding.calculateBottomPadding() + spacing.space12 + imeBottom,
                 ),
@@ -170,21 +199,11 @@ private fun ConnectionListScaffold(
                 key = "__connection_tabs__",
                 tabs = tabs,
                 selectedTabIndex = screen.state.selectedTab.ordinal,
-                onTabSelected = { index -> onTabSelected(ConnectionTab.entries[index]) },
+                onTabSelected = selectTab,
                 tabRowPadding = UiDp.dp0,
             )
 
-            if (screen.filteredConnections.isEmpty()) {
-                item {
-                    EmptyState(
-                        scene = emptyScene,
-                        title = emptyTitle,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            } else {
-                connectionItems(screen.filteredConnections, onOpenConnection)
-            }
+            connectionItems(screen.filteredConnections, onOpenConnection)
 
             pageSearchClearance(search.isActive)
         }
