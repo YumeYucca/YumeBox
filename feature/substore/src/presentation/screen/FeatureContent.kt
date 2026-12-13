@@ -44,7 +44,7 @@ fun FeatureContent(
 ) {
     val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<FeatureViewModel>()
-    val screen by viewModel.screenState.collectAsState()
+    val screen by viewModel.uiState.collectAsState()
 
     val host = "127.0.0.1"
     val frontendUrl = "http://$host:${screen.frontendPort}"

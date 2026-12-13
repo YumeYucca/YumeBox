@@ -23,7 +23,8 @@
 package com.github.yumeyucca.yumebox.presentation.viewmodel
 
 import android.app.Application
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.common.util.DeviceUtil
 import com.github.yumeyucca.yumebox.common.util.toast
@@ -59,7 +60,9 @@ class FeatureViewModel(
     store: FeatureStore,
     private val application: Application,
     private val downloadClient: SubStoreDownloadClient,
-) : ViewModel() {
+) : ContractStateViewModel<FeatureViewModel.FeatureScreenState, Unit>(
+    FeatureScreenState(panelType = SubStorePanel.fromIndex(store.selectedPanelType.value)),
+) {
     val allowLanAccess: Preference<Boolean> = store.allowLanAccess
     val backendPort: Preference<Int> = store.backendPort
     val frontendPort: Preference<Int> = store.frontendPort
@@ -70,7 +73,7 @@ class FeatureViewModel(
     private val autoCloseModePreference: Preference<Int> = store.subStoreAutoCloseMode
 
     /** Derived from the stored ordinal; the preference stays the single source of truth. */
-    val autoCloseMode: StateFlow<AutoCloseMode> =
+    private val autoCloseMode: StateFlow<AutoCloseMode> =
         autoCloseModePreference.state
             .map { it.toAutoCloseMode() }
             .stateIn(
@@ -107,7 +110,16 @@ class FeatureViewModel(
         val isJavetLoaded: Boolean = false,
         /** Null when the stored ordinal matches no [SubStorePanel], so no panel URL is offered. */
         val panelType: SubStorePanel? = null,
-    )
+        override val isLoading: Boolean = false,
+        override val error: String? = null,
+        override val message: String? = null,
+    ) : LoadableState<FeatureScreenState> {
+        override fun withLoading(loading: Boolean): FeatureScreenState = copy(isLoading = loading)
+
+        override fun withError(error: String?): FeatureScreenState = copy(error = error)
+
+        override fun withMessage(message: String?): FeatureScreenState = copy(message = message)
+    }
 
     /** Everything the service itself reports; the rest of the screen state is layered on below. */
     private val serviceState: Flow<FeatureScreenState> =
@@ -127,7 +139,7 @@ class FeatureViewModel(
             )
         }
 
-    val screenState: StateFlow<FeatureScreenState> =
+    override val uiState: StateFlow<FeatureScreenState> =
         combine(
                 serviceState,
                 _downloading,
