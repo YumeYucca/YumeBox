@@ -62,7 +62,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -79,6 +78,7 @@ import io.github.neoruaa.glasmio.glass.BottomNavigationContact
 import io.github.neoruaa.glasmio.glass.GlassSurfaceStyle
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop as GlasmioGlassBackdrop
 import io.github.neoruaa.glasmio.glass.createAnimatedBlurComposeRenderEffect
+import io.github.neoruaa.glasmio.icons.SfSymbol
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationScrollHint
 import io.github.neoruaa.glasmio.ui.CompactBottomControlIconSize
@@ -87,10 +87,6 @@ import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
-import io.github.yumeyucca.lucide.ArrowDownUp
-import io.github.yumeyucca.lucide.House
-import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.PackageCheck
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -240,14 +236,7 @@ private fun GlasmioBottomBar(
                     GlasmioTabItem<BottomBarDestination>(
                         key = destination,
                         label = destination.label,
-                        iconContent = { iconModifier, iconSize, tint ->
-                            AppIcon(
-                                imageVector = destination.icon,
-                                contentDescription = destination.label,
-                                modifier = iconModifier.then(Modifier.size(iconSize)),
-                                tint = tint,
-                            )
-                        },
+                        symbol = destination.symbol,
                     )
                 }
             }
@@ -403,10 +392,10 @@ internal fun <T : Any> BottomControlTransition(
     }
 }
 
-enum class BottomBarDestination(val icon: ImageVector) {
-    Home(Lucide.House),
-    Proxy(Lucide.ArrowDownUp),
-    Config(Lucide.PackageCheck);
+enum class BottomBarDestination(val symbol: SfSymbol) {
+    Home(SfSymbol.House),
+    Proxy(SfSymbol.RadioWaves),
+    Config(SfSymbol.SquareStack);
 
     val label: String
         get() =

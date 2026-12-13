@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
@@ -99,6 +100,7 @@ internal fun ProxyTopBar(
                                     onExpandedChange = { sortExpanded = it },
                                     itemCount = ProxySortModes.size,
                                     menuAnchorState = sortAnchor,
+                                    expandFromAnchor = Alignment.End,
                                     externalAnchorBounds = sortAnchor.liveBounds,
                                     anchor = {},
                                 ) { menuBackdrop, close ->

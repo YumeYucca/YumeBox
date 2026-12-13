@@ -35,10 +35,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "YumeBox"
 
-// The Glasmio fork is consumed as source: its icons module no longer packs the SF Symbols catalog, and the
-// host substitutes the published coordinates with these projects. Everything else here stays on Maven Central.
-includeBuild("third_party/Glasmio")
-
 include(
     "api",
     "app",

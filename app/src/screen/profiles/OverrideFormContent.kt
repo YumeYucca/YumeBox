@@ -124,11 +124,6 @@ internal class OverrideAddForm {
     }
 }
 
-/**
- * A row that selects one of [items] through a popup menu. The trailing label and [Lucide.ChevronsUpDown] are host
- * icons: the bundled Glasmio artifact resolves SF Symbols through the Material fallback, which would draw a single
- * up chevron for the popup glyph.
- */
 @Composable
 internal fun <T> ImportTypeRow(
     title: String,
@@ -181,7 +176,6 @@ internal fun <T> ImportTypeRow(
                                     close()
                                 },
                                 checked = item == selected,
-                                reserveIconSpace = false,
                                 backdrop = menuBackdrop,
                             )
                         }

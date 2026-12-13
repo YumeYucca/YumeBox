@@ -160,8 +160,6 @@ internal fun ProfileAddSheetContent(
         partiallyExpanded = true,
         sheetState = sheetState,
         busy = busy,
-        // Short override saves can finish during the compact sheet's size animation.
-        busyCompact = tab == ConfigTab.Subscription,
         busyContent = {
             if (shownProgress != null) {
                 DownloadProgressContent(shownProgress)

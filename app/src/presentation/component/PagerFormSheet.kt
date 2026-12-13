@@ -50,8 +50,7 @@ import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
  * the default. [endActions] add trailing header actions before the confirm check. [tabs] sit under the top bar, as the
  * home editor's segmented control does, so they stay pinned while the body scrolls. [confirmEnabled] keeps the confirm
  * check visible but disabled instead of removing it, so an unmet form condition never makes the header action
- * disappear. [busyContent] replaces the visible body without changing the measured size of the form underneath;
- * [busyCompact] shrinks the sheet to its progress panel and restores the selected detent when editing resumes.
+ * disappear. [busyContent] overlays the form without changing its measured size or selected detent.
  */
 @Composable
 internal fun PagerFormSheet(
@@ -65,7 +64,6 @@ internal fun PagerFormSheet(
     partiallyExpanded: Boolean = true,
     sheetState: GlasmioSheetState? = null,
     busyContent: (@Composable () -> Unit)? = null,
-    busyCompact: Boolean = false,
     endActions: (@Composable () -> Unit)? = null,
     tabs: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -89,7 +87,6 @@ internal fun PagerFormSheet(
         // body without one would leave a dismissible=false sheet with no visible progress and no header actions.
         busy = busy,
         busyContent = busyContent,
-        busyCompact = busyCompact,
         startAction = { AppBottomSheetCloseAction(onClick = onDismiss, enabled = !busy) },
         endAction = {
             endActions?.invoke()

@@ -40,7 +40,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
@@ -60,7 +59,6 @@ import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionGroup
 import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionHost
 import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionStyle
 import io.github.neoruaa.glasmio.glass.GlassSurfaceStyle
-import io.github.neoruaa.glasmio.glass.LocalGlasmioTopBarAnchorSide
 import io.github.neoruaa.glasmio.glass.LocalGlassSurfaceBrightness
 import io.github.neoruaa.glasmio.glass.LocalGlassSurfaceStyle
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
@@ -172,21 +170,15 @@ private fun PageTopBar(
             titleAlpha = titleAlpha,
             navigation = {
                 AppBarActionGroup(Modifier.padding(start = 4.dp).offset(y = 1.dp)) {
-                    CompositionLocalProvider(LocalGlasmioTopBarAnchorSide provides Alignment.Start) {
-                        navigation()
-                    }
+                    navigation()
                 }
             },
             actions = {
                 val slot = Modifier.padding(end = 4.dp).offset(y = 1.dp)
                 if (actionsContent != null) {
-                    CompositionLocalProvider(LocalGlasmioTopBarAnchorSide provides Alignment.End) {
-                        Box(slot) { actionsContent() }
-                    }
+                    Box(slot) { actionsContent() }
                 } else {
-                    AppBarActionGroup(slot) {
-                        CompositionLocalProvider(LocalGlasmioTopBarAnchorSide provides Alignment.End) { actions() }
-                    }
+                    AppBarActionGroup(slot, content = actions)
                 }
             },
         )
