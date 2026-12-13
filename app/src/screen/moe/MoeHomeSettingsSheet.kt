@@ -13,27 +13,24 @@
 
 package com.github.yumeyucca.yumebox.screen.moe
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
-import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
 import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.component.PagerFormSheet
 import io.github.neoruaa.glasmio.ui.GlasmioTextField
-import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
 
 /**
  * The part of the home settings the sheet edits as a draft: it is only written back when the user confirms, so a
@@ -56,23 +53,25 @@ internal fun MoeHomeSettingsSheet(
     // Keep the current text during dismissal; the caller starts a fresh session before opening.
     var quote by remember(session) { mutableStateOf(TextFieldValue(copy.quote, TextRange(copy.quote.length))) }
     var author by remember(session) { mutableStateOf(TextFieldValue(copy.author, TextRange(copy.author.length))) }
-    AppBottomSheet(
+    PagerFormSheet(
         show = show,
         title = YumeTxt.Home.Settings.Title,
-        onDismissRequest = onDismiss,
-        // Two detents, no content sizing: the sheet keeps one height through the keyboard instead of
-        // re-measuring its body on every IME frame.
-        sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = false),
-        endAction = {
-            AppBottomSheetConfirmAction(
-                onClick = {
-                    onSaveCopy(MoeHomeCopy(quote.text, author.text))
-                    onDismiss()
-                },
-            )
+        onDismiss = onDismiss,
+        onConfirm = {
+            onSaveCopy(MoeHomeCopy(quote.text, author.text))
+            onDismiss()
         },
+        partiallyExpanded = true,
     ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UiDp.dp12)) {
+        val selectionColors = LocalTextSelectionColors.current
+        val hiddenHandleSelectionColors =
+            remember(selectionColors.backgroundColor) {
+                TextSelectionColors(
+                    handleColor = Color.Transparent,
+                    backgroundColor = selectionColors.backgroundColor,
+                )
+            }
+        CompositionLocalProvider(LocalTextSelectionColors provides hiddenHandleSelectionColors) {
             FormSheetSection(YumeTxt.Home.Settings.Quote) {
                 GlasmioTextField(
                     value = quote,
