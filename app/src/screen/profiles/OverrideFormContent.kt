@@ -88,20 +88,21 @@ internal class OverrideAddForm {
             OverrideSource.Url -> url.isNotBlank()
         }
 
-    suspend fun submit(context: Context, overrides: OverrideConfigViewModel, onAdded: () -> Unit) {
+    suspend fun submit(context: Context, overrides: OverrideConfigViewModel, onAdded: (String) -> Unit) {
         if (busy || !canSubmit) return
         busy = true
-        try {
+        val saved = try {
             when (source) {
                 OverrideSource.New -> overrides.createConfig(name.trim(), type)
                 OverrideSource.Url -> overrides.importConfigFromUrl(url.trim())
                 OverrideSource.File -> {
                     val file = requireNotNull(uri)
-                    val content = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(file)?.bufferedReader()?.use { it.readText() }
+                    val sourceName = filename
+                    withContext(Dispatchers.IO) {
+                        val content = context.contentResolver.openInputStream(file)?.bufferedReader()?.use { it.readText() }
                             ?: error(YumeTxt.Override.Import.ReadError)
+                        overrides.importConfig(content, sourceName)
                     }
-                    overrides.importConfig(content, filename)
                 }
             }.getOrThrow()
         } catch (error: Exception) {
@@ -119,7 +120,7 @@ internal class OverrideAddForm {
         } finally {
             busy = false
         }
-        onAdded()
+        onAdded(saved.id)
     }
 }
 

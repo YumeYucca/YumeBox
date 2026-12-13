@@ -46,6 +46,8 @@ import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.essenty.backhandler.BackHandler
 import com.github.yumeyucca.yumebox.MainActivity
 import com.github.yumeyucca.yumebox.feature.editor.engine.LocalEditorFocusReady
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalRouteExiting
+import com.github.yumeyucca.yumebox.presentation.navigation.LocalRouteTransitionSettled
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
 import com.github.yumeyucca.yumebox.screen.profiles.ConfigTab
 
@@ -62,11 +64,18 @@ private object PageAnimator : StackAnimator {
     ) {
         var finished by remember(direction, isInitial) { mutableStateOf(isInitial) }
         val entering = direction == Direction.ENTER_FRONT || direction == Direction.ENTER_BACK
+        val exiting = !entering
         pageMotion(direction, isInitial, {
             finished = true
             onFinished()
         }) { modifier ->
-            CompositionLocalProvider(LocalEditorFocusReady provides (entering && finished)) { content(modifier) }
+            CompositionLocalProvider(
+                LocalEditorFocusReady provides (entering && finished),
+                LocalRouteExiting provides exiting,
+                LocalRouteTransitionSettled provides (entering && finished),
+            ) {
+                content(modifier)
+            }
         }
     }
 }

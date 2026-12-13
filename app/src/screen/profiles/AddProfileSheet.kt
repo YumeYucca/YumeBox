@@ -52,7 +52,8 @@ internal fun AddProfileSheet(
     show: Boolean,
     section: ConfigTab,
     overrides: OverrideConfigViewModel,
-    onOverrideAdded: () -> Unit,
+    onOverrideAdded: (String) -> Unit,
+    onDismissFinished: () -> Unit,
     form: ProfileAddFormState,
     onDismiss: () -> Unit,
     onAddProfile:
@@ -211,6 +212,7 @@ internal fun AddProfileSheet(
         actions = actions,
         pager = pager,
         overrideForm = overrideForm,
+        onDismissFinished = onDismissFinished,
         onSubmitOverride = {
             keyboardController?.hide()
             scope.launch { overrideForm.submit(context, overrides, onOverrideAdded) }

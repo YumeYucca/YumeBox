@@ -123,6 +123,7 @@ internal fun ProfileAddSheetContent(
     pager: PagerState,
     overrideForm: OverrideAddForm,
     onSubmitOverride: () -> Unit,
+    onDismissFinished: () -> Unit,
     show: Boolean,
     selectedImportType: ProfileImportType,
     form: ProfileAddFormState,
@@ -153,12 +154,14 @@ internal fun ProfileAddSheetContent(
         show = show,
         title = YumeTxt.Override.Dialog.Create.Title,
         onDismiss = actions.dismiss,
+        onDismissFinished = onDismissFinished,
         onConfirm = confirm,
         confirmEnabled = confirmEnabled,
         partiallyExpanded = true,
         sheetState = sheetState,
         busy = busy,
-        busyCompact = true,
+        // Short override saves can finish during the compact sheet's size animation.
+        busyCompact = tab == ConfigTab.Subscription,
         busyContent = {
             if (shownProgress != null) {
                 DownloadProgressContent(shownProgress)
@@ -168,7 +171,7 @@ internal fun ProfileAddSheetContent(
         },
         tabs = {
             AnimatedVisibility(
-                visible = !busy,
+                visible = !busy || tab == ConfigTab.Overrides,
                 enter =
                     expandVertically(tween(300), expandFrom = Alignment.Top) +
                         fadeIn(tween(220)),

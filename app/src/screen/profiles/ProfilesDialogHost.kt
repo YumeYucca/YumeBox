@@ -27,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
@@ -40,7 +43,8 @@ internal fun ProfilesDialogHost(
     profilesViewModel: ProfilesViewModel,
     homeViewModel: HomeViewModel,
     overrides: OverrideConfigViewModel,
-    onAdded: (ConfigTab) -> Unit,
+    onOverrideAdded: (String) -> Unit,
+    onProfileAdded: () -> Unit,
 ) {
     val context = LocalContext.current
     val downloadProgress by profilesViewModel.downloadProgress.collectAsState()
@@ -57,13 +61,20 @@ internal fun ProfilesDialogHost(
         }
     }
 
+    // Run the page change once the sheet has released its backdrop, only for a successful submission.
+    var afterDismiss by remember(state.addForm.session) { mutableStateOf<(() -> Unit)?>(null) }
     AddProfileSheet(
         show = state.showAdd,
         section = state.addSection,
         overrides = overrides,
-        onOverrideAdded = {
+        onOverrideAdded = { id ->
+            afterDismiss = { onOverrideAdded(id) }
             state.showAdd = false
-            onAdded(ConfigTab.Overrides)
+        },
+        onDismissFinished = {
+            val action = afterDismiss
+            afterDismiss = null
+            action?.invoke()
         },
         form = state.addForm,
         onDismiss = { state.showAdd = false },
@@ -72,7 +83,7 @@ internal fun ProfilesDialogHost(
         },
         downloadProgress = downloadProgress,
         onDownloadComplete = {
-            if (state.showAdd) onAdded(ConfigTab.Subscription)
+            if (state.showAdd) afterDismiss = onProfileAdded
             state.showAdd = false
             profilesViewModel.clearDownloadProgress()
         },

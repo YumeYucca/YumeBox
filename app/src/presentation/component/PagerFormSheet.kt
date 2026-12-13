@@ -59,6 +59,7 @@ internal fun PagerFormSheet(
     title: String,
     onDismiss: () -> Unit,
     onConfirm: (() -> Unit)?,
+    onDismissFinished: (() -> Unit)? = null,
     confirmEnabled: Boolean = true,
     busy: Boolean = false,
     partiallyExpanded: Boolean = true,
@@ -82,6 +83,7 @@ internal fun PagerFormSheet(
         title = title,
         sheetState = state,
         onDismissRequest = onDismiss,
+        onDismissFinished = onDismissFinished,
         dismissible = !busy,
         // AppBottomSheet falls back to its own spinner when no custom busy content is supplied; hiding the
         // body without one would leave a dismissible=false sheet with no visible progress and no header actions.

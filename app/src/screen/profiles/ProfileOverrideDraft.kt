@@ -72,8 +72,7 @@ internal constructor(
     private val profileId: String,
     private val currentProfile: State<Profile?>,
     private val currentIsRunning: State<Boolean>,
-    private val builtInConfigs: State<List<OverrideConfig>>,
-    private val userConfigs: State<List<OverrideConfig>>,
+    configs: State<List<OverrideConfig>>,
     private val context: Context,
     private val scope: CoroutineScope,
     private val configViewModel: OverrideConfigViewModel,
@@ -97,15 +96,13 @@ internal constructor(
     val customRoutingSelected: Boolean
         get() = selection.isEnabled(customRoutingId)
 
-    private val selectableConfigs by derivedStateOf { builtInConfigs.value + userConfigs.value }
+    /** Configs offered by the picker, including already attached ones so they can be removed. */
+    val pickerConfigs: List<OverrideConfig> by configs
 
-    private val selectableById by derivedStateOf { selectableConfigs.associateBy(OverrideConfig::id) }
+    private val selectableById by derivedStateOf { pickerConfigs.associateBy(OverrideConfig::id) }
 
     /** Attached rows in drag order; ids whose config disappeared are skipped. */
     val rowIds: List<String> by derivedStateOf { selection.ids.filter(selectableById::containsKey) }
-
-    /** Configs offered by the picker, including already attached ones so they can be removed. */
-    val pickerConfigs: List<OverrideConfig> by derivedStateOf { selectableConfigs }
 
     /** The row's config; null for an id that is no longer offered, which the row skips. */
     fun configFor(overrideId: String): OverrideConfig? = selectableById[overrideId]
@@ -248,8 +245,11 @@ internal fun rememberProfileOverrideDraft(
     val routingBootstrapper: CustomRoutingBootstrapper = koinInject()
 
     val selection = rememberProfileOverrideSelection(profileId)
-    val builtInConfigs = configViewModel.builtInConfigs.collectAsState()
-    val userConfigs = configViewModel.userConfigs.collectAsState()
+    val configState by configViewModel.uiState.collectAsState()
+    val configs = remember(configState.builtInConfigs, configState.userConfigs) {
+        configState.builtInConfigs + configState.userConfigs
+    }
+    val currentConfigs = rememberUpdatedState(configs)
     val isRunning by homeViewModel.isRunning.collectAsState()
     val currentProfile = rememberUpdatedState(profile)
     val currentIsRunning = rememberUpdatedState(isRunning)
@@ -263,8 +263,7 @@ internal fun rememberProfileOverrideDraft(
                 profileId = profileId,
                 currentProfile = currentProfile,
                 currentIsRunning = currentIsRunning,
-                builtInConfigs = builtInConfigs,
-                userConfigs = userConfigs,
+                configs = currentConfigs,
                 context = context,
                 scope = scope,
                 configViewModel = configViewModel,

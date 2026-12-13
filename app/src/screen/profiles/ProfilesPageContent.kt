@@ -37,10 +37,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideListMenu
 import com.github.yumeyucca.yumebox.feature.override.presentation.screen.OverrideListMenuState
@@ -58,7 +56,6 @@ import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.navigation.ProfileOverrides
 import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.glassBackdropSource
-import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.yumeyucca.lucide.BadgePlus
@@ -96,6 +93,11 @@ internal fun ProfilesPageContent(
     val activeList = if (tab == ConfigTab.Subscription) subscriptionsList else overridesList
     val scrollBehavior = rememberListHeaderScrollBehavior(activeList)
     val overrides = koinViewModel<OverrideConfigViewModel>()
+    // Refresh on return from another screen, independently of pager composition and sheet dismissal.
+    LifecycleResumeEffect(overrides) {
+        overrides.refresh()
+        onPauseOrDispose {}
+    }
     val overrideMenu = remember(tab, isActive) { OverrideListMenuState() }
     val updatingProfiles by profilesViewModel.updatingProfiles.collectAsState()
     val addProfile: () -> Unit = {
@@ -148,11 +150,8 @@ internal fun ProfilesPageContent(
         if (!showMenu && actionsTarget === target) actionsTarget = null
     }
     // Record only while the popup needs the page, and never include the popup in its own sample.
-    val menuBackdrop = if (showMenu) rememberLayerBackdrop() else null
-    val menuOverlay: (@Composable BoxScope.() -> Unit)? =
-        if (tab == ConfigTab.Overrides && isActive) {
-            { OverrideListMenu(overrideMenu) }
-        } else null
+    val showOverrideMenu = isActive && tab == ConfigTab.Overrides && overrideMenu.isOpen
+    val menuBackdrop = if (showMenu || showOverrideMenu) rememberLayerBackdrop() else null
 
     Box(Modifier.fillMaxSize()) {
         AppScaffold(
@@ -166,7 +165,6 @@ internal fun ProfilesPageContent(
                     scrollBehavior = scrollBehavior,
                 )
             },
-            pageOverlay = menuOverlay,
         ) { innerPadding ->
             val padding = combinePaddingValues(scrollBehavior.expandedListPadding(innerPadding), mainInnerPadding)
             val direction = LocalLayoutDirection.current
@@ -210,10 +208,30 @@ internal fun ProfilesPageContent(
                 profilesViewModel = profilesViewModel,
                 homeViewModel = homeViewModel,
                 overrides = overrides,
-                onAdded = { tab = it },
+                onProfileAdded = { tab = ConfigTab.Subscription },
+                onOverrideAdded = { id ->
+                    val index = overrides.uiState.value.userConfigs.indexOfLast { it.id == id }
+                    if (index >= 0) {
+                        // The tab slot and section heading precede the imported cards.
+                        val row = if (index == 0) 0 else index + 2
+                        val layout = overridesList.layoutInfo
+                        val bottom = layout.viewportEndOffset - layout.afterContentPadding
+                        val visible = layout.visibleItemsInfo.any {
+                            it.key == id && it.offset >= 0 && it.offset + it.size <= bottom
+                        }
+                        if (tab != ConfigTab.Overrides) {
+                            overridesList.requestScrollToItem(row)
+                        } else if (!visible) {
+                            scope.launch { overridesList.animateScrollToItem(row) }
+                        }
+                    }
+                    tab = ConfigTab.Overrides
+                },
             )
         }
-        if (target != null && targetProfile != null && menuBackdrop != null) {
+        if (showOverrideMenu && menuBackdrop != null) {
+            OverrideListMenu(overrideMenu, menuBackdrop)
+        } else if (target != null && targetProfile != null && menuBackdrop != null) {
             key(target) {
                 ProfileActionsMenu(
                     anchor = target.anchor,
@@ -269,20 +287,12 @@ private fun ProfilesList(
             }
         }
         items(items = profiles, key = { it.uuid.toString() }) { profile ->
-            val actionsAnchor = rememberGlasmioMenuAnchorState()
-            var card by remember { mutableStateOf<LayoutCoordinates?>(null) }
             ReorderableItem(reorderState, key = profile.uuid.toString()) { _ ->
                 ProfileCard(
                     profile = profile,
                     isDownloading = profile.uuid in updatingProfiles,
-                    actionsAnchor = actionsAnchor,
-                    onActionsClick = {
-                        val bounds = card?.takeIf { it.isAttached }?.boundsInWindow()
-                        if (bounds != null && !bounds.isEmpty) {
-                            onActionsOpen(ProfileActionsTarget(profile, actionsAnchor, bounds))
-                        }
-                    },
-                    modifier = Modifier.longPressDraggableHandle().onGloballyPositioned { card = it },
+                    onActionsClick = { anchor, bounds -> onActionsOpen(ProfileActionsTarget(profile, anchor, bounds)) },
+                    modifier = Modifier.longPressDraggableHandle(),
                 )
             }
         }

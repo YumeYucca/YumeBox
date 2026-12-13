@@ -50,18 +50,6 @@ private data class GeoFileStatus(
     val lastModified: Long?,
 )
 
-/**
- * What the AGE key dialog is doing. [Closed] keeps the last generated key type so the exit tween does not swap the
- * dialog title and reset its fields while it fades out.
- */
-private sealed interface AgeKeyDialog {
-    val hybrid: Boolean
-
-    data class Closed(override val hybrid: Boolean) : AgeKeyDialog
-
-    data class Open(override val hybrid: Boolean) : AgeKeyDialog
-}
-
 @Composable
 fun MetaFeatureScreen(navigator: Navigator) {
     val scrollBehavior = rememberAppScrollBehavior()
@@ -89,8 +77,6 @@ fun MetaFeatureScreen(navigator: Navigator) {
         }
     val lastUpdated = geoStatuses.mapNotNull { it.lastModified }.maxOrNull()
     val lastUpdatedText = remember(lastUpdated) { formatGeoLastUpdated(lastUpdated) }
-    var ageKeyDialog by remember { mutableStateOf<AgeKeyDialog>(AgeKeyDialog.Closed(hybrid = false)) }
-
     AppScaffold(
         topBar = {
             TopBar(
@@ -114,14 +100,7 @@ fun MetaFeatureScreen(navigator: Navigator) {
                     onDownloaded = { geoRefreshKey++ },
                 )
             }
-            item { AgeKeySection { hybrid -> ageKeyDialog = AgeKeyDialog.Open(hybrid = hybrid) } }
         }
-
-        AgeKeyGeneratorDialog(
-            show = ageKeyDialog is AgeKeyDialog.Open,
-            hybrid = ageKeyDialog.hybrid,
-            onDismiss = { ageKeyDialog = AgeKeyDialog.Closed(hybrid = ageKeyDialog.hybrid) },
-        )
     }
 }
 
@@ -175,22 +154,6 @@ private fun GeoXOnlineUpdateSection(
         )
     }
     SectionSummary(YumeTxt.MetaFeature.GeoX.OnlineUpdateSummary.format(lastUpdatedText))
-}
-
-/** The two AGE key generators; [onGenerate] receives whether the hybrid variant was picked. */
-@Composable
-private fun AgeKeySection(onGenerate: (Boolean) -> Unit) {
-    Title(YumeTxt.MetaFeature.AgeKey.Section)
-    AppCard {
-        AppSettingsItem(
-            title = YumeTxt.MetaFeature.AgeKey.X25519Title,
-            behavior = AppSettingsBehavior.Navigate { onGenerate(false) },
-        )
-        AppSettingsItem(
-            title = YumeTxt.MetaFeature.AgeKey.HybridTitle,
-            behavior = AppSettingsBehavior.Navigate { onGenerate(true) },
-        )
-    }
 }
 
 private fun formatGeoLastUpdated(timestamp: Long?): String =

@@ -320,13 +320,12 @@ class AppSettingsViewModel(
 
     override val uiState: StateFlow<AppSettingsUiState> =
         combine(
-                behaviorSectionState,
+                combine(behaviorSectionState, privacySectionState) { behavior, privacy -> behavior to privacy },
                 interfaceSectionState,
                 shizukuAccess,
-                privacySectionState,
                 networkSectionState,
                 moeHomeSectionState,
-            ) { behavior, interfaceSection, shizuku, privacy, network, moe ->
+            ) { (behavior, privacy), interfaceSection, shizuku, network, moe ->
                 AppSettingsUiState(
                     behavior = behavior,
                     interfaceSection = interfaceSection,
@@ -336,7 +335,18 @@ class AppSettingsViewModel(
                     moeHome = moe,
                 )
             }
-            .stateInWhileSubscribed(viewModelScope, AppSettingsUiState())
+            .stateInWhileSubscribed(
+                viewModelScope,
+                // Seed the first frame from the stored settings so restoring the sidebar isn't animated as a toggle.
+                AppSettingsUiState(
+                    behavior = behaviorSectionState.value,
+                    interfaceSection = interfaceSectionState.value,
+                    shizuku = shizukuAccess.value,
+                    privacy = privacySectionState.value,
+                    network = networkSectionState.value,
+                    moeHome = moeHomeSectionState.value,
+                ),
+            )
 
     fun onThemeModeChange(mode: ThemeMode) = themeMode.set(mode)
 
