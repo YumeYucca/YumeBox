@@ -49,6 +49,7 @@ import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
 import com.github.yumeyucca.yumebox.presentation.component.EmptyState
 import com.github.yumeyucca.yumebox.presentation.component.LazyGroupedRow
 import com.github.yumeyucca.yumebox.presentation.component.Title
+import com.github.yumeyucca.yumebox.presentation.component.appOverScrollVertical
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
@@ -154,7 +155,9 @@ internal fun ProvidersContent(
     val section = sections.getOrNull(activeSectionIndex) ?: return
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        // The sheet body is a sibling of the sheet's own drag surface: without the rubber band an edge drag collapses
+        // the sheet instead of bouncing, and the list hands its leftover velocity straight to it.
+        modifier = Modifier.fillMaxSize().appOverScrollVertical(),
         contentPadding = contentPadding,
         overscrollEffect = null,
     ) {
