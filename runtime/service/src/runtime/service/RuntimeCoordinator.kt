@@ -36,6 +36,7 @@ import com.github.yumeyucca.yumebox.core.util.AppVisibilityTracker
 import com.github.yumeyucca.yumebox.core.util.requireBuiltinGeoAssets
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
+import com.github.yumeyucca.yumebox.runtime.api.CoreSlot
 import com.github.yumeyucca.yumebox.runtime.api.Intents
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeControl
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
@@ -410,10 +411,7 @@ object RuntimeCoordinator : RuntimeControl {
         specReadAt = SystemClock.elapsedRealtime()
         publish(
             RuntimeState(
-                owner = owner,
-                mode = mode,
-                phase = RuntimePhase.Starting,
-                startedAt = startedAt,
+                real = CoreSlot(owner = owner, mode = mode, phase = RuntimePhase.Starting, startedAt = startedAt),
                 reloading = reloading,
             )
         )
@@ -586,11 +584,11 @@ object RuntimeCoordinator : RuntimeControl {
             val spec = withContext(Dispatchers.IO) { SessionRuntimeSpecFactory(context).createVpnSpec() }
             service.session.reload(spec)
             StatusProvider.currentProfile = spec.profileName
-            publish(current.copy(reloading = false, lastError = null))
+            publish(current.copy(reloading = false, real = current.real.copy(lastError = null)))
         } catch (error: ReloadRejectedException) {
             ServiceStore().activeProfile = UUID.fromString(error.restored.profileUuid)
             StatusProvider.currentProfile = error.restored.profileName
-            publish(current.copy(reloading = false, lastError = error.message))
+            publish(current.copy(reloading = false, real = current.real.copy(lastError = error.message)))
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -748,11 +746,14 @@ object RuntimeCoordinator : RuntimeControl {
     ) {
         publish(
             RuntimeState(
-                owner = owner,
-                mode = mode,
-                phase = phase,
-                startedAt = startedAt,
-                lastError = lastError,
+                real =
+                    CoreSlot(
+                        owner = owner,
+                        mode = mode,
+                        phase = phase,
+                        startedAt = startedAt,
+                        lastError = lastError,
+                    ),
             )
         )
     }

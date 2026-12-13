@@ -83,7 +83,13 @@ abstract class ContractStateViewModel<State : LoadableState<State>, Effect : Any
     private val contract = ContractStateHolder<State, Effect>(initialState)
 
     protected val _uiState: MutableStateFlow<State> = contract.state
-    val uiState: StateFlow<State> = contract.state.asStateFlow()
+
+    /**
+     * The screen's single state stream. A view model whose state is derived from several stores overrides this with its
+     * own `stateIn`; [updateState] and the other helpers keep working on [_uiState] for the mutable shape.
+     */
+    open val uiState: StateFlow<State>
+        get() = _uiState
     val effect: SharedFlow<Effect> = contract.effect
 
     protected fun updateState(transform: (State) -> State) = contract.update(transform)
@@ -107,7 +113,13 @@ abstract class AndroidContractStateViewModel<State : LoadableState<State>, Effec
     private val contract = ContractStateHolder<State, Effect>(initialState)
 
     protected val _uiState: MutableStateFlow<State> = contract.state
-    val uiState: StateFlow<State> = contract.state.asStateFlow()
+
+    /**
+     * The screen's single state stream. A view model whose state is derived from several stores overrides this with its
+     * own `stateIn`; [updateState] and the other helpers keep working on [_uiState] for the mutable shape.
+     */
+    open val uiState: StateFlow<State>
+        get() = _uiState
     val effect: SharedFlow<Effect> = contract.effect
 
     protected fun updateState(transform: (State) -> State) = contract.update(transform)

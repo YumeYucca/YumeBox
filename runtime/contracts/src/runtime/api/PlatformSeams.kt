@@ -24,20 +24,49 @@ import com.github.yumeyucca.yumebox.core.model.RunMode
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The one authoritative lifecycle state of the local core. [owner] is [RuntimeOwner.VpnService] or
- * [RuntimeOwner.RootDaemon] while anything is starting, running or stopping; [mode] is the concrete run mode of that
- * owner. [lastError] survives into Idle/Failed so callers can show why the last session ended. [generation] increases
- * on every published transition.
+ * One core process and its lifecycle. [owner] is [RuntimeOwner.VpnService] or [RuntimeOwner.RootDaemon] while anything
+ * is starting, running or stopping; [mode] is the concrete run mode of that owner. [lastError] survives into
+ * Idle/Failed so callers can show why the last session ended.
  */
-data class RuntimeState(
+data class CoreSlot(
     val owner: RuntimeOwner = RuntimeOwner.None,
     val mode: RunMode? = null,
     val phase: RuntimePhase = RuntimePhase.Idle,
     val startedAt: Long? = null,
     val lastError: String? = null,
+) {
+    val active: Boolean
+        get() = phase.active
+}
+
+/**
+ * The one authoritative lifecycle state of the runtime. [real] is the core that serves traffic; the preview core, when
+ * one runs, is tracked separately so it can never be mistaken for the real one. [generation] increases on every
+ * published transition.
+ *
+ * [owner]/[mode]/[phase]/[startedAt]/[lastError]/[active] read the [real] slot: they are the previous flat shape,
+ * kept as views so existing readers stay source-compatible with the slot model.
+ */
+data class RuntimeState(
+    val real: CoreSlot = CoreSlot(),
     val reloading: Boolean = false,
     val generation: Long = 0L,
 ) {
+    val owner: RuntimeOwner
+        get() = real.owner
+
+    val mode: RunMode?
+        get() = real.mode
+
+    val phase: RuntimePhase
+        get() = real.phase
+
+    val startedAt: Long?
+        get() = real.startedAt
+
+    val lastError: String?
+        get() = real.lastError
+
     val active: Boolean
         get() = phase.active
 }

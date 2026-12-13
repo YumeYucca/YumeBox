@@ -22,16 +22,18 @@
 
 package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.data.model.*
 import com.github.yumeyucca.yumebox.data.store.TrafficStatisticsStore
 import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 
-class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStatisticsStore) : ViewModel() {
+class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStatisticsStore) :
+    ContractStateViewModel<TrafficStatisticsUiState, Unit>(TrafficStatisticsUiState()) {
     private val _selectedTimeRange = MutableStateFlow(StatisticsTimeRange.TODAY)
 
     /** The picked tab, published before the derived data: the segmented row must move on the tap, not on the query. */
@@ -40,7 +42,7 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
     // Every range and chart source stays subscribed across switches, so a switch re-derives from cached rows and
     // never waits on a query that has to be restarted. Derivation runs off the main thread: a live write can arrive
     // while the list is in composition, and summing the week's rows there would drop frames.
-    val uiState: StateFlow<TrafficStatisticsUiState> =
+    override val uiState: StateFlow<TrafficStatisticsUiState> =
         combine(
             trafficStatisticsStore.getTodayAppUsagesFlow(),
             trafficStatisticsStore.getDailyTotalsFlow(StatisticsTimeRange.WEEK),
@@ -241,7 +243,16 @@ data class TrafficStatisticsUiState(
     val topApps: List<AppTrafficUsage> = emptyList(),
     val chartBars: List<BarChartItem> = emptyList(),
     val chartAverage: Long = 0L,
-)
+    override val isLoading: Boolean = false,
+    override val error: String? = null,
+    override val message: String? = null,
+) : LoadableState<TrafficStatisticsUiState> {
+    override fun withLoading(loading: Boolean): TrafficStatisticsUiState = copy(isLoading = loading)
+
+    override fun withError(error: String?): TrafficStatisticsUiState = copy(error = error)
+
+    override fun withMessage(message: String?): TrafficStatisticsUiState = copy(message = message)
+}
 
 /**
  * Transfer totals of the selected [StatisticsTimeRange]. The range is the period, so this type carries no timestamp at
