@@ -22,7 +22,8 @@
 
 package com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel
 
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
@@ -41,9 +42,7 @@ import java.net.URLDecoder
 import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -51,12 +50,28 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
+data class OverrideConfigUiState(
+    val builtInConfigs: List<OverrideConfig> = emptyList(),
+    val userConfigs: List<OverrideConfig> = emptyList(),
+    val usageCountMap: Map<String, Int> = emptyMap(),
+    val pendingRevealConfigId: String? = null,
+    override val isLoading: Boolean = false,
+    override val error: String? = null,
+    override val message: String? = null,
+) : LoadableState<OverrideConfigUiState> {
+    override fun withLoading(loading: Boolean): OverrideConfigUiState = copy(isLoading = loading)
+
+    override fun withError(error: String?): OverrideConfigUiState = copy(error = error)
+
+    override fun withMessage(message: String?): OverrideConfigUiState = copy(message = message)
+}
+
 class OverrideConfigViewModel(
     private val configRepo: OverrideConfigStore,
     private val resolver: OverrideResolver,
     private val bindingProvider: ProfileBindingProvider,
     private val activeProfileOverrideReloader: ActiveProfileOverrideReloader,
-) : ViewModel() {
+) : ContractStateViewModel<OverrideConfigUiState, Unit>(OverrideConfigUiState()) {
     companion object {
         private const val TAG = "OverrideConfigViewModel"
         private const val NETWORK_IMPORT_CONNECT_TIMEOUT_MS = 15_000
@@ -64,17 +79,6 @@ class OverrideConfigViewModel(
         private const val NETWORK_IMPORT_MAX_BYTES = 5L * BYTES_PER_MEBIBYTE
     }
 
-    private val _builtInConfigs = MutableStateFlow<List<OverrideConfig>>(emptyList())
-    val builtInConfigs: StateFlow<List<OverrideConfig>> = _builtInConfigs.asStateFlow()
-
-    private val _userConfigs = MutableStateFlow<List<OverrideConfig>>(emptyList())
-    val userConfigs: StateFlow<List<OverrideConfig>> = _userConfigs.asStateFlow()
-
-    private val _usageCountMap = MutableStateFlow<Map<String, Int>>(emptyMap())
-    val usageCountMap: StateFlow<Map<String, Int>> = _usageCountMap.asStateFlow()
-
-    private val _pendingRevealConfigId = MutableStateFlow<String?>(null)
-    val pendingRevealConfigId: StateFlow<String?> = _pendingRevealConfigId.asStateFlow()
     private val refreshMutex = Mutex()
 
     init {
@@ -103,7 +107,7 @@ class OverrideConfigViewModel(
                         if (error is CancellationException) throw error
                         Timber.tag(TAG).e(error, "Failed to load built-in overrides")
                     }
-                    .getOrDefault(_builtInConfigs.value)
+                    .getOrDefault(_uiState.value.builtInConfigs)
                 val users = runCatching {
                     configRepo.getUserConfigs()
                 }
@@ -111,9 +115,8 @@ class OverrideConfigViewModel(
                         if (error is CancellationException) throw error
                         Timber.tag(TAG).e(error, "Failed to load imported overrides")
                     }
-                    .getOrDefault(_userConfigs.value)
-                _builtInConfigs.value = builtIns
-                _userConfigs.value = users
+                    .getOrDefault(_uiState.value.userConfigs)
+                _uiState.update { it.copy(builtInConfigs = builtIns, userConfigs = users) }
                 loadUsageCounts()
             } catch (error: CancellationException) {
                 // A cancelled refresh must not be logged or treated as a load failure.
@@ -127,7 +130,7 @@ class OverrideConfigViewModel(
     }
 
     fun getConfigById(id: String): OverrideConfig? =
-        _builtInConfigs.value.find { it.id == id } ?: _userConfigs.value.find { it.id == id }
+        _uiState.value.builtInConfigs.find { it.id == id } ?: _uiState.value.userConfigs.find { it.id == id }
 
     suspend fun getConfigContent(configId: String): String? = configRepo.getConfigContent(configId)
 
@@ -154,7 +157,7 @@ class OverrideConfigViewModel(
                 updatedAt = now,
             )
         configRepo.save(config)
-        _pendingRevealConfigId.value = config.id
+        _uiState.update { it.copy(pendingRevealConfigId = config.id) }
         refreshNow()
         config
     }
@@ -201,7 +204,7 @@ class OverrideConfigViewModel(
 
     fun reorderUserConfigs(fromIndex: Int, toIndex: Int) {
         viewModelScope.launch {
-            val currentConfigs = _userConfigs.value
+            val currentConfigs = _uiState.value.userConfigs
             if (fromIndex !in currentConfigs.indices || fromIndex == toIndex) return@launch
 
             val reorderedConfigs =
@@ -209,7 +212,7 @@ class OverrideConfigViewModel(
                     val moving = configs.removeAt(fromIndex)
                     configs.add(toIndex.coerceIn(0, configs.size), moving)
                 }
-            _userConfigs.value = reorderedConfigs
+            _uiState.update { it.copy(userConfigs = reorderedConfigs) }
 
             runCatching { configRepo.reorderUserConfigs(reorderedConfigs.map(OverrideConfig::id)) }
                 .onFailure { error ->
@@ -251,7 +254,7 @@ class OverrideConfigViewModel(
 
         return runCatching {
             configRepo.save(config)
-            _pendingRevealConfigId.value = config.id
+            _uiState.update { it.copy(pendingRevealConfigId = config.id) }
             refreshNow()
             config
         }
@@ -322,14 +325,14 @@ class OverrideConfigViewModel(
         }
 
     fun consumePendingRevealConfig(configId: String) {
-        if (_pendingRevealConfigId.value == configId) {
-            _pendingRevealConfigId.value = null
+        if (_uiState.value.pendingRevealConfigId == configId) {
+            _uiState.update { it.copy(pendingRevealConfigId = null) }
         }
     }
 
     private suspend fun loadUsageCounts() {
-        val ids = (_builtInConfigs.value + _userConfigs.value).map { it.id }
-        _usageCountMap.value = resolver.getOverrideUsageCounts(ids)
+        val ids = (_uiState.value.builtInConfigs + _uiState.value.userConfigs).map { it.id }
+        _uiState.update { it.copy(usageCountMap = resolver.getOverrideUsageCounts(ids)) }
     }
 }
 

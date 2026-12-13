@@ -61,10 +61,11 @@ fun OverrideList(
     onOpenCodeEditor: (OverrideConfig) -> Unit,
     header: LazyListScope.() -> Unit = {},
 ) {
-    val builtInConfigs by viewModel.builtInConfigs.collectAsState()
-    val userConfigs by viewModel.userConfigs.collectAsState()
-    val usageCountMap by viewModel.usageCountMap.collectAsState()
-    val pendingRevealConfigId by viewModel.pendingRevealConfigId.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val builtInConfigs = uiState.builtInConfigs
+    val userConfigs = uiState.userConfigs
+    val usageCountMap = uiState.usageCountMap
+    val pendingRevealConfigId = uiState.pendingRevealConfigId
 
     val context = LocalContext.current
     var renameTarget by remember { mutableStateOf<OverrideConfig?>(null) }
@@ -75,7 +76,7 @@ fun OverrideList(
     // Resolve by key: headings and built-ins never participate in the user's drag order.
     val reorderState =
         rememberReorderableLazyListState(listState) { from, to ->
-            val current = viewModel.userConfigs.value
+            val current = uiState.userConfigs
             val source = current.indexOfFirst { it.id == from.key }
             val destination = current.indexOfFirst { it.id == to.key }
             if (source >= 0 && destination >= 0) viewModel.reorderUserConfigs(source, destination)
