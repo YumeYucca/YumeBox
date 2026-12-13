@@ -40,6 +40,7 @@ import com.github.yumeyucca.yumebox.runtime.api.Intents
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeControl
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeStartSource
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeState
 import com.github.yumeyucca.yumebox.runtime.api.VpnPermissionRequired
@@ -68,10 +69,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -154,6 +157,21 @@ object RuntimeCoordinator : RuntimeControl {
     val previewNodeState: StateFlow<PreviewNodeState>
         get() = preview.state
 
+    /**
+     * One answer to "who owns the runtime": the remote controller, a local core, or nobody.
+     *
+     * Preview gating used to re-derive this from the store on every state emission, so a remote attach that published
+     * no local state never woke the loop. [route] observes both inputs.
+     */
+    val route: StateFlow<RuntimeRoute> =
+        combine(state, RemoteControllerStore.observeActive()) { runtime, remote ->
+            when {
+                remote -> RuntimeRoute.Remote
+                runtime.phase.isActiveOrStopping || runtime.owner != RuntimeOwner.None -> RuntimeRoute.Local
+                else -> RuntimeRoute.Idle
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, RuntimeRoute.Idle)
+
     init {
         scope.launch { observePreviewRuntime() }
     }
@@ -190,20 +208,18 @@ object RuntimeCoordinator : RuntimeControl {
 
     /** Whether the node list should be served by the inspect-only process. */
     suspend fun usePreviewForNodes(): Boolean =
-        !state.value.phase.isActiveOrStopping &&
-            !RemoteControllerStore.isActive() &&
+        route.value == RuntimeRoute.Idle &&
             withContext(Dispatchers.IO) { preview.hasActiveProfile() }
 
     private fun observePreviewRuntime() {
         scope.launch {
-            combine(AppVisibilityTracker.isForeground, state) { foreground, runtime -> foreground to runtime }
-                .collectLatest { (foreground, runtime) ->
-                    val realCoreOwnsRuntime =
-                        runtime.phase.isActiveOrStopping || RemoteControllerStore.isActive()
+            combine(AppVisibilityTracker.isForeground, route) { foreground, current -> foreground to current }
+                .collectLatest { (foreground, currentRoute) ->
                     // The profile probe is a SQLite read; keep it off whatever thread published the state.
                     val hasActiveProfile = withContext(Dispatchers.IO) { preview.hasActiveProfile() }
                     when {
-                        !foreground || realCoreOwnsRuntime -> withContext(Dispatchers.IO) { preview.stop() }
+                        !foreground || currentRoute != RuntimeRoute.Idle ->
+                            withContext(Dispatchers.IO) { preview.stop() }
                         !hasActiveProfile -> preview.reset()
                         else ->
                             runCatching { preview.ensureRunning() }.onFailure { error ->

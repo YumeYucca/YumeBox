@@ -24,6 +24,9 @@ package com.github.yumeyucca.yumebox.data.store
 
 import com.github.yumeyucca.yumebox.data.model.RemoteBackend
 import com.tencent.mmkv.MMKV
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Local runtime that was paused so the app could attach to an external controller. Names are stored as strings so this
@@ -117,5 +120,19 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
         private val gate by lazy { RemoteControllerStore(MMKVProvider().getMMKV(MMKV_ID)) }
 
         fun isActive(): Boolean = gate.isActive()
+
+        /**
+         * [isActive] as a flow, so a caller that only reacts to state changes still notices the remote controller
+         * attaching or detaching. Every input of [isActive] is observed; the value re-reads the store so the answer
+         * cannot drift from the synchronous check.
+         */
+        fun observeActive(): Flow<Boolean> =
+            combine(
+                    gate.controllerEnabled.state,
+                    gate.controllerAttached.state,
+                    gate.activeBackendId.state,
+                    gate.backends.state,
+                ) { _, _, _, _ -> gate.isActive() }
+                .distinctUntilChanged()
     }
 }
