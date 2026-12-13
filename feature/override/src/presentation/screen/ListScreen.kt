@@ -27,28 +27,25 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.presentation.component.*
+import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Stable
 class OverrideListMenuState {
     internal var target by mutableStateOf<OverrideActionTarget?>(null)
-}
-
-@Composable
-fun BoxScope.OverrideListMenu(state: OverrideListMenuState) {
-    OverrideConfigActionsMenu(show = state.target != null, onDismiss = { state.target = null }, target = state.target)
+    val isOpen: Boolean get() = target != null
 }
 
 @Composable
@@ -65,14 +62,13 @@ fun OverrideList(
     val builtInConfigs = uiState.builtInConfigs
     val userConfigs = uiState.userConfigs
     val usageCountMap = uiState.usageCountMap
-    val pendingRevealConfigId = uiState.pendingRevealConfigId
 
     val context = LocalContext.current
     var renameTarget by remember { mutableStateOf<OverrideConfig?>(null) }
+    var deleteTarget by remember { mutableStateOf<OverrideConfig?>(null) }
+    var showDelete by remember { mutableStateOf(false) }
     var exportTargetConfig by remember { mutableStateOf<OverrideConfig?>(null) }
 
-    val builtInItems = remember(builtInConfigs, usageCountMap) { builtInConfigs.toListItems(usageCountMap) }
-    val userItems = remember(userConfigs, usageCountMap) { userConfigs.toListItems(usageCountMap) }
     // Resolve by key: headings and built-ins never participate in the user's drag order.
     val reorderState =
         rememberReorderableLazyListState(listState) { from, to ->
@@ -105,69 +101,48 @@ fun OverrideList(
             exportTargetConfig = null
         }
 
-    val exportConfig: (OverrideConfig) -> Unit = { config ->
-        exportTargetConfig = config
-        exportConfigLauncher.launch("${config.name}.${config.contentType.extension}")
-    }
-
-    fun openActionsMenu(item: OverrideConfigListItem, isBuiltIn: Boolean, anchor: AppPopupAnchor) {
-        val config = item.config
-        menu.target =
-            OverrideActionTarget(
-                anchor = anchor,
-                isBuiltIn = isBuiltIn,
-                isInUse = item.isInUse,
-                onEdit = { onOpenCodeEditor(config) },
-                onRename = { renameTarget = config },
-                onExport = { exportConfig(config) },
-                onDelete = if (isBuiltIn) null else ({ viewModel.deleteConfig(config.id) }),
-            )
-    }
-
-    // Configs can be edited elsewhere (routing presets, the code editor), so the counts and the
-    // rule-usage map are re-read whenever this list comes back to the foreground.
-    LifecycleResumeEffect(viewModel) {
-        viewModel.refresh()
-        onPauseOrDispose {}
-    }
-
-    // The user section starts with one heading. Wait for the saved item before consuming the reveal.
-    LaunchedEffect(pendingRevealConfigId, userItems) {
-        val id = pendingRevealConfigId ?: return@LaunchedEffect
-        val index = userItems.indexOfFirst { it.config.id == id }
-        if (index < 0) return@LaunchedEffect
-        listState.animateScrollToItem(if (index == 0) 0 else index + 1)
-        viewModel.consumePendingRevealConfig(id)
+    fun openActionsMenu(config: OverrideConfig, isBuiltIn: Boolean, anchor: GlasmioMenuAnchorState, bounds: Rect) {
+        if (menu.isOpen) return
+        menu.target = OverrideActionTarget(anchor, bounds, isBuiltIn) { action ->
+            val current = viewModel.getConfigById(config.id) ?: return@OverrideActionTarget
+            when (action) {
+                OverrideAction.Edit -> onOpenCodeEditor(current)
+                OverrideAction.Rename -> renameTarget = current
+                OverrideAction.Export -> {
+                    exportTargetConfig = current
+                    exportConfigLauncher.launch("${current.name}.${current.contentType.extension}")
+                }
+                OverrideAction.Delete -> {
+                    deleteTarget = current
+                    showDelete = true
+                }
+            }
+        }
     }
 
     ScreenLazyColumn(scrollBehavior = scrollBehavior, innerPadding = innerPadding, lazyListState = listState) {
         header()
-        if (userItems.isNotEmpty()) {
+        if (userConfigs.isNotEmpty()) {
             item(key = "__override_user__") { Title(YumeTxt.Override.Section.User) }
-            items(userItems, key = { it.config.id }, contentType = { "override-user" }) { item ->
-                val anchor = rememberAppPopupAnchor()
-                ReorderableItem(state = reorderState, key = item.config.id) { isDragging ->
-                    OverrideCardSlot(
-                        item = item,
-                        isBuiltIn = false,
+            items(userConfigs, key = { it.id }, contentType = { "override-user" }) { config ->
+                ReorderableItem(state = reorderState, key = config.id) { isDragging ->
+                    OverrideConfigCard(
+                        config = config,
+                        isInUse = (usageCountMap[config.id] ?: 0) > 0,
                         isDragging = isDragging,
-                        actionsMenuAnchor = anchor,
-                        onActionsClick = { openActionsMenu(item, false, anchor) },
+                        onActionsClick = { anchor, bounds -> openActionsMenu(config, false, anchor, bounds) },
                         modifier = Modifier.longPressDraggableHandle(),
                     )
                 }
             }
         }
-        if (builtInItems.isNotEmpty()) {
+        if (builtInConfigs.isNotEmpty()) {
             item(key = "__override_builtin__") { Title(YumeTxt.Override.Section.BuiltIn) }
-            items(builtInItems, key = { it.config.id }, contentType = { "override-builtin" }) { item ->
-                val anchor = rememberAppPopupAnchor()
-                OverrideCardSlot(
-                    item = item,
-                    isBuiltIn = true,
-                    isDragging = false,
-                    actionsMenuAnchor = anchor,
-                    onActionsClick = { openActionsMenu(item, true, anchor) },
+            items(builtInConfigs, key = { it.id }, contentType = { "override-builtin" }) { config ->
+                OverrideConfigCard(
+                    config = config,
+                    isInUse = (usageCountMap[config.id] ?: 0) > 0,
+                    onActionsClick = { anchor, bounds -> openActionsMenu(config, true, anchor, bounds) },
                 )
             }
         }
@@ -181,37 +156,19 @@ fun OverrideList(
         },
         onDismiss = { renameTarget = null },
     )
-}
-
-@Composable
-private fun OverrideCardSlot(
-    item: OverrideConfigListItem,
-    isBuiltIn: Boolean,
-    isDragging: Boolean,
-    actionsMenuAnchor: AppPopupAnchor,
-    onActionsClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    OverrideConfigCard(
-        config = item.config,
-        isDragging = isDragging,
-        isInUse = item.isInUse,
-        isBuiltIn = isBuiltIn,
-        actionsMenuAnchor = actionsMenuAnchor,
-        onActionsClick = onActionsClick,
-        modifier = modifier,
-    )
-}
-
-private data class OverrideConfigListItem(
-    val config: OverrideConfig,
-    val isInUse: Boolean,
-)
-
-private fun List<OverrideConfig>.toListItems(usageCountMap: Map<String, Int>): List<OverrideConfigListItem> =
-    map { config ->
-        OverrideConfigListItem(
-            config = config,
-            isInUse = (usageCountMap[config.id] ?: 0) > 0,
+    deleteTarget?.let { config ->
+        DeleteConfigDialog(
+            show = showDelete,
+            name = config.name,
+            inUse = (usageCountMap[config.id] ?: 0) > 0,
+            onConfirm = {
+                if (showDelete) {
+                    showDelete = false
+                    viewModel.deleteConfig(config.id)
+                }
+            },
+            onDismiss = { showDelete = false },
+            onDismissFinished = { deleteTarget = null },
         )
     }
+}

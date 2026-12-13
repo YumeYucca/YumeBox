@@ -22,36 +22,39 @@
 
 package com.github.yumeyucca.yumebox.presentation.theme
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.ThemeMode
-import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.LocalGlasmioDisplayCutoutFixEnabled
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
+import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
+import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
+import io.github.neoruaa.glasmio.icons.MaterialGlasmioIconResolver
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-internal val LocalPlatformSystemUiEffect = compositionLocalOf<@Composable (isDark: Boolean) -> Unit> { {} }
+internal val LocalPlatformSystemUiEffect =
+    compositionLocalOf<@Composable (isDark: Boolean) -> Unit> { {} }
 
 /**
  * Whether this mode resolves to a dark colour scheme.
  *
- * [ThemeMode.Auto] follows the system; the explicit modes pin the answer so a user who picked "Light" keeps a light UI
- * even when the system is dark. Every surface that needs to know (theme, moe home, system UI) asks this one question
- * instead of re-deriving the mapping.
+ * [ThemeMode.Auto] follows the system; the explicit modes pin the answer so a user who picked
+ * "Light" keeps a light UI even when the system is dark. Every surface that needs to know (theme,
+ * moe home, system UI) asks this one question instead of re-deriving the mapping.
  */
 @Composable
 fun ThemeMode.isDark(): Boolean =
@@ -82,28 +85,51 @@ fun YumeTheme(
 
     val accent = colorScheme.primary
     val glassScheme = remember(isDark, accent) { glasmioColorScheme(isDark, accent) }
-    // The activity owns window insets. Liquid glass only changes the material, never the page recording.
+    // The activity owns window insets. Liquid glass only changes the material, never the page
+    // recording.
     CompositionLocalProvider(LocalGlasmioDisplayCutoutFixEnabled provides false) {
-        GlasmioTheme(
-            isDark = isDark,
-            colorScheme = glassScheme,
-            appearance = GlassAppearance(liquidGlassEnabled = liquidGlass),
-        ) {
-            MiuixTheme(colors = colorScheme) {
-                ProvideAppTokens {
-                    // The root records just the window background; every page then records its own body into the
-                    // layer its route owns, so glass overlays sample the page instead of the shell.
-                    GlasmioBackdropHost(
-                        modifier = Modifier.fillMaxSize(),
-                        sampledContent = {
-                            Box(Modifier.fillMaxSize().background(AppTheme.scheme.surface))
-                        },
-                        overlayContent = { content() },
-                    )
+        GlasmioIconProvider(resolver = AppGlasmioIconResolver) {
+            GlasmioTheme(
+                isDark = isDark,
+                colorScheme = glassScheme,
+                appearance = GlassAppearance(liquidGlassEnabled = liquidGlass),
+            ) {
+                MiuixTheme(colors = colorScheme) {
+                    ProvideAppTokens {
+                        // The root records just the window background; every page then records its
+                        // own body into
+                        // the layer its route owns, so glass overlays sample the page instead of
+                        // the shell.
+                        GlasmioBackdropHost(
+                            sampledColor = AppTheme.scheme.surface,
+                            modifier = Modifier.fillMaxSize(),
+                            overlayContent = { content() },
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * The fork draws its chrome with Apple symbol names but ships Apache-2.0 Material fallbacks, since
+ * the Apple symbol font is not redistributable and this build installs no symbol typeface.
+ * Material's arrow is the wrong fallback for a disclosure, so `chevron.forward`/`chevron.backward`
+ * keep the thin chevron shape the controls intend, while `arrow.forward`/`arrow.backward` stay
+ * arrows.
+ */
+private object AppGlasmioIconResolver : GlasmioIconResolver {
+    override fun resolve(systemName: String): ImageVector =
+        MaterialGlasmioIconResolver.resolve(
+            when {
+                systemName.startsWith("chevron.forward") ->
+                    systemName.replaceFirst("chevron.forward", "chevron.right")
+                systemName.startsWith("chevron.backward") ->
+                    systemName.replaceFirst("chevron.backward", "chevron.left")
+                else -> systemName
+            }
+        )
 }
 
 /** Scope a control's own glass source without installing another theme. */

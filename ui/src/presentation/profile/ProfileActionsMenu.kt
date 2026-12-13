@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
@@ -78,8 +79,41 @@ fun ProfileActionsMenu(
 ) {
     val strings = YumeTxt.Component.ProfileCard
     val canUpdate = profile.type == Profile.Type.Url
+    val enabled = !isDownloading
+    ConfigCardMenu(anchor, cardBounds, backdrop, if (canUpdate) 5 else 4, onClosed) { menuBackdrop, select ->
+        MenuRow(
+            text = if (profile.active) strings.Disable else strings.Enable,
+            icon = MiuixIcons.Symbol.Play,
+            backdrop = menuBackdrop,
+            enabled = enabled,
+        ) { select(ProfileAction.Toggle) }
+        MenuRow(strings.Edit, MiuixIcons.Symbol.Edit, menuBackdrop, enabled) { select(ProfileAction.Edit) }
+        MenuRow(
+            text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
+            icon = MiuixIcons.Symbol.Settings,
+            backdrop = menuBackdrop,
+            enabled = enabled,
+        ) { select(ProfileAction.OverrideSettings) }
+        if (canUpdate) {
+            MenuRow(strings.Update, MiuixIcons.Symbol.Refresh, menuBackdrop, enabled) { select(ProfileAction.Update) }
+        }
+        MenuRow(strings.Delete, MiuixIcons.Symbol.Delete, menuBackdrop, enabled, destructive = true) {
+            select(ProfileAction.Delete)
+        }
+    }
+}
+
+@Composable
+fun <T : Any> ConfigCardMenu(
+    anchor: GlasmioMenuAnchorState,
+    cardBounds: Rect,
+    backdrop: Backdrop,
+    itemCount: Int,
+    onClosed: (T?) -> Unit,
+    content: @Composable (Backdrop, (T) -> Unit) -> Unit,
+) {
     var expanded by remember { mutableStateOf(true) }
-    var pending by remember { mutableStateOf<ProfileAction?>(null) }
+    var pending by remember { mutableStateOf<T?>(null) }
     val finish by rememberUpdatedState(onClosed)
     // A partially scrolled card can be tapped below a fully clipped badge. Never wait for that badge to appear.
     val badgeBounds = remember(anchor) { anchor.bounds?.takeUnless { it.isEmpty } }
@@ -88,38 +122,18 @@ fun ProfileActionsMenu(
         GlasmioMenu(
             expanded = expanded,
             onExpandedChange = { expanded = it },
-            itemCount = if (canUpdate) 5 else 4,
+            itemCount = itemCount,
             menuAnchorState = anchor,
             externalAnchorBounds = badgeBounds ?: cardBounds,
             morphFromAnchor = badgeBounds != null,
             anchor = {},
             onClosed = { finish(pending) },
         ) { menuBackdrop, close ->
-            val select: (ProfileAction) -> Unit = { action ->
-                if (expanded && !isDownloading) {
+            content(menuBackdrop) { action ->
+                if (expanded && pending == null) {
                     pending = action
                     close()
                 }
-            }
-            val enabled = !isDownloading
-            MenuRow(
-                text = if (profile.active) strings.Disable else strings.Enable,
-                icon = MiuixIcons.Symbol.Play,
-                backdrop = menuBackdrop,
-                enabled = enabled,
-            ) { select(ProfileAction.Toggle) }
-            MenuRow(strings.Edit, MiuixIcons.Symbol.Edit, menuBackdrop, enabled) { select(ProfileAction.Edit) }
-            MenuRow(
-                text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
-                icon = MiuixIcons.Symbol.Settings,
-                backdrop = menuBackdrop,
-                enabled = enabled,
-            ) { select(ProfileAction.OverrideSettings) }
-            if (canUpdate) {
-                MenuRow(strings.Update, MiuixIcons.Symbol.Refresh, menuBackdrop, enabled) { select(ProfileAction.Update) }
-            }
-            MenuRow(strings.Delete, MiuixIcons.Symbol.Delete, menuBackdrop, enabled, destructive = true) {
-                select(ProfileAction.Delete)
             }
         }
     }
@@ -134,11 +148,23 @@ private fun MenuRow(
     destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
+    ConfigMenuRow(text, remember(icon) { icon.toImageVector() }, backdrop, enabled, destructive, onClick)
+}
+
+@Composable
+fun ConfigMenuRow(
+    text: String,
+    icon: ImageVector,
+    backdrop: Backdrop,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
     GlasmioMenuItem(
         title = text,
         icon = {
             AppIcon(
-                imageVector = remember(icon) { icon.toImageVector() },
+                imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(UiDp.dp20),
                 tint = if (destructive) GlasmioTheme.colors.destructive else GlasmioTheme.colors.content,

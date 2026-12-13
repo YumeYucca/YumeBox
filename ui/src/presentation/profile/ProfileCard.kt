@@ -24,9 +24,17 @@ package com.github.yumeyucca.yumebox.presentation.profile
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,21 +49,18 @@ import com.github.yumeyucca.yumebox.presentation.util.*
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import kotlin.math.roundToInt
 
 /** 整张卡片共用一个点击入口。右上角图标只展示状态并提供菜单锚点。 */
 @Composable
 fun ProfileCard(
     profile: Profile,
-    actionsAnchor: GlasmioMenuAnchorState,
-    onActionsClick: () -> Unit,
+    onActionsClick: (GlasmioMenuAnchorState, Rect) -> Unit,
     modifier: Modifier = Modifier,
     isDownloading: Boolean = false,
+    animateWave: Boolean = true,
 ) {
-    val spacing = AppTheme.spacing
-    val sizes = AppTheme.sizes
-    val colorScheme = AppTheme.scheme
-
     val traffic = profile.trafficPreview
     val expiry = profile.expiryPreview
     val progressColor = profileActiveColor(profile)
@@ -79,19 +84,54 @@ fun ProfileCard(
             }
         }
 
+    val strings = YumeTxt.Component.ProfileCard
+    ConfigCard(
+        name = profile.name,
+        active = profile.active,
+        status = if (profile.active) strings.CurrentProfile else strings.NotEnabled,
+        onActionsClick = onActionsClick,
+        modifier = modifier,
+        enabled = !isDownloading,
+        activeColor = progressColor,
+    ) {
+        ProfileTrafficSummary(
+            traffic = traffic,
+            expiry = expiry,
+            fallbackInfoText = fallbackInfoText,
+            animateWave = animateWave,
+        )
+    }
+}
+
+/** The whole card opens the menu, even when its status icon has scrolled out of view. */
+@Composable
+fun ConfigCard(
+    name: String,
+    active: Boolean,
+    status: String,
+    onActionsClick: (GlasmioMenuAnchorState, Rect) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    activeColor: Color = AppTheme.scheme.accent,
+    summary: @Composable () -> Unit,
+) {
+    val spacing = AppTheme.spacing
+    val colorScheme = AppTheme.scheme
+    val actionsAnchor = rememberGlasmioMenuAnchorState()
+    val cardHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val open = {
+        val bounds = cardHolder[0]?.takeIf { it.isAttached }?.boundsInWindow()
+        if (bounds != null && !bounds.isEmpty) onActionsClick(actionsAnchor, bounds)
+    }
     AppCard(
-        // Half the gap on each side, so the first and last card hold the same edge gap as the rows between them.
-        modifier = modifier.fillMaxWidth().padding(vertical = sizes.listItemVerticalMinimal).horizontalPadding(),
+        modifier =
+            modifier.onGloballyPositioned { cardHolder[0] = it }
+                .fillMaxWidth()
+                .padding(vertical = AppTheme.sizes.listItemVerticalMinimal)
+                .horizontalPadding(),
         applyHorizontalPadding = false,
-        // 底部留白由 insideMargin 统一提供,进度条不再压到卡片边框。
-        insideMargin =
-            PaddingValues(
-                start = spacing.space12,
-                top = spacing.space12,
-                end = spacing.space12,
-                bottom = spacing.space12,
-            ),
-        onClick = if (isDownloading) null else onActionsClick,
+        insideMargin = PaddingValues(spacing.space12),
+        onClick = if (enabled) open else null,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = spacing.space2, end = spacing.space2),
@@ -99,7 +139,7 @@ fun ProfileCard(
             horizontalArrangement = Arrangement.spacedBy(spacing.space8),
         ) {
             AppText(
-                text = profile.name,
+                text = name,
                 fontSize = UiSp.sp18,
                 fontWeight = FontWeight(650),
                 color = colorScheme.content,
@@ -108,18 +148,17 @@ fun ProfileCard(
                 modifier = Modifier.weight(1f),
             )
             ProfileEnabledToggleVisual(
-                isActive = profile.active,
-                enabled = !isDownloading,
-                activeColor = progressColor,
+                isActive = active,
+                status = status,
+                enabled = enabled,
+                activeColor = activeColor,
                 modifier = Modifier.glasmioMenuAnchor(actionsAnchor),
             )
         }
 
-        ProfileTrafficSummary(
-            traffic = traffic,
-            expiry = expiry,
-            fallbackInfoText = fallbackInfoText,
-        )
+        Column(Modifier.fillMaxWidth().padding(top = spacing.space6, start = spacing.space2, end = spacing.space2)) {
+            summary()
+        }
     }
 }
 
@@ -138,13 +177,14 @@ private fun ProfileTrafficSummary(
     traffic: ProfileTrafficPreview?,
     expiry: ProfileExpiryPreview?,
     fallbackInfoText: String,
+    animateWave: Boolean,
 ) {
     val spacing = AppTheme.spacing
     val colorScheme = AppTheme.scheme
     val warnColor = AppTheme.colors.moe.pingWarning
     // 剩余流量 + 到期徽章。
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = spacing.space6, start = spacing.space2, end = spacing.space2),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (traffic != null) {
@@ -205,13 +245,10 @@ private fun ProfileTrafficSummary(
         TrafficWaveProgress(
             ratio = traffic.usedRatio,
             warn = traffic.lowTraffic,
+            animate = animateWave,
             modifier =
                 Modifier.fillMaxWidth()
-                    .padding(
-                        top = spacing.space12,
-                        start = spacing.space2,
-                        end = spacing.space2,
-                    ),
+                    .padding(top = spacing.space12),
         )
     }
 }

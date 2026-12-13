@@ -54,7 +54,6 @@ data class OverrideConfigUiState(
     val builtInConfigs: List<OverrideConfig> = emptyList(),
     val userConfigs: List<OverrideConfig> = emptyList(),
     val usageCountMap: Map<String, Int> = emptyMap(),
-    val pendingRevealConfigId: String? = null,
     override val isLoading: Boolean = false,
     override val error: String? = null,
     override val message: String? = null,
@@ -82,7 +81,6 @@ class OverrideConfigViewModel(
     private val refreshMutex = Mutex()
 
     init {
-        refresh()
         viewModelScope.launch { bindingProvider.getAllBindingsFlow().collectLatest { loadUsageCounts() } }
     }
 
@@ -156,10 +154,7 @@ class OverrideConfigViewModel(
                 createdAt = now,
                 updatedAt = now,
             )
-        configRepo.save(config)
-        _uiState.update { it.copy(pendingRevealConfigId = config.id) }
-        refreshNow()
-        config
+        saveNewConfig(config)
     }
         .onFailure { error ->
             if (error is CancellationException) throw error
@@ -252,12 +247,7 @@ class OverrideConfigViewModel(
                 updatedAt = System.currentTimeMillis(),
             )
 
-        return runCatching {
-            configRepo.save(config)
-            _uiState.update { it.copy(pendingRevealConfigId = config.id) }
-            refreshNow()
-            config
-        }
+        return runCatching { saveNewConfig(config) }
             .onFailure { error ->
                 // A cancelled import is not an import failure: reporting it as one would hand the
                 // caller a Result.failure it turns into a "save failed" message after cancellation.
@@ -324,15 +314,23 @@ class OverrideConfigViewModel(
                 }
         }
 
-    fun consumePendingRevealConfig(configId: String) {
-        if (_uiState.value.pendingRevealConfigId == configId) {
-            _uiState.update { it.copy(pendingRevealConfigId = null) }
+    // New IDs are unbound and receive the last sort order. Serialize with refresh so a stale read cannot
+    // replace the appended row or a concurrent refresh publish it twice.
+    private suspend fun saveNewConfig(config: OverrideConfig): OverrideConfig =
+        refreshMutex.withLock {
+            configRepo.save(config)
+            _uiState.update { it.copy(userConfigs = it.userConfigs + config) }
+            config
         }
-    }
 
     private suspend fun loadUsageCounts() {
-        val ids = (_uiState.value.builtInConfigs + _uiState.value.userConfigs).map { it.id }
-        _uiState.update { it.copy(usageCountMap = resolver.getOverrideUsageCounts(ids)) }
+        val state = _uiState.value
+        val ids = buildList<String>(state.builtInConfigs.size + state.userConfigs.size) {
+            state.builtInConfigs.mapTo(this, OverrideConfig::id)
+            state.userConfigs.mapTo(this, OverrideConfig::id)
+        }
+        val counts = if (ids.isEmpty()) emptyMap() else resolver.getOverrideUsageCounts(ids)
+        _uiState.update { it.copy(usageCountMap = counts) }
     }
 }
 

@@ -107,3 +107,9 @@ val LocalNavigator = compositionLocalOf<Navigator> { error("LocalNavigator is no
 
 /** Right-pane navigator, non-null only while the split shell is active. */
 val LocalDetailNavigator = compositionLocalOf<Navigator?> { null }
+
+/** True while the current route is running an exit transition. */
+val LocalRouteExiting = compositionLocalOf { false }
+
+/** True once the current route's enter transition has settled (or on initial composition). */
+val LocalRouteTransitionSettled = compositionLocalOf { true }

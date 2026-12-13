@@ -20,14 +20,56 @@
 
 package com.github.yumeyucca.yumebox.feature.override.presentation.screen
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
-import com.github.yumeyucca.yumebox.presentation.component.AppTextFieldDialog
+import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+
+@Composable
+internal fun DeleteConfigDialog(
+    show: Boolean,
+    name: String,
+    inUse: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+) {
+    val dialog = YumeTxt.Override.Dialog.Delete
+    val buttons = YumeTxt.Override.Dialog.Button
+    val message = if (inUse) dialog.InUseMessage else dialog.Message
+    AppDialog(
+        show = show,
+        title = dialog.Title,
+        summary = message.format(name),
+        onDismissRequest = onDismiss,
+        onDismissFinished = onDismissFinished,
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(UiDp.dp12)) {
+            AppButton(
+                text = buttons.Cancel,
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+                style = AppButtonStyle.GlassDialog,
+            )
+            AppButton(
+                text = buttons.Delete,
+                onClick = onConfirm,
+                modifier = Modifier.weight(1f),
+                emphasis = AppButtonEmphasis.Destructive,
+                style = AppButtonStyle.GlassDialog,
+            )
+        }
+    }
+}
 
 @Composable
 internal fun RenameConfigDialog(

@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -43,12 +42,12 @@ import io.github.yumeyucca.lucide.Lucide
 @Composable
 internal fun ProfileEnabledToggleVisual(
     isActive: Boolean,
+    status: String,
     enabled: Boolean,
     activeColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = AppTheme.scheme
-    val strings = YumeTxt.Component.ProfileCard
 
     Box(
         modifier = modifier.size(UiDp.dp28).clip(CircleShape).alpha(if (enabled) 1f else 0.45f),
@@ -56,7 +55,7 @@ internal fun ProfileEnabledToggleVisual(
     ) {
         AppIcon(
             imageVector = if (isActive) Lucide.CircleCheck else Lucide.CircleDashed,
-            contentDescription = if (isActive) strings.CurrentProfile else strings.NotEnabled,
+            contentDescription = status,
             tint = if (isActive) activeColor else colorScheme.secondaryContent,
             modifier = Modifier.size(UiDp.dp22),
         )

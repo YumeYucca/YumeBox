@@ -20,197 +20,92 @@
 
 package com.github.yumeyucca.yumebox.feature.override.presentation.screen
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
-import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ShieldCheck
-import com.github.yumeyucca.yumebox.presentation.icon.yume.ShieldMinus
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Delete
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Eye
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Share
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Tags
+import com.github.yumeyucca.yumebox.presentation.profile.ConfigCard
+import com.github.yumeyucca.yumebox.presentation.profile.ConfigCardMenu
+import com.github.yumeyucca.yumebox.presentation.profile.ConfigMenuRow
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.Spacing
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-
-private val overrideConfigItemGap = Spacing().space12
+import com.github.yumeyucca.yumebox.presentation.theme.UiSp
+import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.glass.render.Backdrop
 
 @Composable
 internal fun OverrideConfigCard(
     config: OverrideConfig,
-    isDragging: Boolean,
     isInUse: Boolean,
-    isBuiltIn: Boolean,
-    actionsMenuAnchor: AppPopupAnchor,
-    onActionsClick: () -> Unit,
+    onActionsClick: (GlasmioMenuAnchorState, Rect) -> Unit,
     modifier: Modifier = Modifier,
+    isDragging: Boolean = false,
 ) {
-    AppCard(
-        modifier =
-            Modifier.fillMaxWidth()
-                .padding(vertical = overrideConfigItemGap / 2)
-                .then(modifier)
-                .alpha(if (isDragging) 0.92f else 1f),
-        insideMargin = PaddingValues(UiDp.dp16),
-        onClick = onActionsClick,
+    ConfigCard(
+        name = config.name,
+        active = isInUse,
+        status = if (isInUse) YumeTxt.Override.Status.InUse else YumeTxt.Override.Status.NotInUse,
+        onActionsClick = onActionsClick,
+        modifier = if (isDragging) modifier.alpha(0.92f) else modifier,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(UiDp.dp12),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(UiDp.dp8),
-            ) {
-                AppText(
-                    text = config.name,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight(550),
-                    color = AppTheme.scheme.content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                AppText(
-                    text = config.contentType.displayName,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppTheme.scheme.secondaryContent,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier =
-                    Modifier.appPopupAnchor(
-                        anchor = actionsMenuAnchor,
-                        cornerRadius = AppTheme.sizes.statusCapsuleHeight / 2,
-                    )
-            ) {
-                OverrideConfigStatusBadge(
-                    isBuiltIn = isBuiltIn,
-                    isInUse = isInUse,
-                    modifier = Modifier.appPopupAnchorContent(actionsMenuAnchor),
-                )
-            }
-        }
+        AppText(
+            text = config.contentType.displayName,
+            fontSize = UiSp.sp14,
+            color = AppTheme.scheme.secondaryContent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** What the page-root actions menu acts on, captured when a card's badge is tapped. */
-internal data class OverrideActionTarget(
-    val anchor: AppPopupAnchor,
+internal enum class OverrideAction { Edit, Rename, Export, Delete }
+
+internal class OverrideActionTarget(
+    val anchor: GlasmioMenuAnchorState,
+    val cardBounds: Rect,
     val isBuiltIn: Boolean,
-    val isInUse: Boolean,
-    val onEdit: () -> Unit,
-    val onRename: () -> Unit,
-    val onExport: () -> Unit,
-    val onDelete: (() -> Unit)?,
+    val onAction: (OverrideAction) -> Unit,
 )
 
-/**
- * The card actions menu, composed by the page root so its page-sized layers are not clipped by the list.
- *
- * Rows are [DropdownItem]s; the badge the panel morphs from is the card's own trailing control, reached through the
- * anchor captured in [target]. The menu stays composed for the page's lifetime so its collapse can play out, and the
- * target it opened from is kept until that collapse finishes.
- */
 @Composable
-internal fun BoxScope.OverrideConfigActionsMenu(
-    show: Boolean,
-    onDismiss: () -> Unit,
-    target: OverrideActionTarget?,
-) {
-    val fallbackAnchor = rememberAppPopupAnchor()
-    var retained by remember { mutableStateOf(target) }
-    if (target != null) retained = target
-    val shown = retained
-    val entries =
-        remember(shown, onDismiss) {
-            val actions = shown ?: return@remember emptyList()
-            val run: (() -> Unit) -> () -> Unit = { action ->
-                {
-                    onDismiss()
-                    action()
+fun OverrideListMenu(state: OverrideListMenuState, backdrop: Backdrop) {
+    val target = state.target ?: return
+    val strings = YumeTxt.Override.Card
+    key(target) {
+        ConfigCardMenu<OverrideAction>(
+            anchor = target.anchor,
+            cardBounds = target.cardBounds,
+            backdrop = backdrop,
+            itemCount = if (target.isBuiltIn) 2 else 4,
+            onClosed = { action ->
+                if (state.target === target) {
+                    state.target = null
+                    if (action != null) target.onAction(action)
+                }
+            },
+        ) { menuBackdrop, select ->
+            if (target.isBuiltIn) {
+                ConfigMenuRow(YumeTxt.Editor.Title.Preview, Yume.Eye, menuBackdrop) { select(OverrideAction.Edit) }
+            } else {
+                ConfigMenuRow(strings.Edit, Yume.Edit, menuBackdrop) { select(OverrideAction.Edit) }
+                ConfigMenuRow(strings.Rename, Yume.Tags, menuBackdrop) { select(OverrideAction.Rename) }
+            }
+            ConfigMenuRow(strings.Export, Yume.Share, menuBackdrop) { select(OverrideAction.Export) }
+            if (!target.isBuiltIn) {
+                ConfigMenuRow(strings.Delete, Yume.Delete, menuBackdrop, destructive = true) {
+                    select(OverrideAction.Delete)
                 }
             }
-            listOf(
-                AppDropdownEntry(
-                    items =
-                        buildList {
-                            add(
-                                AppMenuItem(text = YumeTxt.Override.Card.Edit, onClick = run(actions.onEdit))
-                            )
-                            if (!actions.isBuiltIn) {
-                                add(
-                                    AppMenuItem(text = YumeTxt.Override.Card.Rename, onClick = run(actions.onRename))
-                                )
-                            }
-                            add(
-                                AppMenuItem(text = YumeTxt.Override.Card.Export, onClick = run(actions.onExport))
-                            )
-                            actions.onDelete?.let { delete ->
-                                add(
-                                    AppMenuItem(text = YumeTxt.Override.Card.Delete, onClick = run(delete))
-                                )
-                            }
-                        }
-                )
-            )
         }
-    AppIconDropdownMenu(
-        show = show,
-        onDismissRequest = onDismiss,
-        anchor = shown?.anchor ?: fallbackAnchor,
-        anchorContent = { shown?.let { OverrideConfigStatusBadge(isBuiltIn = it.isBuiltIn, isInUse = it.isInUse) } },
-        entries = entries,
-    )
-}
-
-/** The single badge the card and its menu anchor share: built-in wins over in-use. */
-@Composable
-private fun OverrideConfigStatusBadge(
-    isBuiltIn: Boolean,
-    isInUse: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val active = isInUse && !isBuiltIn
-    val spacing = AppTheme.spacing
-    val sizes = AppTheme.sizes
-
-    Box(
-        modifier =
-            modifier
-                .size(sizes.statusCapsuleHeight + spacing.space4)
-                .background(
-                    color =
-                        if (active) {
-                            AppTheme.scheme.accent.copy(alpha = AppTheme.opacity.subtle)
-                        } else {
-                            AppTheme.scheme.surfaceVariant.copy(alpha = AppTheme.opacity.surfaceVariant)
-                        },
-                    shape = CircleShape,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppIcon(
-            imageVector = if (isBuiltIn || isInUse) Yume.ShieldCheck else Yume.ShieldMinus,
-            contentDescription =
-                when {
-                    isBuiltIn -> YumeTxt.Override.Status.BuiltIn
-                    isInUse -> YumeTxt.Override.Status.InUse
-                    else -> YumeTxt.Override.Status.NotInUse
-                },
-            tint = if (active) AppTheme.scheme.accent else AppTheme.scheme.secondaryContent,
-            modifier = Modifier.size(UiDp.dp18),
-        )
     }
 }
