@@ -22,6 +22,7 @@
 
 package com.github.yumeyucca.yumebox.presentation.shell
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -201,7 +202,7 @@ private fun GlasmioBottomBar(
         val visibility by transition.animateFloat(
             transitionSpec = { BarVisibilitySpec },
             label = "bottom_bar_visibility",
-        ) { shown -> if (shown) 1f else 0f }
+        ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
         val items = remember(tabs, YumeLocaleManager.activeStrings) {
             tabs.map { destination ->
                 GlasmioTabItem<BottomBarDestination>(
