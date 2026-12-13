@@ -16,6 +16,9 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyGroupOverlay
 import com.github.yumeyucca.yumebox.domain.model.membersByGroup
 import com.github.yumeyucca.yumebox.domain.model.planProxyDelayTests
 import com.github.yumeyucca.yumebox.domain.model.withDelays
+import com.github.yumeyucca.yumebox.runtime.api.CoreSlot
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
+import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.core.PreviewCoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
@@ -57,10 +60,14 @@ class PreviewRuntimeManager(
     private val mutex = Mutex()
     private val generation = AtomicLong(0L)
     private val _state = MutableStateFlow(PreviewNodeState())
+    private val _slot = MutableStateFlow<CoreSlot?>(null)
     private val delayOverlay = ProxyGroupOverlay()
     private var indexedGroups: List<ProxyGroup>? = null
     private var proxyToGroupIndex: Map<String, List<Int>> = emptyMap()
     val state: StateFlow<PreviewNodeState> = _state.asStateFlow()
+
+    /** Lifecycle of the inspect-only process; null while it is not running. */
+    val slot: StateFlow<CoreSlot?> = _slot.asStateFlow()
 
     /**
      * Local storage only: preview must not depend on the service/controller backend being alive.
@@ -103,6 +110,8 @@ class PreviewRuntimeManager(
                 }
                 val groups = awaitGroups(requestGeneration)
                 if (generation.get() == requestGeneration && process.isAlive()) {
+                    // Publish the slot first: node consumers gate the groups on both.
+                    _slot.value = CoreSlot(owner = RuntimeOwner.Preview, phase = RuntimePhase.Running)
                     _state.value = PreviewNodeState(fingerprint = compiled.fingerprint, groups = groups, ready = true)
                     delayStore.publishProxyGroups(groups)
                 }
@@ -113,6 +122,7 @@ class PreviewRuntimeManager(
     fun stop() {
         generation.incrementAndGet()
         delayOverlay.clear()
+        _slot.value = null
         process.stop()
     }
 

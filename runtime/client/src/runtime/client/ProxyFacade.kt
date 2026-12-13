@@ -400,8 +400,15 @@ class ProxyFacade(
                     session.runtimeSnapshot,
                     groups.groups,
                     RuntimeCoordinator.previewNodeState,
-                ) { profile, snapshot, activeGroups, previewState ->
-                    NodeInputs(profile != null, snapshot, activeGroups, previewState.groups, previewState.ready)
+                    RuntimeCoordinator.state,
+                ) { profile, snapshot, activeGroups, previewState, runtime ->
+                    NodeInputs(
+                        hasProfile = profile != null,
+                        snapshot = snapshot,
+                        activeGroups = activeGroups,
+                        previewGroups = previewState.groups,
+                        previewReady = runtime.preview?.phase?.running == true && previewState.ready,
+                    )
                 }
                 .collect { input ->
                     val previewGroups = input.previewGroups.map(ProxyGroup::toInfo)

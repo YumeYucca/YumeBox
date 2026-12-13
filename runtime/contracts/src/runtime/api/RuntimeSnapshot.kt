@@ -34,6 +34,9 @@ enum class RuntimeOwner {
 
     /** The root libsu daemon running Tun mode. */
     RootDaemon,
+
+    /** The inspect-only process the node page reads when no real core runs. Never serves traffic. */
+    Preview,
     RemoteController,
 }
 

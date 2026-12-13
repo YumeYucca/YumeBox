@@ -24,9 +24,10 @@ import com.github.yumeyucca.yumebox.core.model.RunMode
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * One core process and its lifecycle. [owner] is [RuntimeOwner.VpnService] or [RuntimeOwner.RootDaemon] while anything
- * is starting, running or stopping; [mode] is the concrete run mode of that owner. [lastError] survives into
- * Idle/Failed so callers can show why the last session ended.
+ * One core process and its lifecycle. [owner] is [RuntimeOwner.VpnService], [RuntimeOwner.RootDaemon] or
+ * [RuntimeOwner.Preview] while anything is starting, running or stopping; [mode] is the concrete run mode of that
+ * owner (null for the preview core, which never gets a traffic mode). [lastError] survives into Idle/Failed so
+ * callers can show why the last session ended.
  */
 data class CoreSlot(
     val owner: RuntimeOwner = RuntimeOwner.None,
@@ -40,15 +41,16 @@ data class CoreSlot(
 }
 
 /**
- * The one authoritative lifecycle state of the runtime. [real] is the core that serves traffic; the preview core, when
- * one runs, is tracked separately so it can never be mistaken for the real one. [generation] increases on every
- * published transition.
+ * The one authoritative lifecycle state of the runtime. [real] is the core that serves traffic; [preview] is the
+ * inspect-only core while its process runs (null when it does not), so it can never be mistaken for the real one.
+ * [generation] increases on every published transition, preview transitions included.
  *
  * [owner]/[mode]/[phase]/[startedAt]/[lastError]/[active] read the [real] slot: they are the previous flat shape,
  * kept as views so existing readers stay source-compatible with the slot model.
  */
 data class RuntimeState(
     val real: CoreSlot = CoreSlot(),
+    val preview: CoreSlot? = null,
     val reloading: Boolean = false,
     val generation: Long = 0L,
 ) {

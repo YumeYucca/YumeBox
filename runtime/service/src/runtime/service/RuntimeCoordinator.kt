@@ -175,6 +175,15 @@ object RuntimeCoordinator : RuntimeControl {
 
     init {
         scope.launch { observePreviewRuntime() }
+        // Preview transitions do not touch the real slot, so publish them as their own generations.
+        scope.launch {
+            preview.slot.collect { slot ->
+                val current = _state.value
+                if (current.preview != slot) {
+                    _state.value = current.copy(preview = slot, generation = current.generation + 1)
+                }
+            }
+        }
     }
 
     /** First access reattaches a surviving root daemon or restores the last failure. */
@@ -204,7 +213,12 @@ object RuntimeCoordinator : RuntimeControl {
 
     /** Resume point for the preview after a real core stops. */
     suspend fun resumePreviewWhenEligible() {
-        if (AppVisibilityTracker.isForeground.value && usePreviewForNodes()) preview.ensureRunning()
+        if (AppVisibilityTracker.isForeground.value &&
+            usePreviewForNodes() &&
+            _state.value.preview == null
+        ) {
+            preview.ensureRunning()
+        }
     }
 
     /** Whether the node list should be served by the inspect-only process. */
@@ -760,7 +774,7 @@ object RuntimeCoordinator : RuntimeControl {
 
     private fun publish(next: RuntimeState) {
         val previous = _state.value
-        _state.value = next.copy(generation = previous.generation + 1)
+        _state.value = next.copy(preview = preview.slot.value, generation = previous.generation + 1)
         if (previous.phase != next.phase || previous.owner != next.owner) {
             Timber.tag(TAG).i("%s %s -> %s %s", previous.owner, previous.phase, next.owner, next.phase)
             requestTileRefresh()
