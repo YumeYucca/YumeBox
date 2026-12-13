@@ -3,10 +3,16 @@ package com.github.yumeyucca.yumebox.core.locale
 internal val ZhHansYumeStrings_Proxy: YumeStrings_Proxy =
     YumeStrings_Proxy(
         Title = "代理",
+        Group =
+            YumeStrings_Proxy_Group(
+                Title = "代理组",
+                Switch = "切换代理组",
+            ),
         Mode = YumeStrings_Proxy_Mode(Direct = "直连"),
         Tab =
             YumeStrings_Proxy_Tab(
                 Policy = "策略组",
+                Nodes = "节点",
                 NodeGroups = "节点组",
             ),
         Action =
@@ -15,6 +21,7 @@ internal val ZhHansYumeStrings_Proxy: YumeStrings_Proxy =
                 Test = "测试",
                 Sort = "排序",
                 SearchNodes = "搜索节点",
+                LocateSelection = "定位当前选中项",
                 More = "更多",
             ),
         Node =
@@ -62,10 +69,16 @@ internal val ZhHansYumeStrings_Proxy: YumeStrings_Proxy =
 internal val ZhYumeStrings_Proxy: YumeStrings_Proxy =
     YumeStrings_Proxy(
         Title = "代理",
+        Group =
+            YumeStrings_Proxy_Group(
+                Title = "代理組",
+                Switch = "切換代理組",
+            ),
         Mode = YumeStrings_Proxy_Mode(Direct = "直連"),
         Tab =
             YumeStrings_Proxy_Tab(
                 Policy = "策略組",
+                Nodes = "節點",
                 NodeGroups = "節點組",
             ),
         Action =
@@ -74,6 +87,7 @@ internal val ZhYumeStrings_Proxy: YumeStrings_Proxy =
                 Test = "測試",
                 Sort = "排序",
                 SearchNodes = "搜尋節點",
+                LocateSelection = "定位目前選取項目",
                 More = "更多",
             ),
         Node =
@@ -121,11 +135,17 @@ internal val ZhYumeStrings_Proxy: YumeStrings_Proxy =
 internal val EnYumeStrings_Proxy: YumeStrings_Proxy =
     YumeStrings_Proxy(
         Title = "Proxy",
+        Group =
+            YumeStrings_Proxy_Group(
+                Title = "Proxy groups",
+                Switch = "Switch proxy group",
+            ),
         Mode = YumeStrings_Proxy_Mode(Direct = "Direct"),
         Tab =
             YumeStrings_Proxy_Tab(
                 Policy = "Policies",
-                NodeGroups = "Nodes",
+                Nodes = "Nodes",
+                NodeGroups = "Node groups",
             ),
         Action =
             YumeStrings_Proxy_Action(
@@ -133,6 +153,7 @@ internal val EnYumeStrings_Proxy: YumeStrings_Proxy =
                 Test = "Test",
                 Sort = "Sort",
                 SearchNodes = "Search nodes",
+                LocateSelection = "Go to current selection",
                 More = "More",
             ),
         Node =
@@ -180,10 +201,16 @@ internal val EnYumeStrings_Proxy: YumeStrings_Proxy =
 internal val JaYumeStrings_Proxy: YumeStrings_Proxy =
     YumeStrings_Proxy(
         Title = "プロキシ",
+        Group =
+            YumeStrings_Proxy_Group(
+                Title = "プロキシグループ",
+                Switch = "プロキシグループを切り替え",
+            ),
         Mode = YumeStrings_Proxy_Mode(Direct = "ダイレクト"),
         Tab =
             YumeStrings_Proxy_Tab(
                 Policy = "ポリシーグループ",
+                Nodes = "ノード",
                 NodeGroups = "ノードグループ",
             ),
         Action =
@@ -192,6 +219,7 @@ internal val JaYumeStrings_Proxy: YumeStrings_Proxy =
                 Test = "テスト",
                 Sort = "並び替え",
                 SearchNodes = "ノードを検索",
+                LocateSelection = "選択中の項目に移動",
                 More = "その他",
             ),
         Node =
@@ -239,11 +267,17 @@ internal val JaYumeStrings_Proxy: YumeStrings_Proxy =
 internal val RuYumeStrings_Proxy: YumeStrings_Proxy =
     YumeStrings_Proxy(
         Title = "Прокси",
+        Group =
+            YumeStrings_Proxy_Group(
+                Title = "Группы прокси",
+                Switch = "Переключить группу прокси",
+            ),
         Mode = YumeStrings_Proxy_Mode(Direct = "Напрямую"),
         Tab =
             YumeStrings_Proxy_Tab(
                 Policy = "Группы политик",
-                NodeGroups = "Узлы",
+                Nodes = "Узлы",
+                NodeGroups = "Группы узлов",
             ),
         Action =
             YumeStrings_Proxy_Action(
@@ -251,6 +285,7 @@ internal val RuYumeStrings_Proxy: YumeStrings_Proxy =
                 Test = "Тест",
                 Sort = "Сортировка",
                 SearchNodes = "Поиск узлов",
+                LocateSelection = "Перейти к выбранному элементу",
                 More = "Ещё",
             ),
         Node =

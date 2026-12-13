@@ -50,22 +50,20 @@ class ProvidersViewModel(
     private val _uiState = MutableStateFlow(ProvidersUiState())
     val uiState: StateFlow<ProvidersUiState> = _uiState.asStateFlow()
 
-    val isRunning: StateFlow<Boolean> = proxyFacade.isRunning
+    val runtime = proxyFacade.runtimeSnapshot
 
     private var refreshJob: Job? = null
 
     fun refreshProviders() {
-        // Overlapping refreshes can finish out of order and overwrite a newer list; one in flight is enough.
-        if (refreshJob?.isActive == true) return
+        refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            if (!proxyFacade.isRunning.value) {
+            if (!runtime.value.running) {
                 _providers.value = emptyList()
-                _uiState.update { it.copy(hasLoaded = false) }
+                _uiState.update { it.copy(hasLoaded = false, isLoading = false) }
                 return@launch
             }
 
-            // Only the first load owns the empty-state spinner. A refresh over a cached list stays silent, so
-            // reopening the sheet never re-renders every row just to flip the header action.
+            // Keep cached cards mounted on refresh.
             val firstLoad = _providers.value.isEmpty()
             if (firstLoad) _uiState.update { it.copy(isLoading = true) }
             try {
@@ -104,27 +102,26 @@ class ProvidersViewModel(
         request: suspend () -> Result<Unit>,
     ) {
         val key = providerKey(provider)
+        if (key in _uiState.value.updatingProviders) return
         viewModelScope.launch {
             _uiState.update { it.copy(updatingProviders = it.updatingProviders + key) }
-            request()
-                .onSuccess {
-                    refreshProvidersAfterUpdate()
-                    _uiState.update { it.copy(message = successMessage()) }
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(error = failureMessage(error.message ?: YumeTxt.Util.Error.UnknownError))
+            try {
+                request()
+                    .onSuccess {
+                        refreshProviders()
+                        _uiState.update { it.copy(message = successMessage()) }
                     }
-                }
-            _uiState.update { it.copy(updatingProviders = it.updatingProviders - key) }
+                    .onFailure { error ->
+                        _uiState.update {
+                            it.copy(error = failureMessage(error.message ?: YumeTxt.Util.Error.UnknownError))
+                        }
+                    }
+            } finally {
+                _uiState.update { it.copy(updatingProviders = it.updatingProviders - key) }
+            }
         }
     }
 
-    /** A completed update must reload the new provider state even if a pre-update refresh is still in flight. */
-    private fun refreshProvidersAfterUpdate() {
-        refreshJob?.cancel()
-        refreshProviders()
-    }
 
     fun updateProvider(provider: Provider) {
         runProviderUpdate(
@@ -136,6 +133,7 @@ class ProvidersViewModel(
     }
 
     fun updateAllProviders() {
+        if (_uiState.value.updatingProviders.isNotEmpty()) return
         viewModelScope.launch {
             val httpProviders = _providers.value.filter { it.vehicleType == Provider.VehicleType.HTTP }
             if (httpProviders.isEmpty()) return@launch
@@ -148,7 +146,7 @@ class ProvidersViewModel(
             val result = providersRepository.updateAllProviders(httpProviders)
             result
                 .onSuccess { updateResult ->
-                    refreshProvidersAfterUpdate()
+                    refreshProviders()
                     if (updateResult.failedProviders.isEmpty()) {
                         _uiState.update { it.copy(message = YumeTxt.Providers.Message.AllUpdated) }
                     } else {
@@ -199,7 +197,7 @@ class ProvidersViewModel(
     }
 
     data class ProvidersUiState(
-        /** False until the first completed query: the sheet shows a progress placeholder instead of an empty list. */
+        /** False until the first completed query, so loading is distinct from an empty list. */
         val hasLoaded: Boolean = false,
         val isLoading: Boolean = false,
         val isUpdatingAll: Boolean = false,

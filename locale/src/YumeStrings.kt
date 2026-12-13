@@ -1420,6 +1420,7 @@ public data class YumeStrings_Proxy_Mode(public val Direct: String)
 
 public data class YumeStrings_Proxy_Tab(
     public val Policy: String,
+    public val Nodes: String,
     public val NodeGroups: String,
 )
 
@@ -1428,6 +1429,7 @@ public data class YumeStrings_Proxy_Action(
     public val Test: String,
     public val Sort: String,
     public val SearchNodes: String,
+    public val LocateSelection: String,
     public val More: String,
 )
 
@@ -1471,8 +1473,14 @@ public data class YumeStrings_Proxy_DisplayMode(
     public val DoubleSimple: String,
 )
 
+public data class YumeStrings_Proxy_Group(
+    public val Title: String,
+    public val Switch: String,
+)
+
 public data class YumeStrings_Proxy(
     public val Title: String,
+    public val Group: YumeStrings_Proxy_Group,
     public val Mode: YumeStrings_Proxy_Mode,
     public val Tab: YumeStrings_Proxy_Tab,
     public val Action: YumeStrings_Proxy_Action,

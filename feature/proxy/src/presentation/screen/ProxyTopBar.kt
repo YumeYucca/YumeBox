@@ -21,12 +21,14 @@
 package com.github.yumeyucca.yumebox.presentation.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.Provider
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.presentation.component.AnimatedAppBarActionGroup
 import com.github.yumeyucca.yumebox.presentation.component.AppBarAction
@@ -36,15 +38,17 @@ import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.search.PageSearchState
 import com.github.yumeyucca.yumebox.presentation.search.SearchAction
+import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.ui.GlasmioMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
-import io.github.yumeyucca.lucide.Gift
+import io.github.yumeyucca.lucide.CloudDownload
 import io.github.yumeyucca.lucide.ListFilter
 import io.github.yumeyucca.lucide.Lucide
 
-private val ProxySortModes = listOf(ProxySortMode.DEFAULT, ProxySortMode.BY_NAME, ProxySortMode.BY_LATENCY)
+private val ProxySortModes =
+    listOf(ProxySortMode.DEFAULT, ProxySortMode.BY_NAME, ProxySortMode.BY_LATENCY)
 
 /** Proxy actions share one trailing group; the page context adds or removes whole slots. */
 @Composable
@@ -53,11 +57,11 @@ internal fun ProxyTopBar(
     scrollBehavior: AppScrollBehavior,
     sortMode: ProxySortMode,
     onSortSelected: (ProxySortMode) -> Unit,
-    onResourcesClick: (() -> Unit)?,
     search: PageSearchState,
+    providers: ProvidersViewModel?,
     searchEnabled: Boolean = true,
 ) {
-    var sortExpanded by remember { mutableStateOf(false) }
+    var sortExpanded by remember(providers) { mutableStateOf(false) }
     val sortAnchor = rememberGlasmioMenuAnchorState()
     TopBar(
         title = title,
@@ -72,27 +76,24 @@ internal fun ProxyTopBar(
                                 enabled = visible,
                             )
                         },
-                        AppBarAction(key = "resources", visible = onResourcesClick != null) { visible ->
-                            onResourcesClick?.let { onClick ->
-                                AppBarIconButton(onClick = onClick, enabled = visible) {
-                                    AppIcon(
-                                        imageVector = Lucide.Gift,
-                                        contentDescription = YumeTxt.Providers.TabTitle,
-                                    )
-                                }
+                        AppBarAction(key = "action", visible = true) { _ ->
+                            if (providers != null) {
+                                UpdateAllAction(providers)
+                                return@AppBarAction
                             }
-                        },
-                        AppBarAction(key = "sort", visible = true) {
                             AppBarIconButton(
                                 onClick = { sortExpanded = true },
-                                modifier = Modifier.glasmioMenuAnchor(sortAnchor) { sortExpanded = true },
+                                modifier =
+                                    Modifier.glasmioMenuAnchor(sortAnchor) { sortExpanded = true },
                             ) {
                                 AppIcon(
                                     imageVector = Lucide.ListFilter,
                                     contentDescription = YumeTxt.Proxy.Action.Sort,
                                 )
-                                // Composed inside the button so the empty menu anchor adds no slot to the action
-                                // group. It morphs out of this icon instead of waiting for a dialog window.
+                                // Composed inside the button so the empty menu anchor adds no slot
+                                // to the action
+                                // group. It morphs out of this icon instead of waiting for a dialog
+                                // window.
                                 GlasmioMenu(
                                     expanded = sortExpanded,
                                     onExpandedChange = { sortExpanded = it },
@@ -115,8 +116,22 @@ internal fun ProxyTopBar(
                                 }
                             }
                         },
-                    ),
+                    )
             )
         },
     )
+}
+
+@Composable
+private fun UpdateAllAction(viewModel: ProvidersViewModel) {
+    val runtime by viewModel.runtime.collectAsState()
+    val providers by viewModel.providers.collectAsState()
+    val state by viewModel.uiState.collectAsState()
+    val hasHttp = remember(providers) { providers.any { it.vehicleType == Provider.VehicleType.HTTP } }
+    AppBarIconButton(
+        onClick = viewModel::updateAllProviders,
+        enabled = runtime.running && hasHttp && !state.isLoading && !state.isUpdatingAll && state.updatingProviders.isEmpty(),
+    ) {
+        AppIcon(imageVector = Lucide.CloudDownload, contentDescription = YumeTxt.Providers.Action.UpdateAll)
+    }
 }
