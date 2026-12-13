@@ -26,6 +26,16 @@ class MavenFiles(root: File) {
                     "JetBrains/Kotlin/.m2.cache",
                 )
         }
+    private val githubPackages = "https://maven.pkg.github.com/YumeYucca/lucide-compose"
+    private val githubCredentials: String? =
+        run {
+            val properties = java.util.Properties()
+            root.resolve("local.properties").takeIf { it.isFile }?.inputStream()?.use(properties::load)
+            val user = properties.getProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
+            val key = properties.getProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
+            if (user.isNullOrEmpty() || key.isNullOrEmpty()) null
+            else java.util.Base64.getEncoder().encodeToString("$user:$key".toByteArray())
+        }
     private val repositories =
         buildList {
             if (System.getenv("GITHUB_ACTIONS") == "true") {
@@ -50,12 +60,23 @@ class MavenFiles(root: File) {
             }
         val destination = local.resolve(path)
         if (destination.isFile) return destination
-        for (repository in repositories) {
+        val candidates =
+            if (path.startsWith("io/github/YumeYucca/")) {
+                if (githubCredentials == null) emptyList() else listOf(githubPackages)
+            } else {
+                repositories
+            }
+        for (repository in candidates) {
             val response =
                 runCatching {
                     client.send(
                         HttpRequest.newBuilder(URI.create("$repository/$path"))
                             .timeout(Duration.ofSeconds(45))
+                            .apply {
+                                if (repository == githubPackages) {
+                                    header("Authorization", "Basic $githubCredentials")
+                                }
+                            }
                             .GET()
                             .build(),
                         HttpResponse.BodyHandlers.ofByteArray(),
