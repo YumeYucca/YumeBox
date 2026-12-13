@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.controller
 
+import com.github.yumeyucca.yumebox.core.model.ProviderList
 import com.github.yumeyucca.yumebox.core.model.TunnelState
 import kotlinx.serialization.Serializable
 
@@ -34,6 +35,19 @@ internal data class RawProvider(
 )
 
 @Serializable internal data class RawProxiesResponse(val proxies: Map<String, RawProxy> = emptyMap())
+
+/**
+ * Provider list without the nested node arrays. `/providers/proxies` repeats every provider's whole proxy list,
+ * which the sheet never reads; decoding it allocated a [RawProxy] tree per provider on every open.
+ */
+@Serializable internal data class RawProviderListResponse(val providers: Map<String, RawProviderSummary> = emptyMap())
+
+@Serializable
+internal data class RawProviderSummary(
+    val name: String = "",
+    val vehicleType: String = "",
+    val updatedAt: String? = null,
+)
 
 @Serializable internal data class RawGroupResponse(val proxies: List<RawProxy> = emptyList())
 
@@ -101,6 +115,12 @@ internal data class ProviderSnapshot(
 
 internal data class TimedProviderSnapshot(
     val snapshot: ProviderSnapshot,
+    val capturedAtNanos: Long,
+    val endpointKey: String,
+)
+
+internal data class TimedProviderList(
+    val providers: ProviderList,
     val capturedAtNanos: Long,
     val endpointKey: String,
 )

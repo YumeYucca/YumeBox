@@ -1406,6 +1406,7 @@ public data class YumeStrings_Providers_Message(
 public data class YumeStrings_Providers(
     public val Title: String,
     public val TabTitle: String,
+    public val Loading: String,
     public val Action: YumeStrings_Providers_Action,
     public val Empty: YumeStrings_Providers_Empty,
     public val Type: YumeStrings_Providers_Type,

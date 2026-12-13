@@ -75,6 +75,14 @@ class CoreController(
 
     @Volatile private var providerSnapshotJob: Pair<String, Deferred<ProviderSnapshot>>? = null
 
+    /** The sheet reopens often; one decoded list per [PROVIDER_LIST_CACHE_NS] keeps that off the core. */
+    @Volatile private var providerListCache: TimedProviderList? = null
+
+    @Volatile private var providerListJob: Pair<String, Deferred<ProviderList>>? = null
+
+    /** Bumped by [invalidateProviderList] so a fetch that outlived an update cannot publish stale data. */
+    private var providerListGeneration = 0L
+
     private val clientDelegate = lazy {
         HttpClient(OkHttp) {
             expectSuccess = true
@@ -108,6 +116,7 @@ class CoreController(
     internal fun close() {
         providerSnapshotJob?.second?.cancel()
         providerSnapshotJob = null
+        invalidateProviderList()
         providerScope.cancel()
         if (logStreamDelegate.isInitialized()) logStream.close()
         if (clientDelegate.isInitialized()) client.close()
@@ -502,18 +511,73 @@ class CoreController(
 
     /** Proxy + rule providers; built-in Compatible entries are omitted. */
     override suspend fun queryProviders(): ProviderList {
-        val proxies = runCatching { fetchProviders(category = "proxies", type = Provider.Type.Proxy) }
-        val rules = runCatching { fetchProviders(category = "rules", type = Provider.Type.Rule) }
+        val key = endpointKey
+        providerListCache
+            ?.takeIf {
+                it.endpointKey == key && System.nanoTime() - it.capturedAtNanos <= PROVIDER_LIST_CACHE_NS
+            }
+            ?.let {
+                return it.providers
+            }
+        return refreshProviderList(key).await()
+    }
+
+    /**
+     * One upstream fetch at a time. The deferred runs in [providerScope], so a sheet that closes mid-request cancels
+     * only its waiter; the fetch still seeds the cache for the next open.
+     */
+    @Synchronized
+    private fun refreshProviderList(key: String = endpointKey): Deferred<ProviderList> {
+        providerListJob?.let { (jobKey, job) ->
+            if (jobKey == key && job.isActive) return job
+            if (jobKey != key) job.cancel()
+        }
+        val generation = ++providerListGeneration
+        return providerScope
+            .async {
+                val providers = queryProvidersOnce()
+                // A decode that outlived an invalidating update must not repopulate the cache with stale data.
+                ensureActive()
+                publishProviderList(key, generation, providers)
+                providers
+            }
+            .also { providerListJob = key to it }
+    }
+
+    @Synchronized
+    private fun publishProviderList(
+        key: String,
+        generation: Long,
+        providers: ProviderList,
+    ) {
+        if (generation != providerListGeneration || endpointKey != key) return
+        providerListCache = TimedProviderList(providers, System.nanoTime(), key)
+    }
+
+    @Synchronized
+    private fun invalidateProviderList() {
+        providerListGeneration++
+        providerListCache = null
+        providerListJob?.second?.cancel()
+        providerListJob = null
+    }
+
+    /** The two categories are independent, so they share the round trip instead of queueing behind each other. */
+    private suspend fun queryProvidersOnce(): ProviderList = coroutineScope {
+        val proxies = async { runCatching { fetchProviderSummaries(category = "proxies", type = Provider.Type.Proxy) } }
+        val rules = async { runCatching { fetchProviderSummaries(category = "rules", type = Provider.Type.Rule) } }
+        val proxyResult = proxies.await()
+        val ruleResult = rules.await()
         // A cancelled probe is not a provider outage: never degrade cancellation to an empty list.
-        (proxies.exceptionOrNull() ?: rules.exceptionOrNull())?.let { error ->
+        (proxyResult.exceptionOrNull() ?: ruleResult.exceptionOrNull())?.let { error ->
             if (error is CancellationException) throw error
         }
-        if (proxies.isFailure && rules.isFailure) {
-            throw requireNotNull(proxies.exceptionOrNull()).also { proxyError ->
-                rules.exceptionOrNull()?.let(proxyError::addSuppressed)
+        if (proxyResult.isFailure && ruleResult.isFailure) {
+            throw requireNotNull(proxyResult.exceptionOrNull()).also { proxyError ->
+                ruleResult.exceptionOrNull()?.let(proxyError::addSuppressed)
             }
         }
-        return ProviderList(proxies.getOrDefault(emptyList()) + rules.getOrDefault(emptyList()))
+        ProviderList(proxyResult.getOrDefault(emptyList()) + ruleResult.getOrDefault(emptyList()))
     }
 
     private suspend fun fetchProvidersResponse(category: String): RawProvidersResponse {
@@ -521,12 +585,13 @@ class CoreController(
         return json.decodeFromString<RawProvidersResponse>(raw)
     }
 
-    private suspend fun fetchProviders(
+    private suspend fun fetchProviderSummaries(
         category: String,
         type: Provider.Type,
     ): List<Provider> {
-        val response = fetchProvidersResponse(category)
-        return response.providers.mapNotNull { (key, entry) ->
+        // The summary model omits the nested node arrays, so the decoder skips them instead of building a tree.
+        val raw = request(HttpMethod.Get, "providers", category).bodyAsText()
+        return json.decodeFromString<RawProviderListResponse>(raw).providers.mapNotNull { (key, entry) ->
             val vehicle = parseVehicleType(entry.vehicleType) ?: return@mapNotNull null
             if (vehicle == Provider.VehicleType.Compatible) return@mapNotNull null
             val name =
@@ -569,6 +634,7 @@ class CoreController(
     ) {
         val category = if (type == Provider.Type.Proxy) "proxies" else "rules"
         request(HttpMethod.Put, "providers", category, name)
+        invalidateProviderList()
     }
 
     override suspend fun queryRules(): List<RuntimeRule> {
@@ -667,6 +733,7 @@ class CoreController(
         const val PROVIDER_SNAPSHOT_WAIT_MS = 400L
         const val PROVIDER_DELAY_OWNER_WAIT_MS = 5_000L
         const val PROVIDER_SNAPSHOT_CACHE_NS = 5_000_000_000L
+        const val PROVIDER_LIST_CACHE_NS = 10_000_000_000L
         const val LOCAL_BASE_URL = "http://localhost"
         const val LOCAL_ENDPOINT_KEY = "local"
         const val REMOTE_NONE_KEY = "remote:none"

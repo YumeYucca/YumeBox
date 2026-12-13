@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -60,6 +61,11 @@ fun ProvidersSheet(show: Boolean, onDismiss: () -> Unit) {
     val isRunning by viewModel.isRunning.collectAsState()
     val listState = rememberLazyListState()
     val context = LocalContext.current
+    // One load per open, and one more if the runtime starts while the sheet is already up. Keeping it here, not in
+    // the body, means the body remounting after the first load cannot fire a second query.
+    LaunchedEffect(show, isRunning) {
+        if (show && isRunning) viewModel.refreshProviders()
+    }
     // Consume operation feedback here, not in the sheet body: the body leaves the composition when the sheet closes.
     LaunchedEffect(uiState.message) {
         uiState.message?.let {
@@ -87,11 +93,13 @@ fun ProvidersSheet(show: Boolean, onDismiss: () -> Unit) {
         }
     }
 
-    val canUpdateAll =
-        isRunning &&
-            providers.any { it.vehicleType == Provider.VehicleType.HTTP } &&
-            !uiState.isUpdatingAll &&
-            !uiState.isLoading
+    val hasHttpProviders = remember(providers) { providers.any { it.vehicleType == Provider.VehicleType.HTTP } }
+    val canUpdateAll = isRunning && hasHttpProviders && !uiState.isUpdatingAll && !uiState.isLoading
+    // The segmented control keys off the item list; rebuilding it per recomposition invalidates that state.
+    val tabItems = remember(sections) { sections.mapIndexed { index, section -> index to section.title } }
+    // Same placeholder as the kernel download sheet: with nothing to show yet, the body is the progress panel,
+    // never a momentarily empty list.
+    val busy = isRunning && !uiState.hasLoaded
 
     AppBottomSheet(
         show = show,
@@ -100,6 +108,8 @@ fun ProvidersSheet(show: Boolean, onDismiss: () -> Unit) {
         sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = false),
         insideMargin = DpSize.Zero,
         scrollable = false,
+        busy = busy,
+        busyText = if (busy) YumeTxt.Providers.Loading else null,
         endAction = {
             AppBottomSheetIconAction(
                 icon = Lucide.CloudDownload,
@@ -111,7 +121,7 @@ fun ProvidersSheet(show: Boolean, onDismiss: () -> Unit) {
         tabs = {
             if (showTabs) {
                 GlasmioSegmentedControl(
-                    items = sections.mapIndexed { index, section -> index to section.title },
+                    items = tabItems,
                     selected = activeSectionIndex,
                     onSelected = { selectedSectionIndex = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp12, vertical = UiDp.dp8),

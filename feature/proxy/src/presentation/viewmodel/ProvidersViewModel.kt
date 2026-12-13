@@ -60,24 +60,35 @@ class ProvidersViewModel(
         refreshJob = viewModelScope.launch {
             if (!proxyFacade.isRunning.value) {
                 _providers.value = emptyList()
+                _uiState.update { it.copy(hasLoaded = false) }
                 return@launch
             }
 
-            _uiState.update { it.copy(isLoading = true) }
-            val result = providersRepository.queryProviders()
-            result
-                .onSuccess { providerList -> _providers.value = providerList.sorted() }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            error =
-                                YumeTxt.Providers.Message.FetchFailed.format(
-                                    error.message ?: YumeTxt.Util.Error.UnknownError
-                                )
-                        )
+            // Only the first load owns the empty-state spinner. A refresh over a cached list stays silent, so
+            // reopening the sheet never re-renders every row just to flip the header action.
+            val firstLoad = _providers.value.isEmpty()
+            if (firstLoad) _uiState.update { it.copy(isLoading = true) }
+            try {
+                providersRepository.queryProviders()
+                    .onSuccess { providerList ->
+                        _providers.value = providerList.sorted()
+                        _uiState.update { it.copy(hasLoaded = true) }
                     }
-                }
-            _uiState.update { it.copy(isLoading = false) }
+                    .onFailure { error ->
+                        _uiState.update {
+                            it.copy(
+                                hasLoaded = true,
+                                error =
+                                    YumeTxt.Providers.Message.FetchFailed.format(
+                                        error.message ?: YumeTxt.Util.Error.UnknownError
+                                    ),
+                            )
+                        }
+                    }
+            } finally {
+                // Cancellation can arrive between the query and its result; the spinner must not outlive it.
+                if (firstLoad) _uiState.update { it.copy(isLoading = false) }
+            }
         }
     }
 
@@ -188,6 +199,8 @@ class ProvidersViewModel(
     }
 
     data class ProvidersUiState(
+        /** False until the first completed query: the sheet shows a progress placeholder instead of an empty list. */
+        val hasLoaded: Boolean = false,
         val isLoading: Boolean = false,
         val isUpdatingAll: Boolean = false,
         val updatingProviders: Set<String> = emptySet(),

@@ -9546,6 +9546,14 @@ public object YumeTxt {
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Providers.Title
             else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Providers.Title, *args)
 
+        public val Loading: String
+            get() = YumeLocaleManager.activeStrings.Providers.Loading
+
+        @androidx.compose.runtime.Composable
+        public fun Loading(vararg args: Any?): String =
+            if (args.isEmpty()) YumeLocaleManager.activeStrings.Providers.Loading
+            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Providers.Loading, *args)
+
         public object Action {
             public val UpdateAll: String
                 get() = YumeLocaleManager.activeStrings.Providers.Action.UpdateAll

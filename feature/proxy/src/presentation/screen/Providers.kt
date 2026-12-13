@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -123,15 +122,8 @@ internal fun ProvidersContent(
         filePicker.launch("*/*")
     }
 
-    val providers by viewModel.providers.collectAsState()
     val isRunning by viewModel.isRunning.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
-
-    LaunchedEffect(isRunning) {
-        if (isRunning) {
-            viewModel.refreshProviders()
-        }
-    }
 
     if (!isRunning) {
         EmptyState(
@@ -142,7 +134,9 @@ internal fun ProvidersContent(
         )
         return
     }
-    if (providers.isEmpty() && !uiState.isLoading) {
+    // The first query owns the sheet's progress placeholder; until it answers there is nothing to lay out here.
+    if (!uiState.hasLoaded) return
+    if (sections.isEmpty()) {
         EmptyState(
             scene = EmptyScene.Inbox,
             title = YumeTxt.Providers.Empty.NoProviders,
@@ -175,7 +169,10 @@ internal fun ProvidersContent(
                 ProviderRow(
                     provider = provider,
                     showTopSeparator = index > 0,
-                    isUpdating = providerKey(provider) in uiState.updatingProviders,
+                    // Skip the key concatenation on the common path: the set is empty unless something is running.
+                    isUpdating =
+                        uiState.updatingProviders.isNotEmpty() &&
+                            providerKey(provider) in uiState.updatingProviders,
                     onUpdate = { viewModel.updateProvider(provider) },
                     onUpload = { requestUpload(provider) },
                 )

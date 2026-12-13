@@ -4,6 +4,7 @@ internal val ZhHansYumeStrings_Providers: YumeStrings_Providers =
     YumeStrings_Providers(
         Title = "外部资源",
         TabTitle = "资源",
+        Loading = "正在获取外部资源",
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "更新全部",
@@ -46,6 +47,7 @@ internal val ZhYumeStrings_Providers: YumeStrings_Providers =
     YumeStrings_Providers(
         Title = "外部資源",
         TabTitle = "資源",
+        Loading = "正在取得外部資源",
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "更新全部",
@@ -88,6 +90,7 @@ internal val EnYumeStrings_Providers: YumeStrings_Providers =
     YumeStrings_Providers(
         Title = "External Resources",
         TabTitle = "Resources",
+        Loading = "Loading external resources",
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "Update All",
@@ -130,6 +133,7 @@ internal val JaYumeStrings_Providers: YumeStrings_Providers =
     YumeStrings_Providers(
         Title = "外部リソース",
         TabTitle = "リソース",
+        Loading = "外部リソースを取得中",
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "すべて更新",
@@ -172,6 +176,7 @@ internal val RuYumeStrings_Providers: YumeStrings_Providers =
     YumeStrings_Providers(
         Title = "Внешние ресурсы",
         TabTitle = "Ресурсы",
+        Loading = "Загрузка внешних ресурсов",
         Action =
             YumeStrings_Providers_Action(
                 UpdateAll = "Обновить все",
