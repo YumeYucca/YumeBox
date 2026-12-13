@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -107,6 +108,7 @@ fun <T> GlassDropdownPreference(
             MiuixTheme.colorScheme.disabledOnSecondaryVariant
         }
     val anchor = rememberGlassPopupAnchor()
+    val coordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
@@ -127,13 +129,14 @@ fun <T> GlassDropdownPreference(
                 onClick = {
                     expanded = !expanded
                     if (expanded) {
+                        rowBounds = coordsHolder[0]?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
                         mounted.value = true
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
                     }
                 },
                 role = Role.DropdownList,
             ),
-        modifier = modifier.glassPopupAnchorRow(anchor).onGloballyPositioned { rowBounds = it.boundsInWindow() },
+        modifier = modifier.glassPopupAnchorRow(anchor).onGloballyPositioned { coordsHolder[0] = it },
         summary = summary,
         endActions = {
             Row(

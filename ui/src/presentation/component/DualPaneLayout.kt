@@ -85,7 +85,6 @@ fun DualPaneLayout(
             val signed = if (layoutDirection == LayoutDirection.Rtl) -deltaPx else deltaPx
             val nextLeft = (leftRatio * freeWidthPx + signed).coerceIn(minBoundPx, maxBoundPx)
             leftRatio = (nextLeft / freeWidthPx).coerceIn(0.05f, 0.95f)
-            onLeftFractionChange?.invoke(leftRatio)
         }
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -100,6 +99,7 @@ fun DualPaneLayout(
                                 Modifier.draggable(
                                     state = dragState,
                                     orientation = Orientation.Horizontal,
+                                    onDragStopped = { onLeftFractionChange?.invoke(leftRatio) },
                                 )
                             } else {
                                 Modifier

@@ -44,12 +44,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.invisibleToUser
@@ -203,11 +205,12 @@ fun AppBottomSheet(
                         awaitPointerEventScope { while (true) awaitPointerEvent() }
                     })
                 } else {
-                    val busyAlpha by animateFloatAsState(
+                    val busyAlpha = animateFloatAsState(
                         targetValue = if (busy) 1f else 0f,
                         animationSpec = tween(140),
                         label = "sheet_busy_alpha",
                     )
+                    val showBusyOverlay by remember { derivedStateOf { busy || busyAlpha.value > 0f } }
                     val body = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
                     Column(
                         Modifier.fillMaxWidth()
@@ -216,16 +219,16 @@ fun AppBottomSheet(
                             .padding(bottom = insideMargin.height)
                             // Keep the measured body readable under the spinner instead of fading it to an empty
                             // sheet, so an operation never looks like a list that emptied and came back.
-                            .alpha(1f - busyAlpha * 0.65f)
+                            .graphicsLayer { alpha = 1f - busyAlpha.value * 0.65f }
                             .semantics { if (busy) invisibleToUser() }
                     ) {
                         content()
                     }
-                    if (busy || busyAlpha > 0f) {
+                    if (showBusyOverlay) {
                         // Preserve the measured form while blocking taps and drags during an operation.
                         Box(
                             Modifier.matchParentSize()
-                                .alpha(busyAlpha)
+                                .graphicsLayer { alpha = busyAlpha.value }
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
                                         while (true) awaitPointerEvent()

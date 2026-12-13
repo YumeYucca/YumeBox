@@ -32,6 +32,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -45,6 +47,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.commonmark.ext.autolink.AutolinkExtension
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
 import org.commonmark.ext.gfm.tables.TablesExtension
@@ -67,6 +71,8 @@ private val markdownParser = Parser.builder().extensions(markdownExtensions).bui
 private val markdownRenderer =
     HtmlRenderer.builder().extensions(markdownExtensions).escapeHtml(true).sanitizeUrls(true).build()
 
+@Volatile private var cachedMarkdownCss: String? = null
+
 /**
  * Renders GitHub-flavored Markdown in a WebView.
  *
@@ -88,20 +94,33 @@ fun MarkdownContent(
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) "rtl" else "ltr"
     val scheme = LocalGlassColors.current
 
-    val css = remember(context) { readAsset(context, "webview/markdown.css") }
-    val variables = buildString {
-        append(":root{")
-        append("--fg:").append(scheme.content.cssHex()).append(';')
-        append("--fg-muted:").append(scheme.secondaryContent.cssHex()).append(';')
-        append("--link:").append(scheme.accent.cssHex()).append(';')
-        append("--code-bg:").append(scheme.groupedBackground.cssHex()).append(';')
-        append("--border:").append(scheme.separator.cssHex()).append(';')
-        append("--table-alt:").append(scheme.groupedBackground.cssHex()).append(';')
-        append('}')
-    }
+    val css by
+        produceState(initialValue = cachedMarkdownCss ?: "", context) {
+            if (cachedMarkdownCss == null) {
+                val loaded = withContext(Dispatchers.IO) { readAsset(context, "webview/markdown.css") }
+                cachedMarkdownCss = loaded
+                value = loaded
+            }
+        }
+    val variables =
+        remember(scheme) {
+            buildString {
+                append(":root{")
+                append("--fg:").append(scheme.content.cssHex()).append(';')
+                append("--fg-muted:").append(scheme.secondaryContent.cssHex()).append(';')
+                append("--link:").append(scheme.accent.cssHex()).append(';')
+                append("--code-bg:").append(scheme.groupedBackground.cssHex()).append(';')
+                append("--border:").append(scheme.separator.cssHex()).append(';')
+                append("--table-alt:").append(scheme.groupedBackground.cssHex()).append(';')
+                append('}')
+            }
+        }
+    val renderedBody by
+        produceState(initialValue = "", content) {
+            value = withContext(Dispatchers.Default) { markdownRenderer.render(markdownParser.parse(content)) }
+        }
     val html =
-        remember(content, css, variables, direction) {
-            val body = markdownRenderer.render(markdownParser.parse(content))
+        remember(renderedBody, css, variables, direction) {
             """
         <!DOCTYPE html>
         <html dir="$direction">
@@ -111,7 +130,7 @@ fun MarkdownContent(
           <style>$css</style>
           <style>$variables</style>
         </head>
-        <body><main class="markdown-body">$body</main></body>
+        <body><main class="markdown-body">$renderedBody</main></body>
         </html>
         """
                 .trimIndent()
