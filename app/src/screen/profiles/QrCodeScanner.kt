@@ -45,8 +45,10 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 @Composable
@@ -58,6 +60,7 @@ internal fun StableQrScanner(onScanned: (String) -> Unit) {
 
     val currentOnScanned by rememberUpdatedState(onScanned)
     val hasScanned = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     DisposableEffect(barcodeScanner) { onDispose { barcodeScanner?.close() } }
 
@@ -95,6 +98,7 @@ internal fun StableQrScanner(onScanned: (String) -> Unit) {
                 @Suppress("TooGenericExceptionCaught")
                 try {
                     val cameraProvider = context.getStableCameraProvider()
+                    boundProvider = cameraProvider
                     cameraProvider.unbindAll()
                     if (imageAnalysisUseCase != null) {
                         cameraProvider.bindToLifecycle(
@@ -117,11 +121,8 @@ internal fun StableQrScanner(onScanned: (String) -> Unit) {
 
             previewView
         },
-        onRelease = { previewView ->
-            runCatching {
-                val context = previewView.context
-                ProcessCameraProvider.getInstance(context).get().unbindAll()
-            }
+        onRelease = { _ ->
+            runCatching { boundProvider?.unbindAll() }
                 .onFailure { Timber.w(it, "Failed to release camera lifecycle") }
         },
     )
@@ -165,10 +166,12 @@ internal suspend fun Context.getStableCameraProvider(): ProcessCameraProvider =
         }
     }
 
-internal suspend fun readQrFromImage(context: Context, uri: Uri): String? =
-    suspendCancellableCoroutine { continuation ->
+internal suspend fun readQrFromImage(context: Context, uri: Uri): String? {
+    val inputImage =
+        runCatching { withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) } }
+            .getOrNull() ?: return null
+    return suspendCancellableCoroutine { continuation ->
         try {
-            val inputImage = InputImage.fromFilePath(context, uri)
             val scanner =
                 createBarcodeScannerOrNull()
                     ?: run {
@@ -198,6 +201,7 @@ internal suspend fun readQrFromImage(context: Context, uri: Uri): String? =
             }
         }
     }
+}
 
 private fun createBarcodeScannerOrNull(): BarcodeScanner? = runCatching {
     BarcodeScanning.getClient()

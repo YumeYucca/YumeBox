@@ -113,10 +113,10 @@ class CaseEngine(
                     while (shouldAwait) {
                         // Blocks for as long as the bundle keeps a recurrent handle (the HTTP
                         // server). If the bundle drains its loop instead (server failed to bind,
-                        // nothing registered), await() returns at once: sleep before polling again
-                        // so that failure mode does not spin this thread at 100%.
+                        // nothing registered), await() returns at once: sleep between non-blocking
+                        // polls so shutdown remains immediate while avoiding 1000Hz busy-waiting.
                         runtime.await(V8AwaitMode.RunNoWait)
-                        if (shouldAwait) Thread.sleep(1)
+                        if (shouldAwait) Thread.sleep(10)
                     }
                 } catch (_: InterruptedException) {} catch (error: Exception) { // fault barrier: embedded JS engine
                     Timber.e(error, "CaseEngine run failed")
