@@ -26,26 +26,58 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import com.github.yumeyucca.yumebox.substore.engine.NativeLibraryManager
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 import timber.log.Timber
 
 class SubStoreService : Service() {
-    private var caseEngine: CaseEngine? = null
-    private var activeRequest: SubStoreServiceRequest? = null
+    @Volatile private var caseEngine: CaseEngine? = null
+    @Volatile private var activeRequest: SubStoreServiceRequest? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val serviceExecutor =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "SubStoreService-Control").apply { isDaemon = true }
+        }
+    private val generation = AtomicLong(0L)
 
     override fun onBind(intent: Intent): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val request = SubStoreServiceController.requestFrom(intent)
+        val opGeneration = generation.incrementAndGet()
+        serviceExecutor.execute {
+            if (generation.get() != opGeneration) return@execute
+            startOnWorker(request, startId, opGeneration)
+        }
+        // A sticky restart delivers a null intent, which would rebuild the engine on the default
+        // ports and without the user's LAN setting; the request only exists in the start intent.
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        generation.incrementAndGet()
+        serviceExecutor.execute {
+            cleanupService()
+            serviceExecutor.shutdown()
+        }
+    }
+
+    private fun startOnWorker(
+        request: SubStoreServiceRequest,
+        startId: Int,
+        opGeneration: Long,
+    ) {
         if (caseEngine != null && activeRequest == request) {
             SubStoreServiceController.markRunning()
-            return START_NOT_STICKY
+            return
         }
         if (caseEngine != null) {
             cleanupService()
         }
+        if (generation.get() != opGeneration) return
 
-        return runCatching {
+        runCatching {
             if (NetworkUtil.isPortInUse(request.frontendPort) || NetworkUtil.isPortInUse(request.backendPort)) {
                 error("Port ${request.frontendPort} or ${request.backendPort} is already in use")
             }
@@ -53,14 +85,21 @@ class SubStoreService : Service() {
             if (!ensureJavetLibraryLoaded()) {
                 error("Failed to load the Javet native library")
             }
+            if (generation.get() != opGeneration) return
 
             val engine =
                 CaseEngine(
                     backendPort = request.backendPort,
                     frontendPort = request.frontendPort,
                     allowLan = request.allowLan,
-                    onTerminated = { terminated -> mainHandler.post { handleEngineTermination(terminated, startId) } },
+                    onTerminated = { terminated ->
+                        serviceExecutor.execute { handleEngineTermination(terminated, startId) }
+                    },
                 )
+            if (generation.get() != opGeneration) {
+                runCatching { engine.stopServer() }
+                return
+            }
             caseEngine = engine
 
             if (!engine.isInitialized()) {
@@ -70,22 +109,12 @@ class SubStoreService : Service() {
             engine.startServer()
             activeRequest = request
             SubStoreServiceController.markRunning()
-
-            // A sticky restart delivers a null intent, which would rebuild the engine on the default
-            // ports and without the user's LAN setting; the request only exists in the start intent.
-            START_NOT_STICKY
         }
-            .getOrElse { error ->
+            .onFailure { error ->
                 Timber.e(error, "Sub-Store service start failed")
                 cleanupService()
-                stopSelf(startId)
-                START_NOT_STICKY
+                mainHandler.post { stopSelf(startId) }
             }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        cleanupService()
     }
 
     private fun ensureJavetLibraryLoaded(): Boolean = runCatching {
@@ -110,7 +139,7 @@ class SubStoreService : Service() {
     private fun handleEngineTermination(engine: CaseEngine, startId: Int) {
         if (caseEngine !== engine) return
         resetState()
-        stopSelfResult(startId)
+        mainHandler.post { stopSelfResult(startId) }
     }
 
     private fun cleanupService() {

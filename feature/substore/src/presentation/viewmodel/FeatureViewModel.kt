@@ -291,8 +291,10 @@ class FeatureViewModel(
             successMessage = YumeTxt.Feature.SubStore.FrontendDownloadSuccess,
             failureMessage = YumeTxt.Feature.SubStore.FrontendDownloadFailed,
         ) {
-            SubStorePaths.ensureStructure()
-            SubStorePaths.frontendDir.apply { if (!exists()) mkdirs() }
+            withContext(Dispatchers.IO) {
+                SubStorePaths.ensureStructure()
+                SubStorePaths.frontendDir.apply { if (!exists()) mkdirs() }
+            }
             downloadClient.downloadAndExtract(
                 url = "https://github.com/sub-store-org/Sub-Store-Front-End/releases/latest/download/dist.zip",
                 targetDir = SubStorePaths.frontendDir,
@@ -306,8 +308,10 @@ class FeatureViewModel(
             successMessage = YumeTxt.Feature.SubStore.BackendDownloadSuccess,
             failureMessage = YumeTxt.Feature.SubStore.BackendDownloadFailed,
         ) {
-            SubStorePaths.ensureStructure()
-            SubStorePaths.backendDir.apply { if (!exists()) mkdirs() }
+            withContext(Dispatchers.IO) {
+                SubStorePaths.ensureStructure()
+                SubStorePaths.backendDir.apply { if (!exists()) mkdirs() }
+            }
             downloadClient.download(
                 url = "https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store.bundle.js",
                 targetFile = SubStorePaths.backendBundle,
@@ -334,7 +338,7 @@ class FeatureViewModel(
             val success = action()
             showToast(if (success) successMessage else failureMessage)
             if (success) {
-                _isSubStoreInitialized.value = SubStorePaths.isResourcesReady()
+                _isSubStoreInitialized.value = withContext(Dispatchers.IO) { SubStorePaths.isResourcesReady() }
             }
             success
         } catch (error: CancellationException) {

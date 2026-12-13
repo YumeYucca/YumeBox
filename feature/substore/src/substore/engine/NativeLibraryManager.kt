@@ -24,6 +24,7 @@ import android.content.Context
 import com.github.yumeyucca.yumebox.feature.substore.BuildInfo
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 import org.tukaani.xz.XZInputStream
 import timber.log.Timber
 
@@ -75,6 +76,9 @@ object NativeLibraryManager {
     private const val LIBRARY_DIR_NAME = "lib"
 
     private var context: Context? = null
+    private data class CachedLibraryIdentity(val path: String, val length: Long, val lastModified: Long, val version: String?)
+    @Volatile private var cachedIdentity: CachedLibraryIdentity? = null
+    private val jniLoaded = AtomicBoolean(false)
 
     fun initialize(context: Context) {
         if (this.context != null) return
@@ -137,6 +141,7 @@ object NativeLibraryManager {
         targetFile.setReadable(true, false)
         // Android 14+ refuses System.load() for writable native code; targetSdk 37 enforces it.
         targetFile.setReadOnly()
+        cachedIdentity = null
         true
     }
         .getOrElse { error ->
@@ -152,6 +157,7 @@ object NativeLibraryManager {
 
     @SuppressLint("UnsafeDynamicallyLoadedCode")
     fun loadJniLibrary(): Boolean {
+        if (jniLoaded.get()) return true
         // A mismatched native is not an exception, it is a process abort.
         if (!isLibraryAvailable()) {
             Timber.e("Refusing to load Javet $JAVET_VERSION: ${getLibraryStatus()}")
@@ -164,14 +170,18 @@ object NativeLibraryManager {
         libraryFile.setReadable(true, false)
         libraryFile.setReadOnly()
 
-        return runCatching {
-            System.load(path)
-            true
-        }
-            .getOrElse { error ->
-                Timber.e(error, "JNI load failed: Javet $JAVET_VERSION")
-                false
+        return synchronized(jniLoaded) {
+            if (jniLoaded.get()) return@synchronized true
+            runCatching {
+                System.load(path)
+                jniLoaded.set(true)
+                true
             }
+                .getOrElse { error ->
+                    Timber.e(error, "JNI load failed: Javet $JAVET_VERSION")
+                    false
+                }
+        }
     }
 
     fun getLibraryStatus(): String {
@@ -196,9 +206,20 @@ object NativeLibraryManager {
     /** Resolves the Javet version of the file on disk from its digest; null when no build matches. */
     private fun identifyInstalledVersion(): String? {
         val file = getLibraryFile() ?: return null
-        if (!file.isFile || !file.canRead()) return null
+        if (!file.isFile || !file.canRead()) {
+            cachedIdentity = null
+            return null
+        }
+        val path = file.absolutePath
+        val length = file.length()
+        val lastModified = file.lastModified()
+        cachedIdentity
+            ?.takeIf { it.path == path && it.length == length && it.lastModified == lastModified }
+            ?.let { return it.version }
         val digest = sha256(file) ?: return null
-        return LIBRARY_SHA256_BY_VERSION.entries.firstOrNull { it.value == digest }?.key
+        val version = LIBRARY_SHA256_BY_VERSION.entries.firstOrNull { it.value == digest }?.key
+        cachedIdentity = CachedLibraryIdentity(path, length, lastModified, version)
+        return version
     }
 
     private fun isLibraryFileValid(file: File): Boolean =

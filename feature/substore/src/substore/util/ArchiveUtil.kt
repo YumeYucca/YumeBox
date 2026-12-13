@@ -29,33 +29,35 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 
 object ArchiveUtil {
+    private const val COPY_BUFFER_SIZE = 32 * 1024
+
     fun unzipZip(zipFile: File, destination: File): Boolean =
-        extractArchive(zipFile, destination) { input ->
+        extractArchive(zipFile, destination) { input, canonicalDest ->
             ZipInputStream(input).use { zip ->
                 generateSequence { zip.nextEntry }
                     .forEach { entry ->
-                        handleEntry(destination, entry.name, entry.isDirectory) { writeEntry(zip, it) }
+                        handleEntry(canonicalDest, entry.name, entry.isDirectory) { writeEntry(zip, it) }
                     }
             }
         }
 
     fun untar(tarFile: File, destination: File): Boolean =
-        extractArchive(tarFile, destination) { input ->
+        extractArchive(tarFile, destination) { input, canonicalDest ->
             TarArchiveInputStream(input).use { tar ->
                 generateSequence { tar.nextEntry }
                     .forEach { entry ->
-                        handleEntry(destination, entry.name, entry.isDirectory) { writeEntry(tar, it) }
+                        handleEntry(canonicalDest, entry.name, entry.isDirectory) { writeEntry(tar, it) }
                     }
             }
         }
 
     fun untarGz(tarGzFile: File, destination: File): Boolean =
-        extractArchive(tarGzFile, destination) { input ->
+        extractArchive(tarGzFile, destination) { input, canonicalDest ->
             GzipCompressorInputStream(input).use { gzip ->
                 TarArchiveInputStream(gzip).use { tar ->
                     generateSequence { tar.nextEntry }
                         .forEach { entry ->
-                            handleEntry(destination, entry.name, entry.isDirectory) { writeEntry(tar, it) }
+                            handleEntry(canonicalDest, entry.name, entry.isDirectory) { writeEntry(tar, it) }
                         }
                 }
             }
@@ -64,25 +66,28 @@ object ArchiveUtil {
     private inline fun extractArchive(
         archiveFile: File,
         destination: File,
-        readEntries: (InputStream) -> Unit,
+        readEntries: (InputStream, File) -> Unit,
     ): Boolean {
         if (!archiveFile.isFile) return false
 
         return runCatching {
                 prepareDestination(destination)
-                FileInputStream(archiveFile).use(readEntries)
+                val canonicalDest = destination.canonicalFile
+                FileInputStream(archiveFile).buffered(COPY_BUFFER_SIZE).use { input ->
+                    readEntries(input, canonicalDest)
+                }
                 true
             }
             .getOrDefault(false)
     }
 
     private inline fun handleEntry(
-        destination: File,
+        canonicalDestination: File,
         entryName: String,
         isDirectory: Boolean,
         write: (File) -> Unit,
     ) {
-        val target = resolveEntryTarget(destination, entryName)
+        val target = resolveEntryTarget(canonicalDestination, entryName)
         if (isDirectory) {
             ensureDirectory(target)
         } else {
@@ -101,8 +106,7 @@ object ArchiveUtil {
         }
     }
 
-    private fun resolveEntryTarget(destination: File, entryName: String): File {
-        val canonicalDestination = destination.canonicalFile
+    private fun resolveEntryTarget(canonicalDestination: File, entryName: String): File {
         val canonicalTarget = File(canonicalDestination, entryName).canonicalFile
         if (!canonicalTarget.toPath().startsWith(canonicalDestination.toPath())) {
             throw SecurityException("Path traversal detected: $entryName")
@@ -122,6 +126,8 @@ object ArchiveUtil {
 
     private fun writeEntry(input: InputStream, targetFile: File) {
         targetFile.parentFile?.let { ensureDirectory(it) }
-        FileOutputStream(targetFile).use { output -> input.copyTo(output) }
+        FileOutputStream(targetFile).buffered(COPY_BUFFER_SIZE).use { output ->
+            input.copyTo(output, bufferSize = COPY_BUFFER_SIZE)
+        }
     }
 }
