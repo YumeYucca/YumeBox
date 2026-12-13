@@ -27,12 +27,15 @@ class MavenFiles(root: File) {
                 )
         }
     private val repositories =
-        listOf(
-            "https://repo1.maven.org/maven2",
-            "https://dl.google.com/dl/android/maven2",
-            "https://jitpack.io",
-            "https://raw.githubusercontent.com/MetaCubeX/maven-backup/main/releases",
-        )
+        buildList {
+            if (System.getenv("GITHUB_ACTIONS") == "true") {
+                add("https://maven-central.storage-download.googleapis.com/maven2")
+            }
+            add("https://dl.google.com/dl/android/maven2")
+            add("https://repo1.maven.org/maven2")
+            add("https://jitpack.io")
+            add("https://raw.githubusercontent.com/MetaCubeX/maven-backup/main/releases")
+        }
 
     fun artifact(group: String, name: String, version: String, extension: String): File =
         get("${group.replace('.', '/')}/$name/$version/$name-$version.$extension")

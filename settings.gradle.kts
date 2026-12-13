@@ -1,6 +1,9 @@
 pluginManagement {
     repositories {
         google()
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -16,11 +19,22 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        mavenCentral()
-        maven("https://jitpack.io")
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
+        mavenCentral {
+            content {
+                // Hosted outside Central. A 429 stops resolution before these repositories are consulted.
+                excludeGroup("com.github.topjohnwu.libsu")
+                excludeGroup("com.github.bmoliveira")
+                excludeGroup("io.github.YumeYucca")
+            }
+        }
+        maven("https://jitpack.io") { content { includeGroupByRegex("com[.]github[.].*") } }
         maven("https://raw.githubusercontent.com/MetaCubeX/maven-backup/main/releases")
         maven {
             name = "lucide-compose"
+            content { includeModule("io.github.YumeYucca", "lucide-compose") }
             url = uri("https://maven.pkg.github.com/YumeYucca/lucide-compose")
             credentials {
                 val properties = java.util.Properties()
