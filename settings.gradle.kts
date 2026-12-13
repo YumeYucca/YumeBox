@@ -34,7 +34,8 @@ dependencyResolutionManagement {
         maven("https://raw.githubusercontent.com/MetaCubeX/maven-backup/main/releases")
         maven {
             name = "lucide-compose"
-            content { includeModule("io.github.YumeYucca", "lucide-compose") }
+            // KMP publishes lucide-compose-android (and the root module) separately; scope by group, not module.
+            content { includeGroup("io.github.YumeYucca") }
             url = uri("https://maven.pkg.github.com/YumeYucca/lucide-compose")
             credentials {
                 val properties = java.util.Properties()
