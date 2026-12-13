@@ -22,7 +22,8 @@
 
 package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
@@ -32,26 +33,31 @@ import com.github.yumeyucca.yumebox.data.store.OverrideConfigStore
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+
+data class CustomRoutingUiState(
+    val presetSelection: OverridePresetTemplateSelection = defaultOverridePresetTemplateSelection(),
+    val content: String = "",
+    val roundTripSafe: Boolean = false,
+    override val isLoading: Boolean = false,
+    override val error: String? = null,
+    override val message: String? = null,
+) : LoadableState<CustomRoutingUiState> {
+    override fun withLoading(loading: Boolean): CustomRoutingUiState = copy(isLoading = loading)
+
+    override fun withError(error: String?): CustomRoutingUiState = copy(error = error)
+
+    override fun withMessage(message: String?): CustomRoutingUiState = copy(message = message)
+}
 
 class CustomRoutingViewModel(
     private val overrideConfigRepository: OverrideConfigStore,
     private val activeProfileOverrideReloader: ActiveProfileOverrideReloader,
     private val customRoutingBootstrapper: CustomRoutingBootstrapper,
-) : ViewModel() {
-    private val presetSelectionState = MutableStateFlow(defaultOverridePresetTemplateSelection())
-    val presetSelection: StateFlow<OverridePresetTemplateSelection> = presetSelectionState.asStateFlow()
-
-    private val customRoutingContentState = MutableStateFlow("")
-    val customRoutingContent: StateFlow<String> = customRoutingContentState.asStateFlow()
-
-    private val templateRoundTripSafeState = MutableStateFlow(false)
-    val templateRoundTripSafe: StateFlow<Boolean> = templateRoundTripSafeState.asStateFlow()
+) : ContractStateViewModel<CustomRoutingUiState, Unit>(CustomRoutingUiState()) {
 
     init {
         viewModelScope.launch(Dispatchers.Default) {
@@ -68,7 +74,7 @@ class CustomRoutingViewModel(
 
     suspend fun savePresetSelection(updatedPresetSelection: OverridePresetTemplateSelection): Result<Unit> =
         saveOutcome {
-            check(templateRoundTripSafeState.value) {
+            check(_uiState.value.roundTripSafe) {
                 "Preset changes cannot overwrite manually edited custom routing YAML"
             }
             persist(dumpPreset(updatedPresetSelection))
@@ -121,8 +127,12 @@ class CustomRoutingViewModel(
         // Parsing a whole override YAML is the same weight as rendering one, so it happens off the
         // main thread too; only the three published values are written on the calling dispatcher.
         val analysis = withContext(Dispatchers.Default) { analyzePresetTemplateContent(content) }
-        customRoutingContentState.value = content.orEmpty()
-        presetSelectionState.value = analysis.selection
-        templateRoundTripSafeState.value = analysis.matchesTemplateExactly
+        _uiState.update {
+            it.copy(
+                content = content.orEmpty(),
+                presetSelection = analysis.selection,
+                roundTripSafe = analysis.matchesTemplateExactly,
+            )
+        }
     }
 }

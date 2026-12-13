@@ -44,8 +44,9 @@ fun CustomRoutingScreen(
     onOpenYamlEditor: (title: String, content: String, onSave: suspend (String) -> Unit) -> Unit,
 ) {
     val viewModel: CustomRoutingViewModel = koinViewModel()
-    val presetSelection by viewModel.presetSelection.collectAsState()
-    val templateRoundTripSafe by viewModel.templateRoundTripSafe.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val presetSelection = uiState.presetSelection
+    val templateRoundTripSafe = uiState.roundTripSafe
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -106,7 +107,7 @@ fun CustomRoutingScreen(
                             saveThen {
                                 onOpenYamlEditor(
                                     YumeTxt.MetaFeature.CustomRouting.EditYaml,
-                                    viewModel.customRoutingContent.value,
+                                    uiState.content,
                                 ) { updatedContent ->
                                     viewModel.saveCustomRoutingYaml(updatedContent).getOrThrow()
                                 }
