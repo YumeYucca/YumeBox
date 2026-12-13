@@ -29,6 +29,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -144,35 +145,41 @@ private fun rememberWallpaperPainter(
     zoom: Float,
     quality: MoeWallpaperQualityMode,
 ) =
-    rememberAsyncImagePainter(
-        request =
-            ImageRequest(context, resolved.model) {
-                scale(Scale.CENTER_CROP)
-                memoryCachePolicy(CachePolicy.ENABLED)
-                downloadCachePolicy(CachePolicy.ENABLED)
-                resultCachePolicy(CachePolicy.ENABLED)
-                val targetW: Int
-                val targetH: Int
-                if (quality == MoeWallpaperQualityMode.BackgroundBlur) {
-                    targetW = kotlin.math.ceil(width * 1.2f).toInt().coerceIn(256, 1600)
-                    targetH = kotlin.math.ceil(height * 1.2f).toInt().coerceIn(256, 1600)
-                } else {
-                    val safeZoom = zoom.coerceIn(1f, 3f)
-                    targetW = kotlin.math.ceil(width * safeZoom).toInt().coerceIn(512, 2560)
-                    targetH = kotlin.math.ceil(height * safeZoom).toInt().coerceIn(512, 2560)
+    run {
+        val targetW: Int
+        val targetH: Int
+        if (quality == MoeWallpaperQualityMode.BackgroundBlur) {
+            targetW = kotlin.math.ceil(width * 1.2f).toInt().coerceIn(256, 1600)
+            targetH = kotlin.math.ceil(height * 1.2f).toInt().coerceIn(256, 1600)
+        } else {
+            val safeZoom = zoom.coerceIn(1f, 3f)
+            targetW = kotlin.math.ceil(width * safeZoom).toInt().coerceIn(512, 2560)
+            targetH = kotlin.math.ceil(height * safeZoom).toInt().coerceIn(512, 2560)
+        }
+        val request =
+            remember(context, resolved.model, resolved.signature, targetW, targetH) {
+                ImageRequest(context, resolved.model) {
+                    scale(Scale.CENTER_CROP)
+                    memoryCachePolicy(CachePolicy.ENABLED)
+                    downloadCachePolicy(CachePolicy.ENABLED)
+                    resultCachePolicy(CachePolicy.ENABLED)
+                    size(targetW, targetH)
+                    precision(Precision.LESS_PIXELS)
+                    setExtra(
+                        key = "wallpaper_sig",
+                        value = resolved.signature,
+                        cacheKey = resolved.signature,
+                        requestKey = resolved.signature,
+                    )
                 }
-                size(targetW, targetH)
-                precision(Precision.LESS_PIXELS)
-                val cacheKey = "${resolved.model}|${resolved.signature}|${quality.name}|${targetW}x${targetH}"
-                memoryCacheKey(cacheKey)
-                resultCacheKey(cacheKey)
             }
-    )
+        rememberAsyncImagePainter(request = request)
+    }
 
 private fun wallpaperSignature(model: String, refreshKey: Int): String =
     if (model.startsWith("file://")) {
         val file = File(model.removePrefix("file://"))
-        "${file.lastModified()}:${file.length()}:$refreshKey"
+        "${file.lastModified()}:${file.length()}"
     } else {
         "$model:$refreshKey"
     }
