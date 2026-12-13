@@ -39,6 +39,10 @@ import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.presentation.component.*
 import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -64,6 +68,7 @@ fun OverrideList(
     val usageCountMap = uiState.usageCountMap
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var renameTarget by remember { mutableStateOf<OverrideConfig?>(null) }
     var deleteTarget by remember { mutableStateOf<OverrideConfig?>(null) }
     var showDelete by remember { mutableStateOf(false) }
@@ -81,24 +86,27 @@ fun OverrideList(
     val exportConfigLauncher =
         rememberLauncherForActivityResult(contract = ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             val targetConfig = exportTargetConfig
+            exportTargetConfig = null
             if (uri == null || targetConfig == null) {
-                exportTargetConfig = null
                 return@rememberLauncherForActivityResult
             }
 
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    output.write(targetConfig.content.toByteArray())
-                    output.flush()
-                } ?: error(YumeTxt.Util.Error.UnknownError)
-            }
-                .onSuccess { context.toast(YumeTxt.Override.Export.Success.format(targetConfig.name)) }
-                .onFailure { error ->
-                    val reason = error.message ?: YumeTxt.Util.Error.UnknownError
-                    context.toast(YumeTxt.Override.Export.Failed.format(reason), Toast.LENGTH_LONG)
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            output.write(targetConfig.content.toByteArray())
+                            output.flush()
+                        } ?: error(YumeTxt.Util.Error.UnknownError)
+                    }
                 }
-
-            exportTargetConfig = null
+                    .onSuccess { context.toast(YumeTxt.Override.Export.Success.format(targetConfig.name)) }
+                    .onFailure { error ->
+                        if (error is CancellationException) throw error
+                        val reason = error.message ?: YumeTxt.Util.Error.UnknownError
+                        context.toast(YumeTxt.Override.Export.Failed.format(reason), Toast.LENGTH_LONG)
+                    }
+            }
         }
 
     fun openActionsMenu(config: OverrideConfig, isBuiltIn: Boolean, anchor: GlasmioMenuAnchorState, bounds: Rect) {

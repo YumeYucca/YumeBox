@@ -43,7 +43,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +59,7 @@ import com.github.yumeyucca.yumebox.presentation.component.KeepLazyListTopAnchor
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.component.ScrollingTabSlot
 import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
+import com.github.yumeyucca.yumebox.presentation.screen.node.LocalDelayTestStateFlow
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeCardItems
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
@@ -69,10 +69,11 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyGridTopAnchorOnReorder
 import com.github.yumeyucca.yumebox.presentation.util.isAtTop
-import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
     val normalizedQuery = query.trim()
@@ -88,7 +89,6 @@ private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
 internal fun ProxyNodesPage(
     state: ProxyPageState,
     sortMode: ProxySortMode,
-    delayTests: DelayTestState,
     contentPadding: PaddingValues,
     scrollBehavior: AppScrollBehavior,
     proxyViewModel: ProxyViewModel,
@@ -110,7 +110,13 @@ internal fun ProxyNodesPage(
     val grid = state.pane == ProxyPageMode.SplitDetail
     val gridState = state.nodeGridState
     val listState = state.nodeListState
-    val testing by rememberUpdatedState(group != null && group.name in delayTests.groupNames)
+    val delayTestsFlow = LocalDelayTestStateFlow.current
+    val groupName = group?.name
+    val testing by
+        remember(delayTestsFlow, groupName) {
+            delayTestsFlow.map { groupName != null && groupName in it.groupNames }.distinctUntilChanged()
+        }
+            .collectAsState(initial = false)
     LaunchedEffect(group?.name, grid, gridState, locator) {
         // Only a batch start moves the list. Individual results must not restart the trip.
         snapshotFlow { testing }.filter { it }.collectLatest {
@@ -164,7 +170,6 @@ internal fun ProxyNodesPage(
                     isSelected = proxy.name == group?.now,
                     onClick = nodeClick,
                     onTestClick = proxyViewModel::testDelay,
-                    isDelayTesting = proxy.name in delayTests.proxyNames,
                     showCountryFlag = true,
                     compact = true,
                     modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = ProxyRowInset),
@@ -190,7 +195,6 @@ internal fun ProxyNodesPage(
                     selectedProxyName = group.now,
                     onProxyClick = nodeClick,
                     onProxyTest = proxyViewModel::testDelay,
-                    testingProxyNames = delayTests.proxyNames,
                     itemVerticalPadding = ProxyRowInset,
                 )
             }

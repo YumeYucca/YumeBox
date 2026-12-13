@@ -79,6 +79,7 @@ class OverrideConfigViewModel(
     }
 
     private val refreshMutex = Mutex()
+    private val reorderMutex = Mutex()
 
     init {
         viewModelScope.launch { bindingProvider.getAllBindingsFlow().collectLatest { loadUsageCounts() } }
@@ -198,23 +199,28 @@ class OverrideConfigViewModel(
     }
 
     fun reorderUserConfigs(fromIndex: Int, toIndex: Int) {
+        val currentConfigs = _uiState.value.userConfigs
+        if (fromIndex !in currentConfigs.indices || fromIndex == toIndex) return
+
+        val reorderedConfigs =
+            currentConfigs.toMutableList().also { configs ->
+                val moving = configs.removeAt(fromIndex)
+                configs.add(toIndex.coerceIn(0, configs.size), moving)
+            }
+        _uiState.update { it.copy(userConfigs = reorderedConfigs) }
+        val orderedIds = reorderedConfigs.map(OverrideConfig::id)
+
         viewModelScope.launch {
-            val currentConfigs = _uiState.value.userConfigs
-            if (fromIndex !in currentConfigs.indices || fromIndex == toIndex) return@launch
-
-            val reorderedConfigs =
-                currentConfigs.toMutableList().also { configs ->
-                    val moving = configs.removeAt(fromIndex)
-                    configs.add(toIndex.coerceIn(0, configs.size), moving)
+            reorderMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    runCatching { configRepo.reorderUserConfigs(orderedIds) }
                 }
-            _uiState.update { it.copy(userConfigs = reorderedConfigs) }
-
-            runCatching { configRepo.reorderUserConfigs(reorderedConfigs.map(OverrideConfig::id)) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    Timber.tag(TAG).e(error, "Failed to reorder overrides")
-                }
-            refreshNow()
+                    .onFailure { error ->
+                        if (error is CancellationException) throw error
+                        Timber.tag(TAG).e(error, "Failed to reorder overrides")
+                        refreshNow()
+                    }
+            }
         }
     }
 
