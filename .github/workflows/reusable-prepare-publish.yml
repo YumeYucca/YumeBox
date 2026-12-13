@@ -73,7 +73,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
-          submodules: recursive
           fetch-depth: 0
 
       - name: Download raw APK artifact
