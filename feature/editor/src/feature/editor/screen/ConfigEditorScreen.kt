@@ -41,7 +41,7 @@ fun ConfigEditorScreen(
     language: LanguageScope = LanguageScope.Yaml,
 ) {
     val viewModel: ConfigEditorViewModel = koinViewModel()
-    val session by viewModel.session.collectAsState()
+    val session by viewModel.uiState.collectAsState()
     val editorState =
         rememberConfiguredCodeEditorState(
             initialContent = initialContent,

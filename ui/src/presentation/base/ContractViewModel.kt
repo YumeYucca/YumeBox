@@ -100,6 +100,9 @@ abstract class ContractStateViewModel<State : LoadableState<State>, Effect : Any
 
     protected fun postMessage(message: String, effect: Effect? = null) = contract.postMessage(message, effect)
 
+    /** Emits a one-shot effect without a message; the collector sees it once, if it is listening. */
+    protected fun emitEffect(effect: Effect) = contract.emit(effect)
+
     protected fun clearErrorState() = contract.clearError()
 
     protected fun clearMessageState() = contract.clearMessage()
@@ -129,6 +132,9 @@ abstract class AndroidContractStateViewModel<State : LoadableState<State>, Effec
     protected fun postError(error: String, effect: Effect? = null) = contract.postError(error, effect)
 
     protected fun postMessage(message: String, effect: Effect? = null) = contract.postMessage(message, effect)
+
+    /** Emits a one-shot effect without a message; the collector sees it once, if it is listening. */
+    protected fun emitEffect(effect: Effect) = contract.emit(effect)
 
     protected fun clearErrorState() = contract.clearError()
 

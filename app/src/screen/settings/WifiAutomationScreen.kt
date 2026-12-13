@@ -48,7 +48,7 @@ fun WifiAutomationSettingsSection() {
     var editSheetSession by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        viewModel.effects.collect { effect ->
+        viewModel.effect.collect { effect ->
             val message =
                 when (effect) {
                     WifiAutomationViewModel.Effect.AddedCurrentSsid -> YumeTxt.NetworkSettings.WifiAutomation.Added

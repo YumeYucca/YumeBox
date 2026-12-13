@@ -10,7 +10,8 @@
 package com.github.yumeyucca.yumebox.screen.settings
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import com.github.yumeyucca.yumebox.presentation.base.AndroidContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.data.model.RunMode
@@ -55,7 +56,10 @@ class WifiAutomationViewModel(
     application: Application,
     private val settings: NetworkSettingsStore,
     private val profilesRepository: ProfilesRepository,
-) : AndroidViewModel(application) {
+) : AndroidContractStateViewModel<WifiAutomationViewModel.UiState, WifiAutomationViewModel.Effect>(
+    application,
+    UiState(),
+) {
     data class UiState(
         val enabled: Boolean = false,
         val rules: List<WifiAutomationRule> = emptyList(),
@@ -67,7 +71,16 @@ class WifiAutomationViewModel(
         val otherWifiProfileUuid: String? = null,
         val noWifiProfileUuid: String? = null,
         val scanPhase: WifiScanPhase = WifiScanPhase.Idle,
-    )
+        override val isLoading: Boolean = false,
+        override val error: String? = null,
+        override val message: String? = null,
+    ) : LoadableState<UiState> {
+        override fun withLoading(loading: Boolean): UiState = copy(isLoading = loading)
+
+        override fun withError(error: String?): UiState = copy(error = error)
+
+        override fun withMessage(message: String?): UiState = copy(message = message)
+    }
 
     sealed interface Effect {
         data object AddedCurrentSsid : Effect
@@ -105,7 +118,7 @@ class WifiAutomationViewModel(
             )
         }
 
-    val uiState: StateFlow<UiState> =
+    override val uiState: StateFlow<UiState> =
         combine(
                 settingsState,
                 settings.wifiAutomationOtherWifiAction.state,
@@ -141,13 +154,6 @@ class WifiAutomationViewModel(
 
     // Buffered, so an effect raised while the screen is not collecting parks here instead of
     // suspending the coroutine that raised it.
-    private val _effects =
-        MutableSharedFlow<Effect>(
-            extraBufferCapacity = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST,
-        )
-    val effects = _effects.asSharedFlow()
-
     fun enable() {
         if (settings.runMode.value != RunMode.VpnService) return
         settings.wifiAutomationEnabled.set(true)
@@ -200,7 +206,7 @@ class WifiAutomationViewModel(
 
                 WifiSsidScanResult.Unavailable -> {
                     scanPhase.value = WifiScanPhase.Unavailable
-                    _effects.emit(Effect.ScanUnavailable)
+                    emitEffect(Effect.ScanUnavailable)
                 }
             }
         }
@@ -216,8 +222,8 @@ class WifiAutomationViewModel(
         viewModelScope.launch {
             when (val result = WifiSsidObserver.readOnce(getApplication())) {
                 is WifiSsidObservation.Connected -> addRule(result.ssid)
-                WifiSsidObservation.NoWifi -> _effects.emit(Effect.NoWifi)
-                WifiSsidObservation.Unavailable -> _effects.emit(Effect.SsidUnavailable)
+                WifiSsidObservation.NoWifi -> emitEffect(Effect.NoWifi)
+                WifiSsidObservation.Unavailable -> emitEffect(Effect.SsidUnavailable)
             }
         }
     }
@@ -262,14 +268,14 @@ class WifiAutomationViewModel(
         profileUuid: String? = null,
     ) {
         if (settings.wifiAutomationRules.value.any { it.ssid == ssid }) {
-            viewModelScope.launch { _effects.emit(Effect.SsidAlreadyExists) }
+            viewModelScope.launch { emitEffect(Effect.SsidAlreadyExists) }
             return
         }
         settings.wifiAutomationRules.set(
             settings.wifiAutomationRules.value + WifiAutomationRule(ssid, action, profileUuid)
         )
         refreshAutomationIfEnabled()
-        viewModelScope.launch { _effects.emit(Effect.AddedCurrentSsid) }
+        viewModelScope.launch { emitEffect(Effect.AddedCurrentSsid) }
     }
 
     private fun refreshAutomationIfEnabled() {

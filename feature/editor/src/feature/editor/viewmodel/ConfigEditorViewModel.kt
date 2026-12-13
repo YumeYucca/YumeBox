@@ -22,17 +22,16 @@
 
 package com.github.yumeyucca.yumebox.feature.editor.viewmodel
 
-import androidx.lifecycle.ViewModel
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class ConfigEditorViewModel : ViewModel() {
-    private val _session = MutableStateFlow(EditorSession())
-    val session: StateFlow<EditorSession> = _session.asStateFlow()
+class ConfigEditorViewModel : ContractStateViewModel<EditorSession, Unit>(EditorSession()) {
 
     fun loadConfig(configId: String, configType: ConfigType, initialContent: String) {
-        _session.value =
+        _uiState.value =
             EditorSession(
                 configId = configId,
                 configType = configType,
@@ -44,15 +43,15 @@ class ConfigEditorViewModel : ViewModel() {
     }
 
     fun updateDraft(content: String) {
-        _session.value =
-            _session.value.let { session ->
+        _uiState.value =
+            _uiState.value.let { session ->
                 session.copy(draftContent = content, isDirty = content != session.savedContent)
             }
     }
 
     fun markPersisted(content: String) {
-        _session.value =
-            _session.value.copy(
+        _uiState.value =
+            _uiState.value.copy(
                 savedContent = content,
                 draftContent = content,
                 isDirty = false,
@@ -61,12 +60,12 @@ class ConfigEditorViewModel : ViewModel() {
     }
 
     fun setError(message: String?) {
-        _session.value = _session.value.copy(error = message)
+        _uiState.value = _uiState.value.copy(error = message)
     }
 
     fun discardDraft() {
-        _session.value =
-            _session.value.let { session ->
+        _uiState.value =
+            _uiState.value.let { session ->
                 session.copy(draftContent = session.savedContent, isDirty = false, error = null)
             }
     }
@@ -80,8 +79,16 @@ data class EditorSession(
     val savedContent: String = "",
     val draftContent: String = "",
     val isDirty: Boolean = false,
-    val error: String? = null,
-)
+    override val error: String? = null,
+    override val isLoading: Boolean = false,
+    override val message: String? = null,
+) : LoadableState<EditorSession> {
+    override fun withLoading(loading: Boolean): EditorSession = copy(isLoading = loading)
+
+    override fun withError(error: String?): EditorSession = copy(error = error)
+
+    override fun withMessage(message: String?): EditorSession = copy(message = message)
+}
 
 enum class ConfigType {
     Override,
