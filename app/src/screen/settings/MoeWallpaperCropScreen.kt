@@ -60,7 +60,6 @@ import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
-import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
@@ -83,6 +82,9 @@ import com.github.yumeyucca.yumebox.screen.moe.MoeSidebarIconItem
 import com.github.yumeyucca.yumebox.screen.moe.MoeUi
 import com.github.yumeyucca.yumebox.screen.moe.SystemWallpaperPreferenceItem
 import com.github.yumeyucca.yumebox.screen.moe.formatMoeClock
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 import io.github.yumeyucca.lucide.ChevronsLeftRight
 import io.github.yumeyucca.lucide.ListCollapse
 import io.github.yumeyucca.lucide.Lucide
@@ -355,26 +357,21 @@ fun MoeWallpaperCropScreen(
         AppBottomSheet(
             show = showCustomizeSheet,
             title = YumeTxt.Home.Settings.Title,
+            startAction = null,
             onDismissRequest = { showCustomizeSheet = false },
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                AppCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    applyHorizontalPadding = false,
-                ) {
-                    SystemWallpaperPreferenceItem(
-                        checked = followSystemWallpaper,
-                        onCheckedChange = { followSystemWallpaper = it },
-                    )
-                    AppSettingsItem(
-                        title = YumeTxt.Home.Settings.StatusBarSpacing,
-                        behavior =
-                            AppSettingsBehavior.Toggle(
-                                checked = statusBarSpacing,
-                                onCheckedChange = { statusBarSpacing = it },
-                            ),
-                    )
-                }
+            GlasmioGroupedList(modifier = Modifier.padding(bottom = 16.dp)) {
+                SystemWallpaperPreferenceItem(
+                    checked = followSystemWallpaper,
+                    onCheckedChange = { followSystemWallpaper = it },
+                )
+                GlasmioListRow(
+                    title = YumeTxt.Home.Settings.StatusBarSpacing,
+                    onClick = { statusBarSpacing = !statusBarSpacing },
+                    trailing = {
+                        GlasmioSwitch(checked = statusBarSpacing, onCheckedChange = { statusBarSpacing = it })
+                    },
+                )
             }
         }
     }

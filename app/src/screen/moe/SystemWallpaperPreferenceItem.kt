@@ -8,8 +8,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.yumeyucca.yumebox.common.util.startActivitySafely
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.component.AppSettingsBehavior
-import com.github.yumeyucca.yumebox.presentation.component.AppSettingsItem
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 
 @Composable
 internal fun SystemWallpaperPreferenceItem(
@@ -32,20 +32,21 @@ internal fun SystemWallpaperPreferenceItem(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    AppSettingsItem(
+    var switchSession by remember { mutableIntStateOf(0) }
+    val toggle: (Boolean) -> Unit = { enabled ->
+        if (!enabled || SystemWallpaperAccess.isGranted()) {
+            waitingForAccess = false
+            onCheckedChange(enabled)
+        } else {
+            // Reset the dragged thumb until access is granted, even if settings cannot open.
+            switchSession++
+            waitingForAccess = context.startActivitySafely(SystemWallpaperAccess.settingsIntent(context))
+        }
+    }
+    GlasmioListRow(
         title = YumeTxt.AppSettings.Interface.SystemWallpaperTitle,
-        behavior =
-            AppSettingsBehavior.Toggle(
-                checked = checked,
-                onCheckedChange = { enabled ->
-                    if (!enabled) {
-                        onCheckedChange(false)
-                    } else if (SystemWallpaperAccess.isGranted()) {
-                        onCheckedChange(true)
-                    } else {
-                        waitingForAccess = context.startActivitySafely(SystemWallpaperAccess.settingsIntent(context))
-                    }
-                },
-            ),
+        showTopSeparator = false,
+        onClick = { toggle(!checked) },
+        trailing = { key(switchSession) { GlasmioSwitch(checked = checked, onCheckedChange = toggle) } },
     )
 }
