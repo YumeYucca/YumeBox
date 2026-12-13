@@ -7,7 +7,9 @@ import cafe.adriel.lyricist.Lyricist
 import cafe.adriel.lyricist.ProvideStrings
 import cafe.adriel.lyricist.rememberStrings
 
-public val LocalYumeStrings: ProvidableCompositionLocal<YumeStrings> = staticCompositionLocalOf { ZhHansStrings }
+public val LocalYumeStrings: ProvidableCompositionLocal<YumeStrings> = staticCompositionLocalOf {
+    ZhHansStrings
+}
 
 public val yumeStrings: Map<String, YumeStrings> =
     mapOf(
@@ -61,7 +63,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.About.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.About.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.About.Title,
+                    *args,
+                )
 
         public object App {
             public val Description: String
@@ -367,7 +374,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Copyright(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.About.Copyright
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.About.Copyright, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.About.Copyright,
+                    *args,
+                )
     }
 
     public object AccessControl {
@@ -378,7 +390,11 @@ public object YumeTxt {
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Title
             else
-                String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.AccessControl.Title, *args)
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.AccessControl.Title,
+                    *args,
+                )
 
         public val Filter: String
             get() = YumeLocaleManager.activeStrings.AccessControl.Filter
@@ -420,7 +436,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ScreenTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.AppList.ScreenTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.AppList.ScreenTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -500,7 +517,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EnabledSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.EnabledSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.EnabledSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -526,7 +544,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ShowSystemApps(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ShowSystemApps
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ShowSystemApps
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -539,7 +558,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SelectedFirst(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.SelectedFirst
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.SelectedFirst
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -565,7 +585,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SortModeCurrent(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.SortModeCurrent
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.SortModeCurrent
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -578,7 +599,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BatchOperation(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.BatchOperation
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.BatchOperation
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -604,7 +626,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DeselectAll(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.DeselectAll
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.DeselectAll
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -630,7 +653,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportExport(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ImportExport
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ImportExport
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -669,7 +693,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportSuccess(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ImportSuccess
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ImportSuccess
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -682,7 +707,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExportSuccess(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ExportSuccess
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ExportSuccess
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -695,7 +721,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ImportFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ImportFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -708,7 +735,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportExportSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ImportExportSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ImportExportSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -721,7 +749,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportStrategy(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ImportStrategy
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ImportStrategy
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -734,7 +763,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportMerge(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ImportMerge
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ImportMerge
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -747,7 +777,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportOverwrite(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.ImportOverwrite
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.ImportOverwrite
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -760,7 +791,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RegionQuickSelect(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.RegionQuickSelect
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.RegionQuickSelect
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -786,7 +818,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OverseasApps(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.OverseasApps
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.OverseasApps
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -799,7 +832,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RegionSelectResult(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.Settings.RegionSelectResult
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.Settings.RegionSelectResult
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -814,7 +848,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun PackageName(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.SortMode.PackageName
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.SortMode.PackageName
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -840,7 +875,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun InstallTime(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.SortMode.InstallTime
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.SortMode.InstallTime
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -853,7 +889,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UpdateTime(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AccessControl.SortMode.UpdateTime
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AccessControl.SortMode.UpdateTime
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -898,7 +935,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.AppSettings.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.AppSettings.Title,
+                    *args,
+                )
 
         public object Section {
             public val Behavior: String
@@ -999,7 +1041,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoStartTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Behavior.AutoStartTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Behavior.AutoStartTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1012,7 +1055,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoUpdateOnStartTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Behavior.AutoUpdateOnStartTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Behavior.AutoUpdateOnStartTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1021,15 +1065,18 @@ public object YumeTxt {
                     )
 
             public val SystemAutoStartGrantToast: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Behavior.SystemAutoStartGrantToast
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.Behavior.SystemAutoStartGrantToast
 
             @androidx.compose.runtime.Composable
             public fun SystemAutoStartGrantToast(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Behavior.SystemAutoStartGrantToast
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Behavior.SystemAutoStartGrantToast
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Behavior.SystemAutoStartGrantToast,
+                        YumeLocaleManager.activeStrings.AppSettings.Behavior
+                            .SystemAutoStartGrantToast,
                         *args,
                     )
         }
@@ -1040,7 +1087,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ThemeModeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1053,7 +1101,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ThemeModeSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1066,7 +1115,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ThemeModeSystem(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeSystem
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeSystem
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1079,7 +1129,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ThemeModeLight(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeLight
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeLight
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1092,7 +1143,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ThemeModeDark(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeDark
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeModeDark
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1105,7 +1157,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LanguageTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1118,7 +1171,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LanguageSystem(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageSystem
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageSystem
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1131,7 +1185,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LanguageChinese(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageChinese
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageChinese
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1140,15 +1195,18 @@ public object YumeTxt {
                     )
 
             public val LanguageChineseTraditional: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageChineseTraditional
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageChineseTraditional
 
             @androidx.compose.runtime.Composable
             public fun LanguageChineseTraditional(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageChineseTraditional
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageChineseTraditional
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageChineseTraditional,
+                        YumeLocaleManager.activeStrings.AppSettings.Interface
+                            .LanguageChineseTraditional,
                         *args,
                     )
 
@@ -1157,7 +1215,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LanguageEnglish(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageEnglish
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageEnglish
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1170,7 +1229,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LanguageJapanese(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageJapanese
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageJapanese
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1183,7 +1243,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LanguageRussian(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageRussian
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LanguageRussian
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1196,7 +1257,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LiquidGlassTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1209,7 +1271,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun PageScaleTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.PageScaleTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.PageScaleTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1222,11 +1285,13 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun PageScaleDialogSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.PageScaleDialogSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.PageScaleDialogSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.PageScaleDialogSummary,
+                        YumeLocaleManager.activeStrings.AppSettings.Interface
+                            .PageScaleDialogSummary,
                         *args,
                     )
 
@@ -1235,7 +1300,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun PredictiveBackTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1244,28 +1310,38 @@ public object YumeTxt {
                     )
 
             public val PredictiveBackRestartSummary: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackRestartSummary
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.Interface
+                        .PredictiveBackRestartSummary
 
             @androidx.compose.runtime.Composable
             public fun PredictiveBackRestartSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackRestartSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface
+                        .PredictiveBackRestartSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackRestartSummary,
+                        YumeLocaleManager.activeStrings.AppSettings.Interface
+                            .PredictiveBackRestartSummary,
                         *args,
                     )
 
             public val PredictiveBackProgressTitle: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackProgressTitle
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.Interface
+                        .PredictiveBackProgressTitle
 
             @androidx.compose.runtime.Composable
             public fun PredictiveBackProgressTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackProgressTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface
+                        .PredictiveBackProgressTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.PredictiveBackProgressTitle,
+                        YumeLocaleManager.activeStrings.AppSettings.Interface
+                            .PredictiveBackProgressTitle,
                         *args,
                     )
 
@@ -1274,7 +1350,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StatusBarSpacingTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.StatusBarSpacingTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.StatusBarSpacingTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1287,7 +1364,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SystemWallpaperTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.SystemWallpaperTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.SystemWallpaperTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1300,7 +1378,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun HomeQuoteDefault(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.HomeQuoteDefault
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.HomeQuoteDefault
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1309,15 +1388,18 @@ public object YumeTxt {
                     )
 
             public val HomeWallpaperImportFailed: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.HomeWallpaperImportFailed
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.HomeWallpaperImportFailed
 
             @androidx.compose.runtime.Composable
             public fun HomeWallpaperImportFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.HomeWallpaperImportFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Interface.HomeWallpaperImportFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.HomeWallpaperImportFailed,
+                        YumeLocaleManager.activeStrings.AppSettings.Interface
+                            .HomeWallpaperImportFailed,
                         *args,
                     )
         }
@@ -1414,10 +1496,12 @@ public object YumeTxt {
                 get() = YumeLocaleManager.activeStrings.AppSettings.Notification.LineTotalTraffic
 
             public val LineRemainingTraffic: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Notification.LineRemainingTraffic
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.Notification.LineRemainingTraffic
 
             public val LineSubscriptionUsage: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Notification.LineSubscriptionUsage
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.Notification.LineSubscriptionUsage
 
             public val LineExpiryDate: String
                 get() = YumeLocaleManager.activeStrings.AppSettings.Notification.LineExpiryDate
@@ -1435,7 +1519,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ThemeSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.ThemeSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Appearance.ThemeSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1448,7 +1533,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun InterfaceSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.InterfaceSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Appearance.InterfaceSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1461,7 +1547,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BehaviorSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.BehaviorSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Appearance.BehaviorSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1474,7 +1561,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun PrivacySummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.PrivacySummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Appearance.PrivacySummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1487,7 +1575,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ServiceSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.ServiceSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Appearance.ServiceSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1500,7 +1589,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NavigationSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.NavigationSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Appearance.NavigationSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1513,7 +1603,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NetworkSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Appearance.NetworkSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Appearance.NetworkSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1528,7 +1619,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun HideFromRecentsTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Privacy.HideFromRecentsTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Privacy.HideFromRecentsTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1543,7 +1635,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SuperIslandTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.SuperIslandTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.SuperIslandTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1556,7 +1649,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ShizukuTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1569,24 +1663,31 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ShizukuNotRunning(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuNotRunning
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuNotRunning
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuNotRunning,
+                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                            .ShizukuNotRunning,
                         *args,
                     )
 
             public val ShizukuPermissionRequired: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuPermissionRequired
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .ShizukuPermissionRequired
 
             @androidx.compose.runtime.Composable
             public fun ShizukuPermissionRequired(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuPermissionRequired
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .ShizukuPermissionRequired
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuPermissionRequired,
+                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                            .ShizukuPermissionRequired,
                         *args,
                     )
 
@@ -1595,7 +1696,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ShizukuReady(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuReady
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuReady
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1604,68 +1706,88 @@ public object YumeTxt {
                     )
 
             public val ShizukuStatusUnavailable: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusUnavailable
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .ShizukuStatusUnavailable
 
             @androidx.compose.runtime.Composable
             public fun ShizukuStatusUnavailable(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusUnavailable
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .ShizukuStatusUnavailable
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusUnavailable,
+                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                            .ShizukuStatusUnavailable,
                         *args,
                     )
 
             public val ShizukuStatusPending: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusPending
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusPending
 
             @androidx.compose.runtime.Composable
             public fun ShizukuStatusPending(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusPending
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusPending
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusPending,
+                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                            .ShizukuStatusPending,
                         *args,
                     )
 
             public val ShizukuStatusGranted: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusGranted
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusGranted
 
             @androidx.compose.runtime.Composable
             public fun ShizukuStatusGranted(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusGranted
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusGranted
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection.ShizukuStatusGranted,
+                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                            .ShizukuStatusGranted,
                         *args,
                     )
 
             public val BatteryOptimizationTitle: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.ServiceSection.BatteryOptimizationTitle
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .BatteryOptimizationTitle
 
             @androidx.compose.runtime.Composable
             public fun BatteryOptimizationTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.ServiceSection.BatteryOptimizationTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .BatteryOptimizationTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection.BatteryOptimizationTitle,
+                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                            .BatteryOptimizationTitle,
                         *args,
                     )
 
             public val BatteryOptimizationAlreadyDisabled: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.ServiceSection.BatteryOptimizationAlreadyDisabled
+                get() =
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .BatteryOptimizationAlreadyDisabled
 
             @androidx.compose.runtime.Composable
             public fun BatteryOptimizationAlreadyDisabled(vararg args: Any?): String =
                 if (args.isEmpty())
-                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection.BatteryOptimizationAlreadyDisabled
+                    YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                        .BatteryOptimizationAlreadyDisabled
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection.BatteryOptimizationAlreadyDisabled,
+                        YumeLocaleManager.activeStrings.AppSettings.ServiceSection
+                            .BatteryOptimizationAlreadyDisabled,
                         *args,
                     )
         }
@@ -1676,7 +1798,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoCheckUpdateTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Network.AutoCheckUpdateTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Network.AutoCheckUpdateTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1689,7 +1812,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UpdateChannelTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Network.UpdateChannelTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Network.UpdateChannelTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1702,7 +1826,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UpdateChannelRelease(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Network.UpdateChannelRelease
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Network.UpdateChannelRelease
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1715,7 +1840,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UpdateChannelNightly(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Network.UpdateChannelNightly
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Network.UpdateChannelNightly
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1728,7 +1854,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UserAgentTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Network.UserAgentTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.Network.UserAgentTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1758,7 +1885,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UserAgentTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.EditDialog.UserAgentTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.AppSettings.EditDialog.UserAgentTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1907,7 +2035,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun CurrentProfile(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.CurrentProfile
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.CurrentProfile
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1933,7 +2062,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RemoteSubscription(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.RemoteSubscription
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.RemoteSubscription
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1959,7 +2089,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LocalConfig(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.LocalConfig
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.LocalConfig
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1972,7 +2103,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ClickToUpdate(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ClickToUpdate
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ClickToUpdate
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -1998,7 +2130,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UsedTraffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.UsedTraffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.UsedTraffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2024,7 +2157,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExpireToday(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireToday
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireToday
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2050,7 +2184,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RemainingOfTotal(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.RemainingOfTotal
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.RemainingOfTotal
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2063,7 +2198,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExpireInDays(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInDays
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInDays
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2076,7 +2212,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExpireInMonths(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInMonths
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInMonths
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2089,7 +2226,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExpireInYears(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInYears
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInYears
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2102,7 +2240,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExpireInPermanent(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInPermanent
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireInPermanent
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2115,7 +2254,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExpireTodayShort(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireTodayShort
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ExpireTodayShort
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2128,7 +2268,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExpiredShort(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.ExpiredShort
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.ProfileCard.ExpiredShort
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2426,7 +2567,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ContentDescription(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Flag.ContentDescription
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Component.Flag.ContentDescription
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -2552,7 +2694,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Search(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Action.Search
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Action.Search
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2567,7 +2710,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun AddTitle(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Dialog.AddTitle
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Dialog.AddTitle
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2580,7 +2724,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun EditTitle(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Dialog.EditTitle
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Dialog.EditTitle
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2593,7 +2738,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun ResetTitle(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Dialog.ResetTitle
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Dialog.ResetTitle
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2606,7 +2752,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun ResetMessage(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Dialog.ResetMessage
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Dialog.ResetMessage
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2649,7 +2796,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun KeyEmpty(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Error.KeyEmpty
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Error.KeyEmpty
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2662,7 +2810,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun KeyExists(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Error.KeyExists
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Error.KeyExists
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2703,7 +2852,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Content(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Rule.Content
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Rule.Content
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2729,7 +2879,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun NoResolve(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Rule.NoResolve
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Rule.NoResolve
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2742,7 +2893,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun TargetReject(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Rule.TargetReject
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Rule.TargetReject
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2755,7 +2907,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun TargetDirect(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Rule.TargetDirect
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Rule.TargetDirect
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2768,7 +2921,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun TargetMatch(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Rule.TargetMatch
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Rule.TargetMatch
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -2777,15 +2931,18 @@ public object YumeTxt {
                         )
 
                 public val ErrorContentRequired: String
-                    get() = YumeLocaleManager.activeStrings.Component.Editor.Rule.ErrorContentRequired
+                    get() =
+                        YumeLocaleManager.activeStrings.Component.Editor.Rule.ErrorContentRequired
 
                 @androidx.compose.runtime.Composable
                 public fun ErrorContentRequired(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.Editor.Rule.ErrorContentRequired
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Component.Editor.Rule.ErrorContentRequired
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Component.Editor.Rule.ErrorContentRequired,
+                            YumeLocaleManager.activeStrings.Component.Editor.Rule
+                                .ErrorContentRequired,
                             *args,
                         )
             }
@@ -2799,7 +2956,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Connection.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Connection.Title,
+                    *args,
+                )
 
         public val Summary: String
             get() = YumeLocaleManager.activeStrings.Connection.Summary
@@ -2807,7 +2969,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Summary(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Summary
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Connection.Summary, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Connection.Summary,
+                    *args,
+                )
 
         public object Tab {
             public val Active: String
@@ -2843,7 +3010,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Search(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Search
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Connection.Search, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Connection.Search,
+                    *args,
+                )
 
         public val SearchHint: String
             get() = YumeLocaleManager.activeStrings.Connection.SearchHint
@@ -2864,7 +3036,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun SortBy(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.SortBy
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Connection.SortBy, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Connection.SortBy,
+                    *args,
+                )
 
         public object Sort {
             public val Time: String
@@ -2952,7 +3129,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun MinutesAgo(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.RelativeTime.MinutesAgo
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Connection.RelativeTime.MinutesAgo
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3020,7 +3198,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Interrupting(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Action.Interrupting
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Action.Interrupting
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3033,7 +3212,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Interrupt(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Action.Interrupt
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Action.Interrupt
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3048,7 +3228,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Info(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Section.Info
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Section.Info
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3061,7 +3242,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Rule(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Section.Rule
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Section.Rule
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3074,7 +3256,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Chain(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Section.Chain
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Section.Chain
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3102,7 +3285,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Protocol(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.Protocol
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.Protocol
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3115,7 +3299,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Process(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.Process
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.Process
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3128,7 +3313,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun SourceAddress(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.SourceAddress
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.SourceAddress
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3137,15 +3323,18 @@ public object YumeTxt {
                         )
 
                 public val DestinationAddress: String
-                    get() = YumeLocaleManager.activeStrings.Connection.Detail.Label.DestinationAddress
+                    get() =
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.DestinationAddress
 
                 @androidx.compose.runtime.Composable
                 public fun DestinationAddress(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.DestinationAddress
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.DestinationAddress
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Connection.Detail.Label.DestinationAddress,
+                            YumeLocaleManager.activeStrings.Connection.Detail.Label
+                                .DestinationAddress,
                             *args,
                         )
 
@@ -3154,7 +3343,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Duration(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.Duration
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.Duration
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3167,7 +3357,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Upload(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.Upload
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.Upload
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3180,7 +3371,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Download(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.Download
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.Download
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3206,7 +3398,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Content(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.Content
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.Content
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3219,7 +3412,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Chain(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Detail.Label.Chain
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Connection.Detail.Label.Chain
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -3235,7 +3429,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Loading(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Loading
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Connection.Loading, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Connection.Loading,
+                    *args,
+                )
 
         public val Empty: String
             get() = YumeLocaleManager.activeStrings.Connection.Empty
@@ -3243,7 +3442,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Empty(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Connection.Empty
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Connection.Empty, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Connection.Empty,
+                    *args,
+                )
 
         public val NoResults: String
             get() = YumeLocaleManager.activeStrings.Connection.NoResults
@@ -3535,7 +3739,11 @@ public object YumeTxt {
         public fun JsonSubtitle(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Editor.JsonSubtitle
             else
-                String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Editor.JsonSubtitle, *args)
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Editor.JsonSubtitle,
+                    *args,
+                )
     }
 
     public object Feature {
@@ -3545,7 +3753,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Feature.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Feature.Title,
+                    *args,
+                )
 
         public object ServiceStatus {
             public val Section: String
@@ -3566,7 +3779,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SwitchStartSubStore(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.ServiceStatus.SwitchStartSubStore
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.ServiceStatus.SwitchStartSubStore
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3579,7 +3793,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OpenSubStorePanel(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.ServiceStatus.OpenSubStorePanel
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.ServiceStatus.OpenSubStorePanel
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3605,7 +3820,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoCloseModeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseModeTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseModeTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3618,7 +3834,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RuntimeSection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.ServiceStatus.RuntimeSection
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.ServiceStatus.RuntimeSection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3631,7 +3848,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoCloseModeAlwaysOn(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseModeAlwaysOn
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseModeAlwaysOn
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3644,7 +3862,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoCloseMode5Min(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseMode5Min
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseMode5Min
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3657,7 +3876,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoCloseMode10Min(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseMode10Min
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.ServiceStatus.AutoCloseMode10Min
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3763,7 +3983,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun CreateShortcutSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.Panel.CreateShortcutSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.Panel.CreateShortcutSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3843,7 +4064,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ModeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.ModeTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.ModeTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3856,7 +4078,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ControlBackend(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.ControlBackend
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.ControlBackend
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3869,7 +4092,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AddBackend(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.AddBackend
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.AddBackend
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3882,7 +4106,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EditBackend(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.EditBackend
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.EditBackend
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3947,7 +4172,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Protocol(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.Protocol
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.Protocol
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3960,7 +4186,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun PortRangeError(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.PortRangeError
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.PortRangeError
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3973,7 +4200,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Connected(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.Connected
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.Connected
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -3986,7 +4214,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ConnectionFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.ConnectionFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.ConnectionFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4012,7 +4241,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ModeSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.ModeSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.ModeSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4025,7 +4255,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BackendSection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.BackendSection
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.BackendSection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4038,7 +4269,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BackendSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.BackendSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.BackendSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4051,7 +4283,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ManageSection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.RemoteController.ManageSection
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.RemoteController.ManageSection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4079,7 +4312,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun JavetLibraryReady(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.JavetLibraryReady
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.JavetLibraryReady
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4092,7 +4326,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun JavetLibraryDownload(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.JavetLibraryDownload
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.JavetLibraryDownload
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4105,7 +4340,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun JavetDownloadSuccess(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.JavetDownloadSuccess
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.JavetDownloadSuccess
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4118,7 +4354,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun JavetDownloadFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.JavetDownloadFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.JavetDownloadFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4131,7 +4368,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DownloadResourcesSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.DownloadResourcesSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.DownloadResourcesSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4157,7 +4395,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DownloadSubStoreFirst(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.DownloadSubStoreFirst
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.DownloadSubStoreFirst
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4183,7 +4422,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun FrontendDownloadSuccess(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.FrontendDownloadSuccess
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.FrontendDownloadSuccess
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4196,7 +4436,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun FrontendDownloadFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.FrontendDownloadFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.FrontendDownloadFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4209,7 +4450,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BackendDownloadSuccess(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.BackendDownloadSuccess
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.BackendDownloadSuccess
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4222,7 +4464,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BackendDownloadFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.SubStore.BackendDownloadFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.SubStore.BackendDownloadFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4263,7 +4506,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExportTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.ExportTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.ExportTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4276,7 +4520,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ExportSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.ExportSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.ExportSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4289,7 +4534,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RestoreTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4302,7 +4548,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RestoreSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4315,7 +4562,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ActionSection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.ActionSection
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.ActionSection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4328,11 +4576,13 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RestoreStrategySection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreStrategySection
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreStrategySection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreStrategySection,
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore
+                            .RestoreStrategySection,
                         *args,
                     )
 
@@ -4341,7 +4591,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RestoreStrategyTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreStrategyTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreStrategyTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4354,7 +4605,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RestoreOverwrite(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreOverwrite
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreOverwrite
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4367,7 +4619,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RestoreMerge(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreMerge
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreMerge
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4376,15 +4629,18 @@ public object YumeTxt {
                     )
 
             public val RestoreOverwriteSummary: String
-                get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreOverwriteSummary
+                get() =
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreOverwriteSummary
 
             @androidx.compose.runtime.Composable
             public fun RestoreOverwriteSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreOverwriteSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreOverwriteSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreOverwriteSummary,
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore
+                            .RestoreOverwriteSummary,
                         *args,
                     )
 
@@ -4393,7 +4649,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RestoreMergeSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreMergeSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreMergeSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4416,97 +4673,118 @@ public object YumeTxt {
 
             public object RestoreDialog {
                 public val Title: String
-                    get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Title
+                    get() =
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Title
 
                 @androidx.compose.runtime.Composable
                 public fun Title(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Title
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Title
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Title,
+                            YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog
+                                .Title,
                             *args,
                         )
 
                 public val Message: String
-                    get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Message
+                    get() =
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Message
 
                 @androidx.compose.runtime.Composable
                 public fun Message(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Message
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Message
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog.Message,
+                            YumeLocaleManager.activeStrings.Feature.BackupRestore.RestoreDialog
+                                .Message,
                             *args,
                         )
             }
 
             public object Message {
                 public val ExportSuccess: String
-                    get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.ExportSuccess
+                    get() =
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.ExportSuccess
 
                 @androidx.compose.runtime.Composable
                 public fun ExportSuccess(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.ExportSuccess
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.ExportSuccess
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.ExportSuccess,
+                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Message
+                                .ExportSuccess,
                             *args,
                         )
 
                 public val RestoreSuccess: String
-                    get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.RestoreSuccess
+                    get() =
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.RestoreSuccess
 
                 @androidx.compose.runtime.Composable
                 public fun RestoreSuccess(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.RestoreSuccess
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.RestoreSuccess
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Message.RestoreSuccess,
+                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Message
+                                .RestoreSuccess,
                             *args,
                         )
             }
 
             public object Error {
                 public val OpenOutputFailed: String
-                    get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenOutputFailed
+                    get() =
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenOutputFailed
 
                 @androidx.compose.runtime.Composable
                 public fun OpenOutputFailed(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenOutputFailed
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenOutputFailed
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenOutputFailed,
+                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Error
+                                .OpenOutputFailed,
                             *args,
                         )
 
                 public val OpenInputFailed: String
-                    get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenInputFailed
+                    get() =
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenInputFailed
 
                 @androidx.compose.runtime.Composable
                 public fun OpenInputFailed(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenInputFailed
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenInputFailed
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OpenInputFailed,
+                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Error
+                                .OpenInputFailed,
                             *args,
                         )
 
                 public val OperationFailed: String
-                    get() = YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OperationFailed
+                    get() =
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OperationFailed
 
                 @androidx.compose.runtime.Composable
                 public fun OperationFailed(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OperationFailed
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OperationFailed
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Error.OperationFailed,
+                            YumeLocaleManager.activeStrings.Feature.BackupRestore.Error
+                                .OperationFailed,
                             *args,
                         )
             }
@@ -4935,7 +5213,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun WallpaperDescription(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.PreviewGuide.WallpaperDescription
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Home.PreviewGuide.WallpaperDescription
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -4961,7 +5240,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SwipeDescription(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.PreviewGuide.SwipeDescription
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Home.PreviewGuide.SwipeDescription
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5084,7 +5364,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.MetaFeature.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.MetaFeature.Title,
+                    *args,
+                )
 
         public object Section {
             public val ConnectionAndTraffic: String
@@ -5092,7 +5377,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ConnectionAndTraffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.Section.ConnectionAndTraffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.Section.ConnectionAndTraffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5120,7 +5406,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OnlineUpdateTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.GeoX.OnlineUpdateTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.GeoX.OnlineUpdateTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5133,7 +5420,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OnlineUpdateSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.GeoX.OnlineUpdateSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.GeoX.OnlineUpdateSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5161,7 +5449,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Summary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Summary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Summary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5174,7 +5463,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EditYaml(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.EditYaml
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.EditYaml
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5183,15 +5473,20 @@ public object YumeTxt {
                     )
 
             public val ManualYamlPresetDiscarded: String
-                get() = YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.ManualYamlPresetDiscarded
+                get() =
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                        .ManualYamlPresetDiscarded
 
             @androidx.compose.runtime.Composable
             public fun ManualYamlPresetDiscarded(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.ManualYamlPresetDiscarded
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                        .ManualYamlPresetDiscarded
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.ManualYamlPresetDiscarded,
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                            .ManualYamlPresetDiscarded,
                         *args,
                     )
 
@@ -5200,7 +5495,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun GroupTypeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.GroupTypeTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.GroupTypeTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5213,7 +5509,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun GroupTypeUrlTest(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.GroupTypeUrlTest
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.GroupTypeUrlTest
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5226,7 +5523,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun GroupTypeFallback(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.GroupTypeFallback
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.GroupTypeFallback
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5235,42 +5533,55 @@ public object YumeTxt {
                     )
 
             public val UrlTestRegionGroupTitle: String
-                get() = YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.UrlTestRegionGroupTitle
+                get() =
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                        .UrlTestRegionGroupTitle
 
             @androidx.compose.runtime.Composable
             public fun UrlTestRegionGroupTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.UrlTestRegionGroupTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                        .UrlTestRegionGroupTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.UrlTestRegionGroupTitle,
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                            .UrlTestRegionGroupTitle,
                         *args,
                     )
 
             public val FallbackRegionGroupTitle: String
-                get() = YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.FallbackRegionGroupTitle
+                get() =
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                        .FallbackRegionGroupTitle
 
             @androidx.compose.runtime.Composable
             public fun FallbackRegionGroupTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.FallbackRegionGroupTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                        .FallbackRegionGroupTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.FallbackRegionGroupTitle,
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting
+                            .FallbackRegionGroupTitle,
                         *args,
                     )
 
             public object Region {
                 public val HongKong: String
-                    get() = YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.HongKong
+                    get() =
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.HongKong
 
                 @androidx.compose.runtime.Composable
                 public fun HongKong(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.HongKong
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.HongKong
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.HongKong,
+                            YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region
+                                .HongKong,
                             *args,
                         )
 
@@ -5279,7 +5590,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Taiwan(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Taiwan
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Taiwan
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5292,7 +5604,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Japan(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Japan
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Japan
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5301,28 +5614,36 @@ public object YumeTxt {
                         )
 
                 public val Singapore: String
-                    get() = YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Singapore
+                    get() =
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Singapore
 
                 @androidx.compose.runtime.Composable
                 public fun Singapore(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Singapore
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Singapore
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Singapore,
+                            YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region
+                                .Singapore,
                             *args,
                         )
 
                 public val UnitedStates: String
-                    get() = YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.UnitedStates
+                    get() =
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region
+                            .UnitedStates
 
                 @androidx.compose.runtime.Composable
                 public fun UnitedStates(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.UnitedStates
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region
+                            .UnitedStates
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.UnitedStates,
+                            YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region
+                                .UnitedStates,
                             *args,
                         )
 
@@ -5331,7 +5652,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Other(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Other
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Region.Other
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5346,7 +5668,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Proxy(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Proxy
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Proxy
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5359,7 +5682,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Ads(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Ads
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Ads
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5372,7 +5696,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun China(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.China
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.China
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5385,7 +5710,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Global(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Global
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Global
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5398,7 +5724,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Match(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Match
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.MetaFeature.CustomRouting.Item.Match
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -5455,7 +5782,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DownloadComplete(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.Download.DownloadComplete
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.Download.DownloadComplete
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5548,7 +5876,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DerivePublicKey(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.AgeKey.DerivePublicKey
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.AgeKey.DerivePublicKey
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5561,7 +5890,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun InvalidSecretKey(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.AgeKey.InvalidSecretKey
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.MetaFeature.AgeKey.InvalidSecretKey
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5604,7 +5934,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun VpnOptions(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Section.VpnOptions
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Section.VpnOptions
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5630,7 +5961,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProxyOptions(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Section.ProxyOptions
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Section.ProxyOptions
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5654,41 +5986,50 @@ public object YumeTxt {
 
         public object Advanced {
             public val DisableOverrideTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideTitle
 
             @androidx.compose.runtime.Composable
             public fun DisableOverrideTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.Advanced
+                            .DisableOverrideTitle,
                         *args,
                     )
 
             public val DisableOverrideSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideSummary
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideSummary
 
             @androidx.compose.runtime.Composable
             public fun DisableOverrideSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Advanced.DisableOverrideSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.Advanced
+                            .DisableOverrideSummary,
                         *args,
                     )
 
             public val ServiceOptionsSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Advanced.ServiceOptionsSummary
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.Advanced.ServiceOptionsSummary
 
             @androidx.compose.runtime.Composable
             public fun ServiceOptionsSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Advanced.ServiceOptionsSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Advanced.ServiceOptionsSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Advanced.ServiceOptionsSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.Advanced
+                            .ServiceOptionsSummary,
                         *args,
                     )
         }
@@ -5699,7 +6040,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.RunMode.SectionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.RunMode.SectionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5712,7 +6054,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun CurrentTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.RunMode.CurrentTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.RunMode.CurrentTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5725,7 +6068,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun VpnServiceTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.RunMode.VpnServiceTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.RunMode.VpnServiceTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5738,7 +6082,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun VpnServiceSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.RunMode.VpnServiceSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.RunMode.VpnServiceSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5764,7 +6109,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun TunSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.RunMode.TunSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.RunMode.TunSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5777,7 +6123,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EbpfTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.RunMode.EbpfTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.RunMode.EbpfTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5790,7 +6137,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EbpfSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.RunMode.EbpfSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.RunMode.EbpfSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5814,54 +6162,68 @@ public object YumeTxt {
 
         public object VpnOptions {
             public val ProtocolSectionTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle
 
             @androidx.compose.runtime.Composable
             public fun ProtocolSectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                            .ProtocolSectionTitle,
                         *args,
                     )
 
             public val ProtocolSectionSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionSummary
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                        .ProtocolSectionSummary
 
             @androidx.compose.runtime.Composable
             public fun ProtocolSectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                        .ProtocolSectionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                            .ProtocolSectionSummary,
                         *args,
                     )
 
             public val NetworkSectionTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionTitle
 
             @androidx.compose.runtime.Composable
             public fun NetworkSectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                            .NetworkSectionTitle,
                         *args,
                     )
 
             public val NetworkSectionSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionSummary
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionSummary
 
             @androidx.compose.runtime.Composable
             public fun NetworkSectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                            .NetworkSectionSummary,
                         *args,
                     )
 
@@ -5870,7 +6232,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DnsSectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.DnsSectionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.DnsSectionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5883,24 +6246,29 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DnsSectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.DnsSectionSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.DnsSectionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.DnsSectionSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                            .DnsSectionSummary,
                         *args,
                     )
 
             public val BypassPrivateTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.BypassPrivateTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.BypassPrivateTitle
 
             @androidx.compose.runtime.Composable
             public fun BypassPrivateTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.BypassPrivateTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.BypassPrivateTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.BypassPrivateTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions
+                            .BypassPrivateTitle,
                         *args,
                     )
 
@@ -5909,7 +6277,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DnsHijackTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.DnsHijackTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.DnsHijackTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5922,7 +6291,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AllowBypassTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.AllowBypassTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.AllowBypassTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5935,7 +6305,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EnableIpv6Title(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.EnableIpv6Title
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.EnableIpv6Title
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5948,7 +6319,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SystemProxyTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.SystemProxyTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.SystemProxyTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -5972,80 +6344,102 @@ public object YumeTxt {
                     )
 
             public val InterfaceSectionTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionTitle
 
             @androidx.compose.runtime.Composable
             public fun InterfaceSectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                            .InterfaceSectionTitle,
                         *args,
                     )
 
             public val InterfaceSectionSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionSummary
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                        .InterfaceSectionSummary
 
             @androidx.compose.runtime.Composable
             public fun InterfaceSectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                        .InterfaceSectionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.InterfaceSectionSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                            .InterfaceSectionSummary,
                         *args,
                     )
 
             public val ProtocolSectionTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionTitle
 
             @androidx.compose.runtime.Composable
             public fun ProtocolSectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                            .ProtocolSectionTitle,
                         *args,
                     )
 
             public val ProtocolSectionSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionSummary
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                        .ProtocolSectionSummary
 
             @androidx.compose.runtime.Composable
             public fun ProtocolSectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                        .ProtocolSectionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ProtocolSectionSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                            .ProtocolSectionSummary,
                         *args,
                     )
 
             public val RoutingSectionTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionTitle
 
             @androidx.compose.runtime.Composable
             public fun RoutingSectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                            .RoutingSectionTitle,
                         *args,
                     )
 
             public val RoutingSectionSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionSummary
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionSummary
 
             @androidx.compose.runtime.Composable
             public fun RoutingSectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.RoutingSectionSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                            .RoutingSectionSummary,
                         *args,
                     )
 
@@ -6054,7 +6448,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun IfNameTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.IfNameTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.IfNameTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6067,7 +6462,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun MtuTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.MtuTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.MtuTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6080,7 +6476,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StackTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6093,7 +6490,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StackSystem(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackSystem
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackSystem
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6106,7 +6504,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StackGVisor(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackGVisor
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackGVisor
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6119,7 +6518,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StackMixed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackMixed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackMixed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6132,7 +6532,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StackMips(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackMips
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StackMips
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6145,7 +6546,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoRouteTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.AutoRouteTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.AutoRouteTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6158,7 +6560,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StrictRouteTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StrictRouteTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.StrictRouteTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6171,11 +6574,13 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AutoRedirectTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.AutoRedirectTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.AutoRedirectTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.AutoRedirectTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions
+                            .AutoRedirectTitle,
                         *args,
                     )
 
@@ -6184,7 +6589,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DnsModeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsModeTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsModeTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6197,7 +6603,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DnsRedirHost(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsRedirHost
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsRedirHost
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6210,7 +6617,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DnsFakeIp(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsFakeIp
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsFakeIp
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6223,7 +6631,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Ipv6Title(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.Ipv6Title
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.Ipv6Title
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6238,7 +6647,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ActiveTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ActiveTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ActiveTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6251,7 +6661,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SectionSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SectionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6264,7 +6675,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BundledAlpha(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.BundledAlpha
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.BundledAlpha
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6277,7 +6689,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RefreshTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.RefreshTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.RefreshTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6303,7 +6716,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Installing(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Installing
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Installing
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6316,7 +6730,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DownloadTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6329,7 +6744,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun FetchFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6342,7 +6758,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DownloadFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6355,7 +6772,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DownloadButton(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadButton
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadButton
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6366,15 +6784,20 @@ public object YumeTxt {
 
         public object ProxyOptions {
             public val AccessControlModeTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.AccessControlModeTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions
+                        .AccessControlModeTitle
 
             @androidx.compose.runtime.Composable
             public fun AccessControlModeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.AccessControlModeTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions
+                        .AccessControlModeTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.AccessControlModeTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions
+                            .AccessControlModeTitle,
                         *args,
                     )
 
@@ -6383,7 +6806,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AllowAll(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.AllowAll
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.AllowAll
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6396,7 +6820,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AllowSelected(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.AllowSelected
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.AllowSelected
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6409,7 +6834,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RejectSelected(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.RejectSelected
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.RejectSelected
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6418,16 +6844,20 @@ public object YumeTxt {
                     )
 
             public val ManageAccessControlTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.ManageAccessControlTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions
+                        .ManageAccessControlTitle
 
             @androidx.compose.runtime.Composable
             public fun ManageAccessControlTitle(vararg args: Any?): String =
                 if (args.isEmpty())
-                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.ManageAccessControlTitle
+                    YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions
+                        .ManageAccessControlTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions.ManageAccessControlTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.ProxyOptions
+                            .ManageAccessControlTitle,
                         *args,
                     )
         }
@@ -6438,7 +6868,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Title(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Title
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Title
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6451,7 +6882,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EnabledTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EnabledTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EnabledTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6460,41 +6892,52 @@ public object YumeTxt {
                     )
 
             public val WifiNameHeading: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.WifiNameHeading
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.WifiNameHeading
 
             @androidx.compose.runtime.Composable
             public fun WifiNameHeading(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.WifiNameHeading
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.WifiNameHeading
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.WifiNameHeading,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .WifiNameHeading,
                         *args,
                     )
 
             public val NetworkChangeSection: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NetworkChangeSection
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                        .NetworkChangeSection
 
             @androidx.compose.runtime.Composable
             public fun NetworkChangeSection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NetworkChangeSection
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                        .NetworkChangeSection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NetworkChangeSection,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .NetworkChangeSection,
                         *args,
                     )
 
             public val OtherWifiTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.OtherWifiTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.OtherWifiTitle
 
             @androidx.compose.runtime.Composable
             public fun OtherWifiTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.OtherWifiTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.OtherWifiTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.OtherWifiTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .OtherWifiTitle,
                         *args,
                     )
 
@@ -6503,7 +6946,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NoWifiTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoWifiTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoWifiTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6516,7 +6960,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AddCurrent(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.AddCurrent
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.AddCurrent
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6529,7 +6974,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AddManual(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.AddManual
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.AddManual
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6542,7 +6988,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Scan(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Scan
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Scan
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6555,7 +7002,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Scanning(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Scanning
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Scanning
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6568,7 +7016,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ScanEmpty(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ScanEmpty
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ScanEmpty
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6577,54 +7026,66 @@ public object YumeTxt {
                     )
 
             public val ScanUnavailable: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ScanUnavailable
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ScanUnavailable
 
             @androidx.compose.runtime.Composable
             public fun ScanUnavailable(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ScanUnavailable
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ScanUnavailable
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ScanUnavailable,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .ScanUnavailable,
                         *args,
                     )
 
             public val ManualDialogTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogTitle
 
             @androidx.compose.runtime.Composable
             public fun ManualDialogTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .ManualDialogTitle,
                         *args,
                     )
 
             public val EditDialogTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EditDialogTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EditDialogTitle
 
             @androidx.compose.runtime.Composable
             public fun EditDialogTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EditDialogTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EditDialogTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EditDialogTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .EditDialogTitle,
                         *args,
                     )
 
             public val ManualDialogLabel: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogLabel
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogLabel
 
             @androidx.compose.runtime.Composable
             public fun ManualDialogLabel(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogLabel
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogLabel
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ManualDialogLabel,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .ManualDialogLabel,
                         *args,
                     )
 
@@ -6633,7 +7094,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StartAction(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.StartAction
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.StartAction
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6646,7 +7108,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun StopAction(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.StopAction
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.StopAction
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6659,7 +7122,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun KeepAction(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.KeepAction
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.KeepAction
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6672,7 +7136,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ActionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ActionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ActionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6685,24 +7150,29 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProfileAction(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ProfileAction
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ProfileAction
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ProfileAction,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .ProfileAction,
                         *args,
                     )
 
             public val NoSwitchAction: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoSwitchAction
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoSwitchAction
 
             @androidx.compose.runtime.Composable
             public fun NoSwitchAction(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoSwitchAction
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoSwitchAction
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoSwitchAction,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .NoSwitchAction,
                         *args,
                     )
 
@@ -6711,7 +7181,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EmptyRules(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EmptyRules
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.EmptyRules
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6724,7 +7195,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun VpnOnly(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.VpnOnly
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.VpnOnly
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6733,54 +7205,68 @@ public object YumeTxt {
                     )
 
             public val PermissionTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionTitle
 
             @androidx.compose.runtime.Composable
             public fun PermissionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .PermissionTitle,
                         *args,
                     )
 
             public val PermissionMessage: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionMessage
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionMessage
 
             @androidx.compose.runtime.Composable
             public fun PermissionMessage(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionMessage
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionMessage
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.PermissionMessage,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .PermissionMessage,
                         *args,
                     )
 
             public val ApproximateTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateTitle
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateTitle
 
             @androidx.compose.runtime.Composable
             public fun ApproximateTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .ApproximateTitle,
                         *args,
                     )
 
             public val ApproximateMessage: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateMessage
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                        .ApproximateMessage
 
             @androidx.compose.runtime.Composable
             public fun ApproximateMessage(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateMessage
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                        .ApproximateMessage
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.ApproximateMessage,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .ApproximateMessage,
                         *args,
                     )
 
@@ -6789,7 +7275,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DeniedTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.DeniedTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.DeniedTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6802,11 +7289,13 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DeniedMessage(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.DeniedMessage
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.DeniedMessage
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.DeniedMessage,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .DeniedMessage,
                         *args,
                     )
 
@@ -6815,24 +7304,29 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SettingsTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .SettingsTitle,
                         *args,
                     )
 
             public val SettingsMessage: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsMessage
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsMessage
 
             @androidx.compose.runtime.Composable
             public fun SettingsMessage(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsMessage
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsMessage
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.SettingsMessage,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .SettingsMessage,
                         *args,
                     )
 
@@ -6841,24 +7335,29 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LocationTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .LocationTitle,
                         *args,
                     )
 
             public val LocationMessage: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationMessage
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationMessage
 
             @androidx.compose.runtime.Composable
             public fun LocationMessage(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationMessage
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationMessage
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.LocationMessage,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .LocationMessage,
                         *args,
                     )
 
@@ -6867,7 +7366,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Grant(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Grant
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Grant
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6880,7 +7380,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OpenSettings(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.OpenSettings
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.OpenSettings
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6889,15 +7390,18 @@ public object YumeTxt {
                     )
 
             public val TurnOnLocation: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.TurnOnLocation
+                get() =
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.TurnOnLocation
 
             @androidx.compose.runtime.Composable
             public fun TurnOnLocation(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.TurnOnLocation
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.TurnOnLocation
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.TurnOnLocation,
+                        YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation
+                            .TurnOnLocation,
                         *args,
                     )
 
@@ -6906,7 +7410,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Added(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Added
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Added
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6919,7 +7424,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Duplicate(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Duplicate
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Duplicate
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6932,7 +7438,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NoWifi(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoWifi
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.NoWifi
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6945,7 +7452,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Unavailable(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Unavailable
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.WifiAutomation.Unavailable
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -6973,7 +7481,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RootRequired(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Error.RootRequired
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.Error.RootRequired
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -7086,7 +7595,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Granted(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Permission.Common.Granted
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.Common.Granted
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7101,38 +7611,49 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Title(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.Title
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.Title
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.Title,
+                            YumeLocaleManager.activeStrings.Onboarding.Permission.Notification
+                                .Title,
                             *args,
                         )
 
                 public val SummaryNeed: String
-                    get() = YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.SummaryNeed
+                    get() =
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.Notification
+                            .SummaryNeed
 
                 @androidx.compose.runtime.Composable
                 public fun SummaryNeed(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.SummaryNeed
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.Notification
+                            .SummaryNeed
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.SummaryNeed,
+                            YumeLocaleManager.activeStrings.Onboarding.Permission.Notification
+                                .SummaryNeed,
                             *args,
                         )
 
                 public val SummaryNotRequired: String
-                    get() = YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.SummaryNotRequired
+                    get() =
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.Notification
+                            .SummaryNotRequired
 
                 @androidx.compose.runtime.Composable
                 public fun SummaryNotRequired(vararg args: Any?): String =
                     if (args.isEmpty())
-                        YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.SummaryNotRequired
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.Notification
+                            .SummaryNotRequired
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Onboarding.Permission.Notification.SummaryNotRequired,
+                            YumeLocaleManager.activeStrings.Onboarding.Permission.Notification
+                                .SummaryNotRequired,
                             *args,
                         )
             }
@@ -7143,7 +7664,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Title(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Permission.AppList.Title
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.AppList.Title
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7152,15 +7674,18 @@ public object YumeTxt {
                         )
 
                 public val SummaryNeed: String
-                    get() = YumeLocaleManager.activeStrings.Onboarding.Permission.AppList.SummaryNeed
+                    get() =
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.AppList.SummaryNeed
 
                 @androidx.compose.runtime.Composable
                 public fun SummaryNeed(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Permission.AppList.SummaryNeed
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Permission.AppList.SummaryNeed
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.Onboarding.Permission.AppList.SummaryNeed,
+                            YumeLocaleManager.activeStrings.Onboarding.Permission.AppList
+                                .SummaryNeed,
                             *args,
                         )
             }
@@ -7211,7 +7736,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RichTextPrefix(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Privacy.RichTextPrefix
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Onboarding.Privacy.RichTextPrefix
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -7224,7 +7750,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RichTextConnector(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Privacy.RichTextConnector
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Onboarding.Privacy.RichTextConnector
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -7237,7 +7764,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RichTextSuffix(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Privacy.RichTextSuffix
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Onboarding.Privacy.RichTextSuffix
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -7277,7 +7805,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Title(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Privacy.Accept.Title
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Privacy.Accept.Title
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7350,7 +7879,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Title(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Project.Github.Title
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Project.Github.Title
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7363,7 +7893,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Summary(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Project.Github.Summary
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Project.Github.Summary
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7378,7 +7909,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Title(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Project.Community.Title
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Project.Community.Title
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7391,7 +7923,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Summary(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Project.Community.Summary
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Onboarding.Project.Community.Summary
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7407,7 +7940,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun PrivacyPolicyTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Onboarding.Sheet.PrivacyPolicyTitle
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Onboarding.Sheet.PrivacyPolicyTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -7450,7 +7984,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NoContent(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.OpenSourceLicenses.LicenseSheet.NoContent
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.OpenSourceLicenses.LicenseSheet.NoContent
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -7467,7 +8002,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Override.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Override.Title,
+                    *args,
+                )
 
         public object Action {
             public val Create: String
@@ -7555,7 +8095,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Acl4ssrOnlineFull(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.BuiltIn.Acl4ssrOnlineFull
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Override.BuiltIn.Acl4ssrOnlineFull
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -7878,7 +8419,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Cancel(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.ApplySheet.Button.Cancel
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Override.ApplySheet.Button.Cancel
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -7891,7 +8433,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Confirm(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.ApplySheet.Button.Confirm
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Override.ApplySheet.Button.Confirm
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -8122,7 +8665,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun InUseMessage(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.Dialog.Delete.InUseMessage
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Override.Dialog.Delete.InUseMessage
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -8135,7 +8679,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Message(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.Dialog.Delete.Message
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Override.Dialog.Delete.Message
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -8163,7 +8708,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Cancel(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.Dialog.Button.Cancel
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Override.Dialog.Button.Cancel
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -8176,7 +8722,8 @@ public object YumeTxt {
 
                 @androidx.compose.runtime.Composable
                 public fun Delete(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.Dialog.Button.Delete
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.Override.Dialog.Button.Delete
                     else
                         String.format(
                             java.util.Locale.getDefault(),
@@ -8265,7 +8812,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.ProfilesPage.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.ProfilesPage.Title,
+                    *args,
+                )
 
         public object Action {
             public val UpdateAll: String
@@ -8450,7 +9002,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SubscriptionUrl(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.Input.SubscriptionUrl
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.Input.SubscriptionUrl
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8530,7 +9083,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NeedPermission(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.NeedPermission
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.NeedPermission
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8543,7 +9097,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NeedCamera(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.NeedCamera
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.NeedCamera
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8556,7 +9111,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SelectFromAlbum(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.SelectFromAlbum
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.SelectFromAlbum
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8569,7 +9125,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RecognizeSuccess(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.RecognizeSuccess
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.RecognizeSuccess
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8582,7 +9139,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RecognizeFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.RecognizeFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.RecognizeFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8595,7 +9153,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RecognizeError(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.RecognizeError
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.QrScanner.RecognizeError
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8638,7 +9197,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SelectFile(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.Validation.SelectFile
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.Validation.SelectFile
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8666,7 +9226,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Downloading(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.Progress.Downloading
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.Progress.Downloading
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8722,7 +9283,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Message(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.DeleteDialog.Message
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.DeleteDialog.Message
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8735,7 +9297,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Confirm(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.DeleteDialog.Confirm
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.DeleteDialog.Confirm
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8778,7 +9341,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OpenMode(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.OpenMode
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.OpenMode
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8791,7 +9355,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OpenModeInApp(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.OpenModeInApp
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.OpenModeInApp
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8804,7 +9369,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OpenModeExternal(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.OpenModeExternal
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.OpenModeExternal
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8817,7 +9383,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DefaultLink(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.DefaultLink
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.DefaultLink
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8830,11 +9397,13 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DefaultLinkSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.DefaultLinkSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.DefaultLinkSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.DefaultLinkSummary,
+                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings
+                            .DefaultLinkSummary,
                         *args,
                     )
 
@@ -8843,7 +9412,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AddLink(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.AddLink
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.AddLink
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8856,7 +9426,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EditLink(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.EditLink
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.EditLink
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8905,41 +9476,56 @@ public object YumeTxt {
 
             public object Validation {
                 public val EnterName: String
-                    get() = YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.EnterName
+                    get() =
+                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                            .EnterName
 
                 @androidx.compose.runtime.Composable
                 public fun EnterName(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.EnterName
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                            .EnterName
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.EnterName,
+                            YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                                .EnterName,
                             *args,
                         )
 
                 public val EnterUrl: String
-                    get() = YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.EnterUrl
+                    get() =
+                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                            .EnterUrl
 
                 @androidx.compose.runtime.Composable
                 public fun EnterUrl(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.EnterUrl
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                            .EnterUrl
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.EnterUrl,
+                            YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                                .EnterUrl,
                             *args,
                         )
 
                 public val InvalidUrl: String
-                    get() = YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.InvalidUrl
+                    get() =
+                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                            .InvalidUrl
 
                 @androidx.compose.runtime.Composable
                 public fun InvalidUrl(vararg args: Any?): String =
-                    if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.InvalidUrl
+                    if (args.isEmpty())
+                        YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                            .InvalidUrl
                     else
                         String.format(
                             java.util.Locale.getDefault(),
-                            YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation.InvalidUrl,
+                            YumeLocaleManager.activeStrings.ProfilesPage.LinkSettings.Validation
+                                .InvalidUrl,
                             *args,
                         )
             }
@@ -8964,7 +9550,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ShareFile(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ShareFile
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ShareFile
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8977,7 +9564,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ShareLink(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ShareLink
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ShareLink
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -8999,15 +9587,18 @@ public object YumeTxt {
                     )
 
             public val ImportedConfigMissing: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ImportedConfigMissing
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ImportedConfigMissing
 
             @androidx.compose.runtime.Composable
             public fun ImportedConfigMissing(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ImportedConfigMissing
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ImportedConfigMissing
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog.ImportedConfigMissing,
+                        YumeLocaleManager.activeStrings.ProfilesPage.ShareDialog
+                            .ImportedConfigMissing,
                         *args,
                     )
         }
@@ -9018,7 +9609,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Title(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.Title
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.Title
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9031,7 +9623,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ChangeLink(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ChangeLink
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ChangeLink
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9044,7 +9637,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun CustomRouting(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.CustomRouting
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.CustomRouting
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9053,30 +9647,36 @@ public object YumeTxt {
                     )
 
             public val CustomRoutingSummary: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.CustomRoutingSummary
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.CustomRoutingSummary
 
             @androidx.compose.runtime.Composable
             public fun CustomRoutingSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.CustomRoutingSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.CustomRoutingSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.CustomRoutingSummary,
+                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                            .CustomRoutingSummary,
                         *args,
                     )
 
             public val EnableCustomRouting: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.EnableCustomRouting
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.EnableCustomRouting
 
             public val OpenCustomRouting: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.OpenCustomRouting
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.OpenCustomRouting
 
             public val NoDescription: String
                 get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.NoDescription
 
             @androidx.compose.runtime.Composable
             public fun NoDescription(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.NoDescription
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.NoDescription
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9089,7 +9689,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EditProfile(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.EditProfile
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.EditProfile
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9102,7 +9703,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OpenConfig(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.OpenConfig
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.OpenConfig
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9115,7 +9717,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EditSettings(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.EditSettings
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.EditSettings
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9128,7 +9731,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SectionType(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionType
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionType
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9137,15 +9741,18 @@ public object YumeTxt {
                     )
 
             public val SectionSubscription: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscription
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscription
 
             @androidx.compose.runtime.Composable
             public fun SectionSubscription(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscription
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscription
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscription,
+                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                            .SectionSubscription,
                         *args,
                     )
 
@@ -9154,7 +9761,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SectionOverride(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionOverride
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionOverride
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9163,29 +9771,38 @@ public object YumeTxt {
                     )
 
             public val SectionSubscriptionSummary: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscriptionSummary
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                        .SectionSubscriptionSummary
 
             @androidx.compose.runtime.Composable
             public fun SectionSubscriptionSummary(vararg args: Any?): String =
                 if (args.isEmpty())
-                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscriptionSummary
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                        .SectionSubscriptionSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionSubscriptionSummary,
+                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                            .SectionSubscriptionSummary,
                         *args,
                     )
 
             public val SectionOverrideSummary: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionOverrideSummary
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                        .SectionOverrideSummary
 
             @androidx.compose.runtime.Composable
             public fun SectionOverrideSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionOverrideSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                        .SectionOverrideSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SectionOverrideSummary,
+                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                            .SectionOverrideSummary,
                         *args,
                     )
 
@@ -9194,7 +9811,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProfileInfo(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileInfo
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileInfo
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9207,7 +9825,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProfileStatus(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileStatus
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileStatus
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9220,7 +9839,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProfileEnabled(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileEnabled
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileEnabled
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9229,15 +9849,20 @@ public object YumeTxt {
                     )
 
             public val ProfileEnabledSummary: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileEnabledSummary
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                        .ProfileEnabledSummary
 
             @androidx.compose.runtime.Composable
             public fun ProfileEnabledSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileEnabledSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                        .ProfileEnabledSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ProfileEnabledSummary,
+                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                            .ProfileEnabledSummary,
                         *args,
                     )
 
@@ -9246,7 +9871,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ConfigFile(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFile
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFile
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9255,15 +9881,18 @@ public object YumeTxt {
                     )
 
             public val ConfigFileSummary: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFileSummary
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFileSummary
 
             @androidx.compose.runtime.Composable
             public fun ConfigFileSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFileSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFileSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFileSummary,
+                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                            .ConfigFileSummary,
                         *args,
                     )
 
@@ -9272,7 +9901,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UpdatedAt(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.UpdatedAt
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.UpdatedAt
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9285,7 +9915,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ConfigFileSize(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFileSize
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigFileSize
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9298,7 +9929,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SaveFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SaveFailed
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.SaveFailed
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9311,7 +9943,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ConfigMissing(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigMissing
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.ConfigMissing
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9324,7 +9957,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AgeSecretKey(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSecretKey
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSecretKey
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9337,7 +9971,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AgeSection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSection
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9346,15 +9981,18 @@ public object YumeTxt {
                     )
 
             public val AgeSecretKeySummary: String
-                get() = YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSecretKeySummary
+                get() =
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSecretKeySummary
 
             @androidx.compose.runtime.Composable
             public fun AgeSecretKeySummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSecretKeySummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSecretKeySummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog.AgeSecretKeySummary,
+                        YumeLocaleManager.activeStrings.ProfilesPage.SettingsDialog
+                            .AgeSecretKeySummary,
                         *args,
                     )
         }
@@ -9393,7 +10031,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProfileDeleted(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesVM.Message.ProfileDeleted
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesVM.Message.ProfileDeleted
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9419,7 +10058,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProfileUpdated(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesVM.Message.ProfileUpdated
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesVM.Message.ProfileUpdated
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9458,7 +10098,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProvidersPartial(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesVM.Message.ProvidersPartial
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesVM.Message.ProvidersPartial
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9471,7 +10112,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ProvidersUndiscovered(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesVM.Message.ProvidersUndiscovered
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesVM.Message.ProvidersUndiscovered
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9512,7 +10154,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ImportComplete(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.ProfilesVM.Progress.ImportComplete
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.ProfilesVM.Progress.ImportComplete
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -9544,7 +10187,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Providers.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Providers.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Providers.Title,
+                    *args,
+                )
 
         public val Loading: String
             get() = YumeLocaleManager.activeStrings.Providers.Loading
@@ -9552,7 +10200,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Loading(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Providers.Loading
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Providers.Loading, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Providers.Loading,
+                    *args,
+                )
 
         public object Action {
             public val UpdateAll: String
@@ -9843,7 +10496,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun TabTitle(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Providers.TabTitle
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Providers.TabTitle, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Providers.TabTitle,
+                    *args,
+                )
     }
 
     public object Proxy {
@@ -9853,7 +10511,40 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Proxy.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Proxy.Title,
+                    *args,
+                )
+
+        public object Group {
+            public val Title: String
+                get() = YumeLocaleManager.activeStrings.Proxy.Group.Title
+
+            @androidx.compose.runtime.Composable
+            public fun Title(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Group.Title
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Proxy.Group.Title,
+                        *args,
+                    )
+
+            public val Switch: String
+                get() = YumeLocaleManager.activeStrings.Proxy.Group.Switch
+
+            @androidx.compose.runtime.Composable
+            public fun Switch(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Group.Switch
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Proxy.Group.Switch,
+                        *args,
+                    )
+        }
 
         public object Mode {
             public val Direct: String
@@ -9881,6 +10572,19 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.Proxy.Tab.Policy,
+                        *args,
+                    )
+
+            public val Nodes: String
+                get() = YumeLocaleManager.activeStrings.Proxy.Tab.Nodes
+
+            @androidx.compose.runtime.Composable
+            public fun Nodes(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Tab.Nodes
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Proxy.Tab.Nodes,
                         *args,
                     )
 
@@ -9948,6 +10652,19 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.Proxy.Action.SearchNodes,
+                        *args,
+                    )
+
+            public val LocateSelection: String
+                get() = YumeLocaleManager.activeStrings.Proxy.Action.LocateSelection
+
+            @androidx.compose.runtime.Composable
+            public fun LocateSelection(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Proxy.Action.LocateSelection
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Proxy.Action.LocateSelection,
                         *args,
                     )
 
@@ -10284,7 +11001,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UnknownProfile(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Service.Notification.UnknownProfile
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Service.Notification.UnknownProfile
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10323,7 +11041,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun CurrentNodeLabel(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Service.Notification.CurrentNodeLabel
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Service.Notification.CurrentNodeLabel
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10349,7 +11068,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RealtimeTraffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Service.Notification.RealtimeTraffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Service.Notification.RealtimeTraffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10375,7 +11095,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun TotalTraffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Service.Notification.TotalTraffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Service.Notification.TotalTraffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10401,7 +11122,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LogRecording(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Service.Notification.LogRecording
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Service.Notification.LogRecording
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10414,7 +11136,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun LogRecordingPending(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Service.Notification.LogRecordingPending
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Service.Notification.LogRecordingPending
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10511,7 +11234,12 @@ public object YumeTxt {
         @androidx.compose.runtime.Composable
         public fun Title(vararg args: Any?): String =
             if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Settings.Title, *args)
+            else
+                String.format(
+                    java.util.Locale.getDefault(),
+                    YumeLocaleManager.activeStrings.Settings.Title,
+                    *args,
+                )
 
         public object Section {
             public val UiSettings: String
@@ -10625,7 +11353,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun NetworkSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.UiSettings.NetworkSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.UiSettings.NetworkSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10651,7 +11380,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OverrideSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.UiSettings.OverrideSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.UiSettings.OverrideSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10677,7 +11407,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun MetaFeaturesSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.UiSettings.MetaFeaturesSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.UiSettings.MetaFeaturesSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10690,7 +11421,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun AppSettingsEntry(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.UiSettings.AppSettingsEntry
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.UiSettings.AppSettingsEntry
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10703,7 +11435,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun OverrideScript(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.UiSettings.OverrideScript
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.UiSettings.OverrideScript
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10716,7 +11449,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RemoteControl(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.UiSettings.RemoteControl
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.UiSettings.RemoteControl
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10729,7 +11463,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun RemoteControlSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.UiSettings.RemoteControlSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.UiSettings.RemoteControlSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10809,7 +11544,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun BackupRestoreSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.More.BackupRestoreSummary
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.Settings.More.BackupRestoreSummary
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10893,7 +11629,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Today(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.TimeRange.Today
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.TimeRange.Today
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10921,7 +11658,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun TodayTraffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Summary.TodayTraffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Summary.TodayTraffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10934,7 +11672,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun WeekTraffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Summary.WeekTraffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Summary.WeekTraffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10947,7 +11686,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Average(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Summary.Average
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Summary.Average
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -10960,7 +11700,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun DayTrafficTip(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Summary.DayTrafficTip
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Summary.DayTrafficTip
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11003,7 +11744,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun ClearSuccess(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Action.ClearSuccess
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Action.ClearSuccess
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11018,7 +11760,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Traffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Section.Traffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Section.Traffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11031,7 +11774,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun TopApps(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Section.TopApps
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Section.TopApps
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11044,7 +11788,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun TodayApps(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Section.TodayApps
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Section.TodayApps
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11057,7 +11802,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun WeekApps(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Section.WeekApps
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Section.WeekApps
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11070,7 +11816,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SystemTraffic(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Section.SystemTraffic
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Section.SystemTraffic
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11083,7 +11830,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun EmptyApps(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Section.EmptyApps
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Section.EmptyApps
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11098,7 +11846,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun Download(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Metric.Download
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Metric.Download
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11124,7 +11873,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun UsageLine(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Metric.UsageLine
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Metric.UsageLine
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11137,7 +11887,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SortByName(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Metric.SortByName
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Metric.SortByName
                 else
                     String.format(
                         java.util.Locale.getDefault(),
@@ -11150,7 +11901,8 @@ public object YumeTxt {
 
             @androidx.compose.runtime.Composable
             public fun SortByUsage(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.TrafficStatistics.Metric.SortByUsage
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.TrafficStatistics.Metric.SortByUsage
                 else
                     String.format(
                         java.util.Locale.getDefault(),
