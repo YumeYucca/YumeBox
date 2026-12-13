@@ -62,7 +62,6 @@
         android:appComponentFactory="androidx.core.app.CoreComponentFactory"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
-        tools:targetApi="33"
         android:icon="@mipmap/ic_launcher"
         android:label="YumeBox"
         android:supportsRtl="true"

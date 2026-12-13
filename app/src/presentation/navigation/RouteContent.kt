@@ -27,10 +27,8 @@ import com.github.yumeyucca.yumebox.screen.about.OpenSourceLicensesScreen
 import com.github.yumeyucca.yumebox.screen.connection.ConnectionDetailScreen
 import com.github.yumeyucca.yumebox.screen.connection.ConnectionScreen
 import com.github.yumeyucca.yumebox.screen.extensions.ExtensionsScreen
-import com.github.yumeyucca.yumebox.screen.log.LogScreen
 import com.github.yumeyucca.yumebox.screen.navigation.*
 import com.github.yumeyucca.yumebox.screen.profiles.ProfileOverrideScreen
-import com.github.yumeyucca.yumebox.screen.rules.RulesAndProvidersScreen
 import com.github.yumeyucca.yumebox.screen.settings.*
 import com.github.yumeyucca.yumebox.screen.settings.backup.BackupRestoreScreen
 import com.github.yumeyucca.yumebox.screen.traffic.TrafficStatisticsScreen
@@ -116,10 +114,6 @@ internal fun RouteContent(
             TrafficStatisticsScreen()
         }
 
-        Route.Log -> {
-            LogScreen(navigator)
-        }
-
         Route.About -> {
             AboutScreen(navigator)
         }
@@ -134,10 +128,6 @@ internal fun RouteContent(
 
         is Route.ProfileOverride -> {
             ProfileOverrideScreen(navigator, route.profileId)
-        }
-
-        is Route.RulesAndProviders -> {
-            RulesAndProvidersScreen(navigator, route.tab)
         }
 
         Route.Feature -> {

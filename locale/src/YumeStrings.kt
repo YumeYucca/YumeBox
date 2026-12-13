@@ -9,7 +9,6 @@ public data class YumeStrings(
     public val Editor: YumeStrings_Editor,
     public val Feature: YumeStrings_Feature,
     public val Home: YumeStrings_Home,
-    public val Log: YumeStrings_Log,
     public val MetaFeature: YumeStrings_MetaFeature,
     public val NetworkSettings: YumeStrings_NetworkSettings,
     public val Onboarding: YumeStrings_Onboarding,
@@ -19,7 +18,6 @@ public data class YumeStrings(
     public val ProfilesVM: YumeStrings_ProfilesVM,
     public val Providers: YumeStrings_Providers,
     public val Proxy: YumeStrings_Proxy,
-    public val Rules: YumeStrings_Rules,
     public val Service: YumeStrings_Service,
     public val Settings: YumeStrings_Settings,
     public val TrafficStatistics: YumeStrings_TrafficStatistics,
@@ -176,9 +174,7 @@ public data class YumeStrings_AppSettings_Interface(
     public val LanguageEnglish: String,
     public val LanguageJapanese: String,
     public val LanguageRussian: String,
-    public val TopBarBlurTitle: String,
     public val LiquidGlassTitle: String,
-    public val LiquidGlassSummary: String,
     public val PageScaleTitle: String,
     public val PageScaleDialogSummary: String,
     public val PredictiveBackTitle: String,
@@ -746,51 +742,10 @@ public data class YumeStrings_Home(
     public val Update: YumeStrings_Home_Update,
 )
 
-// ==================== Log ====================
-
-public data class YumeStrings_Log_Level(
-    public val All: String,
-    public val Debug: String,
-    public val Info: String,
-    public val Warning: String,
-    public val Error: String,
-    public val Filter: String,
-)
-
-public data class YumeStrings_Log_Action(public val Copied: String)
-
-public data class YumeStrings_Log_Empty(
-    public val Connecting: String,
-    public val ConnectingHint: String,
-    public val Retrying: String,
-    public val RetryingHint: String,
-    public val NoLogs: String,
-    public val LiveHint: String,
-    public val NoMatch: String,
-    public val NoResults: String,
-)
-
-public data class YumeStrings_Log_Detail(
-    public val WaitingLog: String,
-    public val WillShowWhenGenerated: String,
-)
-
-public data class YumeStrings_Log(
-    public val Title: String,
-    public val Summary: String,
-    public val SearchHint: String,
-    public val Level: YumeStrings_Log_Level,
-    public val Action: YumeStrings_Log_Action,
-    public val Empty: YumeStrings_Log_Empty,
-    public val Detail: YumeStrings_Log_Detail,
-)
-
 // ==================== MetaFeature ====================
 
 public data class YumeStrings_MetaFeature_Section(
     public val ConnectionAndTraffic: String,
-    public val LogsAndConnections: String,
-    public val LogsAndConnectionsSummary: String,
     public val Routing: String,
 )
 
@@ -932,6 +887,8 @@ public data class YumeStrings_NetworkSettings_Kernel(
     public val SectionSummary: String,
     public val BundledAlpha: String,
     public val RefreshTitle: String,
+    public val Fetching: String,
+    public val Installing: String,
     public val DownloadTitle: String,
     public val FetchFailed: String,
     public val DownloadFailed: String,
@@ -1526,34 +1483,6 @@ public data class YumeStrings_Proxy(
     public val DisplayMode: YumeStrings_Proxy_DisplayMode,
 )
 
-// ==================== Rules ====================
-
-public data class YumeStrings_Rules_Label(
-    public val Proxy: String,
-    public val HitRate: String,
-)
-
-public data class YumeStrings_Rules_Message(public val ToggleFailed: String)
-
-public data class YumeStrings_Rules_Empty(
-    public val Loading: String,
-    public val LoadingHint: String,
-    public val NotRunning: String,
-    public val NotRunningHint: String,
-    public val NoRules: String,
-    public val NoRulesHint: String,
-    public val NoResults: String,
-)
-
-public data class YumeStrings_Rules(
-    public val Title: String,
-    public val Summary: String,
-    public val SearchHint: String,
-    public val Label: YumeStrings_Rules_Label,
-    public val Message: YumeStrings_Rules_Message,
-    public val Empty: YumeStrings_Rules_Empty,
-)
-
 // ==================== Service ====================
 
 public data class YumeStrings_Service_Notification(
@@ -1613,8 +1542,6 @@ public data class YumeStrings_Settings_UiSettings(
 public data class YumeStrings_Settings_More(
     public val Lab: String,
     public val LabSummary: String,
-    public val Logs: String,
-    public val LogsSummary: String,
     public val Onboarding: String,
     public val OnboardingSummary: String,
     public val BackupRestore: String,

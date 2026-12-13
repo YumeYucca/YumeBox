@@ -118,9 +118,16 @@ class App : Application() {
             }
         val uri =
             contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
-        contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { input -> input.copyTo(out) } }
-            ?: return false
-        return true
+        return try {
+            contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { input -> input.copyTo(out) } }
+                ?: error("Crash report has no output stream")
+            true
+        } catch (_: Throwable) {
+            // Never leave a half-written Downloads row behind: the source file is retried next
+            // launch, and every retry would otherwise add another empty entry.
+            runCatching { contentResolver.delete(uri, null, null) }
+            false
+        }
     }
 
     companion object {
@@ -133,7 +140,9 @@ class App : Application() {
 
         instance = this
         installCrashDump()
-        publishPendingCrashReports()
+        // File listing and a MediaStore copy on the main thread would sit in front of Koin and the
+        // first frame; the diagnostic sweep has no ordering requirement with the rest of startup.
+        startupScope.launch(Dispatchers.IO) { publishPendingCrashReports() }
         AppVisibilityTracker.register(this)
         if (BuildInfo.DEBUG && Timber.forest().isEmpty()) {
             Timber.plant(Timber.DebugTree())
@@ -265,8 +274,10 @@ class App : Application() {
         }
         startupScope.launch {
             // Same ordering the inline extraction used to give: nothing that can reach the core runs
-            // before the geo databases are on disk.
-            StartupTaskCoordinator.awaitWarmup()
+            // before the geo databases are on disk. A warm-up failure must not cancel the rest of
+            // this chain: the runtime's own start path re-checks the geo files it needs (and root
+            // mode awaits this same warm-up), so everything below is still safe to run.
+            startupStep("Startup warm-up failed") { StartupTaskCoordinator.awaitWarmup() }
             startupStep("Failed to bootstrap custom routing default content") {
                 koin.get<CustomRoutingBootstrapper>().ensureDefaultContent()
             }
@@ -275,14 +286,16 @@ class App : Application() {
             startupStep("Failed to start app traffic statistics collection") {
                 koin.get<AppTrafficStatisticsCollector>()
             }
-            startupStep("Proxy group warm-up failed") { koin.get<ProxyFacade>().awaitProxyGroupWarmUp() }
-
+            // First-open assets are independent of the proxy preview; joining the preview warm-up
+            // first would delay the bundled Sub-Store install for as long as a compile/hand-off
+            // happens to take.
             if (featureStore.isFirstTimeOpen()) {
                 withContext(Dispatchers.IO) {
                     AppUtil.initFirstOpen()
                     featureStore.markFirstOpenHandled()
                 }
             }
+            startupStep("Proxy group warm-up failed") { koin.get<ProxyFacade>().awaitProxyGroupWarmUp() }
         }
     }
 }

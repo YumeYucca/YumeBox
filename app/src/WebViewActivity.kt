@@ -25,7 +25,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsetsController
 import android.webkit.ValueCallback
@@ -33,6 +32,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import com.github.yumeyucca.yumebox.common.util.AppLanguageManager
 import com.github.yumeyucca.yumebox.presentation.theme.YumeTheme
@@ -84,9 +84,7 @@ class WebViewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
+        window.isNavigationBarContrastEnforced = false
 
         super.onCreate(savedInstanceState)
 
@@ -94,20 +92,14 @@ class WebViewActivity : ComponentActivity() {
         val isDarkMode =
             (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val useLightNavigationBarIcons = !isDarkMode
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.setSystemBarsAppearance(
-                if (useLightNavigationBarIcons) {
-                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                } else {
-                    0
-                },
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars =
-                useLightNavigationBarIcons
-        }
+        window.insetsController?.setSystemBarsAppearance(
+            if (useLightNavigationBarIcons) {
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            } else {
+                0
+            },
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+        )
 
         val initialUrl =
             intent.getStringExtra(EXTRA_INITIAL_URL).toLoadableUrl() ?: "file://$filesDir/frontend/index.html"
@@ -125,7 +117,7 @@ class WebViewActivity : ComponentActivity() {
         val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()
         if (scheme == "http" || scheme == "https") return url
         if (scheme == "file") {
-            val uri = Uri.parse(url)
+            val uri = url.toUri()
             val path = uri.path ?: return null
             val insideFrontend = runCatching {
                 val root = java.io.File(filesDir, "frontend").canonicalFile.toPath()

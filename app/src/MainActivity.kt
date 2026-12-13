@@ -26,7 +26,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,6 +45,7 @@ import com.github.yumeyucca.yumebox.common.util.ProxyAutoStartHelper
 import com.github.yumeyucca.yumebox.common.util.startActivitySafely
 import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
 import com.github.yumeyucca.yumebox.core.util.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
@@ -70,6 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
@@ -90,7 +91,6 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         private const val REQUEST_STARTUP_PERMISSIONS = 1001
-        private const val REQUEST_SYSTEM_WALLPAPER_PERMISSION = 1002
         private val _pendingImportUrl = MutableStateFlow<String?>(null)
         val pendingImportUrl: StateFlow<String?> = _pendingImportUrl.asStateFlow()
 
@@ -123,9 +123,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
+        window.isNavigationBarContrastEnforced = false
 
         super.onCreate(savedInstanceState)
         applyExcludeFromRecents(appSettingsStore.excludeFromRecents.value)
@@ -142,15 +140,28 @@ class MainActivity : FragmentActivity() {
             window.decorView.post(::requestSystemWallpaperPermissionIfNeeded)
         }
 
-        if (networkSettingsStorage.wifiAutomationEnabled.value) {
-            WifiAutomationService.start(this)
-        }
+        observeWifiAutomationRunMode()
 
         val showHomeGuideInitially = savedInstanceState == null && !appSettingsStore.homePreviewGuideShown.value
 
         showAppContent(showHomeGuideInitially)
 
         launchAutoStart()
+    }
+
+    /**
+     * Wi-Fi automation exists only for VPN mode: the service stops itself in any other mode, and without an observer
+     * nothing restarts it when VPN mode returns, leaving the enabled switch on with no monitor running. Track the
+     * persisted mode for the activity's lifetime so the switch and the service cannot drift apart.
+     */
+    private fun observeWifiAutomationRunMode() {
+        lifecycleScope.launch {
+            networkSettingsStorage.runMode.state.collect { mode ->
+                if (!networkSettingsStorage.wifiAutomationEnabled.value) return@collect
+                if (mode == RunMode.VpnService) WifiAutomationService.start(this@MainActivity)
+                else WifiAutomationService.stop(this@MainActivity)
+            }
+        }
     }
 
     private fun showAppContent(showHomeGuideInitially: Boolean) {
@@ -260,10 +271,7 @@ class MainActivity : FragmentActivity() {
     /** Requests only the notification permission that is relevant during application startup. */
     private fun requestStartupPermissions(): Boolean {
         val permissions = buildList {
-            if (
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -277,17 +285,14 @@ class MainActivity : FragmentActivity() {
         if (systemWallpaperPermissionRequestHandled) return
         systemWallpaperPermissionRequestHandled = true
         if (!appSettingsStore.useSystemWallpaper.value) return
+        // Ask once: the About debug reset clears this flag so the prompt can be re-armed on a
+        // later launch. Without the read the app throws the user into system settings on every
+        // fresh Activity creation while the wallpaper is on and the grant is missing.
+        if (appSettingsStore.systemWallpaperPermissionRequested.value) return
         appSettingsStore.systemWallpaperPermissionRequested.set(true)
-        if (SystemWallpaperAccess.isGranted(this)) return
+        if (SystemWallpaperAccess.isGranted()) return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            startActivitySafely(SystemWallpaperAccess.settingsIntent(this))
-        } else {
-            requestPermissions(
-                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),
-                REQUEST_SYSTEM_WALLPAPER_PERMISSION,
-            )
-        }
+        startActivitySafely(SystemWallpaperAccess.settingsIntent(this))
     }
 
     @Suppress("DEPRECATION")
@@ -298,11 +303,7 @@ class MainActivity : FragmentActivity() {
             val task =
                 am.appTasks.firstOrNull { appTask: ActivityManager.AppTask ->
                     val taskInfo = appTask.taskInfo ?: return@firstOrNull false
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        taskInfo.taskId == currentTaskId
-                    } else {
-                        taskInfo.id == currentTaskId
-                    }
+                    taskInfo.taskId == currentTaskId
                 }
             task?.setExcludeFromRecents(exclude)
         } catch (_: Throwable) {}

@@ -30,8 +30,6 @@ internal val ZhHansYumeStrings_Settings: YumeStrings_Settings =
             YumeStrings_Settings_More(
                 Lab = "实验室",
                 LabSummary = "访问实验性或开发中的新功能",
-                Logs = "日志",
-                LogsSummary = "运行日志",
                 Onboarding = "新手引导",
                 OnboardingSummary = "重新查看欢迎引导",
                 BackupRestore = "备份与恢复",
@@ -72,8 +70,6 @@ internal val ZhYumeStrings_Settings: YumeStrings_Settings =
             YumeStrings_Settings_More(
                 Lab = "實驗室",
                 LabSummary = "存取實驗性或開發中的新功能",
-                Logs = "日誌",
-                LogsSummary = "執行日誌",
                 Onboarding = "新手引導",
                 OnboardingSummary = "重新查看歡迎引導",
                 BackupRestore = "備份與還原",
@@ -114,8 +110,6 @@ internal val EnYumeStrings_Settings: YumeStrings_Settings =
             YumeStrings_Settings_More(
                 Lab = "Lab",
                 LabSummary = "Try experimental features in development",
-                Logs = "Logs",
-                LogsSummary = "Runtime Logs",
                 Onboarding = "Setup Guide",
                 OnboardingSummary = "Replay the welcome guide",
                 BackupRestore = "Backup & Restore",
@@ -156,8 +150,6 @@ internal val JaYumeStrings_Settings: YumeStrings_Settings =
             YumeStrings_Settings_More(
                 Lab = "ラボ",
                 LabSummary = "実験的・開発中の新機能を試す",
-                Logs = "ログ",
-                LogsSummary = "実行ログ",
                 Onboarding = "セットアップガイド",
                 OnboardingSummary = "ようこそガイドを再表示",
                 BackupRestore = "バックアップと復元",
@@ -198,8 +190,6 @@ internal val RuYumeStrings_Settings: YumeStrings_Settings =
             YumeStrings_Settings_More(
                 Lab = "Лаборатория",
                 LabSummary = "Экспериментальные и разрабатываемые функции",
-                Logs = "Журналы",
-                LogsSummary = "Журналы выполнения",
                 Onboarding = "Мастер настройки",
                 OnboardingSummary = "Показать приветственный гид снова",
                 BackupRestore = "Резервное копирование",

@@ -23,9 +23,7 @@ package com.github.yumeyucca.yumebox.di
 import com.github.yumeyucca.yumebox.feature.editor.di.featureEditorModules
 import com.github.yumeyucca.yumebox.feature.override.di.featureOverrideModules
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
-import com.github.yumeyucca.yumebox.screen.log.LogViewModel
 import com.github.yumeyucca.yumebox.screen.profiles.ProfilesViewModel
-import com.github.yumeyucca.yumebox.screen.rules.RulesViewModel
 import com.github.yumeyucca.yumebox.screen.settings.AccessControlViewModel
 import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
 import com.github.yumeyucca.yumebox.screen.settings.NetworkSettingsViewModel
@@ -71,8 +69,6 @@ val appViewModelModule = module {
     viewModel { RemoteControllerViewModel(androidApplication(), get(), get()) }
     viewModel { AccessControlViewModel(androidApplication(), get(), get()) }
     viewModel { WifiAutomationViewModel(androidApplication(), get(), get()) }
-    viewModel { LogViewModel(androidApplication()) }
-    viewModel { RulesViewModel(androidApplication()) }
     viewModel { BackupRestoreViewModel(androidApplication(), get()) }
 }
 

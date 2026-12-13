@@ -92,8 +92,7 @@ internal fun rememberMainPageModel(
     val destinations =
         rememberMainDestinationState(
             initialDestination = initialDestination,
-            // Providers is opened above a freshly-created Main(Proxy) route on compact layouts, so a
-            // session that starts on the proxy page must not wait for the first node load.
+            // A session that starts on the proxy page must not wait for the first node load.
             proxyInitiallyCommitted = initialDestination == BottomBarDestination.Proxy,
         )
     val pagerState =

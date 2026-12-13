@@ -20,8 +20,6 @@
 
 package com.github.yumeyucca.yumebox.presentation.navigation
 
-import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
-
 /**
  * Navigation keys for the whole app, replacing compose-destinations' generated `*Destination` objects. The arg-carrying
  * screens are data classes, the rest are objects.
@@ -67,11 +65,6 @@ sealed interface Route {
     ) : Route
 
     data object TrafficStatistics : Route
-
-    data object Log : Route
-
-    /** Routing rules and outbound providers: runtime rules from GET /rules (not custom routing). */
-    data class RulesAndProviders(val tab: RulesProvidersTab = RulesProvidersTab.Rules) : Route
 
     data object About : Route
 

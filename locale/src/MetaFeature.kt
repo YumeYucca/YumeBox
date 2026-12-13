@@ -6,8 +6,6 @@ internal val ZhHansYumeStrings_MetaFeature: YumeStrings_MetaFeature =
         Section =
             YumeStrings_MetaFeature_Section(
                 ConnectionAndTraffic = "连接、日志与规则",
-                LogsAndConnections = "日志与连接",
-                LogsAndConnectionsSummary = "查看内核运行日志与当前连接，便于排查连接问题",
                 Routing = "分流",
             ),
         GeoX =
@@ -74,8 +72,6 @@ internal val ZhYumeStrings_MetaFeature: YumeStrings_MetaFeature =
         Section =
             YumeStrings_MetaFeature_Section(
                 ConnectionAndTraffic = "連線、日誌與規則",
-                LogsAndConnections = "日誌與連線",
-                LogsAndConnectionsSummary = "檢視核心執行日誌與目前連線，便於排查連線問題",
                 Routing = "分流",
             ),
         GeoX =
@@ -142,9 +138,6 @@ internal val EnYumeStrings_MetaFeature: YumeStrings_MetaFeature =
         Section =
             YumeStrings_MetaFeature_Section(
                 ConnectionAndTraffic = "Connections, logs, and rules",
-                LogsAndConnections = "Logs & Connections",
-                LogsAndConnectionsSummary =
-                    "View kernel logs and current connections to troubleshoot connection issues",
                 Routing = "Routing",
             ),
         GeoX =
@@ -213,8 +206,6 @@ internal val JaYumeStrings_MetaFeature: YumeStrings_MetaFeature =
         Section =
             YumeStrings_MetaFeature_Section(
                 ConnectionAndTraffic = "接続、ログ、ルール",
-                LogsAndConnections = "ログと接続",
-                LogsAndConnectionsSummary = "カーネルログと現在の接続を確認し、接続の問題を調査できます",
                 Routing = "ルーティング",
             ),
         GeoX =
@@ -281,8 +272,6 @@ internal val RuYumeStrings_MetaFeature: YumeStrings_MetaFeature =
         Section =
             YumeStrings_MetaFeature_Section(
                 ConnectionAndTraffic = "Соединения, журналы и правила",
-                LogsAndConnections = "Журналы и соединения",
-                LogsAndConnectionsSummary = "Просмотр журналов ядра и текущих соединений для диагностики подключений",
                 Routing = "Маршрутизация",
             ),
         GeoX =

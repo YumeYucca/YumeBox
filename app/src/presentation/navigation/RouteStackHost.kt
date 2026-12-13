@@ -36,11 +36,9 @@ import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.value.Value
+import com.github.yumeyucca.yumebox.presentation.component.AppPageBackdrop
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.screen.profiles.ConfigTab
-import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
-import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 
 /** State and stacks needed by the main pager route. */
 @Immutable
@@ -72,7 +70,11 @@ internal class RouteChild(
 ) : ComponentContext by componentContext {
     @Composable
     fun Content() {
-        RouteContent(route = route, navigator = navigator)
+        if (route == Route.Main) {
+            RouteContent(route = route, navigator = navigator)
+        } else {
+            AppPageBackdrop { RouteContent(route = route, navigator = navigator) }
+        }
     }
 }
 
@@ -107,22 +109,12 @@ internal fun RouteStackHost(
 ) {
     val childStack by stack.value.subscribeAsState()
     val configPreviewSlot = remember { ConfigPreviewSlot() }
-    // Routes pushed on top of the main pager (and the split shell's detail pane) have no capture of
-    // their own: their content IS the page a sheet covers, so sampling it would self-sample the
-    // sheet. A static surface backdrop is the documented glass fallback there; pages inside the
-    // pager still override it with the pager capture.
-    GlasmioBackdropProvider(rememberCanvasBackdrop(AppTheme.scheme.surface)) {
-        CompositionLocalProvider(
-            LocalNavigator provides stack.navigator,
-            LocalConfigPreviewSlot provides configPreviewSlot,
-        ) {
-            Children(
-                stack = childStack,
-                modifier = Modifier.fillMaxSize(),
-                animation = animation,
-            ) { child ->
-                child.instance.Content()
-            }
+    CompositionLocalProvider(
+        LocalNavigator provides stack.navigator,
+        LocalConfigPreviewSlot provides configPreviewSlot,
+    ) {
+        Children(stack = childStack, modifier = Modifier.fillMaxSize(), animation = animation) { child ->
+            child.instance.Content()
         }
     }
 }

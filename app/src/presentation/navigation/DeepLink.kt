@@ -22,7 +22,6 @@ package com.github.yumeyucca.yumebox.presentation.navigation
 
 import android.net.Uri
 import com.github.yumeyucca.yumebox.presentation.shell.BottomBarDestination
-import com.github.yumeyucca.yumebox.screen.rules.RulesProvidersTab
 
 /** A `yumebox://` link, already resolved to the thing it opens. */
 sealed interface DeepLink {
@@ -64,7 +63,5 @@ private fun screenRouteOf(name: String?): Route? =
         "access" -> Route.AccessControl
         "traffic" -> Route.TrafficStatistics
         "connection" -> Route.Connection
-        "log" -> Route.Log
-        "providers" -> Route.RulesAndProviders(RulesProvidersTab.Providers)
         else -> null
     }

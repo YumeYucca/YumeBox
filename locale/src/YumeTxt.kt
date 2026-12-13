@@ -1191,19 +1191,6 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val TopBarBlurTitle: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.TopBarBlurTitle
-
-            @androidx.compose.runtime.Composable
-            public fun TopBarBlurTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.TopBarBlurTitle
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.TopBarBlurTitle,
-                        *args,
-                    )
-
             public val LiquidGlassTitle: String
                 get() = YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle
 
@@ -1214,19 +1201,6 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle,
-                        *args,
-                    )
-
-            public val LiquidGlassSummary: String
-                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassSummary
-
-            @androidx.compose.runtime.Composable
-            public fun LiquidGlassSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassSummary
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassSummary,
                         *args,
                     )
 
@@ -5103,243 +5077,6 @@ public object YumeTxt {
         }
     }
 
-    public object Log {
-        public val Title: String
-            get() = YumeLocaleManager.activeStrings.Log.Title
-
-        @androidx.compose.runtime.Composable
-        public fun Title(vararg args: Any?): String =
-            if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Log.Title, *args)
-
-        public val Summary: String
-            get() = YumeLocaleManager.activeStrings.Log.Summary
-
-        @androidx.compose.runtime.Composable
-        public fun Summary(vararg args: Any?): String =
-            if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Summary
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Log.Summary, *args)
-
-        public val SearchHint: String
-            get() = YumeLocaleManager.activeStrings.Log.SearchHint
-
-        @androidx.compose.runtime.Composable
-        public fun SearchHint(vararg args: Any?): String =
-            if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.SearchHint
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Log.SearchHint, *args)
-
-        public object Level {
-            public val All: String
-                get() = YumeLocaleManager.activeStrings.Log.Level.All
-
-            @androidx.compose.runtime.Composable
-            public fun All(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Level.All
-                else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Log.Level.All, *args)
-
-            public val Debug: String
-                get() = YumeLocaleManager.activeStrings.Log.Level.Debug
-
-            @androidx.compose.runtime.Composable
-            public fun Debug(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Level.Debug
-                else
-                    String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Log.Level.Debug, *args)
-
-            public val Info: String
-                get() = YumeLocaleManager.activeStrings.Log.Level.Info
-
-            @androidx.compose.runtime.Composable
-            public fun Info(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Level.Info
-                else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Log.Level.Info, *args)
-
-            public val Warning: String
-                get() = YumeLocaleManager.activeStrings.Log.Level.Warning
-
-            @androidx.compose.runtime.Composable
-            public fun Warning(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Level.Warning
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Level.Warning,
-                        *args,
-                    )
-
-            public val Error: String
-                get() = YumeLocaleManager.activeStrings.Log.Level.Error
-
-            @androidx.compose.runtime.Composable
-            public fun Error(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Level.Error
-                else
-                    String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Log.Level.Error, *args)
-
-            public val Filter: String
-                get() = YumeLocaleManager.activeStrings.Log.Level.Filter
-
-            @androidx.compose.runtime.Composable
-            public fun Filter(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Level.Filter
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Level.Filter,
-                        *args,
-                    )
-        }
-
-        public object Action {
-            public val Copied: String
-                get() = YumeLocaleManager.activeStrings.Log.Action.Copied
-
-            @androidx.compose.runtime.Composable
-            public fun Copied(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Action.Copied
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Action.Copied,
-                        *args,
-                    )
-        }
-
-        public object Empty {
-            public val Connecting: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.Connecting
-
-            @androidx.compose.runtime.Composable
-            public fun Connecting(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.Connecting
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.Connecting,
-                        *args,
-                    )
-
-            public val ConnectingHint: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.ConnectingHint
-
-            @androidx.compose.runtime.Composable
-            public fun ConnectingHint(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.ConnectingHint
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.ConnectingHint,
-                        *args,
-                    )
-
-            public val Retrying: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.Retrying
-
-            @androidx.compose.runtime.Composable
-            public fun Retrying(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.Retrying
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.Retrying,
-                        *args,
-                    )
-
-            public val RetryingHint: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.RetryingHint
-
-            @androidx.compose.runtime.Composable
-            public fun RetryingHint(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.RetryingHint
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.RetryingHint,
-                        *args,
-                    )
-
-            public val NoLogs: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.NoLogs
-
-            @androidx.compose.runtime.Composable
-            public fun NoLogs(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.NoLogs
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.NoLogs,
-                        *args,
-                    )
-
-            public val LiveHint: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.LiveHint
-
-            @androidx.compose.runtime.Composable
-            public fun LiveHint(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.LiveHint
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.LiveHint,
-                        *args,
-                    )
-
-            public val NoMatch: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.NoMatch
-
-            @androidx.compose.runtime.Composable
-            public fun NoMatch(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.NoMatch
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.NoMatch,
-                        *args,
-                    )
-
-            public val NoResults: String
-                get() = YumeLocaleManager.activeStrings.Log.Empty.NoResults
-
-            @androidx.compose.runtime.Composable
-            public fun NoResults(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Empty.NoResults
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Empty.NoResults,
-                        *args,
-                    )
-        }
-
-        public object Detail {
-            public val WaitingLog: String
-                get() = YumeLocaleManager.activeStrings.Log.Detail.WaitingLog
-
-            @androidx.compose.runtime.Composable
-            public fun WaitingLog(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Detail.WaitingLog
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Detail.WaitingLog,
-                        *args,
-                    )
-
-            public val WillShowWhenGenerated: String
-                get() = YumeLocaleManager.activeStrings.Log.Detail.WillShowWhenGenerated
-
-            @androidx.compose.runtime.Composable
-            public fun WillShowWhenGenerated(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Log.Detail.WillShowWhenGenerated
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Log.Detail.WillShowWhenGenerated,
-                        *args,
-                    )
-        }
-    }
-
     public object MetaFeature {
         public val Title: String
             get() = YumeLocaleManager.activeStrings.MetaFeature.Title
@@ -5373,32 +5110,6 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.MetaFeature.Section.Routing,
-                        *args,
-                    )
-
-            public val LogsAndConnections: String
-                get() = YumeLocaleManager.activeStrings.MetaFeature.Section.LogsAndConnections
-
-            @androidx.compose.runtime.Composable
-            public fun LogsAndConnections(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.Section.LogsAndConnections
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.MetaFeature.Section.LogsAndConnections,
-                        *args,
-                    )
-
-            public val LogsAndConnectionsSummary: String
-                get() = YumeLocaleManager.activeStrings.MetaFeature.Section.LogsAndConnectionsSummary
-
-            @androidx.compose.runtime.Composable
-            public fun LogsAndConnectionsSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.MetaFeature.Section.LogsAndConnectionsSummary
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.MetaFeature.Section.LogsAndConnectionsSummary,
                         *args,
                     )
         }
@@ -6571,6 +6282,32 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.NetworkSettings.Kernel.RefreshTitle,
+                        *args,
+                    )
+
+            public val Fetching: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Fetching
+
+            @androidx.compose.runtime.Composable
+            public fun Fetching(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Fetching
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Fetching,
+                        *args,
+                    )
+
+            public val Installing: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Installing
+
+            @androidx.compose.runtime.Composable
+            public fun Installing(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Installing
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Installing,
                         *args,
                     )
 
@@ -10519,168 +10256,6 @@ public object YumeTxt {
         }
     }
 
-    public object Rules {
-        public val Title: String
-            get() = YumeLocaleManager.activeStrings.Rules.Title
-
-        @androidx.compose.runtime.Composable
-        public fun Title(vararg args: Any?): String =
-            if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Title
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Rules.Title, *args)
-
-        public val Summary: String
-            get() = YumeLocaleManager.activeStrings.Rules.Summary
-
-        @androidx.compose.runtime.Composable
-        public fun Summary(vararg args: Any?): String =
-            if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Summary
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Rules.Summary, *args)
-
-        public val SearchHint: String
-            get() = YumeLocaleManager.activeStrings.Rules.SearchHint
-
-        @androidx.compose.runtime.Composable
-        public fun SearchHint(vararg args: Any?): String =
-            if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.SearchHint
-            else String.format(java.util.Locale.getDefault(), YumeLocaleManager.activeStrings.Rules.SearchHint, *args)
-
-        public object Label {
-            public val Proxy: String
-                get() = YumeLocaleManager.activeStrings.Rules.Label.Proxy
-
-            @androidx.compose.runtime.Composable
-            public fun Proxy(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Label.Proxy
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Label.Proxy,
-                        *args,
-                    )
-
-            public val HitRate: String
-                get() = YumeLocaleManager.activeStrings.Rules.Label.HitRate
-
-            @androidx.compose.runtime.Composable
-            public fun HitRate(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Label.HitRate
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Label.HitRate,
-                        *args,
-                    )
-        }
-
-        public object Message {
-            public val ToggleFailed: String
-                get() = YumeLocaleManager.activeStrings.Rules.Message.ToggleFailed
-
-            @androidx.compose.runtime.Composable
-            public fun ToggleFailed(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Message.ToggleFailed
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Message.ToggleFailed,
-                        *args,
-                    )
-        }
-
-        public object Empty {
-            public val Loading: String
-                get() = YumeLocaleManager.activeStrings.Rules.Empty.Loading
-
-            @androidx.compose.runtime.Composable
-            public fun Loading(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Empty.Loading
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Empty.Loading,
-                        *args,
-                    )
-
-            public val LoadingHint: String
-                get() = YumeLocaleManager.activeStrings.Rules.Empty.LoadingHint
-
-            @androidx.compose.runtime.Composable
-            public fun LoadingHint(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Empty.LoadingHint
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Empty.LoadingHint,
-                        *args,
-                    )
-
-            public val NotRunning: String
-                get() = YumeLocaleManager.activeStrings.Rules.Empty.NotRunning
-
-            @androidx.compose.runtime.Composable
-            public fun NotRunning(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Empty.NotRunning
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Empty.NotRunning,
-                        *args,
-                    )
-
-            public val NotRunningHint: String
-                get() = YumeLocaleManager.activeStrings.Rules.Empty.NotRunningHint
-
-            @androidx.compose.runtime.Composable
-            public fun NotRunningHint(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Empty.NotRunningHint
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Empty.NotRunningHint,
-                        *args,
-                    )
-
-            public val NoRules: String
-                get() = YumeLocaleManager.activeStrings.Rules.Empty.NoRules
-
-            @androidx.compose.runtime.Composable
-            public fun NoRules(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Empty.NoRules
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Empty.NoRules,
-                        *args,
-                    )
-
-            public val NoRulesHint: String
-                get() = YumeLocaleManager.activeStrings.Rules.Empty.NoRulesHint
-
-            @androidx.compose.runtime.Composable
-            public fun NoRulesHint(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Empty.NoRulesHint
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Empty.NoRulesHint,
-                        *args,
-                    )
-
-            public val NoResults: String
-                get() = YumeLocaleManager.activeStrings.Rules.Empty.NoResults
-
-            @androidx.compose.runtime.Composable
-            public fun NoResults(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Rules.Empty.NoResults
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Rules.Empty.NoResults,
-                        *args,
-                    )
-        }
-    }
-
     public object Service {
         public object Notification {
             public val Running: String
@@ -11179,32 +10754,6 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.Settings.More.LabSummary,
-                        *args,
-                    )
-
-            public val Logs: String
-                get() = YumeLocaleManager.activeStrings.Settings.More.Logs
-
-            @androidx.compose.runtime.Composable
-            public fun Logs(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.More.Logs
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Settings.More.Logs,
-                        *args,
-                    )
-
-            public val LogsSummary: String
-                get() = YumeLocaleManager.activeStrings.Settings.More.LogsSummary
-
-            @androidx.compose.runtime.Composable
-            public fun LogsSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Settings.More.LogsSummary
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Settings.More.LogsSummary,
                         *args,
                     )
 
