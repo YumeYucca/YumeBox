@@ -96,6 +96,7 @@ internal fun ProfilesDialogHost(
         profilesViewModel = profilesViewModel,
         homeViewModel = homeViewModel,
         onDismiss = { state.showEdit = false },
+        onDismissFinished = { state.editTarget = null },
     )
 
     ProfileDeleteDialog(state, profilesViewModel)

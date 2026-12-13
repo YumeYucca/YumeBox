@@ -55,7 +55,7 @@ import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.navigation.ProfileOverrides
 import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
-import io.github.neoruaa.glasmio.glass.glassBackdropSource
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.yumeyucca.lucide.BadgePlus
@@ -157,7 +157,7 @@ internal fun ProfilesPageContent(
         AppScaffold(
             modifier =
                 if (menuBackdrop != null) {
-                    Modifier.glassBackdropSource(menuBackdrop).trackBackdropPosition(menuBackdrop)
+                    Modifier.layerBackdrop(menuBackdrop, reuseContent = true).trackBackdropPosition(menuBackdrop)
                 } else Modifier,
             topBar = {
                 TopBar(
@@ -291,6 +291,7 @@ private fun ProfilesList(
                 ProfileCard(
                     profile = profile,
                     isDownloading = profile.uuid in updatingProfiles,
+                    animateWave = playIllustration,
                     onActionsClick = { anchor, bounds -> onActionsOpen(ProfileActionsTarget(profile, anchor, bounds)) },
                     modifier = Modifier.longPressDraggableHandle(),
                 )

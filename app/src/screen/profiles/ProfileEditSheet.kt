@@ -84,6 +84,7 @@ internal fun ProfileEditSheet(
     profilesViewModel: ProfilesViewModel,
     homeViewModel: HomeViewModel,
     onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit = {},
 ) {
     if (profile == null) return
 
@@ -116,6 +117,7 @@ internal fun ProfileEditSheet(
         title = YumeTxt.ProfilesPage.SettingsDialog.EditProfile,
         onDismiss = onDismiss,
         onConfirm = save,
+        onDismissFinished = onDismissFinished,
         busy = draft.isSaving,
         partiallyExpanded = true,
         endActions = {
