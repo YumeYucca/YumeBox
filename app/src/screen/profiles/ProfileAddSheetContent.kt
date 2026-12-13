@@ -206,6 +206,7 @@ internal fun ProfileAddSheetContent(
                     form = form,
                     hasCameraPermission = hasCameraPermission,
                     showCameraPreview = showCameraPreview,
+                    onShowKey = { scope.launch { sheetState.expand() } },
                     actions = actions,
                 )
             } else {
