@@ -100,9 +100,10 @@ fun MoeHomePage(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val screen by homeViewModel.screenState.collectAsState()
-    val update by appUpdateViewModel.update.collectAsState()
-    val downloadState by appUpdateViewModel.downloadState.collectAsState()
-    val downloadError by appUpdateViewModel.downloadError.collectAsState()
+    val appUpdate by appUpdateViewModel.uiState.collectAsState()
+    val update = appUpdate.update
+    val downloadState = appUpdate.downloadState
+    val downloadError = appUpdate.downloadError
     val moe by appSettingsViewModel.moeHomeSectionState.collectAsState()
     val moeHomeQuoteAuthor by appSettingsViewModel.moeHomeQuoteAuthor.state.collectAsState()
     val sidebarExpanded = moe.sidebarExpanded
