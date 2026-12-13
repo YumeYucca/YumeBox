@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -37,8 +35,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
@@ -102,18 +100,22 @@ fun ScreenLazyColumn(
     lazyListState: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
-    val layoutDirection = LocalLayoutDirection.current
     val resolvedContentPadding =
-        // `layoutDirection` is a key: the block converts the padding's start/end to left/right, so an
-        // RTL switch has to recompute it.
-        remember(contentPadding, innerPadding, topPadding, bottomPadding, layoutDirection) {
+        remember(contentPadding, innerPadding, topPadding, bottomPadding) {
             contentPadding
-                ?: PaddingValues(
-                    top = innerPadding.calculateTopPadding() + topPadding,
-                    bottom = innerPadding.calculateBottomPadding() + bottomPadding,
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                )
+                ?: object : PaddingValues {
+                    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
+                        innerPadding.calculateLeftPadding(layoutDirection)
+
+                    override fun calculateTopPadding(): Dp =
+                        innerPadding.calculateTopPadding() + topPadding
+
+                    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
+                        innerPadding.calculateRightPadding(layoutDirection)
+
+                    override fun calculateBottomPadding(): Dp =
+                        innerPadding.calculateBottomPadding() + bottomPadding
+                }
         }
     // The modifier goes on the list itself, so the page's own appPageScroll stays outside it and still reads the overscroll
     // notch.
@@ -132,13 +134,21 @@ fun combinePaddingValues(
     localPadding: PaddingValues,
     mainPadding: PaddingValues,
 ): PaddingValues {
-    val layoutDirection = LocalLayoutDirection.current
-    return PaddingValues(
-        top = localPadding.calculateTopPadding(),
-        bottom = maxOf(localPadding.calculateBottomPadding(), mainPadding.calculateBottomPadding()) + AppTheme.spacing.space24,
-        start = localPadding.calculateStartPadding(layoutDirection),
-        end = localPadding.calculateEndPadding(layoutDirection),
-    )
+    val extraBottom = AppTheme.spacing.space24
+    return remember(localPadding, mainPadding, extraBottom) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
+                localPadding.calculateLeftPadding(layoutDirection)
+
+            override fun calculateTopPadding(): Dp = localPadding.calculateTopPadding()
+
+            override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
+                localPadding.calculateRightPadding(layoutDirection)
+
+            override fun calculateBottomPadding(): Dp =
+                maxOf(localPadding.calculateBottomPadding(), mainPadding.calculateBottomPadding()) + extraBottom
+        }
+    }
 }
 
 /** A standalone page has a system navigation inset but no floating tab bar. */

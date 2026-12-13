@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.presentation.component
 
 import android.content.Context
+import android.util.LruCache
 import androidx.annotation.WorkerThread
 import com.github.panpf.sketch.ComponentRegistry
 import com.github.panpf.sketch.fetch.FetchResult
@@ -37,6 +38,12 @@ private const val CIRCLE_FLAG_ARCHIVE = "circle-flags/country-flags.zip"
 private const val CIRCLE_FLAG_CACHE_FILE = "country-flags-379588b5.zip"
 private const val UNKNOWN_FLAG_PATH = "other/earth.svg"
 private const val MAX_FLAG_BYTES = 64 * 1024
+private const val FLAG_CACHE_MAX_ENTRIES = 128
+
+private val flagBytesCache = LruCache<String, ByteArray>(FLAG_CACHE_MAX_ENTRIES)
+private val flagZipLock = Any()
+private var cachedArchivePath: String? = null
+private var cachedZipFile: ZipFile? = null
 
 internal class CircleFlagFetcher(
     private val context: Context,
@@ -49,6 +56,31 @@ internal class CircleFlagFetcher(
     }
 
     private fun readFlag(path: String): ByteArray? {
+        flagBytesCache.get(path)?.let { return it }
+        val archive = ensureArchiveFile()
+        synchronized(flagZipLock) {
+            flagBytesCache.get(path)?.let { return it }
+            val zip = obtainZipFile(archive)
+            val entry = zip.getEntry(path) ?: return null
+            require(entry.size in 1..MAX_FLAG_BYTES) { "Invalid bundled flag size" }
+            val bytes =
+                zip.getInputStream(entry).buffered().use { input ->
+                    val output = ByteArrayOutputStream(entry.size.toInt())
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        require(output.size() + read <= MAX_FLAG_BYTES) { "Invalid bundled flag data" }
+                        output.write(buffer, 0, read)
+                    }
+                    output.toByteArray().also { data -> require(data.isNotEmpty()) { "Invalid bundled flag data" } }
+                }
+            flagBytesCache.put(path, bytes)
+            return bytes
+        }
+    }
+
+    private fun ensureArchiveFile(): File {
         val archive = File(context.cacheDir, "circle-flags/$CIRCLE_FLAG_CACHE_FILE")
         if (!archive.isFile) {
             synchronized(CircleFlagFetcher::class.java) {
@@ -69,20 +101,19 @@ internal class CircleFlagFetcher(
                 }
             }
         }
-        ZipFile(archive).use { zip ->
-            val entry = zip.getEntry(path) ?: return null
-            require(entry.size in 1..MAX_FLAG_BYTES) { "Invalid bundled flag size" }
-            return zip.getInputStream(entry).buffered().use { input ->
-                val output = ByteArrayOutputStream(entry.size.toInt())
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read == -1) break
-                    require(output.size() + read <= MAX_FLAG_BYTES) { "Invalid bundled flag data" }
-                    output.write(buffer, 0, read)
-                }
-                output.toByteArray().also { bytes -> require(bytes.isNotEmpty()) { "Invalid bundled flag data" } }
-            }
+        return archive
+    }
+
+    private fun obtainZipFile(archive: File): ZipFile {
+        val pathKey = archive.absolutePath
+        val existing = cachedZipFile
+        if (existing != null && cachedArchivePath == pathKey) {
+            return existing
+        }
+        runCatching { existing?.close() }
+        return ZipFile(archive).also {
+            cachedArchivePath = pathKey
+            cachedZipFile = it
         }
     }
 

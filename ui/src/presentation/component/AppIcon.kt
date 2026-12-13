@@ -31,9 +31,11 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import android.os.UserManager
+import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -202,6 +204,14 @@ private fun drawFallbackUserBadge(baseBitmap: Bitmap): Bitmap {
     return out
 }
 
+private const val APP_ICON_CACHE_MAX_BYTES = 16 * 1024 * 1024
+
+private val appIconCache =
+    object : LruCache<String, ImageBitmap>(APP_ICON_CACHE_MAX_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.width * value.height * 4).coerceAtLeast(1)
+    }
+
 /**
  * [resolveAppIconBitmap] as remembered state: decodes once per ([packageName], [sizePx]) pair off the main thread, so a
  * list row never re-reads the package manager while scrolling.
@@ -209,9 +219,26 @@ private fun drawFallbackUserBadge(baseBitmap: Bitmap): Bitmap {
 @Composable
 fun rememberAppIconBitmap(packageName: String?, sizePx: Int): ImageBitmap? {
     val context = LocalContext.current
+    val cacheKey =
+        remember(packageName, sizePx) {
+            if (packageName.isNullOrBlank() || sizePx <= 0) null else "$packageName|$sizePx"
+        }
+    val initial = remember(cacheKey) { cacheKey?.let { appIconCache.get(it) } }
     val icon by
-        produceState<ImageBitmap?>(initialValue = null, key1 = packageName, key2 = sizePx) {
-            value = withContext(Dispatchers.IO) { resolveAppIconBitmap(context, packageName, sizePx) }
+        produceState<ImageBitmap?>(initialValue = initial, key1 = cacheKey) {
+            if (cacheKey == null) {
+                value = null
+                return@produceState
+            }
+            appIconCache.get(cacheKey)?.let { cached ->
+                value = cached
+                return@produceState
+            }
+            val decoded = withContext(Dispatchers.IO) { resolveAppIconBitmap(context, packageName, sizePx) }
+            if (decoded != null) {
+                appIconCache.put(cacheKey, decoded)
+            }
+            value = decoded
         }
     return icon
 }

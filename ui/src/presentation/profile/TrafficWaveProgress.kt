@@ -34,15 +34,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlin.math.PI
@@ -53,9 +58,13 @@ internal fun TrafficWaveProgress(
     ratio: Float,
     warn: Boolean,
     modifier: Modifier = Modifier,
+    animate: Boolean = true,
 ) {
     val colorScheme = AppTheme.scheme
     val opacity = AppTheme.opacity
+    val density = LocalDensity.current
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val shouldAnimate = animate && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
     val waveColor = if (warn) AppTheme.colors.moe.pingWarning else colorScheme.accent
     val trackColor = colorScheme.content.copy(alpha = opacity.subtleStrong)
@@ -65,20 +74,35 @@ internal fun TrafficWaveProgress(
             animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
             label = "profileTrafficRatio",
         )
-    // Phase crawls forward one wavelength per cycle so the wave is visibly alive; both ends
-    // taper back to the centerline so the start and the head stay clean at any phase.
-    val phase by
-        rememberInfiniteTransition(label = "waveCrawl")
-            .animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(durationMillis = 2000, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                label = "waveCrawlPhase",
+    // Phase crawls forward one wavelength per cycle when visibly active on screen.
+    val phase =
+        if (shouldAnimate) {
+            val transition = rememberInfiniteTransition(label = "waveCrawl")
+            val animatedPhase by
+                transition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec =
+                        infiniteRepeatable(
+                            animation = tween(durationMillis = 2000, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart,
+                        ),
+                    label = "waveCrawlPhase",
+                )
+            animatedPhase
+        } else {
+            0f
+        }
+    val wavePath = remember { Path() }
+    val strokePx = with(density) { UiDp.dp4.toPx() }
+    val waveStroke =
+        remember(strokePx) {
+            Stroke(
+                width = strokePx,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
             )
+        }
 
     Canvas(
         modifier =
@@ -86,7 +110,6 @@ internal fun TrafficWaveProgress(
                 progressBarRangeInfo = ProgressBarRangeInfo(current = animatedRatio, range = 0f..1f)
             }
     ) {
-        val strokePx = UiDp.dp4.toPx()
         val gapPx = UiDp.dp8.toPx()
         val wavelengthPx = UiDp.dp20.toPx()
         val centerY = size.height / 2f
@@ -95,29 +118,22 @@ internal fun TrafficWaveProgress(
 
         if (headX > strokePx) {
             val taperLength = (wavelengthPx * 0.6f).coerceAtMost(headX / 2f)
-            // Pixel-step sampling: a dp-sized step collapses a 20dp wavelength into a handful of
-            // segments and the polyline reads as jagged crests. 2px keeps the sine smooth.
-            val stepPx = 2f
+            val stepPx = maxOf(4f, wavelengthPx / 10f)
             val steps = maxOf(8, (headX / stepPx).toInt())
             val halfPi = (PI / 2).toFloat()
             val twoPi = (PI * 2).toFloat()
-            val path = Path()
+            wavePath.rewind()
             for (i in 0..steps) {
                 val x = headX * i / steps
                 val startTaper = sin((x / taperLength).coerceIn(0f, 1f) * halfPi)
                 val headTaper = sin(((headX - x) / taperLength).coerceIn(0f, 1f) * halfPi)
                 val y = centerY - amplitude * startTaper * headTaper * sin(twoPi * (x / wavelengthPx - phase))
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
             }
             drawPath(
-                path = path,
+                path = wavePath,
                 color = waveColor,
-                style =
-                    Stroke(
-                        width = strokePx,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
+                style = waveStroke,
             )
         }
 
