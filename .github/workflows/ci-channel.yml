@@ -39,6 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
+      - name: Check module graph and layering
+        shell: bash
+        run: python3 scripts/check_architecture.py
+
       - name: Verify channel build contract
         shell: bash
         run: |

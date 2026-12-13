@@ -27,10 +27,10 @@ extensions.getByType(LibraryAndroidComponentsExtension::class.java).onVariants {
 android { namespace = "com.github.yumeyucca.yumebox.feature.editor" }
 
 dependencies {
-    api(project(":core"))
-    api(project(":common"))
-    api(project(":locale"))
-    api(project(":ui"))
+    implementation(project(":core"))
+    implementation(project(":common"))
+    implementation(project(":locale"))
+    implementation(project(":ui"))
     implementation(libs.rosemoe.language.textmate)
     implementation(libs.rosemoe.oniguruma)
     implementation(libs.xz)

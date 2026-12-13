@@ -7,12 +7,12 @@ plugins {
 android { namespace = "com.github.yumeyucca.yumebox.feature.proxy" }
 
 dependencies {
-    api(project(":core"))
-    api(project(":common"))
-    api(project(":locale"))
-    api(project(":ui"))
-    api(project(":data"))
-    api(project(":runtime:client"))
+    implementation(project(":core"))
+    implementation(project(":common"))
+    implementation(project(":locale"))
+    implementation(project(":ui"))
+    implementation(project(":data"))
+    implementation(project(":runtime:client"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.kotlinx.coroutines.android)

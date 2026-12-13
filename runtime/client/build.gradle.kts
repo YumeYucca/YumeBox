@@ -7,10 +7,11 @@ plugins {
 android { namespace = "com.github.yumeyucca.yumebox.runtime.client" }
 
 dependencies {
-    api(project(":core"))
-    api(project(":data"))
     api(project(":runtime:contracts"))
-    api(project(":runtime:service"))
+    implementation(project(":core"))
+    implementation(project(":data"))
+    implementation(project(":runtime:service"))
+    implementation(project(":runtime:seams"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

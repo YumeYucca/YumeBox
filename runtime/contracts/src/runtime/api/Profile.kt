@@ -22,15 +22,10 @@
 
 package com.github.yumeyucca.yumebox.runtime.api
 
-import android.annotation.SuppressLint
-import android.os.Parcel
-import android.os.Parcelable
-import com.github.yumeyucca.yumebox.core.util.Parcelizer
 import java.util.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 
-@SuppressLint("UnsafeOptInUsageError")
 @Serializable
 data class Profile(
     val uuid: UUID,
@@ -45,22 +40,10 @@ data class Profile(
     val expire: Long,
     val updatedAt: Long,
     val hasAgeSecretKey: Boolean = false,
-) : Parcelable {
+) {
     enum class Type {
         File,
         Url,
         External,
-    }
-
-    override fun writeToParcel(parcel: Parcel, flags: Int) {
-        Parcelizer.encodeToParcel(serializer(), parcel, this)
-    }
-
-    override fun describeContents(): Int = 0
-
-    companion object CREATOR : Parcelable.Creator<Profile> {
-        override fun createFromParcel(parcel: Parcel): Profile = Parcelizer.decodeFromParcel(serializer(), parcel)
-
-        override fun newArray(size: Int): Array<Profile?> = arrayOfNulls(size)
     }
 }

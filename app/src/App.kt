@@ -35,7 +35,6 @@ import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.di.appModule
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.CustomRoutingBootstrapper
-import com.github.yumeyucca.yumebox.presentation.navigation.NavTrace
 import com.github.yumeyucca.yumebox.runtime.api.Components
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
@@ -64,11 +63,10 @@ class App : Application() {
     private val geoAssetNames = listOf("geoip.metadb", "geosite.dat", "ASN.mmdb")
 
     /**
-     * Writes the last navigation events and the fatal stack to a file the user can send back.
+     * Writes the fatal stack to a file the user can send back.
      *
-     * TEMPORARY DIAGNOSTIC for the navigation fault: a crash in a release build prints to logcat only, which is
-     * unreachable without a cable. The dump also goes to logcat unchanged, and the previous handler still runs so the
-     * platform behaviour does not change.
+     * A crash in a release build prints to logcat only, which is unreachable without a cable. The dump also goes to
+     * logcat unchanged, and the previous handler still runs so the platform behaviour does not change.
      */
     private fun installCrashDump() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -77,9 +75,6 @@ class App : Application() {
                 val report = buildString {
                     appendLine("thread: ${thread.name}")
                     appendLine("version: ${BuildInfo.BASE_VERSION} (${BuildInfo.VERSION_CODE})")
-                    appendLine()
-                    appendLine("navigation:")
-                    appendLine(NavTrace.dump())
                     appendLine()
                     appendLine("stack:")
                     appendLine(error.stackTraceToString())

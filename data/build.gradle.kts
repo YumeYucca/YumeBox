@@ -10,9 +10,11 @@ android { namespace = "com.github.yumeyucca.yumebox.data" }
 ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path) }
 
 dependencies {
-    api(project(":core"))
-    api(project(":locale"))
+    api(project(":core-model"))
     api(project(":runtime:contracts"))
+    implementation(project(":core"))
+    implementation(project(":locale"))
+    implementation(project(":runtime:seams"))
     implementation(project(":common"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)

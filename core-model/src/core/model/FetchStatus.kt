@@ -20,9 +20,6 @@
 
 package com.github.yumeyucca.yumebox.core.model
 
-import android.os.Parcel
-import android.os.Parcelable
-import com.github.yumeyucca.yumebox.core.util.Parcelizer
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -38,23 +35,11 @@ data class FetchStatus(
     val subUpdateInterval: Long? = null,
     val subTitle: String? = null,
     val subFilename: String? = null,
-) : Parcelable {
+) {
     enum class Action {
         FetchConfiguration,
         FetchProviders,
         SubscriptionInfo,
         Verifying,
-    }
-
-    override fun describeContents(): Int = 0
-
-    override fun writeToParcel(dest: Parcel, flags: Int) {
-        Parcelizer.encodeToParcel(serializer(), dest, this)
-    }
-
-    companion object CREATOR : Parcelable.Creator<FetchStatus> {
-        override fun createFromParcel(parcel: Parcel): FetchStatus = Parcelizer.decodeFromParcel(serializer(), parcel)
-
-        override fun newArray(size: Int): Array<FetchStatus?> = arrayOfNulls(size)
     }
 }

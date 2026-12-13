@@ -44,6 +44,7 @@ include(
     "app",
     "common",
     "core",
+    "core-model",
     "data",
     "feature:editor",
     "feature:meta",
@@ -54,6 +55,7 @@ include(
     "pack",
     "runtime:client",
     "runtime:contracts",
+    "runtime:seams",
     "runtime:service",
     "ui",
 )

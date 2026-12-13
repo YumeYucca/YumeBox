@@ -20,9 +20,6 @@
 
 package com.github.yumeyucca.yumebox.core.model
 
-import android.os.Parcel
-import android.os.Parcelable
-import com.github.yumeyucca.yumebox.core.util.Parcelizer
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -32,7 +29,7 @@ data class Provider(
     val vehicleType: VehicleType,
     val updatedAt: Long,
     val path: String = "",
-) : Parcelable, Comparable<Provider> {
+) : Comparable<Provider> {
     enum class Type {
         Proxy,
         Rule,
@@ -45,17 +42,5 @@ data class Provider(
         Compatible,
     }
 
-    override fun writeToParcel(parcel: Parcel, flags: Int) {
-        Parcelizer.encodeToParcel(serializer(), parcel, this)
-    }
-
-    override fun describeContents(): Int = 0
-
     override fun compareTo(other: Provider): Int = compareValuesBy(this, other, Provider::type, Provider::name)
-
-    companion object CREATOR : Parcelable.Creator<Provider> {
-        override fun createFromParcel(parcel: Parcel): Provider = Parcelizer.decodeFromParcel(serializer(), parcel)
-
-        override fun newArray(size: Int): Array<Provider?> = arrayOfNulls(size)
-    }
 }

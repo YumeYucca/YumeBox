@@ -22,9 +22,6 @@
 
 package com.github.yumeyucca.yumebox.core.model
 
-import android.os.Parcel
-import android.os.Parcelable
-import com.github.yumeyucca.yumebox.core.util.Parcelizer
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -35,7 +32,7 @@ data class Proxy(
     val type: String,
     val delay: Int,
     val isGroup: Boolean = type in Type.groupTypes,
-) : Parcelable {
+) {
     @Suppress("unused")
     object Type {
         const val Direct = "Direct"
@@ -76,18 +73,6 @@ data class Proxy(
 
         val groupTypes = setOf(Relay, Selector, Fallback, URLTest, LoadBalance, Smart)
         val manuallySelectable = setOf(Selector, URLTest, Fallback)
-    }
-
-    override fun writeToParcel(parcel: Parcel, flags: Int) {
-        Parcelizer.encodeToParcel(serializer(), parcel, this)
-    }
-
-    override fun describeContents(): Int = 0
-
-    companion object CREATOR : Parcelable.Creator<Proxy> {
-        override fun createFromParcel(parcel: Parcel): Proxy = Parcelizer.decodeFromParcel(serializer(), parcel)
-
-        override fun newArray(size: Int): Array<Proxy?> = arrayOfNulls(size)
     }
 }
 

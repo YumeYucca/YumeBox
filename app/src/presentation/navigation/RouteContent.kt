@@ -38,8 +38,6 @@ internal fun RouteContent(
     route: Route,
     navigator: Navigator,
 ) {
-    // TEMPORARY DIAGNOSTIC: names the page being composed when a crash happens.
-    NavTrace.record("compose $route")
     when (route) {
         Route.Main -> {
             val args = LocalMainRouteArgs.current

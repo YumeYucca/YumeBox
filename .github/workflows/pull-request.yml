@@ -17,6 +17,19 @@ permissions:
   packages: read
 
 jobs:
+  # The module graph is the only enforcement of the layering, so it is checked before any build starts.
+  architecture:
+    name: Architecture
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Check module graph and layering
+        shell: bash
+        run: python3 scripts/check_architecture.py
+
   # Prebuild Java/Kotlin & module resources in parallel with the native build jobs.
   prebuild-modules-pr:
     name: Prebuild Modules (PR)

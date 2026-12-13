@@ -59,14 +59,12 @@ class Navigator {
      * check against a cached list is what made re-entering a page fail.
      */
     fun push(key: Any) {
-        NavTrace.record("push $key")
         navigation.pushNew(key)
     }
 
     /** Pops the active configuration, keeping the root configuration. */
     fun pop(): Boolean {
         if (appliedStack().size <= 1) return false
-        NavTrace.record("pop $currentRoute")
         navigation.pop()
         return true
     }

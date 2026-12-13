@@ -8,11 +8,11 @@ plugins {
 android { namespace = "com.github.yumeyucca.yumebox.feature.substore" }
 
 dependencies {
-    api(project(":core"))
-    api(project(":common"))
-    api(project(":locale"))
-    api(project(":ui"))
-    api(project(":data"))
+    implementation(project(":core"))
+    implementation(project(":common"))
+    implementation(project(":locale"))
+    implementation(project(":ui"))
+    implementation(project(":data"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.koin.core)
     implementation(libs.koin.android)

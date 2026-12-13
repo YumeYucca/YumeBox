@@ -22,10 +22,7 @@
 
 package com.github.yumeyucca.yumebox.core.model
 
-import android.os.Parcel
-import android.os.Parcelable
 import com.github.yumeyucca.yumebox.core.util.DateSerializer
-import com.github.yumeyucca.yumebox.core.util.Parcelizer
 import java.util.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,7 +33,7 @@ data class LogMessage(
     val level: Level,
     val message: String,
     val time: Date,
-) : Parcelable {
+) {
     @Serializable
     enum class Level {
         @SerialName("debug") Debug,
@@ -45,22 +42,5 @@ data class LogMessage(
         @SerialName("error") Error,
         @SerialName("silent") Silent,
         @SerialName("unknown") Unknown,
-    }
-
-    override fun writeToParcel(parcel: Parcel, flags: Int) {
-        Parcelizer.encodeToParcel(serializer(), parcel, this)
-    }
-
-    override fun describeContents(): Int = 0
-
-    companion object {
-        @JvmField
-        val CREATOR =
-            object : Parcelable.Creator<LogMessage> {
-                override fun createFromParcel(parcel: Parcel): LogMessage =
-                    Parcelizer.decodeFromParcel(serializer(), parcel)
-
-                override fun newArray(size: Int): Array<LogMessage?> = arrayOfNulls(size)
-            }
     }
 }

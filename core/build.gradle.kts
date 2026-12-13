@@ -7,7 +7,7 @@ plugins {
 android { namespace = "com.github.yumeyucca.yumebox.core" }
 
 dependencies {
-    api(project(":common"))
+    api(project(":core-model"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.snake.yaml)

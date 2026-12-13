@@ -21,13 +21,13 @@ android {
 }
 
 dependencies {
-    implementation(project(":api"))
     implementation(project(":core"))
     implementation(project(":common"))
     implementation(project(":locale"))
     implementation(project(":ui"))
     implementation(project(":data"))
     implementation(project(":runtime:contracts"))
+    implementation(project(":runtime:seams"))
     implementation(project(":runtime:client"))
     implementation(project(":runtime:service"))
     implementation(project(":feature:substore"))
