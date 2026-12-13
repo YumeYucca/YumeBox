@@ -33,6 +33,7 @@ import com.github.yumeyucca.yumebox.core.bridge.NativeProcess
 import com.github.yumeyucca.yumebox.core.util.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.service.controller.CoreController
+import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
 import com.topjohnwu.superuser.Shell
@@ -57,6 +58,7 @@ import timber.log.Timber
 data class CoreEndpoint(
     val sock: String,
     val secret: String,
+    val fileProviders: Map<String, String> = emptyMap(),
 )
 
 /** Tun fd created only after the previous core has exited. */
@@ -165,7 +167,7 @@ class CoreProcess(private val context: Context) {
                 )
             }
 
-            return CoreEndpoint(sock, secret).also { current = it }
+            return CoreEndpoint(sock, secret, fileProviderPaths(config, home)).also { current = it }
         } finally {
             closeReceivedFd(tunFd)
         }
@@ -452,9 +454,11 @@ class CoreProcess(private val context: Context) {
                 startTimeTicks = RootDaemonProbe.startTimeTicks(pid) ?: 0L,
                 launchedAt = System.currentTimeMillis(),
             )
+        val paths = fileProviderPaths(config, home)
+        RootDaemonState.saveFileProviders(paths)
         RootDaemonProbe.commit(record)
         Timber.tag(TAG).i("root core launched, pid=%d mode=%s", pid, mode)
-        return CoreEndpoint(sock, secret).also { current = it }
+        return CoreEndpoint(sock, secret, paths).also { current = it }
     }
 
     /**
@@ -603,7 +607,11 @@ class CoreProcess(private val context: Context) {
         /** The endpoint of the core currently running (null when stopped). Read by the controller client. */
         @Volatile
         var current: CoreEndpoint? = null
-            private set
+            private set(value) {
+                field = value
+                // All local profiles share the same socket, but never their upload destinations.
+                controller?.invalidateProviderList()
+            }
 
         /** The running core child, tracked statically for timeout recovery (see [killRunning]). */
         @Volatile private var running: NativeProcess? = null
@@ -679,7 +687,11 @@ class CoreProcess(private val context: Context) {
 
                 true -> {
                     RootDaemonProbe.commit(record)
-                    current = CoreEndpoint(context.runtimeHomeDir.resolve(SOCK).absolutePath, record.secret)
+                    current = CoreEndpoint(
+                        context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                        record.secret,
+                        RootDaemonState.loadFileProviders(),
+                    )
                     record.mode
                 }
             }
@@ -750,6 +762,7 @@ class CoreProcess(private val context: Context) {
                         local =
                             CoreController.Local(
                                 socketPath = context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                                fileProviders = { current?.fileProviders.orEmpty() },
                                 secret = { current?.secret.orEmpty() },
                             )
                     )

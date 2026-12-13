@@ -78,9 +78,16 @@ class ProvidersController(
                     context.contentResolver.openInputStream(uri)
                         ?: return@withContext Result.failure(IllegalStateException("无法读取文件: $uri"))
 
-                inputStream.use { input -> copyBoundedAtomic(input, targetFile, maxBytes) }
-
-                Result.success(Unit)
+                inputStream.use { input ->
+                    copyBoundedAtomic(input, targetFile, maxBytes) {
+                        // The picker can outlive a profile or a switch to a remote controller.
+                        check(queryProvidersAction().any {
+                            it.type == provider.type && it.name == provider.name &&
+                                it.vehicleType == Provider.VehicleType.File && it.path == provider.path
+                        }) { YumeTxt.Providers.Empty.NoProviders }
+                    }
+                }
+                updateProviderInternal(provider.type, provider.name)
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -100,10 +107,15 @@ class ProvidersController(
             Result.failure(error)
         }
 
-    private fun copyBoundedAtomic(input: InputStream, targetFile: File, maxBytes: Long) {
+    private suspend fun copyBoundedAtomic(
+        input: InputStream,
+        targetFile: File,
+        maxBytes: Long,
+        beforeCommit: suspend () -> Unit,
+    ) {
         require(maxBytes >= 0L) { "maxBytes must not be negative" }
         val parent = targetFile.parentFile ?: error("Provider file has no parent")
-        val temporary = File.createTempFile("${targetFile.name}.", ".tmp", parent)
+        val temporary = File.createTempFile("provider-", ".tmp", parent)
         try {
             FileOutputStream(temporary).use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -117,6 +129,7 @@ class ProvidersController(
                 }
                 output.fd.sync()
             }
+            beforeCommit()
             try {
                 Files.move(
                     temporary.toPath(),

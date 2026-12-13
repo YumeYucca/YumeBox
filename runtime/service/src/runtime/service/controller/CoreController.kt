@@ -54,6 +54,7 @@ class CoreController(
     /** Local controller endpoint: fixed socket path, secret read per request. */
     class Local(
         val socketPath: String,
+        val fileProviders: () -> Map<String, String> = { emptyMap() },
         val secret: () -> String,
     )
 
@@ -555,7 +556,7 @@ class CoreController(
     }
 
     @Synchronized
-    private fun invalidateProviderList() {
+    internal fun invalidateProviderList() {
         providerListGeneration++
         providerListCache = null
         providerListJob?.second?.cancel()
@@ -605,7 +606,9 @@ class CoreController(
                 type = type,
                 vehicleType = vehicle,
                 updatedAt = parseUpdatedAtMillis(entry.updatedAt),
-                path = "",
+                path = if (vehicle == Provider.VehicleType.File) {
+                    local?.fileProviders?.invoke()?.get("$category:$name").orEmpty()
+                } else "",
             )
         }
     }

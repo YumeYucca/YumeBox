@@ -106,8 +106,16 @@ internal fun loadLiboverrideProviderPaths(
     return map to sourceFallback
 }
 
-@Suppress("UNCHECKED_CAST")
-private fun extractProviderPathMap(finalYaml: String): Map<String, String> {
+private val FILE_VEHICLE = Regex("""(?i)\btype['"]?\s*:\s*['"]?file\b""")
+
+/** The REST lists omit paths. Only the config handed to the local core knows the post-override file targets. */
+internal fun fileProviderPaths(finalYaml: String, home: File): Map<String, String> {
+    if (!finalYaml.contains("providers/") || !FILE_VEHICLE.containsMatchIn(finalYaml)) return emptyMap()
+    return extractProviderPathMap(finalYaml, home)
+}
+
+// Prefetch needs profile-relative tails; runtime uploads need absolute paths for file vehicles only.
+private fun extractProviderPathMap(finalYaml: String, runtimeHome: File? = null): Map<String, String> {
     val root = parseConfigMap(finalYaml) ?: return emptyMap()
     val out = linkedMapOf<String, String>()
     listOf(
@@ -116,13 +124,14 @@ private fun extractProviderPathMap(finalYaml: String): Map<String, String> {
         )
         .forEach { (field, scope) ->
             val definitions = root[field] as? Map<*, *> ?: return@forEach
-            definitions.forEach { (rawName, rawDefinition) ->
+            for ((rawName, rawDefinition) in definitions) {
                 val name = rawName?.toString()?.trim().orEmpty()
-                val definition = rawDefinition as? Map<*, *> ?: return@forEach
-                if (name.isEmpty()) return@forEach
+                val definition = rawDefinition as? Map<*, *> ?: continue
+                if (name.isEmpty()) continue
+                if (runtimeHome != null && !definition["type"]?.toString().equals("file", ignoreCase = true)) continue
                 val rewritten = definition["path"]?.toString()?.trim().orEmpty()
-                val relative = providerRelativeFromRewritten(rewritten, scope) ?: return@forEach
-                out["$scope:$name"] = relative
+                val relative = providerRelativeFromRewritten(rewritten, scope) ?: continue
+                out["$scope:$name"] = runtimeHome?.resolve(rewritten)?.normalize()?.absolutePath ?: relative
             }
         }
     return out

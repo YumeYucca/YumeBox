@@ -20,7 +20,11 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.core
 
+import com.github.yumeyucca.yumebox.core.util.PersistedJson
 import com.github.yumeyucca.yumebox.data.store.MMKVProvider
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
+import timber.log.Timber
 
 /**
  * Persisted handle to the decoupled root core daemon. Unlike the tracked VPN child core, the root daemon outlives the
@@ -35,6 +39,7 @@ object RootDaemonState {
     private const val KEY_MODE = "root_daemon_mode"
     private const val KEY_START_TIME_TICKS = "root_daemon_start_time_ticks"
     private const val KEY_LAUNCHED_AT = "root_daemon_launched_at"
+    private const val KEY_FILE_PROVIDERS = "root_daemon_file_providers"
 
     /** [mode] is the launch `--mode` value: "tun" or "ebpf". */
     data class Record(
@@ -47,6 +52,22 @@ object RootDaemonState {
     )
 
     private fun store() = MMKVProvider().getMMKV(ID)
+
+    // Only needed at reattachment, not on every daemon liveness poll. Never persist the compiled config.
+    internal fun saveFileProviders(paths: Map<String, String>) {
+        if (paths.isEmpty()) store().removeValueForKey(KEY_FILE_PROVIDERS)
+        else store().encode(KEY_FILE_PROVIDERS, PersistedJson.encodeToString(paths))
+    }
+
+    internal fun loadFileProviders(): Map<String, String> {
+        val encoded = store().decodeString(KEY_FILE_PROVIDERS) ?: return emptyMap()
+        return try {
+            PersistedJson.decodeFromString<Map<String, String>>(encoded)
+        } catch (error: SerializationException) {
+            Timber.w(error, "Cannot restore root daemon provider paths")
+            emptyMap()
+        }
+    }
 
     fun save(record: Record) {
         store().apply {
@@ -81,6 +102,7 @@ object RootDaemonState {
             removeValueForKey(KEY_MODE)
             removeValueForKey(KEY_START_TIME_TICKS)
             removeValueForKey(KEY_LAUNCHED_AT)
+            removeValueForKey(KEY_FILE_PROVIDERS)
             // Remove state written by versions that launched a separate eBPF bridge.
             removeValueForKey("root_bridge_pid")
             removeValueForKey("root_bridge_start_time_ticks")
