@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -51,21 +49,12 @@ import com.github.yumeyucca.yumebox.feature.editor.engine.GithubGrammarIndex
 import com.github.yumeyucca.yumebox.presentation.component.AppBarIconButton
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenu
 import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenuItem
-import io.github.yumeyucca.lucide.Check
-import io.github.yumeyucca.lucide.EllipsisVertical
-import io.github.yumeyucca.lucide.Languages
-import io.github.yumeyucca.lucide.ListOrdered
 import io.github.yumeyucca.lucide.Lucide
-import io.github.yumeyucca.lucide.Redo2
-import io.github.yumeyucca.lucide.RemoveFormatting
-import io.github.yumeyucca.lucide.Search
-import io.github.yumeyucca.lucide.TextWrap
-import io.github.yumeyucca.lucide.Undo2
-import io.github.yumeyucca.lucide.WandSparkles
 
 @Composable
 internal fun EditorActionsMenu(
@@ -108,7 +97,7 @@ internal fun EditorActionsMenu(
                 enabled = enabled,
                 modifier = Modifier.glasmioMenuAnchor(anchor, if (enabled) open else null),
             ) {
-                AppIcon(Lucide.EllipsisVertical, contentDescription = menu.More, tint = GlasmioTheme.colors.content)
+                SfIcon("ellipsis", menu.More)
             }
         }
         if (expanded && enabled) {
@@ -124,20 +113,19 @@ internal fun EditorActionsMenu(
                 onDismiss = { expanded = false },
                 forceBelowAnchor = true,
                 viewportBounds = editorMenuViewport(screenOrigin, margin),
-                useAccentIcons = false,
                 items =
                     buildList {
                         add(
                             GlasmioCascadingMenuItem(
                                 title = strings.Action.Search,
-                                icon = { MenuIcon(Lucide.Search) },
+                                systemName = "magnifyingglass",
                                 onClick = onSearch,
                             ),
                         )
                         add(
                             GlasmioCascadingMenuItem(
                                 title = menu.WordWrap,
-                                icon = { MenuIcon(Lucide.TextWrap) },
+                                systemName = "text.alignleft",
                                 separatorBefore = true,
                                 checked = wordWrap,
                                 onClick = onWordWrap,
@@ -146,7 +134,7 @@ internal fun EditorActionsMenu(
                         add(
                             GlasmioCascadingMenuItem(
                                 title = menu.LineNumbers,
-                                icon = { MenuIcon(Lucide.ListOrdered) },
+                                systemName = "list.number",
                                 checked = lineNumbers,
                                 onClick = onLineNumbers,
                             ),
@@ -154,7 +142,7 @@ internal fun EditorActionsMenu(
                         add(
                             GlasmioCascadingMenuItem(
                                 title = strings.Action.Undo,
-                                icon = { MenuIcon(Lucide.Undo2) },
+                                systemName = "arrow.uturn.backward",
                                 enabled = editable && state.canUndo,
                                 onClick = {
                                     state.undo()
@@ -165,7 +153,7 @@ internal fun EditorActionsMenu(
                         add(
                             GlasmioCascadingMenuItem(
                                 title = strings.Action.Redo,
-                                icon = { MenuIcon(Lucide.Redo2) },
+                                systemName = "arrow.uturn.forward",
                                 enabled = editable && state.canRedo,
                                 onClick = {
                                     state.redo()
@@ -177,7 +165,7 @@ internal fun EditorActionsMenu(
                             add(
                                 GlasmioCascadingMenuItem(
                                     title = strings.Action.Format,
-                                    icon = { MenuIcon(Lucide.WandSparkles) },
+                                    systemName = "wand.and.stars",
                                     onClick = {
                                         if (state.format()) {
                                             onTextChange(state.content)
@@ -192,7 +180,7 @@ internal fun EditorActionsMenu(
                         add(
                             GlasmioCascadingMenuItem(
                                 title = strings.Action.FontSize,
-                                icon = { MenuIcon(Lucide.RemoveFormatting) },
+                                systemName = "textformat.size",
                                 separatorBefore = true,
                                 subtitle = fontSize.toString(),
                                 children =
@@ -208,7 +196,7 @@ internal fun EditorActionsMenu(
                         add(
                             GlasmioCascadingMenuItem(
                                 title = menu.Language,
-                                icon = { MenuIcon(Lucide.Languages) },
+                                systemName = "globe",
                                 subtitle = language ?: menu.PlainText,
                                 children =
                                     GithubGrammarIndex.languages.map { name ->
@@ -239,9 +227,4 @@ private fun editorMenuViewport(origin: Offset, margin: Float): Rect? {
     val top = safe.getTop(density) + margin + maxOf(0f, origin.y)
     val bottom = window.height - safe.getBottom(density) - margin + minOf(0f, origin.y)
     return if (right > left && bottom - top > margin * 2f) Rect(left, top, right, bottom) else null
-}
-
-@Composable
-private fun MenuIcon(icon: ImageVector) {
-    AppIcon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = GlasmioTheme.colors.content)
 }
