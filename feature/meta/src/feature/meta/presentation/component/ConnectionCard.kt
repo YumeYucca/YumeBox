@@ -54,14 +54,15 @@ fun ConnectionCard(
     val spacing = AppTheme.spacing
     val radii = AppTheme.radii
     val sizes = AppTheme.sizes
-    val shape = RoundedCornerShape(radii.radius24)
+    val shape = remember(radii.radius24) { RoundedCornerShape(radii.radius24) }
     val backgroundColor = AppTheme.scheme.background
     val interactionSource = remember { MutableInteractionSource() }
 
-    val network = remember(connectionInfo) { connectionInfo.networkName() }
-    val displayHost = remember(connectionInfo) { connectionInfo.displayTarget() }
+    val network = remember(connectionInfo.metadata) { connectionInfo.networkName() }
+    val displayHost = remember(connectionInfo.metadata) { connectionInfo.displayTarget() }
+    val startInstant = remember(connectionInfo.start) { parseStartInstant(connectionInfo.start) }
 
-    val relativeTime = formatRelativeTime(connectionInfo.start)
+    val relativeTime = formatRelativeTime(startInstant)
 
     Row(
         modifier =
@@ -135,12 +136,16 @@ fun ConnectionCard(
 }
 
 
+private fun parseStartInstant(start: String): java.time.Instant? {
+    if (start.isEmpty()) return null
+    return runCatching { java.time.OffsetDateTime.parse(start).toInstant() }.getOrNull()
+}
+
 @Suppress("TooGenericExceptionCaught")
-private fun formatRelativeTime(start: String): String {
-    if (start.isEmpty()) return ""
+private fun formatRelativeTime(startTime: java.time.Instant?): String {
+    if (startTime == null) return ""
 
     return try {
-        val startTime = java.time.OffsetDateTime.parse(start).toInstant()
         val now = java.time.Instant.now()
         val duration = java.time.Duration.between(startTime, now)
 

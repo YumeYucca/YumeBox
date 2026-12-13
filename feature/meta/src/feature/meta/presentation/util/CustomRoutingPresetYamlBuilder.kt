@@ -23,29 +23,7 @@ package com.github.yumeyucca.yumebox.feature.meta.presentation.util
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
 
 fun buildPresetTemplateYaml(selection: OverridePresetTemplateSelection): String {
-    val normalizedEnabledItems = normalizeEnabledItems(selection.enabledItems)
-    val selectedUrlTestRegions = orderedRegions.filter { it in selection.urlTestRegions }
-    val selectedFallbackRegions = orderedRegions.filter { it in selection.fallbackRegions }
-    val document =
-        linkedMapOf<String, Any?>(
-                "rule-providers" to buildRuleProviders(normalizedEnabledItems),
-                "proxy-groups" to
-                    buildProxyGroups(
-                        selectedUrlTestRegions = selectedUrlTestRegions,
-                        selectedFallbackRegions = selectedFallbackRegions,
-                        enabledItems = normalizedEnabledItems,
-                        healthCheckGroups = selection.healthCheckGroups,
-                    ),
-                "rules" to buildRules(normalizedEnabledItems),
-            )
-            .filterValues { value ->
-                when (value) {
-                    is Collection<*> -> value.isNotEmpty()
-                    is Map<*, *> -> value.isNotEmpty()
-                    else -> value != null
-                }
-            }
-
+    val document = buildPresetTemplateDocument(selection)
     val yamlContent = YamlCodec.dumpMap(document)
     try {
         YamlCodec.validate(yamlContent)
@@ -57,6 +35,30 @@ fun buildPresetTemplateYaml(selection: OverridePresetTemplateSelection): String 
         )
     }
     return yamlContent
+}
+
+internal fun buildPresetTemplateDocument(selection: OverridePresetTemplateSelection): Map<String, Any?> {
+    val normalizedEnabledItems = normalizeEnabledItems(selection.enabledItems)
+    val selectedUrlTestRegions = orderedRegions.filter { it in selection.urlTestRegions }
+    val selectedFallbackRegions = orderedRegions.filter { it in selection.fallbackRegions }
+    return linkedMapOf<String, Any?>(
+            "rule-providers" to buildRuleProviders(normalizedEnabledItems),
+            "proxy-groups" to
+                buildProxyGroups(
+                    selectedUrlTestRegions = selectedUrlTestRegions,
+                    selectedFallbackRegions = selectedFallbackRegions,
+                    enabledItems = normalizedEnabledItems,
+                    healthCheckGroups = selection.healthCheckGroups,
+                ),
+            "rules" to buildRules(normalizedEnabledItems),
+        )
+        .filterValues { value ->
+            when (value) {
+                is Collection<*> -> value.isNotEmpty()
+                is Map<*, *> -> value.isNotEmpty()
+                else -> value != null
+            }
+        }
 }
 
 private fun normalizeEnabledItems(items: Set<OverridePresetItem>): Set<OverridePresetItem> = items.ifEmpty {

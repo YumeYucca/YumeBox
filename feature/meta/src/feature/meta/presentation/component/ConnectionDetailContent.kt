@@ -28,8 +28,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,9 +100,10 @@ fun ConnectionDetailContent(
                     value = state.destinationAddress,
                 )
             }
-            DetailValueRow(
+            ElapsedDurationRow(
                 title = YumeTxt.Connection.Detail.Label.Duration,
-                value = rememberElapsedDuration(connectionInfo.start),
+                start = connectionInfo.start,
+                isActive = canInterrupt,
             )
             DetailValueRow(
                 title = YumeTxt.Connection.Detail.Label.Upload,
@@ -326,24 +329,37 @@ internal fun ConnectionInfo.toDetailState(): ConnectionDetailState {
 }
 
 /**
- * Elapsed time of a live connection, recomputed on every second so the row is not frozen at the moment the detail page
- * opened.
+ * Elapsed time of a live connection isolated to its own row composable so the 1s timer only
+ * recomposes the duration label, and stops ticking once the connection is closed.
  */
 @Composable
-private fun rememberElapsedDuration(start: String): String {
-    val ticks = remember(start) { mutableIntStateOf(0) }
-    LaunchedEffect(start) {
+private fun ElapsedDurationRow(
+    title: String,
+    start: String,
+    isActive: Boolean,
+) {
+    val startInstant =
+        remember(start) {
+            if (start.isEmpty()) null
+            else runCatching { java.time.OffsetDateTime.parse(start).toInstant() }.getOrNull()
+        }
+    var ticks by remember(startInstant) { mutableIntStateOf(0) }
+    LaunchedEffect(startInstant, isActive) {
+        if (startInstant == null || !isActive) return@LaunchedEffect
         while (true) {
             delay(1_000L)
-            ticks.intValue += 1
+            ticks += 1
         }
     }
-    return remember(start, ticks.intValue) { if (start.isEmpty()) EmptyDurationText else calculateDuration(start) }
+    val value =
+        remember(startInstant, ticks) {
+            if (startInstant == null) EmptyDurationText else calculateDuration(startInstant)
+        }
+    DetailValueRow(title = title, value = value)
 }
 
-private fun calculateDuration(start: String): String =
+private fun calculateDuration(startTime: java.time.Instant): String =
     try {
-        val startTime = java.time.OffsetDateTime.parse(start).toInstant()
         val now = java.time.Instant.now()
         val duration = java.time.Duration.between(startTime, now)
 

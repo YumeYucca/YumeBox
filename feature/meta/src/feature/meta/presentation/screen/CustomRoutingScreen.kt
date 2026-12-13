@@ -50,10 +50,11 @@ fun CustomRoutingScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // One edited draft instead of four parallel lists: each card reads it and copies it back.
-    var selection by remember { mutableStateOf(defaultOverridePresetTemplateSelection()) }
+    // One edited draft instead of four parallel lists: each card slices its own set from it.
+    val selectionState = remember { mutableStateOf(defaultOverridePresetTemplateSelection()) }
+    var selection by selectionState
     // Derived, so no toggle path can forget to raise it and none can leave it stuck raised.
-    val isDirty = selection != presetSelection
+    val isDirty by remember(presetSelection) { derivedStateOf { selection != presetSelection } }
     var isSaving by remember { mutableStateOf(false) }
     val scrollBehavior = rememberAppScrollBehavior()
 
@@ -128,10 +129,13 @@ fun CustomRoutingScreen(
             scaffoldPadding = paddingValues,
         ) {
             items(switchCardSpecs, key = { spec -> spec.key }) { spec ->
+                val checkedSet by remember(spec) { derivedStateOf { spec.checkedSet(selectionState.value) } }
                 SwitchCard(
                     spec = spec,
-                    selection = selection,
-                    onSelectionChange = { updated -> selection = updated },
+                    checkedSet = checkedSet,
+                    onToggle = { item, checked ->
+                        selectionState.value = spec.toggleUnchecked(selectionState.value, item, checked)
+                    },
                 )
             }
         }
@@ -151,9 +155,16 @@ private class SwitchCardSpec<T>(
     val items: List<T>,
     val iconUrl: (T) -> String?,
     val label: (T) -> String,
-    val isChecked: (OverridePresetTemplateSelection, T) -> Boolean,
+    val checkedSet: (OverridePresetTemplateSelection) -> Set<T>,
     val toggle: (OverridePresetTemplateSelection, T, Boolean) -> OverridePresetTemplateSelection,
-)
+) {
+    @Suppress("UNCHECKED_CAST")
+    fun toggleUnchecked(
+        draft: OverridePresetTemplateSelection,
+        item: Any?,
+        checked: Boolean,
+    ): OverridePresetTemplateSelection = toggle(draft, item as T, checked)
+}
 
 /**
  * The cards in display order.
@@ -169,7 +180,7 @@ private val switchCardSpecs: List<SwitchCardSpec<*>> =
             items = OfficialMrsHealthCheckGroupType.entries,
             iconUrl = OfficialMrsHealthCheckGroupType::icon,
             label = { type -> type.label() },
-            isChecked = { draft, type -> type in draft.healthCheckGroups },
+            checkedSet = { draft -> draft.healthCheckGroups },
             toggle = { draft, type, checked ->
                 draft.copy(healthCheckGroups = draft.healthCheckGroups.withToggled(type, checked))
             },
@@ -180,7 +191,7 @@ private val switchCardSpecs: List<SwitchCardSpec<*>> =
             items = orderedRegions,
             iconUrl = OverridePresetRegion::icon,
             label = { region -> region.label() },
-            isChecked = { draft, region -> region in draft.urlTestRegions },
+            checkedSet = { draft -> draft.urlTestRegions },
             toggle = { draft, region, checked ->
                 draft.copy(urlTestRegions = draft.urlTestRegions.withToggled(region, checked))
             },
@@ -191,7 +202,7 @@ private val switchCardSpecs: List<SwitchCardSpec<*>> =
             items = orderedRegions,
             iconUrl = OverridePresetRegion::icon,
             label = { region -> region.label() },
-            isChecked = { draft, region -> region in draft.fallbackRegions },
+            checkedSet = { draft -> draft.fallbackRegions },
             toggle = { draft, region, checked ->
                 draft.copy(fallbackRegions = draft.fallbackRegions.withToggled(region, checked))
             },
@@ -204,7 +215,7 @@ private val switchCardSpecs: List<SwitchCardSpec<*>> =
             items = orderedBaseItems,
             iconUrl = OverridePresetItem::icon,
             label = { item -> item.label() },
-            isChecked = { draft, item -> item in draft.enabledItems },
+            checkedSet = { draft -> draft.enabledItems },
             toggle = { draft, item, checked ->
                 draft.copy(enabledItems = draft.enabledItems.withToggled(item, checked))
             },
@@ -215,7 +226,7 @@ private val switchCardSpecs: List<SwitchCardSpec<*>> =
             items = orderedServiceItems,
             iconUrl = OverridePresetItem::icon,
             label = { item -> item.label() },
-            isChecked = { draft, item -> item in draft.enabledItems },
+            checkedSet = { draft -> draft.enabledItems },
             toggle = { draft, item, checked ->
                 draft.copy(enabledItems = draft.enabledItems.withToggled(item, checked))
             },
@@ -225,16 +236,16 @@ private val switchCardSpecs: List<SwitchCardSpec<*>> =
 @Composable
 private fun <T> SwitchCard(
     spec: SwitchCardSpec<T>,
-    selection: OverridePresetTemplateSelection,
-    onSelectionChange: (OverridePresetTemplateSelection) -> Unit,
+    checkedSet: Set<*>,
+    onToggle: (T, Boolean) -> Unit,
 ) {
     RoutingSwitchCard(
         title = spec.title(),
         items = spec.items,
         iconUrl = spec.iconUrl,
         itemTitle = spec.label,
-        isChecked = { item -> spec.isChecked(selection, item) },
-        onCheckedChange = { item, checked -> onSelectionChange(spec.toggle(selection, item, checked)) },
+        isChecked = { item -> item in checkedSet },
+        onCheckedChange = onToggle,
     )
 }
 

@@ -82,6 +82,7 @@ class ConnectionViewModel(private val appContext: Context) :
     /** Derived from [state] alone, so the snapshot and its projection can never disagree. */
     val screenState: StateFlow<ConnectionScreenState> =
         state
+            .distinctUntilChanged()
             .map { current -> ConnectionScreenState(current, buildFilteredConnections(current)) }
             .flowOn(Dispatchers.Default)
             .stateIn(
@@ -182,14 +183,12 @@ class ConnectionViewModel(private val appContext: Context) :
             if (currentState.searchQuery.isEmpty()) {
                 connections
             } else {
-                val query = currentState.searchQuery.lowercase()
+                val query = currentState.searchQuery
                 connections.filter { conn ->
-                    val host = conn.displayTarget().lowercase()
-                    val process = conn.metadata.stringOrEmpty("process").lowercase()
-                    val chains = conn.chains.joinToString(" ").lowercase()
-                    val rule = conn.rule.lowercase()
-
-                    host.contains(query) || process.contains(query) || chains.contains(query) || rule.contains(query)
+                    conn.displayTarget().contains(query, ignoreCase = true) ||
+                        conn.metadata.stringOrEmpty("process").contains(query, ignoreCase = true) ||
+                        conn.chains.any { chain -> chain.contains(query, ignoreCase = true) } ||
+                        conn.rule.contains(query, ignoreCase = true)
                 }
             }
 
@@ -199,7 +198,11 @@ class ConnectionViewModel(private val appContext: Context) :
                     ConnectionSort.Time -> filtered.sortedByDescending { it.start }
                     ConnectionSort.Upload -> filtered.sortedByDescending { it.upload }
                     ConnectionSort.Download -> filtered.sortedByDescending { it.download }
-                    ConnectionSort.Host -> filtered.sortedBy { it.displayTarget() }
+                    ConnectionSort.Host ->
+                        filtered
+                            .map { it to it.displayTarget() }
+                            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second })
+                            .map { it.first }
                 }
             } else {
                 filtered

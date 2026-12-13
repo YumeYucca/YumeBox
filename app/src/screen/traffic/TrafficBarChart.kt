@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -125,27 +126,36 @@ internal fun TrafficBarChart(
                 }
             }
 
+            val density = LocalDensity.current
+            val dashPx = with(density) { UiDp.dp3.toPx() }
+            val verticalDash = remember(dashPx) { PathEffect.dashPathEffect(floatArrayOf(dashPx, dashPx)) }
             Box(modifier = Modifier.width(plotWidth).height(plotHeight).align(Alignment.BottomStart)) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val thinStroke = UiDp.dp0_5.toPx()
-                    val verticalDash = PathEffect.dashPathEffect(floatArrayOf(UiDp.dp3.toPx(), UiDp.dp3.toPx()))
 
-                    listOf(0f, size.height / 2f, size.height).forEach { y ->
-                        drawLine(
-                            color = horizontalGridColor,
-                            start = Offset.Zero.copy(y = y),
-                            end = Offset(size.width, y),
-                            strokeWidth = thinStroke,
-                        )
-                    }
+                    drawLine(
+                        color = horizontalGridColor,
+                        start = Offset.Zero,
+                        end = Offset(size.width, 0f),
+                        strokeWidth = thinStroke,
+                    )
+                    val midY = size.height / 2f
+                    drawLine(
+                        color = horizontalGridColor,
+                        start = Offset(0f, midY),
+                        end = Offset(size.width, midY),
+                        strokeWidth = thinStroke,
+                    )
+                    drawLine(
+                        color = horizontalGridColor,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = thinStroke,
+                    )
 
-                    val verticalLines =
-                        if (slotCount == 24) {
-                            listOf(0, 6, 12, 18, 24)
-                        } else {
-                            (0..slotCount).toList()
-                        }
-                    verticalLines.forEach { position ->
+                    val verticalStep = if (slotCount == 24) 6 else 1
+                    var position = 0
+                    while (position <= slotCount) {
                         val x = size.width * position / slotCount
                         drawLine(
                             color = verticalGridColor,
@@ -154,6 +164,7 @@ internal fun TrafficBarChart(
                             strokeWidth = thinStroke,
                             pathEffect = verticalDash,
                         )
+                        position += verticalStep
                     }
 
                     averageFraction?.let { fraction ->

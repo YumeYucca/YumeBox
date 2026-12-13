@@ -50,14 +50,11 @@ fun analyzePresetTemplateContent(content: String?): OverridePresetTemplateConten
                 matchesTemplateExactly = false,
             )
 
-    val generatedDocument = runCatching {
-        buildPresetTemplateYaml(selection).let(YamlCodec::loadValue).asStringKeyedMap()
-    }
-        .getOrNull()
+    val generatedDocument = buildPresetTemplateDocument(selection)
 
     return OverridePresetTemplateContentAnalysis(
         selection = selection,
-        matchesTemplateExactly = generatedDocument != null && document == generatedDocument,
+        matchesTemplateExactly = document == generatedDocument,
     )
 }
 
