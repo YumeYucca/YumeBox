@@ -18,222 +18,304 @@
  *
  */
 
-@file:Suppress("FunctionName", "KotlinConstantConditions")
+@file:Suppress("FunctionName")
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.common.util.formatDateTime
+import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
+import com.github.yumeyucca.yumebox.presentation.component.AppCard
+import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.AppIconButton
+import com.github.yumeyucca.yumebox.presentation.component.AppProgress
+import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
 import com.github.yumeyucca.yumebox.presentation.component.EmptyState
-import com.github.yumeyucca.yumebox.presentation.component.LazyGroupedRow
+import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
+import com.github.yumeyucca.yumebox.presentation.component.ScrollingTabSlot
 import com.github.yumeyucca.yumebox.presentation.component.Title
-import com.github.yumeyucca.yumebox.presentation.component.appOverScrollVertical
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
-import io.github.neoruaa.glasmio.ui.GlasmioListRow
-import io.github.neoruaa.glasmio.ui.GlasmioListValuePill
-import org.koin.androidx.compose.koinViewModel
+import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
+import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
+import io.github.yumeyucca.lucide.ChevronDown
+import io.github.yumeyucca.lucide.CloudDownload
+import io.github.yumeyucca.lucide.Lucide
 
-private fun Provider.VehicleType.localizedDisplayName(): String =
-    when (this) {
-        Provider.VehicleType.HTTP -> YumeTxt.Providers.VehicleType.Http
-        Provider.VehicleType.File -> YumeTxt.Providers.VehicleType.File
-        Provider.VehicleType.Inline -> YumeTxt.Providers.VehicleType.Inline
-        Provider.VehicleType.Compatible -> YumeTxt.Providers.VehicleType.Compatible
-    }
-
-internal data class ProviderSection(
-    val title: String,
-    val providers: List<Provider>,
-)
-
-/** Splits the controller list into the two sections the sheet shows, in a stable order. */
 @Composable
-internal fun rememberProviderSections(providers: List<Provider>): List<ProviderSection> =
-    remember(providers) {
-        val (proxyProviders, ruleProviders) = providers.partition { it.type == Provider.Type.Proxy }
-        buildList {
-            if (proxyProviders.isNotEmpty()) {
-                add(
-                    ProviderSection(
-                        title = YumeTxt.Providers.Type.ProxyProviders.format(proxyProviders.size),
-                        providers = proxyProviders,
-                    )
-                )
-            }
-            if (ruleProviders.isNotEmpty()) {
-                add(
-                    ProviderSection(
-                        title = YumeTxt.Providers.Type.RuleProviders.format(ruleProviders.size),
-                        providers = ruleProviders,
-                    )
-                )
-            }
-        }
-    }
-
-/**
- * Sheet body for [ProvidersSheet]: plain grouped rows, with each provider's actions written directly on its row. The
- * sheet header owns the section tabs; this list only renders the section it was given.
- */
-@Suppress("KotlinConstantConditions")
-@Composable
-internal fun ProvidersContent(
-    viewModel: ProvidersViewModel = koinViewModel(),
-    sections: List<ProviderSection>,
-    activeSectionIndex: Int,
-    contentPadding: PaddingValues = PaddingValues(),
-    listState: LazyListState = rememberLazyListState(),
+internal fun ProvidersPageContent(
+    viewModel: ProvidersViewModel,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    scrollBehavior: AppScrollBehavior,
 ) {
-    // One launcher for the whole list; a launcher per row registers N activity results on entry.
-    var pendingUploadProvider by remember { mutableStateOf<Provider?>(null) }
-    val filePicker =
-        rememberLauncherForActivityResult(contract = ActivityResultContracts.GetContent()) { uri ->
-            val provider = pendingUploadProvider
-            pendingUploadProvider = null
-            if (uri != null && provider != null) {
-                viewModel.uploadProviderFile(provider, uri)
-            }
+    val providers by viewModel.providers.collectAsState()
+    val runtime by viewModel.runtime.collectAsState()
+    val running = runtime.running
+    val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(running, runtime.owner, runtime.generation, runtime.profileUuid) {
+        viewModel.refreshProviders()
+    }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            context.toast(it)
+            viewModel.clearMessage()
         }
-    val requestUpload: (Provider) -> Unit = { provider ->
-        pendingUploadProvider = provider
-        filePicker.launch("*/*")
+    }
+    LaunchedEffect(state.error) {
+        state.error?.let {
+            context.toast(it, Toast.LENGTH_LONG)
+            viewModel.clearError()
+        }
     }
 
-    val isRunning by viewModel.isRunning.collectAsState()
-    val uiState by viewModel.uiState.collectAsState()
-
-    if (!isRunning) {
-        EmptyState(
-            scene = EmptyScene.Offline,
-            title = YumeTxt.Providers.Empty.NotRunning,
-            description = YumeTxt.Providers.Empty.NotRunningHint,
-            modifier = Modifier.fillMaxSize().padding(contentPadding),
-        )
-        return
+    // The originating card can leave the viewport while the system picker is open.
+    var pending by rememberSaveable { mutableStateOf<Provider?>(null) }
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            val provider = pending
+            pending = null
+            if (provider != null && uri != null) viewModel.uploadProviderFile(provider, uri)
+        }
+    val upload: (Provider) -> Unit = {
+        pending = it
+        picker.launch("*/*")
     }
-    // The first query owns the sheet's progress placeholder; until it answers there is nothing to lay out here.
-    if (!uiState.hasLoaded) return
-    if (sections.isEmpty()) {
-        EmptyState(
-            scene = EmptyScene.Inbox,
-            title = YumeTxt.Providers.Empty.NoProviders,
-            description = YumeTxt.Providers.Empty.NoProvidersHint,
-            modifier = Modifier.fillMaxSize().padding(contentPadding),
-        )
-        return
-    }
-
-    val section = sections.getOrNull(activeSectionIndex) ?: return
-    LazyColumn(
-        state = listState,
-        // The sheet body is a sibling of the sheet's own drag surface: without the rubber band an edge drag collapses
-        // the sheet instead of bouncing, and the list hands its leftover velocity straight to it.
-        modifier = Modifier.fillMaxSize().appOverScrollVertical(),
-        contentPadding = contentPadding,
-        overscrollEffect = null,
+    val (proxies, rules) =
+        remember(providers) { providers.partition { it.type == Provider.Type.Proxy } }
+    // SmallTitle and AppCard already supply their own horizontal insets.
+    ScreenLazyColumn(
+        lazyListState = listState,
+        scrollBehavior = scrollBehavior,
+        innerPadding = PaddingValues(
+            top = contentPadding.calculateTopPadding(),
+            bottom = contentPadding.calculateBottomPadding(),
+        ),
     ) {
-        if (sections.size == 1) {
-            item(key = "__provider_section_title__") {
-                Title(section.title)
-            }
-        }
-        itemsIndexed(
-            items = section.providers,
-            key = { _, provider -> providerKey(provider) },
-            contentType = { _, _ -> "provider" },
-        ) { index, provider ->
-            LazyGroupedRow(index = index, count = section.providers.size) {
-                ProviderRow(
-                    provider = provider,
-                    showTopSeparator = index > 0,
-                    // Skip the key concatenation on the common path: the set is empty unless something is running.
-                    isUpdating =
-                        uiState.updatingProviders.isNotEmpty() &&
-                            providerKey(provider) in uiState.updatingProviders,
-                    onUpdate = { viewModel.updateProvider(provider) },
-                    onUpload = { requestUpload(provider) },
-                )
+        item(key = ProxyTabsKey) { ScrollingTabSlot() }
+        when {
+            running && !state.hasLoaded ->
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = UiDp.dp24),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(UiDp.dp8),
+                    ) {
+                        AppProgress()
+                        AppText(YumeTxt.Providers.Loading, style = AppTheme.type.subtitle)
+                    }
+                }
+            !running || providers.isEmpty() ->
+                item {
+                    EmptyState(
+                        scene = if (running) EmptyScene.Inbox else EmptyScene.Offline,
+                        title =
+                            if (running) YumeTxt.Providers.Empty.NoProviders
+                            else YumeTxt.Providers.Empty.NotRunning,
+                        description =
+                            if (running) YumeTxt.Providers.Empty.NoProvidersHint
+                            else YumeTxt.Providers.Empty.NotRunningHint,
+                        modifier = Modifier.fillParentMaxHeight(.8f),
+                    )
+                }
+            else -> {
+                providerSection(proxies, state.updatingProviders, viewModel::updateProvider, upload)
+                providerSection(rules, state.updatingProviders, viewModel::updateProvider, upload)
             }
         }
     }
 }
 
+private fun LazyListScope.providerSection(
+    providers: List<Provider>,
+    updating: Set<String>,
+    update: (Provider) -> Unit,
+    upload: (Provider) -> Unit,
+) {
+    val type = providers.firstOrNull()?.type ?: return
+    item(key = type) {
+        val title =
+            when (type) {
+                Provider.Type.Proxy -> YumeTxt.Providers.Type.ProxyProviders
+                Provider.Type.Rule -> YumeTxt.Providers.Type.RuleProviders
+            }
+        Title(title.format(providers.size))
+    }
+    items(providers, key = ::providerKey, contentType = { "provider" }) { provider ->
+        ProviderCard(
+            provider = provider,
+            updating = updating.isNotEmpty() && providerKey(provider) in updating,
+            onUpdate = { update(provider) },
+            onUpload = { upload(provider) },
+        )
+    }
+}
+
 @Composable
-private fun ProviderRow(
+private fun ProviderCard(
     provider: Provider,
-    showTopSeparator: Boolean,
-    isUpdating: Boolean,
+    updating: Boolean,
     onUpdate: () -> Unit,
     onUpload: () -> Unit,
 ) {
+    val vehicle =
+        when (provider.vehicleType) {
+            Provider.VehicleType.HTTP -> YumeTxt.Providers.VehicleType.Http
+            Provider.VehicleType.File -> YumeTxt.Providers.VehicleType.File
+            Provider.VehicleType.Inline -> YumeTxt.Providers.VehicleType.Inline
+            Provider.VehicleType.Compatible -> YumeTxt.Providers.VehicleType.Compatible
+        }
     val subtitle =
-        remember(provider.vehicleType, provider.updatedAt) {
-            buildString {
-                append(provider.vehicleType.localizedDisplayName())
-                if (provider.updatedAt > 0) {
-                    append(" • ")
-                    append(formatTimestamp(provider.updatedAt))
-                }
+        remember(vehicle, provider.updatedAt) {
+            if (provider.updatedAt > 0)
+                "$vehicle  •  ${formatDateTime(provider.updatedAt, "MM-dd HH:mm")}"
+            else vehicle
+        }
+    AppCard(
+        modifier = Modifier.padding(vertical = UiDp.dp4),
+        insideMargin = PaddingValues(horizontal = UiDp.dp16, vertical = UiDp.dp12),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UiDp.dp4)) {
+                AppText(
+                    provider.name,
+                    style = AppTheme.type.body1,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                AppText(
+                    subtitle,
+                    style = AppTheme.type.body2,
+                    color = AppTheme.scheme.secondaryContent,
+                )
+            }
+            if (
+                provider.vehicleType == Provider.VehicleType.HTTP ||
+                    provider.vehicleType == Provider.VehicleType.File
+            ) {
+                ProviderAction(
+                    canUpload =
+                        provider.vehicleType == Provider.VehicleType.File &&
+                            provider.path.isNotBlank(),
+                    updating = updating,
+                    onUpdate = onUpdate,
+                    onUpload = onUpload,
+                )
             }
         }
-
-    // REST list payloads do not include path (website/api/openapi.json). Gate by vehicleType
-    // instead: HTTP always updates via PUT; File can upload only when path is known (local import
-    // path). Inline/Compatible have no actions.
-    val canUpdate =
-        provider.vehicleType == Provider.VehicleType.HTTP || provider.vehicleType == Provider.VehicleType.File
-    val canUpload = provider.vehicleType == Provider.VehicleType.File && provider.path.isNotBlank()
-
-    GlasmioListRow(
-        title = provider.name,
-        subtitle = subtitle,
-        showTopSeparator = showTopSeparator,
-        showDisclosure = false,
-        trailing = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (canUpload) {
-                    GlasmioListValuePill(
-                        text = YumeTxt.Providers.Action.Upload,
-                        onClick = onUpload,
-                        enabled = !isUpdating,
-                    )
-                }
-                if (canUpdate) {
-                    GlasmioListValuePill(
-                        text = YumeTxt.Providers.Action.Update,
-                        onClick = onUpdate,
-                        enabled = !isUpdating,
-                    )
-                }
-            }
-        },
-    )
+    }
 }
 
-private fun formatTimestamp(ts: Long): String = formatDateTime(ts, "MM-dd HH:mm")
+@Composable
+private fun ProviderAction(
+    canUpload: Boolean,
+    updating: Boolean,
+    onUpdate: () -> Unit,
+    onUpload: () -> Unit,
+) {
+    var expanded by remember(canUpload, updating) { mutableStateOf(false) }
+    val anchor = rememberGlasmioMenuAnchorState()
+    val actions = YumeTxt.Providers.Action
+    val tint = AppTheme.scheme.secondaryContent
+    Box {
+        AppIconButton(
+            modifier =
+                Modifier.height(UiDp.dp35)
+                    .background(tint.copy(alpha = AppTheme.opacity.subtle), CircleShape)
+                    .then(if (canUpload) Modifier.glasmioMenuAnchor(anchor) else Modifier),
+            enabled = !updating,
+            onClick = { if (canUpload) expanded = true else onUpdate() },
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = UiDp.dp10),
+                horizontalArrangement = Arrangement.spacedBy(UiDp.dp2),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(
+                    imageVector = if (canUpload) Lucide.ChevronDown else Lucide.CloudDownload,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(UiDp.dp20),
+                )
+                AppText(
+                    text = if (canUpload) actions.Operation else actions.Update,
+                    modifier = Modifier.padding(end = UiDp.dp3),
+                    color = tint,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (canUpload) {
+            GlasmioMenu(
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+                itemCount = 2,
+                menuAnchorState = anchor,
+                externalAnchorBounds = anchor.liveBounds,
+                anchor = {},
+            ) { backdrop, close ->
+                GlasmioMenuItem(
+                    title = actions.Update,
+                    backdrop = backdrop,
+                    onClick = {
+                        close()
+                        onUpdate()
+                    },
+                )
+                GlasmioMenuItem(
+                    title = actions.Upload,
+                    backdrop = backdrop,
+                    onClick = {
+                        close()
+                        onUpload()
+                    },
+                )
+            }
+        }
+    }
+}

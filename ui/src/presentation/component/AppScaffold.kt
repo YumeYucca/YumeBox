@@ -44,10 +44,8 @@ internal val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null
 
 /** Sheets can be siblings of the scaffold. Give them the same source as the page body, not the shell. */
 @Composable
-fun AppPageBackdrop(
-    backdrop: LayerBackdrop = rememberLayerBackdrop(),
-    content: @Composable () -> Unit,
-) {
+fun AppPageBackdrop(content: @Composable () -> Unit) {
+    val backdrop = rememberLayerBackdrop()
     CompositionLocalProvider(LocalPageBackdrop provides backdrop, LocalBlurBackdrop provides backdrop, content = content)
 }
 

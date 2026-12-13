@@ -50,8 +50,10 @@ private data class LazyTopAnchor(
 
 private fun LazyListState.captureTopAnchor(): LazyTopAnchor? {
     val info = layoutInfo
-    val top = info.visibleItemsInfo.firstOrNull() ?: return null
-    return LazyTopAnchor(key = top.key, offset = (top.offset - info.viewportStartOffset).coerceAtLeast(0))
+    // A preceding row can still be drawn inside the top padding, behind the glass title.
+    val index = firstVisibleItemIndex
+    val top = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return null
+    return LazyTopAnchor(key = top.key, offset = firstVisibleItemScrollOffset)
 }
 
 /**
@@ -113,9 +115,11 @@ fun ScreenLazyColumn(
                     end = innerPadding.calculateEndPadding(layoutDirection),
                 )
         }
+    // The modifier goes on the list itself, so the page's own appPageScroll stays outside it and still reads the overscroll
+    // notch.
     LazyColumn(
         state = lazyListState,
-        modifier = modifier.fillMaxSize().appPageScroll(scrollBehavior, lazyListState),
+        modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, lazyListState),
         contentPadding = resolvedContentPadding,
         overscrollEffect = null,
         content = content,

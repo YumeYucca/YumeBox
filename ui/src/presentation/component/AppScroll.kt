@@ -23,6 +23,9 @@
 package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -32,6 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -43,6 +50,7 @@ class AppScrollBehavior
 internal constructor(
     internal val delegate: ScrollBehavior,
     internal val surface: ScrollableState?,
+    internal val followsLayout: Boolean = false,
 ) {
     var contentOffset: Float
         get() = delegate.state.contentOffset
@@ -65,6 +73,15 @@ internal constructor(
     }
 
     internal val onOverscroll: (Float) -> Unit = { delegate.state.overscrollOffset = it }
+
+    /** Displacement of the tab slot from its expanded position, or null once it leaves the viewport. */
+    internal val firstRowOffset: Int?
+        get() =
+            when (surface) {
+                is LazyListState -> surface.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.offset
+                is LazyGridState -> surface.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.offset?.y
+                else -> null
+            }
 }
 
 /** A restored list or a programmatic scroll can change position without dispatching nested scroll deltas. */
@@ -92,9 +109,40 @@ fun rememberAppScrollBehavior(surface: ScrollableState? = null): AppScrollBehavi
     return remember(behavior, surface) { AppScrollBehavior(behavior, surface) }
 }
 
+/** A scrolling tab row drives the title from its measured position, including the overscroll spring. */
+@Composable
+fun rememberListHeaderScrollBehavior(surface: ScrollableState): AppScrollBehavior {
+    val delegate = MiuixScrollBehavior()
+    val behavior = remember(delegate, surface) { AppScrollBehavior(delegate, surface, followsLayout = true) }
+    LaunchedEffect(behavior) {
+        val state = delegate.state
+        snapshotFlow {
+            val limit = state.heightOffsetLimit
+            if (limit == -Float.MAX_VALUE) return@snapshotFlow 0f
+            val first = behavior.firstRowOffset ?: return@snapshotFlow if (surface.canScrollBackward) limit else 0f
+            (first + state.overscrollOffset).coerceIn(limit, 0f)
+        }.collect { state.heightOffset = it }
+    }
+    return behavior
+}
+
+/** Keep the list's top inset constant as the scaffold shrinks with the title. */
+@Composable
+fun AppScrollBehavior.expandedListPadding(scaffold: PaddingValues): PaddingValues {
+    val density = LocalDensity.current
+    val gap = AppTheme.spacing.space12
+    return remember(this, scaffold, density, gap) {
+        object : PaddingValues by scaffold {
+            override fun calculateTopPadding(): Dp = with(density) {
+                scaffold.calculateTopPadding() - headerOffset.roundToInt().toDp() + gap
+            }
+        }
+    }
+}
+
 fun Modifier.appPageScroll(behavior: AppScrollBehavior, surface: ScrollableState): Modifier {
     if (behavior.surface != null && behavior.surface !== surface) return this
-    return scrollEndHaptic()
-        .overScrollVertical(onOffsetChanged = behavior.onOverscroll)
-        .nestedScroll(behavior.delegate.nestedScrollConnection)
+    val scroll = scrollEndHaptic().overScrollVertical(onOffsetChanged = behavior.onOverscroll)
+    // A layout-following title already sees the gesture through the first row. Do not consume it twice.
+    return if (behavior.followsLayout) scroll else scroll.nestedScroll(behavior.delegate.nestedScrollConnection)
 }

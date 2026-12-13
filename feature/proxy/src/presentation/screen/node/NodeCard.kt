@@ -24,7 +24,9 @@ package com.github.yumeyucca.yumebox.presentation.screen.node
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -58,7 +60,7 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Tags
 import com.github.yumeyucca.yumebox.presentation.icon.yume.clock
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.inactiveSurfaceColor
+import com.github.yumeyucca.yumebox.presentation.theme.nodeTagColor
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
 
 /** Measured delay rendered as a chip label plus the colour its bucket resolves to. */
@@ -229,7 +231,6 @@ internal fun NodeCard(
     showCountryFlag: Boolean = true,
     compact: Boolean = false,
 ) {
-    val spacing = AppTheme.spacing
     val sizes = AppTheme.sizes
     val onCardClick = onClick?.let { click -> { click(proxy.name) } }
 
@@ -257,10 +258,11 @@ internal fun NodeCard(
             val tags = remember(proxy.name) { extractNodeTags(proxy.name) }
             val typeLabel = remember(proxy.type) { displayName(proxy.type) }
             val iconLabel = remember(proxy.type) { iconLabel(proxy.type) }
+            val tagColor = nodeTagColor()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(sizes.nodeCardContentGap),
             ) {
                 NodeLargeIcon(
@@ -273,17 +275,27 @@ internal fun NodeCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(sizes.nodeCardTitleGap),
                 ) {
-                    NodeDisplayName(presentation.displayName)
+                    Box(Modifier.heightIn(min = UiDp.dp24), contentAlignment = Alignment.CenterStart) {
+                        NodeDisplayName(presentation.displayName)
+                    }
 
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppTheme.sizes.listItemVerticalMinimal),
-                        verticalArrangement = Arrangement.spacedBy(spacing.space4),
+                    // Keep the test action visible even when the provider supplies many tags.
+                    val chipSpacing = Arrangement.spacedBy(sizes.listItemVerticalMinimal)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp20),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = chipSpacing,
                     ) {
-                        AppChip(text = typeLabel)
-                        tags.keywords.forEach { keyword -> AppChip(text = keyword) }
-                        tags.multiplier?.let { multiplier ->
-                            if (multiplier > 0f) NodeMultiplierChip(multiplier = multiplier)
+                        Row(
+                            modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = chipSpacing,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppChip(text = typeLabel, color = tagColor)
+                            tags.keywords.forEach { keyword -> AppChip(text = keyword, color = tagColor) }
+                            tags.multiplier?.let { multiplier ->
+                                if (multiplier > 0f) NodeMultiplierChip(multiplier, tagColor)
+                            }
                         }
                         LiveNodeLatencyChip(
                             proxy = proxy,
@@ -292,11 +304,7 @@ internal fun NodeCard(
                         )
                     }
                 }
-
-                NodeSelectionTag(
-                    isSelected = selected,
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                )
+                NodeSelectionTag(isSelected = selected)
             }
         }
     }
@@ -310,27 +318,20 @@ private fun NodeCompactCardContent(
     onTestClick: ((String) -> Unit)?,
     showCountryFlag: Boolean,
 ) {
-    val spacing = AppTheme.spacing
     val iconLabel = remember(proxy.type) { iconLabel(proxy.type) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.space6)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.sizes.nodeCardTitleGap)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UiDp.dp6),
         ) {
-            if (showCountryFlag) {
-                CountryFlagCircle(
-                    countryCode = presentation.countryCode,
-                    size = UiDp.dp20,
-                )
-            } else {
-                AppText(
-                    text = iconLabel,
-                    style = AppTheme.type.footnote1,
-                    color = AppTheme.scheme.secondaryContent,
-                )
-            }
+            NodeLargeIcon(
+                countryCode = presentation.countryCode,
+                showCountryFlag = showCountryFlag,
+                typeName = iconLabel,
+                compact = true,
+            )
             NodeDisplayName(
                 presentation.displayName,
                 modifier = Modifier.weight(1f),
@@ -338,7 +339,7 @@ private fun NodeCompactCardContent(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp20),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppText(
@@ -398,19 +399,20 @@ internal fun NodeLargeIcon(
     countryCode: String?,
     showCountryFlag: Boolean,
     typeName: String,
+    compact: Boolean = false,
 ) {
     val sizes = AppTheme.sizes
-    val backgroundColor = AppTheme.scheme.surfaceVariant
+    val backgroundColor = AppTheme.scheme.content.copy(alpha = .065f)
     Box(
         modifier =
             modifier
-                .size(sizes.nodeLargeIconSize)
-                .clip(RoundedCornerShape(sizes.nodeLargeIconCornerRadius))
+                .size(if (compact) UiDp.dp28 else sizes.nodeLargeIconSize)
+                .clip(RoundedCornerShape(if (compact) UiDp.dp9 else sizes.nodeLargeIconCornerRadius))
                 .background(backgroundColor),
         contentAlignment = Alignment.Center,
     ) {
         if (showCountryFlag) {
-            CountryFlagCircle(countryCode = countryCode, size = sizes.nodeLargeIconFlagSize)
+            CountryFlagCircle(countryCode = countryCode, size = if (compact) UiDp.dp20 else sizes.nodeLargeIconFlagSize)
         } else {
             AppText(
                 text = typeName.take(2),
@@ -422,12 +424,11 @@ internal fun NodeLargeIcon(
 }
 
 @Composable
-private fun NodeMultiplierChip(multiplier: Float) {
+private fun NodeMultiplierChip(multiplier: Float, tagColor: Color) {
     val isHigh = multiplier >= 2.0f
-    val color = if (isHigh) AppTheme.colors.status.destructive else AppTheme.scheme.accent
+    val color = if (isHigh) AppTheme.colors.status.destructive else tagColor
     val background =
-        if (isHigh) AppTheme.colors.status.destructiveContainer
-        else AppTheme.scheme.accent.copy(alpha = AppTheme.opacity.subtle)
+        if (isHigh) AppTheme.colors.status.destructiveContainer else tagColor.copy(alpha = AppTheme.opacity.subtle)
     val label = if (multiplier == multiplier.toLong().toFloat()) "x${multiplier.toLong()}" else "x$multiplier"
     AppChip(
         text = label,
@@ -455,8 +456,6 @@ private fun NodeLatencyChip(
     AppChip(
         text = label,
         color = color,
-        // surfaceVariant equals the card's surfaceContainer in both themes, which erased the capsule.
-        background = inactiveSurfaceColor(),
         onClick = onClick,
         enabled = !isTesting,
         leading = {
@@ -480,7 +479,7 @@ private fun NodeLatencyChip(
 }
 
 @Composable
-private fun NodeSelectionTag(isSelected: Boolean, modifier: Modifier = Modifier) {
+private fun NodeSelectionTag(isSelected: Boolean) {
     val scale = remember { Animatable(if (isSelected) 0.72f else 1f) }
 
     LaunchedEffect(isSelected) {
@@ -503,7 +502,7 @@ private fun NodeSelectionTag(isSelected: Boolean, modifier: Modifier = Modifier)
         contentDescription = null,
         tint = AppTheme.scheme.accent,
         modifier =
-            modifier.size(UiDp.dp24).graphicsLayer {
+            Modifier.size(UiDp.dp24).graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
             },
