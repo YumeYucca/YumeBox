@@ -255,17 +255,17 @@ class ProxyFacade(
             false
         }
 
-    suspend fun healthCheck(group: String) =
+    suspend fun healthCheck(group: String, onProgress: (Int, Int) -> Unit) =
         onNodeOwner(
-            onActive = { groups.healthCheck(group) },
-            onPreview = { preview.healthCheck(group) },
+            onActive = { groups.healthCheck(group, onProgress) },
+            onPreview = { preview.healthCheck(group, onProgress) },
             onNone = {},
         )
 
-    suspend fun healthCheckAll() =
+    suspend fun healthCheckAll(onProgress: (Int, Int) -> Unit) =
         onNodeOwner(
-            onActive = { groups.healthCheckAll() },
-            onPreview = { preview.healthCheckAll() },
+            onActive = { groups.healthCheckAll(onProgress) },
+            onPreview = { preview.healthCheckAll(onProgress) },
             onNone = {},
         )
 

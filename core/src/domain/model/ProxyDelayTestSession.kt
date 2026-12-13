@@ -115,8 +115,10 @@ class ProxyDelayTestSession(
     private val results = LinkedHashMap<String, Int>()
     private val resultsMutex = Mutex()
 
-    suspend fun run(): Map<String, Int>? {
+    suspend fun run(onProgress: (completed: Int, total: Int) -> Unit): Map<String, Int>? {
         if (targets.isEmpty() || !isActive()) return null
+        var completed = 0
+        onProgress(0, targets.size)
         coroutineScope {
             val limiter = Semaphore(parallelism)
             targets
@@ -126,10 +128,14 @@ class ProxyDelayTestSession(
                         limiter.withPermit {
                             if (!isActive()) return@withPermit
                             val batch = measure(target)
-                            if (batch.isNotEmpty()) {
-                                resultsMutex.withLock { results.putAll(batch) }
-                                onResult(batch)
+                            // One target can yield zero or many delays. Count attempts, not map entries,
+                            // and serialize notifications so concurrent probes cannot rewind the counter.
+                            resultsMutex.withLock {
+                                if (!isActive()) return@withPermit
+                                results.putAll(batch)
+                                onProgress(++completed, targets.size)
                             }
+                            if (batch.isNotEmpty()) onResult(batch)
                         }
                     }
                 }

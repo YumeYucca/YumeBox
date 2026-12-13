@@ -20,27 +20,59 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
+import com.github.yumeyucca.yumebox.presentation.component.AppProgress
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
+import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
 import com.github.yumeyucca.yumebox.presentation.component.EmptyState
 import com.github.yumeyucca.yumebox.presentation.component.KeepLazyListTopAnchorOnDataChange
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
+import com.github.yumeyucca.yumebox.presentation.component.ScrollingTabSlot
 import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
+import com.github.yumeyucca.yumebox.presentation.screen.node.nodeCardItems
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
-import com.github.yumeyucca.yumebox.presentation.screen.node.nodeGridItems
+import com.github.yumeyucca.yumebox.presentation.shell.BottomBarListLocator
+import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
+import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyGridTopAnchorOnReorder
+import com.github.yumeyucca.yumebox.presentation.util.isAtTop
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 
 private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
     val normalizedQuery = query.trim()
@@ -53,104 +85,160 @@ private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
 }
 
 @Composable
-internal fun ProxyNodePage(
-    page: ProxyNodePageState,
+internal fun ProxyNodesPage(
+    state: ProxyPageState,
     sortMode: ProxySortMode,
     delayTests: DelayTestState,
     contentPadding: PaddingValues,
     scrollBehavior: AppScrollBehavior,
-    showCategoryTabs: Boolean,
     proxyViewModel: ProxyViewModel,
+    locator: BottomBarListLocator,
 ) {
-    val group = page.group
-    val searchQuery = page.query.value
-    val testingGroupNames = delayTests.groupNames
-    val testingProxyNames = delayTests.proxyNames
-    val onTestProxyDelay = proxyViewModel::testProxyDelay
-    val visibleProxies = remember(group.proxies, searchQuery) { group.filterNodes(searchQuery) }
-    val noMatches = visibleProxies.isEmpty() && searchQuery.isNotBlank()
-    val hasTabs = showCategoryTabs && page is ProxyNodePageState.ListPage
-    // Keep the list mounted for the tab slot and delay indicator, but center outside its rows.
-    if (noMatches) {
-        EmptyState(
-            scene = EmptyScene.Search,
-            title = YumeTxt.Proxy.Empty.NoResults,
-            modifier =
-                Modifier.fillMaxSize()
-                    .padding(contentPadding)
-                    .padding(top = if (hasTabs) ProxyTabRowHeight else UiDp.dp0),
-            verticalBias = 0f,
-        )
-    }
-    val anchoredItemKeys =
-        remember(visibleProxies, hasTabs) {
-            buildList {
-                if (hasTabs) add(ProxyTabsKey)
-                visibleProxies.forEach { add(it.name) }
-            }
-        }
+    val group = state.activeGroup
+    val query = state.query
+    val nodes = remember(group?.proxies, query) { group?.filterNodes(query).orEmpty() }
     val nodeClick =
         remember(group, proxyViewModel) {
-            nodeClickHandler(
-                group = group,
-                onSelectProxy = { name -> proxyViewModel.selectProxy(group.name, name) },
-                onTestDelay = { proxyViewModel.testDelay(group.name) },
-            )
-        }
-    val anchorOnReorder = sortMode == ProxySortMode.BY_LATENCY && group.name !in testingGroupNames
-    val listState =
-        when (page) {
-            is ProxyNodePageState.ListPage -> page.surface
-            is ProxyNodePageState.GridPage -> {
-                KeepLazyGridTopAnchorOnReorder(
-                    gridState = page.surface,
-                    itemKeys = anchoredItemKeys,
-                    enabled = anchorOnReorder,
-                    scrollToTopOnEnabled = true,
+            group?.let {
+                nodeClickHandler(
+                    group = it,
+                    onSelectProxy = { name -> proxyViewModel.selectProxy(it.name, name) },
+                    onTestDelay = { proxyViewModel.testDelay(it.name) },
                 )
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    state = page.surface,
-                    contentPadding = contentPadding,
-                    horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
-                    modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, page.surface),
-                    overscrollEffect = null,
-                ) {
-                    items(visibleProxies, key = { it.name }) { proxy ->
-                        NodeCard(
-                            proxy = proxy,
-                            isSelected = proxy.name == group.now,
-                            onClick = nodeClick,
-                            onTestClick = onTestProxyDelay,
-                            isDelayTesting = testingProxyNames.contains(proxy.name),
-                            showCountryFlag = true,
-                            compact = true,
-                            modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = ProxyRowInset),
-                        )
-                    }
-                }
-                return
             }
         }
-    // Unfiltered the top card follows a latency re-sort; filtered, the typed query may leave nothing behind it, so the
-    // list keeps the reader's position instead of jumping.
-    if (searchQuery.isBlank()) {
-        KeepLazyListTopAnchorOnDataChange(listState = listState, itemKeys = anchoredItemKeys)
+    val grid = state.pane == ProxyPageMode.SplitDetail
+    val gridState = state.nodeGridState
+    val listState = state.nodeListState
+    val testing by rememberUpdatedState(group != null && group.name in delayTests.groupNames)
+    LaunchedEffect(group?.name, grid, gridState, locator) {
+        // Only a batch start moves the list. Individual results must not restart the trip.
+        snapshotFlow { testing }.filter { it }.collectLatest {
+            if (grid) {
+                if (gridState.canScrollBackward) gridState.animateScrollToItem(0)
+            } else if (!listState.isAtTop) {
+                locator.scrollToTop()
+            }
+        }
     }
-    ScreenLazyColumn(
-        lazyListState = listState,
-        scrollBehavior = scrollBehavior,
-        innerPadding = contentPadding,
-        contentPadding = contentPadding,
+    // The tab slot and progress indicator occupy one item so the locator always counts one header.
+    val header: @Composable () -> Unit = {
+        Column {
+            ScrollingTabSlot()
+            DelayTestIndicator(visible = testing, viewModel = proxyViewModel)
+        }
+    }
+    val keys =
+        remember(nodes) {
+            buildList<Any>(nodes.size + 1) {
+                add(ProxyTabsKey)
+                nodes.mapTo(this, Proxy::name)
+            }
+        }
+    if (grid) {
+        key(group?.name) {
+            KeepLazyGridTopAnchorOnReorder(
+                gridState = gridState,
+                itemKeys = keys,
+                enabled = sortMode == ProxySortMode.BY_LATENCY && group != null && !testing,
+                scrollToTopOnEnabled = true,
+            )
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            state = gridState,
+            contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
+            modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, gridState),
+            overscrollEffect = null,
+        ) {
+            item(key = ProxyTabsKey, span = { GridItemSpan(maxLineSpan) }) { header() }
+            if (nodes.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    NoNodesState(query, Modifier.padding(top = UiDp.dp24))
+                }
+            }
+            items(nodes, key = { it.name }) { proxy ->
+                NodeCard(
+                    proxy = proxy,
+                    isSelected = proxy.name == group?.now,
+                    onClick = nodeClick,
+                    onTestClick = proxyViewModel::testDelay,
+                    isDelayTesting = proxy.name in delayTests.proxyNames,
+                    showCountryFlag = true,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = ProxyRowInset),
+                )
+            }
+        }
+    } else {
+        if (query.isBlank() && !testing) {
+            key(group?.name) { KeepLazyListTopAnchorOnDataChange(listState, keys) }
+        }
+        ScreenLazyColumn(
+            lazyListState = listState,
+            scrollBehavior = scrollBehavior,
+            innerPadding = contentPadding,
+            contentPadding = contentPadding,
+        ) {
+            item(key = ProxyTabsKey) { header() }
+            if (nodes.isEmpty() || group == null) {
+                item { NoNodesState(query, Modifier.fillParentMaxHeight(.8f)) }
+            } else {
+                nodeCardItems(
+                    proxies = nodes,
+                    selectedProxyName = group.now,
+                    onProxyClick = nodeClick,
+                    onProxyTest = proxyViewModel::testDelay,
+                    testingProxyNames = delayTests.proxyNames,
+                    itemVerticalPadding = ProxyRowInset,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DelayTestIndicator(visible: Boolean, viewModel: ProxyViewModel) {
+    val duration = AnimationSpecs.Proxy.RefreshIndicatorDuration
+    AnimatedVisibility(
+        visibleState = remember { MutableTransitionState(false) }.apply { targetState = visible },
+        enter =
+            expandVertically(
+                tween(duration, easing = AnimationSpecs.EmphasizedDecelerate),
+                expandFrom = Alignment.Top,
+            ) + fadeIn(tween(duration)),
+        exit =
+            shrinkVertically(
+                tween(duration, easing = AnimationSpecs.EmphasizedAccelerate),
+                shrinkTowards = Alignment.Top,
+            ) + fadeOut(tween(duration)),
     ) {
-        if (hasTabs) proxyTabsSlot()
-        nodeGridItems(
-            proxies = visibleProxies,
-            selectedProxyName = group.now,
-            onProxyClick = nodeClick,
-            onProxyTest = onTestProxyDelay,
-            testingProxyNames = testingProxyNames,
-            itemVerticalPadding = ProxyRowInset,
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = UiDp.dp12),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(UiDp.dp6),
+        ) {
+            AppProgress()
+            val progress by viewModel.delayTestProgress.collectAsState()
+            AppText(
+                text = progress?.let { YumeTxt.Proxy.Testing.Progress.format(it.completed, it.total) }
+                    ?: YumeTxt.Proxy.Testing.InProgress,
+                style = AppTheme.type.subtitle,
+                color = AppTheme.scheme.secondaryContent,
+            )
+        }
     }
+}
+
+@Composable
+private fun NoNodesState(query: String, modifier: Modifier) {
+    val filtered = query.isNotBlank()
+    EmptyState(
+        scene = if (filtered) EmptyScene.Search else EmptyScene.Inbox,
+        title = if (filtered) YumeTxt.Proxy.Empty.NoResults else YumeTxt.Proxy.Empty.NoNodes,
+        description = if (filtered) null else YumeTxt.Proxy.Empty.Hint,
+        modifier = modifier,
+        verticalBias = 0f,
+    )
 }

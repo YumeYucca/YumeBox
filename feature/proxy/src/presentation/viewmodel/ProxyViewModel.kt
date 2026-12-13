@@ -53,12 +53,17 @@ data class DelayTestState(
     val proxyNames: Set<String> = emptySet(),
 )
 
+internal data class DelayTestProgress(val completed: Int, val total: Int)
+
 class ProxyViewModel(
     private val proxyFacade: ProxyFacade,
     private val proxyDisplaySettingsStore: ProxyDisplaySettingsStore,
 ) : ContractStateViewModel<ProxyViewModel.ProxyUiState, ProxyViewModel.ProxyUiEffect>(ProxyUiState()) {
     private val _delayTests = MutableStateFlow(DelayTestState())
     val delayTests: StateFlow<DelayTestState> = _delayTests.asStateFlow()
+
+    private val _delayTestProgress = MutableStateFlow<DelayTestProgress?>(null)
+    internal val delayTestProgress = _delayTestProgress.asStateFlow()
 
     // Re-entrancy latch for [testDelay] only. It is not derivable from [DelayTestState]: the name
     // set is published inside the launched coroutine, so a second call in the same frame would slip
@@ -146,6 +151,8 @@ class ProxyViewModel(
     fun testDelay(groupName: String? = null) {
         if (groupDelayTestInProgress) return
         groupDelayTestInProgress = true
+        // Keep the previous final count visible through the indicator's exit animation.
+        _delayTestProgress.value = null
         viewModelScope.launch {
             var claimedGroups: Set<String> = emptySet()
             var claimedProxies: Set<String> = emptySet()
@@ -165,10 +172,10 @@ class ProxyViewModel(
                     proxyFacade.proxyGroups.value.ifEmpty { currentGroups }.associate { group ->
                         group.name to group.proxies
                     }
-                val leafNames =
-                    planProxyDelayTests(groupNames = claimedGroups.toList(), proxiesByGroup = proxiesByGroup)
-                        .filterIsInstance<ProxyDelayTarget.Node>()
-                        .map { target -> target.name }
+                val plan = planProxyDelayTests(groupNames = claimedGroups.toList(), proxiesByGroup = proxiesByGroup)
+                // Show the known count during controller warm-up; the fresh runtime plan takes over when probing starts.
+                if (plan.isNotEmpty()) _delayTestProgress.value = DelayTestProgress(0, plan.size)
+                val leafNames = plan.mapNotNull { (it as? ProxyDelayTarget.Node)?.name }
                 val memberNames = claimedGroups.flatMap { name -> proxiesByGroup[name].orEmpty() }.map { it.name }
                 claimedProxies = (leafNames + memberNames).filterTo(linkedSetOf()) { it.isNotBlank() }
                 if (claimedGroups.isNotEmpty() || claimedProxies.isNotEmpty()) {
@@ -179,11 +186,14 @@ class ProxyViewModel(
                         )
                     }
                 }
+                val onProgress: (Int, Int) -> Unit = { completed, total ->
+                    _delayTestProgress.value = DelayTestProgress(completed, total)
+                }
                 val result = runCatching {
                     if (groupName != null) {
-                        proxyFacade.healthCheck(groupName)
+                        proxyFacade.healthCheck(groupName, onProgress)
                     } else {
-                        proxyFacade.healthCheckAll()
+                        proxyFacade.healthCheckAll(onProgress)
                     }
                 }
 

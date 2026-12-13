@@ -116,14 +116,14 @@ internal class RuntimeGroupHub(
         }
     }
 
-    suspend fun healthCheck(group: String) {
+    suspend fun healthCheck(group: String, onProgress: (Int, Int) -> Unit) {
         Timber.d("Health check request: group=%s", group)
-        runDelayTests { listOf(group) }
+        runDelayTests(onProgress) { listOf(group) }
     }
 
-    suspend fun healthCheckAll() {
+    suspend fun healthCheckAll(onProgress: (Int, Int) -> Unit) {
         Timber.d("Health check all request")
-        runDelayTests { groups -> groups.map(ProxyGroupInfo::name) }
+        runDelayTests(onProgress) { groups -> groups.map(ProxyGroupInfo::name) }
     }
 
     suspend fun healthCheckProxy(proxyName: String): Int {
@@ -249,7 +249,10 @@ internal class RuntimeGroupHub(
         }
     }
 
-    private suspend fun runDelayTests(groupNames: (groups: List<ProxyGroupInfo>) -> List<String>) {
+    private suspend fun runDelayTests(
+        onProgress: (Int, Int) -> Unit,
+        groupNames: (groups: List<ProxyGroupInfo>) -> List<String>,
+    ) {
         val context =
             delayTestMutex.withLock { withContext(Dispatchers.Default) { currentDelayTestContext() } } ?: return
         // Resolve provider ownership once in the background; probes share the in-flight refresh.
@@ -270,7 +273,7 @@ internal class RuntimeGroupHub(
                             measureNode = { proxyName -> coreOps.healthCheckProxy(proxyName) },
                             measureGroup = { groupName -> coreOps.healthCheck(groupName) },
                         )
-                        .run()
+                        .run(onProgress)
                 } finally {
                     delayTestRunning.set(false)
                 }

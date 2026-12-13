@@ -122,9 +122,10 @@ class PreviewRuntimeManager(
     }
 
     /** Preview is read-only for selection, but mihomo's delay probes are safe and useful here. */
-    suspend fun healthCheck(group: String) = runDelayTests { listOf(group) }
+    suspend fun healthCheck(group: String, onProgress: (Int, Int) -> Unit) = runDelayTests(onProgress) { listOf(group) }
 
-    suspend fun healthCheckAll() = runDelayTests { proxiesByGroup -> proxiesByGroup.keys.toList() }
+    suspend fun healthCheckAll(onProgress: (Int, Int) -> Unit) =
+        runDelayTests(onProgress) { proxiesByGroup -> proxiesByGroup.keys.toList() }
 
     suspend fun healthCheckProxy(proxyName: String): Int {
         val previewGeneration = generation.get()
@@ -191,7 +192,10 @@ class PreviewRuntimeManager(
     }
 
     /** Refreshes the groups under the lock, then probes outside it so selection reads stay live. */
-    private suspend fun runDelayTests(groupNames: (proxiesByGroup: Map<String, List<Proxy>>) -> List<String>) {
+    private suspend fun runDelayTests(
+        onProgress: (Int, Int) -> Unit,
+        groupNames: (proxiesByGroup: Map<String, List<Proxy>>) -> List<String>,
+    ) {
         val previewGeneration = generation.get()
         val (controller, proxiesByGroup) =
             withContext(Dispatchers.Default) {
@@ -215,7 +219,7 @@ class PreviewRuntimeManager(
                         measureNode = { proxyName -> controller.healthCheckProxy(proxyName) },
                         measureGroup = { groupName -> controller.healthCheck(groupName) },
                     )
-                    .run()
+                    .run(onProgress)
             } ?: return
         mutex.withLock { commitDirectDelays(previewGeneration, measured) }
     }
