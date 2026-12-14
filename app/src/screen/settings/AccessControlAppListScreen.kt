@@ -50,7 +50,7 @@ import org.koin.androidx.compose.koinViewModel
 fun AccessControlAppListScreen() {
     val viewModel = koinViewModel<AccessControlViewModel>()
     val uiState by viewModel.uiState.collectAsState()
-    val result by viewModel.filteredApps.collectAsState()
+    val result = uiState.filteredApps
 
     LaunchedEffect(viewModel) { viewModel.refreshSelection() }
     CollectAccessControlErrors(viewModel)

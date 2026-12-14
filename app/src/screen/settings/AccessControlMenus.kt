@@ -23,8 +23,8 @@ package com.github.yumeyucca.yumebox.screen.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import java.util.Locale
 
 internal fun importAccessControlPackages(

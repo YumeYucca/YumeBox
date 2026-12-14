@@ -32,9 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import com.github.yumeyucca.yumebox.common.util.requiresLocalNetworkPermission
+import com.github.yumeyucca.yumebox.app.util.requiresLocalNetworkPermission
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppScaffold
 import com.github.yumeyucca.yumebox.presentation.component.StandalonePageList

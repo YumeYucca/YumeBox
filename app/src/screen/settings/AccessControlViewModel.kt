@@ -32,21 +32,20 @@ import android.os.UserHandle
 import android.os.UserManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewModelScope
-import com.github.yumeyucca.yumebox.common.util.UserPackageSpec
-import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
-import com.github.yumeyucca.yumebox.common.util.formatUserPackageKey
-import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
-import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
-import com.github.yumeyucca.yumebox.common.util.uidToAndroidUserId
-import com.github.yumeyucca.yumebox.common.util.userHandleForUserId
+import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.util.UserPackageSpec
+import com.github.yumeyucca.yumebox.core.util.formatUserPackageKey
+import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
+import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
+import com.github.yumeyucca.yumebox.core.util.uidToAndroidUserId
 import com.github.yumeyucca.yumebox.data.controller.AccessControlController
 import com.github.yumeyucca.yumebox.data.model.AccessControlImportStrategy
-import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.model.AccessControlSortMode
-import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.presentation.base.AndroidContractStateViewModel
 import com.github.yumeyucca.yumebox.presentation.base.LoadableState
+import com.github.yumeyucca.yumebox.runtime.api.currentAndroidUserId
+import com.github.yumeyucca.yumebox.runtime.api.userHandleForUserId
 import com.github.yumeyucca.yumebox.runtime.service.root.RootPackageShell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +109,7 @@ class AccessControlViewModel(
         val selectedFirst: Boolean = true,
         val importStrategy: AccessControlImportStrategy = AccessControlImportStrategy.MERGE,
         val needsMiuiPermission: Boolean = false,
+        val filteredApps: AppListResult = AppListResult(emptyList(), null),
         override val message: String? = null,
         override val error: String? = null,
     ) : LoadableState<UiState> {
@@ -147,10 +147,12 @@ class AccessControlViewModel(
         val includeCrossUserApps: Boolean,
     )
 
-    val filteredApps: StateFlow<AppListResult> =
+    private val filteredAppsFlow: StateFlow<AppListResult> =
         combine(
-                uiState
-                    .map { state -> Triple(state.apps, state.initialSelectedPackages, state.listCriteria) }
+                _uiState
+                    .map { state ->
+                        Triple(state.apps, state.initialSelectedPackages, state.listCriteria)
+                    }
                     .distinctUntilChanged(),
                 settings.runMode.state.map { it == RunMode.Tun }.distinctUntilChanged(),
             ) { (apps, initialSelectedPackages, criteria), includeCrossUserApps ->
@@ -178,11 +180,23 @@ class AccessControlViewModel(
                     )
                 AppListResult(
                     apps,
-                    AppListCriteria(input.query, input.sortMode, input.selectedFirst, input.showSystemApps),
+                    AppListCriteria(
+                        input.query,
+                        input.sortMode,
+                        input.selectedFirst,
+                        input.showSystemApps,
+                    ),
                 )
             }
             .flowOn(Dispatchers.Default)
             .stateInWhileSubscribed(viewModelScope, AppListResult(emptyList(), null))
+
+    /** The page's single state: the mutable selection plus the derived, sorted app list. */
+    override val uiState: StateFlow<UiState> =
+        combine(_uiState, filteredAppsFlow) { state, filtered ->
+                state.copy(filteredApps = filtered)
+            }
+            .stateInWhileSubscribed(viewModelScope, _uiState.value)
 
     sealed interface AccessControlUiEffect {
         data class ShowMessage(val message: String) : AccessControlUiEffect
@@ -194,7 +208,9 @@ class AccessControlViewModel(
         checkInstalledAppsPermission()
         loadApps()
         viewModelScope.launch {
-            controller.applyErrors.collect { message -> postError(message, AccessControlUiEffect.ShowError(message)) }
+            controller.applyErrors.collect { message ->
+                postError(message, AccessControlUiEffect.ShowError(message))
+            }
         }
         viewModelScope.launch {
             settings.runMode.state.drop(1).collect { mode ->
@@ -212,9 +228,9 @@ class AccessControlViewModel(
             val supported =
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        context.packageManager.getPermissionInfo(GET_INSTALLED_APPS_PERMISSION, 0).packageName ==
-                            "com.lbe.security.miui"
-                    }
+                            context.packageManager.getPermissionInfo(GET_INSTALLED_APPS_PERMISSION, 0).packageName ==
+                                "com.lbe.security.miui"
+                        }
                         .getOrDefault(false)
                 }
             if (!supported) return@launch
@@ -240,10 +256,6 @@ class AccessControlViewModel(
         loadApps()
     }
 
-    fun onAccessControlModeChange(mode: AccessControlMode) {
-        controller.setAccessControlMode(mode)
-    }
-
     private fun loadApps(showLoading: Boolean = true) {
         val generation = ++appLoadGeneration
         appLoadJob?.cancel()
@@ -259,10 +271,12 @@ class AccessControlViewModel(
                 }
             if (generation != appLoadGeneration) return@launch
 
-            // Read after discovery so checkbox changes during the IO query are not replaced by a stale snapshot.
+            // Read after discovery so checkbox changes during the IO query are not replaced by a
+            // stale snapshot.
             val storedSelection = settings.accessControlPackages.value
             val selectedPackages = normalizePackageSet(storedSelection)
-            // Older versions saved bare names for the calling user. Persist explicit keys before user-0 semantics can
+            // Older versions saved bare names for the calling user. Persist explicit keys before
+            // user-0 semantics can
             // be inferred from those values on a non-primary Android user.
             if (currentAndroidUserId() != 0 && storedSelection.any { '#' !in it }) {
                 controller.applyPackages(selectedPackages)
@@ -342,7 +356,8 @@ class AccessControlViewModel(
         val discovered = linkedMapOf<String, Pair<UserPackageSpec, ApplicationInfo?>>()
 
         // HyperOS returns an empty (or system-only) list instead of throwing when the app-list
-        // permission is missing; let root fill user 0 too whenever no third-party package is visible.
+        // permission is missing; let root fill user 0 too whenever no third-party package is
+        // visible.
         val hasVisibleThirdParty = currentUserAppsByPkg.values.any { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
         if (!hasVisibleThirdParty && rootPackageKeys == null) {
             rootPackageKeys = RootPackageShell.queryInstalledPackageKeys()
@@ -355,7 +370,8 @@ class AccessControlViewModel(
             }
         }
 
-        // Cross-profile launchable apps; API 35+ also exposes system packages present at profile creation. Arbitrary
+        // Cross-profile launchable apps; API 35+ also exposes system packages present at profile
+        // creation. Arbitrary
         // hidden third-party packages cannot be enumerated without root.
         val userManager = context.getSystemService(UserManager::class.java)
         val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -375,8 +391,10 @@ class AccessControlViewModel(
             discovered = discovered,
         )
 
-        // Root shell listing (`--user all -U`) covers every user/profile on the device, including system/background
-        // packages in Dual Apps (999), Work profiles (10), full secondary users, and HyperOS fallback.
+        // Root shell listing (`--user all -U`) covers every user/profile on the device, including
+        // system/background
+        // packages in Dual Apps (999), Work profiles (10), full secondary users, and HyperOS
+        // fallback.
         if (rootPackageKeys != null) {
             for (rawKey in rootPackageKeys) {
                 val spec = parseUserPackageSpec(rawKey) ?: continue
@@ -427,7 +445,11 @@ class AccessControlViewModel(
     ) {
         if (launcherApps == null || otherProfiles.isEmpty()) return
         for (profile in otherProfiles) {
-            val activities = runCatching { launcherApps.getActivityList(null, profile) }.getOrNull().orEmpty()
+            val activities = runCatching {
+                launcherApps.getActivityList(null, profile)
+            }
+                .getOrNull()
+                .orEmpty()
             var profileUserId: Int? = null
             for (activity in activities) {
                 val appInfo = activity.applicationInfo ?: continue
@@ -460,7 +482,13 @@ class AccessControlViewModel(
                     continue
                 }
                 val appInfo =
-                    runCatching { launcherApps.getApplicationInfo(pkg, PackageManager.GET_META_DATA, profile) }
+                    runCatching {
+                        launcherApps.getApplicationInfo(
+                            pkg,
+                            PackageManager.GET_META_DATA,
+                            profile,
+                        )
+                    }
                         .getOrNull() ?: continue
                 if ((appInfo.flags and ApplicationInfo.FLAG_INSTALLED) == 0) continue
                 val userId = uidToAndroidUserId(appInfo.uid)
@@ -505,7 +533,13 @@ class AccessControlViewModel(
     ): ApplicationInfo? {
         if (spec.userId != currentAndroidUserId() && launcherApps != null) {
             val handle = userHandleForUserId(spec.userId)
-            runCatching { launcherApps.getApplicationInfo(spec.packageName, PackageManager.GET_META_DATA, handle) }
+            runCatching {
+                launcherApps.getApplicationInfo(
+                    spec.packageName,
+                    PackageManager.GET_META_DATA,
+                    handle,
+                )
+            }
                 .getOrNull()
                 ?.let {
                     return it
@@ -544,8 +578,7 @@ class AccessControlViewModel(
         val comparator =
             when (sortMode) {
                 AccessControlSortMode.PACKAGE_NAME ->
-                    compareBy<AppInfo, String>(String.CASE_INSENSITIVE_ORDER) { it.packageName }
-                        .thenBy { it.userId }
+                    compareBy<AppInfo, String>(String.CASE_INSENSITIVE_ORDER) { it.packageName }.thenBy { it.userId }
 
                 AccessControlSortMode.LABEL ->
                     compareBy<AppInfo, String>(String.CASE_INSENSITIVE_ORDER) { it.label }
@@ -602,19 +635,23 @@ class AccessControlViewModel(
     }
 
     fun selectAll() {
-        val currentFilteredKeys = filteredApps.value.apps.mapTo(linkedSetOf()) { it.key }
-        _uiState.update { state -> state.copy(selectedPackages = state.selectedPackages + currentFilteredKeys) }
+        val currentFilteredKeys = filteredAppsFlow.value.apps.mapTo(linkedSetOf()) { it.key }
+        _uiState.update { state ->
+            state.copy(selectedPackages = state.selectedPackages + currentFilteredKeys)
+        }
         persistSelectionAndApply()
     }
 
     fun deselectAll() {
-        val currentFilteredKeys = filteredApps.value.apps.mapTo(linkedSetOf()) { it.key }
-        _uiState.update { state -> state.copy(selectedPackages = state.selectedPackages - currentFilteredKeys) }
+        val currentFilteredKeys = filteredAppsFlow.value.apps.mapTo(linkedSetOf()) { it.key }
+        _uiState.update { state ->
+            state.copy(selectedPackages = state.selectedPackages - currentFilteredKeys)
+        }
         persistSelectionAndApply()
     }
 
     fun invertSelection() {
-        val currentFilteredKeys = filteredApps.value.apps.mapTo(linkedSetOf()) { it.key }
+        val currentFilteredKeys = filteredAppsFlow.value.apps.mapTo(linkedSetOf()) { it.key }
         _uiState.update { state ->
             val newSelectedPackages = state.selectedPackages.toMutableSet()
             currentFilteredKeys.forEach { pkgKey ->
@@ -636,7 +673,7 @@ class AccessControlViewModel(
      * run dex-scans undecided APKs and can take a while, so the list's loading state is raised for the duration.
      */
     private fun applyRegionalSelectionInCurrentList(selectChina: Boolean) {
-        val currentFiltered = filteredApps.value.apps
+        val currentFiltered = filteredAppsFlow.value.apps
         if (currentFiltered.isEmpty()) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }

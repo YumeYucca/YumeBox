@@ -23,7 +23,7 @@ package com.github.yumeyucca.yumebox.screen.settings.backup
 import android.app.Application
 import android.content.Intent
 import com.github.yumeyucca.yumebox.BuildInfo
-import com.github.yumeyucca.yumebox.core.util.moeWallpaperFile
+import com.github.yumeyucca.yumebox.core.runtime.moeWallpaperFile
 import com.github.yumeyucca.yumebox.runtime.api.Intents
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
@@ -46,8 +46,7 @@ internal constructor(
     private val storeAdapter: BackupStoreAdapter,
     private val archiveManager: BackupArchiveManager = BackupArchiveManager(),
 ) {
-    suspend fun exportBackup(output: OutputStream) =
-        withContext(Dispatchers.IO) { writeCurrentBackup(output) }
+    suspend fun exportBackup(output: OutputStream) = withContext(Dispatchers.IO) { writeCurrentBackup(output) }
 
     internal suspend fun restoreBackup(input: InputStream, strategy: BackupRestoreStrategy) =
         withContext(Dispatchers.IO) {
@@ -57,15 +56,12 @@ internal constructor(
 
             try {
                 val extracted = archiveManager.readArchive(input, extractDir)
-                require(
-                    isCompatibleBackupAppId(extracted.manifest.appId, application.packageName)
-                ) {
+                require(isCompatibleBackupAppId(extracted.manifest.appId, application.packageName)) {
                     "Backup belongs to ${extracted.manifest.appId}"
                 }
 
                 val currentPayload =
-                    if (strategy == BackupRestoreStrategy.Merge) storeAdapter.collectPayload()
-                    else null
+                    if (strategy == BackupRestoreStrategy.Merge) storeAdapter.collectPayload() else null
                 // The rollback snapshot is private recovery state, not a shareable export: it must
                 // keep the secrets.
                 rollbackFile.outputStream().use {
@@ -145,13 +141,10 @@ internal constructor(
             }
         val localWallpaperFile = application.moeWallpaperFile().takeIf(File::isFile)
         val restoredWallpaperFile =
-            if (strategy == BackupRestoreStrategy.Merge) localWallpaperFile ?: wallpaperFile
-            else wallpaperFile
+            if (strategy == BackupRestoreStrategy.Merge) localWallpaperFile ?: wallpaperFile else wallpaperFile
         val appBackup =
             if (restoredWallpaperFile != null) {
-                payload.appSettings.copy(
-                    moeWallpaperUri = "file://${application.moeWallpaperFile().absolutePath}"
-                )
+                payload.appSettings.copy(moeWallpaperUri = "file://${application.moeWallpaperFile().absolutePath}")
             } else {
                 payload.appSettings
             }
@@ -177,10 +170,7 @@ internal constructor(
             }
         }
 
-        if (
-            wallpaperFile != null &&
-                (strategy == BackupRestoreStrategy.Overwrite || localWallpaperFile == null)
-        ) {
+        if (wallpaperFile != null && (strategy == BackupRestoreStrategy.Overwrite || localWallpaperFile == null)) {
             wallpaperFile.inputStream().use { MoeWallpaperImporter.replaceLocal(application, it) }
         } else if (strategy == BackupRestoreStrategy.Overwrite && wallpaperFile == null) {
             application.moeWallpaperFile().delete()
@@ -190,8 +180,7 @@ internal constructor(
     private suspend fun stopRuntimeBeforeRestore() {
         // Swallowing cancellation here would let the restore carry on overwriting files after the
         // caller was cancelled; only a genuine stop failure is best-effort.
-        runCatching { proxyFacade.stopProxy() }
-            .onFailure { error -> if (error is CancellationException) throw error }
+        runCatching { proxyFacade.stopProxy() }.onFailure { error -> if (error is CancellationException) throw error }
         try {
             SubStoreServiceController.stopService(application)
         } catch (_: Throwable) {}
@@ -199,12 +188,10 @@ internal constructor(
 
     private suspend fun notifyRestored() {
         application.sendBroadcast(
-            Intent(Intents.actionProfileChanged(application.packageName))
-                .setPackage(application.packageName)
+            Intent(Intents.actionProfileChanged(application.packageName)).setPackage(application.packageName)
         )
         application.sendBroadcast(
-            Intent(Intents.actionOverrideChanged(application.packageName))
-                .setPackage(application.packageName)
+            Intent(Intents.actionOverrideChanged(application.packageName)).setPackage(application.packageName)
         )
         runCatching { proxyFacade.reconcileRuntimeState() }
             .onFailure { error -> if (error is CancellationException) throw error }

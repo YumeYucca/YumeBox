@@ -33,10 +33,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.content.ContextCompat
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.presentation.util.*
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import io.github.neoruaa.glasmio.ui.GlasmioSheetValue
 import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
@@ -71,9 +71,10 @@ internal fun AddProfileSheet(
     val pager = key(form.session) { rememberPagerState(initialPage = section.ordinal) { ConfigTab.entries.size } }
     val overrideForm = form.overrideForm
     val canHide by rememberUpdatedState(!show || (downloadProgress == null && !overrideForm.busy))
-    val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = false) { value ->
-        value != GlasmioSheetValue.Hidden || canHide
-    }
+    val sheetState =
+        rememberGlasmioSheetState(skipPartiallyExpanded = false) { value ->
+            value != GlasmioSheetValue.Hidden || canHide
+        }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current

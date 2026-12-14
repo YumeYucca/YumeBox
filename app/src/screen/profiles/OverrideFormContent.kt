@@ -47,7 +47,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
@@ -56,6 +55,7 @@ import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.readDisplayName
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
@@ -68,7 +68,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal enum class OverrideSource { New, File, Url }
+internal enum class OverrideSource {
+    New,
+    File,
+    Url,
+}
 
 /** One draft per sheet opening, independent of which pager page is currently composed. */
 internal class OverrideAddForm {
@@ -82,44 +86,47 @@ internal class OverrideAddForm {
         private set
 
     val canSubmit: Boolean
-        get() = when (source) {
-            OverrideSource.New -> name.isNotBlank()
-            OverrideSource.File -> uri != null && filename.isNotBlank()
-            OverrideSource.Url -> url.isNotBlank()
-        }
+        get() =
+            when (source) {
+                OverrideSource.New -> name.isNotBlank()
+                OverrideSource.File -> uri != null && filename.isNotBlank()
+                OverrideSource.Url -> url.isNotBlank()
+            }
 
     suspend fun submit(context: Context, overrides: OverrideConfigViewModel, onAdded: (String) -> Unit) {
         if (busy || !canSubmit) return
         busy = true
-        val saved = try {
-            when (source) {
-                OverrideSource.New -> overrides.createConfig(name.trim(), type)
-                OverrideSource.Url -> overrides.importConfigFromUrl(url.trim())
-                OverrideSource.File -> {
-                    val file = requireNotNull(uri)
-                    val sourceName = filename
-                    withContext(Dispatchers.IO) {
-                        val content = context.contentResolver.openInputStream(file)?.bufferedReader()?.use { it.readText() }
-                            ?: error(YumeTxt.Override.Import.ReadError)
-                        overrides.importConfig(content, sourceName)
-                    }
-                }
-            }.getOrThrow()
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
-            val reason = error.message ?: YumeTxt.Util.Error.UnknownError
-            context.toast(
+        val saved =
+            try {
                 when (source) {
-                    OverrideSource.New -> YumeTxt.Override.Save.Failed
-                    OverrideSource.File -> reason
-                    OverrideSource.Url -> YumeTxt.Override.Import.NetworkError.format(reason)
-                },
-                Toast.LENGTH_LONG,
-            )
-            return
-        } finally {
-            busy = false
-        }
+                    OverrideSource.New -> overrides.createConfig(name.trim(), type)
+                    OverrideSource.Url -> overrides.importConfigFromUrl(url.trim())
+                    OverrideSource.File -> {
+                        val file = requireNotNull(uri)
+                        val sourceName = filename
+                        withContext(Dispatchers.IO) {
+                            val content =
+                                context.contentResolver.openInputStream(file)?.bufferedReader()?.use { it.readText() }
+                                    ?: error(YumeTxt.Override.Import.ReadError)
+                            overrides.importConfig(content, sourceName)
+                        }
+                    }
+                }.getOrThrow()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                val reason = error.message ?: YumeTxt.Util.Error.UnknownError
+                context.toast(
+                    when (source) {
+                        OverrideSource.New -> YumeTxt.Override.Save.Failed
+                        OverrideSource.File -> reason
+                        OverrideSource.Url -> YumeTxt.Override.Import.NetworkError.format(reason)
+                    },
+                    Toast.LENGTH_LONG,
+                )
+                return
+            } finally {
+                busy = false
+            }
         onAdded(saved.id)
     }
 }
@@ -147,12 +154,13 @@ internal fun <T> ImportTypeRow(
                     exportChildBackdrop = false,
                     anchor = { openMenu ->
                         Row(
-                            Modifier.height(44.dp).clickable(
-                                interactionSource = null,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = openMenu,
-                            ),
+                            Modifier.height(44.dp)
+                                .clickable(
+                                    interactionSource = null,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = openMenu,
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -191,17 +199,18 @@ internal fun OverrideFormContent(form: OverrideAddForm) {
     val context = LocalContext.current
     val create = YumeTxt.Override.Dialog.Create
     val input = YumeTxt.ProfilesPage.Input
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val fallback = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-        val filename = runCatching { readDisplayName(context, uri, fallback) }.getOrDefault(fallback)
-        if (filename.isBlank()) {
-            context.toast(YumeTxt.Override.Import.ReadError)
-        } else {
-            form.uri = uri
-            form.filename = filename
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val fallback = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+            val filename = runCatching { readDisplayName(context, uri, fallback) }.getOrDefault(fallback)
+            if (filename.isBlank()) {
+                context.toast(YumeTxt.Override.Import.ReadError)
+            } else {
+                form.uri = uri
+                form.filename = filename
+            }
         }
-    }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UiDp.dp12)) {
         ImportTypeRow(YumeTxt.ProfilesPage.Type.Title, form.source, OverrideSource.entries, { form.source = it }) {
             when (it) {
@@ -212,26 +221,34 @@ internal fun OverrideFormContent(form: OverrideAddForm) {
         }
         when (form.source) {
             OverrideSource.New -> {
-                ImportTypeRow(create.Type, form.type, OverrideContentType.entries, { form.type = it }) { it.displayName }
+                ImportTypeRow(create.Type, form.type, OverrideContentType.entries, { form.type = it }) {
+                    it.displayName
+                }
                 FormSheetSection(create.Name) {
-                    GlasmioTextField(value = form.name, onValueChange = { form.name = it }, placeholder = input.Required)
+                    GlasmioTextField(
+                        value = form.name,
+                        onValueChange = { form.name = it },
+                        placeholder = input.Required,
+                    )
                 }
             }
-            OverrideSource.File -> FormSheetSection(YumeTxt.ProfilesPage.Type.LocalFile) {
-                GlasmioListRow(
-                    title = input.SelectFile,
-                    detail = form.filename.takeIf { it.isNotBlank() },
-                    onClick = { picker.launch("*/*") },
-                )
-            }
-            OverrideSource.Url -> FormSheetSection(create.Url) {
-                GlasmioTextField(
-                    value = form.url,
-                    onValueChange = { form.url = it },
-                    placeholder = input.Required,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
-            }
+            OverrideSource.File ->
+                FormSheetSection(YumeTxt.ProfilesPage.Type.LocalFile) {
+                    GlasmioListRow(
+                        title = input.SelectFile,
+                        detail = form.filename.takeIf { it.isNotBlank() },
+                        onClick = { picker.launch("*/*") },
+                    )
+                }
+            OverrideSource.Url ->
+                FormSheetSection(create.Url) {
+                    GlasmioTextField(
+                        value = form.url,
+                        onValueChange = { form.url = it },
+                        placeholder = input.Required,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    )
+                }
         }
     }
 }

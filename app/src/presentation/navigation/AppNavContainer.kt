@@ -65,10 +65,14 @@ private object PageAnimator : StackAnimator {
         var finished by remember(direction, isInitial) { mutableStateOf(isInitial) }
         val entering = direction == Direction.ENTER_FRONT || direction == Direction.ENTER_BACK
         val exiting = !entering
-        pageMotion(direction, isInitial, {
-            finished = true
-            onFinished()
-        }) { modifier ->
+        pageMotion(
+            direction,
+            isInitial,
+            {
+                finished = true
+                onFinished()
+            },
+        ) { modifier ->
             CompositionLocalProvider(
                 LocalEditorFocusReady provides (entering && finished),
                 LocalRouteExiting provides exiting,

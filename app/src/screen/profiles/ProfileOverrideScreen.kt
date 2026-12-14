@@ -59,8 +59,12 @@ fun ProfileOverrideScreen(navigator: Navigator, profileId: String) {
     val scrollBehavior = rememberAppScrollBehavior()
     val pageListState = rememberLazyListState()
 
-    val profiles by profilesViewModel.profiles.collectAsState()
-    val profile = remember(profiles, profileId) { profiles.firstOrNull { it.uuid.toString() == profileId } }
+    val profilesState = profilesViewModel.uiState.collectAsState()
+    val profiles by remember(profilesState) { derivedStateOf { profilesState.value.profiles } }
+    val profile =
+        remember(profiles, profileId) {
+            profiles.firstOrNull { it.uuid.toString() == profileId }
+        }
 
     val draft = rememberProfileOverrideDraft(profileId = profileId, profile = profile)
     val overrideReorderState = rememberProfileOverrideReorderState(draft)

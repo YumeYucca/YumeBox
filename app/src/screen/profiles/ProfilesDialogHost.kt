@@ -31,8 +31,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 
@@ -47,8 +47,8 @@ internal fun ProfilesDialogHost(
     onProfileAdded: () -> Unit,
 ) {
     val context = LocalContext.current
-    val downloadProgress by profilesViewModel.downloadProgress.collectAsState()
     val uiState by profilesViewModel.uiState.collectAsState()
+    val downloadProgress = uiState.downloadProgress
 
     // Declared before the sheet so it consumes the message that signalled `Completed` after the
     // sheet's own completion effect ran; clearing it can never cancel a finish.

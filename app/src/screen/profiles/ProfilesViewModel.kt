@@ -26,6 +26,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.data.store.LinkOpenMode
 import com.github.yumeyucca.yumebox.data.store.Preference
 import com.github.yumeyucca.yumebox.data.store.ProfileLink
@@ -40,7 +41,7 @@ import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -60,17 +61,28 @@ class ProfilesViewModel(
     val defaultLinkId: Preference<String> = profileLinksStorage.defaultLinkId
 
     private val _profiles = MutableStateFlow<List<Profile>>(emptyList())
-    val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
 
     private var refreshGeneration = 0
     private val orderLock = Mutex()
     private var orderGeneration = 0
 
     private val _updatingProfiles = MutableStateFlow<Set<UUID>>(emptySet())
-    val updatingProfiles = _updatingProfiles.asStateFlow()
 
     private val _downloadProgress = MutableStateFlow<DownloadProgress?>(null)
-    val downloadProgress: StateFlow<DownloadProgress?> = _downloadProgress.asStateFlow()
+
+    /** Profiles, per-profile busy flags, and import progress, merged with the base loading/error state. */
+    override val uiState: StateFlow<ProfilesUiState> =
+        combine(_uiState, _profiles, _updatingProfiles, _downloadProgress) { base, profiles, updating, progress ->
+                base.copy(profiles = profiles, updatingProfiles = updating, downloadProgress = progress)
+            }
+            .stateInWhileSubscribed(
+                viewModelScope,
+                ProfilesUiState(
+                    profiles = _profiles.value,
+                    updatingProfiles = _updatingProfiles.value,
+                    downloadProgress = _downloadProgress.value,
+                ),
+            )
 
     init {
         refreshProfiles()

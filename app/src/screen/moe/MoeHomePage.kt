@@ -46,7 +46,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
@@ -66,6 +65,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.isDark
 import com.github.yumeyucca.yumebox.presentation.util.findActivity
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import com.github.yumeyucca.yumebox.screen.settings.AppSettingsViewModel
@@ -104,11 +104,11 @@ fun MoeHomePage(
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    val screen by homeViewModel.screenState.collectAsState()
+    val screen by homeViewModel.uiState.collectAsState()
     val appUpdate by appUpdateViewModel.uiState.collectAsState()
     val update = appUpdate.update
-    val appSettings by appSettingsViewModel.uiState.collectAsState()
-    val moe = appSettings.moeHome
+    val appSettings = appSettingsViewModel.uiState.collectAsState()
+    val moe by remember(appSettings) { derivedStateOf { appSettings.value.moeHome } }
     val moeHomeQuoteAuthor by appSettingsViewModel.moeHomeQuoteAuthor.state.collectAsState()
     val sidebarExpanded = moe.sidebarExpanded
     val statusBarSpacing by appSettingsViewModel.moeStatusBarSpacing.state.collectAsState()
@@ -293,23 +293,25 @@ fun MoeHomePage(
             contentSurface = contentSurface,
             isRunning = isRunning,
             runtimeStartedAt = screen.runtimeStartedAt,
-            trafficNow = if (isRunning && isActive) homeViewModel.trafficNow else null,
+            trafficNow = if (isRunning && isActive) screen.trafficNow else null,
             selectedServerName = screen.selectedServerName,
             selectedServerPing = screen.selectedServerPing,
             now = nowState,
             quote = quoteText,
             quoteAuthor = moeHomeQuoteAuthor,
             controlState = screen.controlState,
-            canLaunch =
-                screen.profilesLoaded && screen.profiles.isNotEmpty() && !screen.isRemoteController,
+            canLaunch = screen.profilesLoaded && screen.profiles.isNotEmpty() && !screen.isRemoteController,
             isRemoteController = screen.isRemoteController,
             hasUpdate = update != null,
         )
-    val currentToggleSidebar by rememberUpdatedState(newValue = {
-        if (homeLayout == MoeHomeLayoutMode.Phone) {
-            appSettingsViewModel.onMoeSidebarExpandedChange(!sidebarExpanded)
-        }
-    })
+    val currentToggleSidebar by
+        rememberUpdatedState(
+            newValue = {
+                if (homeLayout == MoeHomeLayoutMode.Phone) {
+                    appSettingsViewModel.onMoeSidebarExpandedChange(!sidebarExpanded)
+                }
+            }
+        )
     val currentToggleProxy by rememberUpdatedState(handleProxyAction)
     val actions =
         remember(hapticFeedback, openWallpaperEditor) {
@@ -327,9 +329,7 @@ fun MoeHomePage(
                 openUpdate = { showUpdateSheet = true },
             )
         }
-    CompositionLocalProvider(
-        LocalWallpaperRefreshKey provides (wallpaperRefreshKey + wallpaperRevision.toInt())
-    ) {
+    CompositionLocalProvider(LocalWallpaperRefreshKey provides (wallpaperRefreshKey + wallpaperRevision.toInt())) {
         Box(Modifier.fillMaxSize().recordAppPageBody()) {
             with(actions) { MoeHomeLayout(layoutState, homeLayout) }
         }
@@ -362,9 +362,9 @@ fun MoeHomePage(
 }
 
 /**
- * Light status-bar icons over the hero, and only while the home surface is actually showing.
- * Leaving the page (or turning the dynamic status-bar inset off) hands the icons back to the
- * app-wide system-night-mode appearance, hence the restore in [DisposableEffect].
+ * Light status-bar icons over the hero, and only while the home surface is actually showing. Leaving the page (or
+ * turning the dynamic status-bar inset off) hands the icons back to the app-wide system-night-mode appearance, hence
+ * the restore in [DisposableEffect].
  */
 @Composable
 private fun HomeStatusBarAppearance(
@@ -399,8 +399,7 @@ private fun rememberMoeBatteryPercent(context: Context): Int? {
         produceState<Int?>(initialValue = null, context) {
             value =
                 withContext(Dispatchers.IO) {
-                    val batteryIntent =
-                        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                     val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
                     val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
                     if (level >= 0 && scale > 0) {

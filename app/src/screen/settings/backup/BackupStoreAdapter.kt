@@ -19,7 +19,7 @@
 
 package com.github.yumeyucca.yumebox.screen.settings.backup
 
-import com.github.yumeyucca.yumebox.data.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.data.store.*
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
@@ -157,11 +157,13 @@ internal class BackupStoreAdapter(
                 "proxy_display",
                 "profile_links",
                 "remote_controller",
-                "profiles",
                 "service",
                 "override_bindings",
             )
             .forEach { id -> mmkvProvider.getMMKV(id).clearAll() }
+        // ProfileStore caches the decoded list; clearing its MMKV file directly would leave that
+        // cache stale until the next write.
+        ProfileStore.clear()
         refreshPreferenceCachesAfterRawClear()
     }
 

@@ -26,7 +26,9 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.AccessControlImportStrategy
@@ -52,9 +54,9 @@ fun AccessControlScreen(navigator: Navigator) {
     val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
     val accessControlViewModel = koinViewModel<AccessControlViewModel>()
-    val screen by viewModel.networkScreenState.collectAsState()
+    val screenState = viewModel.uiState.collectAsState()
+    val accessControlMode by remember(screenState) { derivedStateOf { screenState.value.accessControlMode } }
     val accessControlState by accessControlViewModel.uiState.collectAsState()
-    val accessControlMode = screen.accessControlMode
     val context = LocalContext.current
 
     LaunchedEffect(accessControlViewModel) { accessControlViewModel.refreshSelection() }

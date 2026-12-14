@@ -48,15 +48,16 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun TunServiceOptionsScreen() {
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
-    val screen by viewModel.tunOptionsScreenState.collectAsState()
-    val ifName = screen.ifName
-    val mtu = screen.mtu
-    val stack = screen.stack
-    val autoRoute = screen.autoRoute
-    val strictRoute = screen.strictRoute
-    val autoRedirect = screen.autoRedirect
-    val dnsMode = screen.dnsMode
-    val enableIPv6 = screen.enableIPv6
+    val screen by viewModel.uiState.collectAsState()
+    val tun = screen.tun
+    val ifName = tun.ifName
+    val mtu = tun.mtu
+    val stack = tun.stack
+    val autoRoute = tun.autoRoute
+    val strictRoute = tun.strictRoute
+    val autoRedirect = tun.autoRedirect
+    val dnsMode = tun.dnsMode
+    val enableIPv6 = tun.enableIPv6
 
     ServiceOptionsPage(YumeTxt.NetworkSettings.TunOptions.Title) {
         item {

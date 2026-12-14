@@ -28,6 +28,10 @@ package com.github.yumeyucca.yumebox.presentation.navigation
  * null` — so they may carry arguments a serialiser would reject.
  */
 sealed interface Route {
+    /** The `yumebox://screen/<name>` alias, or null for routes that are not addressable from outside. */
+    val screenName: String?
+        get() = null
+
     data object Main : Route
 
     data class MoeWallpaperCrop(
@@ -37,26 +41,34 @@ sealed interface Route {
         val initialBiasY: Float = 0f,
     ) : Route
 
-    data object AppSettings : Route
+    data object AppSettings : Route {
+        override val screenName: String = "appsettings"
+    }
 
     data object NotificationSettings : Route
 
     /** Settings master list (SettingPager) hosted as a standalone pushed page. */
     data object Settings : Route
 
-    data object NetworkSettings : Route
+    data object NetworkSettings : Route {
+        override val screenName: String = "network"
+    }
 
     data object VpnServiceOptions : Route
 
     data object TunServiceOptions : Route
 
-    data object AccessControl : Route
+    data object AccessControl : Route {
+        override val screenName: String = "access"
+    }
 
     data object AccessControlAppList : Route
 
     data object MetaFeature : Route
 
-    data object Connection : Route
+    data object Connection : Route {
+        override val screenName: String = "connection"
+    }
 
     data class ConnectionDetail(
         val connectionId: String,
@@ -64,9 +76,13 @@ sealed interface Route {
         val canInterrupt: Boolean = false,
     ) : Route
 
-    data object TrafficStatistics : Route
+    data object TrafficStatistics : Route {
+        override val screenName: String = "traffic"
+    }
 
-    data object About : Route
+    data object About : Route {
+        override val screenName: String = "about"
+    }
 
     data object OpenSourceLicenses : Route
 
@@ -89,4 +105,18 @@ sealed interface Route {
     data object BackupRestore : Route
 
     data object CustomRouting : Route
+
+    companion object {
+        /** Every externally addressable screen; [screenName] stays on the route itself. */
+        private val screenRoutes: List<Route> =
+            listOf(AppSettings, NetworkSettings, About, AccessControl, TrafficStatistics, Connection)
+
+        private val byScreenName: Map<String, Route> =
+            screenRoutes
+                .associateBy { requireNotNull(it.screenName) }
+                .also { names -> check(names.size == screenRoutes.size) { "Duplicate deep-link screen name" } }
+
+        /** Resolves a screen name, or `null` when the link predates or postdates this build. */
+        fun fromScreenName(name: String?): Route? = name?.let(byScreenName::get)
+    }
 }

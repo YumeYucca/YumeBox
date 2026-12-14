@@ -46,14 +46,14 @@ fun ConnectionDetailScreen(
     canInterrupt: Boolean,
 ) {
     val viewModel = koinViewModel<ConnectionDetailViewModel>()
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.uiState.collectAsState()
     val scrollBehavior = rememberAppScrollBehavior()
     // Read once per id: the staged copy only exists to fill the first frame.
     val staged = remember(connectionId) { ConnectionDetailHolder.connection?.takeIf { it.id == connectionId } }
 
     LaunchedEffect(connectionId, canInterrupt) { viewModel.start(connectionId, canInterrupt, staged) }
 
-    LaunchedEffect(Unit) { viewModel.closed.collect { navigator.pop() } }
+    LaunchedEffect(Unit) { viewModel.effect.collect { navigator.pop() } }
 
     DisposableEffect(Unit) {
         onDispose {

@@ -20,7 +20,10 @@
 
 package com.github.yumeyucca.yumebox.screen.settings.backup
 
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.model.ThemeMode
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.core.model.TunnelState
 import com.github.yumeyucca.yumebox.data.model.*

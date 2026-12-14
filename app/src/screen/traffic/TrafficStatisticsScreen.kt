@@ -38,8 +38,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.util.ByteFormatter
 import com.github.yumeyucca.yumebox.data.model.AppTrafficUsage
 import com.github.yumeyucca.yumebox.data.model.StatisticsTimeRange
 import com.github.yumeyucca.yumebox.data.model.maxAttributedBytes
@@ -122,10 +122,10 @@ fun TrafficStatisticsScreen() {
     val listState = rememberLazyListState()
 
     val uiState by viewModel.uiState.collectAsState()
-    // The row follows the tap; the cards follow the derived state, which changes only when its range is computed.
-    val selectedRange by viewModel.selectedTimeRange.collectAsState()
+    val selectedRange = uiState.selectedTimeRange
     var appSortMode by rememberSaveable { mutableStateOf(AppTrafficSortMode.USAGE) }
-    // The collator binds the locale it was created with; an in-app language switch must not keep the old collation.
+    // The collator binds the locale it was created with; an in-app language switch must not keep
+    // the old collation.
     val locale = LocalConfiguration.current.locales[0]
     val appNameCollator = remember(locale) { Collator.getInstance(locale) }
     val displayedApps =
@@ -162,10 +162,14 @@ fun TrafficStatisticsScreen() {
                 key = "__time_range_tabs__",
                 tabs = timeRanges.map { it.label },
                 selectedTabIndex = selectedTabIndex,
-                onTabSelected = { index -> timeRanges.getOrNull(index)?.let(viewModel::setTimeRange) },
+                onTabSelected = { index ->
+                    timeRanges.getOrNull(index)?.let(viewModel::setTimeRange)
+                },
                 tabRowPadding = spacing.screenHorizontal,
-                // The band owns the 4dp band gutters; this adds the card's 8dp top gap, so the row-to-card spacing is
-                // one 12dp constant that stays put instead of a spacer row scrolling away under the pinned row.
+                // The band owns the 4dp band gutters; this adds the card's 8dp top gap, so the
+                // row-to-card spacing is
+                // one 12dp constant that stays put instead of a spacer row scrolling away under the
+                // pinned row.
                 bottomPadding = spacing.space8,
             )
 
@@ -206,8 +210,7 @@ private fun TrafficAppsHeader(
     val radii = AppTheme.radii
     Box(
         modifier =
-            Modifier
-                .padding(horizontal = AppTheme.spacing.screenHorizontal)
+            Modifier.padding(horizontal = AppTheme.spacing.screenHorizontal)
                 .background(
                     AppTheme.scheme.surfaceContainer,
                     RoundedCornerShape(topStart = radii.radius24, topEnd = radii.radius24),
@@ -246,7 +249,9 @@ private fun TrafficSummaryCard(
                 averageValue = chartAverage,
                 averageLabel = YumeTxt.TrafficStatistics.Summary.Average.takeIf { chartAverage != null },
                 showSelectionTip = !presentation.isToday,
-                tipTitleFor = { bar -> YumeTxt.TrafficStatistics.Summary.DayTrafficTip.format(bar.label) },
+                tipTitleFor = { bar ->
+                    YumeTxt.TrafficStatistics.Summary.DayTrafficTip.format(bar.label)
+                },
                 chartHeight = presentation.chartHeight,
                 barWidth = presentation.barWidth,
             )
@@ -345,13 +350,14 @@ private fun LazyListScope.trafficAppItems(
     }
     val maxBytes = apps.maxAttributedBytes().coerceAtLeast(1L)
     items(
-        items = apps.mapIndexed { index, usage ->
-            TrafficAppRow(
-                usage = usage,
-                progress = (usage.totalBytes.toFloat() / maxBytes.toFloat()).coerceIn(0f, 1f),
-                isLast = index == apps.lastIndex,
-            )
-        },
+        items =
+            apps.mapIndexed { index, usage ->
+                TrafficAppRow(
+                    usage = usage,
+                    progress = (usage.totalBytes.toFloat() / maxBytes.toFloat()).coerceIn(0f, 1f),
+                    isLast = index == apps.lastIndex,
+                )
+            },
         key = { row -> row.usage.appKey },
         contentType = { "traffic_app" },
     ) { row ->

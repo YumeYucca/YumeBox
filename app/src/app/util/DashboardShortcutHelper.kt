@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.app.util
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -28,28 +28,98 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.WebViewActivity
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.data.model.SubStorePanel
+import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 object DashboardShortcutHelper {
     /** Largest edge kept for a shortcut icon; launchers never draw it any bigger. */
     private const val MAX_ICON_EDGE_PX = 192
+
+    /**
+     * Older releases put the controller secret in the shortcut URL. Rewrite those pinned shortcuts to the current
+     * base-URL + backend-id form so an upgrade removes the secret from the launcher database; shortcuts whose backend
+     * no longer exists keep the panel but lose the auto-setup values.
+     */
+    fun migrateLegacyPanelShortcuts(context: Context) {
+        val pinned = runCatching {
+            ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_PINNED)
+        }
+            .getOrElse {
+                return
+            }
+        val updates = pinned.mapNotNull { info -> runCatching { migratedShortcut(context, info) }.getOrNull() }
+        if (updates.isEmpty()) return
+        runCatching { ShortcutManagerCompat.updateShortcuts(context, updates) }
+            .onFailure { Timber.w(it, "Could not migrate pinned panel shortcuts") }
+    }
+
+    private fun migratedShortcut(
+        context: Context,
+        info: ShortcutInfoCompat,
+    ): ShortcutInfoCompat? {
+        val intent = info.intent
+        if (intent.component?.packageName != context.packageName) return null
+        if (intent.component?.className != WebViewActivity::class.java.name) return null
+        val url = WebViewActivity.initialUrlOf(intent) ?: return null
+        if (!url.contains("secret=")) return null
+        val base = url.substringBefore("#/setup").substringBefore('?').trimEnd('/')
+        if (!base.isBuiltInPanelBase()) return null
+        return ShortcutInfoCompat.Builder(info)
+            .setIntent(WebViewActivity.intent(context, base, legacyBackendOf(url)?.id))
+            .build()
+    }
+
+    private fun legacyBackendOf(url: String): RemoteBackend? {
+        val parameters = Uri.parse(url)
+        val host = parameters.panelParameter("hostname") ?: return null
+        val port = parameters.panelParameter("port")?.toIntOrNull() ?: return null
+        val protocol =
+            when {
+                parameters.panelParameter("http") == "true" -> RemoteProtocol.HTTP
+                parameters.panelParameter("https") == "true" -> RemoteProtocol.HTTPS
+                else -> return null
+            }
+        val secret = parameters.panelParameter("secret")
+        return RemoteControllerStore.shared.backends.value.firstOrNull {
+            it.host == host && it.port == port && it.protocol == protocol && (secret == null || it.secret == secret)
+        }
+    }
+
+    private fun Uri.panelParameter(name: String): String? =
+        getQueryParameter(name)
+            ?: fragment
+                ?.substringAfter('?', "")
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { Uri.parse("?$it").getQueryParameter(name) }
+
+    private fun String.isBuiltInPanelBase(): Boolean =
+        SubStorePanel.entries.any { panel ->
+            panel.url(RemoteProtocol.HTTP) == this || panel.url(RemoteProtocol.HTTPS) == this
+        }
 
     suspend fun createPanelShortcut(
         context: Context,
         url: String,
         label: String,
         iconUri: Uri? = null,
+        remoteBackendId: String? = null,
     ) {
         if (url.isBlank()) return
         val icon =
             withContext(Dispatchers.IO) { iconUri?.let { loadIconFromUri(context, it) } ?: fetchFavicon(context, url) }
+        // Keep the controller secret out of the launcher database: the shortcut identifies the backend,
+        // and WebViewActivity resolves the current secret only when it opens.
         val shortcut =
-            ShortcutInfoCompat.Builder(context, "panel_" + url.hashCode())
+            ShortcutInfoCompat.Builder(context, "panel_" + (url + remoteBackendId.orEmpty()).hashCode())
                 .setShortLabel(label.ifBlank { "Dashboard" })
                 .setLongLabel(label.ifBlank { "Dashboard" })
                 .setIcon(icon)
-                .setIntent(WebViewActivity.intent(context, url))
+                .setIntent(WebViewActivity.intent(context, url, remoteBackendId))
                 .build()
         withContext(Dispatchers.Main) {
             if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {

@@ -35,18 +35,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.net.toUri
-import com.github.yumeyucca.yumebox.common.util.SubscriptionUserAgentDefaults
-import com.github.yumeyucca.yumebox.common.util.startActivitySafely
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.ThemeMode
+import com.github.yumeyucca.yumebox.core.util.SubscriptionUserAgentDefaults
 import com.github.yumeyucca.yumebox.data.model.AppLanguage
-import com.github.yumeyucca.yumebox.data.model.ThemeMode
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.label
+import com.github.yumeyucca.yumebox.presentation.util.toast
+import com.github.yumeyucca.yumebox.runtime.api.startActivitySafely
 import com.github.yumeyucca.yumebox.update.AppUpdateChannel
 import org.koin.androidx.compose.koinViewModel
 
@@ -79,8 +79,8 @@ fun AppSettingsScreen(navigator: Navigator) {
 
 @Composable
 private fun AppBehaviorSettingsSection(viewModel: AppSettingsViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
-    val section = uiState.behavior
+    val uiState = viewModel.uiState.collectAsState()
+    val section by remember(uiState) { derivedStateOf { uiState.value.behavior } }
 
     Title(YumeTxt.AppSettings.Section.Behavior)
     AppCard {
@@ -106,8 +106,8 @@ private fun AppBehaviorSettingsSection(viewModel: AppSettingsViewModel) {
 
 @Composable
 private fun AppThemeModeSettingsSection(viewModel: AppSettingsViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
-    val section = uiState.interfaceSection
+    val uiState = viewModel.uiState.collectAsState()
+    val section by remember(uiState) { derivedStateOf { uiState.value.interfaceSection } }
 
     Title(YumeTxt.AppSettings.Interface.ThemeModeTitle)
     AppCard {
@@ -135,8 +135,8 @@ private fun AppNotificationSettingsSection(onOpenNotificationSettings: () -> Uni
 
 @Composable
 private fun AppInterfaceSettingsSection(viewModel: AppSettingsViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
-    val section = uiState.interfaceSection
+    val uiState = viewModel.uiState.collectAsState()
+    val section by remember(uiState) { derivedStateOf { uiState.value.interfaceSection } }
 
     Title(YumeTxt.AppSettings.Section.Interface)
     AppCard {
@@ -201,8 +201,8 @@ private fun AppNavigationSettingsSection(viewModel: AppSettingsViewModel) {
 
 @Composable
 private fun AppPrivacySettingsSection(viewModel: AppSettingsViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
-    val section = uiState.privacy
+    val uiState = viewModel.uiState.collectAsState()
+    val section by remember(uiState) { derivedStateOf { uiState.value.privacy } }
 
     Title(YumeTxt.AppSettings.Section.Privacy)
     AppCard {
@@ -245,8 +245,8 @@ private fun AppServiceSettingsSection(viewModel: AppSettingsViewModel) {
 
 @Composable
 private fun AppNetworkSettingsSection(viewModel: AppSettingsViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
-    val section = uiState.network
+    val uiState = viewModel.uiState.collectAsState()
+    val section by remember(uiState) { derivedStateOf { uiState.value.network } }
 
     Title(YumeTxt.AppSettings.Section.Network)
     AppCard {

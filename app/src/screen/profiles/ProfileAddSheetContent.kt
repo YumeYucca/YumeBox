@@ -138,10 +138,11 @@ internal fun ProfileAddSheetContent(
     // through the exit animation, or the form fades back in (or swaps to a bare spinner) while sliding away.
     // Plain fields, not snapshot state: retaining them must not schedule another composition on every progress tick.
     val retained = remember(form.session) { RetainedProgress() }
-    if (show) SideEffect {
-        retained.progress = downloadProgress
-        retained.saving = overrideForm.busy
-    }
+    if (show)
+        SideEffect {
+            retained.progress = downloadProgress
+            retained.saving = overrideForm.busy
+        }
     val shownProgress = if (show) downloadProgress else retained.progress
     val busy = if (show) downloadProgress != null || overrideForm.busy else retained.progress != null || retained.saving
     // The header check stays visible and is only gated: an incomplete form or an in-flight page change disables it,
@@ -170,12 +171,8 @@ internal fun ProfileAddSheetContent(
         tabs = {
             AnimatedVisibility(
                 visible = !busy || tab == ConfigTab.Overrides,
-                enter =
-                    expandVertically(tween(300), expandFrom = Alignment.Top) +
-                        fadeIn(tween(220)),
-                exit =
-                    shrinkVertically(tween(260), shrinkTowards = Alignment.Top) +
-                        fadeOut(tween(180)),
+                enter = expandVertically(tween(300), expandFrom = Alignment.Top) + fadeIn(tween(220)),
+                exit = shrinkVertically(tween(260), shrinkTowards = Alignment.Top) + fadeOut(tween(180)),
             ) {
                 GlasmioSegmentedControl(
                     items =

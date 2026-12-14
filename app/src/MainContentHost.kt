@@ -78,8 +78,8 @@ import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 /**
  * Hosts the main pager (and optional tablet dual-pane shell).
  *
- * Split shell: each pane owns a Scaffold root so sheets/dialogs stay pane-local and can cover the
- * floating bottom bar on the left without spanning the full window.
+ * Split shell: each pane owns a Scaffold root so sheets/dialogs stay pane-local and can cover the floating bottom bar
+ * on the left without spanning the full window.
  */
 @Composable
 internal fun MainContentHost(
@@ -204,9 +204,7 @@ internal fun MainContentHost(
     }
 }
 
-/**
- * Which screen edges a pane actually touches; the divider-facing edge has no system bar to clear.
- */
+/** Which screen edges a pane actually touches; the divider-facing edge has no system bar to clear. */
 private enum class PaneHorizontalInset {
     Both,
     Start,
@@ -214,9 +212,8 @@ private enum class PaneHorizontalInset {
 }
 
 /**
- * Inner padding of a pager pane: the Scaffold's own insets plus the floating bottom bar's reserved
- * height when the pane draws the bar, and the system bars horizontally on whichever side the pane
- * sits.
+ * Inner padding of a pager pane: the Scaffold's own insets plus the floating bottom bar's reserved height when the pane
+ * draws the bar, and the system bars horizontally on whichever side the pane sits.
  */
 @Composable
 private fun paneInnerPadding(
@@ -256,8 +253,7 @@ private fun MainPagerHost(
     val bottomBackdrop = rememberSharedGlassBackdrop(base, pagerBackdrop)
     val controls = LocalBottomBarTrailingAction.current
     val surface = controls?.scrollSurface
-    val navigationScroll =
-        rememberGlasmioNavigationScrollState(scrollState = surface, enabled = bottomBarVisible)
+    val navigationScroll = rememberGlasmioNavigationScrollState(scrollState = surface, enabled = bottomBarVisible)
     LaunchedEffect(surface, bottomBarVisible) {
         if (surface == null || !bottomBarVisible) navigationScroll.expand()
     }
@@ -275,8 +271,7 @@ private fun MainPagerHost(
                 remember(mainInnerPadding, navigationScroll) {
                     object : PaddingValues by mainInnerPadding {
                         override fun calculateBottomPadding(): Dp {
-                            val visible =
-                                (1f - navigationScroll.compactProgress.value).coerceIn(0f, 1f)
+                            val visible = (1f - navigationScroll.compactProgress.value).coerceIn(0f, 1f)
                             return mainInnerPadding.calculateBottomPadding() +
                                 MainBottomBarDefaults.AccessoryReservation * visible
                         }
@@ -311,8 +306,7 @@ private fun MainPagerHost(
                         MainRootPageState(
                             destination = destination,
                             mainInnerPadding =
-                                if (destination == BottomBarDestination.Proxy) proxyPadding
-                                else mainInnerPadding,
+                                if (destination == BottomBarDestination.Proxy) proxyPadding else mainInnerPadding,
                             home = home,
                             isActive = destination == tabs.settled,
                             windowLayoutMode = layoutMode,
@@ -339,14 +333,9 @@ private fun MainPagerHost(
     }
 }
 
-/**
- * Glasmio reveals at the list boundary. Also reveal the accessory on a deliberate reverse scroll
- * mid-list.
- */
+/** Glasmio reveals at the list boundary. Also reveal the accessory on a deliberate reverse scroll mid-list. */
 @Composable
-private fun rememberAccessoryScrollConnection(
-    navigation: GlasmioNavigationScrollState
-): NestedScrollConnection {
+private fun rememberAccessoryScrollConnection(navigation: GlasmioNavigationScrollState): NestedScrollConnection {
     val threshold = with(LocalDensity.current) { 64.dp.toPx() }
     val driver = navigation.nestedScrollConnection
     return remember(navigation, threshold) {

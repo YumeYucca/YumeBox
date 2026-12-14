@@ -122,8 +122,7 @@ internal fun StableQrScanner(onScanned: (String) -> Unit) {
             previewView
         },
         onRelease = { _ ->
-            runCatching { boundProvider?.unbindAll() }
-                .onFailure { Timber.w(it, "Failed to release camera lifecycle") }
+            runCatching { boundProvider?.unbindAll() }.onFailure { Timber.w(it, "Failed to release camera lifecycle") }
         },
     )
 }
@@ -168,8 +167,7 @@ internal suspend fun Context.getStableCameraProvider(): ProcessCameraProvider =
 
 internal suspend fun readQrFromImage(context: Context, uri: Uri): String? {
     val inputImage =
-        runCatching { withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) } }
-            .getOrNull() ?: return null
+        runCatching { withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) } }.getOrNull() ?: return null
     return suspendCancellableCoroutine { continuation ->
         try {
             val scanner =

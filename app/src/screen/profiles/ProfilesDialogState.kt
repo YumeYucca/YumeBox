@@ -30,8 +30,8 @@ internal class ProfilesDialogState {
     /**
      * Which section the add sheet opens on. The sheet still offers its own switch while the form is editable, but the
      * add action belongs to the page tab it was invoked from: an override starts on the overrides page and a
-     * subscription on the subscriptions page. The value outlives [showAdd] so the sheet keeps rendering the same
-     * form while it exits.
+     * subscription on the subscriptions page. The value outlives [showAdd] so the sheet keeps rendering the same form
+     * while it exits.
      */
     var addSection by mutableStateOf(ConfigTab.Subscription)
         private set

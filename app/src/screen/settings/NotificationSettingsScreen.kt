@@ -54,9 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.github.yumeyucca.yumebox.common.util.ByteFormatter
-import com.github.yumeyucca.yumebox.common.util.LiveUpdateSupport
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.util.ByteFormatter
 import com.github.yumeyucca.yumebox.data.model.NotificationDisplaySettings
 import com.github.yumeyucca.yumebox.data.model.NotificationLineContent
 import com.github.yumeyucca.yumebox.data.model.NotificationLineValues
@@ -74,6 +73,7 @@ import com.github.yumeyucca.yumebox.presentation.component.TopBar
 import com.github.yumeyucca.yumebox.presentation.component.rememberAppIconBitmap
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.runtime.api.LiveUpdateSupport
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import java.time.Instant
@@ -199,17 +199,23 @@ private fun NotificationPreviewSection(
     displaySettings: NotificationDisplaySettings,
 ) {
     val context = LocalContext.current
-    val profile by homeViewModel.currentProfile.collectAsState()
-    val currentNode by homeViewModel.selectedServerName.collectAsState()
-    val trafficNow by homeViewModel.trafficNow.collectAsState()
-    val trafficTotal by homeViewModel.trafficTotal.collectAsState()
-    val isRunning by homeViewModel.isRunning.collectAsState()
+    val homeState by homeViewModel.uiState.collectAsState()
+    val profile = homeState.currentProfile
+    val currentNode = homeState.selectedServerName
+    val trafficNow = homeState.trafficNow
+    val trafficTotal = homeState.trafficTotal
+    val isRunning = homeState.isRunning
 
     val appName = remember(context) { context.applicationInfo.loadLabel(context.packageManager).toString() }
     val appIcon = rememberAppIconBitmap(context.packageName, NotificationPreviewIconPx)
-    val traffic = remember(trafficNow, isRunning) { if (isRunning) TrafficData.from(trafficNow) else TrafficData.zero }
+    val traffic =
+        remember(trafficNow, isRunning) {
+            if (isRunning) TrafficData.from(trafficNow ?: 0L) else TrafficData.zero
+        }
     val sessionTraffic =
-        remember(trafficTotal, isRunning) { if (isRunning) TrafficData.from(trafficTotal) else TrafficData.zero }
+        remember(trafficTotal, isRunning) {
+            if (isRunning) TrafficData.from(trafficTotal) else TrafficData.zero
+        }
     val previewValues =
         remember(profile, currentNode, traffic, sessionTraffic, isRunning, appName) {
             buildPreviewValues(
@@ -431,8 +437,9 @@ private fun buildPreviewValues(
         profile?.let { (it.upload + it.download).coerceAtLeast(0L) }?.takeIf { it > 0L } ?: SAMPLE_USED_BYTES
     val totalBytes = profile?.total?.coerceAtLeast(0L)?.takeIf { it > 0L } ?: SAMPLE_TOTAL_BYTES
     val sessionBytes =
-        (sessionTraffic.download + sessionTraffic.upload).coerceAtLeast(0L).takeIf { isRunning && it > 0L }
-            ?: SAMPLE_SESSION_BYTES
+        (sessionTraffic.download + sessionTraffic.upload).coerceAtLeast(0L).takeIf {
+            isRunning && it > 0L
+        } ?: SAMPLE_SESSION_BYTES
     val expiry = profile?.expire?.takeIf { it > 0L }?.let(::formatExpiryDate) ?: LocalDate.now().plusDays(7).toString()
     val downSpeed = if (isRunning) traffic.download else SAMPLE_DOWN_SPEED
     val upSpeed = if (isRunning) traffic.upload else SAMPLE_UP_SPEED
@@ -465,7 +472,10 @@ private fun NotificationPreviewCard(
     values: NotificationLineValues,
     displaySettings: NotificationDisplaySettings,
 ) {
-    val title = displaySettings.firstLine.resolve(values, displaySettings.firstLineText).ifBlank { values.profileName }
+    val title =
+        displaySettings.firstLine.resolve(values, displaySettings.firstLineText).ifBlank {
+            values.profileName
+        }
     val content = displaySettings.secondLine.resolve(values, displaySettings.secondLineText)
     val context = LocalContext.current
     val previewTime = remember(context) { DateFormat.getTimeFormat(context).format(Date()) }

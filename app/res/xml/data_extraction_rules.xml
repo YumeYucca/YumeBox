@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="mmkv/remote_controller" />
+        <exclude domain="file" path="mmkv/remote_controller.crc" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="mmkv/remote_controller" />
+        <exclude domain="file" path="mmkv/remote_controller.crc" />
+    </device-transfer>
+</data-extraction-rules>

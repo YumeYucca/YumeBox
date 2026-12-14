@@ -34,7 +34,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
-import com.github.yumeyucca.yumebox.common.util.AppLanguageManager
+import com.github.yumeyucca.yumebox.app.util.AppLanguageManager
+import com.github.yumeyucca.yumebox.app.util.buildRemotePanelUrl
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.data.model.SubStorePanel
+import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.presentation.theme.YumeTheme
 import com.github.yumeyucca.yumebox.presentation.webview.WebViewScreen
 import timber.log.Timber
@@ -42,11 +46,15 @@ import timber.log.Timber
 class WebViewActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_INITIAL_URL = "initial_url"
+        private const val EXTRA_REMOTE_BACKEND_ID = "remote_backend_id"
 
-        fun intent(context: Context, initialUrl: String): Intent =
+        internal fun initialUrlOf(intent: Intent?): String? = intent?.getStringExtra(EXTRA_INITIAL_URL)
+
+        fun intent(context: Context, initialUrl: String, remoteBackendId: String? = null): Intent =
             Intent(context, WebViewActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 putExtra(EXTRA_INITIAL_URL, initialUrl)
+                if (!remoteBackendId.isNullOrBlank()) putExtra(EXTRA_REMOTE_BACKEND_ID, remoteBackendId)
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
@@ -101,11 +109,29 @@ class WebViewActivity : ComponentActivity() {
             WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
         )
 
-        val initialUrl =
+        val loadableUrl =
             intent.getStringExtra(EXTRA_INITIAL_URL).toLoadableUrl() ?: "file://$filesDir/frontend/index.html"
 
-        setContent { YumeTheme { WebViewScreen(initialUrl = initialUrl) } }
+        setContent { YumeTheme { WebViewScreen(initialUrl = resolvePanelUrl(loadableUrl)) } }
     }
+
+    /**
+     * A pinned shortcut stores only the backend id. The secret is read here so it never lands in the launcher's
+     * database, and the controller URL is resolved only for a built-in panel host: this activity is exported, and an
+     * arbitrary external URL must never receive the bearer secret.
+     */
+    private fun resolvePanelUrl(loadableUrl: String): String {
+        val backendId = intent.getStringExtra(EXTRA_REMOTE_BACKEND_ID)?.takeIf { it.isNotBlank() } ?: return loadableUrl
+        if (!loadableUrl.isBuiltInPanelUrl()) return loadableUrl
+        val backend =
+            RemoteControllerStore.shared.backends.value.firstOrNull { it.id == backendId } ?: return loadableUrl
+        return buildRemotePanelUrl(loadableUrl, backend)
+    }
+
+    private fun String.isBuiltInPanelUrl(): Boolean =
+        SubStorePanel.entries.any { panel ->
+            panel.url(RemoteProtocol.HTTP) == this || panel.url(RemoteProtocol.HTTPS) == this
+        }
 
     // This activity is exported so pinned shortcuts can reopen it, which means any installed app
     // can hand it a URL. Only web links and the bundled frontend document may be loaded: anything

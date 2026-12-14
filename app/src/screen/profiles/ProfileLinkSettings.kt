@@ -28,13 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.store.LinkOpenMode
 import com.github.yumeyucca.yumebox.data.store.ProfileLink
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppFormDialog
 import com.github.yumeyucca.yumebox.presentation.input.AppTextField
+import com.github.yumeyucca.yumebox.presentation.util.toast
 
 @Composable
 internal fun LinkSettingsDialog(
@@ -114,7 +114,8 @@ internal fun AddLinkDialog(
                     else -> null
                 }
             if (invalid != null) {
-                // Validation is never drawn in the dialog: an inline error line resized it and read as part of the form.
+                // Validation is never drawn in the dialog: an inline error line resized it and read as part of the
+                // form.
                 context.toast(invalid)
             } else {
                 onNameChange(currentName.text)

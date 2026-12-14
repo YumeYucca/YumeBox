@@ -66,7 +66,10 @@ import org.koin.androidx.compose.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-internal enum class ConfigTab { Subscription, Overrides }
+internal enum class ConfigTab {
+    Subscription,
+    Overrides,
+}
 
 /** Which card's actions menu is on screen, and the badge it morphs out of. */
 private class ProfileActionsTarget(
@@ -86,6 +89,7 @@ internal fun ProfilesPageContent(
     isRunning: Boolean,
 ) {
     val scope = rememberCoroutineScope()
+    val uiState by profilesViewModel.uiState.collectAsState()
     val navigator = LocalNavigator.current
     var tab by LocalMainRouteArgs.current.configTab
     val subscriptionsList = rememberLazyListState()
@@ -93,15 +97,16 @@ internal fun ProfilesPageContent(
     val activeList = if (tab == ConfigTab.Subscription) subscriptionsList else overridesList
     val scrollBehavior = rememberListHeaderScrollBehavior(activeList)
     val overrides = koinViewModel<OverrideConfigViewModel>()
-    // Refresh on return from another screen, independently of pager composition and sheet dismissal.
+    // Refresh on return from another screen, independently of pager composition and sheet
+    // dismissal.
     LifecycleResumeEffect(overrides) {
         overrides.refresh()
         onPauseOrDispose {}
     }
     val overrideMenu = remember(tab, isActive) { OverrideListMenuState() }
-    val updatingProfiles by profilesViewModel.updatingProfiles.collectAsState()
+    val updatingProfiles = uiState.updatingProfiles
     val addProfile: () -> Unit = {
-        if (!state.showAdd && profilesViewModel.downloadProgress.value == null) {
+        if (!state.showAdd && uiState.downloadProgress == null) {
             state.openAdd(section = tab)
         }
     }
@@ -110,7 +115,7 @@ internal fun ProfilesPageContent(
     var actionsTarget by remember { mutableStateOf<ProfileActionsTarget?>(null) }
 
     fun onProfileAction(profile: Profile, action: ProfileAction) {
-        if (profile.uuid in profilesViewModel.updatingProfiles.value) return
+        if (profile.uuid in updatingProfiles) return
         when (action) {
             ProfileAction.Toggle -> {
                 scope.launch {
@@ -129,7 +134,7 @@ internal fun ProfilesPageContent(
     }
 
     val openProfileActions: (ProfileActionsTarget) -> Unit = { target ->
-        if (isActive && actionsTarget == null && target.profile.uuid !in profilesViewModel.updatingProfiles.value) {
+        if (isActive && actionsTarget == null && target.profile.uuid !in updatingProfiles) {
             actionsTarget = target
         }
     }
@@ -144,7 +149,9 @@ internal fun ProfilesPageContent(
         contentDescription = YumeTxt.ProfilesPage.Action.AddProfile,
     )
     val target = actionsTarget
-    val targetProfile = target?.let { current -> profiles.firstOrNull { it.uuid == current.profile.uuid } }
+    val targetProfile = target?.let { current ->
+        profiles.firstOrNull { it.uuid == current.profile.uuid }
+    }
     val showMenu = isActive && tab == ConfigTab.Subscription && targetProfile != null
     LaunchedEffect(target, showMenu) {
         if (!showMenu && actionsTarget === target) actionsTarget = null
@@ -166,18 +173,27 @@ internal fun ProfilesPageContent(
                 )
             },
         ) { innerPadding ->
-            val padding = combinePaddingValues(scrollBehavior.expandedListPadding(innerPadding), mainInnerPadding)
+            val padding =
+                combinePaddingValues(
+                    scrollBehavior.expandedListPadding(innerPadding),
+                    mainInnerPadding,
+                )
             val direction = LocalLayoutDirection.current
             ScrollingTabPager(
-                tabs = listOf(YumeTxt.ProfilesPage.SettingsDialog.SectionSubscription, YumeTxt.Override.Title),
+                tabs =
+                    listOf(
+                        YumeTxt.ProfilesPage.SettingsDialog.SectionSubscription,
+                        YumeTxt.Override.Title,
+                    ),
                 selected = tab.ordinal,
                 onSelect = { tab = ConfigTab.entries[it] },
                 scrollBehavior = scrollBehavior,
                 contentPadding = padding,
-                tabModifier = Modifier.padding(
-                    start = padding.calculateStartPadding(direction),
-                    end = padding.calculateEndPadding(direction),
-                ),
+                tabModifier =
+                    Modifier.padding(
+                        start = padding.calculateStartPadding(direction),
+                        end = padding.calculateEndPadding(direction),
+                    ),
             ) { page ->
                 if (page == ConfigTab.Overrides.ordinal) {
                     ProfileOverrides(
@@ -216,9 +232,10 @@ internal fun ProfilesPageContent(
                         val row = if (index == 0) 0 else index + 2
                         val layout = overridesList.layoutInfo
                         val bottom = layout.viewportEndOffset - layout.afterContentPadding
-                        val visible = layout.visibleItemsInfo.any {
-                            it.key == id && it.offset >= 0 && it.offset + it.size <= bottom
-                        }
+                        val visible =
+                            layout.visibleItemsInfo.any {
+                                it.key == id && it.offset >= 0 && it.offset + it.size <= bottom
+                            }
                         if (tab != ConfigTab.Overrides) {
                             overridesList.requestScrollToItem(row)
                         } else if (!visible) {
@@ -292,7 +309,9 @@ private fun ProfilesList(
                     profile = profile,
                     isDownloading = profile.uuid in updatingProfiles,
                     animateWave = playIllustration,
-                    onActionsClick = { anchor, bounds -> onActionsOpen(ProfileActionsTarget(profile, anchor, bounds)) },
+                    onActionsClick = { anchor, bounds ->
+                        onActionsOpen(ProfileActionsTarget(profile, anchor, bounds))
+                    },
                     modifier = Modifier.longPressDraggableHandle(),
                 )
             }

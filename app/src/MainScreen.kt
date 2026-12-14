@@ -30,8 +30,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.github.yumeyucca.yumebox.common.util.buildRemotePanelUrl
-import com.github.yumeyucca.yumebox.common.util.requiresLocalNetworkPermission
+import com.github.yumeyucca.yumebox.app.util.buildRemotePanelUrl
+import com.github.yumeyucca.yumebox.app.util.requiresLocalNetworkPermission
 import com.github.yumeyucca.yumebox.data.model.SubStorePanel
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
@@ -72,10 +72,14 @@ internal fun MainScreen(
     val windowLayoutMode = rememberWindowLayoutMode()
     val appSettingsViewModel = koinViewModel<AppSettingsViewModel>()
     val homeViewModel = koinViewModel<HomeViewModel>()
+    // The pager only needs two low-frequency fields; collecting the whole home state here would
+    // recompose the shell on every traffic tick.
+    val homeState = homeViewModel.uiState.collectAsState()
+    val nodesEverReady by remember(homeState) { derivedStateOf { homeState.value.nodesEverReady } }
+    val vpnPrepareIntent by remember(homeState) { derivedStateOf { homeState.value.vpnPrepareIntent } }
     val featureStore = koinInject<FeatureStore>()
     val remoteControllerStore = koinInject<RemoteControllerStore>()
     val localNetworkGate = rememberLocalNetworkGate()
-    val nodesEverReady by homeViewModel.nodesEverReady.collectAsState()
     val pageModel =
         rememberMainPageModel(
             initialDestination = initialDestination,
@@ -123,7 +127,6 @@ internal fun MainScreen(
             homeViewModel.onVpnPermissionResult(result.resultCode == Activity.RESULT_OK)
         }
 
-    val vpnPrepareIntent by homeViewModel.vpnPrepareIntent.collectAsState()
     LaunchedEffect(vpnPrepareIntent) {
         val intent = vpnPrepareIntent ?: return@LaunchedEffect
         // A stripped build can ship without the consent activity, and an exception out of the

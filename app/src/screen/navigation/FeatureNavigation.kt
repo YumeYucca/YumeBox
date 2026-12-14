@@ -25,8 +25,7 @@ package com.github.yumeyucca.yumebox.screen.navigation
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.WebViewActivity
-import com.github.yumeyucca.yumebox.common.util.DashboardShortcutHelper
-import com.github.yumeyucca.yumebox.common.util.buildRemotePanelUrl
+import com.github.yumeyucca.yumebox.app.util.DashboardShortcutHelper
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.screen.FeatureContent
@@ -35,7 +34,12 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /** What the panel-shortcut dialog is being opened for. */
-@Immutable private data class PanelShortcutRequest(val url: String, val label: String)
+@Immutable
+private data class PanelShortcutRequest(
+    val url: String,
+    val label: String,
+    val remoteBackendId: String?,
+)
 
 @Composable
 fun FeatureScreen(navigator: Navigator) {
@@ -51,8 +55,12 @@ fun FeatureScreen(navigator: Navigator) {
     FeatureContent(
         onOpenInAppUrl = { url -> WebViewActivity.start(context, url) },
         onCreatePanelShortcut = { url, label ->
-            val targetUrl = remoteControllerStore.activeBackend()?.let { buildRemotePanelUrl(url, it) } ?: url
-            shortcutRequest = PanelShortcutRequest(url = targetUrl, label = label)
+            shortcutRequest =
+                PanelShortcutRequest(
+                    url = url,
+                    label = label,
+                    remoteBackendId = remoteControllerStore.activeBackend()?.id,
+                )
             shortcutDialogVisible = true
         },
     )
@@ -70,6 +78,7 @@ fun FeatureScreen(navigator: Navigator) {
                         url = request.url,
                         label = name,
                         iconUri = iconUri,
+                        remoteBackendId = request.remoteBackendId,
                     )
                 }
                 shortcutDialogVisible = false

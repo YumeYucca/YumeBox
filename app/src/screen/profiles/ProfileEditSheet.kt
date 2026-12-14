@@ -26,6 +26,7 @@ import android.content.Context
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,11 +36,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import com.github.yumeyucca.yumebox.common.util.formatDateTime
-import com.github.yumeyucca.yumebox.common.util.toast
-import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
+import com.github.yumeyucca.yumebox.core.util.formatDateTime
+import com.github.yumeyucca.yumebox.core.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
 import com.github.yumeyucca.yumebox.presentation.component.PagerFormSheet
@@ -51,6 +51,7 @@ import com.github.yumeyucca.yumebox.presentation.navigation.LocalNavigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.util.readDisplaySize
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.runtime.service.util.sendProfileChanged
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
@@ -92,7 +93,8 @@ internal fun ProfileEditSheet(
     val navigator = LocalNavigator.current
     val configPreviewSlot = LocalConfigPreviewSlot.current
     val scope = rememberCoroutineScope()
-    val isRunning by homeViewModel.isRunning.collectAsState()
+    val homeState = homeViewModel.uiState.collectAsState()
+    val isRunning by remember(homeState) { derivedStateOf { homeState.value.isRunning } }
     val draft = rememberProfileEditDraft(profileId = profile.uuid.toString(), profile = profile, session = session)
     val pickConfigFile = rememberProfileEditFilePicker(context = context, draft = draft)
     val updatedAtText = remember(profile.updatedAt) { formatUpdatedAt(profile.updatedAt) }

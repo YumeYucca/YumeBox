@@ -20,14 +20,14 @@
 package com.github.yumeyucca.yumebox.update
 
 import android.app.Application
-import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
-import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.BuildInfo
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.update.AppUpdateManifest
 import com.github.yumeyucca.yumebox.data.update.AppUpdateRepository
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest

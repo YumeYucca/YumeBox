@@ -36,8 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.feature.meta.presentation.component.ConnectionCard
+import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionState
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionTab
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionViewModel
+import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.buildFilteredConnections
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
@@ -49,6 +51,8 @@ import com.github.yumeyucca.yumebox.presentation.search.pageSearchClearance
 import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
 /** Tab label, listed in [ConnectionTab] order; the segmented row indexes tabs by ordinal. */
@@ -63,18 +67,33 @@ private val ConnectionTab.label: String
 @Composable
 fun ConnectionScreen(navigator: Navigator) {
     val viewModel = koinViewModel<ConnectionViewModel>()
-    val screen by viewModel.screenState.collectAsState()
+    val screen by viewModel.uiState.collectAsState()
+    // Filtering and sorting a long connection list is off-main work; the state flow that used to do this in the view
+    // model is gone, so keep the projection off the composition thread here.
+    val filteredConnections by
+        produceState(
+            initialValue = emptyList<ConnectionInfo>(),
+            screen.snapshot,
+            screen.searchQuery,
+            screen.sortBy,
+            screen.selectedTab,
+        ) {
+            value = withContext(Dispatchers.Default) { buildFilteredConnections(screen) }
+        }
     val search = rememberPageSearchState()
     val scrollBehavior = rememberAppScrollBehavior()
     val mainListState = rememberLazyListState()
 
-    // Polling runs in the view model scope, so it has to stop with the screen: pushing the detail page disposes this
-    // composition while the view model survives, and the loop would otherwise keep querying the core unseen.
+    // Polling runs in the view model scope, so it has to stop with the screen: pushing the detail
+    // page disposes this
+    // composition while the view model survives, and the loop would otherwise keep querying the
+    // core unseen.
     DisposableEffect(viewModel) {
         viewModel.startPolling()
         onDispose {
             viewModel.stopPolling()
-            // The query outlives this composition in the activity-scoped view model; clear it so a restored page cannot
+            // The query outlives this composition in the activity-scoped view model; clear it so a
+            // restored page cannot
             // stay filtered with no visible search UI.
             viewModel.setSearchQuery("")
         }
@@ -88,7 +107,7 @@ fun ConnectionScreen(navigator: Navigator) {
         navigator.push(
             Route.ConnectionDetail(
                 connectionId = connection.id,
-                canInterrupt = screen.state.selectedTab == ConnectionTab.ACTIVE,
+                canInterrupt = screen.selectedTab == ConnectionTab.ACTIVE,
             )
         )
     }
@@ -107,6 +126,7 @@ fun ConnectionScreen(navigator: Navigator) {
     Box(modifier = Modifier.fillMaxSize()) {
         ConnectionListScaffold(
             screen = screen,
+            filteredConnections = filteredConnections,
             search = search,
             scrollBehavior = scrollBehavior,
             listState = mainListState,
@@ -115,7 +135,7 @@ fun ConnectionScreen(navigator: Navigator) {
         )
 
         search.PageSearchLayout(
-            query = screen.state.searchQuery,
+            query = screen.searchQuery,
             onQueryChange = viewModel::setSearchQuery,
             placeholder = YumeTxt.Connection.SearchHint,
         )
@@ -126,7 +146,8 @@ fun ConnectionScreen(navigator: Navigator) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConnectionListScaffold(
-    screen: ConnectionViewModel.ConnectionScreenState,
+    screen: ConnectionState,
+    filteredConnections: List<ConnectionInfo>,
     search: PageSearchState,
     scrollBehavior: AppScrollBehavior,
     listState: LazyListState,
@@ -136,11 +157,11 @@ private fun ConnectionListScaffold(
     val spacing = AppTheme.spacing
     val tabs = ConnectionTab.entries.map { it.label }
     val selectTab: (Int) -> Unit = { onTabSelected(ConnectionTab.entries[it]) }
-    val emptyScene = if (screen.state.searchQuery.isNotEmpty()) EmptyScene.Search else EmptyScene.Inbox
+    val emptyScene = if (screen.searchQuery.isNotEmpty()) EmptyScene.Search else EmptyScene.Inbox
     val emptyTitle =
         when {
-            screen.state.isLoading -> YumeTxt.Connection.Loading
-            screen.state.searchQuery.isNotEmpty() -> YumeTxt.Connection.NoResults
+            screen.isLoading -> YumeTxt.Connection.Loading
+            screen.searchQuery.isNotEmpty() -> YumeTxt.Connection.NoResults
             else -> YumeTxt.Connection.Empty
         }
 
@@ -153,10 +174,12 @@ private fun ConnectionListScaffold(
             )
         }
     ) { innerPadding ->
-        // The docked search pill follows the keyboard; without the same inset the list's last rows stay behind it.
+        // The docked search pill follows the keyboard; without the same inset the list's last rows
+        // stay behind it.
         val imeBottom = if (search.isActive) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
-        if (screen.filteredConnections.isEmpty()) {
-            // A lazy item wraps its content. Give the illustration the space left after measuring the tabs instead.
+        if (filteredConnections.isEmpty()) {
+            // A lazy item wraps its content. Give the illustration the space left after measuring
+            // the tabs instead.
             val systemBottom = rememberStandalonePageMainPadding().calculateBottomPadding()
             val bottom = maxOf(innerPadding.calculateBottomPadding(), systemBottom, imeBottom)
             Column(
@@ -169,7 +192,7 @@ private fun ConnectionListScaffold(
             ) {
                 SegmentedTabRow(
                     tabs = tabs,
-                    selectedTabIndex = screen.state.selectedTab.ordinal,
+                    selectedTabIndex = screen.selectedTab.ordinal,
                     onTabSelected = selectTab,
                     modifier = Modifier.padding(vertical = UiDp.dp4),
                 )
@@ -198,12 +221,12 @@ private fun ConnectionListScaffold(
             stickySegmentedTabs(
                 key = "__connection_tabs__",
                 tabs = tabs,
-                selectedTabIndex = screen.state.selectedTab.ordinal,
+                selectedTabIndex = screen.selectedTab.ordinal,
                 onTabSelected = selectTab,
                 tabRowPadding = UiDp.dp0,
             )
 
-            connectionItems(screen.filteredConnections, onOpenConnection)
+            connectionItems(filteredConnections, onOpenConnection)
 
             pageSearchClearance(search.isActive)
         }

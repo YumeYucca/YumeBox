@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.app.util
 
 import android.content.Intent
 import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate

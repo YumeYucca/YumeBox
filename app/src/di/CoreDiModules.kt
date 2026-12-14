@@ -22,17 +22,21 @@ package com.github.yumeyucca.yumebox.di
 
 import com.github.yumeyucca.yumebox.BuildInfo
 import com.github.yumeyucca.yumebox.analytics.ANALYTICS_ENDPOINT
-import com.github.yumeyucca.yumebox.common.util.AppLanguageManager
+import com.github.yumeyucca.yumebox.app.util.AppLanguageManager
 import com.github.yumeyucca.yumebox.core.model.ConnectionSnapshot
 import com.github.yumeyucca.yumebox.data.analytics.AnonymousAnalyticsReporter
 import com.github.yumeyucca.yumebox.data.controller.*
 import com.github.yumeyucca.yumebox.data.store.*
 import com.github.yumeyucca.yumebox.data.store.room.createTrafficStatisticsDao
 import com.github.yumeyucca.yumebox.data.update.AppUpdateRepository
+import com.github.yumeyucca.yumebox.runtime.api.PreviewRuntimeControl
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeControl
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
+import com.github.yumeyucca.yumebox.runtime.api.RuntimePreferences
 import com.github.yumeyucca.yumebox.runtime.client.ProfilesRepository
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -58,28 +62,28 @@ val appFoundationModule = module {
         CoroutineScope(
             SupervisorJob() +
                 Dispatchers.Default +
-                CoroutineExceptionHandler { _, error -> Timber.e(error, "Uncaught failure in the application scope") }
+                CoroutineExceptionHandler { _, error ->
+                    Timber.e(error, "Uncaught failure in the application scope")
+                }
         )
     }
 
     single { MMKVProvider() }
-    mmkv("profiles")
-    mmkv("settings")
-    mmkv("network_settings")
-    mmkv("substore")
-    mmkv("proxy_display")
     mmkv("traffic_statistics")
-    mmkv("profile_links")
     mmkv("service_cache")
-    mmkv("override_bindings")
-    mmkv("remote_controller")
 
-    single { AppSettingsStore(get<MMKV>(named("settings"))) }
-    single { NetworkSettingsStore(get(named("network_settings"))) }
-    single { RemoteControllerStore(get(named("remote_controller"))) }
-    single { ProfileLinksStore(get(named("profile_links"))) }
-    single { FeatureStore(get(named("substore"))) }
-    single { ProxyDisplaySettingsStore(get(named("proxy_display"))) }
+    // Stores cache one StateFlow per instance, so every consumer must receive this exact object;
+    // the
+    // `shared` instances are also what Android services and runtime factories construct for
+    // themselves.
+    single { AppSettingsStore.shared }
+    single { NetworkSettingsStore.shared }
+    single { RemoteControllerStore.shared }
+    single { RuntimePreferencesStore(get(), get()) }
+    single<RuntimePreferences> { get<RuntimePreferencesStore>() }
+    single { ProfileLinksStore.shared }
+    single { FeatureStore.shared }
+    single { ProxyDisplaySettingsStore.shared }
 
     single { createTrafficStatisticsDao(androidApplication()) }
     single { TrafficStatisticsStore(get(named("traffic_statistics")), get()) }
@@ -119,17 +123,13 @@ val appDataRuntimeModule = module {
             restartProxy = { mode -> proxyFacade.reloadProxy(mode) },
         )
     }
+    single<RuntimeCoreGateway> { ServiceRuntimeCoreGateway(androidContext()) }
     single {
-        val appContext = androidContext()
         ProvidersController(
-            context = appContext,
-            queryProvidersAction = {
-                RuntimeAccess.connect(appContext)
-                RuntimeAccess.core().queryProviders()
-            },
+            context = androidContext(),
+            queryProvidersAction = { get<RuntimeCoreGateway>().core().queryProviders() },
             updateProviderAction = { type, name ->
-                RuntimeAccess.connect(appContext)
-                RuntimeAccess.core().updateProvider(type, name)
+                get<RuntimeCoreGateway>().core().updateProvider(type, name)
             },
         )
     }
@@ -151,9 +151,24 @@ val appDataRuntimeModule = module {
         )
     }
 
-    single { ProxyFacade(androidContext(), get(), get()) }
+    // One coordinator backs both runtime seams: the lifecycle commands and the preview process it
+    // owns.
+    single<RuntimeControl> { RuntimeCoordinator }
+    single<PreviewRuntimeControl> { RuntimeCoordinator }
+    single { RuntimeCoordinator.delayStore }
+    single {
+        ProxyFacade(
+            context = androidContext(),
+            preferences = get(),
+            control = get(),
+            previewControl = get(),
+            gateway = get(),
+            delayStore = get(),
+            route = { RuntimeCoordinator.routeNow() },
+        )
+    }
     single { AppIdentityResolver(androidContext()) }
-    single { ProfilesRepository(androidContext()) }
+    single { ProfilesRepository(androidContext(), get()) }
     single {
         val proxyFacade = get<ProxyFacade>()
         AppTrafficStatisticsCollector(

@@ -32,7 +32,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.model.RunMode
+import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
@@ -46,9 +46,9 @@ import io.github.yumeyucca.lucide.Lucide
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Network settings entry point. Top: a "run mode" dropdown row listing VpnService, Tun and eBPF. `VpnService` is
- * always selectable; Tun needs root and eBPF needs root plus an eBPF-capable kernel, and an unavailable mode is greyed
- * out in the list instead of being hidden. Below: advanced options (service config + disable-overrides) and the kernel
+ * Network settings entry point. Top: a "run mode" dropdown row listing VpnService, Tun and eBPF. `VpnService` is always
+ * selectable; Tun needs root and eBPF needs root plus an eBPF-capable kernel, and an unavailable mode is greyed out in
+ * the list instead of being hidden. Below: advanced options (service config + disable-overrides) and the kernel
  * section: the installed-kernel picker is the same dropdown as the run mode, and the remote-kernel list is a checkmark
  * sheet in the notification-settings style.
  */
@@ -56,7 +56,7 @@ import org.koin.androidx.compose.koinViewModel
 fun NetworkSettingsScreen(navigator: Navigator) {
     val scrollBehavior = rememberAppScrollBehavior()
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
-    val screen by viewModel.networkScreenState.collectAsState()
+    val screen by viewModel.uiState.collectAsState()
     val disableAllOverride = screen.disableAllOverride
     val runMode = screen.runMode
     // Root modes are only selectable when root is granted; otherwise their list entries are
@@ -194,7 +194,7 @@ private fun AdvancedOptionsSection(
 /** Installed-kernel dropdown plus the row that opens the remote-kernel sheet. */
 @Composable
 private fun KernelSection(
-    screen: NetworkSettingsViewModel.NetworkSettingsScreenState,
+    screen: NetworkSettingsUiState,
     onSelectKernel: (String) -> Unit,
     onOpenKernelDownload: () -> Unit,
 ) {
@@ -258,25 +258,28 @@ private fun kernelLabel(id: String, commit: String? = null, name: String? = null
 private fun KernelDownloadSheet(
     show: Boolean,
     session: Int,
-    screen: NetworkSettingsViewModel.NetworkSettingsScreenState,
+    screen: NetworkSettingsUiState,
     onRefresh: () -> Unit,
     onDownload: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberGlasmioSheetState()
-    // The view model owns the only busy signal: a fetch or install collapses the body, then the list grows back with
+    // The view model owns the only busy signal: a fetch or install collapses the body, then the
+    // list grows back with
     // the same size animation. Re-opening never re-enters the busy state on its own.
     val rows = screen.kernels
     val failure = screen.kernelFailure
-    // Keep the last operation through the exit animation: a successful install clears it in the same frame the sheet
+    // Keep the last operation through the exit animation: a successful install clears it in the
+    // same frame the sheet
     // hides, and without this the collapsing panel would swap to the list while sliding away.
     var lastOperation by remember(session) { mutableStateOf<KernelOperation?>(null) }
     if (show) SideEffect { lastOperation = screen.kernelOperation }
     val operation = if (show) screen.kernelOperation else lastOperation
     val busy = operation != null
-    var selectedIds by remember(session, rows) {
-        mutableStateOf<Set<String>>(rows.mapTo(mutableSetOf()) { it.id })
-    }
+    var selectedIds by
+        remember(session, rows) {
+            mutableStateOf<Set<String>>(rows.mapTo(mutableSetOf()) { it.id })
+        }
     AppBottomSheet(
         show = show,
         title = YumeTxt.NetworkSettings.Kernel.DownloadTitle,
@@ -306,17 +309,20 @@ private fun KernelDownloadSheet(
                 val labels = YumeTxt.NetworkSettings.Kernel
                 EmptyState(
                     scene = if (failure == null) EmptyScene.Inbox else EmptyScene.Offline,
-                    title = when (failure) {
-                        KernelFailure.Fetch -> labels.FetchFailed
-                        KernelFailure.Download -> labels.DownloadFailed
-                        null -> labels.DownloadTitle
-                    },
+                    title =
+                        when (failure) {
+                            KernelFailure.Fetch -> labels.FetchFailed
+                            KernelFailure.Download -> labels.DownloadFailed
+                            null -> labels.DownloadTitle
+                        },
                     action = {
                         GlasmioGroupedList {
                             GlasmioListRow(
                                 title = if (downloadFailed) labels.DownloadButton else labels.RefreshTitle,
                                 showDisclosure = false,
-                                onClick = { if (downloadFailed) onDownload(selectedIds) else onRefresh() },
+                                onClick = {
+                                    if (downloadFailed) onDownload(selectedIds) else onRefresh()
+                                },
                             )
                         }
                     },
@@ -332,8 +338,7 @@ private fun KernelDownloadSheet(
                             modifier =
                                 Modifier.semantics {
                                     role = Role.Checkbox
-                                    toggleableState =
-                                        if (checked) ToggleableState.On else ToggleableState.Off
+                                    toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
                                 },
                             trailing = {
                                 if (checked) {

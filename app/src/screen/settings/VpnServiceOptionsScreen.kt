@@ -38,8 +38,9 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun VpnServiceOptionsScreen() {
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
-    val tunOptions by viewModel.tunServiceOptionsUiState.collectAsState()
-    val stack by viewModel.tunStack.state.collectAsState()
+    val screen by viewModel.uiState.collectAsState()
+    val tun = screen.network.tun
+    val stack = tun.stack
 
     ServiceOptionsPage(YumeTxt.NetworkSettings.Section.VpnOptions) {
         item {
@@ -62,7 +63,7 @@ fun VpnServiceOptionsScreen() {
                     title = YumeTxt.NetworkSettings.VpnOptions.BypassPrivateTitle,
                     behavior =
                         AppSettingsBehavior.Toggle(
-                            checked = tunOptions.common.bypassPrivateNetwork,
+                            checked = screen.network.bypassPrivateNetwork,
                             onCheckedChange = viewModel::onBypassPrivateNetworkChange,
                         ),
                 )
@@ -70,7 +71,7 @@ fun VpnServiceOptionsScreen() {
                     title = YumeTxt.NetworkSettings.VpnOptions.AllowBypassTitle,
                     behavior =
                         AppSettingsBehavior.Toggle(
-                            checked = tunOptions.allowBypass,
+                            checked = screen.network.allowBypass,
                             onCheckedChange = viewModel::onAllowBypassChange,
                         ),
                 )
@@ -78,7 +79,7 @@ fun VpnServiceOptionsScreen() {
                     title = YumeTxt.NetworkSettings.VpnOptions.SystemProxyTitle,
                     behavior =
                         AppSettingsBehavior.Toggle(
-                            checked = tunOptions.systemProxy,
+                            checked = screen.network.systemProxy,
                             onCheckedChange = viewModel::onSystemProxyChange,
                         ),
                 )
@@ -92,7 +93,7 @@ fun VpnServiceOptionsScreen() {
                     title = YumeTxt.NetworkSettings.VpnOptions.DnsHijackTitle,
                     behavior =
                         AppSettingsBehavior.Toggle(
-                            checked = tunOptions.common.dnsHijack,
+                            checked = screen.network.dnsHijack,
                             onCheckedChange = viewModel::onDnsHijackChange,
                         ),
                 )
@@ -100,7 +101,7 @@ fun VpnServiceOptionsScreen() {
                     title = YumeTxt.NetworkSettings.VpnOptions.EnableIpv6Title,
                     behavior =
                         AppSettingsBehavior.Toggle(
-                            checked = tunOptions.common.enableIPv6,
+                            checked = screen.network.enableIPv6,
                             onCheckedChange = viewModel::onEnableIPv6Change,
                         ),
                 )

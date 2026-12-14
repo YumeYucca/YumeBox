@@ -23,8 +23,13 @@ package com.github.yumeyucca.yumebox.screen.profiles
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.FetchStatus
 import com.github.yumeyucca.yumebox.presentation.base.LoadableState
+import com.github.yumeyucca.yumebox.runtime.api.Profile
+import java.util.UUID
 
 data class ProfilesUiState(
+    val profiles: List<Profile> = emptyList(),
+    val updatingProfiles: Set<UUID> = emptySet(),
+    val downloadProgress: DownloadProgress? = null,
     override val isLoading: Boolean = false,
     override val error: String? = null,
     override val message: String? = null,

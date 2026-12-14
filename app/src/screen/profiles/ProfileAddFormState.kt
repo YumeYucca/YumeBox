@@ -47,6 +47,7 @@ internal class ProfileAddFormState {
     val ageSecretKey = mutableStateOf(TextFieldValue())
     var overrideForm by mutableStateOf(OverrideAddForm())
         private set
+
     var session by mutableIntStateOf(0)
         private set
 

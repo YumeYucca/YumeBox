@@ -22,44 +22,48 @@
 
 package com.github.yumeyucca.yumebox.screen.settings
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
-import com.github.yumeyucca.yumebox.data.model.RemoteBackend
-import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import kotlinx.coroutines.flow.*
 
 class RemoteControllerViewModel(
-    application: Application,
     private val store: RemoteControllerStore,
     private val proxyFacade: ProxyFacade,
-) : AndroidViewModel(application) {
-    val controllerEnabled: StateFlow<Boolean> =
-        store.controllerEnabled.state.stateInWhileSubscribed(
-            viewModelScope,
-            store.controllerEnabled.value,
+) :
+    ContractStateViewModel<RemoteControllerViewModel.SectionState, Unit>(
+        SectionState(
+            controllerEnabled = store.controllerEnabled.value,
+            backends = store.backends.value,
+            activeBackendId = store.activeBackendId.value,
         )
-
-    val backends: StateFlow<List<RemoteBackend>> =
-        store.backends.state.stateInWhileSubscribed(viewModelScope, store.backends.value)
-
-    val activeBackendId: StateFlow<String> =
-        store.activeBackendId.state.stateInWhileSubscribed(
-            viewModelScope,
-            store.activeBackendId.value,
-        )
-
+    ) {
     data class SectionState(
         val controllerEnabled: Boolean = false,
         val backends: List<RemoteBackend> = emptyList(),
         val activeBackendId: String = "",
-    )
+        override val isLoading: Boolean = false,
+        override val error: String? = null,
+        override val message: String? = null,
+    ) : LoadableState<SectionState> {
+        override fun withLoading(loading: Boolean): SectionState = copy(isLoading = loading)
 
-    val sectionState: StateFlow<SectionState> =
-        combine(controllerEnabled, backends, activeBackendId) { enabled, list, activeId ->
+        override fun withError(error: String?): SectionState = copy(error = error)
+
+        override fun withMessage(message: String?): SectionState = copy(message = message)
+    }
+
+    override val uiState: StateFlow<SectionState> =
+        combine(
+                store.controllerEnabled.state,
+                store.backends.state,
+                store.activeBackendId.state,
+            ) { enabled, list, activeId ->
                 SectionState(
                     controllerEnabled = enabled,
                     backends = list,
@@ -76,7 +80,8 @@ class RemoteControllerViewModel(
             )
 
     fun setEnabled(enabled: Boolean) {
-        // The section always renders the first backend when the id is blank; select it so isWanted() agrees.
+        // The section always renders the first backend when the id is blank; select it so
+        // isWanted() agrees.
         if (enabled && store.activeBackendId.value.isBlank()) {
             store.backends.value.firstOrNull()?.let { store.activeBackendId.set(it.id) }
         }
@@ -127,7 +132,8 @@ class RemoteControllerViewModel(
         val remaining = store.backends.value.filterNot { it.id == id }
         store.backends.set(remaining)
         if (wasActive) {
-            // Keep the toggle and isWanted() in sync: fall through to the next backend, or turn the mode off.
+            // Keep the toggle and isWanted() in sync: fall through to the next backend, or turn the
+            // mode off.
             val nextId = remaining.firstOrNull()?.id.orEmpty()
             store.activeBackendId.set(nextId)
             if (nextId.isBlank()) store.controllerEnabled.set(false)

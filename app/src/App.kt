@@ -23,20 +23,22 @@ package com.github.yumeyucca.yumebox
 import android.app.Application
 import android.content.ComponentName
 import android.content.res.Configuration
-import com.github.yumeyucca.yumebox.common.util.AppLanguageManager
-import com.github.yumeyucca.yumebox.common.util.PlatformIdentifier
+import com.github.yumeyucca.yumebox.app.util.AppLanguageManager
+import com.github.yumeyucca.yumebox.app.util.DashboardShortcutHelper
 import com.github.yumeyucca.yumebox.core.Global
-import com.github.yumeyucca.yumebox.core.util.AppVisibilityTracker
-import com.github.yumeyucca.yumebox.core.util.StartupTaskCoordinator
-import com.github.yumeyucca.yumebox.core.util.runtimeHomeDir
+import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
+import com.github.yumeyucca.yumebox.core.util.PlatformIdentifier
 import com.github.yumeyucca.yumebox.data.analytics.AnonymousAnalyticsReporter
 import com.github.yumeyucca.yumebox.data.controller.AppTrafficStatisticsCollector
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.di.appModule
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.CustomRoutingBootstrapper
+import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
 import com.github.yumeyucca.yumebox.runtime.api.Components
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
+import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStoreMigration
 import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
 import com.github.yumeyucca.yumebox.substore.util.AppUtil
 import com.tencent.mmkv.MMKV
@@ -94,9 +96,9 @@ class App : Application() {
     /**
      * Copies any crash report left by the previous run into the public Downloads folder.
      *
-     * TEMPORARY DIAGNOSTIC: the dump is written where the dead process could still write, which on a modern device is
-     * the app's own directory and hard to reach without a cable. Publishing it on the next start makes the file
-     * reachable from any file manager. Remove with [installCrashDump].
+     * Debug diagnostic: the dump is written where the dead process could still write, which on a modern device is the
+     * app's own directory and hard to reach without a cable. Debug builds publish it on the next start so the file is
+     * reachable from any file manager; release builds keep dumps app-private.
      */
     private fun publishPendingCrashReports() {
         listOfNotNull(getExternalFilesDir(null), cacheDir, filesDir).forEach { dir ->
@@ -137,7 +139,11 @@ class App : Application() {
         installCrashDump()
         // File listing and a MediaStore copy on the main thread would sit in front of Koin and the
         // first frame; the diagnostic sweep has no ordering requirement with the rest of startup.
-        startupScope.launch(Dispatchers.IO) { publishPendingCrashReports() }
+        // The public Downloads copy is a debug-only diagnostic; release dumps stay in app-private
+        // storage.
+        if (BuildInfo.DEBUG) {
+            startupScope.launch(Dispatchers.IO) { publishPendingCrashReports() }
+        }
         AppVisibilityTracker.register(this)
         if (BuildInfo.DEBUG && Timber.forest().isEmpty()) {
             Timber.plant(Timber.DebugTree())
@@ -145,6 +151,12 @@ class App : Application() {
 
         Global.init(this)
         MMKV.initialize(this)
+        // Finish the settings-key migration before Koin creates the first store; a service that starts
+        // from a system broadcast may read these keys without the UI having been opened.
+        ServiceStoreMigration.run()
+        // Shortcuts pinned by older releases still contain the controller secret; rewrite them
+        // after MMKV is ready so the launcher database no longer holds it.
+        startupScope.launch(Dispatchers.IO) { DashboardShortcutHelper.migrateLegacyPanelShortcuts(this@App) }
 
         // Runtime notifications/tiles jump to these activities; the runtime layer must not
         // name app classes, so the entry points are injected here.

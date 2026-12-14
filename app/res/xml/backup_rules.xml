@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Remote-controller secrets are Keystore-encrypted; the key is not restorable, so auto-backup must not copy the
+     ciphertext to another device. Profiles and ordinary settings stay eligible. -->
+<full-backup-content>
+    <exclude domain="file" path="mmkv/remote_controller" />
+    <exclude domain="file" path="mmkv/remote_controller.crc" />
+</full-backup-content>

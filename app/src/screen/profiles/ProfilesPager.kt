@@ -35,8 +35,12 @@ fun ProfilesPager(
 ) {
     val profilesViewModel = koinViewModel<ProfilesViewModel>()
     val homeViewModel = koinViewModel<HomeViewModel>()
-    val profiles by profilesViewModel.profiles.collectAsState()
-    val isRunning by homeViewModel.isRunning.collectAsState()
+    // Project only the fields this pager passes down: a download-progress or traffic tick must not
+    // recompose the whole pager shell.
+    val profilesState = profilesViewModel.uiState.collectAsState()
+    val profiles by remember(profilesState) { derivedStateOf { profilesState.value.profiles } }
+    val homeState = homeViewModel.uiState.collectAsState()
+    val isRunning by remember(homeState) { derivedStateOf { homeState.value.isRunning } }
     val dialogs = rememberProfilesDialogState()
     val pendingImportUrl by MainActivity.pendingImportUrl.collectAsState()
     LaunchedEffect(pendingImportUrl) {

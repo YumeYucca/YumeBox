@@ -30,13 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.model.RemoteBackend
-import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.input.AppTextField
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.screen.settings.RemoteControllerViewModel
 import org.koin.androidx.compose.koinViewModel
 
@@ -45,7 +45,7 @@ fun RemoteControllerSection(
     viewModel: RemoteControllerViewModel = koinViewModel(),
     onRequestLocalNetworkPermission: (RemoteBackend, () -> Unit) -> Unit = { _, action -> action() },
 ) {
-    val section by viewModel.sectionState.collectAsState()
+    val section by viewModel.uiState.collectAsState()
     val controllerEnabled = section.controllerEnabled
     val backends = section.backends
     val activeBackendId = section.activeBackendId

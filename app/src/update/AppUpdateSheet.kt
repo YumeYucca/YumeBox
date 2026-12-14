@@ -34,8 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.util.ByteFormatter
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheetConfirmAction
 import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
@@ -68,10 +68,11 @@ internal fun AppUpdateSheet(
         onDismissFinished = { lastVisible = null },
         busy = download != null,
         busyCompact = true,
-        busyText = download?.let { progress ->
-            val downloading = YumeTxt.ProfilesPage.Progress.Downloading
-            progress.percent?.let { "$downloading $it%" } ?: downloading
-        },
+        busyText =
+            download?.let { progress ->
+                val downloading = YumeTxt.ProfilesPage.Progress.Downloading
+                progress.percent?.let { "$downloading $it%" } ?: downloading
+            },
         endAction = {
             AppBottomSheetConfirmAction(
                 onClick = onDownload,
@@ -99,9 +100,10 @@ internal fun AppUpdateSheet(
                 )
                 val notes = update.notes.ifBlank { labels.NoNotes }
                 var heightPx by remember(notes) { mutableIntStateOf(0) }
-                val height = with(LocalDensity.current) {
-                    if (heightPx > 0) heightPx.toDp().coerceAtMost(UiDp.dp320) else UiDp.dp56
-                }
+                val height =
+                    with(LocalDensity.current) {
+                        if (heightPx > 0) heightPx.toDp().coerceAtMost(UiDp.dp320) else UiDp.dp56
+                    }
                 MarkdownContent(
                     content = notes,
                     modifier =

@@ -10,15 +10,15 @@
 package com.github.yumeyucca.yumebox.screen.settings
 
 import android.app.Application
-import com.github.yumeyucca.yumebox.presentation.base.AndroidContractStateViewModel
-import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
-import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
-import com.github.yumeyucca.yumebox.data.model.RunMode
+import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationFallbackAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationRule
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
+import com.github.yumeyucca.yumebox.presentation.base.AndroidContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.runtime.client.ProfilesRepository
 import com.github.yumeyucca.yumebox.runtime.service.WifiAutomationService
@@ -55,10 +55,11 @@ class WifiAutomationViewModel(
     application: Application,
     private val settings: NetworkSettingsStore,
     private val profilesRepository: ProfilesRepository,
-) : AndroidContractStateViewModel<WifiAutomationViewModel.UiState, WifiAutomationViewModel.Effect>(
-    application,
-    UiState(),
-) {
+) :
+    AndroidContractStateViewModel<WifiAutomationViewModel.UiState, WifiAutomationViewModel.Effect>(
+        application,
+        UiState(),
+    ) {
     data class UiState(
         val enabled: Boolean = false,
         val rules: List<WifiAutomationRule> = emptyList(),

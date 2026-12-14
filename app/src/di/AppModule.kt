@@ -66,7 +66,7 @@ val appViewModelModule = module {
     viewModel { AppUpdateViewModel(androidApplication(), get(), get()) }
     viewModel { ProfilesViewModel(androidApplication(), get(), get()) }
     viewModel { NetworkSettingsViewModel(androidApplication(), get(), get()) }
-    viewModel { RemoteControllerViewModel(androidApplication(), get(), get()) }
+    viewModel { RemoteControllerViewModel(get(), get()) }
     viewModel { AccessControlViewModel(androidApplication(), get(), get()) }
     viewModel { WifiAutomationViewModel(androidApplication(), get(), get()) }
     viewModel { BackupRestoreViewModel(androidApplication(), get()) }
@@ -78,5 +78,9 @@ val appModule: List<Module> =
         appDataRuntimeModule,
         appIntegrationModule,
         appViewModelModule,
-    ) + featureSubStoreModules + featureProxyModules + featureOverrideModules + featureMetaModules +
+    ) +
+        featureSubStoreModules +
+        featureProxyModules +
+        featureOverrideModules +
+        featureMetaModules +
         featureEditorModules

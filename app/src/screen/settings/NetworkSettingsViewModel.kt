@@ -21,16 +21,19 @@
 package com.github.yumeyucca.yumebox.screen.settings
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
+import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
+import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.data.controller.NetworkSettingsController
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
-import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.data.model.TunStack
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsSnapshot
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.data.store.Preference
+import com.github.yumeyucca.yumebox.data.store.TunOptionsSnapshot
+import com.github.yumeyucca.yumebox.presentation.base.AndroidContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
 import com.github.yumeyucca.yumebox.runtime.service.root.RootAccessSupport
 import kotlinx.coroutines.CancellationException
@@ -46,11 +49,13 @@ import timber.log.Timber
  */
 class NetworkSettingsViewModel(
     application: Application,
-    settings: NetworkSettingsStore,
+    private val settings: NetworkSettingsStore,
     private val controller: NetworkSettingsController,
-) : AndroidViewModel(application) {
-    // Screens read these through the state snapshots below, so only the two rows that render their
-    // own `Preference` stay public.
+) :
+    AndroidContractStateViewModel<NetworkSettingsUiState, Unit>(
+        application,
+        NetworkSettingsUiState(network = settings.initialSnapshot()),
+    ) {
     private val runMode: Preference<RunMode> = settings.runMode
     private val bypassPrivateNetwork: Preference<Boolean> = settings.bypassPrivateNetwork
     private val dnsHijack: Preference<Boolean> = settings.dnsHijack
@@ -61,7 +66,7 @@ class NetworkSettingsViewModel(
     private val accessControlMode: Preference<AccessControlMode> = settings.accessControlMode
 
     // Root Tun geometry — its own service-config sub-page ([TunServiceOptionsScreen]).
-    val tunStack: Preference<TunStack> = settings.tunStack
+    private val tunStack: Preference<TunStack> = settings.tunStack
     private val tunAutoRoute: Preference<Boolean> = settings.tunAutoRoute
     private val tunStrictRoute: Preference<Boolean> = settings.tunStrictRoute
     private val tunAutoRedirect: Preference<Boolean> = settings.tunAutoRedirect
@@ -73,9 +78,7 @@ class NetworkSettingsViewModel(
     // grant flow is intended. A non-rooted device fast-fails to false and the root cards stay
     // disabled.
     private val _rootAvailable = MutableStateFlow(false)
-    val rootAvailable: StateFlow<Boolean> = _rootAvailable.asStateFlow()
     private val _ebpfAvailable = MutableStateFlow(false)
-    val ebpfAvailable: StateFlow<Boolean> = _ebpfAvailable.asStateFlow()
     private val _kernels = MutableStateFlow<List<KernelManager.Kernel>>(emptyList())
     private var kernelFetchJob: kotlinx.coroutines.Job? = null
     private val _kernelOperation = MutableStateFlow<KernelOperation?>(null)
@@ -83,42 +86,11 @@ class NetworkSettingsViewModel(
     private val _activeKernelId = MutableStateFlow(KernelManager.BUNDLED_ALPHA_ID)
     private val _installedKernels = MutableStateFlow<List<InstalledKernelUi>>(emptyList())
 
-    data class NetworkSettingsScreenState(
-        val runMode: RunMode = RunMode.VpnService,
-        val disableAllOverride: Boolean = false,
-        val accessControlMode: AccessControlMode = AccessControlMode.ALLOW_ALL,
-        val rootAvailable: Boolean = false,
-        val ebpfAvailable: Boolean = false,
-        val kernels: List<KernelManager.Kernel> = emptyList(),
-        val kernelOperation: KernelOperation? = null,
-        val kernelFailure: KernelFailure? = null,
-        val activeKernelId: String = KernelManager.BUNDLED_ALPHA_ID,
-        val installedKernels: List<InstalledKernelUi> = emptyList(),
-    ) {
-        val kernelBusy: Boolean get() = kernelOperation != null
-        // A catalog fetch only reads the network; it must not grey out the active-kernel row. Only a
-        // select/install touches the kernel directory.
-        val kernelMutating: Boolean
-            get() = kernelOperation is KernelOperation.Select || kernelOperation is KernelOperation.Install
-    }
-
-    val networkScreenState: StateFlow<NetworkSettingsScreenState> =
+    /** Every network/Tun field, root/eBPF availability, and the kernel picker as one screen state. */
+    override val uiState: StateFlow<NetworkSettingsUiState> =
         combine(
-                combine(
-                    runMode.state,
-                    disableAllOverride.state,
-                    accessControlMode.state,
-                    rootAvailable,
-                    ebpfAvailable,
-                ) { mode, disableOverride, accessMode, root, ebpf ->
-                    NetworkSettingsScreenState(
-                        runMode = mode,
-                        disableAllOverride = disableOverride,
-                        accessControlMode = accessMode,
-                        rootAvailable = root,
-                        ebpfAvailable = ebpf,
-                    )
-                },
+                settings.snapshotFlow(),
+                combine(_rootAvailable, _ebpfAvailable) { root, ebpf -> root to ebpf },
                 combine(
                     _kernels,
                     _kernelOperation,
@@ -128,8 +100,11 @@ class NetworkSettingsViewModel(
                 ) { availableKernels, operation, failure, active, installed ->
                     KernelUiSelection(availableKernels, operation, failure, active, installed)
                 },
-            ) { base, kernel ->
-                base.copy(
+            ) { network, availability, kernel ->
+                NetworkSettingsUiState(
+                    network = network,
+                    rootAvailable = availability.first,
+                    ebpfAvailable = availability.second,
                     kernels = kernel.kernels,
                     kernelOperation = kernel.operation,
                     kernelFailure = kernel.failure,
@@ -139,67 +114,7 @@ class NetworkSettingsViewModel(
             }
             .stateInWhileSubscribed(
                 viewModelScope,
-                NetworkSettingsScreenState(
-                    runMode = runMode.value,
-                    disableAllOverride = disableAllOverride.value,
-                    accessControlMode = accessControlMode.value,
-                    rootAvailable = false,
-                    ebpfAvailable = false,
-                    kernels = emptyList(),
-                    activeKernelId = KernelManager.BUNDLED_ALPHA_ID,
-                ),
-            )
-
-    data class TunOptionsScreenState(
-        val ifName: String = "",
-        val mtu: Int = 0,
-        val stack: TunStack = TunStack.System,
-        val autoRoute: Boolean = false,
-        val strictRoute: Boolean = false,
-        val autoRedirect: Boolean = false,
-        val dnsMode: TunDnsMode = TunDnsMode.FakeIp,
-        val enableIPv6: Boolean = false,
-    )
-
-    val tunOptionsScreenState: StateFlow<TunOptionsScreenState> =
-        combine(
-                combine(
-                    tunIfName.state,
-                    tunMtu.state,
-                    tunStack.state,
-                    tunAutoRoute.state,
-                    tunStrictRoute.state,
-                ) { ifName, mtu, stack, autoRoute, strictRoute ->
-                    TunOptionsScreenState(
-                        ifName = ifName,
-                        mtu = mtu,
-                        stack = stack,
-                        autoRoute = autoRoute,
-                        strictRoute = strictRoute,
-                    )
-                },
-                combine(tunAutoRedirect.state, tunDnsMode.state, enableIPv6.state) { autoRedirect, dnsMode, ipv6 ->
-                    Triple(autoRedirect, dnsMode, ipv6)
-                },
-            ) { base, extra ->
-                base.copy(
-                    autoRedirect = extra.first,
-                    dnsMode = extra.second,
-                    enableIPv6 = extra.third,
-                )
-            }
-            .stateInWhileSubscribed(
-                viewModelScope,
-                TunOptionsScreenState(
-                    ifName = tunIfName.value,
-                    mtu = tunMtu.value,
-                    stack = tunStack.value,
-                    autoRoute = tunAutoRoute.value,
-                    strictRoute = tunStrictRoute.value,
-                    autoRedirect = tunAutoRedirect.value,
-                    dnsMode = tunDnsMode.value,
-                    enableIPv6 = enableIPv6.value,
-                ),
+                NetworkSettingsUiState(network = settings.initialSnapshot()),
             )
 
     init {
@@ -213,42 +128,10 @@ class NetworkSettingsViewModel(
         }
     }
 
-    val tunServiceOptionsUiState: StateFlow<TunServiceOptionsUiState> =
-        combine(
-                bypassPrivateNetwork.state,
-                dnsHijack.state,
-                enableIPv6.state,
-                allowBypass.state,
-                systemProxy.state,
-            ) { bypassPrivateNetwork, dnsHijack, enableIPv6, allowBypass, systemProxy ->
-                TunServiceOptionsUiState(
-                    common =
-                        CommonTunOptionsUiState(
-                            bypassPrivateNetwork = bypassPrivateNetwork,
-                            dnsHijack = dnsHijack,
-                            enableIPv6 = enableIPv6,
-                        ),
-                    allowBypass = allowBypass,
-                    systemProxy = systemProxy,
-                )
-            }
-            .stateInWhileSubscribed(
-                viewModelScope,
-                TunServiceOptionsUiState(
-                    common =
-                        CommonTunOptionsUiState(
-                            bypassPrivateNetwork = bypassPrivateNetwork.value,
-                            dnsHijack = dnsHijack.value,
-                            enableIPv6 = enableIPv6.value,
-                        ),
-                    allowBypass = allowBypass.value,
-                    systemProxy = systemProxy.value,
-                ),
-            )
-
     /**
      * Selects the run mode — the single mode key across the runtime. The root Tun cards are disabled in the UI when
-     * [rootAvailable] is false, so reaching here for a root mode already implies root was granted.
+     * [NetworkSettingsUiState.rootAvailable] is false, so reaching here for a root mode already implies root was
+     * granted.
      */
     fun onRunModeChange(mode: RunMode) {
         if (mode == RunMode.Ebpf && !_ebpfAvailable.value) return
@@ -294,12 +177,12 @@ class NetworkSettingsViewModel(
         if (value in 576..9000) controller.setAndRestartIfNeeded(tunMtu, value)
     }
 
-    fun onDisableAllOverrideChange(enabled: Boolean) {
-        controller.setAndRestartIfNeeded(disableAllOverride, enabled)
-    }
-
     fun onAccessControlModeChange(mode: AccessControlMode) {
         controller.setAndRestartIfNeeded(accessControlMode, mode)
+    }
+
+    fun onDisableAllOverrideChange(enabled: Boolean) {
+        controller.setAndRestartIfNeeded(disableAllOverride, enabled)
     }
 
     /**
@@ -318,7 +201,8 @@ class NetworkSettingsViewModel(
 
     fun refreshKernels() {
         if (_kernelOperation.value != null) return
-        // Publish the busy state before the request: the sheet is already presenting in this frame, and a state
+        // Publish the busy state before the request: the sheet is already presenting in this frame,
+        // and a state
         // that arrives one frame later would first show the cached list and then collapse it.
         _kernelOperation.value = KernelOperation.Fetch
         _kernelFailure.value = null
@@ -326,12 +210,16 @@ class NetworkSettingsViewModel(
             try {
                 runCatchingCancellable {
                     val index = KernelManager.fetchIndex()
-                    _activeKernelId.value = withContext(Dispatchers.IO) { KernelManager.activeKernelId(getApplication()) }
+                    _activeKernelId.value =
+                        withContext(Dispatchers.IO) {
+                            KernelManager.activeKernelId(getApplication())
+                        }
                     _kernels.value = index.kernels
-                }.onFailure {
-                    _kernels.value = emptyList()
-                    _kernelFailure.value = KernelFailure.Fetch
                 }
+                    .onFailure {
+                        _kernels.value = emptyList()
+                        _kernelFailure.value = KernelFailure.Fetch
+                    }
             } finally {
                 _kernelOperation.value = null
             }
@@ -349,10 +237,13 @@ class NetworkSettingsViewModel(
                     runCatchingCancellable {
                         selected.forEachIndexed { index, kernel ->
                             _kernelOperation.value = KernelOperation.Install(kernel.id, index + 1, selected.size)
-                            withContext(Dispatchers.IO) { KernelManager.install(getApplication(), kernel) }
+                            withContext(Dispatchers.IO) {
+                                KernelManager.install(getApplication(), kernel)
+                            }
                         }
                         refreshInstalledKernels()
-                    }.onFailure { _kernelFailure.value = KernelFailure.Download }
+                    }
+                        .onFailure { _kernelFailure.value = KernelFailure.Download }
                 } finally {
                     _kernelOperation.value = null
                 }
@@ -362,7 +253,7 @@ class NetworkSettingsViewModel(
 
     /**
      * Applies the user's kernel pick. Every branch probes or writes the kernel directory, so the work runs off the
-     * caller's frame and [busy][NetworkSettingsScreenState.kernelBusy] gates concurrent picks.
+     * caller's frame and [busy][NetworkSettingsUiState.kernelBusy] gates concurrent picks.
      */
     fun selectKernel(id: String) {
         val busy = _kernelOperation.value
@@ -436,7 +327,11 @@ class NetworkSettingsViewModel(
         _activeKernelId.value = id
         refreshEbpfAvailability()
         failOverFromEbpf()
-        if (!wasEbpf || _ebpfAvailable.value) controller.requestRestartIfRunning()
+        // A fallback away from eBPF is itself a mode change: the old process still runs the removed
+        // kernel, so it must be restarted into the supported mode rather than left until the next
+        // manual start.
+        val fellBack = wasEbpf && runMode.value != RunMode.Ebpf
+        if (!wasEbpf || _ebpfAvailable.value || fellBack) controller.requestRestartIfRunning()
     }
 
     /**
@@ -459,6 +354,19 @@ class NetworkSettingsViewModel(
     }
 }
 
+sealed interface KernelOperation {
+    data object Fetch : KernelOperation
+
+    data object Select : KernelOperation
+
+    data class Install(val id: String, val position: Int, val total: Int) : KernelOperation
+}
+
+enum class KernelFailure {
+    Fetch,
+    Download,
+}
+
 /** An installed kernel as the settings list shows it: identity, display name, source commit. */
 data class InstalledKernelUi(
     val id: String,
@@ -466,13 +374,45 @@ data class InstalledKernelUi(
     val commit: String?,
 )
 
-sealed interface KernelOperation {
-    data object Fetch : KernelOperation
-    data object Select : KernelOperation
-    data class Install(val id: String, val position: Int, val total: Int) : KernelOperation
-}
+data class NetworkSettingsUiState(
+    val network: NetworkSettingsSnapshot = NetworkSettingsSnapshot(),
+    val rootAvailable: Boolean = false,
+    val ebpfAvailable: Boolean = false,
+    val kernels: List<KernelManager.Kernel> = emptyList(),
+    val kernelOperation: KernelOperation? = null,
+    val kernelFailure: KernelFailure? = null,
+    val activeKernelId: String = KernelManager.BUNDLED_ALPHA_ID,
+    val installedKernels: List<InstalledKernelUi> = emptyList(),
+    override val isLoading: Boolean = false,
+    override val error: String? = null,
+    override val message: String? = null,
+) : LoadableState<NetworkSettingsUiState> {
+    val runMode: RunMode
+        get() = network.runMode
 
-enum class KernelFailure { Fetch, Download }
+    val disableAllOverride: Boolean
+        get() = network.disableAllOverride
+
+    val accessControlMode: AccessControlMode
+        get() = network.accessControlMode
+
+    val tun: TunOptionsSnapshot
+        get() = network.tun
+
+    val kernelBusy: Boolean
+        get() = kernelOperation != null
+
+    // A catalog fetch only reads the network; it must not grey out the active-kernel row. Only a
+    // select/install touches the kernel directory.
+    val kernelMutating: Boolean
+        get() = kernelOperation is KernelOperation.Select || kernelOperation is KernelOperation.Install
+
+    override fun withLoading(loading: Boolean): NetworkSettingsUiState = copy(isLoading = loading)
+
+    override fun withError(error: String?): NetworkSettingsUiState = copy(error = error)
+
+    override fun withMessage(message: String?): NetworkSettingsUiState = copy(message = message)
+}
 
 private data class KernelUiSelection(
     val kernels: List<KernelManager.Kernel>,
@@ -480,16 +420,4 @@ private data class KernelUiSelection(
     val failure: KernelFailure?,
     val active: String,
     val installed: List<InstalledKernelUi>,
-)
-
-data class CommonTunOptionsUiState(
-    val bypassPrivateNetwork: Boolean = false,
-    val dnsHijack: Boolean = false,
-    val enableIPv6: Boolean = false,
-)
-
-data class TunServiceOptionsUiState(
-    val common: CommonTunOptionsUiState = CommonTunOptionsUiState(),
-    val allowBypass: Boolean = false,
-    val systemProxy: Boolean = false,
 )

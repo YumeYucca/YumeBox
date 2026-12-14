@@ -20,7 +20,7 @@
 
 @file:Suppress("AndroidLintObsoleteSdkInt")
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.app.util
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -29,6 +29,7 @@ import android.content.res.Resources
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.github.yumeyucca.yumebox.core.locale.YumeLocaleManager
+import com.github.yumeyucca.yumebox.core.util.LocaleUtil
 import com.github.yumeyucca.yumebox.data.model.AppLanguage
 import java.util.*
 

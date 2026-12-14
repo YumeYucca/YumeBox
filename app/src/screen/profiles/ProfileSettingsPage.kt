@@ -30,8 +30,7 @@ import com.github.yumeyucca.yumebox.presentation.component.TopBar
 /**
  * 订阅设置里「玻璃顶栏 + 单页列表」子页面的统一外壳。
  *
- * [ProfileOverrideScreen] 原本自己抄了一遍 Scaffold/TopBar/StandalonePageList 的三层嵌套;
- * 编辑配置改成 sheet 后,这里只剩覆写页在用,再往后的子页面也走这里。
+ * [ProfileOverrideScreen] 原本自己抄了一遍 Scaffold/TopBar/StandalonePageList 的三层嵌套; 编辑配置改成 sheet 后,这里只剩覆写页在用,再往后的子页面也走这里。
  */
 @Composable
 internal fun ProfileSettingsPage(

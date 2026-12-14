@@ -63,7 +63,7 @@ internal data class MoeHomeLayoutState(
     val contentSurface: Color,
     val isRunning: Boolean,
     val runtimeStartedAt: Long?,
-    val trafficNow: StateFlow<Long>?,
+    val trafficNow: Long?,
     val selectedServerName: String?,
     val selectedServerPing: Int?,
     val now: State<Long>,
@@ -163,8 +163,7 @@ private fun BoxScope.MoePhoneHomeLayout(
     val sidebarState =
         remember(state.sidebarProgress, state.sidebarToggleProgress) {
             derivedStateOf {
-                state.sidebarProgress.value.coerceIn(0f, 1f) *
-                    state.sidebarToggleProgress.value.coerceIn(0f, 1f)
+                state.sidebarProgress.value.coerceIn(0f, 1f) * state.sidebarToggleProgress.value.coerceIn(0f, 1f)
             }
         }
     val sidebarVisible by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.001f } }
@@ -183,15 +182,11 @@ private fun BoxScope.MoePhoneHomeLayout(
             blurEnabled = blurEnabled,
             blurProgress = 0.7f,
             modifier =
-                Modifier.align(Alignment.CenterStart)
-                    .width(sidebarDecorationWidth)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        val s = sidebarState.value
-                        translationX = with(density) { lerpDp((-56).dp, UiDp.dp0, s).toPx() }
-                        alpha =
-                            lerpFloat(0.78f, 1f, s) * state.pageProgress.value.coerceIn(0f, 1f)
-                    },
+                Modifier.align(Alignment.CenterStart).width(sidebarDecorationWidth).fillMaxHeight().graphicsLayer {
+                    val s = sidebarState.value
+                    translationX = with(density) { lerpDp((-56).dp, UiDp.dp0, s).toPx() }
+                    alpha = lerpFloat(0.78f, 1f, s) * state.pageProgress.value.coerceIn(0f, 1f)
+                },
         ) {
             MoePhoneSidebarContent(
                 state = state,
@@ -287,8 +282,8 @@ private fun MoeHomePanel(
 }
 
 /**
- * Hero card shell shared by both layouts: [MoeHeroOverlay] owns wallpaper, scrim and runtime info;
- * this only owns the card frame, its gestures and the page-turn transform.
+ * Hero card shell shared by both layouts: [MoeHeroOverlay] owns wallpaper, scrim and runtime info; this only owns the
+ * card frame, its gestures and the page-turn transform.
  */
 @Composable
 context(actions: MoeHomeActions)
@@ -321,8 +316,7 @@ private fun MoeHeroCard(
                 // At rest the eased term is exactly 0, so the hero sits at scale 1 without a
                 // special case. Derived here rather than in the caller so a page turn only
                 // re-runs this layer block instead of recomposing the card.
-                val pageTurn =
-                    FastOutSlowInEasing.transform(1f - state.pageProgress.value.coerceIn(0f, 1f))
+                val pageTurn = FastOutSlowInEasing.transform(1f - state.pageProgress.value.coerceIn(0f, 1f))
                 val scale = lerpFloat(1f, MoeUi.Hero.pageTurnScale, pageTurn)
                 scaleX = scale
                 scaleY = scale
@@ -386,14 +380,8 @@ private fun BoxScope.MoeHeroOverlay(
 }
 
 @Composable
-private fun MoeLiveTrafficStrip(trafficNow: StateFlow<Long>?) {
-    val traffic =
-        if (trafficNow != null) {
-            val raw by trafficNow.collectAsState()
-            remember(raw) { TrafficData.from(raw) }
-        } else {
-            TrafficData.zero
-        }
+private fun MoeLiveTrafficStrip(trafficNow: Long?) {
+    val traffic = remember(trafficNow) { trafficNow?.let(TrafficData::from) ?: TrafficData.zero }
     MoeTrafficStrip(traffic.download, traffic.upload)
 }
 
@@ -464,9 +452,7 @@ private fun moeTabletPanelModifier(
 ): Modifier =
     when (flow) {
         MoeTabletFlow.Scrolling -> {
-            Modifier.fillMaxWidth()
-                .padding(horizontal = horizontalGutter)
-                .verticalScroll(scrollState)
+            Modifier.fillMaxWidth().padding(horizontal = horizontalGutter).verticalScroll(scrollState)
         }
 
         MoeTabletFlow.Filling -> {

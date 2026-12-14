@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
 import com.github.yumeyucca.yumebox.data.controller.OverrideService
@@ -43,6 +42,7 @@ import com.github.yumeyucca.yumebox.data.model.ProfileBinding
 import com.github.yumeyucca.yumebox.data.store.ProfileBindingProvider
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.CustomRoutingBootstrapper
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.screen.home.HomeViewModel
 import kotlinx.coroutines.CancellationException
@@ -246,11 +246,13 @@ internal fun rememberProfileOverrideDraft(
 
     val selection = rememberProfileOverrideSelection(profileId)
     val configState by configViewModel.uiState.collectAsState()
-    val configs = remember(configState.builtInConfigs, configState.userConfigs) {
-        configState.builtInConfigs + configState.userConfigs
-    }
+    val configs =
+        remember(configState.builtInConfigs, configState.userConfigs) {
+            configState.builtInConfigs + configState.userConfigs
+        }
     val currentConfigs = rememberUpdatedState(configs)
-    val isRunning by homeViewModel.isRunning.collectAsState()
+    val homeState = homeViewModel.uiState.collectAsState()
+    val isRunning by remember(homeState) { derivedStateOf { homeState.value.isRunning } }
     val currentProfile = rememberUpdatedState(profile)
     val currentIsRunning = rememberUpdatedState(isRunning)
     val overrideListState = rememberLazyListState()

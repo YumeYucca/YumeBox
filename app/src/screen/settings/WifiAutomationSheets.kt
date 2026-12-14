@@ -55,8 +55,7 @@ private val WifiSheetInsideMargin = DpSize(UiDp.dp12, UiDp.dp8)
  * While a scan runs the spinner arrives and the list grows; nothing should animate then. Every other phase change
  * (results replacing the spinner) is paced like the other content-sized sheets.
  */
-private val SheetSizeSpec: FiniteAnimationSpec<IntSize> =
-    tween(durationMillis = 220, easing = FastOutSlowInEasing)
+private val SheetSizeSpec: FiniteAnimationSpec<IntSize> = tween(durationMillis = 220, easing = FastOutSlowInEasing)
 
 @Composable
 internal fun WifiScanSheet(
@@ -151,7 +150,6 @@ internal fun WifiScanSheet(
                         }
                     }
                 }
-
             }
         }
     }

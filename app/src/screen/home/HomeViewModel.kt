@@ -23,12 +23,12 @@ package com.github.yumeyucca.yumebox.screen.home
 import android.app.Application
 import android.content.Intent
 import androidx.lifecycle.viewModelScope
-import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.runtime.BuiltinGeoAssetsRequiredException
 import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
-import com.github.yumeyucca.yumebox.core.util.BuiltinGeoAssetsRequiredException
+import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.presentation.base.AndroidContractStateViewModel
 import com.github.yumeyucca.yumebox.runtime.api.Profile
@@ -49,32 +49,14 @@ class HomeViewModel(
     private val proxyFacade: ProxyFacade,
     private val profilesRepository: ProfilesRepository,
     private val networkSettingsStore: NetworkSettingsStore,
-) : AndroidContractStateViewModel<HomeUiState, HomeUiEffect>(application, HomeUiState()) {
+) : AndroidContractStateViewModel<HomeScreenState, HomeUiEffect>(application, HomeScreenState()) {
     /** Dedupes Failed-phase toasts against the same runtime generation / start attempt. */
     private var lastPresentedFailureGeneration: Long = -1L
     private var suppressNextRuntimeFailureToast: Boolean = false
 
+    private val runtimeSnapshot = proxyFacade.runtimeSnapshot
+    private val currentProfile = proxyFacade.currentProfile
     private val _homeProfiles = MutableStateFlow<HomeProfiles?>(null)
-
-    val runtimeSnapshot = proxyFacade.runtimeSnapshot
-    val isRunning =
-        runtimeSnapshot.map { it.running }.stateInWhileSubscribed(viewModelScope, runtimeSnapshot.value.running)
-    val isRemoteController: StateFlow<Boolean> =
-        runtimeSnapshot
-            .map { it.owner == RuntimeOwner.RemoteController }
-            .stateInWhileSubscribed(
-                viewModelScope,
-                runtimeSnapshot.value.owner == RuntimeOwner.RemoteController,
-            )
-    val currentProfile = proxyFacade.currentProfile
-    val trafficNow = proxyFacade.trafficNow
-    val trafficTotal = proxyFacade.trafficTotal
-    val nodeSession = proxyFacade.nodeSession
-    val nodesEverReady: StateFlow<Boolean> =
-        nodeSession
-            .map { it.everReady }
-            .distinctUntilChanged()
-            .stateInWhileSubscribed(viewModelScope, nodeSession.value.everReady)
 
     private val _startAttempt = MutableStateFlow<StartAttempt>(StartAttempt.None)
 
@@ -82,61 +64,44 @@ class HomeViewModel(
     // pushed, and a dropped request left the connect flow waiting forever with no dialog and no
     // error. It stays pending until the screen reads it and calls [consumeVpnPrepareIntent].
     private val _vpnPrepareIntent = MutableStateFlow<Intent?>(null)
-    val vpnPrepareIntent: StateFlow<Intent?> = _vpnPrepareIntent.asStateFlow()
-
-    val controlState: StateFlow<HomeProxyControlState> =
-        combine(runtimeSnapshot, _startAttempt) { snapshot, attempt ->
-                resolveHomeControlState(snapshot.owner, snapshot.phase, attempt)
-            }
-            .stateInWhileSubscribed(
-                viewModelScope,
-                resolveHomeControlState(
-                    runtimeSnapshot.value.owner,
-                    runtimeSnapshot.value.phase,
-                    _startAttempt.value,
-                ),
-            )
 
     private var reconcileJob: Job? = null
 
     private val mainProxyNode: StateFlow<Proxy?> = proxyFacade.resolvedPrimaryNode
 
-    val selectedServerName: StateFlow<String?> =
-        mainProxyNode.map { it?.name }.stateInWhileSubscribed(viewModelScope, null)
+    private val selectedServerName = mainProxyNode.map { it?.name }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val selectedServerPing: StateFlow<Int?> =
-        mainProxyNode
-            .flatMapLatest { node ->
-                if (node == null) {
-                    flowOf(null)
-                } else {
-                    proxyFacade.proxyDelayFlow(node.name).map { liveDelay ->
-                        (liveDelay ?: node.delay).takeIf { it > 0 }
-                    }
-                }
+    private val selectedServerPing = mainProxyNode.flatMapLatest { node ->
+        if (node == null) {
+            flowOf(null)
+        } else {
+            proxyFacade.proxyDelayFlow(node.name).map { liveDelay ->
+                (liveDelay ?: node.delay).takeIf { it > 0 }
             }
-            .stateInWhileSubscribed(viewModelScope, null)
+        }
+    }
+    private val nodesEverReady = proxyFacade.nodeSession.map { it.everReady }.distinctUntilChanged()
 
-    val screenState: StateFlow<HomeScreenState> =
+    /** Everything the home page and its satellites render, derived once from the runtime and profile stores. */
+    override val uiState: StateFlow<HomeScreenState> =
         combine(
-                combine(
-                    controlState,
-                    _homeProfiles,
-                ) { control, homeProfiles ->
+                combine(proxyFacade.runtimeSnapshot, _startAttempt, _homeProfiles) { snapshot, attempt, homeProfiles ->
                     HomeScreenState(
-                        controlState = control,
+                        controlState = resolveHomeControlState(snapshot.owner, snapshot.phase, attempt),
+                        isRunning = snapshot.running,
                         profiles = homeProfiles?.all ?: emptyList(),
                         profilesLoaded = homeProfiles != null,
                         hasEnabledProfile = homeProfiles?.hasEnabled ?: false,
                         recommendedProfile = homeProfiles?.recommended,
+                        isRemoteController = snapshot.owner == RuntimeOwner.RemoteController,
+                        runtimeStartedAt = snapshot.startedAt,
                     )
                 },
-                combine(
-                    currentProfile,
-                    selectedServerName,
-                    selectedServerPing,
-                ) { current, serverName, serverPing ->
+                combine(proxyFacade.currentProfile, selectedServerName, selectedServerPing) {
+                    current,
+                    serverName,
+                    serverPing ->
                     HomeProfileSummary(
                         currentProfile = current,
                         selectedServerName = serverName,
@@ -144,25 +109,32 @@ class HomeViewModel(
                     )
                 },
                 combine(
-                    isRemoteController,
-                    uiState,
-                ) { remote, ui ->
+                    proxyFacade.trafficNow,
+                    proxyFacade.trafficTotal,
+                    nodesEverReady,
+                    _vpnPrepareIntent,
+                ) { trafficNow, trafficTotal, everReady, vpnIntent ->
                     HomeRuntimeSummary(
-                        isRemoteController = remote,
-                        uiState = ui,
+                        trafficNow = trafficNow,
+                        trafficTotal = trafficTotal,
+                        nodesEverReady = everReady,
+                        vpnPrepareIntent = vpnIntent,
                     )
                 },
-            ) { base, profile, runtime ->
+                _uiState,
+            ) { base, profile, runtime, ui ->
                 base.copy(
                     currentProfile = profile.currentProfile,
                     selectedServerName = profile.selectedServerName,
                     selectedServerPing = profile.selectedServerPing,
-                    isRemoteController = runtime.isRemoteController,
-                    uiMessage = runtime.uiState.message,
-                    uiError = runtime.uiState.error,
+                    trafficNow = runtime.trafficNow,
+                    trafficTotal = runtime.trafficTotal,
+                    nodesEverReady = runtime.nodesEverReady,
+                    vpnPrepareIntent = runtime.vpnPrepareIntent,
+                    uiMessage = ui.message,
+                    uiError = ui.error,
                 )
             }
-            .combine(runtimeSnapshot) { screen, snapshot -> screen.copy(runtimeStartedAt = snapshot.startedAt) }
             .stateInWhileSubscribed(viewModelScope, HomeScreenState())
 
     init {
@@ -287,8 +259,15 @@ class HomeViewModel(
 
     fun isCurrentProfile(profileId: UUID): Boolean = currentProfile.value?.uuid == profileId
 
+    private fun currentControlState(): HomeProxyControlState =
+        resolveHomeControlState(
+            runtimeSnapshot.value.owner,
+            runtimeSnapshot.value.phase,
+            _startAttempt.value,
+        )
+
     fun startProxy(profileId: String, mode: RunMode? = null) {
-        if (controlState.value != HomeProxyControlState.Idle) return
+        if (currentControlState() != HomeProxyControlState.Idle) return
 
         val request =
             PendingStartRequest(
@@ -320,7 +299,7 @@ class HomeViewModel(
     // Fault barrier: any stop failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     suspend fun stopProxy() {
-        if (controlState.value != HomeProxyControlState.Running) return
+        if (currentControlState() != HomeProxyControlState.Running) return
 
         _startAttempt.value = StartAttempt.Stopping
 
@@ -381,7 +360,8 @@ class HomeViewModel(
             if (error is CancellationException) throw error
             resetPendingStart()
             Timber.e(error, "Failed to start proxy")
-            // startProxyInternal already surfaces the failure; skip the duplicate Failed-phase toast.
+            // startProxyInternal already surfaces the failure; skip the duplicate Failed-phase
+            // toast.
             suppressNextRuntimeFailureToast = true
             lastPresentedFailureGeneration = runtimeSnapshot.value.generation
             showError(YumeTxt.Home.Message.StartFailed.format(readableStartupError(error.message)))
@@ -400,10 +380,5 @@ class HomeViewModel(
         val currentProfile: Profile?,
         val selectedServerName: String?,
         val selectedServerPing: Int?,
-    )
-
-    private data class HomeRuntimeSummary(
-        val isRemoteController: Boolean,
-        val uiState: HomeUiState,
     )
 }

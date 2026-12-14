@@ -20,7 +20,7 @@
 
 @file:Suppress("SortModifiers")
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.app.util
 
 import android.content.Context
 import android.net.VpnService
