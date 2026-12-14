@@ -11,6 +11,14 @@ pluginManagement {
     plugins { id("com.android.settings") version "9.6.0-alpha09" }
 }
 
+buildscript {
+    configurations.all {
+        resolutionStrategy {
+            force("com.google.guava:guava:33.7.2-android")
+        }
+    }
+}
+
 plugins { id("com.android.settings") }
 
 android { kotlinGradlePluginVersion = "2.4.21" }

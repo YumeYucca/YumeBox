@@ -1,3 +1,11 @@
+buildscript {
+    configurations.all {
+        resolutionStrategy {
+            force("com.google.guava:guava:33.7.2-android")
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -21,6 +29,7 @@ subprojects {
                     useVersion("4.5.14")
                 requested.group == "org.apache.commons" && requested.name == "commons-lang3" ->
                     useVersion("3.20.0")
+                requested.group == "com.google.guava" -> useVersion("33.7.2-android")
             }
         }
     }

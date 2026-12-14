@@ -12,6 +12,12 @@ kotlin {
     sourceSets.named("main") { kotlin.setSrcDirs(listOf("src")) }
 }
 
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "com.google.guava") useVersion("33.7.2-android")
+    }
+}
+
 dependencies {
     implementation("com.android.tools.build:gradle:9.6.0-alpha09") {
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-gradle-plugin")
