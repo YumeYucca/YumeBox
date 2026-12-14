@@ -129,11 +129,11 @@ data class GlasmioTextSelectionLabels(
 )
 
 /**
- * Apple's compact Edit Menu and its expanded contextual menu. Place this overlay at the window root
- * and supply selection bounds in screen pixels. Actions keep their original callbacks; the owner
- * decides whether an action ends the selection session. Additional entries may contain real editing
- * actions or cascading submenus. Keep the menu composed with [expanded] set to false until
- * [onClosed] runs to let the toolbar finish scaling back into its selection anchor.
+ * Apple's compact Edit Menu and its expanded contextual menu. Place this overlay at the window root and supply
+ * selection bounds in screen pixels. Actions keep their original callbacks; the owner decides whether an action ends
+ * the selection session. Additional entries may contain real editing actions or cascading submenus. Keep the menu
+ * composed with [expanded] set to false until [onClosed] runs to let the toolbar finish scaling back into its selection
+ * anchor.
  */
 @Composable
 fun GlasmioTextSelectionMenu(
@@ -201,14 +201,13 @@ fun GlasmioTextSelectionMenu(
                         Offset(
                             safeInsets.getLeft(density, layoutDirection).toFloat(),
                             safeInsets.getTop(density).toFloat(),
-                        ),
+                        )
                     ),
                     root.windowToLocal(
                         Offset(
-                            (windowSize.width - safeInsets.getRight(density, layoutDirection))
-                                .toFloat(),
+                            (windowSize.width - safeInsets.getRight(density, layoutDirection)).toFloat(),
                             (windowSize.height - safeInsets.getBottom(density)).toFloat(),
-                        ),
+                        )
                     ),
                 )
                 .intersect(Rect(0f, 0f, windowWidth, windowHeight))
@@ -273,7 +272,7 @@ fun GlasmioTextSelectionMenu(
                                     it.size.width.toFloat(),
                                     it.size.height.toFloat(),
                                 ),
-                            ),
+                            )
                         )
                     }
                     .graphicsLayer {
@@ -292,8 +291,7 @@ fun GlasmioTextSelectionMenu(
                                     (viewport.bottom - height).coerceAtLeast(viewport.top),
                                 )
                                 .roundToInt()
-                        val anchorY =
-                            if (toolbarTop >= bounds.center.y) bounds.bottom else bounds.top
+                        val anchorY = if (toolbarTop >= bounds.center.y) bounds.bottom else bounds.top
                         transformOrigin =
                             TransformOrigin(
                                 (bounds.left - toolbarLeft) / size.width.coerceAtLeast(1f),
@@ -308,17 +306,12 @@ fun GlasmioTextSelectionMenu(
             material = NavigationGlassMaterial.RegularMedium,
         ) {
             Row(
-                Modifier.height(44.dp)
-                    .padding(start = 20.dp, end = if (additionalItems.isEmpty()) 20.dp else 4.dp),
+                Modifier.height(44.dp).padding(start = 20.dp, end = if (additionalItems.isEmpty()) 20.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 primaryActions.forEachIndexed { index, action ->
                     if (index > 0)
-                        Box(
-                            Modifier.width(1.dp)
-                                .height(18.dp)
-                                .background(colors.content.copy(alpha = 0.18f)),
-                        )
+                        Box(Modifier.width(1.dp).height(18.dp).background(colors.content.copy(alpha = 0.18f)))
                     Box(
                         Modifier.height(44.dp)
                             .clip(TextSelectionActionShape)
@@ -332,11 +325,7 @@ fun GlasmioTextSelectionMenu(
                             .padding(
                                 start = if (index > 0) 16.dp else 0.dp,
                                 end =
-                                    if (
-                                        additionalItems.isNotEmpty() ||
-                                            index < primaryActions.lastIndex
-                                    )
-                                        16.dp
+                                    if (additionalItems.isNotEmpty() || index < primaryActions.lastIndex) 16.dp
                                     else 0.dp,
                             ),
                         contentAlignment = Alignment.Center,
@@ -380,9 +369,7 @@ fun GlasmioTextSelectionMenu(
                 anchorBounds = toolbarBounds,
                 items =
                     additionalItems.mapIndexed { index, item ->
-                        if (index == 0 && primaryActions.isNotEmpty())
-                            item.copy(separatorBefore = false)
-                        else item
+                        if (index == 0 && primaryActions.isNotEmpty()) item.copy(separatorBefore = false) else item
                     },
                 title = labels.more,
                 expandedDescription = labels.expanded,
@@ -491,9 +478,9 @@ private fun TextSelectionQuickActions(
 }
 
 /**
- * Install once around a window's content. Both Foundation's current text context-menu provider and
- * its legacy LocalTextToolbar use the same editing menu and real callbacks. Value-based
- * BasicTextField, state-based fields and SelectionContainer are supported.
+ * Install once around a window's content. Both Foundation's current text context-menu provider and its legacy
+ * LocalTextToolbar use the same editing menu and real callbacks. Value-based BasicTextField, state-based fields and
+ * SelectionContainer are supported.
  */
 @Composable
 fun GlasmioTextSelectionHost(
@@ -527,10 +514,7 @@ fun GlasmioTextSelectionHost(
                                 requireUnconsumed = false,
                                 pass = PointerEventPass.Initial,
                             )
-                        val point =
-                            coordinatesState.value
-                                ?.takeIf { it.isAttached }
-                                ?.localToScreen(down.position)
+                        val point = coordinatesState.value?.takeIf { it.isAttached }?.localToScreen(down.position)
                         if (
                             point != null &&
                                 toolbar.status == TextToolbarStatus.Shown &&
@@ -538,7 +522,7 @@ fun GlasmioTextSelectionHost(
                         )
                             toolbar.hide()
                     }
-                },
+                }
         ) {
             GlasmioTextBackdropHost(editingHost, content)
             GlasmioTextEditingOverlay(editingHost, backdrop)
@@ -566,8 +550,8 @@ private fun BoxScope.GlasmioTextBackdropHost(
                 if (editingHost.magnifying)
                     Modifier.layerBackdrop(editingHost.recording, reuseContent = true)
                         .trackBackdropPosition(editingHost.recording)
-                else Modifier,
-            ),
+                else Modifier
+            )
     ) {
         content()
     }
@@ -626,7 +610,7 @@ private fun GlasmioTextSelectionMenuOverlay(
                             listOfNotNull(
                                 actions.firstOrNull {
                                     it.first == TextContextMenuKeys.SelectAllKey
-                                },
+                                }
                             ))
                         .distinctBy { it.first }
                         .ifEmpty { actions.take(3) }
@@ -634,9 +618,7 @@ private fun GlasmioTextSelectionMenuOverlay(
                     clipboard
                 }
             val remaining =
-                actions
-                    .filter { candidate -> primary.none { it.first == candidate.first } }
-                    .map { it.second }
+                actions.filter { candidate -> primary.none { it.first == candidate.first } }.map { it.second }
             TextSelectionToolbarPresentation(
                 screenBounds,
                 primary.map { it.second },
@@ -667,9 +649,7 @@ private fun GlasmioTextSelectionMenuOverlay(
     }
 }
 
-private class SelectionMenuSession(
-    val dataProvider: TextContextMenuDataProvider,
-) : TextContextMenuSession {
+private class SelectionMenuSession(val dataProvider: TextContextMenuDataProvider) : TextContextMenuSession {
     val closed = CompletableDeferred<Unit>()
 
     override fun close() {
@@ -695,9 +675,7 @@ private class GlasmioSelectionToolbar : TextToolbar, TextContextMenuProvider {
         private set
 
     override val status: TextToolbarStatus
-        get() =
-            if (session != null || legacy != null) TextToolbarStatus.Shown
-            else TextToolbarStatus.Hidden
+        get() = if (session != null || legacy != null) TextToolbarStatus.Shown else TextToolbarStatus.Hidden
 
     override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
         mutator.mutate {
@@ -758,9 +736,7 @@ private class GlasmioSelectionToolbar : TextToolbar, TextContextMenuProvider {
     }
 }
 
-private fun modernTextActions(
-    session: SelectionMenuSession,
-): List<Pair<Any, GlasmioCascadingMenuItem>> {
+private fun modernTextActions(session: SelectionMenuSession): List<Pair<Any, GlasmioCascadingMenuItem>> {
     var separated = false
     return buildList {
         session.dataProvider.data().components.forEach { component ->
@@ -774,7 +750,7 @@ private fun modernTextActions(
                                 systemName = textActionSymbol(component.key),
                                 separatorBefore = separated,
                                 onClick = { component.onClick(session) },
-                            ),
+                            )
                     )
                     separated = false
                 }
@@ -800,7 +776,7 @@ private fun legacyTextActions(
                             callback()
                             if (close) hide()
                         },
-                    ),
+                    )
             )
     }
     addAction(TextContextMenuKeys.CutKey, labels.cut, request.cut)

@@ -21,7 +21,7 @@
 package com.github.yumeyucca.yumebox.substore.util
 
 import android.app.Application
-import com.github.yumeyucca.yumebox.common.util.SubscriptionUserAgentDefaults
+import com.github.yumeyucca.yumebox.core.util.SubscriptionUserAgentDefaults
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import io.ktor.client.*
 import io.ktor.client.engine.android.*
@@ -31,6 +31,9 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.utils.io.jvm.javaio.*
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -69,35 +72,60 @@ class SubStoreDownloadClient(
         targetFile: File,
     ): Boolean =
         withContext(Dispatchers.IO) {
+            // Write beside the target and swap only after a complete body: a failed update must
+            // not destroy the payload the service is already serving.
+            val partialFile = File(targetFile.parentFile, "${targetFile.name}.part")
             try {
                 targetFile.parentFile?.mkdirs()
-                if (targetFile.exists()) targetFile.delete()
+                partialFile.delete()
 
-                client
-                    .prepareGet(url) { header(HttpHeaders.UserAgent, resolveUserAgent()) }
-                    .execute { response ->
-                        if (!response.status.isSuccess()) {
-                            return@execute false
-                        }
-
-                        val inputStream = response.bodyAsChannel().toInputStream()
-
-                        targetFile.outputStream().buffered().use { output ->
-                            val buffer = ByteArray(8192)
-                            var bytesRead: Int
-
-                            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                                output.write(buffer, 0, bytesRead)
+                val downloaded =
+                    client
+                        .prepareGet(url) { header(HttpHeaders.UserAgent, resolveUserAgent()) }
+                        .execute { response ->
+                            if (!response.status.isSuccess()) {
+                                return@execute false
                             }
-                            output.flush()
+
+                            response.bodyAsChannel().toInputStream().use { inputStream ->
+                                partialFile.outputStream().buffered().use { output ->
+                                    val buffer = ByteArray(8192)
+                                    var bytesRead: Int
+
+                                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                        output.write(buffer, 0, bytesRead)
+                                    }
+                                    output.flush()
+                                }
+                            }
+
+                            true
                         }
 
-                        true
+                if (!downloaded || !partialFile.isFile || partialFile.length() <= 0L) {
+                    partialFile.delete()
+                    return@withContext false
+                }
+
+                val installed = runCatching {
+                    Files.move(
+                        partialFile.toPath(),
+                        targetFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                    true
+                }
+                    .getOrElse { error ->
+                        Timber.e(error, "Unable to install downloaded file: %s", targetFile)
+                        false
                     }
+                if (!installed) partialFile.delete()
+                installed
             } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 // fault barrier: ktor/IO/URL failures all map to download-failed
                 Timber.e(error, "Download failed: %s", url)
-                if (targetFile.exists()) targetFile.delete()
+                partialFile.delete()
                 false
             }
         }
@@ -108,27 +136,56 @@ class SubStoreDownloadClient(
     ): Boolean =
         withContext(Dispatchers.IO) {
             val format = ArchiveFormat.fromUrl(url)
-            val tempFile = File(application.cacheDir, "temp_${System.currentTimeMillis()}${format.suffix}")
-            val downloadSuccess = download(url, tempFile)
-            if (!downloadSuccess) {
+            val tempFile =
+                try {
+                    File.createTempFile("substore_", format.suffix, application.cacheDir)
+                } catch (error: Exception) {
+                    Timber.e(error, "Unable to create a temporary archive")
+                    return@withContext false
+                }
+            if (!download(url, tempFile)) {
+                tempFile.delete()
                 return@withContext false
             }
 
-            val extractSuccess = format.extract(tempFile, targetDir)
-
+            // Extract into a sibling staging directory; the live frontend keeps serving files
+            // until the replacement is complete.
+            val stagingDir = File(targetDir.parentFile, "${targetDir.name}.staging")
+            stagingDir.deleteRecursively()
+            val extractSuccess = format.extract(tempFile, stagingDir)
             tempFile.delete()
 
             if (extractSuccess) {
-                flattenRootDirectory(targetDir)
+                flattenRootDirectory(stagingDir)
             }
-
-            extractSuccess
+            val installed = extractSuccess && replaceDirectory(stagingDir, targetDir)
+            if (!installed) stagingDir.deleteRecursively()
+            installed
         }
 
     private fun resolveUserAgent(): String {
         val customUA = appSettings.customUserAgent.value
         return customUA.ifEmpty { SubscriptionUserAgentDefaults.DEFAULT }
     }
+
+    private fun replaceDirectory(stagingDir: File, targetDir: File): Boolean = runCatching {
+        val backupDir = File(targetDir.parentFile, "${targetDir.name}.previous")
+        backupDir.deleteRecursively()
+        val hadTarget = targetDir.exists()
+        if (hadTarget && !targetDir.renameTo(backupDir)) {
+            error("Unable to move the current directory aside: ${targetDir.absolutePath}")
+        }
+        if (!stagingDir.renameTo(targetDir)) {
+            if (hadTarget) backupDir.renameTo(targetDir)
+            error("Unable to install the extracted directory: ${targetDir.absolutePath}")
+        }
+        backupDir.deleteRecursively()
+        true
+    }
+        .getOrElse { error ->
+            Timber.e(error, "Directory replacement failed: %s", targetDir)
+            false
+        }
 
     private fun flattenRootDirectory(targetDir: File) {
         val subDirs = targetDir.listFiles { it.isDirectory } ?: return

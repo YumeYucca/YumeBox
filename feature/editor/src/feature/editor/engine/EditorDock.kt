@@ -50,7 +50,7 @@ fun EditorDock(
                     appearance = appearance,
                     material = NavigationGlassMaterial.RegularMedium,
                     shadowAlpha = 0f,
-                ),
+                )
     ) {
         // 保留原生材质的边缘高光与磨砂，底栏不使用菜单的外侧投影。
         GlasmioToolbarActionGroup(

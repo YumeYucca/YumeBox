@@ -86,14 +86,18 @@ fun ProfileActionsMenu(
             icon = MiuixIcons.Symbol.Play,
             backdrop = menuBackdrop,
             enabled = enabled,
-        ) { select(ProfileAction.Toggle) }
+        ) {
+            select(ProfileAction.Toggle)
+        }
         MenuRow(strings.Edit, MiuixIcons.Symbol.Edit, menuBackdrop, enabled) { select(ProfileAction.Edit) }
         MenuRow(
             text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
             icon = MiuixIcons.Symbol.Settings,
             backdrop = menuBackdrop,
             enabled = enabled,
-        ) { select(ProfileAction.OverrideSettings) }
+        ) {
+            select(ProfileAction.OverrideSettings)
+        }
         if (canUpdate) {
             MenuRow(strings.Update, MiuixIcons.Symbol.Refresh, menuBackdrop, enabled) { select(ProfileAction.Update) }
         }

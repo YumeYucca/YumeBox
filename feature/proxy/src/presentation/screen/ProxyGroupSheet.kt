@@ -69,12 +69,9 @@ internal fun ProxyGroupSheet(
 ) {
     val currentSection =
         remember(sections, activeGroupName) {
-            sections
-                .indexOfFirst { section -> section.groups.any { it.name == activeGroupName } }
-                .coerceAtLeast(0)
+            sections.indexOfFirst { section -> section.groups.any { it.name == activeGroupName } }.coerceAtLeast(0)
         }
-    var selectedSection by
-        rememberSaveable(activeGroupName, currentSection) { mutableIntStateOf(currentSection) }
+    var selectedSection by rememberSaveable(activeGroupName, currentSection) { mutableIntStateOf(currentSection) }
     val index = selectedSection.takeIf { it in sections.indices } ?: currentSection
     val activeSection = sections.getOrNull(index)
     val listState = rememberLazyListState()
@@ -98,9 +95,7 @@ internal fun ProxyGroupSheet(
                     items = sections.mapIndexed { tab, section -> tab to section.title },
                     selected = index,
                     onSelected = { selectedSection = it },
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = UiDp.dp12, vertical = UiDp.dp8),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = UiDp.dp12, vertical = UiDp.dp8),
                 )
             }
         },
@@ -125,8 +120,7 @@ internal fun ProxyGroupSheet(
                             leading = {
                                 NodeGroupIcon(
                                     iconUri = rememberProxyGroupIconUri(group),
-                                    modifier =
-                                        Modifier.size(UiDp.dp28).clip(RoundedCornerShape(UiDp.dp8)),
+                                    modifier = Modifier.size(UiDp.dp28).clip(RoundedCornerShape(UiDp.dp8)),
                                 )
                             },
                             showTopSeparator = row > 0,
@@ -137,9 +131,7 @@ internal fun ProxyGroupSheet(
                                         imageVector = Lucide.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(UiDp.dp20),
-                                        tint =
-                                            LocalGroupedListIconColor.current
-                                                ?: LocalGlassColors.current.content,
+                                        tint = LocalGroupedListIconColor.current ?: LocalGlassColors.current.content,
                                     )
                                 }
                             },

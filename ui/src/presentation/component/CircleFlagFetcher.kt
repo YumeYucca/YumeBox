@@ -56,10 +56,14 @@ internal class CircleFlagFetcher(
     }
 
     private fun readFlag(path: String): ByteArray? {
-        flagBytesCache.get(path)?.let { return it }
+        flagBytesCache.get(path)?.let {
+            return it
+        }
         val archive = ensureArchiveFile()
         synchronized(flagZipLock) {
-            flagBytesCache.get(path)?.let { return it }
+            flagBytesCache.get(path)?.let {
+                return it
+            }
             val zip = obtainZipFile(archive)
             val entry = zip.getEntry(path) ?: return null
             require(entry.size in 1..MAX_FLAG_BYTES) { "Invalid bundled flag size" }

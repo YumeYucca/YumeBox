@@ -22,8 +22,6 @@
 
 package com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel
 
-import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
-import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
@@ -34,6 +32,8 @@ import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.data.model.OverrideMetadata
 import com.github.yumeyucca.yumebox.data.store.OverrideConfigStore
 import com.github.yumeyucca.yumebox.data.store.ProfileBindingProvider
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -42,8 +42,8 @@ import java.net.URLDecoder
 import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -213,8 +213,8 @@ class OverrideConfigViewModel(
         viewModelScope.launch {
             reorderMutex.withLock {
                 withContext(Dispatchers.IO) {
-                    runCatching { configRepo.reorderUserConfigs(orderedIds) }
-                }
+                        runCatching { configRepo.reorderUserConfigs(orderedIds) }
+                    }
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         Timber.tag(TAG).e(error, "Failed to reorder overrides")
@@ -322,19 +322,19 @@ class OverrideConfigViewModel(
 
     // New IDs are unbound and receive the last sort order. Serialize with refresh so a stale read cannot
     // replace the appended row or a concurrent refresh publish it twice.
-    private suspend fun saveNewConfig(config: OverrideConfig): OverrideConfig =
-        refreshMutex.withLock {
-            configRepo.save(config)
-            _uiState.update { it.copy(userConfigs = it.userConfigs + config) }
-            config
-        }
+    private suspend fun saveNewConfig(config: OverrideConfig): OverrideConfig = refreshMutex.withLock {
+        configRepo.save(config)
+        _uiState.update { it.copy(userConfigs = it.userConfigs + config) }
+        config
+    }
 
     private suspend fun loadUsageCounts() {
         val state = _uiState.value
-        val ids = buildList<String>(state.builtInConfigs.size + state.userConfigs.size) {
-            state.builtInConfigs.mapTo(this, OverrideConfig::id)
-            state.userConfigs.mapTo(this, OverrideConfig::id)
-        }
+        val ids =
+            buildList<String>(state.builtInConfigs.size + state.userConfigs.size) {
+                state.builtInConfigs.mapTo(this, OverrideConfig::id)
+                state.userConfigs.mapTo(this, OverrideConfig::id)
+            }
         val counts = if (ids.isEmpty()) emptyMap() else resolver.getOverrideUsageCounts(ids)
         _uiState.update { it.copy(usageCountMap = counts) }
     }

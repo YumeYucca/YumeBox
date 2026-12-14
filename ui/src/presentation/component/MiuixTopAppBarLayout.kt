@@ -83,23 +83,23 @@ internal fun MiuixTopAppBarLayout(
     val titlePadding = TopAppBarDefaults.TitlePadding
     Layout(
         modifier =
-            modifier
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-                .pointerInput(Unit) { detectTapGestures { /* Don't tap through the header. */ } },
+            modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)).pointerInput(Unit) {
+                detectTapGestures { /* Don't tap through the header. */ }
+            },
         content = {
             Box(Modifier.padding(start = inset)) { navigation() }
             Box(Modifier.padding(end = inset)) { actions() }
             Box(
-                Modifier.then(if (compact) Modifier else Modifier.clearAndSetSemantics {})
-                    .graphicsLayer {
-                        alpha = smallTitleAlpha.value * titleAlpha()
-                        translationY = translation.value
-                    }
+                Modifier.then(if (compact) Modifier else Modifier.clearAndSetSemantics {}).graphicsLayer {
+                    alpha = smallTitleAlpha.value * titleAlpha()
+                    translationY = translation.value
+                }
             ) {
                 AppText(
                     text = title,
                     modifier = Modifier.padding(horizontal = titlePadding),
-                    style = MiuixTheme.textStyles.title3.copy(fontFamily = GlasmioTheme.typography.bodyLarge.fontFamily),
+                    style =
+                        MiuixTheme.textStyles.title3.copy(fontFamily = GlasmioTheme.typography.bodyLarge.fontFamily),
                     fontWeight = FontWeight.Medium,
                     color = color,
                     softWrap = false,
@@ -144,8 +144,9 @@ internal fun MiuixTopAppBarLayout(
         val offset = (state?.heightOffset ?: 0f).coerceIn(-expansion.toFloat(), 0f)
         val collapsed = TopAppBarDefaults.CollapsedHeight.roundToPx()
         val center = collapsed / 2
-        val height = maxOf(collapsed + expansion + offset.roundToInt(), center + small.height / 2) +
-            TopAppBarDefaults.LargeTitleBottomPadding.roundToPx()
+        val height =
+            maxOf(collapsed + expansion + offset.roundToInt(), center + small.height / 2) +
+                TopAppBarDefaults.LargeTitleBottomPadding.roundToPx()
         layout(constraints.maxWidth, height) {
             leading.placeRelative(0, center - leading.height / 2)
             trailing.placeRelative(constraints.maxWidth - trailing.width, center - trailing.height / 2)

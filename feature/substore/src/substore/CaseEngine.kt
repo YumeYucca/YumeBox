@@ -140,13 +140,18 @@ class CaseEngine(
 
     @Suppress("TooGenericExceptionCaught")
     fun stopServer() {
+        if (!::thread.isInitialized) {
+            // The service can discard an engine that was constructed but never started (generation abort or a
+            // failed initialization check). Its V8 runtime still owns native resources.
+            cleanup()
+            return
+        }
         if (!isRunning) return
 
         try {
             shouldAwait = false
             nodeRuntime?.terminateExecution()
-
-            if (::thread.isInitialized && thread.isAlive) {
+            if (thread.isAlive) {
                 thread.interrupt()
                 thread.join(5000)
             }

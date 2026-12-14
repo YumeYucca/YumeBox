@@ -118,11 +118,8 @@ class CodeDocumentState(initialText: String) {
     }
 
     private fun publishHistory() {
-        while (
-            undoValues.size + redoValues.size > MaxHistoryEntries || historyChars > MaxHistoryChars
-        ) {
-            val removed =
-                if (undoValues.isNotEmpty()) undoValues.removeFirst() else redoValues.removeFirst()
+        while (undoValues.size + redoValues.size > MaxHistoryEntries || historyChars > MaxHistoryChars) {
+            val removed = if (undoValues.isNotEmpty()) undoValues.removeFirst() else redoValues.removeFirst()
             historyChars -= removed.text.length
         }
         undoAvailable = undoValues.isNotEmpty()

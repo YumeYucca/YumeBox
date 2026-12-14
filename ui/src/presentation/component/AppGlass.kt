@@ -94,7 +94,8 @@ fun rememberAppLayerBackdrop(): AppLayerBackdrop {
 /** Samples a Glasmio capture through the Miuix blur API, so one recording feeds both pipelines. */
 @Stable
 class MiuixBackdrop internal constructor(private val source: GlassBackdrop) : MiuixBlurBackdrop {
-    override val isCoordinatesDependent: Boolean get() = source.isCoordinatesDependent
+    override val isCoordinatesDependent: Boolean
+        get() = source.isCoordinatesDependent
 
     override fun DrawScope.drawBackdrop(
         density: Density,

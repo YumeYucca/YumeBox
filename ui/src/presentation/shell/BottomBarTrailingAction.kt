@@ -109,9 +109,9 @@ fun <T : BottomBarAccessoryItem> BottomBarAccessory(
 /**
  * Offers [icon] as the bar's trailing item while this page is the settled one.
  *
- * Only the settled page registers: neighbours in the pager stay composed, and two registrations
- * would race for the one slot. The action reads [icon] and [contentDescription] through
- * [rememberUpdatedState], so a page whose state changes rebuilds it without re-registering.
+ * Only the settled page registers: neighbours in the pager stay composed, and two registrations would race for the one
+ * slot. The action reads [icon] and [contentDescription] through [rememberUpdatedState], so a page whose state changes
+ * rebuilds it without re-registering.
  */
 @Composable
 fun BottomBarTrailingAction(

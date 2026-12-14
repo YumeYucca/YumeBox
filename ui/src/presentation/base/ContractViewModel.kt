@@ -90,6 +90,7 @@ abstract class ContractStateViewModel<State : LoadableState<State>, Effect : Any
      */
     open val uiState: StateFlow<State>
         get() = _uiState
+
     val effect: SharedFlow<Effect> = contract.effect
 
     protected fun updateState(transform: (State) -> State) = contract.update(transform)
@@ -123,6 +124,7 @@ abstract class AndroidContractStateViewModel<State : LoadableState<State>, Effec
      */
     open val uiState: StateFlow<State>
         get() = _uiState
+
     val effect: SharedFlow<Effect> = contract.effect
 
     protected fun updateState(transform: (State) -> State) = contract.update(transform)

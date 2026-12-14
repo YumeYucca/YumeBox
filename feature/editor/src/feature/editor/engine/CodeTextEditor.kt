@@ -19,6 +19,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.yumeyucca.yumebox.feature.editor.engine.EditorFontFamily
+import com.github.yumeyucca.yumebox.feature.editor.engine.LocalEditorContentInsets
+import com.github.yumeyucca.yumebox.feature.editor.text.CodeSearchHighlights
+import com.github.yumeyucca.yumebox.feature.editor.text.EditorSyntax
+import com.github.yumeyucca.yumebox.feature.editor.text.GlasmioEditableText
+import com.github.yumeyucca.yumebox.feature.editor.text.LocalGlasmioTextEditingHost
+import com.github.yumeyucca.yumebox.feature.editor.text.rememberGlasmioCodeSyntaxPainter
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalRouteExiting
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import kotlinx.coroutines.Dispatchers
@@ -29,13 +36,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import com.github.yumeyucca.yumebox.feature.editor.text.CodeSearchHighlights
-import com.github.yumeyucca.yumebox.feature.editor.text.EditorSyntax
-import com.github.yumeyucca.yumebox.feature.editor.text.GlasmioEditableText
-import com.github.yumeyucca.yumebox.feature.editor.text.LocalGlasmioTextEditingHost
-import com.github.yumeyucca.yumebox.feature.editor.text.rememberGlasmioCodeSyntaxPainter
-import com.github.yumeyucca.yumebox.feature.editor.engine.LocalEditorContentInsets
-import com.github.yumeyucca.yumebox.feature.editor.engine.EditorFontFamily
 
 /** Glasmio 独占输入、滚动、光标和选区；调用方通过 [state] 提供外部正文更新。 */
 @Composable
@@ -109,8 +109,7 @@ fun CodeTextEditor(
                 lineHeight = (fontSize * 24f / 14f).sp,
             )
         }
-    val syntaxPainter =
-        key(state, language, colors.isDark) { rememberGlasmioCodeSyntaxPainter(editorTextStyle) }
+    val syntaxPainter = key(state, language, colors.isDark) { rememberGlasmioCodeSyntaxPainter(editorTextStyle) }
     // TextMate 在后台生成 token；纯文本和颜色共用可见行绘制，不改变原生输入布局。
     var syntax by
         remember(state, language, colors.isDark) {
@@ -141,10 +140,7 @@ fun CodeTextEditor(
                 state.edit(next.copy(text = state.value.text))
             }
         },
-        modifier =
-            modifier
-                .focusRequester(focus)
-                .onGloballyPositioned { placed = true },
+        modifier = modifier.focusRequester(focus).onGloballyPositioned { placed = true },
         readOnly = !editable,
         textStyle = editorTextStyle,
         singleLine = false,

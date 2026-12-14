@@ -120,14 +120,15 @@ fun AppTextFieldDialog(
                         onValueChange = onTextFieldValueChange,
                         singleLine = singleLine,
                         keyboardOptions = keyboardOptions,
-                        keyboardActions = KeyboardActions(
-                            onDone = submit,
-                            onGo = submit,
-                            onNext = submit,
-                            onPrevious = submit,
-                            onSearch = submit,
-                            onSend = submit,
-                        ),
+                        keyboardActions =
+                            KeyboardActions(
+                                onDone = submit,
+                                onGo = submit,
+                                onNext = submit,
+                                onPrevious = submit,
+                                onSearch = submit,
+                                onSend = submit,
+                            ),
                     )
                     trailingIcon?.invoke()
                 }

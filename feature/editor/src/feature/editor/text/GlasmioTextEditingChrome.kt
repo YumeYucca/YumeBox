@@ -49,8 +49,7 @@ internal class TextCaretMotion {
         ready = true
     }
 
-    fun rect(target: Rect, direct: Boolean): Rect =
-        if (!ready || direct) target else Rect(position.value, target.size)
+    fun rect(target: Rect, direct: Boolean): Rect = if (!ready || direct) target else Rect(position.value, target.size)
 }
 
 internal fun editingCaretRect(

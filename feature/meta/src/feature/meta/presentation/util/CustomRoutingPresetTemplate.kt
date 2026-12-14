@@ -20,8 +20,8 @@
 
 package com.github.yumeyucca.yumebox.feature.meta.presentation.util
 
-import com.github.yumeyucca.yumebox.common.util.ProxyGroupIconMatcher
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.util.ProxyGroupIconMatcher
 
 internal object OfficialMrs {
     val ruleProviderIntervalSeconds = 86_400

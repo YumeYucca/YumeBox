@@ -8,8 +8,7 @@ plugins {
 android { namespace = "com.github.yumeyucca.yumebox.feature.override" }
 
 dependencies {
-    implementation(project(":core"))
-    implementation(project(":common"))
+    implementation(project(":core-model"))
     implementation(project(":locale"))
     implementation(project(":ui"))
     implementation(project(":data"))

@@ -27,8 +27,7 @@ public data class TextMateSpan(
 )
 
 /**
- * 每个编辑 session 持有一个实例，构造不读取资源。highlight 只能在 worker 串行调用；可在不同 worker 间交接，但重叠调用会失败。
- * 取消后保留上次完整快照，不发布半成品。
+ * 每个编辑 session 持有一个实例，构造不读取资源。highlight 只能在 worker 串行调用；可在不同 worker 间交接，但重叠调用会失败。 取消后保留上次完整快照，不发布半成品。
  *
  * isActive 通常传 { coroutineContext.isActive }。单次原生 tokenizeLine2 调用本身无法中断，返回后立即检查。
  */
@@ -85,10 +84,7 @@ internal class TextMateHighlighter(context: Context) {
             var suffix = 0
             while (suffix < minOf(inputs.size, oldLines.size) - prefix) {
                 checkActive()
-                if (
-                    inputs[inputs.lastIndex - suffix] != oldLines[oldLines.lastIndex - suffix].input
-                )
-                    break
+                if (inputs[inputs.lastIndex - suffix] != oldLines[oldLines.lastIndex - suffix].input) break
                 suffix++
             }
             val lines = ArrayList<TextMateLine>(inputs.size)
@@ -174,10 +170,7 @@ private fun textMateLines(source: String, checkActive: () -> Unit): List<TextMat
 private fun appendTextMateSpan(spans: ArrayList<TextMateSpan>, span: TextMateSpan) {
     val last = spans.lastOrNull()
     if (
-        last != null &&
-            last.end == span.start &&
-            last.color == span.color &&
-            last.fontStyleFlags == span.fontStyleFlags
+        last != null && last.end == span.start && last.color == span.color && last.fontStyleFlags == span.fontStyleFlags
     ) {
         spans[spans.lastIndex] = last.copy(end = span.end)
     } else {
@@ -200,7 +193,7 @@ private class TextMateEngine(
 
                 override fun getGrammarSource(scopeName: String): IGrammarSource? =
                     GithubGrammarIndex.forScope(scopeName)?.let { assets.grammar(it.path) }
-            },
+            }
         )
     private val grammar: IGrammar = requireNotNull(registry.loadGrammar(definition.scope))
     private val foregroundFallback = themeForeground(theme)
@@ -227,8 +220,7 @@ private class TextMateEngine(
                 }
             } else null
         fun utf16(index: Int): Int =
-            utf16Offsets?.get(index.coerceIn(0, utf16Offsets.lastIndex))
-                ?: index.coerceIn(0, line.length)
+            utf16Offsets?.get(index.coerceIn(0, utf16Offsets.lastIndex)) ?: index.coerceIn(0, line.length)
         checkActive()
         val result = grammar.tokenizeLine2(line, state, null)
         checkActive()
@@ -270,8 +262,7 @@ private class TextMateAssets(context: Context) {
     @Volatile private var darkTheme: IRawTheme? = null
     @Volatile private var lightTheme: IRawTheme? = null
 
-    fun grammar(path: String): IGrammarSource =
-        IGrammarSource.fromInputStream(archive.open(assets, path), path, null)
+    fun grammar(path: String): IGrammarSource = IGrammarSource.fromInputStream(archive.open(assets, path), path, null)
 
     fun theme(isDark: Boolean): IRawTheme {
         val existing = if (isDark) darkTheme else lightTheme
@@ -281,10 +272,9 @@ private class TextMateAssets(context: Context) {
             if (cached != null) return@synchronized cached
             val name = if (isDark) "cursor-dark" else "cursor-light-colorblind"
             val path = "textmate/$name.json"
-            RawThemeReader.readTheme(
-                    IThemeSource.fromInputStream(archive.open(assets, path), path, null),
-                )
-                .also { if (isDark) darkTheme = it else lightTheme = it }
+            RawThemeReader.readTheme(IThemeSource.fromInputStream(archive.open(assets, path), path, null)).also {
+                if (isDark) darkTheme = it else lightTheme = it
+            }
         }
     }
 

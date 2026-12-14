@@ -111,17 +111,21 @@ fun ScrollingTabPager(
                     selectedTabIndex = selected,
                     onTabSelected = onSelect,
                     tabHeight = ScrollingTabHeight,
-                    modifier = tabModifier.horizontalPadding()
-                        .scrollable(state = surface, orientation = Orientation.Vertical, reverseDirection = true),
+                    modifier =
+                        tabModifier
+                            .horizontalPadding()
+                            .scrollable(state = surface, orientation = Orientation.Vertical, reverseDirection = true),
                 )
-            },
+            }
         ) { measurables, constraints ->
             val row = measurables.single().measure(constraints.copy(minHeight = 0))
             layout(row.width, constraints.maxHeight) {
                 // A newly selected page may not have measured its first item yet.
                 val offset = scrollBehavior.firstRowOffset ?: if (surface.canScrollBackward) return@layout else 0
-                val y = contentPadding.calculateTopPadding().roundToPx() + offset +
-                    scrollBehavior.overscrollOffset.roundToInt()
+                val y =
+                    contentPadding.calculateTopPadding().roundToPx() +
+                        offset +
+                        scrollBehavior.overscrollOffset.roundToInt()
                 row.placeRelative(0, y)
             }
         }

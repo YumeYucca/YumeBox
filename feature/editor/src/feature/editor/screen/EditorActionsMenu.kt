@@ -46,17 +46,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.currentYumeStrings
 import com.github.yumeyucca.yumebox.core.model.LanguageScope
 import com.github.yumeyucca.yumebox.feature.editor.editor.CodeEditorState
 import com.github.yumeyucca.yumebox.feature.editor.engine.GithubGrammarIndex
 import com.github.yumeyucca.yumebox.presentation.component.AppBarIconButton
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
 import io.github.neoruaa.glasmio.glass.rememberGlasmioMenuAnchorState
+import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenu
 import io.github.neoruaa.glasmio.ui.GlasmioCascadingMenuItem
 import io.github.yumeyucca.lucide.Check
@@ -99,9 +99,7 @@ internal fun EditorActionsMenu(
     val open = { expanded = true }
     val effectiveEnabled = enabled && !formatting
     // The cascading menu emits an empty anchor. Keep that out of the merged button row.
-    Box(
-        modifier.onGloballyPositioned { anchorCoords[0] = it },
-    ) {
+    Box(modifier.onGloballyPositioned { anchorCoords[0] = it }) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (onSave != null) {
                 AppBarIconButton(onClick = onSave, enabled = effectiveEnabled) {
@@ -124,8 +122,7 @@ internal fun EditorActionsMenu(
             val screenOrigin =
                 anchorCoords[0]
                     ?.takeIf { it.isAttached }
-                    ?.let { it.localToScreen(Offset.Zero) - it.localToWindow(Offset.Zero) }
-                    ?: Offset.Zero
+                    ?.let { it.localToScreen(Offset.Zero) - it.localToWindow(Offset.Zero) } ?: Offset.Zero
             GlasmioCascadingMenu(
                 anchorBounds = anchor.bounds?.translate(Offset(0f, margin)),
                 menuAnchorState = anchor,
@@ -144,7 +141,7 @@ internal fun EditorActionsMenu(
                                 title = strings.Action.Search,
                                 icon = { MenuIcon(Lucide.Search) },
                                 onClick = onSearch,
-                            ),
+                            )
                         )
                         add(
                             GlasmioCascadingMenuItem(
@@ -153,7 +150,7 @@ internal fun EditorActionsMenu(
                                 separatorBefore = true,
                                 checked = wordWrap,
                                 onClick = onWordWrap,
-                            ),
+                            )
                         )
                         add(
                             GlasmioCascadingMenuItem(
@@ -161,7 +158,7 @@ internal fun EditorActionsMenu(
                                 icon = { MenuIcon(Lucide.ListOrdered) },
                                 checked = lineNumbers,
                                 onClick = onLineNumbers,
-                            ),
+                            )
                         )
                         add(
                             GlasmioCascadingMenuItem(
@@ -172,7 +169,7 @@ internal fun EditorActionsMenu(
                                     state.undo()
                                     onTextChange(state.content)
                                 },
-                            ),
+                            )
                         )
                         add(
                             GlasmioCascadingMenuItem(
@@ -183,7 +180,7 @@ internal fun EditorActionsMenu(
                                     state.redo()
                                     onTextChange(state.content)
                                 },
-                            ),
+                            )
                         )
                         if (editable && state.language != LanguageScope.Text && syntax == state.language.scopeName) {
                             add(
@@ -207,7 +204,7 @@ internal fun EditorActionsMenu(
                                             }
                                         }
                                     },
-                                ),
+                                )
                             )
                         }
                         add(
@@ -224,7 +221,7 @@ internal fun EditorActionsMenu(
                                             onClick = { onFontSize(size) },
                                         )
                                     },
-                            ),
+                            )
                         )
                         add(
                             GlasmioCascadingMenuItem(
@@ -240,7 +237,7 @@ internal fun EditorActionsMenu(
                                             onClick = { onSyntax(grammar?.scope ?: LanguageScope.Text.scopeName) },
                                         )
                                     },
-                            ),
+                            )
                         )
                     },
             )

@@ -76,7 +76,14 @@ object NativeLibraryManager {
     private const val LIBRARY_DIR_NAME = "lib"
 
     private var context: Context? = null
-    private data class CachedLibraryIdentity(val path: String, val length: Long, val lastModified: Long, val version: String?)
+
+    private data class CachedLibraryIdentity(
+        val path: String,
+        val length: Long,
+        val lastModified: Long,
+        val version: String?,
+    )
+
     @Volatile private var cachedIdentity: CachedLibraryIdentity? = null
     private val jniLoaded = AtomicBoolean(false)
 
@@ -215,7 +222,9 @@ object NativeLibraryManager {
         val lastModified = file.lastModified()
         cachedIdentity
             ?.takeIf { it.path == path && it.length == length && it.lastModified == lastModified }
-            ?.let { return it.version }
+            ?.let {
+                return it.version
+            }
         val digest = sha256(file) ?: return null
         val version = LIBRARY_SHA256_BY_VERSION.entries.firstOrNull { it.value == digest }?.key
         cachedIdentity = CachedLibraryIdentity(path, length, lastModified, version)

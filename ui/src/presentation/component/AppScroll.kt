@@ -79,7 +79,8 @@ internal constructor(
         get() =
             when (surface) {
                 is LazyListState -> surface.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.offset
-                is LazyGridState -> surface.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.offset?.y
+                is LazyGridState ->
+                    surface.layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 }?.offset?.y
                 else -> null
             }
 }
@@ -121,7 +122,8 @@ fun rememberListHeaderScrollBehavior(surface: ScrollableState): AppScrollBehavio
             if (limit == -Float.MAX_VALUE) return@snapshotFlow 0f
             val first = behavior.firstRowOffset ?: return@snapshotFlow if (surface.canScrollBackward) limit else 0f
             (first + state.overscrollOffset).coerceIn(limit, 0f)
-        }.collect { state.heightOffset = it }
+        }
+            .collect { state.heightOffset = it }
     }
     return behavior
 }
@@ -133,9 +135,10 @@ fun AppScrollBehavior.expandedListPadding(scaffold: PaddingValues): PaddingValue
     val gap = AppTheme.spacing.space12
     return remember(this, scaffold, density, gap) {
         object : PaddingValues by scaffold {
-            override fun calculateTopPadding(): Dp = with(density) {
-                scaffold.calculateTopPadding() - headerOffset.roundToInt().toDp() + gap
-            }
+            override fun calculateTopPadding(): Dp =
+                with(density) {
+                    scaffold.calculateTopPadding() - headerOffset.roundToInt().toDp() + gap
+                }
         }
     }
 }

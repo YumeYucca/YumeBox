@@ -25,15 +25,15 @@ package com.github.yumeyucca.yumebox.presentation.component
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
@@ -150,11 +150,12 @@ fun AppBottomSheet(
             },
         ) {
             trackContent()
-            val viewport = when {
-                busyCompact -> Modifier.fillMaxWidth()
-                !fitContent -> Modifier.fillMaxSize()
-                else -> Modifier.fillMaxWidth().animateContentSize(SheetSizeSpec)
-            }
+            val viewport =
+                when {
+                    busyCompact -> Modifier.fillMaxWidth()
+                    !fitContent -> Modifier.fillMaxSize()
+                    else -> Modifier.fillMaxWidth().animateContentSize(SheetSizeSpec)
+                }
             Box(viewport.padding(LocalGlasmioSheetContentPadding.current).clipToBounds()) {
                 if (busyCompact) {
                     // One size animation owns both directions. Keep the outgoing body until its fade finishes.
@@ -195,21 +196,29 @@ fun AppBottomSheet(
                             val body = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
                             val form = if (fitContent) Modifier else Modifier.fillMaxHeight()
                             Column(
-                                form.fillMaxWidth().then(body)
+                                form
+                                    .fillMaxWidth()
+                                    .then(body)
                                     .padding(horizontal = insideMargin.width)
                                     .padding(bottom = insideMargin.height)
-                            ) { content() }
+                            ) {
+                                content()
+                            }
                         }
                     }
-                    if (busy) Box(Modifier.matchParentSize().pointerInput(Unit) {
-                        awaitPointerEventScope { while (true) awaitPointerEvent() }
-                    })
+                    if (busy)
+                        Box(
+                            Modifier.matchParentSize().pointerInput(Unit) {
+                                awaitPointerEventScope { while (true) awaitPointerEvent() }
+                            }
+                        )
                 } else {
-                    val busyAlpha = animateFloatAsState(
-                        targetValue = if (busy) 1f else 0f,
-                        animationSpec = tween(140),
-                        label = "sheet_busy_alpha",
-                    )
+                    val busyAlpha =
+                        animateFloatAsState(
+                            targetValue = if (busy) 1f else 0f,
+                            animationSpec = tween(140),
+                            label = "sheet_busy_alpha",
+                        )
                     val showBusyOverlay by remember { derivedStateOf { busy || busyAlpha.value > 0f } }
                     val body = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
                     Column(
@@ -220,7 +229,7 @@ fun AppBottomSheet(
                             // Keep the measured body readable under the spinner instead of fading it to an empty
                             // sheet, so an operation never looks like a list that emptied and came back.
                             .graphicsLayer { alpha = 1f - busyAlpha.value * 0.65f }
-                            .semantics { if (busy) invisibleToUser() }
+                            .semantics { if (busy) hideFromAccessibility() }
                     ) {
                         content()
                     }
@@ -236,8 +245,7 @@ fun AppBottomSheet(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (busyContent != null) busyContent()
-                            else SheetProgress(busyText)
+                            if (busyContent != null) busyContent() else SheetProgress(busyText)
                         }
                     }
                 }

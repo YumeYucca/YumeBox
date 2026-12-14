@@ -77,8 +77,7 @@ import kotlinx.coroutines.launch
 
 private val controlEdge = (NavigationBarSurfaceHeight + CompactBottomControlSize) / 2
 private val inlineInset = controlEdge + UiDp.dp14
-private val travel =
-    NavigationBarSurfaceHeight + MainBottomBarDefaults.AccessoryReservation - controlEdge
+private val travel = NavigationBarSurfaceHeight + MainBottomBarDefaults.AccessoryReservation - controlEdge
 
 private fun accessorySpring(damping: Float, response: Double) =
     spring<Float>(
@@ -99,9 +98,7 @@ private class AccessoryAxis(initial: Float) {
     // Keep the last frame's velocity across both the 50 ms handoff and a direction reversal.
     suspend fun move(target: Float, spec: SpringSpec<Float>) {
         if (progress.floatValue == target && velocity == 0f) return
-        animate(progress.floatValue, target, initialVelocity = velocity, animationSpec = spec) {
-            position,
-            speed ->
+        animate(progress.floatValue, target, initialVelocity = velocity, animationSpec = spec) { position, speed ->
             progress.floatValue = position
             velocity = speed
         }
@@ -156,8 +153,7 @@ internal fun BottomAccessorySurface(
                 active,
                 Modifier.offset {
                     val inset =
-                        (NavigationBarSurfaceHeight - CompactBottomControlSize) / 2 *
-                            navigation.compactProgress.value
+                        (NavigationBarSurfaceHeight - CompactBottomControlSize) / 2 * navigation.compactProgress.value
                     IntOffset(
                         -inset.roundToPx(),
                         (if (inline) inset else travel * y.progress.floatValue).roundToPx(),
@@ -185,24 +181,19 @@ internal fun BottomAccessorySurface(
                         if (inline) {
                             val progress = navigation.compactProgress.value
                             start = lerp(tabWidth + UiDp.dp14, inlineInset, progress)
-                            end =
-                                lerp(NavigationBarSurfaceHeight + UiDp.dp14, inlineInset, progress)
+                            end = lerp(NavigationBarSurfaceHeight + UiDp.dp14, inlineInset, progress)
                             height = NavigationBarSurfaceHeight
                             top = (height - CompactBottomControlSize) / 2
                         } else {
                             start = inlineInset * x.progress.floatValue
                             end = start
-                            height =
-                                NavigationBarSurfaceHeight +
-                                    MainBottomBarDefaults.AccessoryReservation
+                            height = NavigationBarSurfaceHeight + MainBottomBarDefaults.AccessoryReservation
                             top = travel * y.progress.floatValue
                         }
                         val left = start.roundToPx()
                         val childWidth = (width - left - end.roundToPx()).coerceAtLeast(0)
                         val capsule =
-                            measurable.measure(
-                                Constraints.fixed(childWidth, CompactBottomControlSize.roundToPx())
-                            )
+                            measurable.measure(Constraints.fixed(childWidth, CompactBottomControlSize.roundToPx()))
                         layout(width, height.roundToPx().coerceAtMost(constraints.maxHeight)) {
                             capsule.placeRelative(left, top.roundToPx())
                         }
@@ -224,10 +215,7 @@ internal fun BottomAccessorySurface(
     }
 }
 
-/**
- * Programmatic scroll bypasses gesture overscroll. Only the list, not its floating controls,
- * recoils.
- */
+/** Programmatic scroll bypasses gesture overscroll. Only the list, not its floating controls, recoils. */
 class BottomBarListLocator(val list: LazyListState) {
     private var translation by mutableFloatStateOf(0f)
     val modifier = Modifier.offset { IntOffset(0, translation.roundToInt()) }
@@ -257,8 +245,7 @@ class BottomBarListLocator(val list: LazyListState) {
                 val first = rows.first()
                 val last = rows.last()
                 if (first.index == 0) distance = maxOf(distance, first.offset)
-                if (last.index == info.totalItemsCount - 1)
-                    distance = minOf(distance, last.offset + last.size - height)
+                if (last.index == info.totalItemsCount - 1) distance = minOf(distance, last.offset + last.size - height)
                 return distance.toFloat()
             }
 
@@ -273,8 +260,7 @@ class BottomBarListLocator(val list: LazyListState) {
                 // animateScrollToItem's
                 // long-distance teleport. Keep the entire motion interruptible by a user drag.
                 animate(0f, 1f, animationSpec = tween(duration)) { progress, _ ->
-                    if (previous < 1f)
-                        scrollBy(remaining() * ((progress - previous) / (1f - previous)))
+                    if (previous < 1f) scrollBy(remaining() * ((progress - previous) / (1f - previous)))
                     previous = progress
                     val lead = ((progress - .9f) * 10f).coerceIn(0f, 1f)
                     translation = recoil * lead * lead

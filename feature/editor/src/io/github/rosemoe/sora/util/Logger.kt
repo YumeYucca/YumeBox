@@ -24,10 +24,10 @@ import android.util.Log
 import java.util.Locale
 
 /**
- * `io.github.rosemoe:language-textmate` ships a tm4e fork whose logging goes through sora-editor's `Logger`, which lives
- * in the `io.github.rosemoe:editor` artifact that YumeBox does not ship. `Grammar` initializes its static `LOGGER` field
- * with [instance], so the class must exist at runtime; this file supplies the subset the fork calls, mapped to
- * [android.util.Log].
+ * `io.github.rosemoe:language-textmate` ships a tm4e fork whose logging goes through sora-editor's `Logger`, which
+ * lives in the `io.github.rosemoe:editor` artifact that YumeBox does not ship. `Grammar` initializes its static
+ * `LOGGER` field with [instance], so the class must exist at runtime; this file supplies the subset the fork calls,
+ * mapped to [android.util.Log].
  *
  * Do not use it from first-party code.
  */

@@ -77,9 +77,9 @@ private val markdownRenderer =
  * Renders GitHub-flavored Markdown in a WebView.
  *
  * Adapted from KernelSU manager's `MarkdownContent` / `GithubMarkdown` (https://github.com/tiann/KernelSU, GPL-3.0),
- * trimmed to the update sheet: no JavaScript bridge, no remote asset loader, and all links leave the app.
- * JavaScript itself is enabled only to read the rendered body height; the Markdown source is escaped and URL-sanitized,
- * so the page cannot inject scripts.
+ * trimmed to the update sheet: no JavaScript bridge, no remote asset loader, and all links leave the app. JavaScript
+ * itself is enabled only to read the rendered body height; the Markdown source is escaped and URL-sanitized, so the
+ * page cannot inject scripts.
  */
 @Composable
 fun MarkdownContent(

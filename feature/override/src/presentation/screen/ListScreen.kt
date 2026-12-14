@@ -33,11 +33,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.OverrideConfig
 import com.github.yumeyucca.yumebox.feature.override.presentation.viewmodel.OverrideConfigViewModel
 import com.github.yumeyucca.yumebox.presentation.component.*
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +49,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Stable
 class OverrideListMenuState {
     internal var target by mutableStateOf<OverrideActionTarget?>(null)
-    val isOpen: Boolean get() = target != null
+    val isOpen: Boolean
+        get() = target != null
 }
 
 @Composable
@@ -111,21 +112,22 @@ fun OverrideList(
 
     fun openActionsMenu(config: OverrideConfig, isBuiltIn: Boolean, anchor: GlasmioMenuAnchorState, bounds: Rect) {
         if (menu.isOpen) return
-        menu.target = OverrideActionTarget(anchor, bounds, isBuiltIn) { action ->
-            val current = viewModel.getConfigById(config.id) ?: return@OverrideActionTarget
-            when (action) {
-                OverrideAction.Edit -> onOpenCodeEditor(current)
-                OverrideAction.Rename -> renameTarget = current
-                OverrideAction.Export -> {
-                    exportTargetConfig = current
-                    exportConfigLauncher.launch("${current.name}.${current.contentType.extension}")
-                }
-                OverrideAction.Delete -> {
-                    deleteTarget = current
-                    showDelete = true
+        menu.target =
+            OverrideActionTarget(anchor, bounds, isBuiltIn) { action ->
+                val current = viewModel.getConfigById(config.id) ?: return@OverrideActionTarget
+                when (action) {
+                    OverrideAction.Edit -> onOpenCodeEditor(current)
+                    OverrideAction.Rename -> renameTarget = current
+                    OverrideAction.Export -> {
+                        exportTargetConfig = current
+                        exportConfigLauncher.launch("${current.name}.${current.contentType.extension}")
+                    }
+                    OverrideAction.Delete -> {
+                        deleteTarget = current
+                        showDelete = true
+                    }
                 }
             }
-        }
     }
 
     ScreenLazyColumn(scrollBehavior = scrollBehavior, innerPadding = innerPadding, lazyListState = listState) {

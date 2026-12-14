@@ -46,7 +46,11 @@ internal val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null
 @Composable
 fun AppPageBackdrop(content: @Composable () -> Unit) {
     val backdrop = rememberLayerBackdrop()
-    CompositionLocalProvider(LocalPageBackdrop provides backdrop, LocalBlurBackdrop provides backdrop, content = content)
+    CompositionLocalProvider(
+        LocalPageBackdrop provides backdrop,
+        LocalBlurBackdrop provides backdrop,
+        content = content,
+    )
 }
 
 /** Record the body once, before headers and overlays, including on custom pages without a top bar. */

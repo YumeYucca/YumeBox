@@ -20,8 +20,8 @@
 
 package com.github.yumeyucca.yumebox.presentation.util
 
-import com.github.yumeyucca.yumebox.common.util.ByteFormatter
-import com.github.yumeyucca.yumebox.common.util.scaleBytes
+import com.github.yumeyucca.yumebox.core.util.ByteFormatter
+import com.github.yumeyucca.yumebox.core.util.scaleBytes
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import java.time.Instant
 import java.time.LocalDate

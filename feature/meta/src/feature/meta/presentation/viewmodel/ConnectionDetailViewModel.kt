@@ -23,22 +23,16 @@
 package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
 import android.content.Context
-import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
-import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -51,7 +45,7 @@ import timber.log.Timber
  * The list screen hands the tapped row over through a staged snapshot, so the first frame already shows real numbers;
  * everything after that comes from polling here.
  */
-class ConnectionDetailViewModel(private val appContext: Context) :
+class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
     ContractStateViewModel<ConnectionDetailViewModel.ConnectionDetailState, Unit>(ConnectionDetailState()) {
     data class ConnectionDetailState(
         val info: ConnectionInfo? = null,
@@ -70,15 +64,6 @@ class ConnectionDetailViewModel(private val appContext: Context) :
 
         override fun withMessage(message: String?): ConnectionDetailState = copy(message = message)
     }
-
-    val state: StateFlow<ConnectionDetailState> = uiState
-
-    /**
-     * Emitted once per successful interrupt; replay is intentionally off, so a page re-opened later does not
-     * immediately leave itself.
-     */
-    private val _closed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val closed: SharedFlow<Unit> = _closed.asSharedFlow()
 
     private var pollingJob: Job? = null
     private var watchedId: String? = null
@@ -121,7 +106,7 @@ class ConnectionDetailViewModel(private val appContext: Context) :
         _uiState.update { it.copy(isInterrupting = true) }
         viewModelScope.launch {
             try {
-                if (closeConnection(connection.id)) _closed.tryEmit(Unit)
+                if (closeConnection(connection.id)) emitEffect(Unit)
             } finally {
                 // Runs on cancellation too: a page that comes back must not show a stuck spinner.
                 _uiState.update { it.copy(isInterrupting = false) }
@@ -139,9 +124,9 @@ class ConnectionDetailViewModel(private val appContext: Context) :
         withContext(Dispatchers.IO) {
             val connections =
                 try {
-                    RuntimeAccess.connect(appContext)
-                    RuntimeAccess.core().queryConnections().connections
-                } catch (error: Exception) { // fault barrier: a failed query is not a closed connection, keep polling
+                    gateway.core().queryConnections().connections
+                } catch (error: Exception) { // fault barrier: a failed query is not a closed connection,
+                    // keep polling
                     if (error is CancellationException) throw error
                     Timber.w(error, "Failed to query connections")
                     null
@@ -152,9 +137,10 @@ class ConnectionDetailViewModel(private val appContext: Context) :
                     _uiState.update { it.copy(info = match) }
                     false
                 }
-                // A snapshot without this id means the core dropped it; a failed query means we
-                // know nothing, so the loop must survive.
-                connections != null && _uiState.value.info != null -> {
+                // A successful snapshot without this id means the connection is gone, even when
+                // this page was opened from a link and never received a staged row. A failed query
+                // means we know nothing, so the loop must survive.
+                connections != null -> {
                     _uiState.update { it.copy(canInterrupt = false) }
                     true
                 }
@@ -166,9 +152,9 @@ class ConnectionDetailViewModel(private val appContext: Context) :
     private suspend fun closeConnection(id: String): Boolean =
         withContext(Dispatchers.IO) {
             try {
-                RuntimeAccess.connect(appContext)
-                RuntimeAccess.core().closeConnection(id)
-            } catch (error: Exception) { // fault barrier: the button reports failure through the state it already shows
+                gateway.core().closeConnection(id)
+            } catch (error: Exception) { // fault barrier: the button reports failure through the state it
+                // already shows
                 if (error is CancellationException) throw error
                 Timber.w(error, "Failed to close connection: %s", id)
                 false

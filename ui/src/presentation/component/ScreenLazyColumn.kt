@@ -24,11 +24,11 @@ package com.github.yumeyucca.yumebox.presentation.component
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -57,13 +57,14 @@ private fun LazyListState.captureTopAnchor(): LazyTopAnchor? {
 /**
  * Keeps the row the reader is looking at in place across a data change (a filter, a re-sort, a page swap).
  *
- * Key-less rows are handled by [LazyListScrollPosition](https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/LazyListScrollPosition.kt;bpv=0;bpt=1):
+ * Key-less rows are handled by
+ * [LazyListScrollPosition](https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/LazyListScrollPosition.kt;bpv=0;bpt=1):
  * it remembers the key of the first visible row and re-resolves its index after the change. Rows whose key left the
  * data cannot be re-resolved, so the list falls back to the remembered index — which may now point at a different row
  * or past the end. This remembers the key *and* its offset and scrolls back only when the layout landed elsewhere.
  *
- * Pass the keys in the order the list renders them, including any fixed leading rows. The effect re-runs on
- * [itemKeys], so non-string keys (arbitrary row identity) work as well as the string keys the proxy lists use.
+ * Pass the keys in the order the list renders them, including any fixed leading rows. The effect re-runs on [itemKeys],
+ * so non-string keys (arbitrary row identity) work as well as the string keys the proxy lists use.
  */
 @Composable
 fun KeepLazyListTopAnchorOnDataChange(
@@ -107,17 +108,16 @@ fun ScreenLazyColumn(
                     override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp =
                         innerPadding.calculateLeftPadding(layoutDirection)
 
-                    override fun calculateTopPadding(): Dp =
-                        innerPadding.calculateTopPadding() + topPadding
+                    override fun calculateTopPadding(): Dp = innerPadding.calculateTopPadding() + topPadding
 
                     override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp =
                         innerPadding.calculateRightPadding(layoutDirection)
 
-                    override fun calculateBottomPadding(): Dp =
-                        innerPadding.calculateBottomPadding() + bottomPadding
+                    override fun calculateBottomPadding(): Dp = innerPadding.calculateBottomPadding() + bottomPadding
                 }
         }
-    // The modifier goes on the list itself, so the page's own appPageScroll stays outside it and still reads the overscroll
+    // The modifier goes on the list itself, so the page's own appPageScroll stays outside it and still reads the
+    // overscroll
     // notch.
     LazyColumn(
         state = lazyListState,

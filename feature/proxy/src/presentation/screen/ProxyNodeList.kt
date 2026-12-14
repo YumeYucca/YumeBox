@@ -39,7 +39,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -59,7 +59,7 @@ import com.github.yumeyucca.yumebox.presentation.component.KeepLazyListTopAnchor
 import com.github.yumeyucca.yumebox.presentation.component.ScreenLazyColumn
 import com.github.yumeyucca.yumebox.presentation.component.ScrollingTabSlot
 import com.github.yumeyucca.yumebox.presentation.component.appPageScroll
-import com.github.yumeyucca.yumebox.presentation.screen.node.LocalDelayTestStateFlow
+import com.github.yumeyucca.yumebox.presentation.screen.node.LocalDelayTestState
 import com.github.yumeyucca.yumebox.presentation.screen.node.NodeCard
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeCardItems
 import com.github.yumeyucca.yumebox.presentation.screen.node.nodeClickHandler
@@ -69,11 +69,10 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.KeepLazyGridTopAnchorOnReorder
 import com.github.yumeyucca.yumebox.presentation.util.isAtTop
+import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestProgress
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
     val normalizedQuery = query.trim()
@@ -92,6 +91,7 @@ internal fun ProxyNodesPage(
     contentPadding: PaddingValues,
     scrollBehavior: AppScrollBehavior,
     proxyViewModel: ProxyViewModel,
+    delayTestProgress: DelayTestProgress?,
     locator: BottomBarListLocator,
 ) {
     val group = state.activeGroup
@@ -110,28 +110,29 @@ internal fun ProxyNodesPage(
     val grid = state.pane == ProxyPageMode.SplitDetail
     val gridState = state.nodeGridState
     val listState = state.nodeListState
-    val delayTestsFlow = LocalDelayTestStateFlow.current
+    val delayTests = LocalDelayTestState.current
     val groupName = group?.name
     val testing by
-        remember(delayTestsFlow, groupName) {
-            delayTestsFlow.map { groupName != null && groupName in it.groupNames }.distinctUntilChanged()
+        remember(delayTests, groupName) {
+            derivedStateOf { groupName != null && groupName in delayTests.value.groupNames }
         }
-            .collectAsState(initial = false)
     LaunchedEffect(group?.name, grid, gridState, locator) {
         // Only a batch start moves the list. Individual results must not restart the trip.
-        snapshotFlow { testing }.filter { it }.collectLatest {
-            if (grid) {
-                if (gridState.canScrollBackward) gridState.animateScrollToItem(0)
-            } else if (!listState.isAtTop) {
-                locator.scrollToTop()
+        snapshotFlow { testing }
+            .filter { it }
+            .collectLatest {
+                if (grid) {
+                    if (gridState.canScrollBackward) gridState.animateScrollToItem(0)
+                } else if (!listState.isAtTop) {
+                    locator.scrollToTop()
+                }
             }
-        }
     }
     // The tab slot and progress indicator occupy one item so the locator always counts one header.
     val header: @Composable () -> Unit = {
         Column {
             ScrollingTabSlot()
-            DelayTestIndicator(visible = testing, viewModel = proxyViewModel)
+            DelayTestIndicator(visible = testing, progress = delayTestProgress)
         }
     }
     val keys =
@@ -203,7 +204,7 @@ internal fun ProxyNodesPage(
 }
 
 @Composable
-private fun DelayTestIndicator(visible: Boolean, viewModel: ProxyViewModel) {
+private fun DelayTestIndicator(visible: Boolean, progress: DelayTestProgress?) {
     val duration = AnimationSpecs.Proxy.RefreshIndicatorDuration
     AnimatedVisibility(
         visibleState = remember { MutableTransitionState(false) }.apply { targetState = visible },
@@ -224,10 +225,10 @@ private fun DelayTestIndicator(visible: Boolean, viewModel: ProxyViewModel) {
             verticalArrangement = Arrangement.spacedBy(UiDp.dp6),
         ) {
             AppProgress()
-            val progress by viewModel.delayTestProgress.collectAsState()
             AppText(
-                text = progress?.let { YumeTxt.Proxy.Testing.Progress.format(it.completed, it.total) }
-                    ?: YumeTxt.Proxy.Testing.InProgress,
+                text =
+                    progress?.let { YumeTxt.Proxy.Testing.Progress.format(it.completed, it.total) }
+                        ?: YumeTxt.Proxy.Testing.InProgress,
                 style = AppTheme.type.subtitle,
                 color = AppTheme.scheme.secondaryContent,
             )

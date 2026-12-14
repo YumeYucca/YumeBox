@@ -81,7 +81,8 @@ internal fun EditorFileTitle(title: String, enabled: Boolean) {
             ) {
                 BasicText(
                     title,
-                    style = GlasmioTheme.textStyles.headline.copy(color = GlasmioTheme.colors.content, fontSize = 16.sp),
+                    style =
+                        GlasmioTheme.textStyles.headline.copy(color = GlasmioTheme.colors.content, fontSize = 16.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

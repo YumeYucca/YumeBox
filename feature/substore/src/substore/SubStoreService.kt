@@ -34,10 +34,9 @@ class SubStoreService : Service() {
     @Volatile private var caseEngine: CaseEngine? = null
     @Volatile private var activeRequest: SubStoreServiceRequest? = null
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val serviceExecutor =
-        Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "SubStoreService-Control").apply { isDaemon = true }
-        }
+    private val serviceExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "SubStoreService-Control").apply { isDaemon = true }
+    }
     private val generation = AtomicLong(0L)
 
     override fun onBind(intent: Intent): IBinder? = null
@@ -78,6 +77,9 @@ class SubStoreService : Service() {
         if (generation.get() != opGeneration) return
 
         runCatching {
+            if (!SubStorePaths.isResourcesReady()) {
+                error("Sub-Store resources are not installed")
+            }
             if (NetworkUtil.isPortInUse(request.frontendPort) || NetworkUtil.isPortInUse(request.backendPort)) {
                 error("Port ${request.frontendPort} or ${request.backendPort} is already in use")
             }
@@ -93,7 +95,11 @@ class SubStoreService : Service() {
                     frontendPort = request.frontendPort,
                     allowLan = request.allowLan,
                     onTerminated = { terminated ->
-                        serviceExecutor.execute { handleEngineTermination(terminated, startId) }
+                        // The service can be destroyed while the engine is winding down; its
+                        // single-thread executor is already shut down by then.
+                        runCatching {
+                            serviceExecutor.execute { handleEngineTermination(terminated, startId) }
+                        }
                     },
                 )
             if (generation.get() != opGeneration) {

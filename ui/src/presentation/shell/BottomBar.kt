@@ -120,10 +120,7 @@ object MainBottomBarDefaults {
 
 private const val BarWidthDurationMillis = 380
 
-/**
- * Miuix `navShowHide`: critically damped with a 0.3 s response, so the bar settles instead of
- * snapping.
- */
+/** Miuix `navShowHide`: critically damped with a 0.3 s response, so the bar settles instead of snapping. */
 private val BarVisibilitySpec =
     spring<Float>(
         dampingRatio = 1f,
@@ -138,8 +135,7 @@ fun rememberMainPagerFlingBehavior(pagerState: PagerState): TargetedFlingBehavio
     )
 
 /** The pager reserves the same space as the floating surface and its safe bottom margin. */
-@Composable
-fun rememberBottomBarReservedHeight(): Dp = NavigationBarSurfaceHeight + bottomBarMargin()
+@Composable fun rememberBottomBarReservedHeight(): Dp = NavigationBarSurfaceHeight + bottomBarMargin()
 
 @Composable
 private fun bottomBarMargin(): Dp {
@@ -153,8 +149,7 @@ private fun bottomBarMargin(): Dp {
                 )
                 .toDp()
         }
-    return maxOf(MainBottomBarDefaults.MinBottomInset, systemBottomInset) +
-        MainBottomBarDefaults.BottomMargin
+    return maxOf(MainBottomBarDefaults.MinBottomInset, systemBottomInset) + MainBottomBarDefaults.BottomMargin
 }
 
 /** Floating navigation with the settled page's [BottomBarTrailingAction] beside the tabs. */
@@ -172,8 +167,7 @@ fun BottomBarContent(
     val tabs = remember(destinations) { destinations.filter { it != BottomBarDestination.Home } }
     if (tabs.isEmpty()) return
     // Follow the target on a tap and the physical page on a swipe. Home has no tab during exit.
-    val page =
-        if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage
+    val page = if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage
     val selectedTabIndex = (page - 1).coerceIn(0, tabs.lastIndex)
     val onItemClick = LocalHandlePageChange.current
     val actions = LocalBottomBarTrailingAction.current
@@ -215,8 +209,7 @@ private fun GlasmioBottomBar(
     AnimatedVisibility(
         visible = isVisible,
         enter =
-            scaleIn(initialScale = 0.6f, animationSpec = BarVisibilitySpec) +
-                fadeIn(animationSpec = BarVisibilitySpec),
+            scaleIn(initialScale = 0.6f, animationSpec = BarVisibilitySpec) + fadeIn(animationSpec = BarVisibilitySpec),
         exit =
             scaleOut(targetScale = 0.6f, animationSpec = BarVisibilitySpec) +
                 fadeOut(animationSpec = BarVisibilitySpec),
@@ -254,8 +247,7 @@ private fun GlasmioBottomBar(
                     .padding(bottom = bottomBarMargin())
                     .graphicsLayer {
                         val blurPx = (1f - visibility) * 18.dp.toPx()
-                        renderEffect =
-                            if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
+                        renderEffect = if (blurPx > 0.5f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                     },
         ) {
             BottomNavigationContact(backdrop = backdrop) {
@@ -296,9 +288,7 @@ private fun GlasmioBottomBar(
                                             .roundToPx()
                                             .coerceIn(0, constraints.maxWidth)
                                     val button =
-                                        measurable.measure(
-                                            androidx.compose.ui.unit.Constraints.fixed(side, side)
-                                        )
+                                        measurable.measure(androidx.compose.ui.unit.Constraints.fixed(side, side))
                                     layout(side, side) { button.placeRelative(0, 0) }
                                 },
                         ) {
@@ -327,10 +317,7 @@ private fun GlasmioBottomBar(
     }
 }
 
-/**
- * Keep outgoing controls mounted until their spring finishes, without animating the bar's
- * allocation.
- */
+/** Keep outgoing controls mounted until their spring finishes, without animating the bar's allocation. */
 @Composable
 internal fun <T : Any> BottomControlTransition(
     target: T?,

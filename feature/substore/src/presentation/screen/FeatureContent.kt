@@ -26,10 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.github.yumeyucca.yumebox.common.util.DeviceUtil
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.data.model.SubStorePanel
+import com.github.yumeyucca.yumebox.feature.substore.util.DeviceUtil
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.viewmodel.FeatureViewModel
 import com.github.yumeyucca.yumebox.substore.model.AutoCloseMode

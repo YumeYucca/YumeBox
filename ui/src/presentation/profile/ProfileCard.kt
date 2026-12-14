@@ -35,8 +35,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.util.ByteFormatter
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
@@ -122,7 +122,8 @@ fun ConfigCard(
     }
     AppCard(
         modifier =
-            modifier.onGloballyPositioned { cardHolder[0] = it }
+            modifier
+                .onGloballyPositioned { cardHolder[0] = it }
                 .fillMaxWidth()
                 .padding(vertical = AppTheme.sizes.listItemVerticalMinimal)
                 .horizontalPadding(),
@@ -243,9 +244,7 @@ private fun ProfileTrafficSummary(
             ratio = traffic.usedRatio,
             warn = traffic.lowTraffic,
             animate = animateWave,
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(top = spacing.space12),
+            modifier = Modifier.fillMaxWidth().padding(top = spacing.space12),
         )
     }
 }

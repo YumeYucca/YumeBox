@@ -117,11 +117,7 @@ internal fun EditorViewport(
             }
 
         EditorExitGuard(hasUnsavedChanges, onNavigateUp, onDiscard, locked, dismissSearch) { onBack ->
-            Box(
-                Modifier.fillMaxSize()
-                    .background(colors.elevatedBackground)
-                    .windowInsetsPadding(containerInsets),
-            ) {
+            Box(Modifier.fillMaxSize().background(colors.elevatedBackground).windowInsetsPadding(containerInsets)) {
                 // Keep selection handles, magnifier and menu outside the layer they sample.
                 TextSelectionHost {
                     CompositionLocalProvider(LocalEditorContentInsets provides insets) {
@@ -129,7 +125,7 @@ internal fun EditorViewport(
                             Modifier.fillMaxSize()
                                 .layerBackdrop(backdrop, reuseContent = true)
                                 .trackBackdropPosition(backdrop)
-                                .background(colors.elevatedBackground),
+                                .background(colors.elevatedBackground)
                         ) {
                             content()
                         }

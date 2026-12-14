@@ -40,9 +40,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.yumeyucca.yumebox.common.util.ByteFormatter
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
+import com.github.yumeyucca.yumebox.core.util.ByteFormatter
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.displayTarget
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.hostPort
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.networkName
@@ -329,8 +329,8 @@ internal fun ConnectionInfo.toDetailState(): ConnectionDetailState {
 }
 
 /**
- * Elapsed time of a live connection isolated to its own row composable so the 1s timer only
- * recomposes the duration label, and stops ticking once the connection is closed.
+ * Elapsed time of a live connection isolated to its own row composable so the 1s timer only recomposes the duration
+ * label, and stops ticking once the connection is closed.
  */
 @Composable
 private fun ElapsedDurationRow(
@@ -340,8 +340,7 @@ private fun ElapsedDurationRow(
 ) {
     val startInstant =
         remember(start) {
-            if (start.isEmpty()) null
-            else runCatching { java.time.OffsetDateTime.parse(start).toInstant() }.getOrNull()
+            if (start.isEmpty()) null else runCatching { java.time.OffsetDateTime.parse(start).toInstant() }.getOrNull()
         }
     var ticks by remember(startInstant) { mutableIntStateOf(0) }
     LaunchedEffect(startInstant, isActive) {

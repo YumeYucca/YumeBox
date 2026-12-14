@@ -32,8 +32,7 @@ import io.github.neoruaa.glasmio.ui.glasmioGroupedListBackground
 
 private val GroupedRowSingleShape = ContinuousRoundedRectangle(26.dp)
 private val GroupedRowTopShape = ContinuousRoundedRectangle(topStart = 26.dp, topEnd = 26.dp)
-private val GroupedRowBottomShape =
-    ContinuousRoundedRectangle(bottomStart = 26.dp, bottomEnd = 26.dp)
+private val GroupedRowBottomShape = ContinuousRoundedRectangle(bottomStart = 26.dp, bottomEnd = 26.dp)
 private val GroupedRowMiddleShape = ContinuousRoundedRectangle(0.dp)
 
 private fun groupedRowShape(index: Int, lastIndex: Int): ContinuousRoundedRectangle =

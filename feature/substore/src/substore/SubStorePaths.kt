@@ -57,7 +57,7 @@ object SubStorePaths {
         }
     }
 
-    fun isBackendReady(): Boolean = backendBundle.exists()
+    fun isBackendReady(): Boolean = backendBundle.let { it.isFile && it.length() > 0L }
 
     fun isFrontendReady(): Boolean = frontendDir.resolve(FRONTEND_INDEX).let { it.isFile && it.length() > 0L }
 

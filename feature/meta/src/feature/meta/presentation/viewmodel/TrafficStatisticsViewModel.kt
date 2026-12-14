@@ -24,10 +24,10 @@ package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
-import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.data.model.*
 import com.github.yumeyucca.yumebox.data.store.TrafficStatisticsStore
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -36,21 +36,20 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
     ContractStateViewModel<TrafficStatisticsUiState, Unit>(TrafficStatisticsUiState()) {
     private val _selectedTimeRange = MutableStateFlow(StatisticsTimeRange.TODAY)
 
-    /** The picked tab, published before the derived data: the segmented row must move on the tap, not on the query. */
-    val selectedTimeRange: StateFlow<StatisticsTimeRange> = _selectedTimeRange.asStateFlow()
-
-    // Every range and chart source stays subscribed across switches, so a switch re-derives from cached rows and
-    // never waits on a query that has to be restarted. Derivation runs off the main thread: a live write can arrive
+    // Every range and chart source stays subscribed across switches, so a switch re-derives from
+    // cached rows and
+    // never waits on a query that has to be restarted. Derivation runs off the main thread: a live
+    // write can arrive
     // while the list is in composition, and summing the week's rows there would drop frames.
     override val uiState: StateFlow<TrafficStatisticsUiState> =
         combine(
-            trafficStatisticsStore.getTodayAppUsagesFlow(),
-            trafficStatisticsStore.getDailyTotalsFlow(StatisticsTimeRange.WEEK),
-            trafficStatisticsStore.getTodayHourlyTotalsFlow(),
-            _selectedTimeRange,
-        ) { todayApps, weekAppTotals, hourlyTotals, range ->
-            buildUiState(range, todayApps, weekAppTotals, hourlyTotals)
-        }
+                trafficStatisticsStore.getTodayAppUsagesFlow(),
+                trafficStatisticsStore.getDailyTotalsFlow(StatisticsTimeRange.WEEK),
+                trafficStatisticsStore.getTodayHourlyTotalsFlow(),
+                _selectedTimeRange,
+            ) { todayApps, weekAppTotals, hourlyTotals, range ->
+                buildUiState(range, todayApps, weekAppTotals, hourlyTotals)
+            }
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
             .stateIn(
@@ -69,16 +68,18 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
         weekAppTotals: List<DailyTrafficSummary>,
         hourlyTotals: List<HourlyTrafficSummary>,
     ): TrafficStatisticsUiState {
-        // The week view lists every app active in the last seven days with its totals over that window; today's list
-        // is the same order narrowed to today's rows, so a range switch only swaps rows, never re-queries.
+        // The week view lists every app active in the last seven days with its totals over that
+        // window; today's list
+        // is the same order narrowed to today's rows, so a range switch only swaps rows, never
+        // re-queries.
         val topApps =
             when (range) {
                 StatisticsTimeRange.TODAY -> todayApps.byRenderingOrder()
                 StatisticsTimeRange.WEEK ->
                     weekUsages(
-                        weekAppTotals,
-                        todayApps.associateByTo(HashMap(), AppTrafficUsage::appKey),
-                    )
+                            weekAppTotals,
+                            todayApps.associateByTo(HashMap(), AppTrafficUsage::appKey),
+                        )
                         .byRenderingOrder()
             }
         val totalUpload = topApps.sumOf(AppTrafficUsage::totalUpload)
@@ -113,7 +114,9 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
     ): List<AppTrafficUsage> {
         // Insertion-ordered so equal last-active times keep a stable row order between recomputes.
         val byApp = LinkedHashMap<String, TrafficAccumulator>(weekDailyTotals.size)
-        weekDailyTotals.forEach { day -> byApp.getOrPut(day.appKey) { TrafficAccumulator(day) }.add(day) }
+        weekDailyTotals.forEach { day ->
+            byApp.getOrPut(day.appKey) { TrafficAccumulator(day) }.add(day)
+        }
         return byApp.map { (appKey, usage) -> usage.toUsage(todayUsageByKey[appKey]) }
     }
 
@@ -122,9 +125,7 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
      * changes, and unspecified aggregates trail every named app even when they outweigh the rest.
      */
     private fun List<AppTrafficUsage>.byRenderingOrder(): List<AppTrafficUsage> =
-        sortedWith(
-            compareBy<AppTrafficUsage> { it.isAggregateBucket }.thenByDescending { it.lastActiveAt }
-        )
+        sortedWith(compareBy<AppTrafficUsage> { it.isAggregateBucket }.thenByDescending { it.lastActiveAt })
 
     private fun mergeSystemTraffic(apps: List<AppTrafficUsage>): List<AppTrafficUsage> {
         val systemApps = apps.filter(AppTrafficUsage::isAggregateBucket)
@@ -139,7 +140,8 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
                 totalDownload = systemApps.sumOf(AppTrafficUsage::totalDownload),
                 lastActiveAt = systemApps.maxOfOrNull(AppTrafficUsage::lastActiveAt) ?: 0L,
             )
-        // The rows split today first and name the aggregate later, so the merged bucket goes back where its inputs sat.
+        // The rows split today first and name the aggregate later, so the merged bucket goes back
+        // where its inputs sat.
         return apps.filter { !it.isAggregateBucket } + systemTraffic
     }
 
@@ -158,7 +160,8 @@ class TrafficStatisticsViewModel(private val trafficStatisticsStore: TrafficStat
 
     /** Always emit 7 day slots ending today, filling missing days with 0. */
     private fun buildWeekBars(weekAppTotals: List<DailyTrafficSummary>): List<BarChartItem> {
-        // The week query returns one row per day and app; folding those same rows keeps the chart and the app list on
+        // The week query returns one row per day and app; folding those same rows keeps the chart
+        // and the app list on
         // one query instead of scanning the table twice per write.
         val totalByDay = HashMap<Long, Long>(WEEK_DAYS)
         weekAppTotals.forEach { row -> totalByDay.merge(row.dateMillis, row.total, Long::plus) }

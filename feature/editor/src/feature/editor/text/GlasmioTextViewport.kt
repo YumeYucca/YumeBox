@@ -28,15 +28,13 @@ internal class EditorTextPresentation(
                 else
                     IntArray(count + 1).also { offsets ->
                         for (i in 0 until count) {
-                            offsets[i + 1] =
-                                offsets[i] + Character.charCount(source.codePointAt(offsets[i]))
+                            offsets[i + 1] = offsets[i] + Character.charCount(source.codePointAt(offsets[i]))
                         }
                     }
             displayText = "\u2022".repeat(count)
         } else {
             boundaries = null
-            displayText =
-                if (singleLine) formatted.replace('\n', ' ').replace('\r', '\uFEFF') else formatted
+            displayText = if (singleLine) formatted.replace('\n', ' ').replace('\r', '\uFEFF') else formatted
         }
     }
 
@@ -105,8 +103,7 @@ internal class EditorOutputFormatter(
 internal class TextLineIndex(val source: String, val starts: IntArray) {
     val lineNumberDigits: Int = starts.size.toString().length
 
-    fun lineAt(offset: Int): Int =
-        starts.binarySearch(offset).let { if (it >= 0) it else -it - 2 }.coerceAtLeast(0)
+    fun lineAt(offset: Int): Int = starts.binarySearch(offset).let { if (it >= 0) it else -it - 2 }.coerceAtLeast(0)
 }
 
 /** 仅需要行号时在后台生成；滚动时只做二分查找。 */
@@ -158,13 +155,9 @@ internal fun visibleTextWindow(
     val first = layout.getLineForVerticalPosition(top.coerceAtLeast(0f))
     val last = layout.getLineForVerticalPosition((bottom - 0.5f).coerceAtLeast(top))
     val expandedFirst = ((first - 16).coerceAtLeast(0) / 32) * 32
-    val expandedLast =
-        (((last.toLong() + 16) / 32 + 1) * 32 - 1)
-            .coerceAtMost(layout.lineCount.toLong() - 1)
-            .toInt()
+    val expandedLast = (((last.toLong() + 16) / 32 + 1) * 32 - 1).coerceAtMost(layout.lineCount.toLong() - 1).toInt()
 
-    fun original(offset: Int): Int =
-        measured.mapping.transformedToOriginal(offset).coerceIn(0, measured.source.length)
+    fun original(offset: Int): Int = measured.mapping.transformedToOriginal(offset).coerceIn(0, measured.source.length)
 
     fun range(from: Int, to: Int, padding: Float): TextRange {
         if (wrap) {
@@ -179,9 +172,9 @@ internal fun visibleTextWindow(
                         Offset(
                             x.coerceAtLeast(0f),
                             (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f,
-                        ),
+                        )
                     )
-                    .coerceIn(layout.getLineStart(line), layout.getLineEnd(line)),
+                    .coerceIn(layout.getLineStart(line), layout.getLineEnd(line))
             )
         val a = hit(from, left - padding)
         val b = hit(from, right + padding)
@@ -197,9 +190,7 @@ internal fun visibleTextWindow(
         else
             TextRange(
                 (padded.start / 256) * 256,
-                ((padded.end.toLong() / 256 + 1) * 256)
-                    .coerceAtMost(measured.source.length.toLong())
-                    .toInt(),
+                ((padded.end.toLong() / 256 + 1) * 256).coerceAtMost(measured.source.length.toLong()).toInt(),
             )
     return TextViewportWindow(visible, expanded)
 }

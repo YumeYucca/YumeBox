@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.model.ThemeMode
+import com.github.yumeyucca.yumebox.core.model.ThemeMode
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.LocalGlasmioDisplayCutoutFixEnabled
@@ -46,15 +46,14 @@ import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import io.github.neoruaa.glasmio.icons.MaterialGlasmioIconResolver
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-internal val LocalPlatformSystemUiEffect =
-    compositionLocalOf<@Composable (isDark: Boolean) -> Unit> { {} }
+internal val LocalPlatformSystemUiEffect = compositionLocalOf<@Composable (isDark: Boolean) -> Unit> { {} }
 
 /**
  * Whether this mode resolves to a dark colour scheme.
  *
- * [ThemeMode.Auto] follows the system; the explicit modes pin the answer so a user who picked
- * "Light" keeps a light UI even when the system is dark. Every surface that needs to know (theme,
- * moe home, system UI) asks this one question instead of re-deriving the mapping.
+ * [ThemeMode.Auto] follows the system; the explicit modes pin the answer so a user who picked "Light" keeps a light UI
+ * even when the system is dark. Every surface that needs to know (theme, moe home, system UI) asks this one question
+ * instead of re-deriving the mapping.
  */
 @Composable
 fun ThemeMode.isDark(): Boolean =
@@ -113,20 +112,17 @@ fun YumeTheme(
 }
 
 /**
- * The fork draws its chrome with Apple symbol names but ships Apache-2.0 Material fallbacks, since
- * the Apple symbol font is not redistributable and this build installs no symbol typeface.
- * Material's arrow is the wrong fallback for a disclosure, so `chevron.forward`/`chevron.backward`
- * keep the thin chevron shape the controls intend, while `arrow.forward`/`arrow.backward` stay
- * arrows.
+ * The fork draws its chrome with Apple symbol names but ships Apache-2.0 Material fallbacks, since the Apple symbol
+ * font is not redistributable and this build installs no symbol typeface. Material's arrow is the wrong fallback for a
+ * disclosure, so `chevron.forward`/`chevron.backward` keep the thin chevron shape the controls intend, while
+ * `arrow.forward`/`arrow.backward` stay arrows.
  */
 private object AppGlasmioIconResolver : GlasmioIconResolver {
     override fun resolve(systemName: String): ImageVector =
         MaterialGlasmioIconResolver.resolve(
             when {
-                systemName.startsWith("chevron.forward") ->
-                    systemName.replaceFirst("chevron.forward", "chevron.right")
-                systemName.startsWith("chevron.backward") ->
-                    systemName.replaceFirst("chevron.backward", "chevron.left")
+                systemName.startsWith("chevron.forward") -> systemName.replaceFirst("chevron.forward", "chevron.right")
+                systemName.startsWith("chevron.backward") -> systemName.replaceFirst("chevron.backward", "chevron.left")
                 else -> systemName
             }
         )

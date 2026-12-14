@@ -63,7 +63,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.nodeTagColor
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** Measured delay rendered as a chip label plus the colour its bucket resolves to. */
@@ -157,17 +156,21 @@ internal fun RotatingCircleGauge(
     tint: Color = AppTheme.scheme.accent,
     contentDescription: String? = YumeTxt.Proxy.Action.Test,
 ) {
-    val iconModifier = if (isRotating) {
-        val rotation = rememberInfiniteTransition(label = "circle_gauge_rotation").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(animation = tween(durationMillis = 1000, easing = LinearEasing)),
-            label = "circle_gauge_rotation_value",
-        )
-        modifier.graphicsLayer { rotationZ = rotation.value }
-    } else {
-        modifier
-    }
+    val iconModifier =
+        if (isRotating) {
+            val rotation =
+                rememberInfiniteTransition(label = "circle_gauge_rotation")
+                    .animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec =
+                            infiniteRepeatable(animation = tween(durationMillis = 1000, easing = LinearEasing)),
+                        label = "circle_gauge_rotation_value",
+                    )
+            modifier.graphicsLayer { rotationZ = rotation.value }
+        } else {
+            modifier
+        }
 
     AppIcon(
         imageVector = Yume.CircleGauge,
@@ -188,23 +191,25 @@ internal fun NodeSelectableCard(
     content: @Composable BoxScope.(isSelected: Boolean) -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
-    val selection = animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0f,
-        animationSpec = tween(360),
-        label = "node_card_selection",
-    )
+    val selection =
+        animateFloatAsState(
+            targetValue = if (isSelected) 1f else 0f,
+            animationSpec = tween(360),
+            label = "node_card_selection",
+        )
     val showBorder by remember { derivedStateOf { selection.value > 0.001f } }
     AppCard(
         modifier = modifier.fillMaxWidth().semantics { selected = isSelected },
         applyHorizontalPadding = false,
         cornerRadius = cornerRadius,
         pressFeedback = true,
-        onClick = onClick?.let { click ->
-            {
-                if (!isSelected) hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                click()
-            }
-        },
+        onClick =
+            onClick?.let { click ->
+                {
+                    if (!isSelected) hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                    click()
+                }
+            },
     ) {
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().padding(horizontal = paddingHorizontal, vertical = paddingVertical)) {
@@ -281,7 +286,10 @@ internal fun NodeCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(sizes.nodeCardTitleGap),
                 ) {
-                    Box(Modifier.heightIn(min = UiDp.dp24), contentAlignment = Alignment.CenterStart) {
+                    Box(
+                        Modifier.heightIn(min = UiDp.dp24),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         NodeDisplayName(presentation.displayName)
                     }
 
@@ -298,7 +306,9 @@ internal fun NodeCard(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AppChip(text = typeLabel, color = tagColor)
-                            tags.keywords.forEach { keyword -> AppChip(text = keyword, color = tagColor) }
+                            tags.keywords.forEach { keyword ->
+                                AppChip(text = keyword, color = tagColor)
+                            }
                             tags.multiplier?.let { multiplier ->
                                 if (multiplier > 0f) NodeMultiplierChip(multiplier, tagColor)
                             }
@@ -391,12 +401,11 @@ private fun LiveNodeLatencyChip(
         if (isDelayTesting != null) {
             isDelayTesting
         } else {
-            val delayTestsFlow = LocalDelayTestStateFlow.current
+            val delayTests = LocalDelayTestState.current
             val derived by
-                remember(delayTestsFlow, proxy.name) {
-                    delayTestsFlow.map { proxy.name in it.proxyNames }.distinctUntilChanged()
+                remember(delayTests, proxy.name) {
+                    derivedStateOf { proxy.name in delayTests.value.proxyNames }
                 }
-                    .collectAsState(initial = false)
             derived
         }
     NodeLatencyChip(
@@ -430,7 +439,10 @@ internal fun NodeLargeIcon(
         contentAlignment = Alignment.Center,
     ) {
         if (showCountryFlag) {
-            CountryFlagCircle(countryCode = countryCode, size = if (compact) UiDp.dp20 else sizes.nodeLargeIconFlagSize)
+            CountryFlagCircle(
+                countryCode = countryCode,
+                size = if (compact) UiDp.dp20 else sizes.nodeLargeIconFlagSize,
+            )
         } else {
             AppText(
                 text = typeName.take(2),

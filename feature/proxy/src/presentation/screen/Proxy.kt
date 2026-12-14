@@ -106,9 +106,10 @@ private fun ProxyPageShell(
     isActive: Boolean,
 ) {
     val proxyViewModel = koinViewModel<ProxyViewModel>()
-    val proxyGroups by proxyViewModel.sortedProxyGroups.collectAsState()
-    val sortMode by proxyViewModel.sortMode.collectAsState()
-    val uiSelectedGroupName by proxyViewModel.uiSelectedGroupName.collectAsState()
+    val proxyState by proxyViewModel.uiState.collectAsState()
+    val proxyGroups = proxyState.proxyGroups
+    val sortMode = proxyState.sortMode
+    val uiSelectedGroupName = proxyState.selectedGroupName
 
     // Which selection the page uses is decided by pane: the phone page keeps its own, while the
     // split shell shares it
@@ -239,6 +240,7 @@ private fun ProxyPageShell(
                                 contentPadding = contentPadding,
                                 scrollBehavior = scrollBehavior,
                                 proxyViewModel = proxyViewModel,
+                                delayTestProgress = proxyState.delayTestProgress,
                                 locator = locator,
                             )
                         }
@@ -261,9 +263,7 @@ private fun ProxyPageShell(
                 // clearance.
                 modifier =
                     if (search.isActive) {
-                        Modifier.windowInsetsPadding(
-                            WindowInsets(bottom = mainInnerPadding.calculateBottomPadding())
-                        )
+                        Modifier.windowInsetsPadding(WindowInsets(bottom = mainInnerPadding.calculateBottomPadding()))
                     } else Modifier,
             )
             ProxyGroupSheet(

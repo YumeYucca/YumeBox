@@ -29,6 +29,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.LruCache
@@ -40,11 +41,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
-import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
-import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
-import com.github.yumeyucca.yumebox.common.util.userHandleForUserId
+import com.github.yumeyucca.yumebox.core.util.ANDROID_PER_USER_UID_RANGE
+import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private fun currentAndroidUserId(): Int = Process.myUid().coerceAtLeast(0) / ANDROID_PER_USER_UID_RANGE
+
+private fun userHandleForUserId(userId: Int): UserHandle {
+    val clamped = userId.coerceIn(0, Int.MAX_VALUE / ANDROID_PER_USER_UID_RANGE)
+    return UserHandle.getUserHandleForUid(clamped * ANDROID_PER_USER_UID_RANGE)
+}
 
 /**
  * Decodes the launcher icon of [packageName] (`pkg` or `pkg#userId`) at [sizePx] square pixels, applying the
@@ -208,8 +215,7 @@ private const val APP_ICON_CACHE_MAX_BYTES = 16 * 1024 * 1024
 
 private val appIconCache =
     object : LruCache<String, ImageBitmap>(APP_ICON_CACHE_MAX_BYTES) {
-        override fun sizeOf(key: String, value: ImageBitmap): Int =
-            (value.width * value.height * 4).coerceAtLeast(1)
+        override fun sizeOf(key: String, value: ImageBitmap): Int = (value.width * value.height * 4).coerceAtLeast(1)
     }
 
 /**

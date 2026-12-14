@@ -68,7 +68,12 @@ internal fun OverrideConfigCard(
     }
 }
 
-internal enum class OverrideAction { Edit, Rename, Export, Delete }
+internal enum class OverrideAction {
+    Edit,
+    Rename,
+    Export,
+    Delete,
+}
 
 internal class OverrideActionTarget(
     val anchor: GlasmioMenuAnchorState,

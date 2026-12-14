@@ -37,8 +37,8 @@ public typealias EditorSyntax = GlasmioCodeSyntax
 /**
  * 只绘制可见代码（包括尚未着色的纯文本），不参与 BasicTextField 的测量、输入、选区或 IME 映射。
  *
- * layout 必须是未着色的当前正文布局。viewport 和 textOrigin 使用 DrawScope 坐标； syntax
- * 可能暂时落后于正文，此时只复用文本完全相同的已绘制行样式，不使用旧全局偏移。 滚动只改变 viewport，不会使行布局缓存失效。
+ * layout 必须是未着色的当前正文布局。viewport 和 textOrigin 使用 DrawScope 坐标； syntax 可能暂时落后于正文，此时只复用文本完全相同的已绘制行样式，不使用旧全局偏移。 滚动只改变
+ * viewport，不会使行布局缓存失效。
  */
 public class GlasmioCodeSyntaxPainter(
     private val textMeasurer: TextMeasurer,
@@ -58,16 +58,13 @@ public class GlasmioCodeSyntaxPainter(
 
     private val lineCache =
         object : LinkedHashMap<LineKey, TextLayoutResult>(cacheLimit, 0.75f, true) {
-            override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<LineKey, TextLayoutResult>?,
-            ): Boolean = size > cacheLimit
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<LineKey, TextLayoutResult>?): Boolean =
+                size > cacheLimit
         }
 
     private val sliceableLines =
         object : LinkedHashMap<Int, Boolean>(cacheLimit, 0.75f, true) {
-            override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<Int, Boolean>?,
-            ): Boolean = size > cacheLimit
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Boolean>?): Boolean = size > cacheLimit
         }
 
     private var cachedSource: String? = null
@@ -91,12 +88,7 @@ public class GlasmioCodeSyntaxPainter(
         searchColor: Color = Color.Unspecified,
         searchBorderColor: Color = Color.Unspecified,
     ) {
-        if (
-            source.isEmpty() ||
-                layout.lineCount == 0 ||
-                viewportBottom <= viewportTop ||
-                viewportRight <= viewportLeft
-        )
+        if (source.isEmpty() || layout.lineCount == 0 || viewportBottom <= viewportTop || viewportRight <= viewportLeft)
             return
         if (cachedSource !== source || cachedSyntax !== syntax || cachedLayout !== layout) {
             lineCache.clear()
@@ -106,17 +98,13 @@ public class GlasmioCodeSyntaxPainter(
             cachedLayout = layout
         }
 
-        val validSyntax =
-            syntax?.takeIf {
-                it.source === source || (it.source.length == source.length && it.source == source)
-            }
-        val search =
-            searchHighlights?.takeIf {
-                it.result.source === source ||
-                    (it.result.source.length == source.length && it.result.source == source)
-            }
-        val searchRadius =
-            if (search != null) CornerRadius(with(scope) { 3.dp.toPx() }) else CornerRadius.Zero
+        val validSyntax = syntax?.takeIf {
+            it.source === source || (it.source.length == source.length && it.source == source)
+        }
+        val search = searchHighlights?.takeIf {
+            it.result.source === source || (it.result.source.length == source.length && it.result.source == source)
+        }
+        val searchRadius = if (search != null) CornerRadius(with(scope) { 3.dp.toPx() }) else CornerRadius.Zero
         val searchStroke = if (search != null) Stroke(width = scope.density) else null
         val layoutTop = viewportTop - textOrigin.y
         val layoutBottom = viewportBottom - textOrigin.y
@@ -220,7 +208,7 @@ public class GlasmioCodeSyntaxPainter(
                             )
                             drawRoundRect(
                                 (if (current) searchBorderColor else searchColor).copy(
-                                    alpha = if (current) 0.85f else 0.55f,
+                                    alpha = if (current) 0.85f else 0.55f
                                 ),
                                 topLeft = topLeft,
                                 size = rectSize,
@@ -288,8 +276,7 @@ public class GlasmioCodeSyntaxPainter(
         // Tab 停靠点、双向文本及字形簇依赖完整行上下文，不能对子串重新排版。
         if (!sliceable) return lineStart to lineEnd
         val y = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
-        fun offsetAt(x: Float): Int =
-            layout.getOffsetForPosition(Offset(x, y)).coerceIn(lineStart, lineEnd)
+        fun offsetAt(x: Float): Int = layout.getOffsetForPosition(Offset(x, y)).coerceIn(lineStart, lineEnd)
         val a = offsetAt(left - HORIZONTAL_PADDING)
         val b = offsetAt(right + HORIZONTAL_PADDING)
         return (minOf(a, b) - UTF16_PADDING).coerceAtLeast(lineStart) to
@@ -311,9 +298,8 @@ internal class CodeLineStyleCache(private val limit: Int) {
 
     private val entries =
         object : LinkedHashMap<String, List<TextMateSpan>>(limit, 0.75f, true) {
-            override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<String, List<TextMateSpan>>?,
-            ): Boolean = size > limit
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<TextMateSpan>>?): Boolean =
+                size > limit
         }
 
     fun resolve(

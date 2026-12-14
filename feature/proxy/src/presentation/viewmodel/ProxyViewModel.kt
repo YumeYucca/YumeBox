@@ -53,17 +53,15 @@ data class DelayTestState(
     val proxyNames: Set<String> = emptySet(),
 )
 
-internal data class DelayTestProgress(val completed: Int, val total: Int)
+data class DelayTestProgress(val completed: Int, val total: Int)
 
 class ProxyViewModel(
     private val proxyFacade: ProxyFacade,
     private val proxyDisplaySettingsStore: ProxyDisplaySettingsStore,
 ) : ContractStateViewModel<ProxyViewModel.ProxyUiState, ProxyViewModel.ProxyUiEffect>(ProxyUiState()) {
     private val _delayTests = MutableStateFlow(DelayTestState())
-    val delayTests: StateFlow<DelayTestState> = _delayTests.asStateFlow()
 
     private val _delayTestProgress = MutableStateFlow<DelayTestProgress?>(null)
-    internal val delayTestProgress = _delayTestProgress.asStateFlow()
 
     // Re-entrancy latch for [testDelay] only. It is not derivable from [DelayTestState]: the name
     // set is published inside the launched coroutine, so a second call in the same frame would slip
@@ -72,7 +70,6 @@ class ProxyViewModel(
 
     /** UI selection shared between the left group list and shell right-pane node list. */
     private val _uiSelectedGroupName = MutableStateFlow<String?>(null)
-    val uiSelectedGroupName: StateFlow<String?> = _uiSelectedGroupName.asStateFlow()
 
     fun selectUiGroup(name: String?) {
         _uiSelectedGroupName.value = name
@@ -80,14 +77,14 @@ class ProxyViewModel(
 
     private val groupSorter = ProxyGroupSorter()
 
-    val sortMode: StateFlow<ProxySortMode> =
+    private val sortMode: StateFlow<ProxySortMode> =
         proxyDisplaySettingsStore.sortMode.state.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             ProxySortMode.DEFAULT,
         )
 
-    val proxyGroups: StateFlow<List<ProxyGroupInfo>> =
+    private val proxyGroups: StateFlow<List<ProxyGroupInfo>> =
         proxyFacade.proxyGroups
             .map { groups -> groups.filterNot(ProxyGroupInfo::hidden) }
             .flowOn(Dispatchers.Default)
@@ -115,8 +112,40 @@ class ProxyViewModel(
         }
     }
 
-    val sortedProxyGroups: StateFlow<List<ProxyGroupInfo>> =
+    private val sortedProxyGroups: StateFlow<List<ProxyGroupInfo>> =
         groupSorter.bind(scope = viewModelScope, proxyGroups = proxyGroups, sortMode = sortMode)
+
+    /** The page's single state: sorted groups, sort mode, shared selection, in-flight tests and base feedback. */
+    override val uiState: StateFlow<ProxyUiState> =
+        combine(
+                _uiState,
+                sortedProxyGroups,
+                sortMode,
+                _uiSelectedGroupName,
+                combine(_delayTests, _delayTestProgress) { tests, progress -> tests to progress },
+            ) { base, groups, mode, selectedGroup, tests ->
+                ProxyUiState(
+                    proxyGroups = groups,
+                    sortMode = mode,
+                    selectedGroupName = selectedGroup,
+                    delayTests = tests.first,
+                    delayTestProgress = tests.second,
+                    isLoading = base.isLoading,
+                    message = base.message,
+                    error = base.error,
+                )
+            }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                ProxyUiState(
+                    proxyGroups = sortedProxyGroups.value,
+                    sortMode = sortMode.value,
+                    selectedGroupName = _uiSelectedGroupName.value,
+                    delayTests = _delayTests.value,
+                    delayTestProgress = _delayTestProgress.value,
+                ),
+            )
 
     fun ensureCoreLoaded(
         isActive: Boolean,
@@ -165,15 +194,24 @@ class ProxyViewModel(
                     } else {
                         currentGroups.mapTo(linkedSetOf()) { it.name }
                     }
-                // The runtime probes reachable leaves, so claim the same leaves for the cards. Hidden
-                // groups stay in the planning map because a visible group can nest one of them. Direct
+                // The runtime probes reachable leaves, so claim the same leaves for the cards.
+                // Hidden
+                // groups stay in the planning map because a visible group can nest one of them.
+                // Direct
                 // members join the set so a nested group card also shows the test capsule.
                 val proxiesByGroup =
-                    proxyFacade.proxyGroups.value.ifEmpty { currentGroups }.associate { group ->
-                        group.name to group.proxies
-                    }
-                val plan = planProxyDelayTests(groupNames = claimedGroups.toList(), proxiesByGroup = proxiesByGroup)
-                // Show the known count during controller warm-up; the fresh runtime plan takes over when probing starts.
+                    proxyFacade.proxyGroups.value
+                        .ifEmpty { currentGroups }
+                        .associate { group ->
+                            group.name to group.proxies
+                        }
+                val plan =
+                    planProxyDelayTests(
+                        groupNames = claimedGroups.toList(),
+                        proxiesByGroup = proxiesByGroup,
+                    )
+                // Show the known count during controller warm-up; the fresh runtime plan takes over
+                // when probing starts.
                 if (plan.isNotEmpty()) _delayTestProgress.value = DelayTestProgress(0, plan.size)
                 val leafNames = plan.mapNotNull { (it as? ProxyDelayTarget.Node)?.name }
                 val memberNames = claimedGroups.flatMap { name -> proxiesByGroup[name].orEmpty() }.map { it.name }
@@ -285,6 +323,11 @@ class ProxyViewModel(
     }
 
     data class ProxyUiState(
+        val proxyGroups: List<ProxyGroupInfo> = emptyList(),
+        val sortMode: ProxySortMode = ProxySortMode.DEFAULT,
+        val selectedGroupName: String? = null,
+        val delayTests: DelayTestState = DelayTestState(),
+        val delayTestProgress: DelayTestProgress? = null,
         override val isLoading: Boolean = false,
         override val message: String? = null,
         override val error: String? = null,

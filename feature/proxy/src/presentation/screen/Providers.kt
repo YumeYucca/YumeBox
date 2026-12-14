@@ -53,10 +53,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
-import com.github.yumeyucca.yumebox.common.util.formatDateTime
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Provider
+import com.github.yumeyucca.yumebox.core.util.formatDateTime
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.component.AppIconButton
@@ -70,6 +69,7 @@ import com.github.yumeyucca.yumebox.presentation.component.ScrollingTabSlot
 import com.github.yumeyucca.yumebox.presentation.component.Title
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProvidersViewModel
 import com.github.yumeyucca.yumebox.presentation.viewmodel.providerKey
 import io.github.neoruaa.glasmio.glass.glasmioMenuAnchor
@@ -87,10 +87,10 @@ internal fun ProvidersPageContent(
     contentPadding: PaddingValues,
     scrollBehavior: AppScrollBehavior,
 ) {
-    val providers by viewModel.providers.collectAsState()
-    val runtime by viewModel.runtime.collectAsState()
-    val running = runtime.running
     val state by viewModel.uiState.collectAsState()
+    val providers = state.providers
+    val runtime = state.runtime
+    val running = runtime.running
     val context = LocalContext.current
     LaunchedEffect(running, runtime.owner, runtime.generation, runtime.profileUuid) {
         viewModel.refreshProviders()
@@ -120,16 +120,16 @@ internal fun ProvidersPageContent(
         pending = it
         picker.launch("*/*")
     }
-    val (proxies, rules) =
-        remember(providers) { providers.partition { it.type == Provider.Type.Proxy } }
+    val (proxies, rules) = remember(providers) { providers.partition { it.type == Provider.Type.Proxy } }
     // SmallTitle and AppCard already supply their own horizontal insets.
     ScreenLazyColumn(
         lazyListState = listState,
         scrollBehavior = scrollBehavior,
-        innerPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding(),
-            bottom = contentPadding.calculateBottomPadding(),
-        ),
+        innerPadding =
+            PaddingValues(
+                top = contentPadding.calculateTopPadding(),
+                bottom = contentPadding.calculateBottomPadding(),
+            ),
     ) {
         item(key = ProxyTabsKey) { ScrollingTabSlot() }
         when {
@@ -149,8 +149,7 @@ internal fun ProvidersPageContent(
                     EmptyState(
                         scene = if (running) EmptyScene.Inbox else EmptyScene.Offline,
                         title =
-                            if (running) YumeTxt.Providers.Empty.NoProviders
-                            else YumeTxt.Providers.Empty.NotRunning,
+                            if (running) YumeTxt.Providers.Empty.NoProviders else YumeTxt.Providers.Empty.NotRunning,
                         description =
                             if (running) YumeTxt.Providers.Empty.NoProvidersHint
                             else YumeTxt.Providers.Empty.NotRunningHint,
@@ -206,9 +205,7 @@ private fun ProviderCard(
         }
     val subtitle =
         remember(vehicle, provider.updatedAt) {
-            if (provider.updatedAt > 0)
-                "$vehicle  •  ${formatDateTime(provider.updatedAt, "MM-dd HH:mm")}"
-            else vehicle
+            if (provider.updatedAt > 0) "$vehicle  •  ${formatDateTime(provider.updatedAt, "MM-dd HH:mm")}" else vehicle
         }
     AppCard(
         modifier = Modifier.padding(vertical = UiDp.dp4),
@@ -233,13 +230,10 @@ private fun ProviderCard(
                 )
             }
             if (
-                provider.vehicleType == Provider.VehicleType.HTTP ||
-                    provider.vehicleType == Provider.VehicleType.File
+                provider.vehicleType == Provider.VehicleType.HTTP || provider.vehicleType == Provider.VehicleType.File
             ) {
                 ProviderAction(
-                    canUpload =
-                        provider.vehicleType == Provider.VehicleType.File &&
-                            provider.path.isNotBlank(),
+                    canUpload = provider.vehicleType == Provider.VehicleType.File && provider.path.isNotBlank(),
                     updating = updating,
                     onUpdate = onUpdate,
                     onUpload = onUpload,

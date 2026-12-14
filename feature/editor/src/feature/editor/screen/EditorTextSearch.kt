@@ -151,9 +151,9 @@ internal fun EditorTextSearch(
     val buttonColor = if (GlasmioTheme.appearance.reduceTransparency) colors.container else Color.Transparent
     EditorBackHandler(enabled = active, onBack = onDismiss)
     Column(
-        modifier.fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 12.dp)
-            .graphicsLayer { alpha = transition.progress.coerceIn(0f, 1f) },
+        modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp).graphicsLayer {
+            alpha = transition.progress.coerceIn(0f, 1f)
+        },
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -171,7 +171,12 @@ internal fun EditorTextSearch(
                     navigationSurfaceColor = buttonColor,
                     sampleBackdrop = false,
                 ) {
-                    AppIcon(Lucide.ChevronUp, contentDescription = strings.Previous, modifier = Modifier.size(20.dp), tint = colors.content)
+                    AppIcon(
+                        Lucide.ChevronUp,
+                        contentDescription = strings.Previous,
+                        modifier = Modifier.size(20.dp),
+                        tint = colors.content,
+                    )
                 }
                 GlasmioIconButton(
                     onClick = { search.move(forward = true) },
@@ -180,7 +185,12 @@ internal fun EditorTextSearch(
                     navigationSurfaceColor = buttonColor,
                     sampleBackdrop = false,
                 ) {
-                    AppIcon(Lucide.ChevronDown, contentDescription = strings.Next, modifier = Modifier.size(20.dp), tint = colors.content)
+                    AppIcon(
+                        Lucide.ChevronDown,
+                        contentDescription = strings.Next,
+                        modifier = Modifier.size(20.dp),
+                        tint = colors.content,
+                    )
                 }
             }
         }

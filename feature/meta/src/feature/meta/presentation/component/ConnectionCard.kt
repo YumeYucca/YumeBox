@@ -135,7 +135,6 @@ fun ConnectionCard(
     }
 }
 
-
 private fun parseStartInstant(start: String): java.time.Instant? {
     if (start.isEmpty()) return null
     return runCatching { java.time.OffsetDateTime.parse(start).toInstant() }.getOrNull()

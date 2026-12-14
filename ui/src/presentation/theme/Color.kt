@@ -125,15 +125,19 @@ fun isDarkSurface(color: Color): Boolean = color.luminance() < 0.5f
 private val themeSeedArgb: Int = 0xFF016888.toInt()
 
 // Node metadata uses the original seed tint, independent of the toolbar's tonal palette.
-private val nodeTagTones = Color(themeSeedArgb).let { seed ->
-    ToneColors(light = seed.copy(red = seed.red * .95f, green = seed.green * .95f, blue = seed.blue * .95f), dark = seed)
-}
+private val nodeTagTones =
+    Color(themeSeedArgb).let { seed ->
+        ToneColors(
+            light = seed.copy(red = seed.red * .95f, green = seed.green * .95f, blue = seed.blue * .95f),
+            dark = seed,
+        )
+    }
 
 @Composable fun nodeTagColor(): Color = nodeTagTones.resolve()
 
 /**
- * 取色只建一次色调板。[accent] 保留种子的色相和彩度，按钮和强调色从它取样。[quiet] 把彩度压到 12，容器和次级文字只带色相。[muted] 压到
- * 6，禁用态接近中性。色调值是 Material 的 tone，0 最暗、100 最亮。
+ * 取色只建一次色调板。[accent] 保留种子的色相和彩度，按钮和强调色从它取样。[quiet] 把彩度压到 12，容器和次级文字只带色相。[muted] 压到 6，禁用态接近中性。色调值是 Material 的 tone，0
+ * 最暗、100 最亮。
  */
 private class SeedTones(seed: Int) {
     val accent: TonalPalette = TonalPalette.fromInt(seed)

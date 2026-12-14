@@ -70,8 +70,8 @@ import kotlinx.coroutines.launch
 /**
  * Presentation state of one screen's page search: whether the Glasmio search toolbar is docked at the page bottom.
  *
- * The query is *controlled*: it stays where the screen already keeps it (a `ViewModel` or a `rememberSaveable`);
- * this class only owns the open/closed phase and the toolbar's focus.
+ * The query is *controlled*: it stays where the screen already keeps it (a `ViewModel` or a `rememberSaveable`); this
+ * class only owns the open/closed phase and the toolbar's focus.
  */
 @Stable
 class PageSearchState internal constructor() {
@@ -150,12 +150,11 @@ fun PageSearchState.PageSearchLayout(
         focusManager.clearFocus(force = true)
         keyboard?.hide()
         pendingClear?.cancel()
-        pendingClear =
-            scope.launch {
-                delay(SearchExitMillis)
-                input = TextFieldValue()
-                currentOnQueryChange("")
-            }
+        pendingClear = scope.launch {
+            delay(SearchExitMillis)
+            input = TextFieldValue()
+            currentOnQueryChange("")
+        }
     }
 
     BackHandler(enabled = isActive) { dismiss() }

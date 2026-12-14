@@ -22,7 +22,11 @@ package com.github.yumeyucca.yumebox.presentation.screen.node
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
@@ -30,13 +34,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 private val NoProxyDelay = MutableStateFlow<Int?>(null)
-private val NoDelayTestState = MutableStateFlow(DelayTestState())
+private val NoDelayTestState = mutableStateOf(DelayTestState())
 
 /** Resolves the live delay flow for a node without rebuilding the group list on every result. */
 internal val LocalProxyDelayFlow = staticCompositionLocalOf<(String) -> StateFlow<Int?>> { { NoProxyDelay } }
 
-/** Exposes active delay-test state flow so cards and group headers can observe only their own key. */
-internal val LocalDelayTestStateFlow = staticCompositionLocalOf<StateFlow<DelayTestState>> { NoDelayTestState }
+/** Exposes the active delay-test state so cards and group headers observe only their own key. */
+internal val LocalDelayTestState =
+    staticCompositionLocalOf<State<DelayTestState>> {
+        NoDelayTestState
+    }
 
 @Composable
 internal fun ProvideProxyDelayFlows(
@@ -44,9 +51,13 @@ internal fun ProvideProxyDelayFlows(
     content: @Composable () -> Unit,
 ) {
     val provider = remember(viewModel) { viewModel::proxyDelayFlow }
+    // Keep the State object, not the collected value: a derivedStateOf remembered without keys would capture the first
+    // snapshot and never see later delay-test updates.
+    val uiState = viewModel.uiState.collectAsState()
+    val delayTestState = rememberUpdatedState(uiState.value.delayTests)
     CompositionLocalProvider(
         LocalProxyDelayFlow provides provider,
-        LocalDelayTestStateFlow provides viewModel.delayTests,
+        LocalDelayTestState provides delayTestState,
         content = content,
     )
 }

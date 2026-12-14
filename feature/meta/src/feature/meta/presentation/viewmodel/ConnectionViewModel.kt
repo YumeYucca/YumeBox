@@ -23,17 +23,17 @@
 package com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel
 
 import android.content.Context
-import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
-import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
-import com.github.yumeyucca.yumebox.core.domain.ConnectionHistoryManager
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 import com.github.yumeyucca.yumebox.core.model.ConnectionSnapshot
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.displayTarget
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.stringOrEmpty
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
+import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,26 +70,8 @@ data class ConnectionState(
     override fun withMessage(message: String?): ConnectionState = copy(message = message)
 }
 
-class ConnectionViewModel(private val appContext: Context) :
+class ConnectionViewModel(private val gateway: RuntimeCoreGateway) :
     ContractStateViewModel<ConnectionState, Unit>(ConnectionState()) {
-    val state: StateFlow<ConnectionState> = uiState
-
-    data class ConnectionScreenState(
-        val state: ConnectionState = ConnectionState(),
-        val filteredConnections: List<ConnectionInfo> = emptyList(),
-    )
-
-    /** Derived from [state] alone, so the snapshot and its projection can never disagree. */
-    val screenState: StateFlow<ConnectionScreenState> =
-        state
-            .map { current -> ConnectionScreenState(current, buildFilteredConnections(current)) }
-            .flowOn(Dispatchers.Default)
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = ConnectionScreenState(),
-            )
-
     private var pollingJob: Job? = null
 
     fun startPolling() {
@@ -136,10 +118,7 @@ class ConnectionViewModel(private val appContext: Context) :
 
     suspend fun closeConnection(id: String): Boolean =
         withContext(Dispatchers.IO) {
-                runCatching {
-                        RuntimeAccess.connect(appContext)
-                        RuntimeAccess.core().closeConnection(id)
-                    }
+                runCatching { gateway.core().closeConnection(id) }
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         Timber.w(error, "Failed to close connection: %s", id)
@@ -153,9 +132,7 @@ class ConnectionViewModel(private val appContext: Context) :
     private suspend fun refreshConnections() {
         withContext(Dispatchers.IO) {
             try {
-                RuntimeAccess.connect(appContext)
-                val snapshot = RuntimeAccess.core().queryConnections()
-                ConnectionHistoryManager.updateConnections(snapshot.connections)
+                val snapshot = gateway.core().queryConnections()
                 _uiState.update {
                     it.copy(
                         snapshot = snapshot,
@@ -171,45 +148,46 @@ class ConnectionViewModel(private val appContext: Context) :
         }
     }
 
-    private fun buildFilteredConnections(currentState: ConnectionState): List<ConnectionInfo> {
-        val connections =
-            when (currentState.selectedTab) {
-                ConnectionTab.ACTIVE -> currentState.snapshot?.connections ?: emptyList()
-                ConnectionTab.CLOSED -> ConnectionHistoryManager.getClosedConnections()
-            }
-
-        val filtered =
-            if (currentState.searchQuery.isEmpty()) {
-                connections
-            } else {
-                val query = currentState.searchQuery
-                connections.filter { conn ->
-                    conn.displayTarget().contains(query, ignoreCase = true) ||
-                        conn.metadata.stringOrEmpty("process").contains(query, ignoreCase = true) ||
-                        conn.chains.any { chain -> chain.contains(query, ignoreCase = true) } ||
-                        conn.rule.contains(query, ignoreCase = true)
-                }
-            }
-
-        val sorted =
-            if (currentState.selectedTab == ConnectionTab.ACTIVE) {
-                when (currentState.sortBy) {
-                    ConnectionSort.Time -> filtered.sortedByDescending { it.start }
-                    ConnectionSort.Upload -> filtered.sortedByDescending { it.upload }
-                    ConnectionSort.Download -> filtered.sortedByDescending { it.download }
-                    ConnectionSort.Host ->
-                        filtered
-                            .map { it to it.displayTarget() }
-                            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second })
-                            .map { it.first }
-                }
-            } else {
-                filtered
-            }
-        return sorted
-    }
-
     override fun onCleared() {
         stopPolling()
     }
+}
+
+/** Search/sort projection of [currentState]; kept out of the state holder so it cannot disagree with the snapshot. */
+fun buildFilteredConnections(currentState: ConnectionState): List<ConnectionInfo> {
+    val connections =
+        when (currentState.selectedTab) {
+            ConnectionTab.ACTIVE -> currentState.snapshot?.connections ?: emptyList()
+            ConnectionTab.CLOSED -> ConnectionHistoryManager.getClosedConnections()
+        }
+
+    val filtered =
+        if (currentState.searchQuery.isEmpty()) {
+            connections
+        } else {
+            val query = currentState.searchQuery
+            connections.filter { conn ->
+                conn.displayTarget().contains(query, ignoreCase = true) ||
+                    conn.metadata.stringOrEmpty("process").contains(query, ignoreCase = true) ||
+                    conn.chains.any { chain -> chain.contains(query, ignoreCase = true) } ||
+                    conn.rule.contains(query, ignoreCase = true)
+            }
+        }
+
+    val sorted =
+        if (currentState.selectedTab == ConnectionTab.ACTIVE) {
+            when (currentState.sortBy) {
+                ConnectionSort.Time -> filtered.sortedByDescending { it.start }
+                ConnectionSort.Upload -> filtered.sortedByDescending { it.upload }
+                ConnectionSort.Download -> filtered.sortedByDescending { it.download }
+                ConnectionSort.Host ->
+                    filtered
+                        .map { it to it.displayTarget() }
+                        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second })
+                        .map { it.first }
+            }
+        } else {
+            filtered
+        }
+    return sorted
 }

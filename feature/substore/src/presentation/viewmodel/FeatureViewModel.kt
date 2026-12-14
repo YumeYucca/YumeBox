@@ -23,18 +23,18 @@
 package com.github.yumeyucca.yumebox.presentation.viewmodel
 
 import android.app.Application
-import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
-import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import androidx.lifecycle.viewModelScope
-import com.github.yumeyucca.yumebox.common.util.DeviceUtil
-import com.github.yumeyucca.yumebox.common.util.toast
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
-import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.data.model.SubStorePanel
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.Preference
+import com.github.yumeyucca.yumebox.feature.substore.util.DeviceUtil
+import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
+import com.github.yumeyucca.yumebox.presentation.base.LoadableState
+import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.substore.SubStorePaths
 import com.github.yumeyucca.yumebox.substore.SubStoreServiceController
 import com.github.yumeyucca.yumebox.substore.SubStoreServiceRequest
@@ -60,9 +60,10 @@ class FeatureViewModel(
     store: FeatureStore,
     private val application: Application,
     private val downloadClient: SubStoreDownloadClient,
-) : ContractStateViewModel<FeatureViewModel.FeatureScreenState, Unit>(
-    FeatureScreenState(panelType = SubStorePanel.fromIndex(store.selectedPanelType.value)),
-) {
+) :
+    ContractStateViewModel<FeatureViewModel.FeatureScreenState, Unit>(
+        FeatureScreenState(panelType = SubStorePanel.fromIndex(store.selectedPanelType.value))
+    ) {
     val allowLanAccess: Preference<Boolean> = store.allowLanAccess
     val backendPort: Preference<Int> = store.backendPort
     val frontendPort: Preference<Int> = store.frontendPort

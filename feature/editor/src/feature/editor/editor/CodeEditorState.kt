@@ -37,9 +37,7 @@ import kotlinx.coroutines.withContext
 /** 预览、全屏和配置页共用的默认字号。 */
 internal const val DefaultEditorFontSizeSp = 14f
 
-/**
- * 页面持有的编辑会话。正文、选区和撤销栈在 [document] 里，这里只记“相对哪一版算改过”。
- */
+/** 页面持有的编辑会话。正文、选区和撤销栈在 [document] 里，这里只记“相对哪一版算改过”。 */
 class CodeEditorState(
     initialContent: String = "",
     val language: LanguageScope = LanguageScope.Yaml,

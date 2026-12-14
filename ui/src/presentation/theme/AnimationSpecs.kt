@@ -38,11 +38,10 @@ object AnimationSpecs {
 
     object TopBar {
         /**
-         * UIKit's toolbar transaction: `Spring(duration: .416, bounce: .25)`, shared with Glasmio's header groups.
-         * Keep the slot size and fade on one curve so a changing action count reads as one motion.
+         * UIKit's toolbar transaction: `Spring(duration: .416, bounce: .25)`, shared with Glasmio's header groups. Keep
+         * the slot size and fade on one curve so a changing action count reads as one motion.
          */
-        val ActionSpring =
-            spring<Float>(dampingRatio = 0.75f, stiffness = 228.125102f, visibilityThreshold = 0.0005f)
+        val ActionSpring = spring<Float>(dampingRatio = 0.75f, stiffness = 228.125102f, visibilityThreshold = 0.0005f)
     }
 
     object Proxy {
