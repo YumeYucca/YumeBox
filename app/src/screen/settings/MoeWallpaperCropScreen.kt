@@ -62,7 +62,6 @@ import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Bolt
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Close
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
 import com.github.yumeyucca.yumebox.presentation.icon.yume.PackageCheck
 import com.github.yumeyucca.yumebox.presentation.icon.yume.Palette
@@ -94,7 +93,6 @@ import org.koin.androidx.compose.koinViewModel
 private val EditorScrim = Color(0xFF1A1A1A)
 private val EditorToolContainer = Color(0xFF363636)
 private val EditorCancelContainer = Color(0xFF5C5C5C)
-private val EditorClearContainer = Color(0xFFB71C1C)
 
 private val EditorCapsuleHeight = 40.dp
 private val EditorTopBarTopPadding = 16.dp
@@ -143,7 +141,6 @@ fun MoeWallpaperCropScreen(
 
     val sourceChanged = wallpaperSource != storedWallpaperUri
     val previewUsesSystemWallpaper = followSystemWallpaper
-    val hasCustomWallpaper = !followSystemWallpaper && wallpaperSource.isNotBlank()
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -334,18 +331,10 @@ fun MoeWallpaperCropScreen(
                         .fillMaxWidth()
                         .height(screenHeight - windowTop - windowHeight)
                         .navigationBarsPadding(),
-                hasCustomWallpaper = hasCustomWallpaper,
                 onPickWallpaper = {
                     wallpaperPickerLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
-                },
-                onClearWallpaper = {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                    wallpaperSource = ""
-                    zoom = 1f
-                    biasX = 0f
-                    biasY = 0f
                 },
                 onCustomize = { showCustomizeSheet = true },
             )
@@ -600,19 +589,16 @@ private fun SidebarPreviewOption(
 @Composable
 private fun WallpaperEditorToolRow(
     modifier: Modifier = Modifier,
-    hasCustomWallpaper: Boolean,
     onPickWallpaper: () -> Unit,
-    onClearWallpaper: () -> Unit,
     onCustomize: () -> Unit,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EditorToolButton(
-                icon = if (hasCustomWallpaper) Yume.Close else Yume.Palette,
-                contentDescription =
-                    if (hasCustomWallpaper) YumeTxt.Component.Button.Clear else YumeTxt.Home.Settings.ChangeWallpaper,
-                container = if (hasCustomWallpaper) EditorClearContainer else EditorToolContainer,
-                onClick = if (hasCustomWallpaper) onClearWallpaper else onPickWallpaper,
+                icon = Yume.Palette,
+                contentDescription = YumeTxt.Home.Settings.ChangeWallpaper,
+                container = EditorToolContainer,
+                onClick = onPickWallpaper,
             )
             Spacer(modifier = Modifier.width(4.dp))
             Box(
