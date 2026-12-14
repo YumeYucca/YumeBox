@@ -6,9 +6,9 @@ plugins {
 /**
  * Pure-JVM data models shared by the Android modules and the runtime seam.
  *
- * No Android type may enter this module: every model here is `@Serializable`, which is the single wire format across
- * the JNI channel, the on-disk cache and the REST controller. Keeping the package (`core.model`) unchanged means the
- * split costs no import churn.
+ * No Android type may enter this module: models here are the serialized wire format across the JNI channel, the
+ * on-disk cache and the REST controller, and `domain.model` is the coroutine-based projection over them. Keeping the
+ * package names (`core.model`, `core.util`, `domain.model`) unchanged means the split costs no import churn.
  */
 kotlin {
     jvmToolchain(25)
@@ -21,4 +21,9 @@ java {
     targetCompatibility = JavaVersion.VERSION_1_8
 }
 
-dependencies { api(libs.kotlinx.serialization.json) }
+dependencies {
+    api(libs.kotlinx.serialization.json)
+    // The pure proxy/traffic projections expose StateFlow/SharedFlow; they must not pull in Android to do it.
+    api(libs.kotlinx.coroutines.core)
+    implementation(libs.snake.yaml)
+}

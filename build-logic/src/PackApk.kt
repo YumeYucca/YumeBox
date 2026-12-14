@@ -54,7 +54,7 @@ class ApkPacker(
         val aligned = work.resolve("aligned.apk")
 
         writePayload(input, unaligned)
-        val tools = latestBuildTools()
+        val tools = AndroidTools(sdkDirectory).directory
         runCommand(
             listOf(
                 tools.resolve(executable("zipalign")).absolutePath,
@@ -240,23 +240,6 @@ class ApkPacker(
                 "YUME_PACKER_KEY_PASS" to credentials.keyPassword,
             )
         runCommand(command, "apksigner failed for ${apk.name}", environment)
-    }
-
-    private fun latestBuildTools(): File {
-        val root = sdkDirectory.resolve("build-tools")
-        return root.listFiles()?.filter(File::isDirectory)?.maxWithOrNull { left, right ->
-            compareVersions(left.name, right.name)
-        } ?: error("No Android build-tools installation found under $root")
-    }
-
-    private fun compareVersions(left: String, right: String): Int {
-        val a = left.split('.', '-', '_').map { it.toIntOrNull() ?: 0 }
-        val b = right.split('.', '-', '_').map { it.toIntOrNull() ?: 0 }
-        for (index in 0 until maxOf(a.size, b.size)) {
-            val comparison = (a.getOrElse(index) { 0 }).compareTo(b.getOrElse(index) { 0 })
-            if (comparison != 0) return comparison
-        }
-        return 0
     }
 
     private fun executable(name: String): String =

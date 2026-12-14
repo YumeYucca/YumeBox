@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.core.util
 
 object PlatformIdentifier {
     fun getPlatformIdentifier() = "android.kmp.target"

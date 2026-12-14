@@ -53,7 +53,6 @@ rootProject.name = "YumeBox"
 include(
     "api",
     "app",
-    "common",
     "core",
     "core-model",
     "data",
@@ -68,5 +67,6 @@ include(
     "runtime:contracts",
     "runtime:seams",
     "runtime:service",
+    "runtime:transport",
     "ui",
 )

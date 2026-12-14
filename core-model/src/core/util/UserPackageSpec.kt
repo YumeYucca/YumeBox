@@ -18,10 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
-
-import android.os.Process
-import android.os.UserHandle
+package com.github.yumeyucca.yumebox.core.util
 
 /** Android's per-user UID multiplier (`UserHandle.PER_USER_RANGE`). */
 const val ANDROID_PER_USER_UID_RANGE = 100_000
@@ -29,13 +26,6 @@ const val ANDROID_PER_USER_UID_RANGE = 100_000
 private const val MAX_ANDROID_USER_ID = Int.MAX_VALUE / ANDROID_PER_USER_UID_RANGE
 
 fun uidToAndroidUserId(uid: Int): Int = if (uid >= 0) uid / ANDROID_PER_USER_UID_RANGE else 0
-
-fun currentAndroidUserId(): Int = uidToAndroidUserId(Process.myUid())
-
-fun userHandleForUserId(userId: Int): UserHandle {
-    val clamped = userId.coerceIn(0, MAX_ANDROID_USER_ID)
-    return UserHandle.getUserHandleForUid(clamped * ANDROID_PER_USER_UID_RANGE)
-}
 
 /**
  * Identifies one installed package instance inside a specific Android user/profile.

@@ -22,9 +22,7 @@
 
 package com.github.yumeyucca.yumebox.core.model
 
-enum class LanguageScope(
-    val scopeName: String,
-) {
+enum class LanguageScope(val scopeName: String) {
     Yaml("source.yaml"),
     Json("source.json"),
 

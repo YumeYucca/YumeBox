@@ -22,10 +22,10 @@ fun publishApi(root: File, options: Map<String, String>, remote: Boolean) {
     val command =
         launcher +
             listOf(
-                if (remote) ":api:publishMavenPublicationToGitHubPackagesRepository"
-                else ":api:publishToMavenLocal",
+                if (remote) ":api:publishMavenPublicationToGitHubPackagesRepository" else ":api:publishToMavenLocal",
                 "--no-daemon",
-            ) + if (remote) emptyList() else listOf("-Dmaven.repo.local=${staging.absolutePath}")
+            ) +
+            if (remote) emptyList() else listOf("-Dmaven.repo.local=${staging.absolutePath}")
     val process =
         ProcessBuilder(command)
             .directory(root)

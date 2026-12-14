@@ -11,4 +11,8 @@ plugins {
  */
 android { namespace = "com.github.yumeyucca.yumebox.runtime.seams" }
 
-dependencies { implementation(project(":core")) }
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.timber)
+}

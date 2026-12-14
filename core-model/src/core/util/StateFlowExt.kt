@@ -18,21 +18,17 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.core.util
 
-/** A byte count scaled down the shared 1024 ladder: [value] in the unit at [rank] (0 = bytes, 1 = K…, 5 = P…). */
-data class ScaledBytes(val value: Double, val rank: Int)
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 
-/**
- * Walks the 1024 ladder shared by every byte formatter (SI-labelled "KB" UI text and IEC-labelled "KiB" core traffic
- * text). [maxRank] caps the unit range, e.g. 3 keeps everything at GB and below.
- */
-fun scaleBytes(bytes: Long, maxRank: Int = 5): ScaledBytes {
-    var value = bytes.coerceAtLeast(0L).toDouble()
-    var rank = 0
-    while (rank < maxRank && value >= 1024.0) {
-        value /= 1024.0
-        rank++
-    }
-    return ScaledBytes(value, rank)
-}
+/** Stop-collecting timeout shared by every screen state flow; tune retention here, not per call site. */
+private const val STATE_STOP_TIMEOUT_MS = 5_000L
+
+/** The `stateIn(scope, WhileSubscribed(5s), initial)` idiom every view model repeats, spelled once. */
+fun <T> Flow<T>.stateInWhileSubscribed(scope: CoroutineScope, initialValue: T): StateFlow<T> =
+    stateIn(scope, SharingStarted.WhileSubscribed(STATE_STOP_TIMEOUT_MS), initialValue)

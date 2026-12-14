@@ -9,7 +9,7 @@
  * Copyright (c)  YumeYucca 2025 - Present
  */
 
-package com.github.yumeyucca.yumebox.core.util
+package com.github.yumeyucca.yumebox.core.runtime
 
 import android.content.Context
 

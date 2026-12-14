@@ -41,5 +41,4 @@ object Compiler {
      * decrypts an age-encrypted profile: the YAML mode refuses it so plaintext never reaches the profiles directory.
      */
     external fun nativeCompileRaw(requestJson: String): String
-
 }

@@ -25,9 +25,9 @@ class LoaderDexBuilder(
 
         val sdk = sdkDirectory
         val buildTools =
-            sdk.resolve("build-tools").listFiles()?.filter(File::isDirectory)?.maxWithOrNull { left, right ->
-                compareVersions(left.name, right.name)
-            } ?: error("No Android build-tools installation found under $sdk")
+            sdk.resolve("build-tools/${AndroidTools.BUILD_TOOLS_VERSION}").also {
+                check(it.isDirectory) { "Android build-tools ${AndroidTools.BUILD_TOOLS_VERSION} missing under $sdk" }
+            }
         val platform =
             sdk.resolve("platforms")
                 .listFiles()

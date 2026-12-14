@@ -18,22 +18,21 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.core.util
 
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
-
-private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+/** A byte count scaled down the shared 1024 ladder: [value] in the unit at [rank] (0 = bytes, 1 = K…, 5 = P…). */
+data class ScaledBytes(val value: Double, val rank: Int)
 
 /**
- * The app's only toast: a system toast. Anything longer than a sentence belongs in a dialog the screen owns, so there
- * is no second, dialog-shaped toast path to keep alive.
+ * Walks the 1024 ladder shared by every byte formatter (SI-labelled "KB" UI text and IEC-labelled "KiB" core traffic
+ * text). [maxRank] caps the unit range, e.g. 3 keeps everything at GB and below.
  */
-fun Context.toast(message: String, duration: Int = Toast.LENGTH_SHORT) {
-    if (message.isBlank()) return
-    val ctx = applicationContext
-    val show = { Toast.makeText(ctx, message, duration).show() }
-    if (Looper.myLooper() == Looper.getMainLooper()) show() else mainHandler.post(show)
+fun scaleBytes(bytes: Long, maxRank: Int = 5): ScaledBytes {
+    var value = bytes.coerceAtLeast(0L).toDouble()
+    var rank = 0
+    while (rank < maxRank && value >= 1024.0) {
+        value /= 1024.0
+        rank++
+    }
+    return ScaledBytes(value, rank)
 }

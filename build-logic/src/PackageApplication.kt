@@ -33,10 +33,10 @@ val PackagingPropertyKeys =
 
 fun packageApplication(arguments: Array<String>) {
     if (arguments.any { it == "--help" }) {
+        println("./gradlew packageRelease [-Pkey=value] [-Pallow.unsigned=true]")
         println(
-            "./gradlew packageRelease [-Pkey=value] [-Pallow.unsigned=true]"
+            "Compile only: ./gradlew :app:assembleRelease  |  API: ./gradlew :api:publishToMavenLocal -Papi.version=0.1.0"
         )
-        println("Compile only: ./gradlew :app:assembleRelease  |  API: ./gradlew :api:publishToMavenLocal -Papi.version=0.1.0")
         return
     }
     val options = linkedMapOf<String, String>()
@@ -148,17 +148,14 @@ private fun packageLocked(
     val additions = linkedMapOf<String, ByteArray>()
     additions["aboutlibraries.json"] = collectLicenses(root, compiled.runtimeCoordinates, maven)
     val nativeRoot = root.resolve("jniLibs/arm64-v8a")
-    listOf("libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so", "libcompat.so", "libloader.so")
-        .forEach {
-            require(nativeRoot.resolve(it).isFile) {
-                "Required native input missing: $it; run scripts/native-build.py first"
-            }
+    val shippedNative =
+        listOf("libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so", "libcompat.so", "libloader.so")
+    shippedNative.forEach {
+        require(nativeRoot.resolve(it).isFile) {
+            "Required native input missing: $it; run scripts/native-build.py first"
         }
-    nativeRoot
-        .listFiles()
-        .orEmpty()
-        .filter { it.isFile && it.extension == "so" }
-        .forEach { additions["lib/arm64-v8a/${it.name}"] = it.readBytes() }
+        additions["lib/arm64-v8a/$it"] = nativeRoot.resolve(it).readBytes()
+    }
     if (request.getProperty("geo.bundle", "false").toBooleanStrict()) {
         listOf("geoip.metadb.xz", "geosite.dat.xz", "ASN.mmdb.xz").forEach { name ->
             val file = root.resolve("build/generated/assets/geo/$name")

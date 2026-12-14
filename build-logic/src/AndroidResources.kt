@@ -49,7 +49,10 @@ fun resourceAars(root: File, tools: AndroidTools): List<ResourceAar> {
     val headers = linkedMapOf<String, String>()
     val result =
         modules
-            .filter { module -> module.relativeTo(root).invariantSeparatorsPath.substringBefore('/') !in setOf("app", "pack", "api", "packaging", "build-logic", "resource-symbols") }
+            .filter { module ->
+                module.relativeTo(root).invariantSeparatorsPath.substringBefore('/') !in
+                    setOf("app", "pack", "api", "packaging", "build-logic", "resource-symbols")
+            }
             .mapNotNull { module ->
                 val manifest = module.resolve("src/AndroidManifest.xml")
                 val resources = module.resolve("res")

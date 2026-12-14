@@ -10,7 +10,6 @@ dependencies {
     api(project(":core-model"))
     api(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.snake.yaml)
     implementation(libs.androidx.annotation.jvm)
     implementation(libs.timber)
 }

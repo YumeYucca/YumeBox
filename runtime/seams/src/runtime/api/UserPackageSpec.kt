@@ -18,10 +18,16 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.runtime.api
 
-import android.os.Build
+import android.os.Process
+import android.os.UserHandle
+import com.github.yumeyucca.yumebox.core.util.ANDROID_PER_USER_UID_RANGE
+import com.github.yumeyucca.yumebox.core.util.uidToAndroidUserId
 
-object DeviceUtil {
-    fun is32BitDevice(): Boolean = Build.SUPPORTED_32_BIT_ABIS.isNotEmpty() && Build.SUPPORTED_64_BIT_ABIS.isEmpty()
+fun currentAndroidUserId(): Int = uidToAndroidUserId(Process.myUid())
+
+fun userHandleForUserId(userId: Int): UserHandle {
+    val clamped = userId.coerceIn(0, Int.MAX_VALUE / ANDROID_PER_USER_UID_RANGE)
+    return UserHandle.getUserHandleForUid(clamped * ANDROID_PER_USER_UID_RANGE)
 }

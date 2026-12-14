@@ -25,9 +25,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * One core process and its lifecycle. [owner] is [RuntimeOwner.VpnService], [RuntimeOwner.RootDaemon] or
- * [RuntimeOwner.Preview] while anything is starting, running or stopping; [mode] is the concrete run mode of that
- * owner (null for the preview core, which never gets a traffic mode). [lastError] survives into Idle/Failed so
- * callers can show why the last session ended.
+ * [RuntimeOwner.Preview] while anything is starting, running or stopping; [mode] is the concrete run mode of that owner
+ * (null for the preview core, which never gets a traffic mode). [lastError] survives into Idle/Failed so callers can
+ * show why the last session ended.
  */
 data class CoreSlot(
     val owner: RuntimeOwner = RuntimeOwner.None,
@@ -45,8 +45,8 @@ data class CoreSlot(
  * inspect-only core while its process runs (null when it does not), so it can never be mistaken for the real one.
  * [generation] increases on every published transition, preview transitions included.
  *
- * [owner]/[mode]/[phase]/[startedAt]/[lastError]/[active] read the [real] slot: they are the previous flat shape,
- * kept as views so existing readers stay source-compatible with the slot model.
+ * [owner]/[mode]/[phase]/[startedAt]/[lastError]/[active] read the [real] slot: they are the previous flat shape, kept
+ * as views so existing readers stay source-compatible with the slot model.
  */
 data class RuntimeState(
     val real: CoreSlot = CoreSlot(),
@@ -81,6 +81,8 @@ enum class RuntimeStartSource {
     AutoRestartReplaced,
     WifiAutomation,
     System,
+    /** Restoring a local core that was paused when an unreachable remote controller detached. */
+    ControllerFallback,
 }
 
 /**

@@ -36,3 +36,16 @@ sealed interface RuntimeRoute {
     /** The app is attached to an external mihomo controller. */
     data object Remote : RuntimeRoute
 }
+
+/** Pure owner arbitration shared by the coordinator and every synchronous caller. */
+object RuntimeRouteResolver {
+    fun resolve(
+        runtime: RuntimeState,
+        remoteActive: Boolean,
+    ): RuntimeRoute =
+        when {
+            remoteActive -> RuntimeRoute.Remote
+            runtime.phase.isActiveOrStopping || runtime.owner != RuntimeOwner.None -> RuntimeRoute.Local
+            else -> RuntimeRoute.Idle
+        }
+}

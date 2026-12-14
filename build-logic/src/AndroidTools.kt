@@ -9,9 +9,14 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 class AndroidTools(val sdk: File) {
+    companion object {
+        /** Keep dexing, aligning and signing on the build-tools release pinned by the Gradle plugin. */
+        const val BUILD_TOOLS_VERSION = "37.0.0"
+    }
+
     val directory =
-        sdk.resolve("build-tools/37.0.0").also {
-            require(it.isDirectory) { "Android build-tools 37.0.0 missing under $sdk" }
+        sdk.resolve("build-tools/$BUILD_TOOLS_VERSION").also {
+            require(it.isDirectory) { "Android build-tools $BUILD_TOOLS_VERSION missing under $sdk" }
         }
     val java = File(System.getProperty("java.home"), "bin/java").absolutePath
     val aapt2 = directory.resolve(executable("aapt2")).absolutePath

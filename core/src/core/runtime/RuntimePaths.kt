@@ -20,7 +20,7 @@
 
 @file:Suppress("UnusedSymbol")
 
-package com.github.yumeyucca.yumebox.core.util
+package com.github.yumeyucca.yumebox.core.runtime
 
 import android.content.Context
 import java.io.File

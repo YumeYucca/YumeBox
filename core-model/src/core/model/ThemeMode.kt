@@ -18,9 +18,11 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.core.model
 
-/** Shared default User-Agent recognized by most airport subscription gates. */
-object SubscriptionUserAgentDefaults {
-    const val DEFAULT = "ClashMetaForAndroid/2.11.33"
+/** Light/dark/system selection shared by the settings store and the Compose theme. */
+enum class ThemeMode {
+    Auto,
+    Light,
+    Dark,
 }

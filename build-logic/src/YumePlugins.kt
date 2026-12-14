@@ -6,7 +6,13 @@ import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import com.android.build.api.variant.Variant
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 import java.io.File
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
@@ -15,18 +21,12 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
-import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
-import java.util.zip.CRC32
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import javax.inject.Inject
-import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
@@ -90,9 +90,7 @@ abstract class GenerateLanguageTables : DefaultTask() {
 /** 把互相引用的语法和主题先收进一个 zip，再整体用 XZ 压缩，运行时按条目名读取。 */
 @CacheableTask
 abstract class PackTextAssets : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val source: DirectoryProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val source: DirectoryProperty
 
     @get:Input abstract val archiveIncludes: ListProperty<String>
     @get:Input abstract val archiveName: Property<String>
@@ -213,27 +211,33 @@ class YumeBuildPlugin : Plugin<Project> {
         project.pluginManager.withPlugin("com.android.application") {
             val components = project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
             val libs = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
-            val sources = project.configurations.create("glasmioSymbolSources") { configuration ->
-                configuration.isCanBeConsumed = false
-                configuration.isTransitive = false
-            }
+            val sources =
+                project.configurations.create("glasmioSymbolSources") { configuration ->
+                    configuration.isCanBeConsumed = false
+                    configuration.isTransitive = false
+                }
             for (alias in libs.libraryAliases.filter { it.startsWith("glasmio.") }) {
                 val library = libs.findLibrary(alias).get().get()
                 project.dependencies.add(sources.name, "${library.module}:${library.version}:sources@jar")
             }
             components.onVariants { variant ->
                 project.wireBuildInfo(variant.name, variant.namespace, variant)
-                val subset = project.tasks.register("${variant.name}SubsetGlasmioSymbols", SubsetGlasmioSymbols::class.java) { task ->
-                    task.script.set(project.rootProject.layout.projectDirectory.file("scripts/subset_glasmio.py"))
-                    task.sources.from(sources)
-                    for (dir in listOf("app/src", "ui/src", "feature")) {
-                        task.sources.from(project.fileTree(project.rootProject.file(dir)) { tree ->
-                            tree.include("**/*.kt", "**/*.java")
-                            tree.exclude("**/build/**")
-                        })
+                val subset =
+                    project.tasks.register("${variant.name}SubsetGlasmioSymbols", SubsetGlasmioSymbols::class.java) {
+                        task ->
+                        task.script.set(project.rootProject.layout.projectDirectory.file("scripts/subset_glasmio.py"))
+                        task.sources.from(sources)
+                        for (dir in listOf("app/src", "ui/src", "feature")) {
+                            task.sources.from(
+                                project.fileTree(project.rootProject.file(dir)) { tree ->
+                                    tree.include("**/*.kt", "**/*.java")
+                                    tree.exclude("**/build/**")
+                                }
+                            )
+                        }
                     }
-                }
-                variant.artifacts.use(subset)
+                variant.artifacts
+                    .use(subset)
                     .wiredWithDirectories(SubsetGlasmioSymbols::input, SubsetGlasmioSymbols::output)
                     .toTransform(SingleArtifact.ASSETS)
             }

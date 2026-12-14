@@ -22,7 +22,6 @@
 
 package com.github.yumeyucca.yumebox.core.util
 
-import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.*
@@ -81,7 +80,7 @@ object PollingTimers {
                         delay(spec.initialDelayMillis.milliseconds)
                     }
                     while (currentCoroutineContext().isActive) {
-                        emit(SystemClock.elapsedRealtime())
+                        emit(System.nanoTime() / 1_000_000L)
                         delay(spec.intervalMillis.milliseconds)
                     }
                 }

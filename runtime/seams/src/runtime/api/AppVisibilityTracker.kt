@@ -7,7 +7,7 @@
  * License.
  */
 
-package com.github.yumeyucca.yumebox.core.util
+package com.github.yumeyucca.yumebox.runtime.api
 
 import android.app.Activity
 import android.app.Application

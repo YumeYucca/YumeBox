@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.core.util
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets

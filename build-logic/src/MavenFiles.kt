@@ -36,16 +36,15 @@ class MavenFiles(root: File) {
             if (user.isNullOrEmpty() || key.isNullOrEmpty()) null
             else java.util.Base64.getEncoder().encodeToString("$user:$key".toByteArray())
         }
-    private val repositories =
-        buildList {
-            if (System.getenv("GITHUB_ACTIONS") == "true") {
-                add("https://maven-central.storage-download.googleapis.com/maven2")
-            }
-            add("https://dl.google.com/dl/android/maven2")
-            add("https://repo1.maven.org/maven2")
-            add("https://jitpack.io")
-            add("https://raw.githubusercontent.com/MetaCubeX/maven-backup/main/releases")
+    private val repositories = buildList {
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            add("https://maven-central.storage-download.googleapis.com/maven2")
         }
+        add("https://dl.google.com/dl/android/maven2")
+        add("https://repo1.maven.org/maven2")
+        add("https://jitpack.io")
+        add("https://raw.githubusercontent.com/MetaCubeX/maven-backup/main/releases")
+    }
 
     fun artifact(group: String, name: String, version: String, extension: String): File =
         get("${group.replace('.', '/')}/$name/$version/$name-$version.$extension")

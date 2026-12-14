@@ -18,22 +18,9 @@
  *
  */
 
-@file:Suppress("UnusedSymbol")
+package com.github.yumeyucca.yumebox.core.util
 
-package com.github.yumeyucca.yumebox.core.data
-
-import kotlinx.coroutines.CancellationException
-import timber.log.Timber
-
-/** Utility functions for Repository layer to reduce boilerplate code. */
-object RepositoryUtils {
-    @Suppress("TooGenericExceptionCaught")
-    suspend fun <T> safeApiCall(tag: String, operation: String, block: suspend () -> T): Result<T> =
-        try {
-            Result.success(block())
-        } catch (error: Exception) { // fault barrier: any failure must become Result.failure
-            if (error is CancellationException) throw error
-            Timber.tag(tag).e(error, "Failed to execute $operation")
-            Result.failure(error)
-        }
+/** Shared default User-Agent recognized by most airport subscription gates. */
+object SubscriptionUserAgentDefaults {
+    const val DEFAULT = "ClashMetaForAndroid/2.11.33"
 }

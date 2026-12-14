@@ -18,7 +18,7 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.common.util
+package com.github.yumeyucca.yumebox.runtime.api
 
 import android.app.Activity
 import android.content.ActivityNotFoundException

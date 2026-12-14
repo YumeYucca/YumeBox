@@ -7,7 +7,10 @@ The module graph is the only thing that keeps the layers apart, so it is checked
 2. `api(project(...))` may only export the two pure seam modules (`core-model`, `runtime:contracts`);
 3. no module may import another module's package without declaring it (directly, or through an `api` chain);
 4. `core-model` and `runtime:contracts` must stay pure JVM (no `android.*` / `androidx.*` imports);
-5. `feature:*` and `ui` may never reach `runtime:service`, and only `app` may wire the service.
+5. only `app` may wire `runtime:service`; every other module consumes it through `runtime:contracts`;
+6. every `*ViewModel` extends a contract base and exposes no `StateFlow` other than `uiState`;
+7. only `RuntimeCoordinator` may resolve the remote-controller store directly;
+8. only `RuntimeStateMachine` may declare a mutable `RuntimeState` flow.
 
 Run with: `python scripts/check_architecture.py`. Exit code 1 lists every violation.
 """
@@ -22,39 +25,38 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # module -> allowed project dependencies. `feature:*` is expanded at load time.
 ALLOWED: dict[str, set[str]] = {
+    ":api": set(),
     ":core-model": set(),
+    ":locale": set(),
+    ":pack": set(),
     ":contracts": {":core-model"},
-    ":common": set(),
     ":core": {":core-model"},
     ":runtime:contracts": {":core-model"},
     ":runtime:seams": {":core"},
-    ":runtime:transport": {":runtime:contracts"},
-    ":data": {":core-model", ":runtime:contracts", ":runtime:seams", ":core", ":locale", ":common"},
-    ":ui": {":runtime:contracts", ":core", ":common", ":locale", ":data"},
+    ":data": {":core-model", ":runtime:contracts", ":runtime:seams", ":locale"},
+    ":ui": {":runtime:contracts", ":locale"},
     ":runtime:service": {
         ":core",
-        ":common",
         ":locale",
         ":data",
         ":runtime:contracts",
         ":runtime:seams",
+        ":runtime:transport",
     },
+    ":runtime:transport": {":runtime:contracts"},
     ":runtime:client": {
-        ":core",
-        ":data",
         ":runtime:contracts",
         ":runtime:seams",
-        ":runtime:service",
     },
     ":app": None,  # the composition root may depend on everything
 }
 
-FEATURE_ALLOWED = {":core", ":common", ":locale", ":ui", ":data", ":runtime:contracts", ":runtime:client"}
+FEATURE_ALLOWED = {":core-model", ":core", ":locale", ":ui", ":data", ":runtime:contracts", ":runtime:client"}
 
 # Only these targets may be exported with `api(project(...))`.
 API_ALLOWED = {":core-model", ":runtime:contracts"}
 
-PURE_JVM = {":core-model", ":runtime:contracts"}
+PURE_JVM = {":core-model", ":runtime:contracts", ":runtime:transport"}
 
 PACKAGE_PREFIX = "com.github.yumeyucca.yumebox"
 
@@ -104,7 +106,7 @@ def source_index(mods: dict[str, Path]) -> tuple[dict[str, set[str]], dict[tuple
     """Package -> modules, and (package, declared symbol) -> modules.
 
     The repository has split packages on purpose in one place (`runtime.api` spans the pure contract and its Android
-    seam), and accidentally in others (`app` reuses `presentation.*` and `common.util`). Resolving an import by its
+    seam), and accidentally in others (`app` reuses `presentation.*` and `app.util`). Resolving an import by its
     declared symbol keeps the check strict where it matters without failing on a package that merely exists twice.
     """
     packages: dict[str, set[str]] = {}
@@ -148,6 +150,58 @@ def visible_modules(module: str, deps: dict[str, set[str]], exported: dict[str, 
     return seen
 
 
+STATE_FLOW_PROPERTY = re.compile(r"^\s*(?:override\s+)?val\s+(\w+)\s*:\s*(?:.*\b)?StateFlow<")
+
+
+def view_model_problems(mods: dict[str, Path]) -> list[str]:
+    problems: list[str] = []
+    for module, path in mods.items():
+        for file in source_files(path):
+            if not file.name.endswith("ViewModel.kt") or file.name == "ContractViewModel.kt":
+                continue
+            text = file.read_text(encoding="utf-8", errors="replace")
+            rel = file.relative_to(ROOT)
+            if "ContractStateViewModel" not in text:
+                problems.append(f"{rel}: view model does not extend a contract base")
+            for number, line in enumerate(text.splitlines(), 1):
+                stripped = line.strip()
+                match = STATE_FLOW_PROPERTY.match(line)
+                if not match or match.group(1) == "uiState":
+                    continue
+                if stripped.startswith(("private ", "protected ", "internal ")):
+                    continue
+                problems.append(f"{rel}:{number}: public StateFlow '{match.group(1)}' outside uiState")
+    return problems
+
+
+def runtime_state_writer_problems(mods: dict[str, Path]) -> list[str]:
+    problems: list[str] = []
+    for module, path in mods.items():
+        for file in source_files(path):
+            if file.name == "RuntimeStateMachine.kt":
+                continue
+            for number, line in enumerate(file.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if re.search(r"MutableStateFlow\s*(?:<\s*RuntimeState\??\s*>)?\s*\(\s*RuntimeState\b", line):
+                    rel = file.relative_to(ROOT)
+                    problems.append(f"{rel}:{number}: mutable RuntimeState outside RuntimeStateMachine")
+    return problems
+
+
+def remote_resolver_problems(mods: dict[str, Path]) -> list[str]:
+    problems: list[str] = []
+    marker = "RemoteControllerStore.isActive()"
+    for module, path in mods.items():
+        for file in source_files(path):
+            for number, line in enumerate(file.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if marker not in line:
+                    continue
+                if module == ":runtime:service" and file.name == "RuntimeCoordinator.kt":
+                    continue
+                rel = file.relative_to(ROOT)
+                problems.append(f"{rel}:{number}: remote-controller store resolved outside RuntimeCoordinator")
+    return problems
+
+
 def main() -> int:
     mods = modules()
     deps: dict[str, set[str]] = {}
@@ -171,9 +225,9 @@ def main() -> int:
                 if dep not in API_ALLOWED:
                     problems.append(f"{module}: api(project(\"{dep}\")) re-exports an implementation module")
 
-    # 5: nobody but app and client sees the service
+    # 5: nobody but app sees the service implementation
     for module, declared in deps.items():
-        if module in {":app", ":runtime:client"}:
+        if module == ":app":
             continue
         if ":runtime:service" in declared:
             problems.append(f"{module}: may not depend on :runtime:service")
@@ -231,6 +285,10 @@ def main() -> int:
                 if line.startswith("import android.") or line.startswith("import androidx."):
                     rel = file.relative_to(ROOT)
                     problems.append(f"{rel}:{number}: Android import in a pure-JVM module ({module})")
+
+    problems.extend(view_model_problems(mods))
+    problems.extend(remote_resolver_problems(mods))
+    problems.extend(runtime_state_writer_problems(mods))
 
     if problems:
         print(f"{len(problems)} architecture violation(s):")
