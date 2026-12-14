@@ -14,16 +14,12 @@
 package com.github.yumeyucca.yumebox.screen.moe
 
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.LocalTextSelectionColors
-import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -63,29 +59,19 @@ internal fun MoeHomeSettingsSheet(
         },
         partiallyExpanded = true,
     ) {
-        val selectionColors = LocalTextSelectionColors.current
-        val hiddenHandleSelectionColors =
-            remember(selectionColors.backgroundColor) {
-                TextSelectionColors(
-                    handleColor = Color.Transparent,
-                    backgroundColor = selectionColors.backgroundColor,
-                )
-            }
-        CompositionLocalProvider(LocalTextSelectionColors provides hiddenHandleSelectionColors) {
-            FormSheetSection(YumeTxt.Home.Settings.Quote) {
-                GlasmioTextField(
-                    value = quote,
-                    onValueChange = { quote = it },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                )
-            }
-            FormSheetSection(YumeTxt.Home.Settings.Author) {
-                GlasmioTextField(
-                    value = author,
-                    onValueChange = { author = it },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                )
-            }
+        FormSheetSection(YumeTxt.Home.Settings.Quote) {
+            GlasmioTextField(
+                value = quote,
+                onValueChange = { quote = it },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            )
+        }
+        FormSheetSection(YumeTxt.Home.Settings.Author) {
+            GlasmioTextField(
+                value = author,
+                onValueChange = { author = it },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            )
         }
     }
 }
