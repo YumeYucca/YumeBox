@@ -22,13 +22,12 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.github.yumeyucca.yumebox.data.model.RunMode
+import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationFallbackAction
-import com.github.yumeyucca.yumebox.data.store.MMKVProvider
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
-import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeStartSource
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileService
@@ -52,7 +51,7 @@ import timber.log.Timber
  */
 class WifiAutomationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val settings by lazy { NetworkSettingsStore(MMKVProvider().getMMKV(NETWORK_SETTINGS_STORE)) }
+    private val settings by lazy { NetworkSettingsStore.shared }
     private val profileService by lazy { ProfileService(this) }
     private var observer: WifiSsidObserver? = null
     private var applyJob: Job? = null
@@ -113,7 +112,7 @@ class WifiAutomationService : Service() {
 
     private suspend fun applyRule(observation: WifiSsidObservation) {
         if (!settings.wifiAutomationEnabled.value || settings.runMode.value != RunMode.VpnService) return
-        if (RemoteControllerStore.isActive()) return
+        if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) return
 
         when (observation) {
             is WifiSsidObservation.Connected -> {

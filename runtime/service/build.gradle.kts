@@ -8,8 +8,8 @@ android { namespace = "com.github.yumeyucca.yumebox.runtime.service" }
 
 dependencies {
     api(project(":runtime:contracts"))
+    implementation(project(":runtime:transport"))
     implementation(project(":core"))
-    implementation(project(":common"))
     implementation(project(":locale"))
     implementation(project(":data"))
     implementation(project(":runtime:seams"))

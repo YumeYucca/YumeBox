@@ -31,15 +31,16 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import com.github.yumeyucca.yumebox.common.util.XiaomiAutoStart
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
 import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
-import com.github.yumeyucca.yumebox.core.util.StartupTaskCoordinator
-import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.data.store.*
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeStartSource
+import com.github.yumeyucca.yumebox.runtime.api.XiaomiAutoStart
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileService
 import com.github.yumeyucca.yumebox.runtime.service.util.*
@@ -67,9 +68,9 @@ class AutoRestartService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mmkvProvider by lazy { MMKVProvider() }
-    private val appSettingsStorage by lazy { AppSettingsStore(mmkvProvider.getMMKV("settings")) }
-    private val featureStore by lazy { FeatureStore(mmkvProvider.getMMKV("substore")) }
-    private val networkSettingsStorage by lazy { NetworkSettingsStore(mmkvProvider.getMMKV("network_settings")) }
+    private val appSettingsStorage by lazy { AppSettingsStore.shared }
+    private val featureStore by lazy { FeatureStore.shared }
+    private val networkSettingsStorage by lazy { NetworkSettingsStore.shared }
     private val serviceCache by lazy { mmkvProvider.getMMKV("service_cache") }
     private val profileManager by lazy { ProfileService(applicationContext) }
     private var autoStartJob: Job? = null
@@ -139,7 +140,7 @@ class AutoRestartService : Service() {
             log.skip("automatic restart is disabled")
             return
         }
-        if (RemoteControllerStore.isActive()) {
+        if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
             log.skip("remote controller mode active")
             return
         }

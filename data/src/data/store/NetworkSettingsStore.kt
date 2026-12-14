@@ -20,20 +20,63 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.data.model.AccessControlImportStrategy
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.model.AccessControlSortMode
-import com.github.yumeyucca.yumebox.data.model.RunMode
 import com.github.yumeyucca.yumebox.data.model.TunStack
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationFallbackAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationRule
 import com.tencent.mmkv.MMKV
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
+/** The Tun knobs the network-settings screens render as one group. */
+data class TunOptionsSnapshot(
+    val ifName: String = TunConfig.DefaultIfName,
+    val mtu: Int = TunConfig.DefaultMtu,
+    val stack: TunStack = TunStack.Mips,
+    val autoRoute: Boolean = true,
+    val strictRoute: Boolean = false,
+    val autoRedirect: Boolean = true,
+    val dnsMode: TunDnsMode = TunDnsMode.RedirHost,
+    val enableIPv6: Boolean = false,
+)
+
+/** Every network/Tun setting the settings screens need, emitted as one value. */
+data class NetworkSettingsSnapshot(
+    val runMode: RunMode = RunMode.VpnService,
+    val bypassPrivateNetwork: Boolean = true,
+    val dnsHijack: Boolean = true,
+    val allowBypass: Boolean = true,
+    val enableIPv6: Boolean = false,
+    val systemProxy: Boolean = true,
+    val disableAllOverride: Boolean = false,
+    val accessControlMode: AccessControlMode = AccessControlMode.ALLOW_ALL,
+    val tun: TunOptionsSnapshot = TunOptionsSnapshot(),
+)
+
 class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
+    companion object {
+        const val MMKV_ID = "network_settings"
+
+        /**
+         * The process-wide instance.
+         *
+         * Every property above caches a `MutableStateFlow` per store instance, so a second `NetworkSettingsStore` over
+         * the same MMKV file silently splits notifications: a write through one instance never reaches a screen
+         * collecting the other. Code that cannot receive Koin injection (Android services, runtime factories) uses this
+         * instance; Koin binds the same object.
+         */
+        val shared: NetworkSettingsStore by lazy {
+            NetworkSettingsStore(MMKVProvider().getMMKV(MMKV_ID))
+        }
+    }
+
     // Run mode selected in the UI (VpnService / Tun).
     val runMode by enumFlow(RunMode.VpnService)
 
@@ -95,4 +138,109 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     // Empty string means "do not switch" when the corresponding fallback action is Start.
     val wifiAutomationOtherWifiProfileUuid by strFlow("")
     val wifiAutomationNoWifiProfileUuid by strFlow("")
+
+    /** The current snapshot, for state holders that need a synchronous initial value. */
+    fun initialSnapshot(): NetworkSettingsSnapshot =
+        NetworkSettingsSnapshot(
+            runMode = runMode.value,
+            bypassPrivateNetwork = bypassPrivateNetwork.value,
+            dnsHijack = dnsHijack.value,
+            allowBypass = allowBypass.value,
+            enableIPv6 = enableIPv6.value,
+            systemProxy = systemProxy.value,
+            disableAllOverride = disableAllOverride.value,
+            accessControlMode = accessControlMode.value,
+            tun =
+                TunOptionsSnapshot(
+                    ifName = tunIfName.value,
+                    mtu = tunMtu.value,
+                    stack = tunStack.value,
+                    autoRoute = tunAutoRoute.value,
+                    strictRoute = tunStrictRoute.value,
+                    autoRedirect = tunAutoRedirect.value,
+                    dnsMode = tunDnsMode.value,
+                    enableIPv6 = enableIPv6.value,
+                ),
+        )
+
+    /**
+     * One reactive view over every network/Tun setting. The screens aggregate this instead of nesting `combine` calls
+     * over individual preferences, so adding a setting cannot silently leave a screen one field behind.
+     */
+    fun snapshotFlow(): Flow<NetworkSettingsSnapshot> =
+        combine(
+            combine(
+                runMode.state,
+                bypassPrivateNetwork.state,
+                dnsHijack.state,
+                allowBypass.state,
+                enableIPv6.state,
+            ) { mode, bypassPrivate, dns, allow, ipv6 ->
+                BaseSnapshot(mode, bypassPrivate, dns, allow, ipv6)
+            },
+            combine(systemProxy.state, disableAllOverride.state, accessControlMode.state) { proxy, disableAll, access ->
+                ProxySnapshot(proxy, disableAll, access)
+            },
+            combine(
+                tunIfName.state,
+                tunMtu.state,
+                tunStack.state,
+                tunAutoRoute.state,
+                tunStrictRoute.state,
+            ) { ifName, mtu, stack, autoRoute, strictRoute ->
+                TunSnapshot(ifName, mtu, stack, autoRoute, strictRoute)
+            },
+            combine(tunAutoRedirect.state, tunDnsMode.state) { autoRedirect, dnsMode ->
+                TunExtra(autoRedirect, dnsMode)
+            },
+        ) { base, proxy, tun, extra ->
+            NetworkSettingsSnapshot(
+                runMode = base.runMode,
+                bypassPrivateNetwork = base.bypassPrivateNetwork,
+                dnsHijack = base.dnsHijack,
+                allowBypass = base.allowBypass,
+                enableIPv6 = base.enableIPv6,
+                systemProxy = proxy.systemProxy,
+                disableAllOverride = proxy.disableAllOverride,
+                accessControlMode = proxy.accessControlMode,
+                tun =
+                    TunOptionsSnapshot(
+                        ifName = tun.ifName,
+                        mtu = tun.mtu,
+                        stack = tun.stack,
+                        autoRoute = tun.autoRoute,
+                        strictRoute = tun.strictRoute,
+                        autoRedirect = extra.autoRedirect,
+                        dnsMode = extra.dnsMode,
+                        enableIPv6 = base.enableIPv6,
+                    ),
+            )
+        }
+
+    private data class BaseSnapshot(
+        val runMode: RunMode,
+        val bypassPrivateNetwork: Boolean,
+        val dnsHijack: Boolean,
+        val allowBypass: Boolean,
+        val enableIPv6: Boolean,
+    )
+
+    private data class ProxySnapshot(
+        val systemProxy: Boolean,
+        val disableAllOverride: Boolean,
+        val accessControlMode: AccessControlMode,
+    )
+
+    private data class TunSnapshot(
+        val ifName: String,
+        val mtu: Int,
+        val stack: TunStack,
+        val autoRoute: Boolean,
+        val strictRoute: Boolean,
+    )
+
+    private data class TunExtra(
+        val autoRedirect: Boolean,
+        val dnsMode: TunDnsMode,
+    )
 }

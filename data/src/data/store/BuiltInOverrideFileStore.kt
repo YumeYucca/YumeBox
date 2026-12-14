@@ -20,7 +20,7 @@
 package com.github.yumeyucca.yumebox.data.store
 
 import android.content.Context
-import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
+import com.github.yumeyucca.yumebox.core.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.data.model.BuiltInOverrideCatalog
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import java.io.File

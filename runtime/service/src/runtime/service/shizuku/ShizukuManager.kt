@@ -26,7 +26,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
 import android.util.Log
-import com.github.yumeyucca.yumebox.common.util.startActivitySafely
+import com.github.yumeyucca.yumebox.runtime.api.startActivitySafely
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.sync.Mutex

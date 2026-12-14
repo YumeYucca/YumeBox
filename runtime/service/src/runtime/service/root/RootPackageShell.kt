@@ -20,10 +20,10 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.root
 
-import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
-import com.github.yumeyucca.yumebox.common.util.formatUserPackageKey
-import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
-import com.github.yumeyucca.yumebox.common.util.uidToAndroidUserId
+import com.github.yumeyucca.yumebox.core.util.formatUserPackageKey
+import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
+import com.github.yumeyucca.yumebox.core.util.uidToAndroidUserId
+import com.github.yumeyucca.yumebox.runtime.api.currentAndroidUserId
 import com.topjohnwu.superuser.Shell
 
 /** Package (`pkg` / `pkg#userId`) → uid lookups through the root shell; one full listing serves every query. */

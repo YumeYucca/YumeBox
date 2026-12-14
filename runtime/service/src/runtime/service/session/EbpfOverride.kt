@@ -25,10 +25,7 @@ object EbpfOverride {
     private const val CN_PROVIDER_NAME = "CN-IP"
     private const val CN_PROVIDER_URL = "https://github.com/MetaCubeX/meta-rules-dat/raw/meta/geo/geoip/cn.mrs"
 
-    data class Config(val bypassCn: Boolean)
-
-    fun buildYaml(config: Config, providerPath: String): String {
-        if (!config.bypassCn) return ""
+    fun buildYaml(providerPath: String): String {
         val override =
             linkedMapOf<String, Any?>(
                 "listeners+" to
@@ -58,13 +55,12 @@ object EbpfOverride {
         return YamlCodec.dumpMap(override)
     }
 
-    fun materialize(config: Config, dir: File): OverrideSpec? {
-        if (!config.bypassCn) return null
+    fun materialize(dir: File): OverrideSpec {
         dir.mkdirs()
         val file = File(dir, FILE_NAME)
         val providerFile = File(dir, "rule_provider/cn-ip.mrs")
         providerFile.parentFile?.mkdirs()
-        file.writeText(buildYaml(config, providerFile.absolutePath))
+        file.writeText(buildYaml(providerFile.absolutePath))
         return OverrideSpec(path = file.absolutePath, ext = "yaml")
     }
 }

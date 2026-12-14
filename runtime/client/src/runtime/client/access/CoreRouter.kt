@@ -29,6 +29,7 @@ import com.github.yumeyucca.yumebox.core.model.RuntimeRule
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.api.LogObserver
 import com.github.yumeyucca.yumebox.runtime.api.LogSubscription
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,14 +43,14 @@ import timber.log.Timber
 class CoreRouter(
     private val local: CoreApi,
     private val remote: CoreApi,
-    private val isRemoteControllerActive: () -> Boolean,
+    private val route: () -> RuntimeRoute,
 ) : CoreApi {
     private val logScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var logRoutingJob: Job? = null
     private var activeLogToken: Any? = null
     private var routedLogSubscription: LogSubscription? = null
 
-    private fun pick(): CoreApi = if (isRemoteControllerActive()) remote else local
+    private fun pick(): CoreApi = if (route() == RuntimeRoute.Remote) remote else local
 
     override val endpointKey: String
         get() = pick().endpointKey

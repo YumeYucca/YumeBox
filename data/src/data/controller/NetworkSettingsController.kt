@@ -34,7 +34,6 @@ class NetworkSettingsController(
     private val store: NetworkSettingsStore,
     private val isRunning: () -> Boolean,
     private val restartProxy: suspend (RunMode) -> Unit,
-    private val beforeRestart: suspend (RunMode) -> Unit = {},
 ) {
     private val restarter =
         DebouncedProxyRestarter(
@@ -62,7 +61,6 @@ class NetworkSettingsController(
     suspend fun startService(mode: RunMode): Result<Unit> =
         try {
             store.runMode.set(mode)
-            beforeRestart(mode)
             withContext(Dispatchers.IO) { restartProxy(mode) }
             Result.success(Unit)
         } catch (error: Throwable) {
@@ -78,8 +76,6 @@ class NetworkSettingsController(
 
     private fun scheduleRestart() {
         restarter.schedule {
-            // [startService] runs the before-restart hook itself, so it is not repeated here: a
-            // hook with a side effect would otherwise run twice for one restart.
             startService(store.runMode.value).onFailure { error ->
                 Timber.e(error, "Restart after a network settings change failed")
             }

@@ -50,20 +50,22 @@ class ProvidersController(
             }
         }
 
-    suspend fun updateProvider(provider: Provider): Result<Unit> = updateProviderInternal(provider.type, provider.name)
+    suspend fun updateProvider(provider: Provider): Result<Unit> =
+        withContext(Dispatchers.IO) { updateProviderInternal(provider.type, provider.name) }
 
-    suspend fun updateAllProviders(providers: List<Provider>): Result<UpdateProvidersResult> {
-        if (providers.isEmpty()) return Result.success(UpdateProvidersResult(emptyList()))
+    suspend fun updateAllProviders(providers: List<Provider>): Result<UpdateProvidersResult> =
+        withContext(Dispatchers.IO) {
+            if (providers.isEmpty()) return@withContext Result.success(UpdateProvidersResult(emptyList()))
 
-        val failed = mutableListOf<String>()
-        providers.forEach { provider ->
-            val result = updateProviderInternal(provider.type, provider.name)
-            if (result.isFailure) {
-                failed.add(provider.name)
+            val failed = mutableListOf<String>()
+            providers.forEach { provider ->
+                val result = updateProviderInternal(provider.type, provider.name)
+                if (result.isFailure) {
+                    failed.add(provider.name)
+                }
             }
+            Result.success(UpdateProvidersResult(failed))
         }
-        return Result.success(UpdateProvidersResult(failed))
-    }
 
     @Suppress("TooGenericExceptionCaught")
     suspend fun uploadProviderFile(
@@ -81,10 +83,16 @@ class ProvidersController(
                 inputStream.use { input ->
                     copyBoundedAtomic(input, targetFile, maxBytes) {
                         // The picker can outlive a profile or a switch to a remote controller.
-                        check(queryProvidersAction().any {
-                            it.type == provider.type && it.name == provider.name &&
-                                it.vehicleType == Provider.VehicleType.File && it.path == provider.path
-                        }) { YumeTxt.Providers.Empty.NoProviders }
+                        check(
+                            queryProvidersAction().any {
+                                it.type == provider.type &&
+                                    it.name == provider.name &&
+                                    it.vehicleType == Provider.VehicleType.File &&
+                                    it.path == provider.path
+                            }
+                        ) {
+                            YumeTxt.Providers.Empty.NoProviders
+                        }
                     }
                 }
                 updateProviderInternal(provider.type, provider.name)

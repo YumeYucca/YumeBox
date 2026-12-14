@@ -23,7 +23,7 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 import android.content.Context
 import android.os.SystemClock
 import com.github.yumeyucca.yumebox.core.model.RunMode
-import com.github.yumeyucca.yumebox.core.util.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe

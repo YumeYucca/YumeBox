@@ -20,7 +20,7 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.profile
 
-import com.github.yumeyucca.yumebox.common.util.SubscriptionUserAgentDefaults
+import com.github.yumeyucca.yumebox.core.util.SubscriptionUserAgentDefaults
 import com.tencent.mmkv.MMKV
 
 /** Resolves the app-configured subscription User-Agent (settings store). */

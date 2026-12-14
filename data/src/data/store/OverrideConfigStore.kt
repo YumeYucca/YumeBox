@@ -22,13 +22,20 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import android.content.BroadcastReceiver
 import android.content.Context
-import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
+import android.content.Intent
+import android.content.IntentFilter
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
+import com.github.yumeyucca.yumebox.core.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.data.model.*
+import com.github.yumeyucca.yumebox.runtime.api.Intents
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -52,6 +59,34 @@ class OverrideConfigStore(
     private val configsFlow = MutableStateFlow<List<OverrideConfig>>(emptyList())
     private val configsHydrated = java.util.concurrent.atomic.AtomicBoolean(false)
     private val hydrationMutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        // Restores and other writers replace the metadata/config files behind this cache. The
+        // broadcast is emitted after those writes; reloading here keeps the UI from listing the
+        // pre-change overrides until the process restarts.
+        val filter = IntentFilter(Intents.actionOverrideChanged(context.packageName))
+        runCatching {
+            context.registerReceiver(
+                object : BroadcastReceiver() {
+                    override fun onReceive(
+                        context: Context?,
+                        intent: Intent?,
+                    ) {
+                        scope.launch { reload() }
+                    }
+                },
+                filter,
+                Context.RECEIVER_NOT_EXPORTED,
+            )
+        }
+            .onFailure { error -> Timber.w(error, "Override change listener unavailable") }
+    }
+
+    private suspend fun reload() = hydrationMutex.withLock {
+        configsFlow.value = getAll()
+        configsHydrated.set(true)
+    }
 
     private suspend fun refreshConfigsFlow() {
         configsFlow.value = getAll()

@@ -22,7 +22,7 @@ package com.github.yumeyucca.yumebox.runtime.service.profile
 
 import android.annotation.SuppressLint
 import android.content.Context
-import com.github.yumeyucca.yumebox.core.util.runtimeHomeDir
+import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import java.io.File
 import java.util.concurrent.CountDownLatch

@@ -25,6 +25,7 @@ import com.github.yumeyucca.yumebox.runtime.api.FetchObserver
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.runtime.api.ProfileUpdateReport
 import com.github.yumeyucca.yumebox.runtime.api.ProviderPrefetchReport
+import com.github.yumeyucca.yumebox.runtime.service.StatusProvider
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
 import com.github.yumeyucca.yumebox.runtime.service.util.sendProfileChanged
@@ -60,15 +61,28 @@ object ProfileProcessor {
             processLock.withLock {
                 val targetDir = context.importedDir.resolve(uuid.toString())
                 val stagingDir = context.cacheDir.resolve("profile-staging").resolve(uuid.toString())
+                val pendingDir = context.importedDir.resolve("$uuid.pending")
+                val backupDir = context.importedDir.resolve("$uuid.backup")
                 val snapshot = profileLock.withLock {
                     val imported =
                         ImportedDao.queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
 
+                    // A previous commit may have stopped after moving the old directory aside. Put
+                    // it back before reading the snapshot so a recoverable update cannot silently
+                    // turn into a first import.
+                    if (!targetDir.exists() && backupDir.exists()) {
+                        if (!backupDir.renameTo(targetDir)) {
+                            Timber.w("Failed to restore interrupted profile commit: $backupDir")
+                        }
+                    }
+                    pendingDir.deleteRecursively()
                     stagingDir.deleteRecursively()
                     stagingDir.mkdirs()
 
                     if (targetDir.exists()) {
-                        targetDir.copyRecursively(stagingDir, overwrite = true)
+                        check(targetDir.copyRecursively(stagingDir, overwrite = true)) {
+                            "Failed to snapshot profile $uuid for update"
+                        }
                     }
 
                     UpdateSnapshot(
@@ -144,10 +158,28 @@ object ProfileProcessor {
                         "Profile update produced no config.yaml: ${snapshot.imported.uuid}"
                     }
 
+                    var committed = false
                     profileLock.withLock {
-                        if (ImportedDao.exists(snapshot.imported.uuid)) {
-                            targetDir.deleteRecursively()
-                            stagingDir.copyRecursively(targetDir, overwrite = true)
+                        if (!ImportedDao.exists(snapshot.imported.uuid)) return@withLock
+                        pendingDir.deleteRecursively()
+                        backupDir.deleteRecursively()
+                        var backedUp = false
+                        var replaced = false
+                        try {
+                            // Build the complete next directory before touching the live one.
+                            check(stagingDir.copyRecursively(pendingDir, overwrite = true)) {
+                                "Failed to stage profile ${snapshot.imported.uuid}"
+                            }
+                            if (targetDir.exists()) {
+                                check(targetDir.renameTo(backupDir)) {
+                                    "Failed to back up profile ${snapshot.imported.uuid}"
+                                }
+                                backedUp = true
+                            }
+                            check(pendingDir.renameTo(targetDir)) {
+                                "Failed to publish profile ${snapshot.imported.uuid}"
+                            }
+                            replaced = true
 
                             val finalName =
                                 if (snapshot.imported.type == Profile.Type.Url) {
@@ -175,12 +207,29 @@ object ProfileProcessor {
                                     ageSecretKey = snapshot.imported.ageSecretKey,
                                 )
                             ImportedDao.update(updated)
-
-                            context.sendProfileChanged(
-                                snapshot.imported.uuid,
-                                affectsRuntime = ServiceStore().activeProfile == snapshot.imported.uuid,
-                            )
+                            committed = true
+                            backupDir.deleteRecursively()
+                        } catch (error: Exception) {
+                            if (!committed && replaced) targetDir.deleteRecursively()
+                            if (!committed && backedUp) {
+                                if (targetDir.exists()) targetDir.deleteRecursively()
+                                if (!backupDir.renameTo(targetDir)) {
+                                    Timber.e(
+                                        error,
+                                        "Failed to restore profile ${snapshot.imported.uuid}; backup=$backupDir",
+                                    )
+                                }
+                            }
+                            throw error
+                        } finally {
+                            pendingDir.deleteRecursively()
                         }
+                    }
+                    if (committed) {
+                        context.sendProfileChanged(
+                            snapshot.imported.uuid,
+                            affectsRuntime = ServiceStore().activeProfile == snapshot.imported.uuid,
+                        )
                     }
 
                     ProfileUpdateReport(providers = providerReport)
@@ -188,11 +237,17 @@ object ProfileProcessor {
                     // fault barrier: roll back the staged update atomically, then rethrow.
                     profileLock.withLock {
                         if (!snapshot.hasCommittedConfig && ImportedDao.exists(snapshot.imported.uuid)) {
+                            val store = ServiceStore()
+                            val affectsRuntime = store.activeProfile == snapshot.imported.uuid
+                            if (affectsRuntime) {
+                                store.activeProfile = null
+                                StatusProvider.currentProfile = null
+                            }
                             ImportedDao.remove(snapshot.imported.uuid)
                             targetDir.deleteRecursively()
                             context.sendProfileChanged(
                                 snapshot.imported.uuid,
-                                affectsRuntime = ServiceStore().activeProfile == snapshot.imported.uuid,
+                                affectsRuntime = affectsRuntime,
                             )
                         }
                     }
@@ -221,11 +276,18 @@ object ProfileProcessor {
     ) {
         withContext(Dispatchers.IO + NonCancellable) {
             profileLock.withLock {
-                val affectsRuntime = ServiceStore().activeProfile == uuid
+                val store = ServiceStore()
+                val affectsRuntime = store.activeProfile == uuid
+                if (affectsRuntime) {
+                    store.activeProfile = null
+                    StatusProvider.currentProfile = null
+                }
                 ImportedDao.remove(uuid)
 
                 val imported = context.importedDir.resolve(uuid.toString())
                 imported.deleteRecursively()
+                context.importedDir.resolve("$uuid.pending").deleteRecursively()
+                context.importedDir.resolve("$uuid.backup").deleteRecursively()
 
                 context.sendProfileChanged(uuid, affectsRuntime = affectsRuntime)
             }

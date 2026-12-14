@@ -26,9 +26,6 @@ import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeSnapshot
 
 object RuntimeStateMapper {
-    fun resolveDisplayMode(snapshot: RuntimeSnapshot, configuredMode: RunMode): RunMode =
-        if (snapshot.phase.active) snapshot.runMode else configuredMode
-
     fun idleSnapshot(
         configuredMode: RunMode,
         generation: Long = 0L,

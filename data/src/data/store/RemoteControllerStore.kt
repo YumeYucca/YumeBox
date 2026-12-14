@@ -22,20 +22,13 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
-import com.github.yumeyucca.yumebox.data.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
+import com.github.yumeyucca.yumebox.runtime.api.PausedLocalRuntime
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-
-/**
- * Local runtime that was paused so the app could attach to an external controller. Names are stored as strings so this
- * store stays independent of runtime-api types.
- */
-data class PausedLocalRuntime(
-    val ownerName: String,
-    val modeName: String,
-)
+import timber.log.Timber
 
 /**
  * Persists external-controller mode state: whether the app should act as a pure remote controller, the list of saved
@@ -75,8 +68,11 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
 
     init {
         val persisted = mmkv.decodeString("backends").orEmpty()
-        if (Regex("\"secret\"\\s*:").containsMatchIn(persisted)) {
-            backends.set(backends.value)
+        if (Regex("\"secret\"\\s*:\\s*\"").containsMatchIn(persisted)) {
+            // Rewrite once to encrypt legacy plaintext. A Keystore failure must not make the app
+            // unstartable; the next write retries the migration.
+            runCatching { backends.set(backends.value) }
+                .onFailure { error -> Timber.w(error, "Remote controller secret migration failed") }
         }
     }
 
@@ -100,7 +96,9 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
         ownerName: String,
         modeName: String,
     ) {
-        if (pausedLocalOwner.value.isNotBlank()) return
+        // A process killed between the two writes can leave one half behind; replace that partial
+        // record instead of letting it block every later resume.
+        if (pausedLocalOwner.value.isNotBlank() && pausedLocalMode.value.isNotBlank()) return
         pausedLocalOwner.set(ownerName)
         pausedLocalMode.set(modeName)
     }
@@ -108,18 +106,25 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
     fun takePausedLocal(): PausedLocalRuntime? {
         val ownerName = pausedLocalOwner.value
         val modeName = pausedLocalMode.value
-        if (ownerName.isBlank() || modeName.isBlank()) return null
+        if (ownerName.isBlank() && modeName.isBlank()) return null
         pausedLocalOwner.set("")
         pausedLocalMode.set("")
+        // A partial record cannot name a resumable owner; consume it so it cannot poison later
+        // takeover attempts.
+        if (ownerName.isBlank() || modeName.isBlank()) return null
         return PausedLocalRuntime(ownerName = ownerName, modeName = modeName)
     }
 
     companion object {
         const val MMKV_ID = "remote_controller"
 
-        private val gate by lazy { RemoteControllerStore(MMKVProvider().getMMKV(MMKV_ID)) }
+        /**
+         * The process-wide instance: the UI writes the same store the services read, so the cached `StateFlow`s cannot
+         * drift. See [NetworkSettingsStore.shared].
+         */
+        val shared: RemoteControllerStore by lazy { RemoteControllerStore(MMKVProvider().getMMKV(MMKV_ID)) }
 
-        fun isActive(): Boolean = gate.isActive()
+        fun isActive(): Boolean = shared.isActive()
 
         /**
          * [isActive] as a flow, so a caller that only reacts to state changes still notices the remote controller
@@ -128,11 +133,13 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
          */
         fun observeActive(): Flow<Boolean> =
             combine(
-                    gate.controllerEnabled.state,
-                    gate.controllerAttached.state,
-                    gate.activeBackendId.state,
-                    gate.backends.state,
-                ) { _, _, _, _ -> gate.isActive() }
+                    shared.controllerEnabled.state,
+                    shared.controllerAttached.state,
+                    shared.activeBackendId.state,
+                    shared.backends.state,
+                ) { _, _, _, _ ->
+                    shared.isActive()
+                }
                 .distinctUntilChanged()
     }
 }

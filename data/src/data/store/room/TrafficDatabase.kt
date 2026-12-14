@@ -27,10 +27,9 @@ import androidx.room.RoomDatabase
     entities =
         [
             AppTrafficDailyEntity::class,
-            RouteTrafficDailyEntity::class,
             TrafficHourlyEntity::class,
         ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class TrafficDatabase : RoomDatabase() {

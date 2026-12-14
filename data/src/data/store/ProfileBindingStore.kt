@@ -22,30 +22,69 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import com.github.yumeyucca.yumebox.data.model.MetadataIndex
 import com.github.yumeyucca.yumebox.data.model.ProfileBinding
+import com.github.yumeyucca.yumebox.runtime.api.Intents
+import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
 import java.io.File
 import java.util.LinkedHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 class ProfileBindingStore(context: Context) : ProfileBindingProvider {
-    private val metadataFile = File(context.filesDir, "overrides/metadata.yaml")
+    private val appContext = context.appContextOrSelf
+    private val metadataFile = File(appContext.filesDir, "overrides/metadata.yaml")
 
     private val bindingsStateFlow = MutableStateFlow<Map<String, ProfileBinding>>(emptyMap())
     private val bindingsHydrated = AtomicBoolean(false)
     private val hydrationMutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        // A backup restore replaces metadata.yaml outside this process's writes. Without this hook the
+        // hydrated flow kept serving the pre-restore bindings until the process died.
+        val filter = IntentFilter(Intents.actionOverrideChanged(appContext.packageName))
+        runCatching {
+            appContext.registerReceiver(
+                object : BroadcastReceiver() {
+                    override fun onReceive(
+                        context: Context?,
+                        intent: Intent?,
+                    ) {
+                        scope.launch { reload() }
+                    }
+                },
+                filter,
+                Context.RECEIVER_NOT_EXPORTED,
+            )
+        }
+            .onFailure { error -> Timber.w(error, "Override change listener unavailable") }
+    }
+
+    /** Re-reads the persisted file and republishes it, for changes written outside this instance. */
+    private suspend fun reload() = hydrationMutex.withLock {
+        withContext(Dispatchers.IO) {
+            synchronized(OverrideMetadataFileLock.monitor) { bindingsStateFlow.value = loadBindings() }
+        }
+        bindingsHydrated.set(true)
+    }
 
     /**
      * Loads the persisted bindings once, on the collector's IO context. Koin builds this store while the Config page

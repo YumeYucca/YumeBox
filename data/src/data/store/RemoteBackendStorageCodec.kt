@@ -23,24 +23,37 @@ package com.github.yumeyucca.yumebox.data.store
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import com.github.yumeyucca.yumebox.data.model.RemoteBackend
-import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 
 /** Persistence boundary that keeps controller secrets out of MMKV plaintext. */
 internal class RemoteBackendStorageCodec {
+    private var cachedEncoded: String? = null
+    private var cachedBackends: List<RemoteBackend> = emptyList()
+    private var cachedCiphertextsById: Map<String, String> = emptyMap()
+
+    /**
+     * Every `backends.value` read hits this method. The encoded string is the cache key, so a write or a remote-process
+     * change still decodes; an unchanged read reuses the list instead of running Android Keystore for every backend.
+     */
+    @Synchronized
     fun decode(
         json: Json,
         encoded: String,
-    ): List<RemoteBackend> =
-        json.decodeFromString<List<StoredRemoteBackend>>(encoded).map { stored ->
+    ): List<RemoteBackend> {
+        if (encoded == cachedEncoded) return cachedBackends
+        var decryptionFailed = false
+        val storedBackends = json.decodeFromString<List<StoredRemoteBackend>>(encoded)
+        val decoded = storedBackends.map { stored ->
             RemoteBackend(
                 id = stored.id,
                 name = stored.name,
@@ -52,6 +65,7 @@ internal class RemoteBackendStorageCodec {
                         stored.secretCiphertext.isNotBlank() -> {
                             runCatching { RemoteBackendSecretCipher.decrypt(stored.secretCiphertext) }
                                 .onFailure { error ->
+                                    decryptionFailed = true
                                     Timber.e(
                                         error,
                                         "Failed to decrypt remote controller secret for %s",
@@ -67,24 +81,53 @@ internal class RemoteBackendStorageCodec {
                     },
             )
         }
+        // A failed decrypt is not cached: Keystore can transiently reject an operation, and the
+        // original code retried on the next read instead of pinning an empty secret for the process.
+        if (!decryptionFailed) {
+            cachedEncoded = encoded
+            cachedBackends = decoded
+            cachedCiphertextsById = storedBackends.associate { it.id to it.secretCiphertext }
+        }
+        return decoded
+    }
 
+    @Synchronized
     fun encode(
         json: Json,
         backends: List<RemoteBackend>,
-    ): String =
-        json.encodeToString(
-            backends.map { backend ->
-                StoredRemoteBackend(
-                    id = backend.id,
-                    name = backend.name,
-                    host = backend.host,
-                    port = backend.port,
-                    protocol = backend.protocol,
-                    secretCiphertext =
-                        backend.secret.takeIf(String::isNotBlank)?.let(RemoteBackendSecretCipher::encrypt).orEmpty(),
-                )
-            }
-        )
+    ): String {
+        // Re-encrypting every unchanged secret would hit Android Keystore on the caller's thread for
+        // an edit that only changed a name or protocol. Reuse the ciphertext when the decoded
+        // backend (including its secret) is unchanged.
+        val previousSecretById = cachedBackends.associate { it.id to it.secret }
+        val nextCiphertexts = HashMap<String, String>(backends.size)
+        val encoded =
+            json.encodeToString(
+                backends.map { backend ->
+                    val ciphertext =
+                        if (backend.secret.isBlank()) {
+                            ""
+                        } else {
+                            cachedCiphertextsById[backend.id]?.takeIf {
+                                it.isNotBlank() && previousSecretById[backend.id] == backend.secret
+                            } ?: RemoteBackendSecretCipher.encrypt(backend.secret)
+                        }
+                    nextCiphertexts[backend.id] = ciphertext
+                    StoredRemoteBackend(
+                        id = backend.id,
+                        name = backend.name,
+                        host = backend.host,
+                        port = backend.port,
+                        protocol = backend.protocol,
+                        secretCiphertext = ciphertext,
+                    )
+                }
+            )
+        cachedEncoded = encoded
+        cachedBackends = backends
+        cachedCiphertextsById = nextCiphertexts
+        return encoded
+    }
 
     @Serializable
     private data class StoredRemoteBackend(
@@ -93,8 +136,9 @@ internal class RemoteBackendStorageCodec {
         val host: String,
         val port: Int,
         val protocol: RemoteProtocol = RemoteProtocol.HTTP,
-        // Legacy field: decoded once and omitted from every new write.
-        val secret: String? = null,
+        // Legacy field: decoded once and omitted from every new write. PersistedJson has
+        // encodeDefaults on, so the default value alone would still emit `"secret":null`.
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val secret: String? = null,
         val secretCiphertext: String = "",
     )
 }

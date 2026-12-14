@@ -1,0 +1,108 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "ab3de1bbc0fa7c7ee6819bf0e7e5363c",
+    "entities": [
+      {
+        "tableName": "app_traffic_daily",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date_millis` INTEGER NOT NULL, `app_key` TEXT NOT NULL, `package_name` TEXT, `app_name` TEXT NOT NULL, `total_upload` INTEGER NOT NULL, `total_download` INTEGER NOT NULL, `last_active_at` INTEGER NOT NULL, PRIMARY KEY(`date_millis`, `app_key`))",
+        "fields": [
+          {
+            "fieldPath": "dateMillis",
+            "columnName": "date_millis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appKey",
+            "columnName": "app_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "packageName",
+            "columnName": "package_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "appName",
+            "columnName": "app_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalUpload",
+            "columnName": "total_upload",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalDownload",
+            "columnName": "total_download",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastActiveAt",
+            "columnName": "last_active_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "date_millis",
+            "app_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_app_traffic_daily_date_millis",
+            "unique": false,
+            "columnNames": [
+              "date_millis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_app_traffic_daily_date_millis` ON `${TABLE_NAME}` (`date_millis`)"
+          }
+        ]
+      },
+      {
+        "tableName": "traffic_hourly",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`hour_start_millis` INTEGER NOT NULL, `total_upload` INTEGER NOT NULL, `total_download` INTEGER NOT NULL, PRIMARY KEY(`hour_start_millis`))",
+        "fields": [
+          {
+            "fieldPath": "hourStartMillis",
+            "columnName": "hour_start_millis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalUpload",
+            "columnName": "total_upload",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalDownload",
+            "columnName": "total_download",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "hour_start_millis"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ab3de1bbc0fa7c7ee6819bf0e7e5363c')"
+    ]
+  }
+}

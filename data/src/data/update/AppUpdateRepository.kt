@@ -52,7 +52,22 @@ class AppUpdateRepository {
                     }
                 connection = opened
                 if (opened.responseCode !in 200..299) return@withContext null
-                val body = opened.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                if (opened.contentLengthLong > MAX_MANIFEST_CHARS) return@withContext null
+                val body =
+                    opened.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        val output = StringBuilder()
+                        val buffer = CharArray(BUFFER_SIZE)
+                        while (true) {
+                            val read = reader.read(buffer)
+                            if (read < 0) break
+                            if (read == 0) continue
+                            output.append(buffer, 0, read)
+                            if (output.length > MAX_MANIFEST_CHARS) {
+                                error("Update manifest exceeds $MAX_MANIFEST_CHARS characters")
+                            }
+                        }
+                        output.toString()
+                    }
                 json.decodeFromString<AppUpdateManifest>(body)
             } catch (error: CancellationException) {
                 throw error
@@ -113,5 +128,6 @@ class AppUpdateRepository {
 
     private companion object {
         const val BUFFER_SIZE = 64 * 1024
+        const val MAX_MANIFEST_CHARS = 1 * 1024 * 1024
     }
 }

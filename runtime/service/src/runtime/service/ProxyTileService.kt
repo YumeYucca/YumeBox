@@ -29,11 +29,11 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
-import com.github.yumeyucca.yumebox.data.store.MMKVProvider
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.runtime.api.Components
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeStartSource
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeState
 import com.github.yumeyucca.yumebox.runtime.api.VpnPermissionRequired
@@ -44,6 +44,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -51,7 +52,7 @@ import timber.log.Timber
 @SuppressLint("NewApi")
 class ProxyTileService : TileService() {
     private val profileManager by lazy { ProfileService(applicationContext) }
-    private val networkSettingsStorage by lazy { NetworkSettingsStore(MMKVProvider().getMMKV("network_settings")) }
+    private val networkSettingsStorage by lazy { NetworkSettingsStore.shared }
     private val tileLabelText: String by lazy {
         applicationInfo.loadLabel(packageManager).toString().ifBlank { "YumeBox" }
     }
@@ -68,7 +69,12 @@ class ProxyTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         updateJob?.cancel()
-        updateJob = scope.launch { RuntimeCoordinator.state.collect(::render) }
+        updateJob = scope.launch {
+            combine(RuntimeCoordinator.state, RemoteControllerStore.observeActive()) { state, remote ->
+                    state to remote
+                }
+                .collect { (state, remote) -> render(state, remote) }
+        }
     }
 
     override fun onStopListening() {
@@ -85,7 +91,7 @@ class ProxyTileService : TileService() {
         toggleJob?.cancel()
 
         toggleJob = scope.launch {
-            if (RemoteControllerStore.isActive()) {
+            if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
                 // The remote controller owns the runtime, so this tile has nothing it can stop.
                 // Flipping the label to "click to stop" promised an action nothing performed.
                 Timber.i("Tile tap ignored: the remote controller owns the runtime")
@@ -110,7 +116,7 @@ class ProxyTileService : TileService() {
                 // the SystemUI-bound service.
                 Timber.e(error, "Error toggling proxy from tile")
             } finally {
-                render(RuntimeCoordinator.state.value)
+                render(RuntimeCoordinator.state.value, RuntimeCoordinator.routeNow() == RuntimeRoute.Remote)
             }
         }
     }
@@ -131,7 +137,15 @@ class ProxyTileService : TileService() {
         RuntimeCoordinator.start(networkSettingsStorage.runMode.value, RuntimeStartSource.Tile)
     }
 
-    private fun render(state: RuntimeState) {
+    private fun render(
+        state: RuntimeState,
+        remoteActive: Boolean,
+    ) {
+        if (remoteActive) {
+            // The remote controller owns the runtime; a tap is ignored, so do not promise "stop".
+            showTile(active = true, YumeTxt.Feature.RemoteController.Section)
+            return
+        }
         when (state.phase) {
             RuntimePhase.Starting -> showTile(active = false, YumeTxt.Service.Tile.Connecting)
             RuntimePhase.Stopping -> showTile(active = true, YumeTxt.Service.Tile.Disconnecting)

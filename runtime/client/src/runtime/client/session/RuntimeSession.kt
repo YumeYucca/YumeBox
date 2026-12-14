@@ -21,10 +21,12 @@
 package com.github.yumeyucca.yumebox.runtime.client.session
 
 import com.github.yumeyucca.yumebox.core.model.RunMode
-import com.github.yumeyucca.yumebox.core.util.AppVisibilityTracker
+import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
 import com.github.yumeyucca.yumebox.runtime.api.Profile
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeSnapshot
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeStartSource
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeState
@@ -33,7 +35,6 @@ import com.github.yumeyucca.yumebox.runtime.client.ProxyGroupSyncPriority
 import com.github.yumeyucca.yumebox.runtime.client.RuntimeStartRequest
 import com.github.yumeyucca.yumebox.runtime.client.RuntimeStateMapper
 import com.github.yumeyucca.yumebox.runtime.client.RuntimeStopRequest
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,8 +53,8 @@ import timber.log.Timber
 internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     private val scope = deps.scope
     private val control = deps.control
-    private val networkSettingsStorage = deps.networkSettingsStorage
-    private val remoteControllerStore = deps.remoteControllerStore
+    private val gateway = deps.gateway
+    private val preferences = deps.preferences
 
     private companion object {
         const val TRAFFIC_TOTAL_POLL_TICKS = 10
@@ -68,8 +69,7 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     /** Local-state generation whose payload refresh already ran. */
     private var refreshedGeneration = -1L
 
-    private val _runtimeSnapshot =
-        MutableStateFlow(RuntimeStateMapper.idleSnapshot(networkSettingsStorage.runMode.value))
+    private val _runtimeSnapshot = MutableStateFlow(RuntimeStateMapper.idleSnapshot(preferences.runMode.value))
     val runtimeSnapshot: StateFlow<RuntimeSnapshot> = _runtimeSnapshot.asStateFlow()
 
     private val _currentProfile = MutableStateFlow<Profile?>(null)
@@ -113,18 +113,24 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
             operationMutex = operationMutex,
             snapshot = { _runtimeSnapshot.value },
             publishRemoteRunning = {
+                _currentProfile.value = null
+                _trafficNow.value = 0L
+                _trafficTotal.value = 0L
+                // Local node data belongs to the local core. The remote controller may serve a
+                // different profile, so do not let a stale list drive selection or delay tests.
+                deps.onClearGroups(true)
                 publishSnapshot(
                     RuntimeSnapshot(
                         owner = RuntimeOwner.RemoteController,
                         phase = RuntimePhase.Running,
-                        runMode = networkSettingsStorage.runMode.value,
+                        runMode = preferences.runMode.value,
                         generation = nextGeneration(),
                         startedAt = System.currentTimeMillis(),
                     )
                 )
             },
             reconcile = { reconcile(refreshPayload = false) },
-            startLocal = { mode -> start(RuntimeStartRequest(mode = mode)) },
+            startLocal = { mode -> startAfterRemoteFallback(mode) },
             startTrafficPolling = { startTrafficPolling() },
             stopTrafficPolling = { stopTrafficPolling() },
             connectBackend = { connectBackend() },
@@ -132,12 +138,18 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
 
     fun bootstrap() {
         eventBridge.register()
-        if (remoteControllerStore.isWanted()) applyRemoteControllerState()
+        // Attached/paused-local are session state, not preferences. A process that died while
+        // attached must not keep advertising a remote runtime it never re-probed.
+        preferences.setControllerAttached(false)
+        preferences.takePausedLocal()
+        if (preferences.isRemoteControllerWanted()) applyRemoteControllerState()
         scope.launch { control.state.collect { state -> mirrorLocal(state) } }
-        scope.launch { remoteControllerStore.controllerEnabled.state.collect { applyRemoteControllerState() } }
+        scope.launch {
+            preferences.remoteControllerEnabled.collect { applyRemoteControllerState() }
+        }
     }
 
-    fun isRemoteControllerActive(): Boolean = remoteControllerStore.isActive()
+    fun isRemoteControllerActive(): Boolean = deps.route() == RuntimeRoute.Remote
 
     fun snapshotValue(): RuntimeSnapshot = _runtimeSnapshot.value
 
@@ -164,15 +176,21 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
         _trafficTotal.value = 0L
     }
 
-    fun setCurrentProfile(profile: Profile?) {
+    suspend fun setCurrentProfile(profile: Profile?) = operationMutex.withLock {
+        // A remote attach can land between the caller's active check and this write. The remote
+        // runtime serves a different controller, so a local profile must not overwrite the
+        // summary it just cleared.
+        if (profile != null && isRemoteControllerActive()) return@withLock
         _currentProfile.value = profile
-        // A compare-and-set merge keeps a lifecycle publish that landed meanwhile; read-copy-write here
-        // could republish an older phase/owner over it.
+        // A compare-and-set merge keeps a lifecycle publish that landed meanwhile; read-copy-write
+        // here could republish an older phase/owner over it.
         _runtimeSnapshot.update { snapshot ->
             snapshot.copy(
                 profileReady = profile != null,
-                profileUuid = profile?.uuid?.toString() ?: snapshot.profileUuid,
-                profileName = profile?.name ?: snapshot.profileName,
+                // Null means "the backend has no active profile"; keeping the previous name would
+                // show a profile that is no longer active.
+                profileUuid = profile?.uuid?.toString(),
+                profileName = profile?.name,
             )
         }
     }
@@ -182,8 +200,10 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     }
 
     private fun updateTrafficReady() {
-        if (!_runtimeSnapshot.value.trafficReady) {
-            publishSnapshot(_runtimeSnapshot.value.copy(trafficReady = true))
+        // Compare-and-set: a remote attach may publish a new owner between the read and the write;
+        // copying the stale snapshot back would overwrite that transition.
+        _runtimeSnapshot.update { snapshot ->
+            if (snapshot.trafficReady) snapshot else snapshot.copy(trafficReady = true)
         }
     }
 
@@ -199,7 +219,8 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
      */
     private fun applyLocalLocked(state: RuntimeState, forceRefresh: Boolean) {
         if (isRemoteControllerActive() || _runtimeSnapshot.value.owner == RuntimeOwner.RemoteController) {
-            // The remote controller owns the published snapshot; a reload that was still in flight locally must not
+            // The remote controller owns the published snapshot; a reload that was still in flight
+            // locally must not
             // survive as a stale flag on it.
             if (_runtimeSnapshot.value.reloading) {
                 publishSnapshot(_runtimeSnapshot.value.copy(reloading = false))
@@ -222,7 +243,7 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     }
 
     private fun mapLocal(state: RuntimeState, previous: RuntimeSnapshot): RuntimeSnapshot {
-        val configuredMode = networkSettingsStorage.runMode.value
+        val configuredMode = preferences.runMode.value
         if (state.owner == RuntimeOwner.None) {
             return RuntimeStateMapper.idleSnapshot(
                 configuredMode = configuredMode,
@@ -243,8 +264,8 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
             profileReady = keep && previous.profileReady,
             groupsReady = keep && previous.groupsReady,
             trafficReady = keep && previous.trafficReady,
-            profileUuid = profile?.uuid?.toString() ?: previous.profileUuid,
-            profileName = profile?.name ?: previous.profileName,
+            profileUuid = profile?.uuid?.toString(),
+            profileName = profile?.name,
             lastError = state.lastError,
             startedAt = state.startedAt,
             generation = nextGeneration(),
@@ -260,10 +281,13 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
         }
         control.verify()
         operationMutex.withLock {
+            // The remote can attach while verify() is suspended. Do not turn its freshly published
+            // snapshot into an idle one just because the owner was local when this call started.
+            if (isRemoteControllerActive()) return@withLock
             if (_runtimeSnapshot.value.owner == RuntimeOwner.RemoteController) {
                 publishSnapshot(
                     RuntimeStateMapper.idleSnapshot(
-                        networkSettingsStorage.runMode.value,
+                        preferences.runMode.value,
                         generation = nextGeneration(),
                     )
                 )
@@ -292,16 +316,36 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
         }
     }
 
+    /**
+     * Restores a paused local core while the remote controller is still marked attached. The fallback owns the
+     * remote-switch mutex, so no new attach can race this start; keeping the attach flag set until the core is up keeps
+     * [RuntimeRoute] out of Idle and stops the preview process from being forked just to be reaped a moment later.
+     */
+    suspend fun startAfterRemoteFallback(mode: RunMode) {
+        val activeProfile = gateway.profile().queryActive()
+        check(activeProfile != null) { "No profile selected" }
+        operationMutex.withLock {
+            _currentProfile.value = activeProfile
+            _runtimeSnapshot.update { snapshot ->
+                snapshot.copy(
+                    profileReady = true,
+                    profileUuid = activeProfile.uuid.toString(),
+                    profileName = activeProfile.name,
+                )
+            }
+        }
+        control.start(mode, RuntimeStartSource.ControllerFallback)
+    }
+
     suspend fun start(request: RuntimeStartRequest) {
         if (isRemoteControllerActive()) {
             Timber.i("Ignoring startProxy: remote controller mode active")
             return
         }
         Timber.i("Start proxy: mode=${request.mode}")
-        RuntimeAccess.connect(appContext)
-        val activeProfile = request.profile ?: RuntimeAccess.profile().queryActive()
+        val activeProfile = request.profile ?: gateway.profile().queryActive()
         check(activeProfile != null) { "No profile selected" }
-        _currentProfile.value = activeProfile
+        setCurrentProfile(activeProfile)
         control.start(request.mode, RuntimeStartSource.Ui)
     }
 
@@ -330,7 +374,10 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     suspend fun queryTrafficNow(query: suspend () -> Long): Long = queryTraffic(_trafficNow, query)
 
     /** Reads 0 without touching the core while nothing is running. */
-    private suspend fun queryTraffic(target: MutableStateFlow<Long>, query: suspend () -> Long): Long {
+    private suspend fun queryTraffic(
+        target: MutableStateFlow<Long>,
+        query: suspend () -> Long,
+    ): Long {
         if (!_runtimeSnapshot.value.running) {
             target.value = 0L
             return 0L
@@ -342,7 +389,7 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     }
 
     suspend fun connectBackend() {
-        RuntimeAccess.connect(appContext)
+        gateway.core()
     }
 
     fun shouldRefreshRuntimePayload(groupsEmpty: Boolean): Boolean {

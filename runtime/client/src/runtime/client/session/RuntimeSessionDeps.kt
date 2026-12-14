@@ -21,19 +21,21 @@
 package com.github.yumeyucca.yumebox.runtime.client.session
 
 import android.content.Context
-import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
-import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeControl
-import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
+import com.github.yumeyucca.yumebox.runtime.api.RuntimePreferences
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import kotlinx.coroutines.CoroutineScope
 
 /** Construction bag for [RuntimeSession]. Keeps the session entry free of long argument lists. */
 internal data class RuntimeSessionDeps(
     val context: Context,
     val scope: CoroutineScope,
-    val networkSettingsStorage: NetworkSettingsStore,
-    val remoteControllerStore: RemoteControllerStore,
-    val control: RuntimeControl = RuntimeCoordinator,
+    val preferences: RuntimePreferences,
+    /** Synchronous route answer owned by the runtime coordinator; avoids a second remote-active resolver. */
+    val route: () -> RuntimeRoute,
+    val control: RuntimeControl,
+    val gateway: RuntimeCoreGateway,
     val queryTrafficNowAction: suspend () -> Long = { 0L },
     val queryTrafficTotalAction: suspend () -> Long = { 0L },
     val onAfterRunning: suspend () -> Unit = {},
@@ -41,5 +43,4 @@ internal data class RuntimeSessionDeps(
     val onGroupTick: suspend () -> Unit = {},
     val onTrafficTickExtra: suspend (tick: Int) -> Unit = {},
     val onClearGroups: (Boolean) -> Unit = {},
-    val probeRemote: suspend () -> Boolean = { false },
 )

@@ -9,9 +9,10 @@ package com.github.yumeyucca.yumebox.runtime.service.core
 import android.content.Context
 import com.github.yumeyucca.yumebox.core.bridge.Channel
 import com.github.yumeyucca.yumebox.core.bridge.NativeProcess
-import com.github.yumeyucca.yumebox.core.util.runtimeHomeDir
-import com.github.yumeyucca.yumebox.runtime.service.controller.CoreController
+import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
+import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
+import com.github.yumeyucca.yumebox.runtime.transport.CoreController
 import java.io.File
 import timber.log.Timber
 
@@ -68,7 +69,10 @@ class PreviewCoreProcess(private val context: Context) {
             }
             process = proc
             active = this
-            controller = CoreController(local = CoreController.Local(nextEndpoint.sock) { nextEndpoint.secret })
+            controller =
+                CoreController(
+                    local = CoreController.Local(UnixSocketFactory(nextEndpoint.sock)) { nextEndpoint.secret }
+                )
             Timber.tag(TAG).i("preview core launched, pid=%d", proc.pid)
         }
     }

@@ -24,14 +24,11 @@ import com.github.yumeyucca.yumebox.core.model.ConnectionSnapshot
 import com.github.yumeyucca.yumebox.core.model.ProxyGroup
 import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 
-/** Connects the backend on demand, then queries the routed controller. */
-internal class RuntimeCoreOps(private val connect: suspend () -> Unit = {}) {
-    private suspend fun api(): CoreApi {
-        connect()
-        return RuntimeAccess.core()
-    }
+/** Queries the routed controller, connecting the backend on first use. */
+internal class RuntimeCoreOps(private val gateway: RuntimeCoreGateway) {
+    private suspend fun api(): CoreApi = gateway.core()
 
     suspend fun queryTrafficNow(): Long = api().queryTrafficNow()
 

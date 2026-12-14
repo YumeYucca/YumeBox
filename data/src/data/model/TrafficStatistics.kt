@@ -71,7 +71,8 @@ data class AppTrafficUsage(
     /** Unattributed and unresolved traffic stand for everything the resolver could not name. */
     val isAggregateBucket: Boolean
         get() =
-            appKey == TrafficStatisticsBuckets.UNATTRIBUTED_APP_KEY || appKey == TrafficStatisticsBuckets.UNKNOWN_APP_KEY
+            appKey == TrafficStatisticsBuckets.UNATTRIBUTED_APP_KEY ||
+                appKey == TrafficStatisticsBuckets.UNKNOWN_APP_KEY
 }
 
 /** Largest total in the list, ignoring the aggregate buckets that would otherwise flatten every real app. */
@@ -84,8 +85,6 @@ data class AppTrafficDeltaRecord(
     val appName: String,
     val uploadDelta: Long,
     val downloadDelta: Long,
-    val routeKey: String? = null,
-    val routeLabel: String? = null,
 )
 
 object TrafficStatisticsBuckets {
@@ -93,8 +92,6 @@ object TrafficStatisticsBuckets {
     // Written by AppIdentityResolver; it cannot name this file's type, so the key lives here.
     const val UNKNOWN_APP_KEY = "unknown"
     const val UNATTRIBUTED_APP_NAME = "未归属流量"
-    const val UNATTRIBUTED_ROUTE_KEY = "route:unattributed"
-    const val UNATTRIBUTED_ROUTE_NAME = "未归属线路"
 
     fun buildUnattributedRecord(uploadDelta: Long, downloadDelta: Long) =
         AppTrafficDeltaRecord(
@@ -103,8 +100,6 @@ object TrafficStatisticsBuckets {
             appName = UNATTRIBUTED_APP_NAME,
             uploadDelta = uploadDelta,
             downloadDelta = downloadDelta,
-            routeKey = UNATTRIBUTED_ROUTE_KEY,
-            routeLabel = UNATTRIBUTED_ROUTE_NAME,
         )
 }
 

@@ -33,13 +33,3 @@ data class AppTrafficDelta(
     val downloadDelta: Long,
     val lastActiveAt: Long,
 )
-
-data class RouteTrafficDelta(
-    val dateMillis: Long,
-    val appKey: String,
-    val routeKey: String,
-    val routeLabel: String,
-    val uploadDelta: Long,
-    val downloadDelta: Long,
-    val lastActiveAt: Long,
-)

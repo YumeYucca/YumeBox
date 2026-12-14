@@ -20,14 +20,15 @@
 
 package com.github.yumeyucca.yumebox.runtime.client.session
 
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.core.util.enumByNameOrNull
-import com.github.yumeyucca.yumebox.data.model.RemoteBackend
-import com.github.yumeyucca.yumebox.data.store.PausedLocalRuntime
+import com.github.yumeyucca.yumebox.runtime.api.PausedLocalRuntime
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -53,9 +54,9 @@ internal class RuntimeRemoteSwitch(
     private val connectBackend: suspend () -> Unit,
 ) {
     private val scope = deps.scope
-    private val store = deps.remoteControllerStore
+    private val store = deps.preferences
     private val control = deps.control
-    private val probe = deps.probeRemote
+    private val probe: suspend () -> Boolean = { deps.gateway.probeRemoteController() }
     private val mutex = Mutex()
     private var probeJob: Job? = null
     private var refreshJob: Job? = null
@@ -68,7 +69,7 @@ internal class RuntimeRemoteSwitch(
     }
 
     private suspend fun applyLocked() {
-        if (!store.isWanted()) {
+        if (!store.isRemoteControllerWanted()) {
             detachIfHolding()
             stopWatch()
             return
@@ -82,13 +83,13 @@ internal class RuntimeRemoteSwitch(
         backend: RemoteBackend?,
         refresh: Boolean,
     ) {
-        if (!store.isWanted()) {
+        if (!store.isRemoteControllerWanted()) {
             detachIfHolding()
             return
         }
         // A setting change queues another apply; never attach using the previous target's reply.
-        if (store.activeBackend() != backend) return
-        if (reachable) {
+        if (store.activeRemoteBackend() != backend) return
+        if (reachable && backend != null) {
             unreachableStreak = 0
             attach(refresh)
             return
@@ -101,7 +102,7 @@ internal class RuntimeRemoteSwitch(
     }
 
     private suspend fun checkRemote(refresh: Boolean) {
-        val backend = store.activeBackend()
+        val backend = store.activeRemoteBackend()
         val reachable = RemoteControllerProbe.isReachable(probe)
         applyRemoteResult(reachable, backend, refresh)
     }
@@ -111,9 +112,16 @@ internal class RuntimeRemoteSwitch(
         probeJob = scope.launch {
             PollingTimers.ticks(PollingTimerSpecs.RemoteControllerProbe).conflate().collect {
                 // The probe is a network round trip; holding the state mutex across it would queue every apply().
-                val backend = store.activeBackend()
-                val reachable = if (store.isWanted()) RemoteControllerProbe.isReachable(probe) else false
-                mutex.withLock { applyRemoteResult(reachable, backend, refresh = false) }
+                val backend = store.activeRemoteBackend()
+                val reachable =
+                    if (store.isRemoteControllerWanted()) RemoteControllerProbe.isReachable(probe) else false
+                mutex.withLock {
+                    runCatching { applyRemoteResult(reachable, backend, refresh = false) }
+                        .onFailure { error ->
+                            if (error is CancellationException) throw error
+                            Timber.w(error, "Controller watchdog apply failed")
+                        }
+                }
             }
         }
     }
@@ -129,20 +137,31 @@ internal class RuntimeRemoteSwitch(
     }
 
     private suspend fun attach(refresh: Boolean) {
-        if (store.isActive() && isWatchingRemote() && !refresh) return
+        if (deps.route() == RuntimeRoute.Remote && isWatchingRemote() && !refresh) return
         refreshJob?.cancel()
-        store.controllerAttached.set(true)
-        operationMutex.withLock {
+        val attached = operationMutex.withLock {
             if (!isWatchingRemote()) {
-                pauseLocalIfRunning()
+                if (!pauseLocalIfRunning()) return@withLock false
+                store.setControllerAttached(true)
                 publishRemoteRunning()
+            } else {
+                store.setControllerAttached(true)
             }
+            true
         }
+        if (!attached) return
         // Node/traffic refreshes may wait on slow HTTP requests. They must never hold the watchdog.
         refreshJob = scope.launch {
             runCatching {
                 connectBackend()
+                // A detach can land while this refresh was waiting on the network; starting polling
+                // afterwards would leave a remote poll loop behind the local runtime.
+                if (!store.controllerAttached.value) return@launch
                 startTrafficPolling()
+                if (!store.controllerAttached.value) {
+                    stopTrafficPolling()
+                    return@launch
+                }
                 deps.onAfterRunning()
             }
                 .onFailure { error ->
@@ -162,14 +181,14 @@ internal class RuntimeRemoteSwitch(
     private suspend fun detach() {
         refreshJob?.cancel()
         refreshJob = null
-        store.controllerAttached.set(false)
         stopTrafficPolling()
         val paused = store.takePausedLocal()
         val pausedMode = paused?.resumableMode()
-        if (snapshot().owner == RuntimeOwner.RemoteController) {
-            reconcile()
-        }
         if (pausedMode == null) {
+            store.setControllerAttached(false)
+            if (snapshot().owner == RuntimeOwner.RemoteController) {
+                reconcile()
+            }
             refreshJob = scope.launch {
                 if (snapshot().phase == RuntimePhase.Running) {
                     deps.onAfterRunning()
@@ -180,31 +199,52 @@ internal class RuntimeRemoteSwitch(
             return
         }
         Timber.i("Controller fallback: resuming local runtime owner=${paused.ownerName} mode=$pausedMode")
+        // Start straight from the remote snapshot: publishing an Idle transition first would wake
+        // the preview process and then immediately tear it down for the local start.
         runCatching { startLocal(pausedMode) }
+            .onSuccess {
+                // The core is up. Clear the attach flag last so the route stays Remote (and the
+                // preview stays stopped) for the whole start, then re-project local ownership.
+                store.setControllerAttached(false)
+                reconcile()
+            }
             .onFailure { error ->
+                store.setControllerAttached(false)
                 if (error is CancellationException) throw error
                 Timber.w(error, "Failed to resume local runtime after controller fallback")
+                reconcile()
             }
     }
 
-    private suspend fun pauseLocalIfRunning() {
-        runCatching {
-            val state = control.state.value
-            val owner = state.owner
-            if (!state.active || (owner != RuntimeOwner.VpnService && owner != RuntimeOwner.RootDaemon)) {
-                return
-            }
-            val mode = state.mode ?: deps.networkSettingsStorage.runMode.value
-            store.rememberPausedLocal(owner.name, mode.name)
-            Timber.i("Controller switch: pausing local runtime owner=$owner mode=$mode")
-            control.stop()
-            stopTrafficPolling()
+    private suspend fun pauseLocalIfRunning(): Boolean = runCatching {
+        val state = control.state.value
+        val owner = state.owner
+        // A Failed state can still own a live core when teardown failed; stopping it is the
+        // only way to guarantee the remote controller is not racing a local tunnel.
+        if (owner != RuntimeOwner.VpnService && owner != RuntimeOwner.RootDaemon) {
+            store.takePausedLocal()
+            return@runCatching true
         }
-            .onFailure { error ->
-                if (error is CancellationException) throw error
-                Timber.w(error, "Failed to pause local runtime on controller switch")
-            }
+        val mode = state.mode ?: deps.preferences.runMode.value
+        if (state.active) {
+            store.rememberPausedLocal(owner.name, mode.name)
+        } else {
+            // A failed/stopping local runtime is stopped but not resumed when the controller
+            // later detaches: it was not serving when the switch happened.
+            store.takePausedLocal()
+        }
+        Timber.i("Controller switch: pausing local runtime owner=$owner mode=$mode")
+        control.stop()
+        stopTrafficPolling()
+        true
     }
+        .getOrElse { error ->
+            if (error is CancellationException) throw error
+            // The local core is still serving; do not remember it as a remote-controlled pause.
+            store.takePausedLocal()
+            Timber.w(error, "Failed to pause local runtime on controller switch")
+            false
+        }
 
     /** Only a paused local core (VPN or root) is resumed. */
     private fun PausedLocalRuntime.resumableMode(): RunMode? {

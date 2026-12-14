@@ -18,14 +18,12 @@
  *
  */
 
-package com.github.yumeyucca.yumebox.runtime.service.session
+package com.github.yumeyucca.yumebox.runtime.client.session
 
-import android.content.Context
-import com.github.yumeyucca.yumebox.core.domain.ConnectionHistoryManager
-import com.github.yumeyucca.yumebox.core.util.AppVisibilityTracker
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
-import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
+import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,31 +33,34 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
- * Feeds [ConnectionHistoryManager] from `/connections`, but only while an activity is visible: nothing reads the
- * history in the background, so polling there only wakes the core.
+ * The single writer of [ConnectionHistoryManager]: the connection list is read through the routed controller, so remote
+ * mode records the remote connections instead of probing the local socket.
+ *
+ * Polling stays foreground-only and is idle while no runtime serves traffic. The connection screen reads the active
+ * list from its own view model; this tracker only maintains the closed history that the screen shows when it opens.
  */
-internal class ConnectionTracker(
-    private val context: Context,
+internal class ConnectionHistoryTracker(
     private val scope: CoroutineScope,
+    private val gateway: RuntimeCoreGateway,
+    private val isRunning: () -> Boolean,
 ) {
     private var job: Job? = null
 
     fun start() {
-        stop()
+        if (job?.isActive == true) return
         job =
             scope.launch(Dispatchers.IO) {
                 AppVisibilityTracker.isForeground.collectLatest { foreground ->
                     if (!foreground) return@collectLatest
                     PollingTimers.ticks(PollingTimerSpecs.SessionConnectionTracking).collect {
-                        // A failed poll must not end the tick loop; cancellation must still
-                        // tear the loop down.
+                        if (!isRunning()) return@collect
                         runCatching {
-                            val snapshot = CoreProcess.controller(context).queryConnections()
+                            val snapshot = gateway.core().queryConnections()
                             ConnectionHistoryManager.updateConnections(snapshot.connections)
                         }
                             .onFailure { error ->
                                 if (error is CancellationException) throw error
-                                Timber.d(error, "connection poll failed")
+                                Timber.d(error, "Connection history poll failed")
                             }
                     }
                 }

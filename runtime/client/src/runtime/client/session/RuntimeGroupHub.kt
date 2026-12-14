@@ -27,7 +27,6 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTestSession
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.planProxyDelayTests
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
 import com.github.yumeyucca.yumebox.runtime.client.servesNodes
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -41,8 +40,7 @@ internal class RuntimeGroupHub(
     private val scope: CoroutineScope,
     private val session: RuntimeSession,
     private val coreOps: RuntimeCoreOps,
-    private val isRemoteControllerActive: () -> Boolean,
-    delayStore: ProxyDelayStore = ProxyDelayStore(),
+    delayStore: ProxyDelayStore,
 ) {
     private companion object {
         const val PROXY_SELECT_FULL_REFRESH_DELAY_MS = 400L
@@ -99,7 +97,13 @@ internal class RuntimeGroupHub(
         return try {
             val ok = coreOps.patchSelector(group, proxyName)
             if (ok) {
-                refreshProxyGroup(group)
+                // The selector is already committed in the core. A follow-up read failure must
+                // not paint the old node back over a successful selection.
+                runCatching { refreshProxyGroup(group) }
+                    .onFailure { error ->
+                        if (error is CancellationException) throw error
+                        Timber.d(error, "Select proxy confirmation refresh skipped: %s", group)
+                    }
                 scheduleGroupsRefresh(PROXY_SELECT_FULL_REFRESH_DELAY_MS)
             } else {
                 groupStore.clearSelectedNow(group, expected = proxyName)
@@ -110,6 +114,10 @@ internal class RuntimeGroupHub(
                     }
             }
             ok
+        } catch (error: CancellationException) {
+            // The remote/local core may already have accepted the selection. A cancelled
+            // follow-up refresh must not paint the old node back over it.
+            throw error
         } catch (error: Exception) {
             groupStore.clearSelectedNow(group, expected = proxyName)
             throw error
@@ -133,8 +141,10 @@ internal class RuntimeGroupHub(
             withContext(Dispatchers.Default) {
                 val measured = coreOps.healthCheckProxy(proxyName)
                 val batch = mapOf(proxyName to measured)
-                groupStore.recordDirectDelays(batch)
-                refreshMutex.withLock { if (isCurrentEpoch(epoch)) groupStore.commitDirectDelays(batch) }
+                groupStore.recordDirectDelays(batch, { isCurrentEpoch(epoch) })
+                refreshMutex.withLock {
+                    if (isCurrentEpoch(epoch)) groupStore.commitDirectDelays(batch, { isCurrentEpoch(epoch) })
+                }
                 measured
             }
         }
@@ -148,40 +158,24 @@ internal class RuntimeGroupHub(
         refreshMutex.withLock {
             if (!isCurrentEpoch(epoch)) return
             val snapshot = session.snapshotValue()
-            var missingLocalRuntime = false
+            // Preview groups arrive through PreviewRuntimeControl; this store only mirrors the
+            // real core. Querying the local controller while nothing runs used the real endpoint
+            // (and often stale secret) instead of the preview one.
+            if (!snapshot.running) return@withLock
             val groups =
                 withContext(Dispatchers.IO) {
-                    runCatching {
-                        if (!snapshot.running) {
-                            return@runCatching queryPreviewProxyGroups()
-                        }
-                        queryGroups()
-                    }
+                    runCatching { queryGroups() }
                         .getOrElse { error ->
                             if (error is CancellationException) throw error
                             Timber.e(error, "Failed to refresh proxy groups")
-                            missingLocalRuntime = session.verifyLocalRuntime(snapshot)
+                            session.verifyLocalRuntime(snapshot)
                             null
                         }
                 }
-
-            if (!isCurrentEpoch(epoch)) return
             if (groups != null) {
-                withContext(Dispatchers.Default) { groupStore.publish(groupStore.mergeReportedDelays(groups)) }
-            } else if (missingLocalRuntime) {
-                runCatching { queryPreviewProxyGroups() }
-                    .onSuccess { preview ->
-                        if (isCurrentEpoch(epoch)) {
-                            withContext(Dispatchers.Default) { groupStore.publish(preview) }
-                        }
-                    }
-                    .onFailure { error ->
-                        if (error is CancellationException) throw error
-                        Timber.d(
-                            error,
-                            "Fallback preview refresh skipped after stale runtime reset",
-                        )
-                    }
+                withContext(Dispatchers.Default) {
+                    groupStore.publish(groupStore.mergeReportedDelays(groups), { isCurrentEpoch(epoch) })
+                }
             }
         }
     }
@@ -208,7 +202,7 @@ internal class RuntimeGroupHub(
             if (!isCurrentEpoch(epoch)) return
             withContext(Dispatchers.Default) {
                 val mergedGroup = groupStore.mergeReportedDelays(listOf(updatedGroup)).first()
-                groupStore.publish(groupStore.upsert(mergedGroup))
+                groupStore.publish(groupStore.upsert(mergedGroup), { isCurrentEpoch(epoch) })
             }
         }
     }
@@ -217,7 +211,12 @@ internal class RuntimeGroupHub(
         if (delayTestRunning.get() || !session.snapshotValue().servesNodes) return
         runCatching { refreshProxyGroups() }
             .onFailure { error ->
-                if (error is CancellationException) throw error
+                if (error is CancellationException) {
+                    // An internal controller cancellation is not this polling loop's cancellation.
+                    currentCoroutineContext().ensureActive()
+                    Timber.d(error, "Runtime proxy group sync skipped")
+                    return@onFailure
+                }
                 Timber.d(error, "Runtime proxy group sync skipped")
             }
     }
@@ -269,7 +268,9 @@ internal class RuntimeGroupHub(
                     ProxyDelayTestSession(
                             targets = planProxyDelayTests(groupNames(context.groups), context.proxiesByGroup),
                             isActive = { isCurrentEpoch(context.epoch) },
-                            onResult = groupStore::recordDirectDelays,
+                            onResult = { batch ->
+                                groupStore.recordDirectDelays(batch) { isCurrentEpoch(context.epoch) }
+                            },
                             measureNode = { proxyName -> coreOps.healthCheckProxy(proxyName) },
                             measureGroup = { groupName -> coreOps.healthCheck(groupName) },
                         )
@@ -279,7 +280,11 @@ internal class RuntimeGroupHub(
                 }
             } ?: return
         withContext(Dispatchers.Default) {
-            refreshMutex.withLock { if (isCurrentEpoch(context.epoch)) groupStore.commitDirectDelays(measured) }
+            refreshMutex.withLock {
+                if (isCurrentEpoch(context.epoch)) {
+                    groupStore.commitDirectDelays(measured) { isCurrentEpoch(context.epoch) }
+                }
+            }
         }
         scheduleHealthcheckRefresh(context.epoch)
     }
@@ -306,7 +311,7 @@ internal class RuntimeGroupHub(
 
         refreshMutex.withLock {
             if (!isCurrentEpoch(epoch)) return null
-            groupStore.publish(groupStore.mergeReportedDelays(freshGroups))
+            groupStore.publish(groupStore.mergeReportedDelays(freshGroups), { isCurrentEpoch(epoch) })
         }
         return DelayTestContext(epoch, freshGroups)
     }
@@ -329,15 +334,5 @@ internal class RuntimeGroupHub(
                 initialDelayMillis = delayMillis,
             )
         )
-    }
-
-    private suspend fun queryPreviewProxyGroups(): List<ProxyGroupInfo> {
-        if (!isRemoteControllerActive()) {
-            session.connectBackend()
-            val activeProfile = RuntimeAccess.profile().queryActive()
-            session.setCurrentProfile(activeProfile)
-            if (activeProfile == null) return emptyList()
-        }
-        return queryGroups()
     }
 }

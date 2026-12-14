@@ -72,8 +72,10 @@ class ProfileService(private val context: Context) : ProfileApi {
     }
 
     override suspend fun clone(uuid: UUID): UUID =
-        ProfileProcessor.profileLock.withLock {
-            cloneLocked(uuid)
+        withContext(Dispatchers.IO) {
+            ProfileProcessor.profileLock.withLock {
+                cloneLocked(uuid)
+            }
         }
 
     private fun cloneLocked(uuid: UUID): UUID {
@@ -103,11 +105,16 @@ class ProfileService(private val context: Context) : ProfileApi {
         if (!sourceDir.exists()) throw FileNotFoundException("profile $uuid not found")
 
         targetDir.deleteRecursively()
-        sourceDir.copyRecursively(targetDir)
-
-        ImportedDao.insert(newImported)
-
-        return newUUID
+        try {
+            check(sourceDir.copyRecursively(targetDir)) { "Failed to clone profile $uuid" }
+            ImportedDao.insert(newImported)
+            return newUUID
+        } catch (error: Exception) {
+            // The clone has no metadata until insertion; a failed copy must not leave an
+            // addressable-looking directory behind for a later reused UUID.
+            targetDir.deleteRecursively()
+            throw error
+        }
     }
 
     override suspend fun patch(
@@ -150,26 +157,29 @@ class ProfileService(private val context: Context) : ProfileApi {
         ProfileProcessor.delete(context, uuid)
     }
 
-    override suspend fun queryByUUID(uuid: UUID): Profile? = resolveProfile(uuid)
+    override suspend fun queryByUUID(uuid: UUID): Profile? = withContext(Dispatchers.IO) { resolveProfile(uuid) }
 
-    override suspend fun queryAll(): List<Profile> {
-        val uuids = withContext(Dispatchers.IO) { ImportedDao.queryAllUUIDs() }
-
-        val orderIndex = ProfileStore.loadProfileOrder().withIndex().associate { it.value to it.index }
-
-        return uuids.mapNotNull { resolveProfile(it) }.sortedBy { orderIndex[it.uuid] ?: Int.MAX_VALUE }
-    }
-
-    override suspend fun queryActive(): Profile? {
-        val active = store.activeProfile ?: return null
-
-        return if (ImportedDao.exists(active)) {
-            resolveProfile(active)
-        } else {
-            store.activeProfile = null
-            null
+    override suspend fun queryAll(): List<Profile> =
+        withContext(Dispatchers.IO) {
+            // One list decode and one order read for the whole page: resolving each uuid used to decode every
+            // profile blob again. Directory mtimes are read here too, not on the caller's thread.
+            val imported = ImportedDao.queryAll()
+            val order = ProfileStore.loadProfileOrder()
+            val orderIndex = order.withIndex().associate { it.value to it.index }
+            imported.map(::toProfile).sortedBy { orderIndex[it.uuid] ?: Int.MAX_VALUE }
         }
-    }
+
+    override suspend fun queryActive(): Profile? =
+        withContext(Dispatchers.IO) {
+            val active = store.activeProfile ?: return@withContext null
+            val imported = ImportedDao.queryByUUID(active)
+            if (imported == null) {
+                store.activeProfile = null
+                StatusProvider.currentProfile = null
+                return@withContext null
+            }
+            toProfile(imported)
+        }
 
     override suspend fun setActive(profile: Profile) {
         store.activeProfile = profile.uuid
@@ -195,14 +205,14 @@ class ProfileService(private val context: Context) : ProfileApi {
         ProfileStore.saveProfileOrder(normalized)
     }
 
-    private fun resolveProfile(uuid: UUID): Profile? {
-        val imported = ImportedDao.queryByUUID(uuid) ?: return null
+    private fun resolveProfile(uuid: UUID): Profile? = ImportedDao.queryByUUID(uuid)?.let(::toProfile)
 
+    private fun toProfile(imported: Imported): Profile {
         val active = store.activeProfile
         val name = ProfileNameUtils.resolveDisplayName(imported.name, imported.source)
 
         return Profile(
-            uuid = uuid,
+            uuid = imported.uuid,
             name = name,
             type = imported.type,
             source = imported.source,
@@ -212,7 +222,7 @@ class ProfileService(private val context: Context) : ProfileApi {
             download = imported.download,
             total = imported.total,
             expire = imported.expire,
-            updatedAt = resolveUpdatedAt(uuid),
+            updatedAt = resolveUpdatedAt(imported.uuid),
             hasAgeSecretKey = imported.ageSecretKey != null,
         )
     }

@@ -23,16 +23,15 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
-import com.github.yumeyucca.yumebox.common.util.ANDROID_PER_USER_UID_RANGE
-import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
-import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
-import com.github.yumeyucca.yumebox.common.util.userHandleForUserId
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
-import com.github.yumeyucca.yumebox.data.store.MMKVProvider
+import com.github.yumeyucca.yumebox.core.util.ANDROID_PER_USER_UID_RANGE
+import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
+import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
-import com.github.yumeyucca.yumebox.runtime.service.config.AccessControlMode
+import com.github.yumeyucca.yumebox.runtime.api.currentAndroidUserId
+import com.github.yumeyucca.yumebox.runtime.api.userHandleForUserId
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.profile.Imported
 import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
@@ -45,7 +44,7 @@ class SessionRuntimeSpecFactory(
 ) {
     private val context: Context = context.appContextOrSelf
     private val compiledConfigPipeline = CompiledConfigPipeline(this.context)
-    private val networkSettings by lazy { NetworkSettingsStore(MMKVProvider().getMMKV("network_settings")) }
+    private val networkSettings by lazy { NetworkSettingsStore.shared }
 
     fun createVpnSpec(): RuntimeSpec = createSpec(RunMode.VpnService)
 
@@ -79,13 +78,7 @@ class SessionRuntimeSpecFactory(
                 }
 
                 runMode == RunMode.Ebpf -> {
-                    userOverrides +
-                        listOfNotNull(
-                            EbpfOverride.materialize(
-                                EbpfOverride.Config(bypassCn = store.ebpfBypassCn),
-                                profileDir,
-                            )
-                        )
+                    userOverrides + EbpfOverride.materialize(profileDir)
                 }
 
                 else -> {
@@ -135,29 +128,26 @@ class SessionRuntimeSpecFactory(
     private fun resolveTunAccessControl(): TunAccessControl {
         val self = context.applicationInfo.uid
         val allUsers = resolveIncludeAndroidUsers()
-        return when (store.accessControlMode) {
-            AccessControlMode.AcceptAll -> {
+        return when (networkSettings.accessControlMode.value) {
+            AccessControlMode.ALLOW_ALL -> {
                 TunAccessControl(includeAndroidUser = allUsers)
             }
 
-            AccessControlMode.AcceptSelected -> {
+            AccessControlMode.ALLOW_SPECIFIC -> {
                 TunAccessControl(includeUid = (resolveSelectedUids(excludeUid = self) + self).distinct().sorted())
             }
 
-            AccessControlMode.RejectSelected -> {
+            AccessControlMode.DENY_SPECIFIC -> {
                 TunAccessControl(excludeUid = resolveSelectedUids(excludeUid = self), includeAndroidUser = allUsers)
-            }
-
-            // Whitelist only ourselves ⇒ no other app is ever routed into the tun.
-            AccessControlMode.RejectAll -> {
-                TunAccessControl(includeUid = listOf(self))
             }
         }
     }
 
     private fun resolveSelectedUids(excludeUid: Int): List<Int> {
         val selectedPackages =
-            store.accessControlPackages.mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }.toSet()
+            networkSettings.accessControlPackages.value
+                .mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }
+                .toSet()
         if (selectedPackages.isEmpty()) return emptyList()
         val rootUidMap = RootPackageShell.queryPackageUidMap(selectedPackages)
         return selectedPackages

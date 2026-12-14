@@ -24,7 +24,6 @@ package com.github.yumeyucca.yumebox.data.store
 
 import com.github.yumeyucca.yumebox.data.model.*
 import com.github.yumeyucca.yumebox.data.store.room.AppTrafficDelta
-import com.github.yumeyucca.yumebox.data.store.room.RouteTrafficDelta
 import com.github.yumeyucca.yumebox.data.store.room.TrafficStatisticsDao
 import com.tencent.mmkv.MMKV
 import java.util.*
@@ -38,8 +37,8 @@ import kotlinx.coroutines.flow.flow
 /**
  * Facade over traffic statistics persistence.
  *
- * Daily per-app / per-route aggregation lives in Room (see [TrafficStatisticsDao]); each record is a row-level
- * accumulate rather than a whole-history JSON rewrite.
+ * Daily per-app aggregation lives in Room (see [TrafficStatisticsDao]); each record is a row-level accumulate rather
+ * than a whole-history JSON rewrite.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrafficStatisticsStore(
@@ -48,11 +47,8 @@ class TrafficStatisticsStore(
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
     init {
-        // One-time, idempotent cleanup: the daily-summary aggregation now lives in Room, so drop
-        // the
-        // legacy MMKV blobs (current v2/v3 keys + legacy v1 keys). Baseline scalars are
-        // intentionally
-        // left in MMKV.
+        // The daily-summary aggregation lives in Room; drop legacy MMKV blobs (current v2/v3 keys
+        // and legacy v1 keys). Baseline scalars intentionally stay in MMKV.
         mmkv.removeValueForKey(KEY_DAILY_APP_SUMMARIES)
         mmkv.removeValueForKey(KEY_DAILY_ROUTE_SUMMARIES)
         mmkv.removeValueForKey(KEY_STATS_SCHEMA_VERSION)
@@ -67,7 +63,6 @@ class TrafficStatisticsStore(
 
         val dayKey = startOfDay(timestamp)
         val appDeltas = ArrayList<AppTrafficDelta>(records.size)
-        val routeDeltas = ArrayList<RouteTrafficDelta>(records.size)
 
         records.forEach { record ->
             if (record.uploadDelta <= 0L && record.downloadDelta <= 0L) return@forEach
@@ -82,19 +77,6 @@ class TrafficStatisticsStore(
                     downloadDelta = record.downloadDelta,
                     lastActiveAt = timestamp,
                 )
-            routeDeltas +=
-                RouteTrafficDelta(
-                    dateMillis = dayKey,
-                    appKey = record.appKey,
-                    routeKey =
-                        record.routeKey?.takeIf(String::isNotBlank) ?: TrafficStatisticsBuckets.UNATTRIBUTED_ROUTE_KEY,
-                    routeLabel =
-                        record.routeLabel?.takeIf(String::isNotBlank)
-                            ?: TrafficStatisticsBuckets.UNATTRIBUTED_ROUTE_NAME,
-                    uploadDelta = record.uploadDelta,
-                    downloadDelta = record.downloadDelta,
-                    lastActiveAt = timestamp,
-                )
         }
 
         if (appDeltas.isEmpty()) return
@@ -104,7 +86,6 @@ class TrafficStatisticsStore(
             hourlyUploadDelta = appDeltas.sumOf(AppTrafficDelta::uploadDelta),
             hourlyDownloadDelta = appDeltas.sumOf(AppTrafficDelta::downloadDelta),
             appDeltas = appDeltas,
-            routeDeltas = routeDeltas,
             retentionCutoffMillis = now() - (MAX_APP_DAYS_TO_KEEP * DAY_MS),
         )
     }

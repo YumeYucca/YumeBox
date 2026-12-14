@@ -20,6 +20,8 @@
 
 package com.github.yumeyucca.yumebox.data.model
 
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
+
 /**
  * A dashboard the Sub-Store panel can host.
  *

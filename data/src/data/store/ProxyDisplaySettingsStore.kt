@@ -27,6 +27,15 @@ import com.github.yumeyucca.yumebox.data.model.ProxySortMode
 import com.tencent.mmkv.MMKV
 
 class ProxyDisplaySettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
+    companion object {
+        const val MMKV_ID = "proxy_display"
+
+        /** The process-wide instance; see [NetworkSettingsStore.shared]. */
+        val shared: ProxyDisplaySettingsStore by lazy {
+            ProxyDisplaySettingsStore(MMKVProvider().getMMKV(MMKV_ID))
+        }
+    }
+
     val sortMode by enumFlow(ProxySortMode.DEFAULT)
     val displayMode by enumFlow(ProxyDisplayMode.SINGLE_DETAILED)
     val proxyMode by enumFlow(TunnelState.Mode.Rule)

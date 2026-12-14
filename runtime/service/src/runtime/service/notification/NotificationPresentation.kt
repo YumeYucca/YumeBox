@@ -20,9 +20,9 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.notification
 
-import com.github.yumeyucca.yumebox.common.util.ByteFormatter
-import com.github.yumeyucca.yumebox.common.util.formatEpochDate
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.util.ByteFormatter
+import com.github.yumeyucca.yumebox.core.util.formatEpochDate
 import com.github.yumeyucca.yumebox.data.model.NotificationDisplaySettings
 import com.github.yumeyucca.yumebox.data.model.NotificationLineValues
 import com.github.yumeyucca.yumebox.data.model.resolve

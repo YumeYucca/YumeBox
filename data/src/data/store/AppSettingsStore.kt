@@ -20,12 +20,19 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import com.github.yumeyucca.yumebox.core.model.ThemeMode
 import com.github.yumeyucca.yumebox.data.model.AppLanguage
 import com.github.yumeyucca.yumebox.data.model.NotificationLineContent
-import com.github.yumeyucca.yumebox.data.model.ThemeMode
 import com.tencent.mmkv.MMKV
 
 class AppSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
+    companion object {
+        const val MMKV_ID = "settings"
+
+        /** The process-wide instance; see [NetworkSettingsStore.shared]. */
+        val shared: AppSettingsStore by lazy { AppSettingsStore(MMKVProvider().getMMKV(MMKV_ID)) }
+    }
+
     val themeMode by enumFlow(ThemeMode.Auto)
     val appLanguage by enumFlow(AppLanguage.System)
     val homePreviewGuideShown by boolFlow(false)

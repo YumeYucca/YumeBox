@@ -36,35 +36,75 @@ object ProfileStore {
 
     private val mmkv by lazy { MMKV.mmkvWithID("profiles", MMKV.MULTI_PROCESS_MODE) }
 
+    // Profile metadata is read on every active-profile lookup (start, reload, notification, preview);
+    // the serialized list only changes through [saveImported], so decode it once and keep the
+    // immutable snapshot in step with the write. The backup restore writes through the same method.
+    private var importedCache: List<Imported>? = null
+    private var orderCache: List<UUID>? = null
+
+    @Synchronized
     fun saveImported(list: List<Imported>) {
         val jsonString = PersistedJson.encodeToString(ListSerializer(Imported.serializer()), list)
         mmkv.encode(IMPORTED_KEY, jsonString)
+        importedCache = list.toList()
     }
 
+    @Synchronized
     fun loadImported(): List<Imported> {
-        val jsonString = mmkv.decodeString(IMPORTED_KEY) ?: return emptyList()
-        return try {
-            PersistedJson.decodeFromString(ListSerializer(Imported.serializer()), jsonString)
-        } catch (error: SerializationException) {
-            emptyList()
-        } catch (error: IllegalArgumentException) {
-            emptyList()
+        importedCache?.let {
+            return it
         }
+        val jsonString = mmkv.decodeString(IMPORTED_KEY)
+        if (jsonString == null) {
+            importedCache = emptyList()
+            return importedCache.orEmpty()
+        }
+        val decoded =
+            try {
+                PersistedJson.decodeFromString(ListSerializer(Imported.serializer()), jsonString)
+            } catch (error: SerializationException) {
+                emptyList()
+            } catch (error: IllegalArgumentException) {
+                emptyList()
+            }
+        importedCache = decoded
+        return decoded
     }
 
+    @Synchronized
     fun saveProfileOrder(order: List<UUID>) {
         val jsonString = PersistedJson.encodeToString(ListSerializer(UUIDSerializer()), order)
         mmkv.encode(PROFILE_ORDER_KEY, jsonString)
+        orderCache = order.toList()
     }
 
+    /** Drops the persisted lists and their decoded cache together; used by backup restore. */
+    @Synchronized
+    fun clear() {
+        mmkv.clearAll()
+        importedCache = emptyList()
+        orderCache = emptyList()
+    }
+
+    @Synchronized
     fun loadProfileOrder(): List<UUID> {
-        val jsonString = mmkv.decodeString(PROFILE_ORDER_KEY) ?: return emptyList()
-        return try {
-            PersistedJson.decodeFromString(ListSerializer(UUIDSerializer()), jsonString)
-        } catch (error: SerializationException) {
-            emptyList()
-        } catch (error: IllegalArgumentException) {
-            emptyList()
+        orderCache?.let {
+            return it
         }
+        val jsonString = mmkv.decodeString(PROFILE_ORDER_KEY)
+        if (jsonString == null) {
+            orderCache = emptyList()
+            return orderCache.orEmpty()
+        }
+        val decoded =
+            try {
+                PersistedJson.decodeFromString(ListSerializer(UUIDSerializer()), jsonString)
+            } catch (error: SerializationException) {
+                emptyList()
+            } catch (error: IllegalArgumentException) {
+                emptyList()
+            }
+        orderCache = decoded
+        return decoded
     }
 }

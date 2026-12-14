@@ -35,36 +35,37 @@ internal class RuntimePolling(
     private val onGroupTick: suspend () -> Unit,
 ) {
     /**
-     * Traffic start/stop arrive from different coroutines: the local state mirror, the remote-controller
-     * attach job, and the visibility observer. Check-then-act on [trafficJob] without this lock can
-     * launch two loops or leave one running after a stop.
+     * Traffic start/stop arrive from different coroutines: the local state mirror, the remote-controller attach job,
+     * and the visibility observer. Check-then-act on [trafficJob] without this lock can launch two loops or leave one
+     * running after a stop.
      */
     private val lock = Any()
     private var trafficJob: Job? = null
     private var groupJob: Job? = null
     private var activeGroupPriority: ProxyGroupSyncPriority = ProxyGroupSyncPriority.OFF
 
-    fun startTraffic() =
+    fun startTraffic() {
         synchronized(lock) {
             if (trafficJob?.isActive == true) return
-            trafficJob =
-                scope.launch {
-                    var tick = 0
-                    PollingTimers.ticks(PollingTimerSpecs.RuntimeTrafficPolling).collect {
-                        if (!isRunning()) return@collect
-                        onTrafficTick(tick)
-                        tick++
-                    }
+            trafficJob = scope.launch {
+                var tick = 0
+                PollingTimers.ticks(PollingTimerSpecs.RuntimeTrafficPolling).collect {
+                    if (!isRunning()) return@collect
+                    onTrafficTick(tick)
+                    tick++
                 }
+            }
         }
+    }
 
-    fun stopTraffic() =
+    fun stopTraffic() {
         synchronized(lock) {
             trafficJob?.cancel()
             trafficJob = null
         }
+    }
 
-    fun startGroups(priority: ProxyGroupSyncPriority) =
+    fun startGroups(priority: ProxyGroupSyncPriority) {
         synchronized(lock) {
             if (activeGroupPriority == priority && groupJob?.isActive == true) {
                 return
@@ -80,4 +81,5 @@ internal class RuntimePolling(
                 }
             groupJob = scope.launch { PollingTimers.ticks(timerSpec).collect { onGroupTick() } }
         }
+    }
 }

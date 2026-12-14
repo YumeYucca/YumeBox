@@ -20,8 +20,8 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
-import com.github.yumeyucca.yumebox.common.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
+import com.github.yumeyucca.yumebox.core.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.data.model.MetadataIndex
 import java.io.File
 import java.io.IOException

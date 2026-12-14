@@ -22,13 +22,18 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
-import com.github.yumeyucca.yumebox.data.model.RemoteProtocol
+import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.tencent.mmkv.MMKV
 
 class FeatureStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
-    private companion object {
-        const val KEY_LAST_APP_VERSION_CODE = "last_app_version_code"
-        const val KEY_POST_UPDATE_COLD_START_PENDING = "post_update_cold_start_pending"
+    companion object {
+        const val MMKV_ID = "substore"
+
+        /** The process-wide instance; see [NetworkSettingsStore.shared]. */
+        val shared: FeatureStore by lazy { FeatureStore(MMKVProvider().getMMKV(MMKV_ID)) }
+
+        private const val KEY_LAST_APP_VERSION_CODE = "last_app_version_code"
+        private const val KEY_POST_UPDATE_COLD_START_PENDING = "post_update_cold_start_pending"
     }
 
     val allowLanAccess by boolFlow(false)

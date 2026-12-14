@@ -37,9 +37,8 @@ import kotlinx.coroutines.flow.Flow
  * Declared as an `abstract class` (not an interface) so the accumulate-then-persist logic can live in concrete
  * `@Transaction` methods that call the generated query/insert primitives.
  *
- * Write model — pre-UPSERT accumulate (minSdk 26 ships SQLite < 3.24, so SQLite `UPSERT` `INSERT ... ON CONFLICT ... DO
- * UPDATE` is unavailable): each row is first `UPDATE`d in place (`total += :delta`); if the `UPDATE` affects 0 rows the
- * row does not exist yet and is `INSERT`ed.
+ * Write model: each row is first `UPDATE`d in place (`total += :delta`); if the `UPDATE` affects 0 rows the row does
+ * not exist yet and is `INSERT`ed.
  */
 @Dao
 abstract class TrafficStatisticsDao {
@@ -47,12 +46,12 @@ abstract class TrafficStatisticsDao {
     // region writes (accumulate)
 
     /**
-     * Records a batch of app + route deltas and applies 90-day retention, all in one transaction.
+     * Records a batch of app deltas and applies 90-day retention, all in one transaction.
      *
-     * Per (date, app) / (date, app, route): `total_upload += upDelta`, `total_download += downDelta`, `last_active_at =
-     * lastActiveAt`; `app_name`/`route_label` are overwritten only when the incoming value is non-blank, and
-     * `package_name` is `COALESCE`d (new value wins only when non-null). Records with both deltas `<= 0` are skipped
-     * (the caller already filters, but we keep the guard).
+     * Per (date, app): `total_upload += upDelta`, `total_download += downDelta`, `last_active_at = lastActiveAt`;
+     * `app_name` is overwritten only when the incoming value is non-blank, and `package_name` is `COALESCE`d (new value
+     * wins only when non-null). Records with both deltas `<= 0` are skipped (the caller already filters, but we keep
+     * the guard).
      *
      * @param retentionCutoffMillis rows with `date_millis < retentionCutoffMillis` are deleted after the writes. Pass
      *   `0L` (or any non-positive value) to skip retention — all real day buckets are positive, so `date_millis < 0`
@@ -64,7 +63,6 @@ abstract class TrafficStatisticsDao {
         hourlyUploadDelta: Long,
         hourlyDownloadDelta: Long,
         appDeltas: List<AppTrafficDelta>,
-        routeDeltas: List<RouteTrafficDelta>,
         retentionCutoffMillis: Long,
     ) {
         if (hourlyUploadDelta > 0L || hourlyDownloadDelta > 0L) {
@@ -112,35 +110,7 @@ abstract class TrafficStatisticsDao {
             }
         }
 
-        routeDeltas.forEach { delta ->
-            if (delta.uploadDelta <= 0L && delta.downloadDelta <= 0L) return@forEach
-            val updated =
-                accumulateRoute(
-                    dateMillis = delta.dateMillis,
-                    appKey = delta.appKey,
-                    routeKey = delta.routeKey,
-                    uploadDelta = delta.uploadDelta,
-                    downloadDelta = delta.downloadDelta,
-                    routeLabel = delta.routeLabel,
-                    lastActiveAt = delta.lastActiveAt,
-                )
-            if (updated == 0) {
-                insertRoute(
-                    RouteTrafficDailyEntity(
-                        dateMillis = delta.dateMillis,
-                        appKey = delta.appKey,
-                        routeKey = delta.routeKey,
-                        routeLabel = delta.routeLabel,
-                        totalUpload = delta.uploadDelta,
-                        totalDownload = delta.downloadDelta,
-                        lastActiveAt = delta.lastActiveAt,
-                    )
-                )
-            }
-        }
-
         deleteAppOlderThan(retentionCutoffMillis)
-        deleteRouteOlderThan(retentionCutoffMillis)
         deleteHourlyOlderThan(retentionCutoffMillis)
     }
 
@@ -182,28 +152,6 @@ abstract class TrafficStatisticsDao {
     ): Int
 
     @Insert protected abstract suspend fun insertApp(entity: AppTrafficDailyEntity)
-
-    @Query(
-        """
-        UPDATE route_traffic_daily
-        SET total_upload = total_upload + :uploadDelta,
-            total_download = total_download + :downloadDelta,
-            last_active_at = :lastActiveAt,
-            route_label = CASE WHEN trim(:routeLabel) <> '' THEN :routeLabel ELSE route_label END
-        WHERE date_millis = :dateMillis AND app_key = :appKey AND route_key = :routeKey
-        """
-    )
-    protected abstract suspend fun accumulateRoute(
-        dateMillis: Long,
-        appKey: String,
-        routeKey: String,
-        uploadDelta: Long,
-        downloadDelta: Long,
-        routeLabel: String,
-        lastActiveAt: Long,
-    ): Int
-
-    @Insert protected abstract suspend fun insertRoute(entity: RouteTrafficDailyEntity)
 
     // endregion
 
@@ -271,22 +219,16 @@ abstract class TrafficStatisticsDao {
     @Query("DELETE FROM app_traffic_daily WHERE date_millis < :cutoffMillis")
     protected abstract suspend fun deleteAppOlderThan(cutoffMillis: Long): Int
 
-    @Query("DELETE FROM route_traffic_daily WHERE date_millis < :cutoffMillis")
-    protected abstract suspend fun deleteRouteOlderThan(cutoffMillis: Long): Int
-
     @Query("DELETE FROM traffic_hourly WHERE hour_start_millis < :cutoffMillis")
     protected abstract suspend fun deleteHourlyOlderThan(cutoffMillis: Long): Int
 
     @Transaction
     open suspend fun clearAll() {
         clearAllApp()
-        clearAllRoute()
         clearAllHourly()
     }
 
     @Query("DELETE FROM app_traffic_daily") protected abstract suspend fun clearAllApp()
-
-    @Query("DELETE FROM route_traffic_daily") protected abstract suspend fun clearAllRoute()
 
     @Query("DELETE FROM traffic_hourly") protected abstract suspend fun clearAllHourly()
 

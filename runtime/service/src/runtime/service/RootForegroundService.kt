@@ -14,7 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
-import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
 import com.github.yumeyucca.yumebox.runtime.api.initializeServiceGlobal
 import com.github.yumeyucca.yumebox.runtime.service.notification.ServiceNotificationManager
@@ -42,14 +42,14 @@ class RootForegroundService : Service(), CoroutineScope by CoroutineScope(Dispat
             ServiceNotificationManager.rootConfig.notificationId,
             notificationManager.createInitialNotification(),
         )
-        if (RemoteControllerStore.isActive()) {
+        if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
             remoteStartRejected = true
             stopSelf()
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (remoteStartRejected && RemoteControllerStore.isActive()) {
+        if (remoteStartRejected && RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
             stopSelf(startId)
             return START_NOT_STICKY
         }

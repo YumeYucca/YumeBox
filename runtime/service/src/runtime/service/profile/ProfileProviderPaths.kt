@@ -24,11 +24,11 @@ import android.content.Context
 import com.github.yumeyucca.yumebox.core.bridge.Compiler
 import com.github.yumeyucca.yumebox.core.model.CompileRequest
 import com.github.yumeyucca.yumebox.core.model.CompileResult
-import com.github.yumeyucca.yumebox.core.util.PROXY_PROVIDER_SCOPE
+import com.github.yumeyucca.yumebox.core.runtime.PROXY_PROVIDER_SCOPE
+import com.github.yumeyucca.yumebox.core.runtime.RULE_PROVIDER_SCOPE
+import com.github.yumeyucca.yumebox.core.runtime.profileProviderScopeDir
 import com.github.yumeyucca.yumebox.core.util.PersistedJson
-import com.github.yumeyucca.yumebox.core.util.RULE_PROVIDER_SCOPE
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
-import com.github.yumeyucca.yumebox.core.util.profileProviderScopeDir
 import com.github.yumeyucca.yumebox.runtime.service.session.CompiledConfigPipeline
 import java.io.File
 import java.security.MessageDigest

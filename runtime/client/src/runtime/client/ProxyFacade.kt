@@ -24,20 +24,16 @@ package com.github.yumeyucca.yumebox.runtime.client
 
 import android.content.Context
 import com.github.yumeyucca.yumebox.core.model.*
-import com.github.yumeyucca.yumebox.core.util.AppVisibilityTracker
-import com.github.yumeyucca.yumebox.data.store.MMKVProvider
-import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
-import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.toInfo
 import com.github.yumeyucca.yumebox.runtime.api.*
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
+import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
+import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryTracker
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeCoreOps
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeGroupHub
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeSession
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeSessionDeps
-import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import timber.log.Timber
@@ -84,7 +80,6 @@ enum class NodeDataSource {
 data class NodeSessionState(
     val source: NodeDataSource = NodeDataSource.None,
     val groups: List<ProxyGroupInfo> = emptyList(),
-    val available: Boolean = false,
     val everReady: Boolean = false,
 )
 
@@ -94,31 +89,32 @@ data class NodeSessionState(
  */
 class ProxyFacade(
     context: Context,
-    private val networkSettingsStorage: NetworkSettingsStore =
-        NetworkSettingsStore(MMKVProvider().getMMKV("network_settings")),
-    private val remoteControllerStore: RemoteControllerStore =
-        RemoteControllerStore(MMKVProvider().getMMKV("remote_controller")),
+    private val preferences: RuntimePreferences,
+    private val control: RuntimeControl,
+    private val previewControl: PreviewRuntimeControl,
+    private val gateway: RuntimeCoreGateway,
+    private val delayStore: ProxyDelayStore,
+    route: () -> RuntimeRoute,
 ) {
+    private val routeNow = route
+
     private companion object {
         const val RUNTIME_PAYLOAD_REFRESH_TICKS = 15
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Shared with the coordinator, which owns the preview runtime that measures delays. */
-    private val delayStore: ProxyDelayStore
-        get() = RuntimeCoordinator.delayStore
     private val session: RuntimeSession
-    private val coreOps = RuntimeCoreOps(connect = { session.connectBackend() })
+    private val coreOps = RuntimeCoreOps(gateway)
     private val groups: RuntimeGroupHub
     private val _nodeSession = MutableStateFlow(NodeSessionState())
 
     private var previewWarmupJob: Job? = null
     private val syncPriorityRequests = MutableStateFlow<Map<ProxyGroupSyncSource, ProxyGroupSyncPriority>>(emptyMap())
+    private val connectionHistory = ConnectionHistoryTracker(scope, gateway) { runtimeSnapshot.value.running }
 
     val runtimeSnapshot: StateFlow<RuntimeSnapshot>
     val isRunning: StateFlow<Boolean>
-    val isConfigReloading: StateFlow<Boolean>
     val currentProfile: StateFlow<Profile?>
     val trafficNow: StateFlow<Traffic>
     val trafficTotal: StateFlow<Traffic>
@@ -132,12 +128,14 @@ class ProxyFacade(
                 RuntimeSessionDeps(
                     context = context,
                     scope = scope,
-                    networkSettingsStorage = networkSettingsStorage,
-                    remoteControllerStore = remoteControllerStore,
+                    preferences = preferences,
+                    route = routeNow,
+                    control = control,
+                    gateway = gateway,
                     queryTrafficNowAction = { coreOps.queryTrafficNow() },
                     queryTrafficTotalAction = { coreOps.queryTrafficTotal() },
                     onAfterRunning = {
-                        RuntimeCoordinator.stopPreview()
+                        previewControl.stopPreview()
                         if (AppVisibilityTracker.isForeground.value) {
                             refreshAllSafely()
                         }
@@ -157,7 +155,6 @@ class ProxyFacade(
                         }
                     },
                     onClearGroups = { reset -> groups.clear(reset) },
-                    probeRemote = { RuntimeAccess.probeRemoteController() },
                 )
             )
         groups =
@@ -165,26 +162,26 @@ class ProxyFacade(
                 scope = scope,
                 session = session,
                 coreOps = coreOps,
-                isRemoteControllerActive = { session.isRemoteControllerActive() },
                 delayStore = delayStore,
             )
         runtimeSnapshot = session.runtimeSnapshot
-        // Projected from the published snapshot instead of subscribing to the session a second time: both used to read
+        // Projected from the published snapshot instead of subscribing to the session a second
+        // time: both used to read
         // the same flow, and only one of them carried the initial value.
         isRunning = runtimeSnapshot.map { snapshot -> snapshot.running }.stateIn(scope, SharingStarted.Eagerly, false)
-        isConfigReloading = runtimeSnapshot.map { snapshot -> snapshot.reloading }.stateIn(scope, SharingStarted.Eagerly, false)
         currentProfile = session.currentProfile
         trafficNow = session.trafficNow
         trafficTotal = session.trafficTotal
         proxyGroups = nodeSession.map { state -> state.groups }.stateIn(scope, SharingStarted.Eagerly, emptyList())
         resolvedPrimaryNode = groups.resolvedPrimaryNode
         session.bootstrap()
+        connectionHistory.start()
         observeNodeSession()
         observeProxyGroupSyncPriority()
         observeAppVisibility()
     }
 
-    fun isRemoteControllerActive(): Boolean = session.isRemoteControllerActive()
+    fun isRemoteControllerActive(): Boolean = routeNow() == RuntimeRoute.Remote
 
     fun proxyDelayFlow(name: String) = delayStore.delayFlow(name)
 
@@ -218,32 +215,36 @@ class ProxyFacade(
         job.join()
     }
 
-    suspend fun reconcileRuntimeState() = session.reconcile()
+    suspend fun reconcileRuntimeState() {
+        session.reconcile()
+        // Reconcile only republishes the lifecycle state; the profile summary is a separate query
+        // and stays stale across a process restart unless the caller refreshes it explicitly.
+        refreshCurrentProfile()
+    }
 
-    suspend fun reloadProxy(mode: RunMode = networkSettingsStorage.runMode.value) {
+    suspend fun reloadProxy(mode: RunMode = preferences.runMode.value) {
         session.reload(mode)
     }
 
     suspend fun startProxy(request: RuntimeStartRequest) {
         // Stopping the inspect-only process kills and reaps a real process, and this is called from
         // the UI scope while the node list is on screen.
-        withContext(Dispatchers.IO) { RuntimeCoordinator.stopPreview() }
+        withContext(Dispatchers.IO) { previewControl.stopPreview() }
         try {
             session.start(request)
         } catch (error: Throwable) {
-            RuntimeCoordinator.resumePreviewWhenEligible()
+            previewControl.resumePreviewWhenEligible()
             throw error
         }
     }
 
-    suspend fun startProxy(mode: RunMode = networkSettingsStorage.runMode.value) =
-        startProxy(RuntimeStartRequest(mode = mode))
+    suspend fun startProxy(mode: RunMode = preferences.runMode.value) = startProxy(RuntimeStartRequest(mode = mode))
 
     suspend fun stopProxy(request: RuntimeStopRequest) {
         try {
             session.stop(request)
         } finally {
-            RuntimeCoordinator.resumePreviewWhenEligible()
+            previewControl.resumePreviewWhenEligible()
         }
     }
 
@@ -259,21 +260,21 @@ class ProxyFacade(
     suspend fun healthCheck(group: String, onProgress: (Int, Int) -> Unit) =
         onNodeOwner(
             onActive = { groups.healthCheck(group, onProgress) },
-            onPreview = { RuntimeCoordinator.previewHealthCheck(group, onProgress) },
+            onPreview = { previewControl.previewHealthCheck(group, onProgress) },
             onNone = {},
         )
 
     suspend fun healthCheckAll(onProgress: (Int, Int) -> Unit) =
         onNodeOwner(
             onActive = { groups.healthCheckAll(onProgress) },
-            onPreview = { RuntimeCoordinator.previewHealthCheckAll(onProgress) },
+            onPreview = { previewControl.previewHealthCheckAll(onProgress) },
             onNone = {},
         )
 
     suspend fun healthCheckProxy(proxyName: String): Int =
         onNodeOwner(
             onActive = { groups.healthCheckProxy(proxyName) },
-            onPreview = { RuntimeCoordinator.previewHealthCheckProxy(proxyName) },
+            onPreview = { previewControl.previewHealthCheckProxy(proxyName) },
             onNone = { 0 },
         )
 
@@ -288,12 +289,13 @@ class ProxyFacade(
     ): T =
         when (_nodeSession.value.source) {
             NodeDataSource.Active -> onActive()
-            NodeDataSource.Preview -> onPreview()
+            NodeDataSource.Preview -> if (previewControl.routeNow() == RuntimeRoute.Idle) onPreview() else onNone()
             NodeDataSource.None -> onNone()
         }
 
     suspend fun queryConnections(): ConnectionSnapshot {
-        // Stopping still serves: the traffic collector takes one final sample after the phase leaves
+        // Stopping still serves: the traffic collector takes one final sample after the phase
+        // leaves
         // Running but before teardown finishes the core. Once the runtime is idle the controller is
         // gone and the query must not be attempted.
         if (!session.snapshotValue().phase.isActiveOrStopping) {
@@ -302,21 +304,23 @@ class ProxyFacade(
         return coreOps.queryConnections()
     }
 
-    suspend fun queryTrafficTotal(): Long = session.queryTrafficTotal { coreOps.queryTrafficTotal() }
+    suspend fun queryTrafficTotal(): Long = session.queryTrafficTotal {
+        coreOps.queryTrafficTotal()
+    }
 
     suspend fun queryTrafficNow(): Long = session.queryTrafficNow { coreOps.queryTrafficNow() }
 
     suspend fun refreshProxyGroups() {
-        if (RuntimeCoordinator.usePreviewForNodes()) {
-            RuntimeCoordinator.ensurePreviewRunning()
+        if (previewControl.usePreviewForNodes()) {
+            previewControl.ensurePreviewRunning()
         } else {
             groups.refreshProxyGroups()
         }
     }
 
     suspend fun refreshProxyGroup(name: String, sort: ProxySort = ProxySort.Default) {
-        if (nodeSession.value.source == NodeDataSource.Preview) {
-            RuntimeCoordinator.refreshPreviewGroup(name, sort)
+        if (nodeSession.value.source == NodeDataSource.Preview && previewControl.routeNow() == RuntimeRoute.Idle) {
+            previewControl.refreshPreviewGroup(name, sort)
         } else {
             groups.refreshProxyGroup(name, sort)
         }
@@ -329,7 +333,7 @@ class ProxyFacade(
         }
         bestEffort("Failed to refresh current profile") {
             session.connectBackend()
-            session.setCurrentProfile(RuntimeAccess.profile().queryActive())
+            session.setCurrentProfile(gateway.profile().queryActive())
         }
     }
 
@@ -352,7 +356,7 @@ class ProxyFacade(
     private suspend fun refreshPreviewStateSafely() {
         bestEffort("Refresh preview data skipped") {
             refreshCurrentProfile()
-            RuntimeCoordinator.resumePreviewWhenEligible()
+            previewControl.resumePreviewWhenEligible()
         }
     }
 
@@ -374,9 +378,16 @@ class ProxyFacade(
      * Runs a best-effort runtime step. Cancellation always propagates; every other failure is logged with [message] and
      * dropped, because the next tick or the next visibility change retries it.
      */
-    private inline fun bestEffort(message: String, block: () -> Unit) {
-        runCatching(block).onFailure { error ->
-            if (error is CancellationException) throw error
+    private suspend inline fun bestEffort(message: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (error: CancellationException) {
+            // A controller call can be cancelled by an internal job (for example a provider
+            // snapshot replaced by a profile switch); only cancellation of this coroutine may end
+            // the loop that called us.
+            currentCoroutineContext().ensureActive()
+            Timber.d(error, "%s: cancelled internally", message)
+        } catch (error: Throwable) {
             Timber.w(error, message)
         }
     }
@@ -385,7 +396,7 @@ class ProxyFacade(
         scope.launch {
             AppVisibilityTracker.isForeground.collect { isForeground ->
                 if (isForeground) {
-                    session.reconcile()
+                    bestEffort("Runtime reconcile skipped") { session.reconcile() }
                 } else {
                     session.stopTrafficPolling()
                 }
@@ -399,15 +410,16 @@ class ProxyFacade(
                     session.currentProfile,
                     session.runtimeSnapshot,
                     groups.groups,
-                    RuntimeCoordinator.previewNodeState,
-                    RuntimeCoordinator.state,
-                ) { profile, snapshot, activeGroups, previewState, runtime ->
+                    previewControl.nodeState,
+                    combine(previewControl.runtimeState, previewControl.route) { runtime, route -> runtime to route },
+                ) { profile, snapshot, activeGroups, previewState, (runtime, route) ->
                     NodeInputs(
                         hasProfile = profile != null,
                         snapshot = snapshot,
                         activeGroups = activeGroups,
                         previewGroups = previewState.groups,
                         previewReady = runtime.preview?.phase?.running == true && previewState.ready,
+                        previewRoute = route,
                     )
                 }
                 .collect { input ->
@@ -415,11 +427,16 @@ class ProxyFacade(
                     when {
                         input.activeGroups.isNotEmpty() && input.snapshot.servesNodes ->
                             publishNodeSession(NodeDataSource.Active, input.activeGroups)
-                        input.previewReady && previewGroups.isNotEmpty() ->
+                        input.previewReady && input.previewRoute == RuntimeRoute.Idle && previewGroups.isNotEmpty() ->
                             publishNodeSession(NodeDataSource.Preview, previewGroups)
                         !input.hasProfile && input.snapshot.owner != RuntimeOwner.RemoteController ->
                             _nodeSession.value = NodeSessionState()
-                        _nodeSession.value.everReady -> _nodeSession.value = _nodeSession.value.copy(available = false)
+                        input.snapshot.owner == RuntimeOwner.RemoteController && input.activeGroups.isEmpty() ->
+                            _nodeSession.value = NodeSessionState(everReady = _nodeSession.value.everReady)
+                        // Keep the last groups on screen through a handoff, but stop routing node
+                        // operations to a backend that no longer publishes them.
+                        _nodeSession.value.everReady ->
+                            _nodeSession.value = _nodeSession.value.copy(source = NodeDataSource.None)
                     }
                 }
         }
@@ -427,12 +444,18 @@ class ProxyFacade(
 
     /** Callers only publish non-empty groups. */
     private fun publishNodeSession(source: NodeDataSource, nodeGroups: List<ProxyGroupInfo>) {
-        // Compared against the published session itself: a mirror field survives the reset below and
+        // Compared against the published session itself: a mirror field survives the reset below
+        // and
         // then skips a first publish after the session comes back with the same source.
         if (source != _nodeSession.value.source) {
             delayStore.publish(nodeGroups)
         }
-        _nodeSession.value = NodeSessionState(source = source, groups = nodeGroups, available = true, everReady = true)
+        _nodeSession.value =
+            NodeSessionState(
+                source = source,
+                groups = nodeGroups,
+                everReady = true,
+            )
     }
 
     private data class NodeInputs(
@@ -441,6 +464,7 @@ class ProxyFacade(
         val activeGroups: List<ProxyGroupInfo>,
         val previewGroups: List<ProxyGroup>,
         val previewReady: Boolean,
+        val previewRoute: RuntimeRoute,
     )
 
     private fun resolveEffectiveProxyGroupSyncPriority(

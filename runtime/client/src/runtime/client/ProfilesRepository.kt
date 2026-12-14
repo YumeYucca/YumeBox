@@ -21,17 +21,18 @@
 package com.github.yumeyucca.yumebox.runtime.client
 
 import android.content.Context
-import android.content.Intent
-import com.github.yumeyucca.yumebox.core.data.RepositoryUtils.safeApiCall
 import com.github.yumeyucca.yumebox.runtime.api.*
-import com.github.yumeyucca.yumebox.runtime.client.access.RuntimeAccess
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-/** Profile CRUD via `RuntimeAccess` / `ProfileApi`. */
-class ProfilesRepository(private val context: Context) {
+/** Profile CRUD through the injected [ProfileApi]. */
+class ProfilesRepository(
+    private val context: Context,
+    private val gateway: RuntimeCoreGateway,
+) {
     private val appContext = context.appContextOrSelf
 
     suspend fun createProfile(
@@ -42,55 +43,46 @@ class ProfilesRepository(private val context: Context) {
     ): UUID =
         apiCall("createProfile") {
             Timber.d("Creating profile: type=$type, name=$name")
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().create(type, name, source, ageSecretKey)
+            gateway.profile().create(type, name, source, ageSecretKey)
         }
 
     suspend fun cloneProfile(uuid: UUID): UUID =
         apiCall("cloneProfile") {
             Timber.d("Cloning profile: uuid=$uuid")
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().clone(uuid)
+            gateway.profile().clone(uuid)
         }
 
     suspend fun deleteProfile(uuid: UUID) {
         apiCall("deleteProfile") {
             Timber.d("Deleting profile: uuid=$uuid")
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().delete(uuid)
+            gateway.profile().delete(uuid)
         }
     }
 
     suspend fun queryAllProfiles(): List<Profile> =
         apiCall("queryAllProfiles") {
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().queryAll()
+            gateway.profile().queryAll()
         }
 
     suspend fun queryActiveProfile(): Profile? =
         apiCall("queryActiveProfile") {
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().queryActive()
+            gateway.profile().queryActive()
         }
 
     suspend fun queryProfileByUUID(uuid: UUID): Profile? =
         apiCall("queryProfileByUUID") {
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().queryByUUID(uuid)
+            gateway.profile().queryByUUID(uuid)
         }
 
     suspend fun setActiveProfile(uuid: UUID) {
         apiCall("setActiveProfile") {
             val startedAt = System.currentTimeMillis()
             Timber.d("Setting active profile: uuid=$uuid")
-            RuntimeAccess.connect(context)
 
             val profile =
-                RuntimeAccess.profile().queryByUUID(uuid) ?: throw IllegalArgumentException("Profile not found: $uuid")
+                gateway.profile().queryByUUID(uuid) ?: throw IllegalArgumentException("Profile not found: $uuid")
 
-            RuntimeAccess.profile().setActive(profile)
-
-            notifyRuntimeOverrideChanged()
+            gateway.profile().setActive(profile)
 
             Timber.d("Active profile applied: uuid=$uuid cost=${System.currentTimeMillis() - startedAt}ms")
         }
@@ -99,17 +91,14 @@ class ProfilesRepository(private val context: Context) {
     suspend fun clearActiveProfile(profile: Profile) {
         apiCall("clearActiveProfile") {
             Timber.d("Clearing active profile: uuid=${profile.uuid}")
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().clearActive(profile)
-            notifyRuntimeOverrideChanged()
+            gateway.profile().clearActive(profile)
         }
     }
 
     suspend fun reorderProfiles(uuids: List<UUID>) {
         apiCall("reorderProfiles") {
             Timber.d("Reordering profiles: count=${uuids.size}")
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().reorder(uuids)
+            gateway.profile().reorder(uuids)
         }
     }
 
@@ -119,8 +108,7 @@ class ProfilesRepository(private val context: Context) {
     ): ProfileUpdateReport =
         apiCall("updateProfile") {
             Timber.d("Updating profile: uuid=$uuid")
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile().update(uuid, callback)
+            gateway.profile().update(uuid, callback)
         }
 
     suspend fun patchProfile(
@@ -129,8 +117,8 @@ class ProfilesRepository(private val context: Context) {
     ) {
         apiCall("patchProfile") {
             Timber.d("Patching profile: uuid=$uuid")
-            RuntimeAccess.connect(context)
-            RuntimeAccess.profile()
+            gateway
+                .profile()
                 .patch(
                     uuid = uuid,
                     name = patch.name,
@@ -146,13 +134,16 @@ class ProfilesRepository(private val context: Context) {
     private suspend fun <T> apiCall(
         operation: String,
         block: suspend () -> T,
-    ): T = withContext(Dispatchers.IO) { safeApiCall(TAG, operation, block) }.getOrThrow()
-
-    private fun notifyRuntimeOverrideChanged() {
-        appContext.sendBroadcast(
-            Intent(Intents.actionOverrideChanged(appContext.packageName)).setPackage(appContext.packageName)
-        )
-    }
+    ): T =
+        withContext(Dispatchers.IO) {
+            try {
+                block()
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                Timber.tag(TAG).e(error, "Failed to execute $operation")
+                throw error
+            }
+        }
 
     companion object {
         private const val TAG = "ProfilesRepository"

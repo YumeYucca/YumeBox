@@ -38,7 +38,7 @@ fun createTrafficStatisticsDao(context: Context): TrafficStatisticsDao =
             TrafficDatabase::class.java,
             TrafficDatabase.DATABASE_NAME,
         )
-        .addMigrations(TRAFFIC_MIGRATION_1_2)
+        .addMigrations(TRAFFIC_MIGRATION_1_2, TRAFFIC_MIGRATION_2_3)
         .build()
         .trafficStatisticsDao()
 
@@ -56,5 +56,13 @@ private val TRAFFIC_MIGRATION_1_2 =
                 """
                     .trimIndent()
             )
+        }
+    }
+
+private val TRAFFIC_MIGRATION_2_3 =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // Route-granular daily rows never had a reader; the tables were written on every traffic batch.
+            db.execSQL("DROP TABLE IF EXISTS `route_traffic_daily`")
         }
     }

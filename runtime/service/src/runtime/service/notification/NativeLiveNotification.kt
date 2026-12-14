@@ -25,7 +25,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
-import com.github.yumeyucca.yumebox.common.util.LiveUpdateSupport
+import com.github.yumeyucca.yumebox.runtime.api.LiveUpdateSupport
 
 /**
  * Android 16 live updates. The app only requests promotion; the system decides whether the ongoing notification appears

@@ -36,7 +36,6 @@ class AccessControlController(
     isRunning: () -> Boolean,
     private val resolveActiveMode: () -> RunMode?,
     private val restartProxy: suspend (RunMode) -> Unit,
-    private val beforeRestart: suspend (RunMode) -> Unit = {},
 ) {
     private val _applyErrors = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val applyErrors = _applyErrors.asSharedFlow()
@@ -45,12 +44,6 @@ class AccessControlController(
             debounceMillis = AccessControlApplyDebounceMillis,
             isRunning = isRunning,
         )
-
-    fun setAccessControlMode(mode: AccessControlMode) {
-        if (store.accessControlMode.value == mode) return
-        store.accessControlMode.set(mode)
-        scheduleApply()
-    }
 
     fun applyPackages(packages: Set<String>) {
         if (store.accessControlPackages.value == packages) return
@@ -66,7 +59,6 @@ class AccessControlController(
         restarter.schedule {
             val targetMode = resolveActiveMode() ?: store.runMode.value
             try {
-                beforeRestart(targetMode)
                 restartProxy(targetMode)
             } catch (error: CancellationException) {
                 throw error

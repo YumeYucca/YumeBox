@@ -193,19 +193,14 @@ class AppTrafficStatisticsCollector(
         val downloadDelta = connection.download - baseline.download
 
         if (uploadDelta > 0L || downloadDelta > 0L) {
-            val routeKey = resolveRouteKey(connection)
-            val routeLabel = resolveRouteLabel(connection, routeKey)
-            val trafficKey = buildTrafficBucketKey(identity.appKey, routeKey)
-            val current = trafficDeltas[trafficKey]
-            trafficDeltas[trafficKey] =
+            val current = trafficDeltas[identity.appKey]
+            trafficDeltas[identity.appKey] =
                 AppTrafficDeltaRecord(
                     appKey = identity.appKey,
                     packageName = identity.packageName ?: current?.packageName,
                     appName = identity.appName.ifBlank { current?.appName.orEmpty() },
                     uploadDelta = (current?.uploadDelta ?: 0L) + uploadDelta,
                     downloadDelta = (current?.downloadDelta ?: 0L) + downloadDelta,
-                    routeKey = routeKey,
-                    routeLabel = routeLabel,
                 )
         }
 
@@ -294,23 +289,6 @@ class AppTrafficStatisticsCollector(
         val maxDelta = elapsedMs.coerceAtMost(Long.MAX_VALUE / MAX_BYTES_PER_MILLI) * MAX_BYTES_PER_MILLI
         return delta > maxDelta
     }
-
-    private fun buildTrafficBucketKey(appKey: String, routeKey: String?): String =
-        if (routeKey.isNullOrBlank()) appKey else "$appKey::$routeKey"
-
-    /** Chain identity of the connection; the single place that decides which chain wins. */
-    private fun preferredChainLabel(connection: ConnectionInfo): String? =
-        connection.chains.lastOrNull()?.takeIf(String::isNotBlank)
-            ?: connection.providerChains.lastOrNull()?.takeIf(String::isNotBlank)
-
-    private fun resolveRouteKey(connection: ConnectionInfo): String =
-        preferredChainLabel(connection)
-            ?: connection.rulePayload.takeIf(String::isNotBlank)
-            ?: connection.rule.takeIf(String::isNotBlank)
-            ?: TrafficStatisticsBuckets.UNATTRIBUTED_ROUTE_KEY
-
-    private fun resolveRouteLabel(connection: ConnectionInfo, routeKey: String?): String =
-        preferredChainLabel(connection) ?: routeKey ?: TrafficStatisticsBuckets.UNATTRIBUTED_ROUTE_NAME
 
     fun stop() {
         monitoringJob?.cancel()

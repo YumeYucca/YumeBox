@@ -30,12 +30,13 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import com.github.yumeyucca.yumebox.core.bridge.Channel
 import com.github.yumeyucca.yumebox.core.bridge.NativeProcess
-import com.github.yumeyucca.yumebox.core.util.runtimeHomeDir
+import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
+import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
-import com.github.yumeyucca.yumebox.runtime.service.controller.CoreController
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
+import com.github.yumeyucca.yumebox.runtime.transport.CoreController
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import java.io.FileInputStream
@@ -46,10 +47,12 @@ import java.net.InetSocketAddress
 import java.util.*
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import timber.log.Timber
@@ -132,19 +135,38 @@ class CoreProcess(private val context: Context) {
             // SCM_RIGHTS message. The core dups the fd; the app closes its own copy in finally.
             val handoff = runCatching {
                 val channel = Channel(proc.channelFd)
+                // sendmsg is blocking and the lifecycle lock is held: a child that never drains the
+                // socket must not hang start/stop forever. Bound the write, then kill the child and
+                // shut the channel down so the writer thread can return.
+                val writer =
+                    Executors.newSingleThreadExecutor(
+                        ThreadFactory { runnable ->
+                            Thread(runnable, "core-config-handoff").apply { isDaemon = true }
+                        }
+                    )
                 var ownershipRpcStarted = false
                 try {
-                    val bytes = config.toByteArray(Charsets.UTF_8)
-                    var offset = 0
-                    while (offset < bytes.size) {
-                        val len = minOf(CHUNK, bytes.size - offset)
-                        channel.writeMessage(bytes, offset, len)
-                        offset += len
+                    val write = writer.submit {
+                        val bytes = config.toByteArray(Charsets.UTF_8)
+                        var offset = 0
+                        while (offset < bytes.size) {
+                            val len = minOf(CHUNK, bytes.size - offset)
+                            channel.writeMessage(bytes, offset, len)
+                            offset += len
+                        }
+                        channel.writeMessage(END, 0, END.size, attachFd = tunFd)
                     }
-                    channel.writeMessage(END, 0, END.size, attachFd = tunFd)
+                    try {
+                        write.get(HANDOFF_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    } catch (error: TimeoutException) {
+                        runCatching { stopVpnProcess(proc) }
+                        runCatching { channel.close() }
+                        throw IllegalStateException("config/fd handoff timed out", error)
+                    }
                     startOwnerQueryLoop(channel)
                     ownershipRpcStarted = true
                 } finally {
+                    writer.shutdownNow()
                     if (!ownershipRpcStarted) {
                         channel.close()
                     }
@@ -687,11 +709,12 @@ class CoreProcess(private val context: Context) {
 
                 true -> {
                     RootDaemonProbe.commit(record)
-                    current = CoreEndpoint(
-                        context.runtimeHomeDir.resolve(SOCK).absolutePath,
-                        record.secret,
-                        RootDaemonState.loadFileProviders(),
-                    )
+                    current =
+                        CoreEndpoint(
+                            context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                            record.secret,
+                            RootDaemonState.loadFileProviders(),
+                        )
                     record.mode
                 }
             }
@@ -761,7 +784,7 @@ class CoreProcess(private val context: Context) {
                 ?: CoreController(
                         local =
                             CoreController.Local(
-                                socketPath = context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                                socketFactory = UnixSocketFactory(context.runtimeHomeDir.resolve(SOCK).absolutePath),
                                 fileProviders = { current?.fileProviders.orEmpty() },
                                 secret = { current?.secret.orEmpty() },
                             )
@@ -770,6 +793,9 @@ class CoreProcess(private val context: Context) {
 
         private const val TAG = "CoreProcess"
         private const val CHUNK = 32 * 1024
+
+        /** sendmsg and the child's config read share one bounded handoff window. */
+        private const val HANDOFF_TIMEOUT_MS = 5_000L
         private const val OWNER_QUERY_BUFFER_SIZE = 4096
         private const val RPC_HEADER_SIZE = 5
         private const val OP_PROTECT: Byte = 0x01

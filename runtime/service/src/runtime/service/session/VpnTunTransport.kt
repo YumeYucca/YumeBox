@@ -26,12 +26,12 @@ import android.net.IpPrefix
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
-import com.github.yumeyucca.yumebox.common.util.currentAndroidUserId
-import com.github.yumeyucca.yumebox.common.util.parseUserPackageSpec
+import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
+import com.github.yumeyucca.yumebox.data.model.AccessControlMode
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.api.Components
+import com.github.yumeyucca.yumebox.runtime.api.currentAndroidUserId
 import com.github.yumeyucca.yumebox.runtime.service.R
-import com.github.yumeyucca.yumebox.runtime.service.config.AccessControlMode
-import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.VpnTunnel
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
@@ -41,7 +41,7 @@ import java.net.InetAddress
 
 class VpnTunTransport(
     private val vpnService: VpnService,
-    private val store: ServiceStore = ServiceStore(),
+    private val settings: NetworkSettingsStore = NetworkSettingsStore.shared,
 ) {
     private val log = RuntimeLog.writer(vpnService, RuntimeLog.Source.LocalTun)
     private val core = CoreProcess(vpnService)
@@ -51,7 +51,7 @@ class VpnTunTransport(
         log.i(RuntimeLog.Type.Transport, "start begin")
         core.startVpn(
             config = runtime.config,
-            stack = store.tunStack.forVpnService().toCoreStack(),
+            stack = settings.tunStack.value.forVpnService().toCoreStack(),
             openTunnel = { openTunnel(runtime.config) },
         )
         log.i(RuntimeLog.Type.Transport, "success: tun attached and core launched")
@@ -59,7 +59,7 @@ class VpnTunTransport(
 
     private fun openTunnel(config: String): VpnTunnel =
         with(vpnService.Builder()) {
-            val ipv6 = store.allowIpv6
+            val ipv6 = settings.enableIPv6.value
             addAddress(TUN_GATEWAY, TUN_SUBNET_PREFIX)
             if (ipv6) addAddress(TUN_GATEWAY6, TUN_SUBNET_PREFIX6)
 
@@ -85,10 +85,10 @@ class VpnTunTransport(
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
             )
-            if (store.allowBypass) allowBypass()
+            if (settings.allowBypass.value) allowBypass()
             setMetered(false)
             // Apps that honour the system proxy rather than only the tun still reach the core.
-            if (store.systemProxy) {
+            if (settings.systemProxy.value) {
                 httpProxyPort(config)?.let { port ->
                     setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port, httpProxyExclusionList))
                 }
@@ -97,7 +97,7 @@ class VpnTunTransport(
             VpnTunnel(
                 fd = establish()?.detachFd() ?: error("Establish VPN rejected by system"),
                 gateway = "$TUN_GATEWAY/$TUN_SUBNET_PREFIX" + if (ipv6) ",$TUN_GATEWAY6/$TUN_SUBNET_PREFIX6" else "",
-                dns = if (store.dnsHijacking) NET_ANY else TUN_DNS + if (ipv6) ",$TUN_DNS6" else "",
+                dns = if (settings.dnsHijack.value) NET_ANY else TUN_DNS + if (ipv6) ",$TUN_DNS6" else "",
             )
         }
 
@@ -107,7 +107,7 @@ class VpnTunTransport(
      * address.
      */
     private fun VpnService.Builder.configureRoutes(ipv6: Boolean) {
-        val excludes = store.tunRouteExcludeAddress.map(String::trim).filter(String::isNotEmpty)
+        val excludes = settings.tunRouteExcludeAddress.value.map(String::trim).filter(String::isNotEmpty)
         when {
             excludes.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
                 addRoute(NET_ANY, 0)
@@ -123,7 +123,7 @@ class VpnTunTransport(
                 routes.ipv4.forEach { addRoute(it.ip, it.prefix) }
                 if (ipv6) routes.ipv6.forEach { addRoute(it.ip, it.prefix) }
             }
-            store.bypassPrivateNetwork -> {
+            settings.bypassPrivateNetwork.value -> {
                 addRoutes(R.array.bypass_private_route)
                 if (ipv6) addRoutes(R.array.bypass_private_route6)
             }
@@ -146,23 +146,22 @@ class VpnTunTransport(
         val self = vpnService.packageName
         val currentUserId = currentAndroidUserId()
         val currentUserPackages =
-            store.accessControlPackages
+            settings.accessControlPackages.value
                 .mapNotNull { parseUserPackageSpec(it, currentUserId) }
                 .filter { it.userId == currentUserId }
                 .mapTo(linkedSetOf()) { it.packageName }
-        log.i(RuntimeLog.Type.Transport, "per-app routing: ui mode=${store.accessControlMode}")
-        when (store.accessControlMode) {
-            AccessControlMode.AcceptAll,
-            AccessControlMode.RejectAll -> Unit
+        log.i(RuntimeLog.Type.Transport, "per-app routing: ui mode=${settings.accessControlMode.value}")
+        when (settings.accessControlMode.value) {
+            AccessControlMode.ALLOW_ALL -> Unit
 
-            AccessControlMode.AcceptSelected ->
+            AccessControlMode.ALLOW_SPECIFIC ->
                 (currentUserPackages + self).forEach {
                     try {
                         addAllowedApplication(it)
                     } catch (_: Throwable) {}
                 }
 
-            AccessControlMode.RejectSelected -> {
+            AccessControlMode.DENY_SPECIFIC -> {
                 (currentUserPackages - self).forEach {
                     try {
                         addDisallowedApplication(it)

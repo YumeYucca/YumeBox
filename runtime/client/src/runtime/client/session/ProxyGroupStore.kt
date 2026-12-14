@@ -43,7 +43,7 @@ internal class ProxyGroupStore(
     private val onGroupsReady: (Boolean) -> Unit,
     private val nowNanos: () -> Long = System::nanoTime,
     private val directDelayGraceNanos: Long = 10_000_000_000L,
-    private val delayStore: ProxyDelayStore = ProxyDelayStore(),
+    private val delayStore: ProxyDelayStore,
 ) {
     private val _groups = MutableStateFlow<List<ProxyGroupInfo>>(emptyList())
     val groups: StateFlow<List<ProxyGroupInfo>> = _groups.asStateFlow()
@@ -59,8 +59,17 @@ internal class ProxyGroupStore(
 
     fun toInfo(group: ProxyGroup): ProxyGroupInfo = group.toInfo()
 
+    /**
+     * Publishes a controller snapshot. [isStillCurrent] is evaluated under the store monitor, so a clear/route change
+     * that lands while a slow query is finishing cannot be overwritten by the stale reply: the clear either runs before
+     * this check (publish is skipped) or after this publish (it clears the just-published list).
+     */
     @Synchronized
-    fun publish(groups: List<ProxyGroupInfo>) {
+    fun publish(
+        groups: List<ProxyGroupInfo>,
+        isStillCurrent: () -> Boolean = { true },
+    ) {
+        if (!isStillCurrent()) return
         sourceGroups = groups
         proxyToGroupIndex = buildProxyToGroupIndex(groups)
         val resolved = overlay.paint(groups)
@@ -101,7 +110,11 @@ internal class ProxyGroupStore(
      * caught up yet. The immutable group list stays untouched until [commitDirectDelays] folds the finished run in.
      */
     @Synchronized
-    fun recordDirectDelays(delays: Map<String, Int>) {
+    fun recordDirectDelays(
+        delays: Map<String, Int>,
+        isStillCurrent: () -> Boolean = { true },
+    ) {
+        if (!isStillCurrent()) return
         val measured = delays.filterValues { delay -> delay != 0 }
         if (measured.isEmpty()) return
         val currentGroups = _groups.value
@@ -122,7 +135,11 @@ internal class ProxyGroupStore(
 
     /** Folds a finished run into the immutable group list exactly once, then republishes it. */
     @Synchronized
-    fun commitDirectDelays(measured: Map<String, Int>) {
+    fun commitDirectDelays(
+        measured: Map<String, Int>,
+        isStillCurrent: () -> Boolean = { true },
+    ) {
+        if (!isStillCurrent()) return
         val base = sourceGroups.ifEmpty { _groups.value }
         if (base.isEmpty()) return
         publish(
@@ -130,7 +147,8 @@ internal class ProxyGroupStore(
                 base
             } else {
                 base.map { group -> group.copy(proxies = group.proxies.withDelays(measured)) }
-            }
+            },
+            isStillCurrent,
         )
     }
 

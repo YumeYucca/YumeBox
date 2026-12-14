@@ -17,6 +17,7 @@ import com.github.yumeyucca.yumebox.domain.model.membersByGroup
 import com.github.yumeyucca.yumebox.domain.model.planProxyDelayTests
 import com.github.yumeyucca.yumebox.domain.model.withDelays
 import com.github.yumeyucca.yumebox.runtime.api.CoreSlot
+import com.github.yumeyucca.yumebox.runtime.api.PreviewNodeState
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
@@ -26,22 +27,22 @@ import com.github.yumeyucca.yumebox.runtime.service.session.CompiledConfigPipeli
 import com.github.yumeyucca.yumebox.runtime.service.session.SessionRuntimeSpecFactory
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-
-/** Snapshot published by the inspect-only process. Empty groups are a valid, but non-displayable, config. */
-data class PreviewNodeState(
-    val fingerprint: String = "",
-    val groups: List<ProxyGroup> = emptyList(),
-    val ready: Boolean = false,
-)
+import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
 
 /**
  * Foreground-only owner for the preview shell. Callers explicitly suspend it before a real core launch and resume it
@@ -69,6 +70,28 @@ class PreviewRuntimeManager(
     /** Lifecycle of the inspect-only process; null while it is not running. */
     val slot: StateFlow<CoreSlot?> = _slot.asStateFlow()
 
+    private val watchdog = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        // The preview child has no exit callback. Clear the published slot when it dies so the node
+        // list cannot keep reading a dead controller through a stale "ready" state.
+        watchdog.launch {
+            while (isActive) {
+                delay(PREVIEW_WATCH_MS)
+                mutex.withLock {
+                    if (_slot.value != null && !process.isAlive()) {
+                        // Close the dead handle's HTTP engine and reap the child here. Clearing
+                        // only the published slot kept the controller (and its dispatcher) alive
+                        // until some later lifecycle transition happened to restart preview.
+                        process.stop()
+                        _slot.value = null
+                        _state.value = PreviewNodeState()
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Local storage only: preview must not depend on the service/controller backend being alive.
      *
@@ -82,38 +105,74 @@ class PreviewRuntimeManager(
      * blocks: file IO, `PackageManager`, `Process.start` and socket writes, queued behind the lifecycle lock. Running
      * that on Main is an ANR waiting for a slow `su`.
      */
-    suspend fun ensureRunning() =
+    suspend fun ensureRunning() {
+        try {
+            ensureRunningLocked()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            // Preview is a best-effort stand-in. A bad profile or a failed fork must not cancel the
+            // lifecycle observer that would retry it on the next eligible transition.
+            Timber.w(error, "Preview runtime failed to start")
+            runCatching { process.stop() }
+            _slot.value = null
+            _state.value = PreviewNodeState()
+        }
+    }
+
+    private suspend fun ensureRunningLocked() =
         withContext(Dispatchers.IO) {
-            val requestGeneration = generation.get()
+            var requestGeneration = generation.get()
             mutex.withLock {
-                if (generation.get() != requestGeneration) return@withLock
-                // Startup, the home page, and the node page can request the first snapshot together.
-                // Compile under the same transaction as launch/readiness so they reuse one result.
-                val compiled = pipeline.compile(factory.createPreviewSpec())
-                if (generation.get() != requestGeneration) return@withLock
-                // Several UI surfaces ask for the initial node snapshot at once. Keep the launch and
-                // first controller read in one transaction: otherwise a second caller can replace a
-                // still-booting PID before it has created preview.sock.
-                if (process.isAlive() && _state.value.ready && _state.value.fingerprint == compiled.fingerprint) {
-                    return@withLock
-                }
-                if (!process.isAlive() || _state.value.fingerprint != compiled.fingerprint) {
-                    delayOverlay.clear()
-                    process.start(compiled.finalYaml)
-                    // stop() does not take the lifecycle lock, so it can land between the generation
-                    // check above and this launch: reap the process we just started instead of
-                    // leaving it unowned after the cancelled handoff.
-                    if (generation.get() != requestGeneration) {
-                        process.stop()
+                try {
+                    if (generation.get() != requestGeneration) return@withLock
+                    // Startup, the home page, and the node page can request the first snapshot together.
+                    // Compile under the same transaction as launch/readiness so they reuse one result.
+                    val compiled = pipeline.compile(factory.createPreviewSpec())
+                    if (generation.get() != requestGeneration) return@withLock
+                    // Several UI surfaces ask for the initial node snapshot at once. Keep the launch and
+                    // first controller read in one transaction: otherwise a second caller can replace a
+                    // still-booting PID before it has created preview.sock.
+                    if (process.isAlive() && _state.value.ready && _state.value.fingerprint == compiled.fingerprint) {
                         return@withLock
                     }
-                }
-                val groups = awaitGroups(requestGeneration)
-                if (generation.get() == requestGeneration && process.isAlive()) {
-                    // Publish the slot first: node consumers gate the groups on both.
-                    _slot.value = CoreSlot(owner = RuntimeOwner.Preview, phase = RuntimePhase.Running)
-                    _state.value = PreviewNodeState(fingerprint = compiled.fingerprint, groups = groups, ready = true)
-                    delayStore.publishProxyGroups(groups)
+                    if (!process.isAlive() || _state.value.fingerprint != compiled.fingerprint) {
+                        // Replacing the process invalidates delay tests that still hold the old
+                        // controller: without a new generation their late results would be folded into
+                        // the new profile's groups.
+                        if (generation.get() != requestGeneration) return@withLock
+                        requestGeneration = generation.incrementAndGet()
+                        delayOverlay.clear()
+                        // The old process is about to be replaced; never let consumers see its groups
+                        // behind the new process's slot.
+                        _slot.value = null
+                        process.start(compiled.finalYaml)
+                        // stop() does not take the lifecycle lock, so it can land between the generation
+                        // check above and this launch: reap the process we just started instead of
+                        // leaving it unowned after the cancelled handoff.
+                        if (generation.get() != requestGeneration) {
+                            process.stop()
+                            return@withLock
+                        }
+                    }
+                    val groups = awaitGroups(requestGeneration)
+                    if (groups == null) {
+                        // A failed readiness wait leaves a process that no slot points at; the watchdog
+                        // only reaps owned processes, so close it here.
+                        if (generation.get() == requestGeneration) process.stop()
+                        return@withLock
+                    }
+                    if (generation.get() == requestGeneration && process.isAlive()) {
+                        // Publish the slot first: node consumers gate the groups on both.
+                        _slot.value = CoreSlot(owner = RuntimeOwner.Preview, phase = RuntimePhase.Running)
+                        _state.value =
+                            PreviewNodeState(fingerprint = compiled.fingerprint, groups = groups, ready = true)
+                        delayStore.publishProxyGroups(groups)
+                    }
+                } catch (error: CancellationException) {
+                    // A cancelled handoff must not leave an unreferenced preview process behind.
+                    if (_slot.value == null && generation.get() == requestGeneration) process.stop()
+                    throw error
                 }
             }
         }
@@ -291,13 +350,13 @@ class PreviewRuntimeManager(
     private fun isCurrentGeneration(previewGeneration: Long): Boolean =
         generation.get() == previewGeneration && process.isAlive()
 
-    private suspend fun awaitGroups(requestGeneration: Long): List<ProxyGroup> =
-        withTimeout(CONTROLLER_READY_TIMEOUT_MS) {
+    private suspend fun awaitGroups(requestGeneration: Long): List<ProxyGroup>? =
+        withTimeoutOrNull(CONTROLLER_READY_TIMEOUT_MS) {
             var groups: List<ProxyGroup>? = null
             while (groups == null) {
-                if (generation.get() != requestGeneration || !process.isAlive()) {
-                    throw CancellationException("preview handoff requested")
-                }
+                currentCoroutineContext().ensureActive()
+                // A handoff request is a normal abort, not cancellation of the caller's coroutine.
+                if (generation.get() != requestGeneration || !process.isAlive()) return@withTimeoutOrNull null
                 groups =
                     runCatching { process.controller().queryAllProxyGroups() }
                         .onFailure { error -> if (error is CancellationException) throw error }
@@ -310,5 +369,6 @@ class PreviewRuntimeManager(
     private companion object {
         const val CONTROLLER_READY_TIMEOUT_MS = 8_000L
         const val CONTROLLER_RETRY_MS = 120L
+        const val PREVIEW_WATCH_MS = 1_000L
     }
 }

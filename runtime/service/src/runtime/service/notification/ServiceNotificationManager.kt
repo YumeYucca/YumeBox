@@ -39,12 +39,13 @@ import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.data.model.NotificationDisplaySettings
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
-import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.domain.model.resolvePrimaryNode
 import com.github.yumeyucca.yumebox.domain.model.toInfo
 import com.github.yumeyucca.yumebox.runtime.api.Components
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.service.R
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.profile.Imported
@@ -72,8 +73,7 @@ class ServiceNotificationManager(
     )
 
     private val serviceStore by lazy { ServiceStore() }
-    private val settingsStore by lazy { MMKV.mmkvWithID("settings", MMKV.MULTI_PROCESS_MODE) }
-    private val appSettings by lazy { AppSettingsStore(settingsStore) }
+    private val appSettings by lazy { AppSettingsStore.shared }
     private val notificationManager by lazy { NotificationManagerCompat.from(service) }
     // Once released, the traffic updater must never notify() again — otherwise a tick that was mid
     // queryTrafficNow() (IPC to the core) when the service stopped can re-post the ongoing
@@ -371,15 +371,12 @@ class ServiceNotificationManager(
         return currentNode
     }
 
-    private fun shouldShowTrafficNotification(): Boolean =
-        if (settingsStore.containsKey("showTrafficNotification")) {
-            settingsStore.decodeBool("showTrafficNotification", true)
-        } else {
-            serviceStore.showTrafficNotification
-        }
+    private fun shouldShowTrafficNotification(): Boolean = appSettings.showTrafficNotification.value
 
     private fun isIslandEnabled(): Boolean =
-        !RemoteControllerStore.isActive() && appSettings.superIslandEnabled.value && HyperOsIsland.isSupported()
+        RuntimeCoordinator.routeNow() != RuntimeRoute.Remote &&
+            appSettings.superIslandEnabled.value &&
+            HyperOsIsland.isSupported()
 
     companion object {
         /**
