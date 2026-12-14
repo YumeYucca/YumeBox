@@ -64,6 +64,7 @@ class AppUpdateViewModel(
     private val autoCheckUpdate = settings.autoCheckUpdate
     private var dismissedVersionCode: Int = 0
     private var refreshJob: Job? = null
+    private var refreshGeneration: Int = 0
 
     private var downloadJob: Job? = null
 
@@ -79,9 +80,10 @@ class AppUpdateViewModel(
                     if (enabled) {
                         refresh()
                     } else {
+                        refreshGeneration++
                         refreshJob?.cancel()
                         cancelDownload()
-                        _uiState.update { it.copy(update = null) }
+                        _uiState.update { it.copy(update = null, isLoading = false) }
                     }
                 }
         }
@@ -91,17 +93,25 @@ class AppUpdateViewModel(
         if (!autoCheckUpdate.value || downloadJob?.isActive == true) return
         if (baseUrl.isBlank()) return
         val channel = AppUpdateChannel.resolve(settings.updateChannel.value, BuildInfo.UPDATE_CHANNEL).key
+        val generation = ++refreshGeneration
         refreshJob?.cancel()
+        _uiState.update { it.copy(isLoading = true) }
         refreshJob = viewModelScope.launch {
-            val info =
-                repository
-                    .fetchLatest(baseUrl, channel)
-                    ?.takeIf { it.versionCode > BuildInfo.VERSION_CODE }
-                    ?.toInfo()
-                    ?.takeIf { it.versionCode != dismissedVersionCode }
-            _uiState.update { state ->
-                if (state.update?.versionCode == info?.versionCode) state.copy(update = info)
-                else state.copy(update = info, downloadError = null)
+            try {
+                val info =
+                    repository
+                        .fetchLatest(baseUrl, channel)
+                        ?.takeIf { it.versionCode > BuildInfo.VERSION_CODE }
+                        ?.toInfo()
+                        ?.takeIf { it.versionCode != dismissedVersionCode }
+                _uiState.update { state ->
+                    if (state.update?.versionCode == info?.versionCode) state.copy(update = info)
+                    else state.copy(update = info, downloadError = null)
+                }
+            } finally {
+                if (generation == refreshGeneration) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }

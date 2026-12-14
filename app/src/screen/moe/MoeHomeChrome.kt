@@ -165,6 +165,7 @@ internal fun MoeLaunchControls(
     onSettingsClick: () -> Unit,
     onLaunchClick: () -> Unit,
     hasUpdate: Boolean,
+    isFetchingUpdate: Boolean,
     onUpdateClick: () -> Unit,
 ) {
     Row(
@@ -227,6 +228,7 @@ internal fun MoeLaunchControls(
                 icon = Lucide.Rss,
                 contentDescription = YumeTxt.Home.Update.IconDescription,
                 onClick = onUpdateClick,
+                loading = isFetchingUpdate,
             )
         }
     }
@@ -244,6 +246,7 @@ private fun MoeCircleActionButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    loading: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -283,12 +286,16 @@ private fun MoeCircleActionButton(
                 ),
         contentAlignment = Alignment.Center,
     ) {
-        AppIcon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = contentColor,
-            modifier = Modifier.size(MoeUi.Button.iconSize),
-        )
+        if (loading) {
+            AppProgress(color = contentColor)
+        } else {
+            AppIcon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = contentColor,
+                modifier = Modifier.size(MoeUi.Button.iconSize),
+            )
+        }
     }
 }
 

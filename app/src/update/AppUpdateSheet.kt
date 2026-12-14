@@ -53,11 +53,12 @@ internal fun AppUpdateSheet(
     onDismiss: () -> Unit,
 ) {
     // Starting the installer clears the update. Keep the compact panel until the sheet finishes sliding out.
-    val visible = show && state.update != null
+    val visible = show && (state.update != null || state.isLoading)
     var lastVisible by remember { mutableStateOf<AppUpdateUiState?>(null) }
     if (visible) SideEffect { lastVisible = state }
     val presented = if (visible) state else lastVisible ?: return
-    val update = presented.update ?: return
+    val update = presented.update
+    val fetching = update == null && presented.isLoading
     val download = presented.downloadState as? AppUpdateDownloadState.Downloading
     val failure = presented.downloadError
     val labels = YumeTxt.Home.Update
@@ -66,7 +67,7 @@ internal fun AppUpdateSheet(
         title = labels.Title,
         onDismissRequest = onDismiss,
         onDismissFinished = { lastVisible = null },
-        busy = download != null,
+        busy = download != null || fetching,
         busyCompact = true,
         busyText =
             download?.let { progress ->
@@ -76,12 +77,14 @@ internal fun AppUpdateSheet(
         endAction = {
             AppBottomSheetConfirmAction(
                 onClick = onDownload,
-                enabled = visible && download == null && failure == null,
+                enabled = visible && download == null && !fetching && failure == null,
                 contentDescription = labels.Action,
             )
         },
     ) {
-        if (failure != null) {
+        if (fetching) {
+            // The compact busy panel is the whole sheet while the manifest is on the wire.
+        } else if (failure != null) {
             EmptyState(
                 scene = EmptyScene.Offline,
                 title = failure,
@@ -91,7 +94,7 @@ internal fun AppUpdateSheet(
                     }
                 },
             )
-        } else {
+        } else if (update != null) {
             GlasmioGroupedList {
                 GlasmioListRow(
                     title = update.versionName,

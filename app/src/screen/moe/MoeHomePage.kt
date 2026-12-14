@@ -126,8 +126,15 @@ fun MoeHomePage(
     val batteryPercent = rememberMoeBatteryPercent(context)
     var showHomeSettingsSheet by remember { mutableStateOf(false) }
     var homeSettingsSession by remember { mutableIntStateOf(0) }
-    var showUpdateSheet by remember(update?.versionCode) { mutableStateOf(false) }
+    var showUpdateSheet by remember { mutableStateOf(false) }
     var wallpaperRefreshKey by remember { mutableIntStateOf(0) }
+
+    // A refresh started from the update button must close when the check finds no release. The
+    // button's action is remembered separately, so keying the sheet state on the version code
+    // left it pointing at a stale state object.
+    LaunchedEffect(update?.versionCode, appUpdate.isLoading) {
+        if (update == null && !appUpdate.isLoading) showUpdateSheet = false
+    }
 
     LaunchedEffect(isActive) {
         homeViewModel.setHomeScreenActive(isActive)
@@ -302,7 +309,8 @@ fun MoeHomePage(
             controlState = screen.controlState,
             canLaunch = screen.profilesLoaded && screen.profiles.isNotEmpty() && !screen.isRemoteController,
             isRemoteController = screen.isRemoteController,
-            hasUpdate = update != null,
+            hasUpdate = update != null || appUpdate.isLoading,
+            isFetchingUpdate = appUpdate.isLoading && update == null,
         )
     val currentToggleSidebar by
         rememberUpdatedState(
