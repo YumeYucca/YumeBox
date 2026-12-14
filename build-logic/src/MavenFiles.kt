@@ -27,15 +27,14 @@ class MavenFiles(root: File) {
                 )
         }
     private val githubPackages = "https://maven.pkg.github.com/YumeYucca/lucide-compose"
-    private val githubCredentials: String? =
-        run {
-            val properties = java.util.Properties()
-            root.resolve("local.properties").takeIf { it.isFile }?.inputStream()?.use(properties::load)
-            val user = properties.getProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
-            val key = properties.getProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
-            if (user.isNullOrEmpty() || key.isNullOrEmpty()) null
-            else java.util.Base64.getEncoder().encodeToString("$user:$key".toByteArray())
-        }
+    private val githubCredentials: String? = run {
+        val properties = java.util.Properties()
+        root.resolve("local.properties").takeIf { it.isFile }?.inputStream()?.use(properties::load)
+        val user = properties.getProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
+        val key = properties.getProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
+        if (user.isNullOrEmpty() || key.isNullOrEmpty()) null
+        else java.util.Base64.getEncoder().encodeToString("$user:$key".toByteArray())
+    }
     private val repositories = buildList {
         if (System.getenv("GITHUB_ACTIONS") == "true") {
             add("https://maven-central.storage-download.googleapis.com/maven2")
