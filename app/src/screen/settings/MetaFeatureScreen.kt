@@ -23,7 +23,10 @@
 package com.github.yumeyucca.yumebox.screen.settings
 
 import android.content.Context
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.GeoXItem
@@ -35,6 +38,7 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
+import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.substore.util.SubStoreDownloadClient
 import java.io.File
@@ -90,7 +94,9 @@ fun MetaFeatureScreen(navigator: Navigator) {
             scaffoldPadding = innerPadding,
         ) {
             item { MetaNavigationSection(navigator) }
+            item { Spacer(Modifier.height(UiDp.dp16)) }
             item { MetaTrafficStatisticsSection(navigator) }
+            item { Spacer(Modifier.height(UiDp.dp16)) }
             item {
                 GeoXOnlineUpdateSection(
                     context = context,

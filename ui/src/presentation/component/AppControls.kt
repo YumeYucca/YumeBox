@@ -29,6 +29,7 @@ import androidx.compose.ui.state.ToggleableState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
+import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.RadioButtonDefaults
@@ -135,6 +136,15 @@ fun AppSlider(
         hapticEffect =
             if (hapticFeedback) SliderDefaults.SliderHapticEffect.Step else SliderDefaults.SliderHapticEffect.Edge,
     )
+}
+
+@Composable
+fun AppColorPalette(
+    color: Color,
+    onColorChanged: (Color) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ColorPalette(color = color, onColorChanged = onColorChanged, modifier = modifier)
 }
 
 /**

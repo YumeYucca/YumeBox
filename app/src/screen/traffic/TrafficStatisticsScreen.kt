@@ -166,11 +166,6 @@ fun TrafficStatisticsScreen() {
                     timeRanges.getOrNull(index)?.let(viewModel::setTimeRange)
                 },
                 tabRowPadding = spacing.screenHorizontal,
-                // The band owns the 4dp band gutters; this adds the card's 8dp top gap, so the
-                // row-to-card spacing is
-                // one 12dp constant that stays put instead of a spacer row scrolling away under the
-                // pinned row.
-                bottomPadding = spacing.space8,
             )
 
             item(key = TrafficSummaryCardKey) {

@@ -37,6 +37,7 @@ import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.Preference
 import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
 import com.github.yumeyucca.yumebox.presentation.base.LoadableState
+import com.github.yumeyucca.yumebox.presentation.theme.DEFAULT_THEME_SEED_ARGB
 import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.XiaomiAutoStart
 import com.github.yumeyucca.yumebox.runtime.service.notification.HyperOsIsland
@@ -77,6 +78,7 @@ class AppSettingsViewModel(
 ) : ContractStateViewModel<AppSettingsUiState, Unit>(AppSettingsUiState()) {
     val themeMode: Preference<ThemeMode> = settings.themeMode
     val appLanguage: Preference<AppLanguage> = settings.appLanguage
+    val themeSeedColorArgb: Preference<Long> = settings.themeAccentColorArgb
     val automaticRestart: Preference<Boolean> = settings.automaticRestart
     val autoUpdateCurrentProfileOnStart: Preference<Boolean> = settings.autoUpdateCurrentProfileOnStart
     val excludeFromRecents: Preference<Boolean> = settings.excludeFromRecents
@@ -132,6 +134,7 @@ class AppSettingsViewModel(
     data class InterfaceSectionState(
         val themeMode: ThemeMode = ThemeMode.Auto,
         val appLanguage: AppLanguage = AppLanguage.System,
+        val themeSeedColorArgb: Long = DEFAULT_THEME_SEED_ARGB,
         val liquidGlassEnabled: Boolean = false,
         val pageScale: Float = 1f,
         val classicHomeEnabled: Boolean = false,
@@ -140,8 +143,12 @@ class AppSettingsViewModel(
 
     private val interfaceSectionState: StateFlow<InterfaceSectionState> =
         combine(
-                combine(themeMode.state, appLanguage.state) { theme, lang ->
-                    InterfaceSectionState(themeMode = theme, appLanguage = lang)
+                combine(themeMode.state, appLanguage.state, themeSeedColorArgb.state) { theme, lang, seed ->
+                    InterfaceSectionState(
+                        themeMode = theme,
+                        appLanguage = lang,
+                        themeSeedColorArgb = seed,
+                    )
                 },
                 combine(
                     liquidGlassEnabled.state,
@@ -169,6 +176,7 @@ class AppSettingsViewModel(
                 InterfaceSectionState(
                     themeMode = themeMode.value,
                     appLanguage = appLanguage.value,
+                    themeSeedColorArgb = themeSeedColorArgb.value,
                     liquidGlassEnabled = liquidGlassEnabled.value,
                     pageScale = pageScale.value,
                     classicHomeEnabled = classicHomeEnabled.value,
@@ -349,6 +357,8 @@ class AppSettingsViewModel(
             )
 
     fun onThemeModeChange(mode: ThemeMode) = themeMode.set(mode)
+
+    fun onThemeSeedColorChange(argb: Long) = themeSeedColorArgb.set(argb)
 
     fun onAppLanguageChange(language: AppLanguage) = controller.applyAppLanguage(language)
 

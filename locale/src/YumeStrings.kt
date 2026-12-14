@@ -174,6 +174,10 @@ public data class YumeStrings_AppSettings_Interface(
     public val LanguageEnglish: String,
     public val LanguageJapanese: String,
     public val LanguageRussian: String,
+    public val ColorThemeTitle: String,
+    public val ColorThemePickerTitle: String,
+    public val ColorThemeCodeLabel: String,
+    public val ColorThemeCustomSummary: String,
     public val LiquidGlassTitle: String,
     public val PageScaleTitle: String,
     public val PageScaleDialogSummary: String,
@@ -228,6 +232,7 @@ public data class YumeStrings_AppSettings_Privacy(public val HideFromRecentsTitl
 
 public data class YumeStrings_AppSettings_Appearance(
     public val ThemeSummary: String,
+    public val ColorSummary: String,
     public val InterfaceSummary: String,
     public val BehaviorSummary: String,
     public val PrivacySummary: String,

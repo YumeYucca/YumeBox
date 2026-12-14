@@ -70,11 +70,6 @@ sealed interface Route {
         override val screenName: String = "connection"
     }
 
-    data class ConnectionDetail(
-        val connectionId: String,
-        /** Whether the row came from the active list, i.e. whether it can still be closed. */
-        val canInterrupt: Boolean = false,
-    ) : Route
 
     data object TrafficStatistics : Route {
         override val screenName: String = "traffic"

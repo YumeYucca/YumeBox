@@ -46,6 +46,7 @@ internal class BackupStoreAdapter(
                 AppSettingsBackup(
                     themeMode = appSettings.themeMode.value,
                     appLanguage = appSettings.appLanguage.value,
+                    themeAccentColorArgb = appSettings.themeAccentColorArgb.value,
                     homePreviewGuideShown = appSettings.homePreviewGuideShown.value,
                     automaticRestart = appSettings.automaticRestart.value,
                     autoUpdateCurrentProfileOnStart = appSettings.autoUpdateCurrentProfileOnStart.value,
@@ -171,6 +172,7 @@ internal class BackupStoreAdapter(
         refreshAfterRawStoreClear(
             appSettings.themeMode,
             appSettings.appLanguage,
+            appSettings.themeAccentColorArgb,
             appSettings.homePreviewGuideShown,
             appSettings.automaticRestart,
             appSettings.autoUpdateCurrentProfileOnStart,
@@ -247,6 +249,7 @@ internal class BackupStoreAdapter(
     private fun applyAppSettings(value: AppSettingsBackup) {
         appSettings.themeMode.set(value.themeMode)
         appSettings.appLanguage.set(value.appLanguage)
+        appSettings.themeAccentColorArgb.set(value.themeAccentColorArgb)
         appSettings.homePreviewGuideShown.set(value.homePreviewGuideShown)
         appSettings.automaticRestart.set(value.automaticRestart)
         appSettings.autoUpdateCurrentProfileOnStart.set(value.autoUpdateCurrentProfileOnStart)

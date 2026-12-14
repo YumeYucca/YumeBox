@@ -132,8 +132,9 @@ fun ScrollingTabPager(
     }
 }
 
-/** Vertical band padding of a pinned segmented row, so rows scrolling underneath never reach the row itself. */
-private val SegmentedTabBandPadding: Dp = UiDp.dp4
+/** Top clearance under the title, matching [expandedListPadding], and the gap below the row. */
+private val SegmentedTabBandTopPadding: Dp = UiDp.dp12
+private val SegmentedTabBandBottomPadding: Dp = UiDp.dp4
 
 /**
  * The surface band a pinned row sits in. The tab row's gutter is transparent and the row casts no shadow, so the band
@@ -144,7 +145,7 @@ private val SegmentedTabBandPadding: Dp = UiDp.dp4
 private fun segmentedTabsBand(bottomPadding: Dp = UiDp.dp0): Modifier =
     Modifier.fillMaxWidth()
         .background(MiuixTheme.colorScheme.surface)
-        .padding(top = SegmentedTabBandPadding, bottom = SegmentedTabBandPadding + bottomPadding)
+        .padding(top = SegmentedTabBandTopPadding, bottom = SegmentedTabBandBottomPadding + bottomPadding)
 
 /**
  * Pins a segmented row to the top of a lazy list. The surface-coloured band is load-bearing: the tab row's gutter is

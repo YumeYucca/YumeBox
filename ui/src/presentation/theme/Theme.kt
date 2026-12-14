@@ -75,12 +75,13 @@ val ThemeMode.label: String
 @Composable
 fun YumeTheme(
     themeMode: ThemeMode? = null,
+    themeSeedColorArgb: Long = DEFAULT_THEME_SEED_ARGB,
     liquidGlass: Boolean = false,
     content: @Composable () -> Unit,
 ) = ProvideYumeStrings {
     val isDark = (themeMode ?: ThemeMode.Auto).isDark()
     LocalPlatformSystemUiEffect.current(isDark)
-    val colorScheme = remember(isDark) { seedColorScheme(isDark) }
+    val colorScheme = remember(isDark, themeSeedColorArgb) { seedColorScheme(isDark, themeSeedColorArgb) }
 
     val accent = colorScheme.primary
     val glassScheme = remember(isDark, accent) { glasmioColorScheme(isDark, accent) }

@@ -47,6 +47,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.label
 import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.startActivitySafely
+import com.github.yumeyucca.yumebox.screen.settings.component.ThemeColorPickerItem
 import com.github.yumeyucca.yumebox.update.AppUpdateChannel
 import org.koin.androidx.compose.koinViewModel
 
@@ -117,6 +118,10 @@ private fun AppThemeModeSettingsSection(viewModel: AppSettingsViewModel) {
             values = ThemeMode.entries,
             onValueChange = viewModel::onThemeModeChange,
             label = { mode -> mode.label },
+        )
+        ThemeColorPickerItem(
+            themeSeedColorArgb = section.themeSeedColorArgb,
+            onThemeSeedColorChange = viewModel::onThemeSeedColorChange,
         )
     }
     SectionSummary(YumeTxt.AppSettings.Appearance.ThemeSummary)

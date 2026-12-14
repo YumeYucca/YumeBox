@@ -25,6 +25,7 @@ package com.github.yumeyucca.yumebox.presentation.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.palettes.TonalPalette
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -121,12 +122,12 @@ fun isDarkSurface(color: Color): Boolean = color.luminance() < 0.5f
 /** 可选卡片（配置 / 节点）共用的中性底色。 */
 @Composable fun inactiveSurfaceColor(): Color = AppTheme.colors.state.inactiveSurface.resolve()
 
-/** 唯一的主题种子。没有设置入口：明暗两套方案都从这一颗色派生，调用点以后再逐个改。 */
-private val themeSeedArgb: Int = 0xFF016888.toInt()
+/** Default theme seed for the accent colour scheme. */
+const val DEFAULT_THEME_SEED_ARGB: Long = 0xFF016888L
 
 // Node metadata uses the original seed tint, independent of the toolbar's tonal palette.
 private val nodeTagTones =
-    Color(themeSeedArgb).let { seed ->
+    Color(DEFAULT_THEME_SEED_ARGB).let { seed ->
         ToneColors(
             light = seed.copy(red = seed.red * .95f, green = seed.green * .95f, blue = seed.blue * .95f),
             dark = seed,
@@ -134,6 +135,10 @@ private val nodeTagTones =
     }
 
 @Composable fun nodeTagColor(): Color = nodeTagTones.resolve()
+
+fun colorFromArgb(argb: Long): Color = Color(argb.toInt())
+
+fun colorToArgbLong(color: Color): Long = color.toArgb().toLong()
 
 /**
  * 取色只建一次色调板。[accent] 保留种子的色相和彩度，按钮和强调色从它取样。[quiet] 把彩度压到 12，容器和次级文字只带色相。[muted] 压到 6，禁用态接近中性。色调值是 Material 的 tone，0
@@ -146,8 +151,6 @@ private class SeedTones(seed: Int) {
 
     fun tone(palette: TonalPalette, tone: Int): Color = Color(palette.tone(tone))
 }
-
-private val seedTones = SeedTones(themeSeedArgb)
 
 /** 一个亮度下一组 tone。容器走 [SeedTones.quiet]，禁用态走 [SeedTones.muted]，其余走 [SeedTones.accent]。 */
 private data class AccentTones(
@@ -174,11 +177,14 @@ private val darkAccentTones = AccentTones(80, 20, 70, 10, 30, 90, 20, 90, 25, 80
 /**
  * 在 Miuix 默认方案上盖一层种子色。表面、背景、错误色保持库默认值，只替换强调色及其容器和禁用态。
  *
- * 每次调用都新建一份 [Colors]：Miuix 的方案是可变的，不能把同一份实例交给多个组合。色调板本身只建一次。
+ * 每次调用都新建一份 [Colors]：Miuix 的方案是可变的，不能把同一份实例交给多个组合。色调板随种子新建。
  */
-internal fun seedColorScheme(isDark: Boolean): Colors {
+internal fun seedColorScheme(
+    isDark: Boolean,
+    seedArgb: Long = DEFAULT_THEME_SEED_ARGB,
+): Colors {
     val tones = if (isDark) darkAccentTones else lightAccentTones
-    val seed = seedTones
+    val seed = SeedTones(seedArgb.toInt())
     return (if (isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = seed.tone(seed.accent, tones.primary),
         onPrimary = seed.tone(seed.accent, tones.onPrimary),

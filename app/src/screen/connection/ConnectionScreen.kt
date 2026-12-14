@@ -41,8 +41,6 @@ import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.Connecti
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.ConnectionViewModel
 import com.github.yumeyucca.yumebox.feature.meta.presentation.viewmodel.buildFilteredConnections
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
-import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.search.PageSearchLayout
 import com.github.yumeyucca.yumebox.presentation.search.PageSearchState
 import com.github.yumeyucca.yumebox.presentation.search.SearchAction
@@ -50,7 +48,6 @@ import com.github.yumeyucca.yumebox.presentation.search.SearchClearance
 import com.github.yumeyucca.yumebox.presentation.search.pageSearchClearance
 import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
@@ -65,7 +62,7 @@ private val ConnectionTab.label: String
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ConnectionScreen(navigator: Navigator) {
+fun ConnectionScreen() {
     val viewModel = koinViewModel<ConnectionViewModel>()
     val screen by viewModel.uiState.collectAsState()
     // Filtering and sorting a long connection list is off-main work; the state flow that used to do this in the view
@@ -83,11 +80,10 @@ fun ConnectionScreen(navigator: Navigator) {
     val search = rememberPageSearchState()
     val scrollBehavior = rememberAppScrollBehavior()
     val mainListState = rememberLazyListState()
+    var detailConnection by remember { mutableStateOf<ConnectionInfo?>(null) }
+    var showDetail by remember { mutableStateOf(false) }
 
-    // Polling runs in the view model scope, so it has to stop with the screen: pushing the detail
-    // page disposes this
-    // composition while the view model survives, and the loop would otherwise keep querying the
-    // core unseen.
+    // Polling runs in the view model scope, so it has to stop with the screen.
     DisposableEffect(viewModel) {
         viewModel.startPolling()
         onDispose {
@@ -100,16 +96,11 @@ fun ConnectionScreen(navigator: Navigator) {
     }
 
     fun openConnectionDetail(connection: ConnectionInfo) {
-        // Leave search mode before the detail push so its keyboard never races the page transition.
+        // Leave search mode before the sheet opens so its keyboard never races the sheet entrance.
         search.close()
         viewModel.setSearchQuery("")
-        ConnectionDetailHolder.setup(info = connection)
-        navigator.push(
-            Route.ConnectionDetail(
-                connectionId = connection.id,
-                canInterrupt = screen.selectedTab == ConnectionTab.ACTIVE,
-            )
-        )
+        detailConnection = connection
+        showDetail = true
     }
 
     /*
@@ -121,7 +112,7 @@ fun ConnectionScreen(navigator: Navigator) {
      *   │    content: connection list, filtered by the page's query
      *   └─ PageSearchLayout                ← docked Glasmio pill while search is open
      *
-     * Detail is a real navigation page, so it never competes with the local search state.
+     * Detail is a Glasmio sheet over the page, so it never competes with the local search state.
      */
     Box(modifier = Modifier.fillMaxSize()) {
         ConnectionListScaffold(
@@ -138,6 +129,14 @@ fun ConnectionScreen(navigator: Navigator) {
             query = screen.searchQuery,
             onQueryChange = viewModel::setSearchQuery,
             placeholder = YumeTxt.Connection.SearchHint,
+        )
+
+        ConnectionDetailSheet(
+            show = showDetail,
+            connection = detailConnection,
+            canInterrupt = screen.selectedTab == ConnectionTab.ACTIVE,
+            onDismiss = { showDetail = false },
+            onDismissFinished = { detailConnection = null },
         )
     }
 }
@@ -194,7 +193,7 @@ private fun ConnectionListScaffold(
                     tabs = tabs,
                     selectedTabIndex = screen.selectedTab.ordinal,
                     onTabSelected = selectTab,
-                    modifier = Modifier.padding(vertical = UiDp.dp4),
+                    modifier = Modifier.padding(top = spacing.space12, bottom = spacing.space4),
                 )
                 EmptyState(
                     scene = emptyScene,
@@ -223,7 +222,7 @@ private fun ConnectionListScaffold(
                 tabs = tabs,
                 selectedTabIndex = screen.selectedTab.ordinal,
                 onTabSelected = selectTab,
-                tabRowPadding = UiDp.dp0,
+                tabRowPadding = spacing.screenHorizontal,
             )
 
             connectionItems(filteredConnections, onOpenConnection)
