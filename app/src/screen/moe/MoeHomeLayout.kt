@@ -73,7 +73,6 @@ internal data class MoeHomeLayoutState(
     val canLaunch: Boolean,
     val isRemoteController: Boolean,
     val hasUpdate: Boolean,
-    val isFetchingUpdate: Boolean,
 )
 
 @Stable
@@ -424,7 +423,6 @@ private fun MoeHomeCopySection(
                 onSettingsClick = actions.openSettings,
                 onLaunchClick = actions.toggleProxy,
                 hasUpdate = state.hasUpdate,
-                isFetchingUpdate = state.isFetchingUpdate,
                 onUpdateClick = actions.openUpdate,
             )
         }

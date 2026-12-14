@@ -309,8 +309,7 @@ fun MoeHomePage(
             controlState = screen.controlState,
             canLaunch = screen.profilesLoaded && screen.profiles.isNotEmpty() && !screen.isRemoteController,
             isRemoteController = screen.isRemoteController,
-            hasUpdate = update != null || appUpdate.isLoading,
-            isFetchingUpdate = appUpdate.isLoading && update == null,
+            hasUpdate = update != null,
         )
     val currentToggleSidebar by
         rememberUpdatedState(

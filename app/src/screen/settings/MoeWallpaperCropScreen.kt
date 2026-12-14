@@ -477,7 +477,6 @@ private fun HomePreview(
             canLaunch = false,
             isRemoteController = false,
             hasUpdate = false,
-            isFetchingUpdate = false,
         )
 
     CompositionLocalProvider(LocalWallpaperRefreshKey provides 0) {

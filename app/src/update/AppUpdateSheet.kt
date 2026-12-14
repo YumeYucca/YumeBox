@@ -58,7 +58,7 @@ internal fun AppUpdateSheet(
     if (visible) SideEffect { lastVisible = state }
     val presented = if (visible) state else lastVisible ?: return
     val update = presented.update
-    val fetching = update == null && presented.isLoading
+    val refreshing = presented.isLoading
     val download = presented.downloadState as? AppUpdateDownloadState.Downloading
     val failure = presented.downloadError
     val labels = YumeTxt.Home.Update
@@ -67,7 +67,7 @@ internal fun AppUpdateSheet(
         title = labels.Title,
         onDismissRequest = onDismiss,
         onDismissFinished = { lastVisible = null },
-        busy = download != null || fetching,
+        busy = download != null || refreshing,
         busyCompact = true,
         busyText =
             download?.let { progress ->
@@ -77,12 +77,12 @@ internal fun AppUpdateSheet(
         endAction = {
             AppBottomSheetConfirmAction(
                 onClick = onDownload,
-                enabled = visible && download == null && !fetching && failure == null,
+                enabled = visible && download == null && !refreshing && failure == null,
                 contentDescription = labels.Action,
             )
         },
     ) {
-        if (fetching) {
+        if (refreshing) {
             // The compact busy panel is the whole sheet while the manifest is on the wire.
         } else if (failure != null) {
             EmptyState(
