@@ -27,11 +27,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -235,6 +233,13 @@ private fun paneInnerPadding(
     )
 }
 
+/**
+ * The pager is the only horizontal gesture owner on a page. A child that leaves horizontal velocity behind — a
+ * horizontally scrollable row, a nested pager — must not turn that leftover fling into a page snap, or the page
+ * moves on its own after a drag that was never a page swipe.
+ */
+private val PagerOwnsHorizontalGestures = object : NestedScrollConnection {}
+
 @Composable
 private fun MainPagerHost(
     layoutMode: WindowLayoutMode,
@@ -290,11 +295,7 @@ private fun MainPagerHost(
             flingBehavior = pagerFlingBehavior,
             userScrollEnabled = true,
             overscrollEffect = null,
-            pageNestedScrollConnection =
-                PagerDefaults.pageNestedScrollConnection(
-                    state = mainPagerState.pagerState,
-                    orientation = Orientation.Horizontal,
-                ),
+            pageNestedScrollConnection = PagerOwnsHorizontalGestures,
         ) { page ->
             // While Proxy is being inserted, the old and new slots can briefly both resolve to
             // Config.

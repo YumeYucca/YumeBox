@@ -24,9 +24,7 @@ package com.github.yumeyucca.yumebox.presentation.screen.node
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -38,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -293,7 +292,9 @@ internal fun NodeCard(
                         NodeDisplayName(presentation.displayName)
                     }
 
-                    // Keep the test action visible even when the provider supplies many tags.
+                    // Keep the test action visible even when the provider supplies many tags. The strip clips
+                    // instead of scrolling: a horizontally scrollable row inside the page eats the drag that
+                    // belongs to the main pager, leaving that band of the card dead to page swipes.
                     val chipSpacing = Arrangement.spacedBy(sizes.listItemVerticalMinimal)
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp20),
@@ -301,7 +302,7 @@ internal fun NodeCard(
                         horizontalArrangement = chipSpacing,
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.weight(1f, fill = false).clipToBounds(),
                             horizontalArrangement = chipSpacing,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
