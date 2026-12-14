@@ -12,51 +12,41 @@
 package com.github.yumeyucca.yumebox.screen.settings
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntSize
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationRule
 import com.github.yumeyucca.yumebox.presentation.component.*
-import com.github.yumeyucca.yumebox.presentation.icon.Yume
-import com.github.yumeyucca.yumebox.presentation.icon.yume.Wifi
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-
-/** Which permission dialog is on screen for the pending Wi-Fi action. */
-internal enum class WifiPermissionPrompt {
-    Explanation,
-    Approximate,
-    Denied,
-    Settings,
-    Location,
-}
+import com.github.yumeyucca.yumebox.screen.profiles.ImportTypeRow
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.yumeyucca.lucide.Check
+import io.github.yumeyucca.lucide.Lucide
 
 /** Shared inside margin of the Wi-Fi automation sheets. */
 private val WifiSheetInsideMargin = DpSize(UiDp.dp12, UiDp.dp8)
 
 /**
- * While a scan runs the spinner arrives and the list grows; nothing should animate then. Every other phase change
- * (results replacing the spinner) is paced like the other content-sized sheets.
+ * Adds one Wi-Fi rule: scan the networks around the device, pick one, then pick what connecting to it should do.
+ *
+ * The body is Glasmio rows because the sheet is Glasmio chrome; the previous card-and-radio mix drew Miuix surfaces
+ * inside a glass sheet. Height follows the content, so the scan spinner and the results list resize the sheet once
+ * instead of fighting a nested scroll viewport.
  */
-private val SheetSizeSpec: FiniteAnimationSpec<IntSize> = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-
 @Composable
 internal fun WifiScanSheet(
     show: Boolean,
@@ -68,7 +58,6 @@ internal fun WifiScanSheet(
     onConfirm: (ssid: String, action: WifiAutomationAction, profileUuid: String?) -> Unit,
 ) {
     val spacing = AppTheme.spacing
-    val scanning = phase == WifiScanPhase.Scanning
     var selectedSsid by remember(session) { mutableStateOf<String?>(null) }
     var action by remember(session) { mutableStateOf(WifiAutomationAction.Start) }
     var profileUuid by remember(session) { mutableStateOf<String?>(null) }
@@ -89,64 +78,56 @@ internal fun WifiScanSheet(
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
         insideMargin = WifiSheetInsideMargin,
+        fitContent = true,
     ) {
         Column(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .wrapContentHeight()
-                    .animateContentSize(animationSpec = if (scanning) snap() else SheetSizeSpec),
-            verticalArrangement = Arrangement.spacedBy(spacing.space16),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.space12),
         ) {
             when (phase) {
                 WifiScanPhase.Idle,
-                WifiScanPhase.Scanning -> {
-                    Column(
+                WifiScanPhase.Scanning ->
+                    Box(
                         modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp176),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement =
-                            Arrangement.spacedBy(
-                                spacing.space12,
-                                Alignment.CenterVertically,
-                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        AppProgress()
-                        AppText(
-                            text = YumeTxt.NetworkSettings.WifiAutomation.Scanning,
-                            style = AppTheme.type.body2,
-                            color = AppTheme.scheme.content,
-                        )
-                    }
-                }
-
-                WifiScanPhase.Unavailable -> Unit
-                WifiScanPhase.Empty -> AppSettingsItem(title = YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
-
-                is WifiScanPhase.Results -> {
-                    AnimatedVisibility(
-                        visible = selectedSsid != null,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.space16)) {
-                            WifiActionEditor(
-                                action = action,
-                                onActionChange = { action = it },
-                                profiles = profiles,
-                                profileUuid = profileUuid,
-                                onProfileUuidChange = { profileUuid = it },
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(spacing.space12),
+                        ) {
+                            AppProgress()
+                            AppText(
+                                text = YumeTxt.NetworkSettings.WifiAutomation.Scanning,
+                                style = AppTheme.type.body2,
+                                color = AppTheme.scheme.content,
                             )
                         }
                     }
-                    AppCard {
-                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = UiDp.dp360)) {
-                            items(phase.networks, key = { it.ssid }) { network ->
-                                WifiSsidRow(
-                                    ssid = network.ssid,
-                                    summary = network.label,
-                                    selected = selectedSsid == network.ssid,
-                                    onClick = { selectedSsid = network.ssid },
-                                )
-                            }
+
+                WifiScanPhase.Unavailable -> Unit
+
+                WifiScanPhase.Empty -> WifiSheetNotice(YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
+
+                is WifiScanPhase.Results -> {
+                    // Always composed: the picker describes the rule being added, not the row being
+                    // tapped, and a reveal here would shift the list under the finger on every
+                    // selection.
+                    WifiActionEditor(
+                        action = action,
+                        onActionChange = { action = it },
+                        profiles = profiles,
+                        profileUuid = profileUuid,
+                        onProfileUuidChange = { profileUuid = it },
+                    )
+                    GlasmioGroupedList {
+                        phase.networks.forEachIndexed { row, network ->
+                            WifiSsidRow(
+                                ssid = network.ssid,
+                                summary = network.label,
+                                selected = selectedSsid == network.ssid,
+                                showTopSeparator = row > 0,
+                                onClick = { selectedSsid = network.ssid },
+                            )
                         }
                     }
                 }
@@ -155,6 +136,12 @@ internal fun WifiScanSheet(
     }
 }
 
+/**
+ * Edits the saved rules: pick a rule, change what it does, delete it.
+ *
+ * The draft rule is the whole editor state, so the list row and the editor below it read one value and a selection and
+ * its pending edits can never disagree.
+ */
 @Composable
 internal fun WifiRuleEditSheet(
     show: Boolean,
@@ -166,8 +153,6 @@ internal fun WifiRuleEditSheet(
     onDelete: (ssid: String) -> Unit,
 ) {
     val spacing = AppTheme.spacing
-    // One draft rule is the whole editor state: the list row and the editor below it read the same
-    // value, so a selection and its pending edits can never disagree.
     var draft by remember(session) { mutableStateOf<WifiAutomationRule?>(null) }
 
     AppBottomSheet(
@@ -181,11 +166,27 @@ internal fun WifiRuleEditSheet(
         },
         onDismissRequest = onDismiss,
         insideMargin = WifiSheetInsideMargin,
+        fitContent = true,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(bottom = UiDp.dp16),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(spacing.space12),
         ) {
+            if (rules.isEmpty()) {
+                WifiSheetNotice(YumeTxt.NetworkSettings.WifiAutomation.EmptyRules)
+            } else {
+                GlasmioGroupedList {
+                    rules.forEachIndexed { row, rule ->
+                        WifiSsidRow(
+                            ssid = rule.ssid,
+                            summary = actionLabel(rule.action),
+                            selected = draft?.ssid == rule.ssid,
+                            showTopSeparator = row > 0,
+                            onClick = { draft = rule },
+                        )
+                    }
+                }
+            }
             AnimatedVisibility(
                 visible = draft != null,
                 enter = fadeIn() + expandVertically(),
@@ -199,36 +200,21 @@ internal fun WifiRuleEditSheet(
                     onProfileUuidChange = { draft = draft?.copy(profileUuid = it) },
                 )
             }
-            if (rules.isEmpty()) {
-                AppSettingsItem(title = YumeTxt.NetworkSettings.WifiAutomation.EmptyRules)
-            } else {
-                AppCard {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = UiDp.dp360)) {
-                        items(rules, key = { it.ssid }) { rule ->
-                            WifiSsidRow(
-                                ssid = rule.ssid,
-                                summary = actionLabel(rule.action),
-                                selected = draft?.ssid == rule.ssid,
-                                onClick = { draft = rule },
-                            )
-                        }
-                    }
-                }
-            }
             AnimatedVisibility(
                 visible = draft != null,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                AppButton(
-                    text = YumeTxt.Component.ProfileCard.Delete,
-                    onClick = {
-                        draft?.let { onDelete(it.ssid) }
-                        draft = null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    emphasis = AppButtonEmphasis.Destructive,
-                )
+                GlasmioGroupedList {
+                    GlasmioListRow(
+                        title = YumeTxt.Component.ProfileCard.Delete,
+                        showDisclosure = false,
+                        onClick = {
+                            draft?.let { onDelete(it.ssid) }
+                            draft = null
+                        },
+                    )
+                }
             }
         }
     }
@@ -240,26 +226,38 @@ private fun WifiSsidRow(
     ssid: String,
     summary: String?,
     selected: Boolean,
+    showTopSeparator: Boolean,
     onClick: () -> Unit,
 ) {
-    AppSettingsItem(
+    GlasmioListRow(
         title = ssid,
-        summary = summary,
-        behavior = AppSettingsBehavior.Action(onClick = onClick),
-        startAction = {
-            AppIcon(
-                modifier = Modifier.padding(end = UiDp.dp8),
-                imageVector = Yume.Wifi,
-                contentDescription = null,
-            )
+        detail = summary?.takeIf { it.isNotBlank() },
+        showTopSeparator = showTopSeparator,
+        showDisclosure = false,
+        modifier = Modifier.semantics { this.selected = selected },
+        trailing = {
+            if (selected) {
+                AppIcon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(UiDp.dp20),
+                    tint = GlasmioTheme.colors.accent,
+                )
+            }
         },
-        endActions = {
-            AppRadioButton(
-                selected = selected,
-                onClick = onClick,
-            )
-        },
+        onClick = onClick,
     )
+}
+
+/** A sheet's empty state: one quiet line where the list would be, not a fake list row. */
+@Composable
+private fun WifiSheetNotice(text: String) {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = UiDp.dp24),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppText(text = text, style = AppTheme.type.body2, color = AppTheme.scheme.secondaryContent)
+    }
 }
 
 @Composable
@@ -286,7 +284,12 @@ internal fun WifiProfileSwitchSelector(
     )
 }
 
-/** Renders the rule action picker plus, for [WifiAutomationAction.Start], the target profile row. */
+/**
+ * Renders the rule action picker plus, for [WifiAutomationAction.Start], the target profile row.
+ *
+ * Both rows are menu rows: a two-entry dropdown does not need a whole sheet section, and the sheet body stays one
+ * grouped list per question.
+ */
 @Composable
 private fun WifiActionEditor(
     action: WifiAutomationAction,
@@ -295,89 +298,29 @@ private fun WifiActionEditor(
     profileUuid: String?,
     onProfileUuidChange: (String?) -> Unit,
 ) {
-    AppCard {
-        GlassDropdownPreference(
+    // One column, because the sheet reveals the editor through AnimatedVisibility, which stacks its
+    // children on top of each other instead of arranging them.
+    Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.space12)) {
+        ImportTypeRow(
             title = YumeTxt.NetworkSettings.WifiAutomation.ActionTitle,
-            options = WifiAutomationAction.entries.map { GlassDropdownOption(it, actionLabel(it)) },
             selected = action,
+            items = WifiAutomationAction.entries,
             onSelected = onActionChange,
+            label = { actionLabel(it) },
         )
-    }
-    if (action == WifiAutomationAction.Start) {
-        AppCard {
-            WifiProfileSwitchSelector(
-                profiles = profiles,
-                profileUuid = profileUuid,
-                onProfileUuidChange = onProfileUuidChange,
+        if (action == WifiAutomationAction.Start) {
+            val uuids = remember(profiles) { listOf<String?>(null) + profiles.map { it.uuid.toString() } }
+            ImportTypeRow(
+                title = YumeTxt.NetworkSettings.WifiAutomation.ProfileAction,
+                selected = profileUuid,
+                items = uuids,
+                onSelected = onProfileUuidChange,
+                label = { uuid ->
+                    profiles.firstOrNull { uuid != null && it.uuid.toString() == uuid }?.name
+                        ?: YumeTxt.NetworkSettings.WifiAutomation.NoSwitchAction
+                },
             )
         }
     }
 }
 
-/**
- * Renders the permission prompt of the pending action.
- *
- * [prompt] is non-null and deliberately outlives [show]: keeping the last prompt's text composed lets the dialog finish
- * its exit tween with readable content.
- */
-@Composable
-internal fun WifiPermissionDialog(
-    show: Boolean,
-    prompt: WifiPermissionPrompt,
-    onDismissRequest: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val text = wifiPromptText(prompt)
-    AppConfirmDialog(
-        show = show,
-        title = text.title,
-        message = text.message,
-        confirmText = text.confirmText,
-        onDismissRequest = onDismissRequest,
-        onConfirm = onConfirm,
-    )
-}
-
-private class WifiPermissionPromptText(
-    val title: String,
-    val message: String,
-    val confirmText: String,
-)
-
-private fun wifiPromptText(prompt: WifiPermissionPrompt): WifiPermissionPromptText =
-    when (prompt) {
-        WifiPermissionPrompt.Explanation ->
-            WifiPermissionPromptText(
-                YumeTxt.NetworkSettings.WifiAutomation.PermissionTitle,
-                YumeTxt.NetworkSettings.WifiAutomation.PermissionMessage,
-                YumeTxt.NetworkSettings.WifiAutomation.Grant,
-            )
-
-        WifiPermissionPrompt.Approximate ->
-            WifiPermissionPromptText(
-                YumeTxt.NetworkSettings.WifiAutomation.ApproximateTitle,
-                YumeTxt.NetworkSettings.WifiAutomation.ApproximateMessage,
-                YumeTxt.NetworkSettings.WifiAutomation.Grant,
-            )
-
-        WifiPermissionPrompt.Denied ->
-            WifiPermissionPromptText(
-                YumeTxt.NetworkSettings.WifiAutomation.DeniedTitle,
-                YumeTxt.NetworkSettings.WifiAutomation.DeniedMessage,
-                YumeTxt.NetworkSettings.WifiAutomation.Grant,
-            )
-
-        WifiPermissionPrompt.Settings ->
-            WifiPermissionPromptText(
-                YumeTxt.NetworkSettings.WifiAutomation.SettingsTitle,
-                YumeTxt.NetworkSettings.WifiAutomation.SettingsMessage,
-                YumeTxt.NetworkSettings.WifiAutomation.OpenSettings,
-            )
-
-        WifiPermissionPrompt.Location ->
-            WifiPermissionPromptText(
-                YumeTxt.NetworkSettings.WifiAutomation.LocationTitle,
-                YumeTxt.NetworkSettings.WifiAutomation.LocationMessage,
-                YumeTxt.NetworkSettings.WifiAutomation.TurnOnLocation,
-            )
-    }

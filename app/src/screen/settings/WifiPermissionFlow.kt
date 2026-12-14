@@ -17,19 +17,19 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.presentation.util.toast
 
 /** The Wi-Fi automation action that is waiting for location access. */
 internal enum class WifiPermissionAction {
@@ -38,12 +38,12 @@ internal enum class WifiPermissionAction {
 }
 
 /**
- * The whole permission choreography of the Wi-Fi automation section: which action is waiting, which dialog is on
- * screen, and the one ladder that turns a permission outcome into either "run the action" or "explain what is still
- * missing".
+ * The whole permission choreography of the Wi-Fi automation section: which action is waiting and the one ladder that
+ * turns a permission outcome into either "run the action" or "say what is still missing".
  *
- * The section composable collects state and renders; every branch that used to sit in five sibling locals and three
- * launcher callbacks lives here instead.
+ * There is no in-app explanation step. The system sheet is the only prompt, so a tap on the switch or on "add Wi-Fi"
+ * costs exactly one grant screen; every outcome that cannot run the action reports itself with a toast and drops the
+ * wait instead of opening a dialog the user has to dismiss first.
  */
 @Stable
 internal class WifiPermissionFlow(
@@ -55,22 +55,7 @@ internal class WifiPermissionFlow(
 ) {
     private val activity = context as? Activity
 
-    private var pendingAction by mutableStateOf<WifiPermissionAction?>(null)
-
-    /**
-     * `show` of the permission dialog. Only [showPrompt] raises it; it is lowered before the next step starts, so every
-     * transition out of the dialog is animated.
-     */
-    var promptVisible by mutableStateOf(false)
-        private set
-
-    /**
-     * The prompt last shown. It deliberately outlives [promptVisible] so the dialog still has text to render during its
-     * 260ms exit tween; the initial placeholder is never rendered, because [promptVisible] only becomes true through
-     * [showPrompt].
-     */
-    var prompt by mutableStateOf(WifiPermissionPrompt.Explanation)
-        private set
+    private var pendingAction: WifiPermissionAction? = null
 
     private lateinit var permissionLauncher: ManagedActivityResultLauncher<Array<String>, Map<String, Boolean>>
 
@@ -99,103 +84,84 @@ internal class WifiPermissionFlow(
      */
     fun request(action: WifiPermissionAction) {
         pendingAction = action
-        if (!systemLocationEnabled()) {
-            showPrompt(WifiPermissionPrompt.Location)
-        } else {
-            resumePending(hasSsidPermission()) {
-                // Only a request the user has already seen can be permanently denied, so the
-                // "open settings" wording is only offered after one was actually made.
-                if (locationRequested() && rationaleSuppressed()) {
-                    WifiPermissionPrompt.Settings
-                } else {
-                    WifiPermissionPrompt.Explanation
-                }
-            }
+        when {
+            !systemLocationEnabled() -> launchLocationSettings()
+            hasSsidPermission() -> completePendingAction()
+            // Only a request the user has already seen can be refused for good, so the settings
+            // detour is never the first thing a fresh tap does.
+            locationRequested() && rationaleSuppressed() -> openAppSettings()
+            else -> askPermissions()
         }
-    }
-
-    /** Confirm action of [prompt]; every branch first hides the dialog it came from. */
-    fun onPromptConfirmed() {
-        when (prompt) {
-            WifiPermissionPrompt.Denied -> showPrompt(WifiPermissionPrompt.Explanation)
-
-            // Only the explanation actually launches the OS grant request, so only it counts as
-            // "asked"; the approximate prompt is informational and re-asks every time.
-            WifiPermissionPrompt.Explanation,
-            WifiPermissionPrompt.Approximate -> {
-                promptVisible = false
-                if (prompt == WifiPermissionPrompt.Explanation) onPermissionAsked()
-                permissionLauncher.launch(requiredLocationPermissions())
-            }
-
-            WifiPermissionPrompt.Settings -> {
-                promptVisible = false
-                appSettingsLauncher.launch(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null),
-                    )
-                )
-            }
-
-            WifiPermissionPrompt.Location -> {
-                promptVisible = false
-                locationSettingsLauncher.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            }
-        }
-    }
-
-    /** Dismisses the dialog without acting; the action it was waiting for is dropped with it. */
-    fun dismissPrompt() {
-        promptVisible = false
-        pendingAction = null
     }
 
     /** Back from the system location screen: the action can run only if both prerequisites hold. */
     fun onLocationSettingsResult() {
-        if (pendingAction != null && systemLocationEnabled()) {
-            resumePending(hasSsidPermission()) { WifiPermissionPrompt.Explanation }
+        if (pendingAction == null) return
+        if (!systemLocationEnabled()) {
+            pendingAction = null
+            return
+        }
+        if (hasSsidPermission()) {
+            completePendingAction()
+        } else if (locationRequested() && rationaleSuppressed()) {
+            openAppSettings()
+        } else {
+            askPermissions()
+        }
+    }
+
+    /** The OS answered the grant request: a grant runs the action, anything else names what is still missing. */
+    fun onPermissionsResult() {
+        when {
+            hasSsidPermission() -> completePendingAction()
+
+            // A coarse-only grant still identifies the network nowhere; say so before the denial wording.
+            hasCoarsePermission() -> blocked(YumeTxt.NetworkSettings.WifiAutomation.ApproximateMessage)
+
+            rationaleSuppressed() -> {
+                blocked(YumeTxt.NetworkSettings.WifiAutomation.SettingsMessage)
+                openAppSettings()
+            }
+
+            else -> blocked(YumeTxt.NetworkSettings.WifiAutomation.DeniedMessage)
         }
     }
 
     /**
      * Back from the app-settings screen, where the permission can only have been granted by hand. A denial stays
-     * silent: the user is already on the screen that explains it, and re-prompting from there would loop, so the guard
-     * is also the whole decision.
+     * silent: the user is already on the screen that explains it, and re-prompting from there would loop.
      */
     fun onAppSettingsResult() {
-        if (pendingAction != null && hasSsidPermission() && systemLocationEnabled()) {
+        if (pendingAction == null) return
+        if (hasSsidPermission() && systemLocationEnabled()) {
             completePendingAction()
+        } else {
+            pendingAction = null
         }
     }
 
-    /** The OS answered the grant request: a grant runs the action, a denial names the next step. */
-    fun onPermissionsResult() {
-        resumePending(hasSsidPermission()) {
-            when {
-                // A coarse-only grant still identifies the network, so say so before falling back
-                // to the denial wording.
-                hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) -> WifiPermissionPrompt.Approximate
-
-                rationaleSuppressed() -> WifiPermissionPrompt.Settings
-                else -> WifiPermissionPrompt.Denied
-            }
-        }
+    private fun askPermissions() {
+        onPermissionAsked()
+        permissionLauncher.launch(requiredLocationPermissions())
     }
 
-    /**
-     * The one ladder this class exists for: once [prerequisite] holds, run the action that was waiting; until then,
-     * show [blockedPrompt]. Each return path contributes only the prerequisite it can prove and the prompt that fits
-     * where the user just came from, instead of repeating the two-branch ladder in every launcher. [blockedPrompt]
-     * stays lazy because picking it queries the OS.
-     */
-    private fun resumePending(prerequisite: Boolean, blockedPrompt: () -> WifiPermissionPrompt) {
-        if (prerequisite) completePendingAction() else showPrompt(blockedPrompt())
+    /** Reports why the pending action cannot run and forgets it, so a later tap starts a fresh ladder. */
+    private fun blocked(message: String) {
+        pendingAction = null
+        context.toast(message, Toast.LENGTH_LONG)
     }
 
-    private fun showPrompt(next: WifiPermissionPrompt) {
-        prompt = next
-        promptVisible = true
+    private fun launchLocationSettings() {
+        locationSettingsLauncher.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+    }
+
+    private fun openAppSettings() {
+        appSettingsLauncher.launch(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null),
+            )
+        )
     }
 
     private fun completePendingAction() {
@@ -208,6 +174,9 @@ internal class WifiPermissionFlow(
     }
 
     private fun hasSsidPermission(): Boolean = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun hasCoarsePermission(): Boolean =
+        hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
 
     private fun systemLocationEnabled(): Boolean =
         LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java))

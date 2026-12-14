@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationAction
 import com.github.yumeyucca.yumebox.data.model.WifiAutomationFallbackAction
 import com.github.yumeyucca.yumebox.presentation.component.*
@@ -70,6 +71,9 @@ fun WifiAutomationSettingsSection() {
 
     WifiAutomationToggleSection(
         checked = state.enabled,
+        // The automation service refuses to run outside VPN mode, so the switch must say that instead of
+        // accepting a tap that silently does nothing.
+        vpnOnly = state.runMode == RunMode.VpnService,
         onCheckedChange = { enabled ->
             if (enabled) permissionFlow.request(WifiPermissionAction.Enable) else viewModel.disable()
         },
@@ -98,25 +102,21 @@ fun WifiAutomationSettingsSection() {
         state = state,
         viewModel = viewModel,
     )
-
-    WifiPermissionDialog(
-        show = permissionFlow.promptVisible,
-        prompt = permissionFlow.prompt,
-        onDismissRequest = permissionFlow::dismissPrompt,
-        onConfirm = permissionFlow::onPromptConfirmed,
-    )
 }
 
 /** The master switch, which routes through the permission flow before enabling. */
 @Composable
 private fun WifiAutomationToggleSection(
     checked: Boolean,
+    vpnOnly: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Title(YumeTxt.NetworkSettings.WifiAutomation.Title)
     AppCard {
         AppSettingsItem(
             title = YumeTxt.NetworkSettings.WifiAutomation.EnabledTitle,
+            summary = if (vpnOnly) null else YumeTxt.NetworkSettings.WifiAutomation.VpnOnly,
+            enabled = vpnOnly,
             behavior = AppSettingsBehavior.Toggle(checked = checked, onCheckedChange = onCheckedChange),
         )
     }
