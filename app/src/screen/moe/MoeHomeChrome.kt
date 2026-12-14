@@ -186,8 +186,11 @@ internal fun MoeLaunchControls(
             modifier = Modifier.weight(1f),
             onClick = onLaunchClick,
         )
+        // The slot follows update availability only. Keying it on the runtime phase too made the
+        // weighted launch button resize on Idle -> Connecting (then back on Running), so its centred
+        // label jerked sideways the moment a launch began whenever an update was waiting.
         AnimatedVisibility(
-            visible = hasUpdate && controlState.canInteract,
+            visible = hasUpdate,
             enter =
                 fadeIn(
                     animationSpec =
