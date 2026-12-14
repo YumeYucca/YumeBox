@@ -170,7 +170,7 @@ internal fun ProxyNodesPage(
                     proxy = proxy,
                     isSelected = proxy.name == group?.now,
                     onClick = nodeClick,
-                    onTestClick = proxyViewModel::testDelay,
+                    onTestClick = proxyViewModel::testProxyDelay,
                     showCountryFlag = true,
                     compact = true,
                     modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = ProxyRowInset),
@@ -195,7 +195,7 @@ internal fun ProxyNodesPage(
                     proxies = nodes,
                     selectedProxyName = group.now,
                     onProxyClick = nodeClick,
-                    onProxyTest = proxyViewModel::testDelay,
+                    onProxyTest = proxyViewModel::testProxyDelay,
                     itemVerticalPadding = ProxyRowInset,
                 )
             }
