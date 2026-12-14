@@ -128,8 +128,6 @@ class ProxyDelayTestSession(
                         limiter.withPermit {
                             if (!isActive()) return@withPermit
                             val batch = measure(target)
-                            // One target can yield zero or many delays. Count attempts, not map entries,
-                            // and serialize notifications so concurrent probes cannot rewind the counter.
                             resultsMutex.withLock {
                                 if (!isActive()) return@withPermit
                                 results.putAll(batch)
@@ -161,7 +159,6 @@ class ProxyDelayTestSession(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            // One unreachable probe must not abort the rest of the batch.
             null
         }
 }

@@ -26,7 +26,6 @@ interface IPrivilegedService : IInterface {
         override fun asBinder(): IBinder = this
 
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-            // Shizuku asks a non-daemon user service to exit when its last client is gone.
             if (code == TRANSACTION_DESTROY) {
                 System.exit(0)
                 return true

@@ -74,7 +74,6 @@ class ProvidersViewModel(
                 return@launch
             }
 
-            // Keep cached cards mounted on refresh.
             val firstLoad = _providers.value.isEmpty()
             if (firstLoad) _uiState.update { it.copy(isLoading = true) }
             try {
@@ -96,8 +95,6 @@ class ProvidersViewModel(
                         }
                     }
             } finally {
-                // Cancellation can arrive between the query and its result; the spinner must not
-                // outlive it.
                 if (firstLoad) _uiState.update { it.copy(isLoading = false) }
             }
         }
@@ -186,8 +183,6 @@ class ProvidersViewModel(
                     }
                 }
 
-            // Merge instead of clearing: a single-provider update started before (or during) the
-            // batch may still be in flight and owns its own key.
             _uiState.update {
                 it.copy(
                     isUpdatingAll = false,

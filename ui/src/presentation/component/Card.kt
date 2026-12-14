@@ -49,8 +49,6 @@ fun AppCard(
         if (containerColor == Color.Unspecified) CardDefaults.defaultColors()
         else CardDefaults.defaultColors(color = containerColor)
     val pressFeedbackType = if (pressFeedback) PressFeedbackType.Sink else PressFeedbackType.None
-    // Miuix ships two Card overloads (inert and pressable). Calling the pressable one without
-    // onClick would be ambiguous at the call site, so the branch stays.
     if (onClick == null) {
         MiuixCard(
             modifier = resolvedModifier,

@@ -52,7 +52,6 @@ internal fun AppUpdateSheet(
     onDownload: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Starting the installer clears the update. Keep the compact panel until the sheet finishes sliding out.
     val visible = show && (state.update != null || state.isLoading)
     var lastVisible by remember { mutableStateOf<AppUpdateUiState?>(null) }
     if (visible) SideEffect { lastVisible = state }
@@ -82,9 +81,7 @@ internal fun AppUpdateSheet(
             )
         },
     ) {
-        if (refreshing) {
-            // The compact busy panel is the whole sheet while the manifest is on the wire.
-        } else if (failure != null) {
+        if (refreshing) {} else if (failure != null) {
             EmptyState(
                 scene = EmptyScene.Offline,
                 title = failure,

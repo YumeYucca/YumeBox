@@ -59,8 +59,6 @@ fun NetworkSettingsScreen(navigator: Navigator) {
     val screen by viewModel.uiState.collectAsState()
     val disableAllOverride = screen.disableAllOverride
     val runMode = screen.runMode
-    // Root modes are only selectable when root is granted; otherwise their list entries are
-    // greyed out.
     val rootAvailable = screen.rootAvailable
     val ebpfAvailable = screen.ebpfAvailable
     var showKernelDownloadSheet by remember { mutableStateOf(false) }
@@ -127,8 +125,6 @@ private fun RunModeSection(
 ) {
     Title(YumeTxt.NetworkSettings.RunMode.SectionTitle)
     AppCard {
-        // Every mode stays listed; a mode missing root or an eBPF-capable kernel is
-        // greyed out instead of hidden.
         GlassDropdownPreference(
             options =
                 RunMode.entries.map { mode ->
@@ -148,7 +144,6 @@ private fun RunModeSection(
             onSelected = viewModel::onRunModeChange,
         )
     }
-    // One short note supplementing the row above: what each mode needs.
     SectionSummary(YumeTxt.NetworkSettings.RunMode.Notice)
 }
 
@@ -165,7 +160,6 @@ private fun AdvancedOptionsSection(
         AppSettingsItem(
             title = YumeTxt.NetworkSettings.Section.VpnOptions,
             enabled = runMode != RunMode.Ebpf,
-            // Each mode's service config lives behind its own page.
             behavior =
                 AppSettingsBehavior.Navigate {
                     when (runMode) {
@@ -200,11 +194,8 @@ private fun KernelSection(
 ) {
     Title(YumeTxt.NetworkSettings.Section.Kernel)
     AppCard {
-        // Installed kernels come from the view model, which reads them off the main
-        // thread; probing them here would run an ELF scan per candidate per frame.
         val installed = screen.installedKernels.associateBy { it.id }
         val kernelIds = (listOf(KernelManager.BUNDLED_ALPHA_ID) + installed.keys).distinct()
-        // Same dropdown control as the run-mode row above.
         GlassDropdownPreference(
             options =
                 kernelIds.map { id ->
@@ -264,14 +255,8 @@ private fun KernelDownloadSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberGlasmioSheetState()
-    // The view model owns the only busy signal: a fetch or install collapses the body, then the
-    // list grows back with
-    // the same size animation. Re-opening never re-enters the busy state on its own.
     val rows = screen.kernels
     val failure = screen.kernelFailure
-    // Keep the last operation through the exit animation: a successful install clears it in the
-    // same frame the sheet
-    // hides, and without this the collapsing panel would swap to the list while sliding away.
     var lastOperation by remember(session) { mutableStateOf<KernelOperation?>(null) }
     if (show) SideEffect { lastOperation = screen.kernelOperation }
     val operation = if (show) screen.kernelOperation else lastOperation
@@ -295,7 +280,6 @@ private fun KernelDownloadSheet(
                 null -> null
             },
         endAction = {
-            // The confirmation stays a checkmark in every state; only its enabled state changes.
             AppBottomSheetConfirmAction(
                 onClick = { onDownload(selectedIds) },
                 enabled = !busy && failure == null && rows.isNotEmpty() && selectedIds.isNotEmpty(),

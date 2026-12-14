@@ -23,8 +23,6 @@ package com.github.yumeyucca.yumebox.runtime.api
 import android.content.Context
 import com.github.yumeyucca.yumebox.core.Global
 
-// Backed by the single process-wide core.Global; every new process entry point
-// (root service, content provider) must call this before touching packageName.
 fun initializeServiceGlobal(app: Context) {
     Global.init(app)
 }

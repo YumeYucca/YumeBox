@@ -74,8 +74,7 @@ internal fun ConnectionDetailSheet(
     ) {
         val staged = connection ?: return@PagerFormSheet
         val info = state.info?.takeIf { it.id == staged.id } ?: staged
-        val canStillInterrupt =
-            if (state.info?.id == staged.id) state.canInterrupt else currentCanInterrupt
+        val canStillInterrupt = if (state.info?.id == staged.id) state.canInterrupt else currentCanInterrupt
         ConnectionDetailContent(
             connectionInfo = info,
             canInterrupt = canStillInterrupt,

@@ -44,9 +44,6 @@ class NetworkSettingsController(
     fun setRunMode(mode: RunMode) {
         if (store.runMode.value == mode) return
         store.runMode.set(mode)
-        // A mode change is a live runtime operation. The RuntimeSession owns the actual
-        // stop-old-owner/start-new-owner transaction, so this controller only schedules the same
-        // debounced restart used by the other network settings.
         if (isRunning()) {
             scheduleRestart()
         }
@@ -65,8 +62,6 @@ class NetworkSettingsController(
             Result.success(Unit)
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
-            // eBPF is an explicit user-selected mode. An attach failure must remain visible;
-            // silently changing the persisted mode would make the UI claim a different datapath.
             Result.failure(error)
         }
 

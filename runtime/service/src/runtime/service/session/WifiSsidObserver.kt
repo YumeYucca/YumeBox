@@ -176,8 +176,6 @@ class WifiSsidObserver(
 
     private fun selectCapabilityObservationLocked(): WifiSsidObservation {
         if (capabilityObservations.isEmpty()) return WifiSsidObservation.NoWifi
-        // isPrimary() is a privileged System API. A normal app cannot safely choose between
-        // concurrent Wi-Fi connections, so retain the proxy state until the answer is unambiguous.
         return if (capabilityObservations.size == 1) {
             capabilityObservations.values.first()
         } else {
@@ -217,9 +215,6 @@ class WifiSsidObserver(
                     continuation.invokeOnCancellation { observer.stop() }
                     observer.start()
                 }
-                // A missing callback is a registration/permission failure, not proof that Wi-Fi is off: reporting
-                // NoWifi
-                // here would trigger the "no Wi-Fi" fallback rule for a device whose state was never observed.
             } ?: WifiSsidObservation.Unavailable
 
         /** Removes Android's legacy display quotes but preserves every other SSID byte/character. */

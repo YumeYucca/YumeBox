@@ -52,8 +52,6 @@ class AppIdentityResolver(context: Context) {
     @Volatile private var installedAppsCache: List<InstalledAppIdentity>? = null
 
     init {
-        // The caches are process-lifetime. Without a package-change hook, a rename, install or uninstall
-        // keeps feeding the old label/package into traffic stats until the process dies.
         val filter =
             IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED)

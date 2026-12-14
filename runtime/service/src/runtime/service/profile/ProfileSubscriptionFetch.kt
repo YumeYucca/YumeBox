@@ -56,8 +56,6 @@ internal suspend fun fetchSubscription(
             followRedirects = true
         }
         .use { client ->
-            // Airports gate the real config on a recognized Clash-client User-Agent; "YumeBox"
-            // gets a crippled response, so send the user's custom UA or the airport default.
             val response = client.get(url) { header(HttpHeaders.UserAgent, SubscriptionUserAgent.resolve()) }
             check(response.status.isSuccess()) { "HTTP ${response.status.value}" }
             val body = response.bodyAsText()
@@ -80,8 +78,6 @@ internal suspend fun fetchSubscription(
             val interval =
                 (headers["profile-update-interval"] ?: headers["subscription-update-interval"])?.trim()?.toLongOrNull()
 
-            // Emit the subscription-info status unconditionally: a server may send profile-title
-            // (airport name) without subscription-userinfo, and vice versa.
             onStatus(
                 FetchStatus(
                     action = FetchStatus.Action.SubscriptionInfo,
@@ -91,8 +87,6 @@ internal suspend fun fetchSubscription(
                     subUpload = fields["upload"]?.toLongOrNull(),
                     subDownload = fields["download"]?.toLongOrNull(),
                     subTotal = fields["total"]?.toLongOrNull(),
-                    // `expire` here is a Unix timestamp in SECONDS, but the UI renders
-                    // Profile.expire as epoch MILLIS — convert, or a real future date reads as 1970.
                     subExpire = fields["expire"]?.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1000L },
                     subUpdateInterval = interval,
                     subTitle = title,

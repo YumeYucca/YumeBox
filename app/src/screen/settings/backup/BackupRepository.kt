@@ -62,8 +62,6 @@ internal constructor(
 
                 val currentPayload =
                     if (strategy == BackupRestoreStrategy.Merge) storeAdapter.collectPayload() else null
-                // The rollback snapshot is private recovery state, not a shareable export: it must
-                // keep the secrets.
                 rollbackFile.outputStream().use {
                     writeCurrentBackup(it, redactRemoteSecrets = false)
                 }
@@ -178,8 +176,6 @@ internal constructor(
     }
 
     private suspend fun stopRuntimeBeforeRestore() {
-        // Swallowing cancellation here would let the restore carry on overwriting files after the
-        // caller was cancelled; only a genuine stop failure is best-effort.
         runCatching { proxyFacade.stopProxy() }.onFailure { error -> if (error is CancellationException) throw error }
         try {
             SubStoreServiceController.stopService(application)

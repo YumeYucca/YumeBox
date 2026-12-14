@@ -44,8 +44,6 @@ class PrivilegedServiceImpl : IPrivilegedService.Stub() {
             return false
         }
 
-        // The update runs on its own thread so a hanging transaction cannot block the caller's
-        // binder call forever.
         val latch = CountDownLatch(1)
         var result = false
         Thread {

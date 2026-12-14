@@ -214,7 +214,6 @@ internal fun NodeSelectableCard(
             Box(Modifier.fillMaxWidth().padding(horizontal = paddingHorizontal, vertical = paddingVertical)) {
                 content(isSelected)
             }
-            // Draw over the Miuix card, not behind its opaque fill. Compact grid cards have no tag.
             if (showBorder) {
                 Spacer(
                     Modifier.matchParentSize()
@@ -292,9 +291,6 @@ internal fun NodeCard(
                         NodeDisplayName(presentation.displayName)
                     }
 
-                    // Keep the test action visible even when the provider supplies many tags. The strip clips
-                    // instead of scrolling: a horizontally scrollable row inside the page eats the drag that
-                    // belongs to the main pager, leaving that band of the card dead to page swipes.
                     val chipSpacing = Arrangement.spacedBy(sizes.listItemVerticalMinimal)
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp20),

@@ -119,7 +119,6 @@ fun <T : Any> ConfigCardMenu(
     var expanded by remember { mutableStateOf(true) }
     var pending by remember { mutableStateOf<T?>(null) }
     val finish by rememberUpdatedState(onClosed)
-    // A partially scrolled card can be tapped below a fully clipped badge. Never wait for that badge to appear.
     val badgeBounds = remember(anchor) { anchor.bounds?.takeUnless { it.isEmpty } }
 
     AppGlassContent(backdrop) {

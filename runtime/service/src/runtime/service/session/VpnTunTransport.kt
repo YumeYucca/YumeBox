@@ -87,7 +87,6 @@ class VpnTunTransport(
             )
             if (settings.allowBypass.value) allowBypass()
             setMetered(false)
-            // Apps that honour the system proxy rather than only the tun still reach the core.
             if (settings.systemProxy.value) {
                 httpProxyPort(config)?.let { port ->
                     setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port, httpProxyExclusionList))
@@ -191,8 +190,6 @@ class VpnTunTransport(
     }
 
     private companion object {
-        // Keep in lockstep with the core's tun MTU (native/tun/tun.go). 1500 is the standard value;
-        // a jumbo 9000 MTU broke path-MTU on some paths, so both sides pin 1500.
         private const val TUN_MTU = 1500
         private const val TUN_SUBNET_PREFIX = 30
         private const val TUN_GATEWAY = "172.19.0.1"

@@ -36,9 +36,6 @@ object ProfileStore {
 
     private val mmkv by lazy { MMKV.mmkvWithID("profiles", MMKV.MULTI_PROCESS_MODE) }
 
-    // Profile metadata is read on every active-profile lookup (start, reload, notification, preview);
-    // the serialized list only changes through [saveImported], so decode it once and keep the
-    // immutable snapshot in step with the write. The backup restore writes through the same method.
     private var importedCache: List<Imported>? = null
     private var orderCache: List<UUID>? = null
 

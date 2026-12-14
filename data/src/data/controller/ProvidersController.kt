@@ -44,7 +44,7 @@ class ProvidersController(
         withContext(Dispatchers.IO) {
             try {
                 Result.success(queryProvidersAction())
-            } catch (error: Exception) { // fault barrier: injected bridge action may fail arbitrarily
+            } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Result.failure(error)
             }
@@ -82,7 +82,6 @@ class ProvidersController(
 
                 inputStream.use { input ->
                     copyBoundedAtomic(input, targetFile, maxBytes) {
-                        // The picker can outlive a profile or a switch to a remote controller.
                         check(
                             queryProvidersAction().any {
                                 it.type == provider.type &&
@@ -99,7 +98,6 @@ class ProvidersController(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                // Fault barrier: IO and path-validation failures both become Result.failure.
                 Result.failure(error)
             }
         }
@@ -110,7 +108,7 @@ class ProvidersController(
         try {
             updateProviderAction(type, name)
             Result.success(Unit)
-        } catch (error: Exception) { // fault barrier: injected update action may fail arbitrarily
+        } catch (error: Exception) {
             if (error is CancellationException) throw error
             Result.failure(error)
         }

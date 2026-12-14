@@ -165,8 +165,6 @@ private fun packageLocked(
     }
     val prepared = workspace.resolve("prepared.apk")
     rewriteApk(rewritten, prepared, additions) { name ->
-        // ServiceLoader metadata is runtime behavior (for example Sketch's HTTP and image
-        // providers); only strip the remaining dependency/signature metadata.
         (name.startsWith("META-INF/") && !name.startsWith("META-INF/services/")) ||
             name.endsWith(".kotlin_module") ||
             name.endsWith(".kotlin_builtins") ||

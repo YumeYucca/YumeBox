@@ -77,8 +77,6 @@ class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
         pollingJob?.cancel()
         watchedId = connectionId
         val initial = staged?.takeIf { it.id == connectionId }
-        // The route carries whether the core still had this connection; a missing staged snapshot
-        // (process death, or a link opened the page directly) must not disable the button.
         _uiState.value =
             ConnectionDetailState(
                 info = initial,
@@ -108,7 +106,6 @@ class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
             try {
                 if (closeConnection(connection.id)) emitEffect(Unit)
             } finally {
-                // Runs on cancellation too: a page that comes back must not show a stuck spinner.
                 _uiState.update { it.copy(isInterrupting = false) }
             }
         }
@@ -125,8 +122,7 @@ class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
             val connections =
                 try {
                     gateway.core().queryConnections().connections
-                } catch (error: Exception) { // fault barrier: a failed query is not a closed connection,
-                    // keep polling
+                } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     Timber.w(error, "Failed to query connections")
                     null
@@ -137,9 +133,6 @@ class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
                     _uiState.update { it.copy(info = match) }
                     false
                 }
-                // A successful snapshot without this id means the connection is gone, even when
-                // this page was opened from a link and never received a staged row. A failed query
-                // means we know nothing, so the loop must survive.
                 connections != null -> {
                     _uiState.update { it.copy(canInterrupt = false) }
                     true
@@ -153,8 +146,7 @@ class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
         withContext(Dispatchers.IO) {
             try {
                 gateway.core().closeConnection(id)
-            } catch (error: Exception) { // fault barrier: the button reports failure through the state it
-                // already shows
+            } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.w(error, "Failed to close connection: %s", id)
                 false

@@ -180,7 +180,6 @@ private fun ProfileTrafficSummary(
     val spacing = AppTheme.spacing
     val colorScheme = AppTheme.scheme
     val warnColor = AppTheme.colors.moe.pingWarning
-    // 剩余流量 + 到期徽章。
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -238,7 +237,6 @@ private fun ProfileTrafficSummary(
         }
     }
 
-    // 波形进度:着力色表示已用流量(文案展示的是剩余),否则会把剩余当成已用造成误导。
     if (traffic != null) {
         TrafficWaveProgress(
             ratio = traffic.usedRatio,

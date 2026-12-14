@@ -62,9 +62,6 @@ class OverrideConfigStore(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        // Restores and other writers replace the metadata/config files behind this cache. The
-        // broadcast is emitted after those writes; reloading here keeps the UI from listing the
-        // pre-change overrides until the process restarts.
         val filter = IntentFilter(Intents.actionOverrideChanged(context.packageName))
         runCatching {
             context.registerReceiver(
@@ -146,7 +143,6 @@ class OverrideConfigStore(
     override suspend fun save(config: OverrideConfig) =
         withContext(Dispatchers.IO) {
             if (BuiltInOverrideCatalog.isBuiltIn(config.id)) {
-                // Built-ins are immutable APK templates. Customization must use duplicate().
                 return@withContext
             }
 
@@ -170,7 +166,6 @@ class OverrideConfigStore(
 
     override suspend fun delete(id: String): Boolean =
         withContext(Dispatchers.IO) {
-            // Built-ins cannot be deleted from the store (UI also hides the action).
             if (BuiltInOverrideCatalog.isBuiltIn(id)) {
                 return@withContext false
             }
@@ -190,7 +185,6 @@ class OverrideConfigStore(
                 refreshConfigsFlow()
                 return@withContext false
             }
-            // The persistent snapshot is already clean; this synchronizes the binding StateFlow.
             bindingProvider.removeOverrideFromAllBindings(id)
             updateConfigsSnapshot(updatedIndex) { it.remove(id) }
             true
@@ -341,8 +335,6 @@ class OverrideConfigStore(
         .getOrNull()
 
     private fun loadUserConfigs(): List<OverrideConfig> {
-        // Never short-circuit on a missing configsDir — imported overrides live in metadata and
-        // may still resolve after the directory is recreated (e.g. first built-in materialize).
         if (!configsDir.exists()) {
             configsDir.mkdirs()
         }
@@ -361,7 +353,6 @@ class OverrideConfigStore(
 
     private fun loadBuiltInConfig(id: String): OverrideConfig? {
         val def = BuiltInOverrideCatalog.find(id) ?: return null
-        // The materialized file is synchronized with the packaged asset on every resolution.
         val file = materializeBuiltInFile(def.id)
         val content = file?.readTextOrNull() ?: readBuiltInAsset(def) ?: return null
         val now = System.currentTimeMillis()
@@ -403,7 +394,6 @@ class OverrideConfigStore(
     private fun loadMetadataIndex(): MetadataIndex =
         synchronized(OverrideMetadataFileLock.monitor) {
             when (val loaded = OverrideMetadataIO.load(metadataFile)) {
-                // Never normalize-write an empty shell over a non-empty corrupt file.
                 MetadataIndexLoad.Missing,
                 is MetadataIndexLoad.Corrupt -> MetadataIndex()
 

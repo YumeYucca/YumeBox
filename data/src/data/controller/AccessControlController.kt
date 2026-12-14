@@ -48,9 +48,6 @@ class AccessControlController(
     fun applyPackages(packages: Set<String>) {
         if (store.accessControlPackages.value == packages) return
         store.accessControlPackages.set(packages)
-        // Accept-all carries no UID list, so a package edit cannot change the running spec. A mode
-        // change still schedules (the mode is already written when this runs, so a mode change and a
-        // package edit inside one debounce window end up as one restart).
         if (store.accessControlMode.value == AccessControlMode.ALLOW_ALL) return
         scheduleApply()
     }
@@ -63,7 +60,6 @@ class AccessControlController(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                // Keep the existing session rather than applying a partial UID list; surface the failure to the UI.
                 Timber.e(error, "Access control change could not be applied")
                 _applyErrors.tryEmit(error.message ?: "Access control changes could not be applied.")
             }

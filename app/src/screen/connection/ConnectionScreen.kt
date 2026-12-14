@@ -65,8 +65,6 @@ private val ConnectionTab.label: String
 fun ConnectionScreen() {
     val viewModel = koinViewModel<ConnectionViewModel>()
     val screen by viewModel.uiState.collectAsState()
-    // Filtering and sorting a long connection list is off-main work; the state flow that used to do this in the view
-    // model is gone, so keep the projection off the composition thread here.
     val filteredConnections by
         produceState(
             initialValue = emptyList<ConnectionInfo>(),
@@ -83,20 +81,15 @@ fun ConnectionScreen() {
     var detailConnection by remember { mutableStateOf<ConnectionInfo?>(null) }
     var showDetail by remember { mutableStateOf(false) }
 
-    // Polling runs in the view model scope, so it has to stop with the screen.
     DisposableEffect(viewModel) {
         viewModel.startPolling()
         onDispose {
             viewModel.stopPolling()
-            // The query outlives this composition in the activity-scoped view model; clear it so a
-            // restored page cannot
-            // stay filtered with no visible search UI.
             viewModel.setSearchQuery("")
         }
     }
 
     fun openConnectionDetail(connection: ConnectionInfo) {
-        // Leave search mode before the sheet opens so its keyboard never races the sheet entrance.
         search.close()
         viewModel.setSearchQuery("")
         detailConnection = connection
@@ -173,12 +166,8 @@ private fun ConnectionListScaffold(
             )
         }
     ) { innerPadding ->
-        // The docked search pill follows the keyboard; without the same inset the list's last rows
-        // stay behind it.
         val imeBottom = if (search.isActive) WindowInsets.ime.asPaddingValues().calculateBottomPadding() else 0.dp
         if (filteredConnections.isEmpty()) {
-            // A lazy item wraps its content. Give the illustration the space left after measuring
-            // the tabs instead.
             val systemBottom = rememberStandalonePageMainPadding().calculateBottomPadding()
             val bottom = maxOf(innerPadding.calculateBottomPadding(), systemBottom, imeBottom)
             Column(

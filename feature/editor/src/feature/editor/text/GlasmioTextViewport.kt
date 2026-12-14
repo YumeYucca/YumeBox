@@ -21,7 +21,6 @@ internal class EditorTextPresentation(
 
     init {
         if (password) {
-            // The secure field masks Unicode code points, not UTF-16 code units.
             val count = source.codePointCount(0, source.length)
             boundaries =
                 if (count == source.length) null
@@ -47,8 +46,6 @@ internal class EditorTextPresentation(
     fun transformedToOriginal(offset: Int): Int =
         boundaries?.let { it[offset.coerceIn(it.indices)] } ?: mapEdit(offset, 2)
 
-    // Each change is an ordered pair of half-open ranges: original then formatted.
-    // Inside an insertion/replacement use its leading edge; its trailing edge maps exactly.
     private fun mapEdit(offset: Int, from: Int): Int {
         val ranges = edits ?: return offset
         val to = 2 - from
@@ -161,10 +158,8 @@ internal fun visibleTextWindow(
 
     fun range(from: Int, to: Int, padding: Float): TextRange {
         if (wrap) {
-            // 视觉行已经对应实际屏幕排版；不能扩成整逻辑行，否则压缩 JSON 会退回全文着色。
             return TextRange(original(layout.getLineStart(from)), original(layout.getLineEnd(to)))
         }
-        // 不换行的超长行只取水平视口两端。跨多行的连续 range 仍会包含中间整行。
         fun hit(line: Int, x: Float): Int =
             original(
                 layout

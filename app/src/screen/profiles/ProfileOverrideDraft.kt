@@ -166,7 +166,6 @@ internal constructor(
                         )
                 }
                     .onFailure { error ->
-                        // Leaving the screen cancels the save; that is not a save failure.
                         if (error is CancellationException) throw error
                         context.toast(error.message ?: YumeTxt.Util.Error.UnknownError)
                     }

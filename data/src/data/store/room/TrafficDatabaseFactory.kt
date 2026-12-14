@@ -62,7 +62,6 @@ private val TRAFFIC_MIGRATION_1_2 =
 private val TRAFFIC_MIGRATION_2_3 =
     object : Migration(2, 3) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            // Route-granular daily rows never had a reader; the tables were written on every traffic batch.
             db.execSQL("DROP TABLE IF EXISTS `route_traffic_daily`")
         }
     }

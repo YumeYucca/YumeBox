@@ -85,15 +85,11 @@ class ProxyTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val state = RuntimeCoordinator.state.value
-        // A second tap while a start is still coming up supersedes it; any other in-flight toggle
-        // absorbs the tap. The superseded job is cancelled so the two cannot interleave.
         if (toggleJob?.isActive == true && state.phase != RuntimePhase.Starting) return
         toggleJob?.cancel()
 
         toggleJob = scope.launch {
             if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
-                // The remote controller owns the runtime, so this tile has nothing it can stop.
-                // Flipping the label to "click to stop" promised an action nothing performed.
                 Timber.i("Tile tap ignored: the remote controller owns the runtime")
                 return@launch
             }
@@ -112,8 +108,6 @@ class ProxyTileService : TileService() {
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                // fault barrier: the tile must fall back to the real state instead of crashing
-                // the SystemUI-bound service.
                 Timber.e(error, "Error toggling proxy from tile")
             } finally {
                 render(RuntimeCoordinator.state.value, RuntimeCoordinator.routeNow() == RuntimeRoute.Remote)
@@ -142,7 +136,6 @@ class ProxyTileService : TileService() {
         remoteActive: Boolean,
     ) {
         if (remoteActive) {
-            // The remote controller owns the runtime; a tap is ignored, so do not promise "stop".
             showTile(active = true, YumeTxt.Feature.RemoteController.Section)
             return
         }

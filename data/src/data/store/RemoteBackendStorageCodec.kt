@@ -81,8 +81,6 @@ internal class RemoteBackendStorageCodec {
                     },
             )
         }
-        // A failed decrypt is not cached: Keystore can transiently reject an operation, and the
-        // original code retried on the next read instead of pinning an empty secret for the process.
         if (!decryptionFailed) {
             cachedEncoded = encoded
             cachedBackends = decoded
@@ -96,9 +94,6 @@ internal class RemoteBackendStorageCodec {
         json: Json,
         backends: List<RemoteBackend>,
     ): String {
-        // Re-encrypting every unchanged secret would hit Android Keystore on the caller's thread for
-        // an edit that only changed a name or protocol. Reuse the ciphertext when the decoded
-        // backend (including its secret) is unchanged.
         val previousSecretById = cachedBackends.associate { it.id to it.secret }
         val nextCiphertexts = HashMap<String, String>(backends.size)
         val encoded =
@@ -136,8 +131,6 @@ internal class RemoteBackendStorageCodec {
         val host: String,
         val port: Int,
         val protocol: RemoteProtocol = RemoteProtocol.HTTP,
-        // Legacy field: decoded once and omitted from every new write. PersistedJson has
-        // encodeDefaults on, so the default value alone would still emit `"secret":null`.
         @EncodeDefault(EncodeDefault.Mode.NEVER) val secret: String? = null,
         val secretCiphertext: String = "",
     )
@@ -195,7 +188,6 @@ internal object RemoteBackendSecretCipher {
                 generateKey()
             }
         } catch (generationError: Throwable) {
-            // Another process may have created the alias between getKey and generateKey.
             return (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: throw generationError
         }
         return (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: error("Android Keystore did not retain $KEY_ALIAS")

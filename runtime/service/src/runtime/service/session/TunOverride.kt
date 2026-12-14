@@ -52,9 +52,6 @@ object TunOverride {
                 "auto-route" to config.autoRoute,
                 "strict-route" to config.strictRoute,
                 "auto-redirect" to config.autoRedirect,
-                // Tun mode replaces the VpnService's per-socket protect with auto-detect-interface:
-                // the core follows the real default route so its own egress never loops into the
-                // tun.
                 "auto-detect-interface" to true,
                 "dns-hijack" to config.dnsHijack,
                 "inet4-address" to config.inet4Address,
@@ -73,11 +70,6 @@ object TunOverride {
             tun["route-exclude-address"] = config.routeExcludeAddress
         }
 
-        // DNS follows the user's mode (redir-host works out of the box; fake-ip needs pool +
-        // filter).
-        // `enable` here suppresses the compiler's fake-ip injection, so it backfills the nameserver
-        // when
-        // this leaves it empty (patch_static_runtime) — the resolver is never left crippled.
         val fakeIp = config.dnsMode == TunDnsMode.FakeIp
         val dns =
             linkedMapOf<String, Any?>(

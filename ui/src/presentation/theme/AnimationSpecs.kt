@@ -32,8 +32,6 @@ object AnimationSpecs {
     val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
     val StandardEasing = FastOutSlowInEasing
 
-    // FastOutSlowInEasing is exactly CubicBezierEasing(0.4, 0, 0.2, 1); the legacy sheets ask
-    // for that same curve under an older name, so alias it rather than build a second instance.
     val Legacy = StandardEasing
 
     object TopBar {

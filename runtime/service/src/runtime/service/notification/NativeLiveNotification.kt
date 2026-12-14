@@ -51,7 +51,6 @@ internal object NativeLiveNotification {
         criticalText: String,
     ) {
         builder.setShortCriticalText(criticalText)
-        // ColorOS also reads this extra when deciding whether to promote the card.
         builder.addExtras(Bundle().apply { putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true) })
         builder.setRequestPromotedOngoing(true)
     }

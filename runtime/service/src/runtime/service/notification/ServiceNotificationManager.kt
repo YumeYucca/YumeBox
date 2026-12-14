@@ -75,12 +75,8 @@ class ServiceNotificationManager(
     private val serviceStore by lazy { ServiceStore() }
     private val appSettings by lazy { AppSettingsStore.shared }
     private val notificationManager by lazy { NotificationManagerCompat.from(service) }
-    // Once released, the traffic updater must never notify() again — otherwise a tick that was mid
-    // queryTrafficNow() (IPC to the core) when the service stopped can re-post the ongoing
-    // notification AFTER stopForeground(REMOVE), leaving it stuck on screen.
     @Volatile private var released = false
 
-    // Cached so the island payload does not trigger a core IPC on every traffic tick.
     private var currentNode: String? = null
     private var currentNodeUpdatedAt = 0L
 
@@ -101,9 +97,6 @@ class ServiceNotificationManager(
         )
     }
 
-    // The initial notification backs startForeground() inside onCreate: any throw before that
-    // call crashes the app with a foreground-service contract violation, so this path must
-    // stay free of MMKV/DAO reads. The enriched content follows via the traffic updater.
     fun createInitialNotification(): Notification =
         buildNotification(
             presentation =
@@ -111,7 +104,6 @@ class ServiceNotificationManager(
                     profileName = service.applicationInfo.loadLabel(service.packageManager).toString(),
                     status = YumeTxt.Service.Notification.Running,
                 ),
-            // Do not promote the startup placeholder before real traffic values are available.
             promoteLiveUpdate = false,
         )
 
@@ -122,7 +114,6 @@ class ServiceNotificationManager(
                     refreshRunningNotification()
                 }
             } finally {
-                // Cancellation must not skip the restore. A cancelled withLock returns immediately.
                 withContext(NonCancellable) { releaseBypass() }
             }
         }
@@ -150,7 +141,6 @@ class ServiceNotificationManager(
     }
 
     private suspend fun loadFrame(): NoticeFrame {
-        // Reading the profile deserializes the whole stored list, so resolve it only once.
         val profile = resolveProfile()
         val profileName = profile?.name?.takeIf { it.isNotBlank() } ?: YumeTxt.Service.Notification.UnknownProfile
         if (!shouldShowTrafficNotification()) {
@@ -206,10 +196,6 @@ class ServiceNotificationManager(
     }
 
     private suspend fun refreshRunningNotification() {
-        // This notification belongs to a running foreground service. Re-post it through
-        // startForeground() instead of NotificationManager.notify(): Android may defer ordinary
-        // notify() updates after the app leaves the foreground, while startForeground() remains
-        // the service-owned update path even when POST_NOTIFICATIONS is denied.
         if (released) return
         val frame = loadFrame()
         if (released) return
@@ -222,8 +208,6 @@ class ServiceNotificationManager(
     private suspend fun postIsland(frame: NoticeFrame.Island) {
         val held = acquireBypass()
         if (released) return
-        // Expand once, and only after the bypass is actually held. A failed acquire still posts
-        // the text once; the next tick retries the bypass without replaying the expand.
         val promote = held && !islandShown
         if (!promote && frame == lastFrame) return
         deliver(islandNotification(frame.running, promote))
@@ -258,15 +242,12 @@ class ServiceNotificationManager(
         running: NotificationPresentation.Running,
         promote: Boolean,
     ): Notification {
-        // The island and native live-update card would duplicate each other on HyperOS.
         val notification = buildNotification(running, promoteLiveUpdate = false)
         HyperOsIsland.applyExtras(service, notification, running, smallIconRes(), promote)
         return notification
     }
 
     private fun deliver(notification: Notification) {
-        // The service may have stopped during the (possibly slow) core query; a startForeground()
-        // now would resurrect the notification.
         if (!released) {
             service.startForeground(config.notificationId, notification)
         }
@@ -312,7 +293,6 @@ class ServiceNotificationManager(
                 .setContentText(presentation.content)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(presentation.expandedText))
                 .setSmallIcon(smallIconRes())
-                // Keep the expanded header's small icon white.
                 .setColor(Color.WHITE)
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
@@ -330,20 +310,16 @@ class ServiceNotificationManager(
                     criticalText = presentation.criticalText,
                 )
         if (liveUpdate) {
-            // Text-only action for the live-update card.
             builder.addAction(
                 0,
                 whiteActionLabel(YumeTxt.Service.Notification.SelectNode),
                 selectNodeIntent,
             )
         }
-        // Promoted cards hide the timestamp; standard notifications keep it.
         builder.setShowWhen(!liveUpdate)
         return builder.build()
     }
 
-    // startForeground() must never trip before the first frame, so a preference read failure falls
-    // back to the default logo.
     private fun smallIconRes(): Int = runCatching { ServiceLogoIcons.resId() }.getOrDefault(R.drawable.ic_logo_service)
 
     private fun whiteActionLabel(text: String): CharSequence =
@@ -364,7 +340,6 @@ class ServiceNotificationManager(
             return currentNode
         }
         currentNodeUpdatedAt = now
-        // A failed probe keeps the previous node name; cancellation still propagates.
         runCatching { core.queryAllProxyGroups() }
             .onFailure { error -> if (error is CancellationException) throw error }
             .onSuccess { groups -> currentNode = groups.map { it.toInfo() }.resolvePrimaryNode()?.name }
@@ -385,11 +360,8 @@ class ServiceNotificationManager(
          */
         private const val ISLAND_SETTLE_DELAY_MS = 100L
 
-        // Channel ids shipped before the YumeBox rebrand; deleted on channel creation so
-        // upgraded installs don't keep orphaned "Clash ..." entries in notification settings.
         private val legacyChannelIds = listOf("clash_vpn_service", "clash_http_service")
 
-        // Resolving the node costs a core IPC listing all proxy groups.
         private const val CURRENT_NODE_REFRESH_MS = 2500L
 
         val vpnConfig =

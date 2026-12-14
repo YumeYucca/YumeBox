@@ -108,7 +108,6 @@ internal fun ProvidersPageContent(
         }
     }
 
-    // The originating card can leave the viewport while the system picker is open.
     var pending by rememberSaveable { mutableStateOf<Provider?>(null) }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -121,7 +120,6 @@ internal fun ProvidersPageContent(
         picker.launch("*/*")
     }
     val (proxies, rules) = remember(providers) { providers.partition { it.type == Provider.Type.Proxy } }
-    // SmallTitle and AppCard already supply their own horizontal insets.
     ScreenLazyColumn(
         lazyListState = listState,
         scrollBehavior = scrollBehavior,

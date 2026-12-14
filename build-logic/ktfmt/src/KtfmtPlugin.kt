@@ -15,8 +15,6 @@ import org.gradle.api.tasks.UntrackedTask
 
 class KtfmtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
-        // Resolved in its own configuration and loaded through an isolated class loader: ktfmt parses with
-        // Kotlin 2.3.20, which must not meet the Kotlin Gradle plugin's compiler on the build classpath.
         val ktfmtVersion =
             project.extensions
                 .getByType(VersionCatalogsExtension::class.java)
@@ -29,8 +27,6 @@ class KtfmtPlugin : Plugin<Project> {
                 configuration.isCanBeConsumed = false
                 configuration.isCanBeResolved = true
                 configuration.isVisible = false
-                // ktfmt publishes a plain POM graph and a self-contained shadow jar; the shadow jar
-                // needs no variant negotiation for its Kotlin compiler, guava and google-java-format.
                 configuration.attributes.attribute(
                     Attribute.of("org.gradle.dependency.bundling", String::class.java),
                     Bundling.SHADOWED,

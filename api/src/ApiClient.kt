@@ -128,7 +128,7 @@ class ApiClient(
         if (response.isBlank()) return JsonNull
         return try {
             json.parseToJsonElement(response)
-        } catch (error: Exception) { // fault barrier: any parse failure must surface as a protocol error
+        } catch (error: Exception) {
             throw ApiProtocolException(error)
         }
     }

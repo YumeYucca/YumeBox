@@ -37,7 +37,6 @@ fun planBuild(request: BuildRequest): BuildPlan {
     val number = request.buildNumber.nonBlank()?.toInt() ?: 0
     require(number >= 0) { "build.number must not be negative" }
     val hash = request.buildHash.nonBlank()?.take(8)
-    // Keep in sync with reusable-prepare-publish.yml.
     val branch = request.buildBranch?.lowercase()?.replace(Regex("[^a-z0-9]+"), "-")?.trim('-')?.nonBlank()
     return BuildPlan(
         versionCode = Math.addExact(request.versionCodeEpoch, number),

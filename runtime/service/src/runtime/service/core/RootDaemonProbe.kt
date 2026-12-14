@@ -32,7 +32,6 @@ internal object RootDaemonProbe {
     fun trackedAlive(): Boolean {
         val record = RootDaemonState.load() ?: return false
         if (record.pid <= 0) return false
-        // Unknown counts as alive: never launch a second daemon on top of one this shell cannot inspect.
         return identity(record) != false
     }
 
@@ -111,7 +110,6 @@ internal object RootDaemonProbe {
         repeat(attempts) { attempt ->
             val result = exec("kill -0 $pid") ?: return false
             if (!result.isSuccess) {
-                // A denied root shell cannot signal the pid (EPERM); only a missing /proc entry proves death.
                 val exists = exec("test -e /proc/$pid") ?: return false
                 if (!exists.isSuccess) return true
             }
@@ -124,7 +122,6 @@ internal object RootDaemonProbe {
         val alive = exec("kill -0 $pid") ?: return PidState.Unreachable
         if (!alive.isSuccess) {
             val exists = exec("test -e /proc/$pid") ?: return PidState.Unreachable
-            // Exists but unsignalable: unknown liveness, never "gone".
             return if (exists.isSuccess) PidState.Unreachable else PidState.Gone
         }
         val link = exec("readlink /proc/$pid/exe") ?: return PidState.Unreachable
@@ -134,7 +131,6 @@ internal object RootDaemonProbe {
     }
 
     private fun startTimeMatches(record: RootDaemonState.Record): Boolean? {
-        // A command failure is unknown, not evidence that the pid was reused; false would discard the record.
         val stat = exec("cat /proc/${record.pid}/stat") ?: return null
         if (!stat.isSuccess) return null
         val ticks = startTimeTicks(stat.out.joinToString(" ")) ?: return null
@@ -168,7 +164,6 @@ internal object RootDaemonProbe {
     @Volatile private var liveness: Liveness? = null
 
     private val EXECUTABLE_NAMES = setOf(CoreArtifacts.SHELL_NAME, "mihomo")
-    // After stripping "pid (comm) ", index 0 is field 3 (state), so field 22 is index 19.
     private const val START_TIME_INDEX_AFTER_COMM = 19
     private const val CACHE_MS = 400L
     private const val POLL_MS = 50L

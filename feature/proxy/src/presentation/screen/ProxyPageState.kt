@@ -95,14 +95,11 @@ internal fun rememberProxyPageState(
     visibleProxyGroups: List<ProxyGroupInfo>,
     selectionController: SelectedGroupController,
 ): ProxyPageState {
-    // An empty group has nothing to show and nothing to pick; only when every group is empty does the page still show
-    // them, so its "no nodes" state has a reason to exist behind the switcher.
     val groups =
         remember(visibleProxyGroups) {
             visibleProxyGroups.filter { group -> group.proxies.isNotEmpty() }.ifEmpty { visibleProxyGroups }
         }
     val activeGroup = rememberActiveProxyGroup(groups, selectionController)
-    // zashboard 式拆分:策略组 = 成员里含其他分组;节点组 = 成员全是节点(典型如地域组)。
     val sections =
         remember(groups) {
             val (policies, nodeGroups) = groups.partition { group -> group.proxies.any { it.isProxyGroup } }
@@ -119,8 +116,6 @@ internal fun rememberProxyPageState(
     LaunchedEffect(activeGroup?.name) {
         activeGroup?.let { group -> proxyViewModel.refreshGroup(group.name) }
     }
-    // A new group starts at its top with a clean node filter. Only a live switch resets: a restored composition
-    // keeps the scroll position saved by the page's own state, and the split master's query filters groups.
     val currentGroupName = activeGroup?.name
     val previousGroupName = remember { mutableStateOf(currentGroupName) }
     LaunchedEffect(pane, currentGroupName) {

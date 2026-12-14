@@ -46,7 +46,6 @@ object MoeWallpaperImporter {
     private val revision = MutableStateFlow(0L)
     internal val localRevision = revision.asStateFlow()
 
-    // The URI stays the same across imports, startup recovery and backup restores.
     internal fun replaceLocal(context: Context, input: InputStream): String {
         val target = context.moeWallpaperFile()
         val temporary = File.createTempFile("wallpaper-", ".tmp", target.parentFile)
@@ -68,8 +67,6 @@ object MoeWallpaperImporter {
                 }
             }
                 .onFailure { error ->
-                    // Cancellation is not an import failure: reporting null here would make the
-                    // caller keep the old wallpaper as if the copy had simply failed.
                     if (error is CancellationException) throw error
                 }
                 .getOrNull()

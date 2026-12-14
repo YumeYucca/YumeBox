@@ -13,8 +13,6 @@ kotlin {
     sourceSets.named("main") { kotlin.setSrcDirs(listOf("src")) }
 }
 
-// ktfmt is not on the plugin classpath: KtfmtPlugin resolves it into the isolated `ktfmtRuntime`
-// configuration at execution time, so its Kotlin compiler cannot clash with the Gradle one.
 
 gradlePlugin {
     plugins {

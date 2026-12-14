@@ -61,7 +61,6 @@ internal fun WifiScanSheet(
     var selectedSsid by remember(session) { mutableStateOf<String?>(null) }
     var action by remember(session) { mutableStateOf(WifiAutomationAction.Start) }
     var profileUuid by remember(session) { mutableStateOf<String?>(null) }
-    // A scan the platform refuses is announced by the screen's toast; the sheet closes instead of drawing the failure.
     LaunchedEffect(phase) {
         if (phase == WifiScanPhase.Unavailable) onDismiss()
     }
@@ -109,9 +108,6 @@ internal fun WifiScanSheet(
                 WifiScanPhase.Empty -> WifiSheetNotice(YumeTxt.NetworkSettings.WifiAutomation.ScanEmpty)
 
                 is WifiScanPhase.Results -> {
-                    // Always composed: the picker describes the rule being added, not the row being
-                    // tapped, and a reveal here would shift the list under the finger on every
-                    // selection.
                     WifiActionEditor(
                         action = action,
                         onActionChange = { action = it },
@@ -298,8 +294,6 @@ private fun WifiActionEditor(
     profileUuid: String?,
     onProfileUuidChange: (String?) -> Unit,
 ) {
-    // One column, because the sheet reveals the editor through AnimatedVisibility, which stacks its
-    // children on top of each other instead of arranging them.
     Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.space12)) {
         ImportTypeRow(
             title = YumeTxt.NetworkSettings.WifiAutomation.ActionTitle,
@@ -323,4 +317,3 @@ private fun WifiActionEditor(
         }
     }
 }
-

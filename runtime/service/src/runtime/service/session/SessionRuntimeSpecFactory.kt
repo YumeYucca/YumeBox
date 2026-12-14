@@ -69,8 +69,6 @@ class SessionRuntimeSpecFactory(
                 compiledConfigPipeline.resolveOverrideSpecs(profile.uuid.toString())
             }
         val tunConfig = if (!skipModePatches && runMode == RunMode.Tun) buildTunConfig() else null
-        // Mode/system fragments first; app global-ua always last so it beats subscription + user
-        // overrides and survives disable-all (core provider refresh must use the same UA).
         val modeOverrides =
             when {
                 tunConfig != null -> {
@@ -94,7 +92,6 @@ class SessionRuntimeSpecFactory(
             ageSecretKey = profile.ageSecretKey?.trim()?.takeIf { it.isNotEmpty() },
             overrideSpecs = overrideSpecs,
             runMode = runMode,
-            // eBPF keeps the profile authoritative; Root Tun only skips patches for disable-all.
             skipRuntimePatches = skipRuntimePatches,
             preview = preview,
         )
@@ -206,7 +203,6 @@ class SessionRuntimeSpecFactory(
     )
 
     private companion object {
-        // Pre-fix default that only covered owner + common work-profile id.
         private val LEGACY_INCLUDE_ANDROID_USERS = listOf(0, 10)
     }
 

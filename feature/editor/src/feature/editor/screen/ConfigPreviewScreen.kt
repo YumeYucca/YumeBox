@@ -79,7 +79,6 @@ fun ConfigPreviewScreen(
                             navigator.navigateUp()
                         }
                         .onFailure { error ->
-                            // Leaving the screen cancels this scope; that is not a save failure.
                             if (error is CancellationException) throw error
                             context.toast(error.message ?: YumeTxt.Editor.Message.SaveFailed, Toast.LENGTH_LONG)
                         }

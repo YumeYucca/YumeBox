@@ -9,9 +9,6 @@ android {
     namespace = "com.github.yumeyucca.yumebox"
     defaultConfig {
         applicationId = "com.github.yumeyucca.yumebox"
-        // Package tasks rewrite the manifest with the full version (epoch + build number). A plain
-        // assembleRelease must still carry the product version instead of the 1/build-input default,
-        // otherwise an installed compile-only APK reports itself as a newer build.
         val product = providers.fileContents(rootProject.layout.projectDirectory.file("product.properties")).asText
         versionCode =
             product.map { text ->

@@ -107,7 +107,6 @@ class CoreProcess(private val context: Context) {
         try {
             val home = prepareHome(clearCoreLog = true)
             val sock = File(home, SOCK).absolutePath
-            // The profile's own `secret:` is the only bearer; it stays out of argv either way.
             val secret = controllerSecretFromConfig(config)
 
             val args =
@@ -131,13 +130,8 @@ class CoreProcess(private val context: Context) {
             val proc = spawn(home, args)
             running = proc
 
-            // Stream config over the socketpair (in memory), then the TUN fd as a terminating
-            // SCM_RIGHTS message. The core dups the fd; the app closes its own copy in finally.
             val handoff = runCatching {
                 val channel = Channel(proc.channelFd)
-                // sendmsg is blocking and the lifecycle lock is held: a child that never drains the
-                // socket must not hang start/stop forever. Bound the write, then kill the child and
-                // shut the channel down so the writer thread can return.
                 val writer =
                     Executors.newSingleThreadExecutor(
                         ThreadFactory { runnable ->
@@ -224,8 +218,6 @@ class CoreProcess(private val context: Context) {
                     val reqId = readIntBE(buffer, 0)
                     val attachedFd = result.fd
                     when (buffer[4]) {
-                        // VpnService.protect talks directly to netd's fwmarkd socket: handle inline
-                        // with zero heap allocation, zero thread hop, and no queued-fd leak window.
                         OP_PROTECT -> {
                             val ok =
                                 if (result.count == RPC_HEADER_SIZE && attachedFd >= 0) {
@@ -237,8 +229,6 @@ class CoreProcess(private val context: Context) {
                             writeInlineStatus(channel, statusReply, reqId, if (ok) STATUS_OK else STATUS_FAILED)
                         }
 
-                        // ConnectivityManager / PackageManager queries cross Binder into system_server:
-                        // offload to the bounded pool so slow owner lookups never stall protect().
                         OP_OWNER_QUERY -> {
                             if (attachedFd >= 0) closeReceivedFd(attachedFd)
                             val parsed = parseBinaryOwnerRequest(buffer, result.count)
@@ -303,8 +293,6 @@ class CoreProcess(private val context: Context) {
             }
             protected
         } catch (error: Exception) {
-            // A refused/failed protect is one RPC failure, not a reason to tear down the owner loop: the core would
-            // lose protection for every later socket. Reply failed and keep serving.
             Timber.tag(TAG).w(error, "core socket protection failed")
             false
         } finally {
@@ -346,7 +334,6 @@ class CoreProcess(private val context: Context) {
     )
 
     private fun parseBinaryOwnerRequest(buffer: ByteArray, length: Int): ParsedOwnerRequest? {
-        // [4B reqId][1B op][1B proto][1B srcLen][srcIP][2B srcPort][1B dstLen][dstIP][2B dstPort]
         if (length < 13) return null
         val protocol = buffer[5].toInt() and 0xFF
         var offset = 6
@@ -358,7 +345,6 @@ class CoreProcess(private val context: Context) {
         val srcPort = ((buffer[offset++].toInt() and 0xFF) shl 8) or (buffer[offset++].toInt() and 0xFF)
 
         val dstLen = buffer[offset++].toInt() and 0xFF
-        // ConnectivityManager.getConnectionOwnerUid requires identical address families and non-zero ports.
         if (dstLen != srcLen || offset + dstLen + 2 > length) return null
         val dstIp = InetAddress.getByAddress(buffer.copyOfRange(offset, offset + dstLen))
         offset += dstLen
@@ -413,11 +399,6 @@ class CoreProcess(private val context: Context) {
         val sock = File(home, SOCK).absolutePath
         val secret = controllerSecretFromConfig(config)
 
-        // A detached `su` daemon can't inherit the config socketpair the VPN core streams over, so
-        // hand the compiled config (proxy secrets) through a named pipe instead of a file: the core
-        // reads it once via --config and nothing is ever written to disk — the same
-        // no-plaintext-at-rest posture as VPN. Drop any legacy plaintext run.yaml an older build
-        // left behind.
         File(home, LEGACY_ROOT_CONFIG).delete()
         val fifo = File(home, ROOT_CONFIG_PIPE).apply { delete() }
         Os.mkfifo(fifo.absolutePath, ROOT_PIPE_MODE)
@@ -441,9 +422,6 @@ class CoreProcess(private val context: Context) {
             error("root core launch failed (success=${result.isSuccess} out=${result.out})")
         }
 
-        // Feed the config into the pipe; the core's ReadFile blocks until we open+write. Run it on
-        // a daemon thread with a timeout so a core that died on launch (no reader) can't block the
-        // caller forever; then unlink the pipe node (it holds nothing at rest either way).
         val writer = Thread {
             runCatching {
                 FileOutputStream(fifo).use { it.write(config.toByteArray(Charsets.UTF_8)) }
@@ -456,8 +434,6 @@ class CoreProcess(private val context: Context) {
             }
         writer.join(FIFO_WRITE_TIMEOUT_MS)
         if (writer.isAlive) {
-            // The daemon never opened the pipe. Kill it before opening the read end: consuming the config while a live
-            // reader could still arrive would unlink the FIFO under it and strand the daemon on a dead inode.
             Timber.tag(TAG).w("root config handoff timed out; killing pid %d", pid)
             runCatching { Shell.cmd("kill -KILL $pid").exec() }
             try {
@@ -519,8 +495,6 @@ class CoreProcess(private val context: Context) {
                 return
             }
 
-            // The app owns the parent directory, so it can replace a stale root-owned cache even
-            // when root access has since been revoked. This only discards an inaccessible cache.
             check(cache.delete()) { "Unable to replace inaccessible selector cache" }
             Timber.tag(TAG).w("discarded inaccessible selector cache after ownership repair failed")
         }
@@ -631,7 +605,6 @@ class CoreProcess(private val context: Context) {
         var current: CoreEndpoint? = null
             private set(value) {
                 field = value
-                // All local profiles share the same socket, but never their upload destinations.
                 controller?.invalidateProviderList()
             }
 
@@ -747,8 +720,6 @@ class CoreProcess(private val context: Context) {
         private const val VPN_STOP_KILL_WAIT_MS = 500L
         private const val VPN_STOP_POLL_MS = 25L
 
-        // Config is delivered over this named pipe (never persisted); LEGACY_ROOT_CONFIG is the old
-        // plaintext file, deleted on launch. 0600 = owner-only (app creates it, root reads it).
         private const val ROOT_CONFIG_PIPE = "run.pipe"
         private const val LEGACY_ROOT_CONFIG = "run.yaml"
         private const val ROOT_PIPE_MODE = 384

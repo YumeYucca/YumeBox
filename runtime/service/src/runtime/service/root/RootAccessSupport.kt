@@ -26,8 +26,6 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 object RootAccessSupport {
-    // tryResume/completeResume (internal API): the libsu shell callback may fire after the
-    // caller was cancelled, so the resume must be race-safe rather than throw.
     @OptIn(InternalCoroutinesApi::class)
     suspend fun isGranted(): Boolean = suspendCancellableCoroutine { continuation ->
         fun resume(granted: Boolean) {

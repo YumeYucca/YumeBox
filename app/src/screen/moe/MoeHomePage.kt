@@ -79,8 +79,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
-// The moe home backs its translucent cards with paper white in light mode; the themed surface
-// reads as grey next to the wallpaper.
 private val MoeHomeSurfaceLight = Color.White
 
 @Composable
@@ -115,7 +113,6 @@ fun MoeHomePage(
 
     val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val statusBarTop = if (statusBarSpacing) statusBarInset else MoeUi.Hero.containerHorizontalInset
-    // The window picks the layout once here; neither layout composable inspects the window mode.
     val homeLayout =
         if (windowLayoutMode.usesSplitShell) {
             MoeHomeLayoutMode.Tablet
@@ -129,9 +126,6 @@ fun MoeHomePage(
     var showUpdateSheet by remember { mutableStateOf(false) }
     var wallpaperRefreshKey by remember { mutableIntStateOf(0) }
 
-    // A refresh started from the update button must close when the check finds no release. The
-    // button's action is remembered separately, so keying the sheet state on the version code
-    // left it pointing at a stale state object.
     LaunchedEffect(update?.versionCode, appUpdate.isLoading) {
         if (update == null && !appUpdate.isLoading) showUpdateSheet = false
     }
@@ -170,7 +164,6 @@ fun MoeHomePage(
     }
 
     val isRunning = screen.controlState == HomeProxyControlState.Running
-    // Tick at 1s only while visibly showing live running duration; otherwise update at minute boundaries.
     val nowState =
         produceState(
             initialValue = System.currentTimeMillis(),
@@ -206,8 +199,6 @@ fun MoeHomePage(
     val handlePageChange = LocalHandlePageChange.current
     val rootNavigator = LocalNavigator.current
     val detailNavigator = LocalDetailNavigator.current
-    // Settings is no longer a pager tab: the sidebar entry pushes it as a standalone page
-    // (replacing the detail pane inside the tablet shell).
     val openSettingsPage: () -> Unit =
         remember(rootNavigator, detailNavigator) {
             val targetNavigator = detailNavigator ?: rootNavigator
@@ -230,8 +221,6 @@ fun MoeHomePage(
             label = "moe_sidebar_toggle",
         )
 
-    // Order matters: stopping must never wait on the profile list, and a remote controller only
-    // mirrors another device's state instead of toggling it.
     val handleProxyAction: () -> Unit = {
         val profile = screen.recommendedProfile
         when {
@@ -255,8 +244,6 @@ fun MoeHomePage(
         }
     }
 
-    // The long press, the palette entry and the edit sheet's wallpaper tile all land in the
-    // appearance editor itself; picking a picture happens from the editor's own tool row.
     val openWallpaperEditor: () -> Unit =
         remember(rootNavigator, wallpaperUri, wallpaperZoom, wallpaperBiasX, wallpaperBiasY) {
             {
@@ -391,7 +378,6 @@ private fun HomeStatusBarAppearance(
             bar.isAppearanceLightStatusBars = !heroOwnsStatusBar && !isDarkHomeSurface
         }
     }
-    // Remembered so dispose restores the latest appearance instead of the first composed one.
     val currentIsDarkHomeSurface by rememberUpdatedState(isDarkHomeSurface)
     DisposableEffect(controller) {
         onDispose {

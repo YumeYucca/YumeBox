@@ -91,7 +91,6 @@ class UnixDomainSocket(private val path: String) : Socket(null as SocketImpl?) {
         connection = null
     }
 
-    // --- Socket contract OkHttp probes; unix sockets have no meaningful TCP semantics ---
     override fun setTcpNoDelay(on: Boolean) = Unit
 
     override fun getTcpNoDelay(): Boolean = true
@@ -131,7 +130,7 @@ class UnixDomainSocket(private val path: String) : Socket(null as SocketImpl?) {
                 throw IOException(e)
             }
 
-        override fun close() = Unit // fd is owned by the socket
+        override fun close() = Unit
     }
 
     private class FdOutputStream(private val fd: FileDescriptor) : OutputStream() {
@@ -152,6 +151,6 @@ class UnixDomainSocket(private val path: String) : Socket(null as SocketImpl?) {
             }
         }
 
-        override fun close() = Unit // fd is owned by the socket
+        override fun close() = Unit
     }
 }

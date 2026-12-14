@@ -56,7 +56,6 @@ object CodeFormatter {
             if (offset <= old) {
                 if (offset == gapStart && stickLeft) return mappedGapStart
                 if (offset == old) return new
-                // Stay on the same line when trailing spaces disappear; never consume the next line's indent.
                 var mapped = mappedGapStart
                 for (i in gapStart until offset) {
                     if (source[i] == '\n') {
@@ -70,7 +69,6 @@ object CodeFormatter {
             val newEnd = formatted.tokenEnd(new, json)
             if (offset < oldEnd) {
                 if (json && source[old] == '"' && oldEnd - old != newEnd - new) {
-                    // A JSON escape and its unescaped character represent the same UTF-16 unit.
                     while (old < offset && new < newEnd) {
                         old = source.nextStringUnit(old)
                         new = formatted.nextStringUnit(new)
@@ -92,8 +90,6 @@ object CodeFormatter {
             else -> index + 2
         }
 
-    // JSON serialization may rewrite escapes and numbers. Keep each literal together so a change in
-    // its spelling doesn't move every subsequent offset. YAML only loses whitespace.
     private fun String.tokenEnd(start: Int, json: Boolean): Int {
         if (start == length) return length
         var i = start + 1

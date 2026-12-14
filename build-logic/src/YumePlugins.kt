@@ -108,7 +108,6 @@ abstract class PackTextAssets : DefaultTask() {
                 for (file in files.sortedBy { it.relativeTo(root).invariantSeparatorsPath }) {
                     val path = file.relativeTo(root).invariantSeparatorsPath
                     val bytes = file.readBytes()
-                    // ZIP 只保存路径；让 XZ 跨条目压缩重复的语法和主题文本。
                     val entry =
                         ZipEntry(path).apply {
                             time = 0L
@@ -146,7 +145,6 @@ class YumeAndroidApplicationPlugin : Plugin<Project> {
 
 private fun Project.configureYumeAndroid(application: Boolean) {
     extensions.configure(CommonExtension::class.java) { android ->
-        // Compose 1.13 and Miuix 0.9.5 AARs require compiling against platform android-37.2.
         android.compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }
@@ -266,7 +264,6 @@ abstract class SubsetGlasmioSymbols : DefaultTask() {
             spec.exclude("$symbols/**")
             spec.into(output)
         }
-        // A manifest avoids the Windows command-line limit for the source file list.
         val manifest = temporaryDir.resolve("sources.txt")
         manifest.bufferedWriter().use { writer -> sources.forEach { writer.appendLine(it.absolutePath) } }
         processes.exec { command ->

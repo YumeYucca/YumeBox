@@ -85,11 +85,8 @@ internal fun AddProfileSheet(
     var fileSize by form.fileSize
     var ageSecretKeyTextFieldValue by form.ageSecretKey
 
-    // One in-flight signal: the view model raises download progress on submit and clears it when the
-    // import fails or the sheet finishes, so the sheet never owns a second copy of that fact.
     val isDownloading = downloadProgress != null
 
-    // A clipboard result can remeasure the URL field. Keep that work out of the entrance animation.
     LaunchedEffect(show, form.session) {
         if (!show || section != ConfigTab.Subscription || form.url.value.text.isNotBlank()) return@LaunchedEffect
         snapshotFlow { !sheetState.isAnimationRunning && sheetState.currentValue != GlasmioSheetValue.Hidden }
@@ -108,7 +105,6 @@ internal fun AddProfileSheet(
 
     LaunchedEffect(phase, show) {
         if (phase == ProfileSheetPhase.Completed) {
-            // Let the success icon finish fading in before the host clears the progress.
             if (show) delay(600)
             onDownloadComplete()
         }
@@ -150,7 +146,6 @@ internal fun AddProfileSheet(
         rememberProfileConfigFilePicker(
             context = context,
             onFileSelected = { uri, fileName ->
-                // Cancelling the picker leaves the existing URL and import mode untouched.
                 selectedImportType = ProfileImportType.LocalFile
                 filePath = uri.toString()
                 fileSize = readDisplaySize(context, uri)

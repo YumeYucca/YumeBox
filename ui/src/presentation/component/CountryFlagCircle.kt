@@ -64,14 +64,10 @@ fun CountryFlagCircle(countryCode: String?, modifier: Modifier = Modifier, size:
                 ),
             contentDescription = YumeTxt.Component.Flag.ContentDescription(flagLabel),
             modifier =
-                Modifier.matchParentSize()
-                    // SVG rasterization anti-aliases the circle edge; without the slight
-                    // overdraw those translucent edge pixels blend with the light placeholder
-                    // background and read as a white ring on dark cards (issue #151 item 11).
-                    .graphicsLayer {
-                        scaleX = 1.06f
-                        scaleY = 1.06f
-                    },
+                Modifier.matchParentSize().graphicsLayer {
+                    scaleX = 1.06f
+                    scaleY = 1.06f
+                },
             contentScale = ContentScale.Crop,
         )
     }

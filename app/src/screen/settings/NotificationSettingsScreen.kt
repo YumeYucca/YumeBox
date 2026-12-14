@@ -139,7 +139,6 @@ private fun NotificationSettingsContent(
     val settingsUi by viewModel.uiState.collectAsState()
     val shizukuAccess = settingsUi.shizuku
 
-    // Refreshes on first composition and on every resume, matching what the section shows.
     LifecycleResumeEffect(Unit) {
         viewModel.refreshShizukuAccess()
         onPauseOrDispose {}

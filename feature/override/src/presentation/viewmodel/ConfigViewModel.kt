@@ -97,8 +97,6 @@ class OverrideConfigViewModel(
     private suspend fun refreshNow() {
         refreshMutex.withLock {
             try {
-                // Load independently: a built-in asset hiccup must not wipe imported overrides
-                // (and vice versa). First open used to fail the whole try when materialize threw.
                 val builtIns = runCatching {
                     configRepo.getBuiltInConfigs()
                 }
@@ -118,11 +116,8 @@ class OverrideConfigViewModel(
                 _uiState.update { it.copy(builtInConfigs = builtIns, userConfigs = users) }
                 loadUsageCounts()
             } catch (error: CancellationException) {
-                // A cancelled refresh must not be logged or treated as a load failure.
                 throw error
             } catch (error: Exception) {
-                // Fault barrier: both loads above already fall back to the cached lists, so
-                // only the trailing usage-count refresh can reach here.
                 Timber.tag(TAG).e(error, "Failed to load overrides")
             }
         }
@@ -136,8 +131,6 @@ class OverrideConfigViewModel(
     fun isBuiltInConfig(id: String): Boolean = OverrideInternalConstants.isBuiltInOverrideId(id)
 
     suspend fun saveConfigContent(configId: String, content: String): Boolean {
-        // Runs on the editor's own save coroutine: the write and the reload stay together, so the
-        // caller only learns "saved" once the active profile has actually been re-applied.
         if (!configRepo.saveConfigContent(configId, content)) return false
         val applied = activeProfileOverrideReloader.reapplyActiveProfileIfUsingOverride(configId)
         refreshNow()
@@ -255,8 +248,6 @@ class OverrideConfigViewModel(
 
         return runCatching { saveNewConfig(config) }
             .onFailure { error ->
-                // A cancelled import is not an import failure: reporting it as one would hand the
-                // caller a Result.failure it turns into a "save failed" message after cancellation.
                 if (error is CancellationException) throw error
                 Timber.tag(TAG).e(error, "Failed to import override")
             }
@@ -315,13 +306,10 @@ class OverrideConfigViewModel(
                 }
             }
                 .onFailure { error ->
-                    // Same as importConfig: the caller must see cancellation, not a failed download.
                     if (error is CancellationException) throw error
                 }
         }
 
-    // New IDs are unbound and receive the last sort order. Serialize with refresh so a stale read cannot
-    // replace the appended row or a concurrent refresh publish it twice.
     private suspend fun saveNewConfig(config: OverrideConfig): OverrideConfig = refreshMutex.withLock {
         configRepo.save(config)
         _uiState.update { it.copy(userConfigs = it.userConfigs + config) }

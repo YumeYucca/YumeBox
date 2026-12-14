@@ -54,7 +54,6 @@ internal class ProxyGroupStore(
     private var lastSummary: String? = null
     private val overlay = ProxyGroupOverlay(nowNanos, directDelayGraceNanos)
     private var sourceGroups: List<ProxyGroupInfo> = emptyList()
-    // Reverse index: proxy name → indices of groups that contain it, rebuilt on every publish.
     private var proxyToGroupIndex: Map<String, List<Int>> = emptyMap()
 
     fun toInfo(group: ProxyGroup): ProxyGroupInfo = group.toInfo()

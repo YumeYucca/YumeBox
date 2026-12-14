@@ -45,15 +45,10 @@ internal object CoreArtifacts {
     fun previewLibrary(context: Context): File = bundledLibrary(context)
 
     private fun bundledLibrary(context: Context): File {
-        // Keep the untransformed debug APK path working. Release APKs normally move this file
-        // into the loader payload, but Android Gradle's ordinary debug packaging may leave it in
-        // nativeLibraryDir.
         File(context.applicationInfo.nativeLibraryDir, LIBRARY_NAME).takeIf(File::isFile)?.let {
             return it
         }
 
-        // Alpha remains bundled as the first-run/offline baseline. The payload loader extracts it
-        // to app-private storage; remote kernels use the same directory but always take priority.
         return runCatching {
                 val bridge =
                     Class.forName("com.github.yumeyucca.yumebox.loader.PayloadRuntime", false, context.classLoader)

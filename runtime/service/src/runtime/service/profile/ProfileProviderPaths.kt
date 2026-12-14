@@ -114,7 +114,6 @@ internal fun fileProviderPaths(finalYaml: String, home: File): Map<String, Strin
     return extractProviderPathMap(finalYaml, home)
 }
 
-// Prefetch needs profile-relative tails; runtime uploads need absolute paths for file vehicles only.
 private fun extractProviderPathMap(finalYaml: String, runtimeHome: File? = null): Map<String, String> {
     val root = parseConfigMap(finalYaml) ?: return emptyMap()
     val out = linkedMapOf<String, String>()
@@ -231,8 +230,6 @@ private fun buildExternalProvider(
 ): ExternalProvider? {
     val type = definition["type"]?.toString()?.trim().orEmpty()
     val url = definition["url"]?.toString().orEmpty().trim().trim('"', '\'').trim()
-    // Old FetchAndValid: any provider with url+path after patch is downloadable.
-    // Inline payloads are already in-config; everything else with an http(s) URL is fetched.
     if (!url.isHttpUrl() || type.equals("inline", ignoreCase = true)) return null
 
     val extension =
@@ -333,14 +330,12 @@ private fun collectProvidersByTextScan(
                 val content = line.trim()
                 if (content.isEmpty() || content.startsWith("#")) return@forEach
 
-                // Leave header block when indent returns to provider field level.
                 if (inHeader && indent <= headerBaseIndent && !content.startsWith("-")) {
                     inHeader = false
                     headerBaseIndent = -1
                     headerKey = null
                 }
 
-                // New provider entry at indent 2 (or any non-nested map key with trailing ':')
                 val nameMatch = PROVIDER_ENTRY_NAME.find(content)
                 if (indent <= 2 && nameMatch != null && !content.contains(": ") && content.endsWith(":")) {
                     flush()
@@ -383,13 +378,10 @@ private fun collectProvidersByTextScan(
                     "format" -> currentFormat = value
                     "type" -> currentType = value
                     "header" -> {
-                        // Inline map is rare; nested block is the common Clash form.
                         inHeader = true
                         headerBaseIndent = indent
                         headerKey = null
                         if (value.isNotBlank() && value != "|" && value != ">") {
-                            // Unsupported inline header form — leave empty (headerDegraded via
-                            // text-scan).
                             Timber.d("text-scan header inline value ignored for %s", currentName)
                         }
                     }

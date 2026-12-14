@@ -77,7 +77,6 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
         }
     }
 
-    // Run mode selected in the UI (VpnService / Tun).
     val runMode by enumFlow(RunMode.VpnService)
 
     val bypassPrivateNetwork by boolFlow(true)
@@ -86,28 +85,19 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     val enableIPv6 by boolFlow(false)
     val systemProxy by boolFlow(true)
 
-    // All modes: drop the user override chain. Root Tun additionally skips mode geometry
-    // injection and compiler runtime patches (skipRuntimePatches).
     val disableAllOverride by boolFlow(false)
 
-    // Network stack for both Root Tun and VpnService. Defaults to mips, the core's own default.
-    // VpnService cannot attach System/Mixed to its app-owned fd, so the start path maps those onto
-    // gVisor.
     val tunStack by enumFlow(TunStack.Mips)
     val tunRouteExcludeAddress by stringListFlow(emptyList())
     val tunIfName by strFlow(TunConfig.DefaultIfName)
     val tunMtu by intFlow(TunConfig.DefaultMtu)
     val tunAutoRoute by boolFlow(true)
 
-    // strict-route off (can black-hole traffic); auto-redirect on — it carries the app TCP egress.
     val tunStrictRoute by boolFlow(false)
     val tunAutoRedirect by boolFlow(true)
 
-    // Empty: omit include-android-user so the core includes every Android user automatically.
     val tunIncludeAndroidUser by intListFlow(emptyList())
 
-    // redir-host is the reliable default (real IPs, no fake-ip pool/filter to get wrong); fake-ip
-    // stays selectable.
     val tunDnsMode by enumFlow(TunDnsMode.RedirHost)
     val tunFakeIpRange by strFlow(TunConfig.DefaultFakeIpRange)
     val tunFakeIpRange6 by strFlow(TunConfig.DefaultFakeIpRange6)
@@ -119,8 +109,6 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     val accessControlSortMode by enumFlow(AccessControlSortMode.LABEL)
     val accessControlImportStrategy by enumFlow(AccessControlImportStrategy.MERGE)
 
-    // Wi-Fi SSIDs are location-sensitive on Android. This state is only enabled after the user
-    // explicitly completes the location-permission flow from the Wi-Fi automation screen.
     val wifiAutomationEnabled by boolFlow(false)
     val wifiAutomationLocationRequested by boolFlow(false)
     val wifiAutomationRules: Preference<List<WifiAutomationRule>> by
@@ -130,12 +118,9 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
             encode = { rules -> encodeToString(rules) },
         )
 
-    // These explicitly cover physical Wi-Fi transport changes. They intentionally default to
-    // Keep so enabling SSID automation never changes behavior outside the user's rules.
     val wifiAutomationOtherWifiAction by enumFlow(WifiAutomationFallbackAction.Keep)
     val wifiAutomationNoWifiAction by enumFlow(WifiAutomationFallbackAction.Keep)
 
-    // Empty string means "do not switch" when the corresponding fallback action is Start.
     val wifiAutomationOtherWifiProfileUuid by strFlow("")
     val wifiAutomationNoWifiProfileUuid by strFlow("")
 

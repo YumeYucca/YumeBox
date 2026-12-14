@@ -64,7 +64,6 @@ class CustomRoutingViewModel(
             try {
                 applyContentState(customRoutingBootstrapper.ensureDefaultContent())
             } catch (error: CancellationException) {
-                // The scope is gone; an empty custom routing page must not be published as content.
                 throw error
             } catch (error: Exception) {
                 Timber.e(error, "Failed to reload custom routing state from stored content")
@@ -124,8 +123,6 @@ class CustomRoutingViewModel(
     }
 
     private suspend fun applyContentState(content: String?) {
-        // Parsing a whole override YAML is the same weight as rendering one, so it happens off the
-        // main thread too; only the three published values are written on the calling dispatcher.
         val analysis = withContext(Dispatchers.Default) { analyzePresetTemplateContent(content) }
         _uiState.update {
             it.copy(

@@ -112,7 +112,6 @@ object ProxyGroupIconMatcher {
         val clean = groupName.replace(InvisibleCharsRegex, "").trim().lowercase(Locale.ROOT)
         if (clean.isEmpty()) return null
 
-        // 1. Exact alias match (full name or compacted ASCII).
         exactAliases[clean]?.let {
             return it
         }
@@ -123,7 +122,6 @@ object ProxyGroupIconMatcher {
             }
         }
 
-        // 2. Direct full-catalog match (exact, affix-stripped, token-prefix, trailing-digit-stripped).
         matchCatalogIcon(clean)?.let {
             return it
         }
@@ -131,7 +129,6 @@ object ProxyGroupIconMatcher {
         val tokens = AsciiTokenRegex.findAll(clean).map { it.value }.toList()
         val tokenSet = tokens.toSet()
 
-        // 3. Specific brand/service aliases (ASCII tokens first, then Han brand names).
         for (token in tokenSet) {
             brandAliases[token]?.let {
                 return it
@@ -141,7 +138,6 @@ object ProxyGroupIconMatcher {
             if (clean.contains(key)) return brandAliases[key]
         }
 
-        // 4. Per-token match against the full 1,764-icon catalog (skip generic control/region tokens).
         for (token in tokens) {
             if (token.length < 2 || token in controlAliases || token in regionAliases) continue
             matchCatalogIcon(token)?.let {
@@ -149,17 +145,14 @@ object ProxyGroupIconMatcher {
             }
         }
 
-        // 5. Generic category aliases (e.g. 游戏, 流媒体, 广告拦截, 漏网之鱼, 自建).
         matchTier(clean, tokenSet, categoryHanKeys, categoryAliases)?.let {
             return it
         }
 
-        // 6. Region / country aliases & flags (香港/台湾 before 中国).
         matchTier(clean, tokenSet, regionHanKeys, regionAliases)?.let {
             return it
         }
 
-        // 7. Generic control & catch-all group aliases (节点选择, 自动选择, 故障转移, 直连, etc.).
         matchTier(clean, tokenSet, controlHanKeys, controlAliases)?.let {
             return it
         }
@@ -201,7 +194,6 @@ object ProxyGroupIconMatcher {
             return it
         }
 
-        // Handle compact CN/Intl suffixes such as "steamcn" or "applecn".
         val key = base.lowercase(Locale.ROOT).replace(NonAsciiAlnumRegex, "")
         for (compactSuffix in listOf("cn", "intl", "tv", "app")) {
             if (key.length >= compactSuffix.length + 4 && key.endsWith(compactSuffix)) {
@@ -267,7 +259,6 @@ object ProxyGroupIconMatcher {
 
     private val brandAliases: Map<String, String> =
         linkedMapOf(
-            // AI
             "openai" to "ChatGPT.svg",
             "chatgpt" to "ChatGPT.svg",
             "gpt" to "ChatGPT.svg",
@@ -287,7 +278,6 @@ object ProxyGroupIconMatcher {
             "aigc" to "AI.svg",
             "ai" to "AI.svg",
             "人工智能" to "AI.svg",
-            // Global tech & social
             "google" to "Google.svg",
             "谷歌" to "Google.svg",
             "谷歌商店" to "GooglePlay.svg",
@@ -338,7 +328,6 @@ object ProxyGroupIconMatcher {
             "火狐" to "Firefox.svg",
             "kakao" to "Kakao.svg",
             "kakaotalk" to "Kakao.svg",
-            // Streaming & media
             "netflix" to "Netflix.svg",
             "奈飞" to "Netflix.svg",
             "网飞" to "Netflix.svg",
@@ -376,7 +365,6 @@ object ProxyGroupIconMatcher {
             "英国广播公司" to "BBC.svg",
             "香港电台" to "RTHK.svg",
             "espn" to "ESPN+.svg",
-            // Commerce, infra, crypto, tools
             "amazon" to "Amazon.svg",
             "亚马逊" to "Amazon.svg",
             "易贝" to "eBay.svg",
@@ -400,7 +388,6 @@ object ProxyGroupIconMatcher {
             "crypto" to "Bitcoin.svg",
             "bitcoin" to "Bitcoin.svg",
             "加密货币" to "Bitcoin.svg",
-            // Gaming
             "steam" to "Steam.svg",
             "steamcn" to "Steam.svg",
             "蒸汽平台" to "Steam.svg",
@@ -433,7 +420,6 @@ object ProxyGroupIconMatcher {
             "hoyoverse" to "MiHoYo.svg",
             "罗布乐思" to "Roblox.svg",
             "quest" to "Oculus.svg",
-            // Domestic services
             "网易云音乐" to "NeteaseMusic.svg",
             "网易云" to "NeteaseMusic.svg",
             "微信" to "WeChat.svg",

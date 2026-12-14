@@ -142,7 +142,6 @@ internal fun readableStartupError(raw: String?): String {
     if (message.equals("runtime backend unavailable", ignoreCase = true)) {
         return YumeTxt.Home.Message.RuntimeUnavailable
     }
-    // Prefer the first actionable line; strip huge core.log tails and stack noise.
     val firstLine = message.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: message
     val cleaned =
         firstLine

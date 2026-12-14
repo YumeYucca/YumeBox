@@ -35,8 +35,6 @@ import timber.log.Timber
 object ProxyAutoStartHelper {
     private const val TAG = "ProxyAutoStartHelper"
 
-    // Fault barrier: auto start is best-effort across IPC/store/native seams; any failure is
-    // logged and skipped (CancellationException is rethrown at each catch site).
     context(deps: AutoStartDependencies)
     @Suppress("TooGenericExceptionCaught")
     suspend fun checkAndAutoStart(context: Context) {
@@ -99,7 +97,6 @@ object ProxyAutoStartHelper {
         }
     }
 
-    // Fault barrier: profile auto update on start is best-effort; failure only logs a warning.
     context(deps: AutoStartDependencies)
     @Suppress("TooGenericExceptionCaught")
     private suspend fun tryUpdateActiveProfileOnStart(activeProfile: Profile?) {

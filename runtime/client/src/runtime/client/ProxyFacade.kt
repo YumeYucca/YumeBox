@@ -165,9 +165,6 @@ class ProxyFacade(
                 delayStore = delayStore,
             )
         runtimeSnapshot = session.runtimeSnapshot
-        // Projected from the published snapshot instead of subscribing to the session a second
-        // time: both used to read
-        // the same flow, and only one of them carried the initial value.
         isRunning = runtimeSnapshot.map { snapshot -> snapshot.running }.stateIn(scope, SharingStarted.Eagerly, false)
         currentProfile = session.currentProfile
         trafficNow = session.trafficNow
@@ -217,8 +214,6 @@ class ProxyFacade(
 
     suspend fun reconcileRuntimeState() {
         session.reconcile()
-        // Reconcile only republishes the lifecycle state; the profile summary is a separate query
-        // and stays stale across a process restart unless the caller refreshes it explicitly.
         refreshCurrentProfile()
     }
 
@@ -227,8 +222,6 @@ class ProxyFacade(
     }
 
     suspend fun startProxy(request: RuntimeStartRequest) {
-        // Stopping the inspect-only process kills and reaps a real process, and this is called from
-        // the UI scope while the node list is on screen.
         withContext(Dispatchers.IO) { previewControl.stopPreview() }
         try {
             session.start(request)
@@ -294,10 +287,6 @@ class ProxyFacade(
         }
 
     suspend fun queryConnections(): ConnectionSnapshot {
-        // Stopping still serves: the traffic collector takes one final sample after the phase
-        // leaves
-        // Running but before teardown finishes the core. Once the runtime is idle the controller is
-        // gone and the query must not be attempted.
         if (!session.snapshotValue().phase.isActiveOrStopping) {
             return ConnectionSnapshot()
         }
@@ -382,9 +371,6 @@ class ProxyFacade(
         try {
             block()
         } catch (error: CancellationException) {
-            // A controller call can be cancelled by an internal job (for example a provider
-            // snapshot replaced by a profile switch); only cancellation of this coroutine may end
-            // the loop that called us.
             currentCoroutineContext().ensureActive()
             Timber.d(error, "%s: cancelled internally", message)
         } catch (error: Throwable) {
@@ -433,8 +419,6 @@ class ProxyFacade(
                             _nodeSession.value = NodeSessionState()
                         input.snapshot.owner == RuntimeOwner.RemoteController && input.activeGroups.isEmpty() ->
                             _nodeSession.value = NodeSessionState(everReady = _nodeSession.value.everReady)
-                        // Keep the last groups on screen through a handoff, but stop routing node
-                        // operations to a backend that no longer publishes them.
                         _nodeSession.value.everReady ->
                             _nodeSession.value = _nodeSession.value.copy(source = NodeDataSource.None)
                     }
@@ -444,9 +428,6 @@ class ProxyFacade(
 
     /** Callers only publish non-empty groups. */
     private fun publishNodeSession(source: NodeDataSource, nodeGroups: List<ProxyGroupInfo>) {
-        // Compared against the published session itself: a mirror field survives the reset below
-        // and
-        // then skips a first publish after the session comes back with the same source.
         if (source != _nodeSession.value.source) {
             delayStore.publish(nodeGroups)
         }

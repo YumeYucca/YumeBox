@@ -137,7 +137,6 @@ fun PageSearchState.PageSearchLayout(
         if (input.text != query) input = TextFieldValue(query, TextRange(query.length))
     }
 
-    // Reopening during the exit cancels the clear: the query never left, so the field and list stay in sync.
     LaunchedEffect(isActive) {
         if (isActive) {
             pendingClear?.cancel()

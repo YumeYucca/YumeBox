@@ -53,7 +53,6 @@ object RootDaemonState {
 
     private fun store() = MMKVProvider().getMMKV(ID)
 
-    // Only needed at reattachment, not on every daemon liveness poll. Never persist the compiled config.
     internal fun saveFileProviders(paths: Map<String, String>) {
         if (paths.isEmpty()) store().removeValueForKey(KEY_FILE_PROVIDERS)
         else store().encode(KEY_FILE_PROVIDERS, PersistedJson.encodeToString(paths))
@@ -103,7 +102,6 @@ object RootDaemonState {
             removeValueForKey(KEY_START_TIME_TICKS)
             removeValueForKey(KEY_LAUNCHED_AT)
             removeValueForKey(KEY_FILE_PROVIDERS)
-            // Remove state written by versions that launched a separate eBPF bridge.
             removeValueForKey("root_bridge_pid")
             removeValueForKey("root_bridge_start_time_ticks")
             removeValueForKey("root_ebpf_cgroup_path")

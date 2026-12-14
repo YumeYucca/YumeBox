@@ -63,8 +63,6 @@ class LoaderDexBuilder(
     private fun extractClassesJar(aar: File, stem: String): File {
         val destination = workingDirectory.resolve("$stem-classes.jar")
         ZipFile(aar).use { zip ->
-            // Classic AARs carry classes.jar at the root; pinned Toolchain 0.13.0 AARs
-            // place the single compiled jar under libs/.
             val entry =
                 zip.getEntry("classes.jar")
                     ?: zip.entries()

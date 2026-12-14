@@ -24,7 +24,6 @@ dependencyResolutionManagement {
         }
         mavenCentral {
             content {
-                // Hosted outside Central. A 429 stops resolution before these repositories are consulted.
                 excludeGroup("com.github.topjohnwu.libsu")
                 excludeGroup("com.github.bmoliveira")
                 excludeGroup("io.github.YumeYucca")
@@ -34,7 +33,6 @@ dependencyResolutionManagement {
         maven("https://raw.githubusercontent.com/MetaCubeX/maven-backup/main/releases")
         maven {
             name = "lucide-compose"
-            // KMP publishes lucide-compose-android (and the root module) separately; scope by group, not module.
             content { includeGroup("io.github.YumeYucca") }
             url = uri("https://maven.pkg.github.com/YumeYucca/lucide-compose")
             credentials {

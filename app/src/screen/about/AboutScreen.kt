@@ -196,7 +196,6 @@ private fun AboutPageList(
     hero: @Composable () -> Unit,
 ) {
     val spacerHeight = metrics.heroHeight + AboutHeroSpacerExtraHeight
-    // The fixed top bar has no collapse range. Let the list consume the drag directly.
     LazyColumn(
         modifier = Modifier.fillMaxSize().appOverScrollVertical(),
         state = listState,
@@ -244,8 +243,6 @@ private fun AboutDynamicBackground(
     blur: Boolean,
     scrollProgress: State<Float>,
 ) {
-    // Keyed on the list: the state object is re-created when the page is re-entered, and an unkeyed
-    // derived state would keep reading the list that is no longer on screen.
     val visible by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     BgEffectBackground(
         dynamicBackground = visible,
@@ -441,8 +438,6 @@ private fun exportStartupLogs(context: Context, targetUri: Uri): Boolean {
         } ?: return false
         true
     } catch (error: Exception) {
-        // The launcher callback runs on Dispatchers.IO: anything that escapes here would crash
-        // the app instead of reporting the failure, so the whole write is guarded.
         Timber.e(error, "Failed to export startup logs")
         false
     }

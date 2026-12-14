@@ -175,9 +175,6 @@ data class Opacity(
 )
 
 object AppTheme {
-    // These are constants: YumeTheme has no per-tree override for dimensions, so exposing
-    // them as composition locals only charged every read for a lookup that always returned
-    // the same instance (and kept non-composable code from reading the tokens at all).
     val spacing: Spacing = Spacing()
     val radii: Radii = Radii()
     val sizes: Sizes = Sizes()

@@ -69,8 +69,6 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
     init {
         val persisted = mmkv.decodeString("backends").orEmpty()
         if (Regex("\"secret\"\\s*:\\s*\"").containsMatchIn(persisted)) {
-            // Rewrite once to encrypt legacy plaintext. A Keystore failure must not make the app
-            // unstartable; the next write retries the migration.
             runCatching { backends.set(backends.value) }
                 .onFailure { error -> Timber.w(error, "Remote controller secret migration failed") }
         }
@@ -96,8 +94,6 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
         ownerName: String,
         modeName: String,
     ) {
-        // A process killed between the two writes can leave one half behind; replace that partial
-        // record instead of letting it block every later resume.
         if (pausedLocalOwner.value.isNotBlank() && pausedLocalMode.value.isNotBlank()) return
         pausedLocalOwner.set(ownerName)
         pausedLocalMode.set(modeName)
@@ -109,8 +105,6 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
         if (ownerName.isBlank() && modeName.isBlank()) return null
         pausedLocalOwner.set("")
         pausedLocalMode.set("")
-        // A partial record cannot name a resumable owner; consume it so it cannot poison later
-        // takeover attempts.
         if (ownerName.isBlank() || modeName.isBlank()) return null
         return PausedLocalRuntime(ownerName = ownerName, modeName = modeName)
     }

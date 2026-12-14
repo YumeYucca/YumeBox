@@ -87,8 +87,6 @@ internal class WifiPermissionFlow(
         when {
             !systemLocationEnabled() -> launchLocationSettings()
             hasSsidPermission() -> completePendingAction()
-            // Only a request the user has already seen can be refused for good, so the settings
-            // detour is never the first thing a fresh tap does.
             locationRequested() && rationaleSuppressed() -> openAppSettings()
             else -> askPermissions()
         }
@@ -115,7 +113,6 @@ internal class WifiPermissionFlow(
         when {
             hasSsidPermission() -> completePendingAction()
 
-            // A coarse-only grant still identifies the network nowhere; say so before the denial wording.
             hasCoarsePermission() -> blocked(YumeTxt.NetworkSettings.WifiAutomation.ApproximateMessage)
 
             rationaleSuppressed() -> {
@@ -175,8 +172,7 @@ internal class WifiPermissionFlow(
 
     private fun hasSsidPermission(): Boolean = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
 
-    private fun hasCoarsePermission(): Boolean =
-        hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+    private fun hasCoarsePermission(): Boolean = hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
 
     private fun systemLocationEnabled(): Boolean =
         LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java))

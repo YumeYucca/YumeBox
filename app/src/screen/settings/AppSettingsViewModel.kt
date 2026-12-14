@@ -345,7 +345,6 @@ class AppSettingsViewModel(
             }
             .stateInWhileSubscribed(
                 viewModelScope,
-                // Seed the first frame from the stored settings so restoring the sidebar isn't animated as a toggle.
                 AppSettingsUiState(
                     behavior = behaviorSectionState.value,
                     interfaceSection = interfaceSectionState.value,

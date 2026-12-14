@@ -40,7 +40,6 @@ fun verticalBounceContentTransform(forward: Boolean): ContentTransform {
         )
     val fadeInSpec = tween<Float>(durationMillis = 340, easing = AnimationSpecs.StandardEasing)
     val fadeOutSpec = tween<Float>(durationMillis = 260, easing = AnimationSpecs.StandardEasing)
-    // Forward enters from below and leaves upwards; backward mirrors both by the same factor.
     val direction = if (forward) 1 else -1
     return ContentTransform(
         targetContentEnter =

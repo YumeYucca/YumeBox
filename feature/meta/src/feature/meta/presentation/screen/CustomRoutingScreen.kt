@@ -50,10 +50,8 @@ fun CustomRoutingScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // One edited draft instead of four parallel lists: each card slices its own set from it.
     val selectionState = remember { mutableStateOf(defaultOverridePresetTemplateSelection()) }
     var selection by selectionState
-    // Derived, so no toggle path can forget to raise it and none can leave it stuck raised.
     val isDirty by remember(presetSelection) { derivedStateOf { selection != presetSelection } }
     var isSaving by remember { mutableStateOf(false) }
     val scrollBehavior = rememberAppScrollBehavior()
@@ -66,7 +64,6 @@ fun CustomRoutingScreen(
                 .savePresetSelection(selection)
                 .onSuccess { onSaved() }
                 .onFailure { error ->
-                    // Leaving the screen cancels the save; that is not a save failure.
                     if (error is CancellationException) throw error
                     context.toast(error.message ?: YumeTxt.Override.Save.Failed, Toast.LENGTH_LONG)
                 }
@@ -74,7 +71,6 @@ fun CustomRoutingScreen(
         }
     }
 
-    // The saved preset is the baseline: a new one (save, external reload) resets the draft.
     LaunchedEffect(presetSelection) { selection = presetSelection }
 
     /**
@@ -207,8 +203,6 @@ private val switchCardSpecs: List<SwitchCardSpec<*>> =
                 draft.copy(fallbackRegions = draft.fallbackRegions.withToggled(region, checked))
             },
         ),
-        // Base and service routing split the item list, not the selection: both cards edit the same
-        // `enabledItems` set, so the partition stays disjoint and complete.
         SwitchCardSpec(
             key = "base-items",
             title = { YumeTxt.Override.Draft.BasicRouting },

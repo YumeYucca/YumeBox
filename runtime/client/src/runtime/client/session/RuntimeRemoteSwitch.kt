@@ -87,7 +87,6 @@ internal class RuntimeRemoteSwitch(
             detachIfHolding()
             return
         }
-        // A setting change queues another apply; never attach using the previous target's reply.
         if (store.activeRemoteBackend() != backend) return
         if (reachable && backend != null) {
             unreachableStreak = 0
@@ -111,7 +110,6 @@ internal class RuntimeRemoteSwitch(
         if (probeJob?.isActive == true) return
         probeJob = scope.launch {
             PollingTimers.ticks(PollingTimerSpecs.RemoteControllerProbe).conflate().collect {
-                // The probe is a network round trip; holding the state mutex across it would queue every apply().
                 val backend = store.activeRemoteBackend()
                 val reachable =
                     if (store.isRemoteControllerWanted()) RemoteControllerProbe.isReachable(probe) else false
@@ -150,12 +148,9 @@ internal class RuntimeRemoteSwitch(
             true
         }
         if (!attached) return
-        // Node/traffic refreshes may wait on slow HTTP requests. They must never hold the watchdog.
         refreshJob = scope.launch {
             runCatching {
                 connectBackend()
-                // A detach can land while this refresh was waiting on the network; starting polling
-                // afterwards would leave a remote poll loop behind the local runtime.
                 if (!store.controllerAttached.value) return@launch
                 startTrafficPolling()
                 if (!store.controllerAttached.value) {
@@ -199,12 +194,8 @@ internal class RuntimeRemoteSwitch(
             return
         }
         Timber.i("Controller fallback: resuming local runtime owner=${paused.ownerName} mode=$pausedMode")
-        // Start straight from the remote snapshot: publishing an Idle transition first would wake
-        // the preview process and then immediately tear it down for the local start.
         runCatching { startLocal(pausedMode) }
             .onSuccess {
-                // The core is up. Clear the attach flag last so the route stays Remote (and the
-                // preview stays stopped) for the whole start, then re-project local ownership.
                 store.setControllerAttached(false)
                 reconcile()
             }
@@ -219,8 +210,6 @@ internal class RuntimeRemoteSwitch(
     private suspend fun pauseLocalIfRunning(): Boolean = runCatching {
         val state = control.state.value
         val owner = state.owner
-        // A Failed state can still own a live core when teardown failed; stopping it is the
-        // only way to guarantee the remote controller is not racing a local tunnel.
         if (owner != RuntimeOwner.VpnService && owner != RuntimeOwner.RootDaemon) {
             store.takePausedLocal()
             return@runCatching true
@@ -229,8 +218,6 @@ internal class RuntimeRemoteSwitch(
         if (state.active) {
             store.rememberPausedLocal(owner.name, mode.name)
         } else {
-            // A failed/stopping local runtime is stopped but not resumed when the controller
-            // later detaches: it was not serving when the switch happened.
             store.takePausedLocal()
         }
         Timber.i("Controller switch: pausing local runtime owner=$owner mode=$mode")
@@ -240,7 +227,6 @@ internal class RuntimeRemoteSwitch(
     }
         .getOrElse { error ->
             if (error is CancellationException) throw error
-            // The local core is still serving; do not remember it as a remote-controlled pause.
             store.takePausedLocal()
             Timber.w(error, "Failed to pause local runtime on controller switch")
             false

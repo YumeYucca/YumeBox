@@ -46,12 +46,8 @@ object KernelManager {
     private const val CAPABILITY_EBPF = "ebpf"
     private const val LEGACY_EBPF_ID = "ebpf"
 
-    // Kernel-Builder's manifest intentionally carries release, template and toolchain metadata;
-    // the runtime validates the fields it consumes while tolerating future metadata additions.
     private val json = LenientJson
     private val installMutex = Mutex()
-    // Do not initialize the HTTP engine while the local/bundled core is starting. The network
-    // client is only needed after the user opens Kernel settings or selects a remote slot.
     private val client: HttpClient by
         lazy(LazyThreadSafetyMode.SYNCHRONIZED) { HttpClient(OkHttp) { expectSuccess = false } }
 
@@ -99,7 +95,6 @@ object KernelManager {
         withContext(Dispatchers.IO) {
             require(url.startsWith("https://")) { "Kernel index must use HTTPS" }
             val response = client.get(url)
-            // Read the body before checking the status: an unconsumed error body leaks the connection.
             val body = response.bodyAsText()
             check(response.status.isSuccess()) { "Kernel index request failed: ${response.status}" }
             val index = json.decodeFromString<Index>(body)
@@ -210,7 +205,6 @@ object KernelManager {
         target.delete()
         val response = client.get(kernel.downloadUrl)
         if (!response.status.isSuccess()) {
-            // Abandoning an unread body holds the connection until GC; close it explicitly.
             response.bodyAsChannel().cancel(IllegalStateException("Kernel download failed: ${response.status}"))
             error("Kernel download failed: ${response.status}")
         }
@@ -226,12 +220,10 @@ object KernelManager {
                     val read = channel.readAvailable(buffer, 0, buffer.size)
                     if (read < 0) break
                     written += read
-                    // A chunked or lying server must not fill the disk before the size check below.
                     check(written <= kernel.sizeBytes) { "Kernel archive is larger than the index declares" }
                     output.write(buffer, 0, read)
                 }
             } catch (error: Exception) {
-                // An aborted read must release the connection, not wait for the response to be collected.
                 channel.cancel(error)
                 throw error
             }
@@ -333,7 +325,6 @@ object KernelManager {
         if (!file.isFile || file.length() < 64) return false
         val header = ByteArray(64)
         file.inputStream().use { check(it.read(header) == header.size) }
-        // ELF64, little-endian, ET_DYN, EM_AARCH64.
         check(header.copyOfRange(0, 4).contentEquals(byteArrayOf(0x7f, 0x45, 0x4c, 0x46)))
         check(header[4] == 2.toByte() && header[5] == 1.toByte())
         check(header[16] == 3.toByte() && header[17] == 0.toByte())

@@ -56,7 +56,6 @@ internal object ProfileConfigTester {
             return reject(IllegalArgumentException("config.yaml is missing or empty"))
         }
         if (configFile.isAgeEncryptedSource()) {
-            // Ciphertext cannot be parsed by mihomo; age-key handling stays on the existing path.
             Timber.tag(TAG).i("Skip mihomo test for age-encrypted profile config")
             return Result.success(Unit)
         }
@@ -64,9 +63,6 @@ internal object ProfileConfigTester {
         val binary =
             resolveCoreBinary(context)
                 ?: return reject(IllegalStateException("mihomo core binary unavailable for config test"))
-        // Match runtime: GEOIP/GEOSITE resolution keys off the core home, not the staging cwd.
-        // Desktop `mihomo -t` always has a home; without --home the parser builds an empty MMDB
-        // path and false-fails valid subscriptions on rules like GEOIP,CN.
         val homeDir = context.runtimeHomeDir.apply { mkdirs() }
         return try {
             val process =
@@ -89,9 +85,6 @@ internal object ProfileConfigTester {
                         env["LD_LIBRARY_PATH"] = if (existing.isBlank()) nativeLibDir else "$nativeLibDir:$existing"
                     }
                     .start()
-            // Drain stdout on a helper thread: reading inline would block past the timeout whenever the
-            // child stops writing without closing the pipe, which is exactly the hung-core case the
-            // timeout exists for.
             val output = StringBuilder()
             val drained = CountDownLatch(1)
             Thread(

@@ -59,9 +59,6 @@ class MainPagerState(
 
     fun animateToPage(targetIndex: Int) {
         val boundedTarget = targetIndex.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
-        // The single "already there" rule for the bar and for programmatic navigation. A page counts
-        // as reached when it is selected and at rest: mid-drag the bar must still bring it home, and
-        // while a navigation runs the newest target wins.
         if (boundedTarget == selectedPage && (isNavigating || pagerState.currentPageOffsetFraction == 0f)) {
             return
         }

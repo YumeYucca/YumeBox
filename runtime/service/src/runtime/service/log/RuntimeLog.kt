@@ -229,13 +229,10 @@ object RuntimeLog {
     private const val MAX_CAUSE_DEPTH = 5
     private const val MAX_ERROR_CHARS = 2_000
 
-    // Fits the widest current tag plus two spaces; longer tags simply extend the message column.
     private const val TYPE_COLUMN_WIDTH = 22
 
     private val LEGACY_FILE_NAMES = listOf(FILE_NAME, "local_tun_startup.log", "root_tun_startup.log")
 
-    // Local wall-clock, seconds precision: enough to order a startup, and what a person actually
-    // reads. Sub-second churn and a zone suffix on every line were noise.
     private val TIMESTAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss", Locale.ROOT)
     private val lock = Any()
 }

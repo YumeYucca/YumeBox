@@ -300,9 +300,6 @@ class CoreController(
         orderGroups(fetchGroups(), nodes).map { buildGroup(it, nodes, ProxySort.Default) }
     }
 
-    // A timeout is a normal query failure, not cancellation: every caller rethrows CancellationException to
-    // propagate a disposed screen, so throwing TimeoutCancellationException here would silently kill the
-    // refresh instead of letting the fallback path run.
     private suspend fun <T> withGroupQueryTimeout(block: suspend () -> T): T =
         if (local == null) {
             block()
@@ -395,8 +392,6 @@ class CoreController(
             .async {
                 runCatching { fetchProviderSnapshot() }
                     .onSuccess { snapshot ->
-                        // A provider/profile change may have happened while this fetch was in
-                        // flight; its nodes belong to the previous config.
                         if (generation == providerSnapshotGeneration && endpointKey == key) {
                             providerSnapshotCache = TimedProviderSnapshot(snapshot, System.nanoTime(), key)
                         }
@@ -416,10 +411,6 @@ class CoreController(
         val nodes = LinkedHashMap<String, RawProxy>()
         val owners = HashMap<String, String>()
         fetchProvidersResponse(category = "proxies").providers.forEach { (key, entry) ->
-            // The core also registers a synthetic "compatible" provider per group plus a reserved
-            // one holding every config-declared proxy. They carry nothing `/proxies` does not
-            // already have, and treating them as owners would send delay probes for ordinary nodes
-            // down the provider endpoint for no reason.
             if (parseVehicleType(entry.vehicleType) == Provider.VehicleType.Compatible) {
                 return@forEach
             }
@@ -449,7 +440,6 @@ class CoreController(
         try {
             request(HttpMethod.Put, "proxies", group, body = SelectBody(name)).status.isSuccess()
         } catch (error: Throwable) {
-            // fault barrier: remote REST call must degrade to "not selected"
             if (error is CancellationException) throw error
             false
         }
@@ -459,7 +449,6 @@ class CoreController(
         try {
             request(HttpMethod.Delete, "connections", id).status.isSuccess()
         } catch (error: Throwable) {
-            // fault barrier: remote REST call must degrade to "not closed"
             if (error is CancellationException) throw error
             false
         }
@@ -502,8 +491,6 @@ class CoreController(
         readDelay("proxies", proxyName, "delay")?.let {
             return it
         }
-        // `/proxies/{name}` resolves against `tunnel.Proxies()`, so a provider-backed node 404s
-        // there and would always read as a timeout. Retry through the provider that owns it.
         val owner =
             providerSnapshot().owners[proxyName]
                 ?: providerSnapshot(
@@ -526,7 +513,6 @@ class CoreController(
                 null
             }
         } catch (error: Throwable) {
-            // fault barrier: remote REST delay test degrades to "no result"
             if (error is CancellationException) throw error
             null
         }
@@ -558,7 +544,6 @@ class CoreController(
         return providerScope
             .async {
                 val providers = queryProvidersOnce()
-                // A decode that outlived an invalidating update must not repopulate the cache with stale data.
                 ensureActive()
                 publishProviderList(key, generation, providers)
                 providers
@@ -580,12 +565,7 @@ class CoreController(
     fun invalidateProviderList() {
         providerListGeneration++
         providerListCache = null
-        // Drop the handle instead of cancelling it: a group query already awaiting this job is
-        // not cancelled by a provider update, and the generation guard keeps its stale result
-        // out of the cache.
         providerListJob = null
-        // Node names lag the provider list otherwise: group queries join the snapshot, which was
-        // keyed only by endpoint.
         providerSnapshotGeneration++
         providerSnapshotCache = null
         providerSnapshotJob = null
@@ -597,7 +577,6 @@ class CoreController(
         val rules = async { runCatching { fetchProviderSummaries(category = "rules", type = Provider.Type.Rule) } }
         val proxyResult = proxies.await()
         val ruleResult = rules.await()
-        // A cancelled probe is not a provider outage: never degrade cancellation to an empty list.
         (proxyResult.exceptionOrNull() ?: ruleResult.exceptionOrNull())?.let { error ->
             if (error is CancellationException) throw error
         }
@@ -618,7 +597,6 @@ class CoreController(
         category: String,
         type: Provider.Type,
     ): List<Provider> {
-        // The summary model omits the nested node arrays, so the decoder skips them instead of building a tree.
         val raw = request(HttpMethod.Get, "providers", category).boundedText()
         return json.decodeFromString<RawProviderListResponse>(raw).providers.mapNotNull { (key, entry) ->
             val vehicle = parseVehicleType(entry.vehicleType) ?: return@mapNotNull null
@@ -653,8 +631,6 @@ class CoreController(
 
     private fun parseUpdatedAtMillis(raw: String?): Long {
         if (raw.isNullOrBlank()) return 0L
-        // A core build that reports a malformed timestamp must not be mistaken for "updated in 1970";
-        // keep the 0 sentinel the UI already renders, but leave a trace of what the core actually said.
         return runCatching { Instant.parse(raw).toEpochMilli() }
             .onFailure { Timber.w(it, "Unparsable provider updatedAt: %s", raw) }
             .getOrDefault(0L)

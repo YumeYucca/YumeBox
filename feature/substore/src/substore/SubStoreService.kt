@@ -48,8 +48,6 @@ class SubStoreService : Service() {
             if (generation.get() != opGeneration) return@execute
             startOnWorker(request, startId, opGeneration)
         }
-        // A sticky restart delivers a null intent, which would rebuild the engine on the default
-        // ports and without the user's LAN setting; the request only exists in the start intent.
         return START_NOT_STICKY
     }
 
@@ -95,8 +93,6 @@ class SubStoreService : Service() {
                     frontendPort = request.frontendPort,
                     allowLan = request.allowLan,
                     onTerminated = { terminated ->
-                        // The service can be destroyed while the engine is winding down; its
-                        // single-thread executor is already shut down by then.
                         runCatching {
                             serviceExecutor.execute { handleEngineTermination(terminated, startId) }
                         }

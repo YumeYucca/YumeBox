@@ -72,8 +72,6 @@ class SubStoreDownloadClient(
         targetFile: File,
     ): Boolean =
         withContext(Dispatchers.IO) {
-            // Write beside the target and swap only after a complete body: a failed update must
-            // not destroy the payload the service is already serving.
             val partialFile = File(targetFile.parentFile, "${targetFile.name}.part")
             try {
                 targetFile.parentFile?.mkdirs()
@@ -123,7 +121,6 @@ class SubStoreDownloadClient(
                 installed
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                // fault barrier: ktor/IO/URL failures all map to download-failed
                 Timber.e(error, "Download failed: %s", url)
                 partialFile.delete()
                 false
@@ -148,8 +145,6 @@ class SubStoreDownloadClient(
                 return@withContext false
             }
 
-            // Extract into a sibling staging directory; the live frontend keeps serving files
-            // until the replacement is complete.
             val stagingDir = File(targetDir.parentFile, "${targetDir.name}.staging")
             stagingDir.deleteRecursively()
             val extractSuccess = format.extract(tempFile, stagingDir)

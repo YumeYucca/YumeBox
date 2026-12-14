@@ -46,7 +46,6 @@ internal fun MoeHomeSettingsSheet(
     onSaveCopy: (MoeHomeCopy) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Keep the current text during dismissal; the caller starts a fresh session before opening.
     var quote by remember(session) { mutableStateOf(TextFieldValue(copy.quote, TextRange(copy.quote.length))) }
     var author by remember(session) { mutableStateOf(TextFieldValue(copy.author, TextRange(copy.author.length))) }
     PagerFormSheet(

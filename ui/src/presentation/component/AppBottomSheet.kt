@@ -158,7 +158,6 @@ fun AppBottomSheet(
                 }
             Box(viewport.padding(LocalGlasmioSheetContentPadding.current).clipToBounds()) {
                 if (busyCompact) {
-                    // One size animation owns both directions. Keep the outgoing body until its fade finishes.
                     AnimatedContent(
                         targetState = busy,
                         transitionSpec = {
@@ -226,15 +225,12 @@ fun AppBottomSheet(
                             .then(body)
                             .padding(horizontal = insideMargin.width)
                             .padding(bottom = insideMargin.height)
-                            // Keep the measured body readable under the spinner instead of fading it to an empty
-                            // sheet, so an operation never looks like a list that emptied and came back.
                             .graphicsLayer { alpha = 1f - busyAlpha.value * 0.65f }
                             .semantics { if (busy) hideFromAccessibility() }
                     ) {
                         content()
                     }
                     if (showBusyOverlay) {
-                        // Preserve the measured form while blocking taps and drags during an operation.
                         Box(
                             Modifier.matchParentSize()
                                 .graphicsLayer { alpha = busyAlpha.value }

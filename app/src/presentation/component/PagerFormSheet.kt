@@ -68,7 +68,6 @@ internal fun PagerFormSheet(
     tabs: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Keep the state alive until Hidden; recreating it on dismissal can strand the dialog scrim.
     val currentBusy by rememberUpdatedState(busy)
     val currentShow by rememberUpdatedState(show)
     val state =
@@ -83,8 +82,6 @@ internal fun PagerFormSheet(
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
         dismissible = !busy,
-        // AppBottomSheet falls back to its own spinner when no custom busy content is supplied; hiding the
-        // body without one would leave a dismissible=false sheet with no visible progress and no header actions.
         busy = busy,
         busyContent = busyContent,
         startAction = { AppBottomSheetCloseAction(onClick = onDismiss, enabled = !busy) },

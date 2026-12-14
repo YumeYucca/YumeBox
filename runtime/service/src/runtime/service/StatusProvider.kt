@@ -74,7 +74,6 @@ class StatusProvider : ContentProvider() {
             val app = context?.applicationContext as? Application ?: return true
             initializeServiceGlobal(app)
             MMKV.initialize(app)
-            // A store first created by the root uid would be root-owned and unusable by the app.
             listOf("service", "network_settings", "profiles", "root_tun_state").forEach { id ->
                 try {
                     MMKV.mmkvWithID(id, MMKV.MULTI_PROCESS_MODE)

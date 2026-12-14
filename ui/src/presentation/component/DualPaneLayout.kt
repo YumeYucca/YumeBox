@@ -50,9 +50,6 @@ fun DualPaneLayout(
     minRightWidth: Dp = 320.dp,
     onLeftFractionChange: ((Float) -> Unit)? = null,
 ) {
-    // Ratio of free width. Survives window resize so both panes scale together, and survives
-    // configuration changes via rememberSaveable; [onLeftFractionChange] mirrors it to storage
-    // so a fresh process restores the user's divider position (issue #151 item 1).
     var leftRatio by rememberSaveable { mutableFloatStateOf(initialLeftFraction.coerceIn(0.2f, 0.8f)) }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -66,7 +63,6 @@ fun DualPaneLayout(
         val rawMaxLeftPx = with(density) { maxLeftWidth.toPx() }
         val rawMinRightPx = with(density) { minRightWidth.toPx() }
 
-        // Soft-shrink preferred floors when the window cannot host both.
         val minsTotal = rawMinLeftPx + rawMinRightPx
         val minScale = if (minsTotal > freeWidthPx && minsTotal > 0f) freeWidthPx / minsTotal else 1f
         val minLeftPx = rawMinLeftPx * minScale

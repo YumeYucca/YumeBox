@@ -126,8 +126,6 @@ class ChinaAppDetector(context: Context) {
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            // One unreadable package must not abort the batch: its dex files may be gone, the app may
-            // be mid-update, or the package manager may refuse the query outright.
             false
         }
     }
@@ -143,8 +141,6 @@ class ChinaAppDetector(context: Context) {
                 if (!(entry.name.startsWith("classes") && entry.name.endsWith(".dex"))) {
                     continue
                 }
-                // DexBackedDexFile.fromInputStream buffers the whole entry in memory, so
-                // parsing arbitrarily large dex risks OOM on low-end devices; skip as inconclusive.
                 if (entry.size > MAX_SCANNABLE_DEX_BYTES) {
                     continue
                 }
@@ -173,13 +169,10 @@ class ChinaAppDetector(context: Context) {
     }
 
     companion object {
-        // The version suffix invalidates cached verdicts produced by older heuristics.
         private const val CACHE_ID = "china_app_detector_cache_v2"
 
-        // Upper bound for dex entries we are willing to buffer in memory for scanning.
         private const val MAX_SCANNABLE_DEX_BYTES = 100L * 1024 * 1024
 
-        // Bounds peak scan memory to MAX_CONCURRENT_DEEP_SCANS * MAX_SCANNABLE_DEX_BYTES.
         private const val MAX_CONCURRENT_DEEP_SCANS = 2
 
         private val skipPrefixList =
@@ -277,8 +270,6 @@ class ChinaAppDetector(context: Context) {
             ("(" + chinaAppPrefixList.joinToString("|").replace(".", "\\.") + ").*").toRegex()
         }
 
-        // "com.tencent" -> "Lcom/tencent/" so dex class descriptors can be prefix-matched
-        // without per-class string transforms or regex.
         private val chinaClassDescriptorPrefixList by lazy {
             chinaAppPrefixList.map { "L" + it.replace('.', '/') + "/" }
         }

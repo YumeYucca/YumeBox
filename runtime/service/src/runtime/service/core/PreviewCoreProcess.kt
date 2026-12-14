@@ -30,9 +30,6 @@ class PreviewCoreProcess(private val context: Context) {
                 error("preview refused while a runtime core is active")
             }
             stopLocked()
-            // Compiled provider paths and the geo/MMDB assets are rooted at runtimeHomeDir. Keep that
-            // as the core home, but use a nested process workdir so preview diagnostics cannot overwrite
-            // the real core's core.log.
             val home = context.runtimeHomeDir.apply { mkdirs() }
             val workdir = File(home, PREVIEW_WORKDIR).apply { mkdirs() }
             File(home, SOCK).delete()
@@ -57,8 +54,6 @@ class PreviewCoreProcess(private val context: Context) {
                         channel.writeMessage(bytes, offset, length)
                         offset += length
                     }
-                    // Closing the parent socket is the complete preview handoff. No descriptor and no
-                    // post-start RPC are ever sent to this process.
                 }
             } catch (error: Throwable) {
                 try {
@@ -85,8 +80,6 @@ class PreviewCoreProcess(private val context: Context) {
         if (active === this) active = null
         val previous = process
         process = null
-        // The controller owns a coroutine scope and an HTTP engine; dropping the reference alone
-        // leaks both on every preview session.
         controller?.close()
         controller = null
         if (previous != null) {
@@ -97,9 +90,6 @@ class PreviewCoreProcess(private val context: Context) {
     fun isAlive(): Boolean =
         synchronized(gate) {
             val pid = process?.pid ?: return@synchronized false
-            // On some Android builds `kill(pid, 0)` from the app process is intermittently denied
-            // while a just-forked child is still completing exec. The preview PID is app-owned and
-            // short-lived, so its proc entry is the reliable liveness signal for this handle.
             File("/proc/$pid").exists()
         }
 

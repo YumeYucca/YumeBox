@@ -65,7 +65,6 @@ class NetworkSettingsViewModel(
     private val disableAllOverride: Preference<Boolean> = settings.disableAllOverride
     private val accessControlMode: Preference<AccessControlMode> = settings.accessControlMode
 
-    // Root Tun geometry — its own service-config sub-page ([TunServiceOptionsScreen]).
     private val tunStack: Preference<TunStack> = settings.tunStack
     private val tunAutoRoute: Preference<Boolean> = settings.tunAutoRoute
     private val tunStrictRoute: Preference<Boolean> = settings.tunStrictRoute
@@ -73,10 +72,6 @@ class NetworkSettingsViewModel(
     private val tunDnsMode: Preference<TunDnsMode> = settings.tunDnsMode
     private val tunIfName: Preference<String> = settings.tunIfName
     private val tunMtu: Preference<Int> = settings.tunMtu
-    // Root availability, probed once on open — gates the Tun card (greyed when false, no toast).
-    // Probing constructs the libsu shell, so a rooted device may surface its su prompt here; that
-    // grant flow is intended. A non-rooted device fast-fails to false and the root cards stay
-    // disabled.
     private val _rootAvailable = MutableStateFlow(false)
     private val _ebpfAvailable = MutableStateFlow(false)
     private val _kernels = MutableStateFlow<List<KernelManager.Kernel>>(emptyList())
@@ -119,8 +114,6 @@ class NetworkSettingsViewModel(
 
     init {
         viewModelScope.launch {
-            // Everything below reads the kernel directory; none of it may run on the caller's
-            // frame (this constructor runs during composition of the settings page).
             _activeKernelId.value = withContext(Dispatchers.IO) { KernelManager.activeKernelId(getApplication()) }
             refreshInstalledKernels()
             _rootAvailable.value = RootAccessSupport.isGranted()
@@ -201,9 +194,6 @@ class NetworkSettingsViewModel(
 
     fun refreshKernels() {
         if (_kernelOperation.value != null) return
-        // Publish the busy state before the request: the sheet is already presenting in this frame,
-        // and a state
-        // that arrives one frame later would first show the cached list and then collapse it.
         _kernelOperation.value = KernelOperation.Fetch
         _kernelFailure.value = null
         kernelFetchJob = viewModelScope.launch {
@@ -259,7 +249,6 @@ class NetworkSettingsViewModel(
         val busy = _kernelOperation.value
         if (busy is KernelOperation.Select || busy is KernelOperation.Install) return
         viewModelScope.launch {
-            // A catalog fetch leaves the picker usable; wait for it instead of dropping the pick.
             kernelFetchJob?.join()
             if (_kernelOperation.value != null) return@launch
             _kernelOperation.value = KernelOperation.Select
@@ -283,8 +272,6 @@ class NetworkSettingsViewModel(
         }
         val kernel = _kernels.value.firstOrNull { it.id == id }
         if (kernel == null) {
-            // Neither in the fetched index nor on disk: publish the index so the list offers a
-            // kernel that actually exists instead of retrying this pick.
             runCatchingCancellable { KernelManager.fetchIndex() }.onSuccess { _kernels.value = it.kernels }
             return
         }
@@ -327,9 +314,6 @@ class NetworkSettingsViewModel(
         _activeKernelId.value = id
         refreshEbpfAvailability()
         failOverFromEbpf()
-        // A fallback away from eBPF is itself a mode change: the old process still runs the removed
-        // kernel, so it must be restarted into the supported mode rather than left until the next
-        // manual start.
         val fellBack = wasEbpf && runMode.value != RunMode.Ebpf
         if (!wasEbpf || _ebpfAvailable.value || fellBack) controller.requestRestartIfRunning()
     }
@@ -402,8 +386,6 @@ data class NetworkSettingsUiState(
     val kernelBusy: Boolean
         get() = kernelOperation != null
 
-    // A catalog fetch only reads the network; it must not grey out the active-kernel row. Only a
-    // select/install touches the kernel directory.
     val kernelMutating: Boolean
         get() = kernelOperation is KernelOperation.Select || kernelOperation is KernelOperation.Install
 

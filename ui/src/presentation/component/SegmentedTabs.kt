@@ -61,7 +61,6 @@ fun SegmentedTabRow(
     if (tabs.isEmpty()) return
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // A sticky header is inside the page capture. Sample a sibling instead of its own ancestor.
         val trackBackdrop = rememberSurfaceBackdrop(AppTheme.scheme.surface)
         Spacer(Modifier.matchParentSize().appLayerBackdrop(trackBackdrop))
         GlassSegmentedTabRow(
@@ -70,7 +69,6 @@ fun SegmentedTabRow(
             onSelect = onTabSelected,
             backdrop = trackBackdrop.delegate,
             modifier = Modifier.fillMaxWidth(),
-            // No shadow anywhere: the row sits on the page, not above it.
             shadow = null,
             height = tabHeight,
         )
@@ -120,7 +118,6 @@ fun ScrollingTabPager(
         ) { measurables, constraints ->
             val row = measurables.single().measure(constraints.copy(minHeight = 0))
             layout(row.width, constraints.maxHeight) {
-                // A newly selected page may not have measured its first item yet.
                 val offset = scrollBehavior.firstRowOffset ?: if (surface.canScrollBackward) return@layout else 0
                 val y =
                     contentPadding.calculateTopPadding().roundToPx() +
@@ -160,7 +157,6 @@ fun LazyListScope.stickySegmentedTabs(
     selectedTabIndex: Int,
     onTabSelected: (Int) -> Unit,
     tabHeight: Dp = GlassSegmentedTabRowDefaults.Height,
-    // Horizontal inset of the row itself; pass [UiDp.dp0] for a full-bleed row.
     tabRowPadding: Dp = UiDp.dp12,
     bottomPadding: Dp = UiDp.dp0,
 ) {

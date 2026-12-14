@@ -36,7 +36,7 @@ object StartupTaskCoordinator {
             warmup = scope.async {
                 try {
                     block()
-                } catch (error: Throwable) { // fault barrier: log any warmup failure before rethrowing
+                } catch (error: Throwable) {
                     if (error is CancellationException) throw error
                     Timber.e(error, "Runtime warmup failed")
                     throw error

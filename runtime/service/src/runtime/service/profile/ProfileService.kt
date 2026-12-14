@@ -110,8 +110,6 @@ class ProfileService(private val context: Context) : ProfileApi {
             ImportedDao.insert(newImported)
             return newUUID
         } catch (error: Exception) {
-            // The clone has no metadata until insertion; a failed copy must not leave an
-            // addressable-looking directory behind for a later reused UUID.
             targetDir.deleteRecursively()
             throw error
         }
@@ -125,8 +123,6 @@ class ProfileService(private val context: Context) : ProfileApi {
         updateAgeSecretKey: Boolean,
         ageSecretKey: String?,
     ) {
-        // The read, the edit and the write share the profile lock: a subscription update committing in
-        // between would otherwise lose this patch.
         ProfileProcessor.profileLock.withLock {
             val imported = ImportedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
 
@@ -161,8 +157,6 @@ class ProfileService(private val context: Context) : ProfileApi {
 
     override suspend fun queryAll(): List<Profile> =
         withContext(Dispatchers.IO) {
-            // One list decode and one order read for the whole page: resolving each uuid used to decode every
-            // profile blob again. Directory mtimes are read here too, not on the caller's thread.
             val imported = ImportedDao.queryAll()
             val order = ProfileStore.loadProfileOrder()
             val orderIndex = order.withIndex().associate { it.value to it.index }

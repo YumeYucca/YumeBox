@@ -118,14 +118,11 @@ fun TrafficStatisticsScreen() {
     val viewModel = koinViewModel<TrafficStatisticsViewModel>()
     val scrollBehavior = rememberAppScrollBehavior()
     val spacing = AppTheme.spacing
-    // The tab row travels with this page, so it keeps its position across range switches.
     val listState = rememberLazyListState()
 
     val uiState by viewModel.uiState.collectAsState()
     val selectedRange = uiState.selectedTimeRange
     var appSortMode by rememberSaveable { mutableStateOf(AppTrafficSortMode.USAGE) }
-    // The collator binds the locale it was created with; an in-app language switch must not keep
-    // the old collation.
     val locale = LocalConfiguration.current.locales[0]
     val appNameCollator = remember(locale) { Collator.getInstance(locale) }
     val displayedApps =
@@ -141,7 +138,6 @@ fun TrafficStatisticsScreen() {
         }
     val timeRanges = StatisticsTimeRange.entries
     val selectedTabIndex = selectedRange.ordinal
-    // Reads the theme, so it recomposes with the screen on a theme switch like the cards below it.
     val presentation = trafficRangePresentation(uiState.selectedTimeRange)
     val chartAverage = uiState.chartAverage.takeIf { !presentation.isToday && it > 0L }
 
@@ -433,7 +429,6 @@ private fun AppTrafficProgressRow(
                     color = AppTheme.scheme.secondaryContent,
                 )
             }
-            // Track + fill (screen-time progress bar)
             Box(
                 modifier =
                     Modifier.fillMaxWidth()
@@ -459,7 +454,6 @@ private fun AppIconBadge(packageName: String?, appName: String) {
     val opacity = AppTheme.opacity
     val radii = AppTheme.radii
 
-    // Decode at the size the badge actually draws, so the icon is sharp at every density.
     val iconPx = with(LocalDensity.current) { componentSizes.iconBadgeMedium.roundToPx() }
     val bitmap = rememberAppIconBitmap(packageName, iconPx)
     if (bitmap != null) {

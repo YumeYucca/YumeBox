@@ -111,11 +111,6 @@ private fun ProxyPageShell(
     val sortMode = proxyState.sortMode
     val uiSelectedGroupName = proxyState.selectedGroupName
 
-    // Which selection the page uses is decided by pane: the phone page keeps its own, while the
-    // split shell shares it
-    // with the other side through the ViewModel. The local holder always stays in composition, so
-    // switching back to
-    // the phone page restores the previous selection.
     val localSelection = rememberSelectedGroupController()
     val selectionController =
         if (pane == ProxyPageMode.Compact) {
@@ -175,8 +170,6 @@ private fun ProxyPageShell(
         contentDescription = YumeTxt.Proxy.Action.Test,
     )
 
-    // The shell supplies only the system-bar edges belonging to this pane. Inset the whole
-    // page once so the title, anchored menu, search field and rows share those edges.
     val direction = LocalLayoutDirection.current
     ProvideProxyDelayFlows(proxyViewModel) {
         Box(
@@ -247,9 +240,6 @@ private fun ProxyPageShell(
                     }
                 }
             }
-            // Always composed: its own dismiss path clears the query after the exit animation, so
-            // the list cannot swap
-            // back under the disappearing field.
             search.PageSearchLayout(
                 query = state.query,
                 onQueryChange = { state.query = it },
@@ -259,8 +249,6 @@ private fun ProxyPageShell(
                     } else {
                         YumeTxt.Proxy.Action.SearchNodes
                     },
-                // The search field replaces the accessory, so it only needs the navigation
-                // clearance.
                 modifier =
                     if (search.isActive) {
                         Modifier.windowInsetsPadding(WindowInsets(bottom = mainInnerPadding.calculateBottomPadding()))

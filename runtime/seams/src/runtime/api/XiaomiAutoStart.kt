@@ -109,7 +109,6 @@ object XiaomiAutoStart {
     }
         .getOrNull()
 
-    // Fallback for ROMs that hide the MIUI helper class: op 10008 is the autostart entry.
     private fun readAppOpsState(context: Context): State = runCatching {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return State.UNKNOWN
         when (checkAutoStartOp(appOps, context.packageName)) {

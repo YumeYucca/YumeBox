@@ -182,7 +182,6 @@ public class GlasmioCodeSyntaxPainter(
                 } else {
                     layout.getCursorRect(start).left + textOrigin.x - localLayout.getLineLeft(0)
                 }
-            // 使用原生文字布局的范围路径，横滚、软换行、字号与 Unicode 共用同一套坐标。
             if (search != null) {
                 val matches = search.result.matches
                 val rectTop = layout.getLineTop(line)
@@ -273,7 +272,6 @@ public class GlasmioCodeSyntaxPainter(
                 ?: canWindowCodeLine(source, lineStart, lineEnd).also {
                     sliceableLines[lineStart] = it
                 }
-        // Tab 停靠点、双向文本及字形簇依赖完整行上下文，不能对子串重新排版。
         if (!sliceable) return lineStart to lineEnd
         val y = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
         fun offsetAt(x: Float): Int = layout.getOffsetForPosition(Offset(x, y)).coerceIn(lineStart, lineEnd)

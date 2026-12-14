@@ -56,7 +56,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
             notificationJob = notificationManager.startTrafficUpdate(this)
         }
         RuntimeCoordinator.onVpnServiceStarted(this)
-        // A killed service is recreated with its command; the coordinator adopts it as a start.
         return START_REDELIVER_INTENT
     }
 

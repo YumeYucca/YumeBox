@@ -109,7 +109,6 @@ class CodeDocumentState(initialText: String) {
 
     private fun rememberValue(history: ArrayDeque<TextFieldValue>, snapshot: TextFieldValue) {
         if (snapshot.text.length > MaxHistoryChars) {
-            // 无法保留相邻状态时截断该方向，避免跳过这一事务进行撤销或重做。
             clearHistory(history)
             return
         }

@@ -58,8 +58,6 @@ class ProfileBindingStore(context: Context) : ProfileBindingProvider {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        // A backup restore replaces metadata.yaml outside this process's writes. Without this hook the
-        // hydrated flow kept serving the pre-restore bindings until the process died.
         val filter = IntentFilter(Intents.actionOverrideChanged(appContext.packageName))
         runCatching {
             appContext.registerReceiver(
@@ -215,9 +213,8 @@ class ProfileBindingStore(context: Context) : ProfileBindingProvider {
     @Suppress("TooGenericExceptionCaught")
     private fun loadBindings(): Map<String, ProfileBinding> =
         try {
-            // Read-only path: corrupt metadata degrades to empty without wiping the file.
             loadMetadataIndexForRead().profileChains
-        } catch (error: Exception) { // fault barrier: any metadata read/decode failure degrades to empty
+        } catch (error: Exception) {
             Timber.w(error, "Failed to load bindings from metadata.yaml, returning empty map")
             emptyMap()
         }
@@ -227,7 +224,6 @@ class ProfileBindingStore(context: Context) : ProfileBindingProvider {
             when (val loaded = OverrideMetadataIO.load(metadataFile)) {
                 is MetadataIndexLoad.Ok -> {
                     val sanitized = sanitizeMetadataIndex(loaded.index)
-                    // Only persist sanitization when the file decoded cleanly.
                     if (sanitized != loaded.index) {
                         OverrideMetadataIO.save(metadataFile, sanitized)
                     }
@@ -240,7 +236,6 @@ class ProfileBindingStore(context: Context) : ProfileBindingProvider {
         }
 
     private fun loadMetadataIndexForMutation(): MetadataIndex =
-        // Already under monitor from callers; re-entrant lock is fine.
         synchronized(OverrideMetadataFileLock.monitor) {
             val index = OverrideMetadataIO.loadForMutation(metadataFile)
             val sanitized = sanitizeMetadataIndex(index)

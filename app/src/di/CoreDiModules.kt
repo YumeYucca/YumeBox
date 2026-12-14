@@ -72,10 +72,6 @@ val appFoundationModule = module {
     mmkv("traffic_statistics")
     mmkv("service_cache")
 
-    // Stores cache one StateFlow per instance, so every consumer must receive this exact object;
-    // the
-    // `shared` instances are also what Android services and runtime factories construct for
-    // themselves.
     single { AppSettingsStore.shared }
     single { NetworkSettingsStore.shared }
     single { RemoteControllerStore.shared }
@@ -151,8 +147,6 @@ val appDataRuntimeModule = module {
         )
     }
 
-    // One coordinator backs both runtime seams: the lifecycle commands and the preview process it
-    // owns.
     single<RuntimeControl> { RuntimeCoordinator }
     single<PreviewRuntimeControl> { RuntimeCoordinator }
     single { RuntimeCoordinator.delayStore }

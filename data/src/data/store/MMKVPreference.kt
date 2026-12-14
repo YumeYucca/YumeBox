@@ -257,15 +257,11 @@ abstract class MMKVPreference(
         private val setter: (key: String, value: T) -> Unit,
         private val skipEqualityCheck: Boolean = false,
     ) : ReadOnlyProperty<Any?, Preference<T>> {
-        // One Preference per property even when two threads read the delegate at once: a duplicated
-        // MutableStateFlow would split notifications between readers and writers.
         private val preferences = ConcurrentHashMap<String, Preference<T>>()
 
         override fun getValue(thisRef: Any?, property: KProperty<*>): Preference<T> =
             preferences.computeIfAbsent(property.name) { key ->
                 val flow = MutableStateFlow(getter(key, default))
-                // The flow mirror is compare-and-set under one lock: two writers may see the same
-                // old value, and refresh() may land between a read and its write otherwise.
                 val lock = Any()
                 Preference(
                     state = flow.asStateFlow(),

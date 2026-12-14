@@ -92,7 +92,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 object MainBottomBarDefaults {
-    // The demo caps four destinations at 344dp; retain that per-item width for smaller tab sets.
     val MaxWidthPerTab = UiDp.dp86
     val MinBottomInset = UiDp.dp12
     val BottomMargin = UiDp.dp8
@@ -162,11 +161,8 @@ fun BottomBarContent(
 ) {
     val mainPagerState = LocalMainPagerState.current
     val pagerState = mainPagerState.pagerState
-    // Tabs exclude Home: the home page owns its chrome and the bar is hidden there anyway, so the
-    // pager's page 0 has no tab. Tab index = pager page index - 1 throughout the math below.
     val tabs = remember(destinations) { destinations.filter { it != BottomBarDestination.Home } }
     if (tabs.isEmpty()) return
-    // Follow the target on a tap and the physical page on a swipe. Home has no tab during exit.
     val page = if (mainPagerState.isNavigating) mainPagerState.selectedPage else pagerState.currentPage
     val selectedTabIndex = (page - 1).coerceIn(0, tabs.lastIndex)
     val onItemClick = LocalHandlePageChange.current
@@ -214,8 +210,6 @@ private fun GlasmioBottomBar(
             scaleOut(targetScale = 0.6f, animationSpec = BarVisibilitySpec) +
                 fadeOut(animationSpec = BarVisibilitySpec),
     ) {
-        // Miuix faded, scaled and defocused the bar on the same spring; keep that motion instead of
-        // a slide.
         val visibility by
             transition.animateFloat(
                 transitionSpec = { BarVisibilitySpec },
@@ -236,8 +230,6 @@ private fun GlasmioBottomBar(
         val compactProgress = navigationScroll.compactProgress
         val onExpand = remember(navigationScroll) { navigationScroll::expand }
         val backdrop = GlasmioGlassBackdrop.current
-        // The shared hint pivots around the whole regular allocation, even with the accessory
-        // inline.
         Box(
             contentAlignment = Alignment.BottomCenter,
             modifier =
@@ -263,7 +255,6 @@ private fun GlasmioBottomBar(
                         modifier = Modifier.width(capsuleWidth),
                     )
                 }
-                // Reuse one glass surface across page changes. Only its symbol changes in place.
                 BottomControlTransition(trailingAction, contentKey = { it != null }) { action ->
                     Box(
                         Modifier.size(NavigationBarSurfaceHeight),
@@ -309,7 +300,6 @@ private fun GlasmioBottomBar(
                     }
                 }
             }
-            // Reopening during an exit replaces the slot instead of mounting two group capsules.
             BottomControlTransition(accessory, contentKey = { it != null }) { slot ->
                 BottomAccessorySurface(slot, navigationScroll, capsuleWidth, inlineAccessory)
             }
@@ -354,8 +344,6 @@ internal fun <T : Any> BottomControlTransition(
                     if (blur <= .01f) {
                         drawContent()
                     } else {
-                        // Only record during the transition. Pad the clipped layer for the blur
-                        // halo.
                         val pad = UiDp.dp32.roundToPx()
                         layer.clip = true
                         layer.record(

@@ -81,10 +81,7 @@ fun AppScaffold(
     modifier: Modifier = Modifier,
     topBar: (@Composable () -> Unit)? = null,
     floatingToolbar: (@Composable () -> Unit)? = null,
-    // Consumers of the body backdrop must be siblings of the recorded body, not its descendants.
     contentOverlay: (@Composable (PaddingValues) -> Unit)? = null,
-    // Page-root overlays (GlassPopup / GlassIconDropdownMenu) live outside the Scaffold capture so they
-    // can sample the full page (topBar + body + contentOverlay) without self-sampling.
     pageOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {

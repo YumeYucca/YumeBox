@@ -45,8 +45,6 @@ fun runtimeGraph(text: String): RuntimeGraph {
             inherited or
                 when (node.group + ":" + node.artifact) {
                     "com.android.tools.smali:smali-dexlib2" -> 1
-                    // Flag 2 drops jcodings. The native Oniguruma backend never reads its encoding
-                    // tables, and Joni (the optional fallback) is only reachable if native load fails.
                     "io.github.rosemoe:language-textmate" -> 2
                     else -> 0
                 }

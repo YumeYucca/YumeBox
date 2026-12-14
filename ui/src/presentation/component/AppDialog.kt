@@ -62,12 +62,9 @@ fun AppDialog(
     summary: String? = null,
     onDismissFinished: (() -> Unit)? = null,
     host: AppDialogHost = AppDialogHost.Overlay,
-    // Glasmio lays alert actions out in its own bottom strip; Miuix keeps them in [content].
     buttons: List<GlasmioAlertButtonSpec> = emptyList(),
     content: @Composable () -> Unit,
 ) {
-    // The separate window stays available for callers that need their own dimmer; everything else uses the
-    // Glasmio alert, whose action strip is fed by [buttons].
     if (host == AppDialogHost.Window) {
         WindowDialog(
             show = show,
@@ -80,9 +77,6 @@ fun AppDialog(
         )
         return
     }
-    // [AppDialogHost.Glass] feeds a frosted alert its own capture; a null backdrop keeps the documented
-    // opaque fallback. Everything else samples the page recording the scaffold's body shares through
-    // [LocalBlurBackdrop], so an alert and its page sheet see the same capture.
     val glassBackdrop: Backdrop =
         if (host is AppDialogHost.Glass) {
             host.backdrop ?: rememberCanvasBackdrop(AppTheme.scheme.surface)
@@ -101,7 +95,6 @@ fun AppDialog(
         ) {
             trackContent()
             CompositionLocalProvider(LocalGlasmioDialogButtons provides true) {
-                // The safe area can shrink below the height of a form when the keyboard opens.
                 Column(Modifier.verticalScroll(rememberScrollState())) { content() }
             }
         }

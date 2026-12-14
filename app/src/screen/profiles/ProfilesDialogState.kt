@@ -38,7 +38,6 @@ internal class ProfilesDialogState {
 
     fun openAdd(importUrl: String? = null, section: ConfigTab = ConfigTab.Subscription) {
         addForm.reset()
-        // An imported subscription URL only ever belongs to the subscription form.
         addSection = if (importUrl.isNullOrBlank()) section else ConfigTab.Subscription
         if (!importUrl.isNullOrBlank()) {
             addForm.url.value = textValueAtEnd(importUrl)

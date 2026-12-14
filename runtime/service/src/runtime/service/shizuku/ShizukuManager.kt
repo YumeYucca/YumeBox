@@ -62,7 +62,6 @@ object ShizukuManager {
             )
     }
 
-    // Written by the service connection callback, read from the traffic updater's thread.
     @Volatile private var privilegedService: IPrivilegedService? = null
     @Volatile private var serviceConnected = false
     @Volatile private var awaitingService = false
@@ -127,7 +126,6 @@ object ShizukuManager {
     private fun releasePrivilegedService() {
         val args = userServiceArgs ?: return
         awaitingService = false
-        // The remove=true branch does not clear the client-side connection, so drop it first.
         runCatching { Shizuku.unbindUserService(args, serviceConnection, false) }
             .onFailure { error -> Log.w(TAG, "Unable to detach the Shizuku user service", error) }
         runCatching { Shizuku.unbindUserService(args, serviceConnection, true) }
@@ -244,8 +242,6 @@ object ShizukuManager {
                     .getOrDefault(false)
             }
 
-            // Fallback when the user service cannot be bound: drive the connectivity service
-            // directly through the Shizuku binder, which runs with the same privileged identity.
             val connectivity = SystemServiceHelper.getSystemService("connectivity") ?: return false
             return OemDenyFirewall.setPackageDenied(
                 connectivity = ShizukuBinderWrapper(connectivity),
@@ -253,8 +249,6 @@ object ShizukuManager {
                 denied = blocked,
             )
         } finally {
-            // The firewall rule lives in the connectivity service; the user service is only
-            // needed for this call, so do not leave a privileged process behind.
             releasePrivilegedService()
         }
     }

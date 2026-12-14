@@ -61,7 +61,6 @@ fun SettingPager() {
     val detailNavigator = LocalDetailNavigator.current
     val versionInfo = "v${BuildInfo.BASE_VERSION}"
 
-    // No persistent selected highlight on the list — opens should not leave a tint.
     val targetNavigator = detailNavigator ?: rootNavigator
     val openRoot: (Route) -> Unit = { route -> targetNavigator.push(route) }
 

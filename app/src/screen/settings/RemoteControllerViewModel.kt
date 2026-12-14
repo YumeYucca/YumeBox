@@ -80,8 +80,6 @@ class RemoteControllerViewModel(
             )
 
     fun setEnabled(enabled: Boolean) {
-        // The section always renders the first backend when the id is blank; select it so
-        // isWanted() agrees.
         if (enabled && store.activeBackendId.value.isBlank()) {
             store.backends.value.firstOrNull()?.let { store.activeBackendId.set(it.id) }
         }
@@ -132,8 +130,6 @@ class RemoteControllerViewModel(
         val remaining = store.backends.value.filterNot { it.id == id }
         store.backends.set(remaining)
         if (wasActive) {
-            // Keep the toggle and isWanted() in sync: fall through to the next backend, or turn the
-            // mode off.
             val nextId = remaining.firstOrNull()?.id.orEmpty()
             store.activeBackendId.set(nextId)
             if (nextId.isBlank()) store.controllerEnabled.set(false)

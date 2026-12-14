@@ -54,8 +54,6 @@ class BackupRestoreViewModel(
     private val application: Application,
     private val repository: BackupRepository,
 ) : ContractStateViewModel<BackupRestoreUiState, Unit>(BackupRestoreUiState()) {
-    // Buffered, so an event raised while the screen is not collecting (the user left the page
-    // mid-restore) parks here instead of suspending the operation that raised it.
     private val _events =
         MutableSharedFlow<BackupRestoreEvent>(
             extraBufferCapacity = 1,
@@ -90,14 +88,13 @@ class BackupRestoreViewModel(
                 withContext(Dispatchers.IO) { block() }
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) { // fault barrier: a failed operation becomes a message, never a crash
+            } catch (error: Exception) {
                 emitMessage(
                     YumeTxt.Feature.BackupRestore.Error.OperationFailed.format(
                         error.message ?: YumeTxt.Util.Error.UnknownError
                     )
                 )
             } finally {
-                // Also on cancellation, so a cancelled operation cannot leave the screen busy.
                 _uiState.update { it.copy(isBusy = false) }
             }
         }

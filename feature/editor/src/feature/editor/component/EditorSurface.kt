@@ -60,7 +60,6 @@ internal fun EditorSurface(
     var wordWrap by rememberSaveable { mutableStateOf(false) }
     var lineNumbers by rememberSaveable { mutableStateOf(true) }
     var fontSize by rememberSaveable { mutableIntStateOf(DefaultEditorFontSizeSp.toInt()) }
-    // Highlighting is a display preference. Changing it must never replace the document or its formatter.
     var syntax by rememberSaveable(state.language) { mutableStateOf(state.language.scopeName) }
     var searching by remember { mutableStateOf(false) }
     var searchHeight by remember { mutableIntStateOf(0) }

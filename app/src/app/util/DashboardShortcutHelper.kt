@@ -112,8 +112,6 @@ object DashboardShortcutHelper {
         if (url.isBlank()) return
         val icon =
             withContext(Dispatchers.IO) { iconUri?.let { loadIconFromUri(context, it) } ?: fetchFavicon(context, url) }
-        // Keep the controller secret out of the launcher database: the shortcut identifies the backend,
-        // and WebViewActivity resolves the current secret only when it opens.
         val shortcut =
             ShortcutInfoCompat.Builder(context, "panel_" + (url + remoteBackendId.orEmpty()).hashCode())
                 .setShortLabel(label.ifBlank { "Dashboard" })
@@ -131,9 +129,6 @@ object DashboardShortcutHelper {
     private fun loadIconFromUri(context: Context, uri: Uri): IconCompat? {
         return runCatching {
             val resolver = context.contentResolver
-            // A picked image can be a multi-megapixel photo; decoding it whole allocates tens of
-            // megabytes and an OutOfMemoryError is an Error, so [runCatching] would not absorb it.
-            // Measure first, then decode again with a power-of-two sample size.
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
@@ -174,8 +169,6 @@ object DashboardShortcutHelper {
                     IconCompat.createWithBitmap(bmp)
                 }
             } finally {
-                // Closing the stream alone leaves a failed (non-2xx) response's error stream queued
-                // until the connection is collected; disconnect() releases the socket right away.
                 conn.disconnect()
             }
         }

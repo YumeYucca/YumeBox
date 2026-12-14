@@ -63,7 +63,6 @@ fun WifiAutomationSettingsSection() {
         }
     }
 
-    // Profiles can be added or renamed on another screen, so the picker is rebuilt on every resume.
     LifecycleResumeEffect(Unit) {
         viewModel.refreshProfiles()
         onPauseOrDispose {}
@@ -71,8 +70,6 @@ fun WifiAutomationSettingsSection() {
 
     WifiAutomationToggleSection(
         checked = state.enabled,
-        // The automation service refuses to run outside VPN mode, so the switch must say that instead of
-        // accepting a tap that silently does nothing.
         vpnOnly = state.runMode == RunMode.VpnService,
         onCheckedChange = { enabled ->
             if (enabled) permissionFlow.request(WifiPermissionAction.Enable) else viewModel.disable()

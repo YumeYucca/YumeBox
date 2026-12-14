@@ -112,8 +112,6 @@ class MainDestinationState(
             settled = target
         }
         previous = visible
-        // A request that cannot be honoured right now is dropped instead of parked: honouring it after
-        // some unrelated tab-set change would later teleport the pager long after the user tapped.
         pending = null
         return visible.indexOf(target).coerceAtLeast(0)
     }

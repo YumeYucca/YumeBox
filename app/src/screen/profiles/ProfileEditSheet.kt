@@ -171,7 +171,6 @@ internal fun ProfileEditSheet(
                 }
             }
 
-            // External profiles carry their own source: no URL row, no file picker.
             Profile.Type.External -> Unit
         }
         FormSheetSection(YumeTxt.ProfilesPage.SettingsDialog.AgeSection) {
@@ -238,7 +237,6 @@ private fun openProfileConfigInEditor(
     configPreviewSlot: ConfigPreviewSlot,
     navigator: Navigator,
 ) {
-    // The config file lives on disk: read it off the main thread, then hand it to the editor.
     val configFile = importedConfigFile(profile)
     scope.launch {
         val content =

@@ -83,7 +83,6 @@ fun TopBar(
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
-    // Replaces the default merged action group when a screen owns its own animated group.
     actionsContent: (@Composable () -> Unit)? = null,
     expandable: Boolean = true,
     isContentScrolled: Boolean = scrollBehavior.isContentScrolled,
@@ -151,7 +150,6 @@ private fun PageTopBar(
     actionsContent: (@Composable () -> Unit)? = null,
 ) {
     Box(modifier.fillMaxWidth()) {
-        // Only the foreground controls collapse and consumes the top inset. The band follows its measured size.
         GlassTopAppBar(
             title = "",
             expandable = false,

@@ -37,11 +37,7 @@ data class CompileRequest(
     val overrides: List<OverrideSpec> = emptyList(),
     val outputPath: String,
     val ageSecretKey: String? = null,
-    // Forwarded to liboverride: Root Tun and native eBPF keep the profile authoritative, while
-    // VpnService protects its app-owned file-descriptor tunnel.
     val runMode: RunMode = RunMode.VpnService,
-    // Root Tun + disable-all and native eBPF. Skips broad compiler runtime patches so the raw
-    // profile stays authoritative; eBPF still receives the narrow safety guard that disables Tun.
     val skipRuntimePatches: Boolean = false,
     /** Internal launch role. Preview is not a user-selectable [RunMode]. */
     val preview: Boolean = false,

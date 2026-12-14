@@ -101,7 +101,6 @@ internal class TextMateHighlighter(context: Context) {
                         index >= inputs.size - suffix -> oldLines[oldIndex]
                         else -> null
                     }
-                // 必须比较完整状态栈，不能仅比较深度；状态尚未收敛时继续逐行分词。
                 val line =
                     if (cached != null && cached.before == state) cached
                     else {
@@ -205,7 +204,6 @@ private class TextMateEngine(
         checkActive: () -> Unit,
     ): TextMateLine {
         val line = input.text.substring(0, input.contentLength)
-        // tm4e 的 token 偏移以 Unicode code point 为单位，转换回 Compose 的 UTF-16。
         val utf16Offsets =
             if (line.any { Character.isSurrogate(it) }) {
                 val count = line.codePointCount(0, line.length)

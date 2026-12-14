@@ -117,7 +117,6 @@ internal fun ProxyNodesPage(
             derivedStateOf { groupName != null && groupName in delayTests.value.groupNames }
         }
     LaunchedEffect(group?.name, grid, gridState, locator) {
-        // Only a batch start moves the list. Individual results must not restart the trip.
         snapshotFlow { testing }
             .filter { it }
             .collectLatest {
@@ -128,7 +127,6 @@ internal fun ProxyNodesPage(
                 }
             }
     }
-    // The tab slot and progress indicator occupy one item so the locator always counts one header.
     val header: @Composable () -> Unit = {
         Column {
             ScrollingTabSlot()

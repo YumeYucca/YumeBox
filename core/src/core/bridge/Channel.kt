@@ -74,8 +74,6 @@ class Channel(private val fd: Int) : Closeable {
      * calls.
      */
     override fun close() {
-        // The whole two-phase close runs under closeLock: a second concurrent caller must not return
-        // before the descriptor is released, or it may act as though the channel were already reaped.
         synchronized(closeLock) {
             if (closed) return
             closing = true

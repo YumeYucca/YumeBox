@@ -152,8 +152,6 @@ class WifiAutomationViewModel(
                 ),
             )
 
-    // Buffered, so an effect raised while the screen is not collecting parks here instead of
-    // suspending the coroutine that raised it.
     fun enable() {
         if (settings.runMode.value != RunMode.VpnService) return
         settings.wifiAutomationEnabled.set(true)

@@ -47,16 +47,12 @@ class TrafficStatisticsStore(
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
     init {
-        // The daily-summary aggregation lives in Room; drop legacy MMKV blobs (current v2/v3 keys
-        // and legacy v1 keys). Baseline scalars intentionally stay in MMKV.
         mmkv.removeValueForKey(KEY_DAILY_APP_SUMMARIES)
         mmkv.removeValueForKey(KEY_DAILY_ROUTE_SUMMARIES)
         mmkv.removeValueForKey(KEY_STATS_SCHEMA_VERSION)
         mmkv.removeValueForKey(LEGACY_KEY_DAILY_SUMMARIES)
         mmkv.removeValueForKey(LEGACY_KEY_PROFILE_USAGES)
     }
-
-    // region writes (Room row-level accumulate)
 
     suspend fun recordAppTrafficBatch(timestamp: Long, records: List<AppTrafficDeltaRecord>) {
         if (records.isEmpty()) return
@@ -90,25 +86,15 @@ class TrafficStatisticsStore(
         )
     }
 
-    // endregion
-
-    // region reads (SQL aggregation)
-
     fun getDailyTotalsFlow(range: StatisticsTimeRange): Flow<List<DailyTrafficSummary>> =
         dayStartFlow().flatMapLatest { dayStart -> dao.getDailyTotalsFlow(rangeCutoff(dayStart, range)) }
 
     fun getTodayHourlyTotalsFlow(): Flow<List<HourlyTrafficSummary>> =
         dayStartFlow().flatMapLatest { dayStart -> dao.getHourlyTotalsFlow(dayStart) }
 
-    // endregion
-
-    // region clear
-
     suspend fun clearAll() {
         dao.clearAll()
     }
-
-    // region helpers
 
     private fun startOfDay(timestamp: Long): Long {
         val calendar = Calendar.getInstance().apply { timeInMillis = timestamp }
@@ -167,8 +153,6 @@ class TrafficStatisticsStore(
                 add(Calendar.DAY_OF_YEAR, 1)
             }
             .timeInMillis - timestamp
-
-    // endregion
 
     companion object {
         private const val KEY_DAILY_APP_SUMMARIES = "daily_app_summaries_v2"

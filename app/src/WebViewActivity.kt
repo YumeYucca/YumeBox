@@ -133,10 +133,6 @@ class WebViewActivity : ComponentActivity() {
             panel.url(RemoteProtocol.HTTP) == this || panel.url(RemoteProtocol.HTTPS) == this
         }
 
-    // This activity is exported so pinned shortcuts can reopen it, which means any installed app
-    // can hand it a URL. Only web links and the bundled frontend document may be loaded: anything
-    // else (another file:// path, content://, javascript:) would run inside this app's WebView with
-    // its privileges.
     private fun String?.toLoadableUrl(): String? {
         val url = this?.trim().orEmpty()
         if (url.isEmpty()) return null
@@ -157,11 +153,6 @@ class WebViewActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        // The picker result can never arrive once this instance is gone, and a pending callback
-        // keeps
-        // the WebView (and through it this Activity) reachable. Answering with null aborts the
-        // page's
-        // outstanding <input type=file> request exactly as the user cancelling the picker would.
         try {
             filePathCallback?.onReceiveValue(null)
         } catch (_: Throwable) {}

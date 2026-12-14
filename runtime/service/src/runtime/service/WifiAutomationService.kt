@@ -56,8 +56,6 @@ class WifiAutomationService : Service() {
     private var observer: WifiSsidObserver? = null
     private var applyJob: Job? = null
 
-    // Set when the location grant is missing: the service then has no legal foreground type to
-    // run under, so it stops instead of letting startForeground throw in onCreate.
     private var foregroundDenied = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -132,8 +130,6 @@ class WifiAutomationService : Service() {
                     settings.wifiAutomationNoWifiAction.value,
                     settings.wifiAutomationNoWifiProfileUuid.value.ifBlank { null },
                 )
-            // A revoked permission, disabled system location, redacted SSID, or concurrent Wi-Fi
-            // connections must never be treated as a switch to mobile data.
             WifiSsidObservation.Unavailable -> Unit
         }
     }

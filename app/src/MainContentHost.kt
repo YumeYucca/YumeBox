@@ -92,21 +92,13 @@ internal fun MainContentHost(
     onOpenPanel: () -> Unit,
 ) {
     val visibleBottomBarReservedHeight = rememberBottomBarReservedHeight()
-    // The bar yields to the page that hides it, and the space it takes has to yield with it:
-    // reserving a full bar's worth of padding while it is hidden left a dead band under every list.
     val bottomBarReservedHeight by
         animateDpAsState(
             targetValue = if (bottomBarVisible) visibleBottomBarReservedHeight else UiDp.dp0,
-            // Matches the bar's own hide duration (BottomBar's exit translate): a longer tween
-            // would keep
-            // a strip of padding after the bar has already left the screen.
             animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             label = "main_bottom_bar_reserved_height",
         )
     val pagerFlingBehavior = rememberMainPagerFlingBehavior(mainPagerState.pagerState)
-    // The split shell's left pane is only 280–420dp wide; rendering the phone Moe layout there
-    // clips the rail clock and squeezes the panel against the divider (issue #151 items 1/3/8),
-    // so the pager inside the pane always uses the tablet (card) home layout.
     val leftLayoutMode = WindowLayoutMode.RailSingle
     if (windowLayoutMode.usesSplitShell) {
         DualPaneLayout(
@@ -139,14 +131,10 @@ internal fun MainContentHost(
                     val rightInnerPadding =
                         paneInnerPadding(
                             scaffoldPadding = rightPadding,
-                            // The bar belongs to the shell's own bottom, not to this pane.
                             reserveBottomBar = false,
                             bottomBarReservedHeight = bottomBarReservedHeight,
                             horizontalInset = PaneHorizontalInset.End,
                         )
-                    // The pane shows the node detail only while the stack still holds nothing
-                    // but the placeholder root that the proxy tab resets to: anything the user
-                    // opened therefore always wins over the node pane.
                     val detailChildStack by detailStack.value.subscribeAsState()
                     val showProxyNodes =
                         tabs.settled == BottomBarDestination.Proxy &&
@@ -235,8 +223,8 @@ private fun paneInnerPadding(
 
 /**
  * The pager is the only horizontal gesture owner on a page. A child that leaves horizontal velocity behind — a
- * horizontally scrollable row, a nested pager — must not turn that leftover fling into a page snap, or the page
- * moves on its own after a drag that was never a page swipe.
+ * horizontally scrollable row, a nested pager — must not turn that leftover fling into a page snap, or the page moves
+ * on its own after a drag that was never a page swipe.
  */
 private val PagerOwnsHorizontalGestures = object : NestedScrollConnection {}
 
@@ -251,8 +239,6 @@ private fun MainPagerHost(
     home: MoeHomeFrame,
     onOpenPanel: () -> Unit,
 ) {
-    // The bar samples both pages at their live positions. Page-local glass still reads its own body,
-    // and the floating controls are siblings of the recording so they never sample themselves.
     val pagerBackdrop = rememberLayerBackdrop()
     val base = rememberCanvasBackdrop(AppTheme.scheme.surface)
     val bottomBackdrop = rememberSharedGlassBackdrop(base, pagerBackdrop)
@@ -267,12 +253,9 @@ private fun MainPagerHost(
         if (hasAccessory) rememberAccessoryScrollConnection(navigationScroll)
         else navigationScroll.nestedScrollConnection
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Only a short, wide pane has enough room between the *expanded* tabs and the test button.
         val inline = maxWidth > maxHeight && maxHeight < 600.dp && maxWidth >= 480.dp
         val proxyPadding =
             if (hasAccessory && !inline) {
-                // Only the proxy list reads the changing clearance; don't recompose the pager on
-                // spring frames.
                 remember(mainInnerPadding, navigationScroll) {
                     object : PaddingValues by mainInnerPadding {
                         override fun calculateBottomPadding(): Dp {
@@ -297,8 +280,6 @@ private fun MainPagerHost(
             overscrollEffect = null,
             pageNestedScrollConnection = PagerOwnsHorizontalGestures,
         ) { page ->
-            // While Proxy is being inserted, the old and new slots can briefly both resolve to
-            // Config.
             if (tabs.isTransitioning && page >= tabs.previous.size) return@HorizontalPager
             val destination = tabs.destinationAt(page)
             AppPageBackdrop {

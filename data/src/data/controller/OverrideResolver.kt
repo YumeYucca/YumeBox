@@ -33,8 +33,6 @@ class OverrideResolver(
     suspend fun resolveIds(profileId: String): List<String> = resolveBindingIds(bindingProvider.getBinding(profileId))
 
     suspend fun resolveSpecs(overrideIds: List<String>): List<OverrideSpec> {
-        // Plain loop rather than mapNotNull: resolving a spec reads the override's file path off
-        // disk, and a collection lambda cannot suspend.
         val specs = mutableListOf<OverrideSpec>()
         for (overrideId in overrideIds) {
             val config = configStore.getById(overrideId) ?: continue
@@ -51,9 +49,6 @@ class OverrideResolver(
         if (binding == null) {
             return emptyList()
         }
-        // Keep every bound id (except legacy/internal). Do not drop missing files here — callers
-        // compare resolved specs vs ids so a missing override surfaces as a failed apply instead of
-        // silently compiling a shorter chain.
         return binding.enabledOverrideIds
             .asSequence()
             .filterNot { overrideId ->

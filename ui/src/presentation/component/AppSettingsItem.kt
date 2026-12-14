@@ -229,7 +229,6 @@ fun AppSettingsItem(
 
 @Composable
 private fun SettingsToggleControl(toggle: AppSettingsBehavior.Toggle, enabled: Boolean, modifier: Modifier) {
-    // Keep direct touch/drag on the control, but expose one checked target to accessibility and keyboard.
     Box(modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}) {
         when (toggle.control) {
             AppSettingsToggleControl.Switch ->

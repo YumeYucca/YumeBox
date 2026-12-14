@@ -256,7 +256,6 @@ private fun MockupHeroCard(
             MockupNodeInfoRow()
         }
 
-        // Wallpaper demo: a looping long-press effect centered on the hero.
         if (wallpaper && loop != null) {
             MockupHeroLongPressRipple(
                 loop = loop,
@@ -420,7 +419,6 @@ private fun MockupWallpaperSheetOverlay(
 @Composable
 private fun HighlightedLaunchRow(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "start_chip")
-    // A press that reads as a tap: hold, snap down, snap back, then rest until the next cycle.
     val animatedPressScale =
         transition.loopKeyframes(
             label = "press_scale",
@@ -467,7 +465,6 @@ private fun HighlightedLaunchRow(modifier: Modifier = Modifier) {
             )
         },
         front = {
-            // Prominent touch dot over the capsule's center, pressing in sync with it.
             MockupLaunchTapDot(scale = { animatedPressScale.value })
         },
     )
@@ -503,7 +500,6 @@ private fun LaunchRow(
 private fun LaunchConfigButton(modifier: Modifier = Modifier) {
     val palette = mockupPalette()
 
-    // Config button: a bordered surface circle with an icon glyph in the middle.
     Box(
         modifier =
             modifier
@@ -524,7 +520,6 @@ private fun LaunchCapsule(
 ) {
     val palette = mockupPalette()
 
-    // Launch capsule filling the remaining width, optionally pressing on each tap.
     Box(
         modifier =
             modifier
@@ -572,13 +567,10 @@ private fun PhotoPickerSheet(sheetProgress: State<Float>, modifier: Modifier = M
         ) {
             MockupPickerGrabber()
 
-            // Tab pills: the "All" tab highlighted, the "Albums" tab muted.
             MockupPickerTabPills()
 
-            // Notice bar.
             MockupPickerNoticeBar()
 
-            // Photo grid: 3 rows of 3 tiles filling the freed space; the first tile is the camera.
             MockupPickerPhotoGrid()
         }
     }

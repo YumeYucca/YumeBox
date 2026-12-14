@@ -50,18 +50,14 @@ internal fun ProfilesDialogHost(
     val uiState by profilesViewModel.uiState.collectAsState()
     val downloadProgress = uiState.downloadProgress
 
-    // Declared before the sheet so it consumes the message that signalled `Completed` after the
-    // sheet's own completion effect ran; clearing it can never cancel a finish.
     LaunchedEffect(uiState.message) { if (uiState.message != null) profilesViewModel.clearMessage() }
     LaunchedEffect(uiState.error) {
         uiState.error?.let { errorMessage ->
-            // Import failures only toast; do not dump the long core message into the sheet form.
             context.toast(errorMessage, Toast.LENGTH_LONG)
             profilesViewModel.clearError()
         }
     }
 
-    // Run the page change once the sheet has released its backdrop, only for a successful submission.
     var afterDismiss by remember(state.addForm.session) { mutableStateOf<(() -> Unit)?>(null) }
     AddProfileSheet(
         show = state.showAdd,

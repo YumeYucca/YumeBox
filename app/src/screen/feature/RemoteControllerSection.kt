@@ -50,7 +50,6 @@ fun RemoteControllerSection(
     val backends = section.backends
     val activeBackendId = section.activeBackendId
 
-    // 表单为 null 表示关闭；非空时保留到退场动画结束，可见性由 sheetVisible 单独控制。
     var pendingForm by remember { mutableStateOf<BackendFormState?>(null) }
     var sheetVisible by remember { mutableStateOf(false) }
 
@@ -197,8 +196,6 @@ private fun BackendEditSheet(
     val portValid = parsedPort != null && parsedPort in 1..65535
     val canConfirm = normalizedHost.isNotEmpty() && portValid
 
-    // The dialog must not grow an inline error line: an out-of-range port is reported as a toast as soon as the input
-    // turns invalid, and confirm stays gated on the same validity.
     LaunchedEffect(port.isNotBlank() && !portValid) {
         if (port.isNotBlank() && !portValid) {
             context.toast(YumeTxt.Feature.RemoteController.PortRangeError, Toast.LENGTH_LONG)
@@ -343,7 +340,6 @@ private fun parseHostPortInput(
             .substringBefore('/')
             .substringBefore('?')
             .trimEnd('/')
-    // `[::1]:9090` is the only colon-separated form whose last colon still belongs to the port.
     Regex("^\\[([^]]+)](?::(\\d{1,5}))?$").matchEntire(endpoint)?.let { bracketed ->
         return HostPortInput(
             host = bracketed.groupValues[1],

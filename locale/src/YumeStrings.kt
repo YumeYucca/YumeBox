@@ -24,8 +24,6 @@ public data class YumeStrings(
     public val Util: YumeStrings_Util,
 )
 
-// ==================== About ====================
-
 public data class YumeStrings_About_App(
     public val Description: String,
     public val VersionLoading: String,
@@ -76,8 +74,6 @@ public data class YumeStrings_About(
     public val License: YumeStrings_About_License,
     public val Copyright: String,
 )
-
-// ==================== AccessControl ====================
 
 public data class YumeStrings_AccessControl_Search(
     public val Placeholder: String,
@@ -142,8 +138,6 @@ public data class YumeStrings_AccessControl(
     public val SortMode: YumeStrings_AccessControl_SortMode,
     public val Button: YumeStrings_AccessControl_Button,
 )
-
-// ==================== AppSettings ====================
 
 public data class YumeStrings_AppSettings_Section(
     public val Behavior: String,
@@ -283,8 +277,6 @@ public data class YumeStrings_AppSettings(
     public val Button: YumeStrings_AppSettings_Button,
 )
 
-// ==================== Component ====================
-
 public data class YumeStrings_Component_ProfileCard(
     public val Update: String,
     public val Export: String,
@@ -417,8 +409,6 @@ public data class YumeStrings_Component(
     public val Editor: YumeStrings_Component_Editor,
 )
 
-// ==================== Connection ====================
-
 public data class YumeStrings_Connection_Tab(
     public val Active: String,
     public val Closed: String,
@@ -486,8 +476,6 @@ public data class YumeStrings_Connection(
     public val Empty: String,
     public val NoResults: String,
 )
-
-// ==================== Editor ====================
 
 public data class YumeStrings_Editor_Title(
     public val Config: String,
@@ -558,8 +546,6 @@ public data class YumeStrings_Editor(
     public val Discard: YumeStrings_Editor_Discard,
     public val JsonSubtitle: String,
 )
-
-// ==================== Feature ====================
 
 public data class YumeStrings_Feature_ServiceStatus(
     public val Section: String,
@@ -670,8 +656,6 @@ public data class YumeStrings_Feature(
     public val BackupRestore: YumeStrings_Feature_BackupRestore,
 )
 
-// ==================== Home ====================
-
 public data class YumeStrings_Home_Message(
     public val ConfigSwitched: String,
     public val ConfigSwitchFailed: String,
@@ -747,8 +731,6 @@ public data class YumeStrings_Home(
     public val Update: YumeStrings_Home_Update,
 )
 
-// ==================== MetaFeature ====================
-
 public data class YumeStrings_MetaFeature_Section(
     public val ConnectionAndTraffic: String,
     public val Routing: String,
@@ -808,8 +790,6 @@ public data class YumeStrings_MetaFeature(
     public val RuntimeRules: YumeStrings_MetaFeature_RuntimeRules,
     public val Download: YumeStrings_MetaFeature_Download,
 )
-
-// ==================== NetworkSettings ====================
 
 public data class YumeStrings_NetworkSettings_Section(
     public val VpnOptions: String,
@@ -956,8 +936,6 @@ public data class YumeStrings_NetworkSettings(
     public val Error: YumeStrings_NetworkSettings_Error,
 )
 
-// ==================== Onboarding ====================
-
 public data class YumeStrings_Onboarding_Navigation(
     public val Back: String,
     public val Next: String,
@@ -1043,16 +1021,12 @@ public data class YumeStrings_Onboarding(
     public val Sheet: YumeStrings_Onboarding_Sheet,
 )
 
-// ==================== OpenSourceLicenses ====================
-
 public data class YumeStrings_OpenSourceLicenses_LicenseSheet(public val NoContent: String)
 
 public data class YumeStrings_OpenSourceLicenses(
     public val Title: String,
     public val LicenseSheet: YumeStrings_OpenSourceLicenses_LicenseSheet,
 )
-
-// ==================== Override ====================
 
 public data class YumeStrings_Override_Action(
     public val Create: String,
@@ -1181,8 +1155,6 @@ public data class YumeStrings_Override(
     public val Save: YumeStrings_Override_Save,
     public val Label: YumeStrings_Override_Label,
 )
-
-// ==================== ProfilesPage ====================
 
 public data class YumeStrings_ProfilesPage_Action(
     public val UpdateAll: String,
@@ -1329,8 +1301,6 @@ public data class YumeStrings_ProfilesPage(
     public val SettingsDialog: YumeStrings_ProfilesPage_SettingsDialog,
 )
 
-// ==================== ProfilesVM ====================
-
 public data class YumeStrings_ProfilesVM_Message(
     public val ProfileAdded: String,
     public val AddFailed: String,
@@ -1356,8 +1326,6 @@ public data class YumeStrings_ProfilesVM(
     public val Progress: YumeStrings_ProfilesVM_Progress,
     public val Error: YumeStrings_ProfilesVM_Error,
 )
-
-// ==================== Providers ====================
 
 public data class YumeStrings_Providers_Action(
     public val UpdateAll: String,
@@ -1405,8 +1373,6 @@ public data class YumeStrings_Providers(
     public val VehicleType: YumeStrings_Providers_VehicleType,
     public val Message: YumeStrings_Providers_Message,
 )
-
-// ==================== Proxy ====================
 
 public data class YumeStrings_Proxy_Mode(public val Direct: String)
 
@@ -1484,8 +1450,6 @@ public data class YumeStrings_Proxy(
     public val DisplayMode: YumeStrings_Proxy_DisplayMode,
 )
 
-// ==================== Service ====================
-
 public data class YumeStrings_Service_Notification(
     public val Running: String,
     public val UnknownProfile: String,
@@ -1514,8 +1478,6 @@ public data class YumeStrings_Service(
     public val Notification: YumeStrings_Service_Notification,
     public val Tile: YumeStrings_Service_Tile,
 )
-
-// ==================== Settings ====================
 
 public data class YumeStrings_Settings_Section(
     public val UiSettings: String,
@@ -1560,8 +1522,6 @@ public data class YumeStrings_Settings(
     public val More: YumeStrings_Settings_More,
     public val Error: YumeStrings_Settings_Error,
 )
-
-// ==================== TrafficStatistics ====================
 
 public data class YumeStrings_TrafficStatistics_TimeRange(
     public val Today: String,
@@ -1621,8 +1581,6 @@ public data class YumeStrings_TrafficStatistics(
     public val Metric: YumeStrings_TrafficStatistics_Metric,
     public val Weekday: YumeStrings_TrafficStatistics_Weekday,
 )
-
-// ==================== Util ====================
 
 public data class YumeStrings_Util_Error(public val UnknownError: String)
 

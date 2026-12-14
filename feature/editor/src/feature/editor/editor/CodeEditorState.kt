@@ -84,7 +84,6 @@ class CodeEditorState(
         val formatted = CodeFormatter.format(value.text, language) ?: return false
         if (formatted == value.text) return false
         val selection = value.selection
-        // At a new line break, follow the next key unless the caret was just after the last value.
         val next = value.text.getOrNull(selection.start)
         val afterValue = selection.collapsed && (next == '}' || next == ']')
         val start = CodeFormatter.mapOffset(value.text, formatted, language, selection.min, stickLeft = afterValue)

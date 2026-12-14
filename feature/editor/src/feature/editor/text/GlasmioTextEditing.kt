@@ -161,7 +161,6 @@ import kotlinx.coroutines.withContext
 
 private val CapsuleLoupeHeight = 48.dp
 
-// 光标居中于文本行；水滴手柄的尖端与实际绘制的光标共用坐标。
 private val CaretWidth = 2.dp
 private val CaretHeight = 24.dp
 private val HandleRadius = 9.dp
@@ -262,8 +261,6 @@ fun GlasmioEditableText(
     var measuredPresentation by remember(formatter) { mutableStateOf<EditorTextPresentation?>(null) }
     val presentation = measuredPresentation?.takeIf { it.source == source } ?: plainPresentation
     var visibleLayout by remember { mutableStateOf<VisibleTextLayout?>(null) }
-    // 不换行且无文本变换时，Compose 布局的视觉行就是逻辑行，行号直接读布局，
-    // 不再为全文另行扫描行首表；换行或存在变换时才需要独立索引。
     val needsLineNumbers = !singleLine && lineNumbers
     val needsLineIndex = needsLineNumbers && (wordWrap || formatter != null)
     val generatedIndex by
@@ -387,7 +384,6 @@ fun GlasmioEditableText(
         val ownedMenu = host.menuOwnsFocus && host.active === editor
         if (!enabled) editor.dismiss()
         else if (!ownedMenu && (!editor.focused || !realWindow.isWindowFocused)) {
-            // Closing our popup and restoring its owner window can land in the same frame.
             withFrameNanos {}
             if (!editor.chromeVisible) editor.dismiss()
         }
@@ -407,7 +403,6 @@ fun GlasmioEditableText(
     LaunchedEffect(editor, textStyle, density, password, enabled, readOnly) {
         editor.caretMotion.reset()
         snapshotFlow {
-            // 输入回调先于新布局到达；等待匹配布局，不用旧字符几何重启动画。
             if (
                 (editor.value.text !== latestSource && editor.value.text != latestSource) ||
                     !editor.layoutMatchesText(displayedText)
@@ -425,7 +420,6 @@ fun GlasmioEditableText(
             .filterNotNull()
             .collectLatest { editor.caretMotion.update(it) }
     }
-    // 仅原文或真实几何变化请求显露；颜色 spans 和相同布局结果不触发横滚。
     LaunchedEffect(
         editor,
         value.text,
@@ -440,7 +434,6 @@ fun GlasmioEditableText(
         if ((editor.focused || revealSelection) && enabled && !exiting && editor.pointerScreen == null) {
             withFrameNanos {}
             if (editor.exiting) return@LaunchedEffect
-            // 首次聚焦或换文档时等待匹配的布局，不能因布局尚未返回就丢弃定位请求。
             snapshotFlow {
                 editor.viewportSize.width > 0 && editor.viewportSize.height > 0 && editor.layoutMatchesText(value.text)
             }
@@ -471,7 +464,6 @@ fun GlasmioEditableText(
         }
     }
     val searchMatch = searchHighlights?.takeIf { it.result.source == value.text }?.current
-    // 搜索显露复用 Glasmio 的 bringIntoView，不抢查找框焦点，也不生成原生选区。
     LaunchedEffect(
         editor,
         value.text,
@@ -493,7 +485,6 @@ fun GlasmioEditableText(
         val end = minOf(searchMatch.end, layout.getLineEnd(firstLine, visibleEnd = true))
         if (end > searchMatch.start) {
             val rect = layout.getPathForRange(searchMatch.start, end).getBounds().translate(editor.textOrigin)
-            // 长关键字首先显露开头；请求宽度不得超过正文视口，否则无法完整放入。
             val width = editor.viewportSize.width.toFloat().coerceAtLeast(1f)
             bringIntoView.bringIntoView(
                 rect.copy(
@@ -549,11 +540,6 @@ fun GlasmioEditableText(
                                 !keyboardVisibleState.value &&
                                 screen != null &&
                                 editor.selectionContains(screen)
-                        // Observe DOWN without consuming it: Foundation must still receive double
-                        // taps,
-                        // long presses and scrolling. Only a pending single tap protects its
-                        // existing
-                        // range.
                         editor.preservedTapSelection = if (preserveTap) editor.value.selection else null
                         editor.beginTouch()
                         var finishedNormally = false
@@ -601,10 +587,6 @@ fun GlasmioEditableText(
                                 }
                             }
                             if (releasedAt != null && !moved && !longPress) {
-                                // Finish Main before applying our code-aware word boundary or
-                                // releasing the
-                                // single-tap guard. No native event is swallowed or synthetically
-                                // replayed.
                                 awaitPointerEvent(PointerEventPass.Final)
                                 if (doubleTap) {
                                     editor.preservedTapSelection = null
@@ -651,7 +633,6 @@ fun GlasmioEditableText(
     CompositionLocalProvider(
         LocalTextToolbar provides editor.legacyAdapter,
         LocalTextContextMenuToolbarProvider provides editor.modernAdapter,
-        // Hide the native selection drawing without hiding real window focus from the IME.
         LocalTextSelectionColors provides TransparentSelectionColors,
     ) {
         NativeEditorField(
@@ -684,7 +665,6 @@ fun GlasmioEditableText(
             textStyle = textStyle,
             keyboardOptions = keyboardOptions,
             onKeyboardAction = onKeyboardAction,
-            // The decoration owns scrolling and must see the entire text layout.
             lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
             password = password,
             formatter = formatter,
@@ -699,8 +679,6 @@ fun GlasmioEditableText(
                     val maximumHeight =
                         remember(singleLine, maxLines, textStyle, density, textMeasurer) {
                             if (!singleLine && maxLines != Int.MAX_VALUE) {
-                                // Match Foundation's reference-font line cap without clipping its
-                                // inner layout.
                                 val paragraph =
                                     textMeasurer
                                         .measure(
@@ -757,13 +735,10 @@ fun GlasmioEditableText(
                         remember(editor, password, wordWrap, textStyle) {
                             mutableStateOf<TextGutterSnapshot?>(null)
                         }
-                    // 首帧还没有布局快照；先按原文行数定栏宽，否则进场后行号栏从 1 位展开，
-                    // 正文会整体向右跳一帧。
                     val initialGutterDigits =
                         remember(editor) {
                             if (needsLineNumbers) (source.count { it == '\n' } + 1).toString().length else 1
                         }
-                    // 栏宽沿用最近一份与正文匹配的完整快照；重建期间不缩回 1 位。
                     var gutterDigits by remember(editor) { mutableIntStateOf(initialGutterDigits) }
                     val gutterLayout = editor.layout
                     SideEffect {
@@ -815,7 +790,6 @@ fun GlasmioEditableText(
                         val minimumWidth =
                             if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
                         val minimumHeight = constraints.minHeight
-                        // 行号仅占视口高度；未限高的父布局也不能退回全文高度。
                         val viewportHeight =
                             if (constraints.hasBoundedHeight) constraints.maxHeight else view.height.coerceAtLeast(0)
                         val topPaddingPx = with(density) { contentPadding.calculateTopPadding().roundToPx() }
@@ -886,7 +860,6 @@ fun GlasmioEditableText(
                             }
                         }
                         val viewportContent: @Composable () -> Unit = {
-                            // The host supplies the same tracked Miuix factory used by the demo.
                             val overscrollFactory = LocalOverscrollFactory.current
                             val overscroll =
                                 remember(overscrollFactory) {
@@ -897,7 +870,6 @@ fun GlasmioEditableText(
                                     Modifier.horizontalScroll(scroll, overscrollEffect = overscroll)
                                 } else Modifier.verticalScroll(scroll, overscrollEffect = overscroll)
                             Layout(
-                                // 在滚动布局外侧捕获有限视口，避免使用整篇文本的高度。
                                 modifier =
                                     Modifier.onGloballyPositioned(editor::updateViewportCoordinates).then(scrolling),
                                 content = {
@@ -912,8 +884,6 @@ fun GlasmioEditableText(
                                                     .coerceAtLeast(0f)
                                             val firstVisual = result.getLineForVerticalPosition(visibleTop)
                                             val lastVisual = result.getLineForVerticalPosition(visibleBottom)
-                                            // 不换行且无变换时视觉行即逻辑行，直接读布局，
-                                            // 不需要行首表；换行时才按行首表映射回逻辑行。
                                             val index = snapshot.index
                                             val firstLogical: Int
                                             val lastLogical: Int
@@ -1009,10 +979,6 @@ fun GlasmioEditableText(
                                     ) {
                                         Box(
                                             Modifier.layout { measurable, incoming ->
-                                                    // Never pass the viewport's minHeight into
-                                                    // CoreTextField:
-                                                    // its native text layout must retain its actual
-                                                    // origin.
                                                     val placeable =
                                                         measurable.measure(
                                                             incoming.copy(
@@ -1087,8 +1053,6 @@ fun GlasmioEditableText(
                                                                 searchBorderColor = colors.content,
                                                             )
                                                         }
-                                                        // nativeInner 继续测量与处理输入，但不再重复
-                                                        // 绘制全文；无 token 时 painter 仍绘制可见纯文本。
                                                     } else {
                                                         editor.drawSelection(this, colors.accent)
                                                         drawContent()
@@ -1140,7 +1104,6 @@ fun GlasmioEditableText(
                                     startPaddingPx + gutterWidth + text.width + endPaddingPx,
                                     height,
                                 ) {
-                                    // 抵消正文滚动，保留共同的 overscroll 位移；绘制时再减去 scroll。
                                     gutter?.place(startPaddingPx, scroll.value)
                                     text.place(startPaddingPx + gutterWidth, topPaddingPx)
                                 }
@@ -1268,8 +1231,6 @@ internal class GlasmioTextEditor(
         viewport = node
         viewportSize = node.size
         val bounds = node.boundsInWindow().translate(node.localToScreen(Offset.Zero) - node.localToWindow(Offset.Zero))
-        // Layout callbacks also run when only the selection overlay changes. Invalidating
-        // that overlay again at the same geometry creates a composition/layout feedback loop.
         if (viewportScreenBounds != bounds) {
             viewportScreenBounds = bounds
             if (shouldNotifyPositionChange()) positionVersion++
@@ -1320,7 +1281,6 @@ internal class GlasmioTextEditor(
                 if (chromeVisible) nativeLegacy?.invoke()
             }
 
-            // The editor owns menu dismissal through its focus, touch and disposal lifecycle.
             override fun hide() = Unit
         }
     val modernAdapter =
@@ -1347,7 +1307,6 @@ internal class GlasmioTextEditor(
                             )
                     }
                 if (chromeVisible) showNativeMenu()
-                // Keep the data provider alive while Foundation owns the request.
                 awaitCancellation()
             }
         }
@@ -1390,7 +1349,6 @@ internal class GlasmioTextEditor(
         var start = mapping.transformedToOriginal(boundary.min).coerceIn(0, value.text.length)
         var end = mapping.transformedToOriginal(boundary.max).coerceIn(start, value.text.length)
         val hit = mapping.transformedToOriginal(transformed).coerceIn(0, value.text.lastIndex)
-        // Expand only ASCII code identifiers; CJK and punctuation retain native word boundaries.
         fun identifier(char: Char) = char == '_' || char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9'
         if (identifier(value.text[hit])) {
             start = hit
@@ -1449,7 +1407,6 @@ internal class GlasmioTextEditor(
         positionVersion
         val view = viewport?.takeIf { it.isAttached } ?: return null
         val bounds = view.boundsInWindow().translate(view.localToScreen(Offset.Zero) - view.localToWindow(Offset.Zero))
-        // 排除固定行号区，保留裁剪后的右边界及上下可视边界。
         val textLeft = view.localToScreen(Offset(gutterWidthPx.toFloat(), 0f)).x
         return Rect(
             maxOf(bounds.left, textLeft).coerceAtMost(bounds.right),
@@ -1633,7 +1590,6 @@ internal class GlasmioTextEditor(
         val generation = interactionGeneration
         settleJob?.cancel()
         settleJob = scope.launch {
-            // Initial-pass observation sees UP before Foundation handles it on Main.
             withFrameNanos {}
             if (generation != interactionGeneration || !chromeVisible) return@launch
             touching = false
@@ -1645,7 +1601,6 @@ internal class GlasmioTextEditor(
     suspend fun scrollAtEdge() {
         val handle = draggingHandle ?: return
         val pointer = pointerScreen ?: return
-        // Placement catches up with the preceding scroll on this frame, including at the limit.
         dragHandle(handle, pointer)
         val bounds = viewportBounds() ?: return
         val edge = with(density) { 24.dp.toPx() }
@@ -1715,8 +1670,6 @@ internal class GlasmioTextEditor(
     }
 
     private fun selectAll() {
-        // Selection belongs to this editor; native requests can outlive the gesture that
-        // produced them while our menu closes. Read the current value and callback here.
         val next = value.copy(selection = TextRange(0, value.text.length))
         value = next
         change(next)
@@ -1784,7 +1737,6 @@ internal fun GlasmioTextEditingOverlay(host: GlasmioTextEditingHost, backdrop: B
     if (!needsHandles && !needsMagnifier) return
 
     val viewport = editor.viewportBounds() ?: return
-    // 三种水滴都贴住文字下边界；拖动越过另一端时保留端点身份并翻转朝向。
     val handles =
         if (needsHandles) {
             val ends =
@@ -1805,8 +1757,6 @@ internal fun GlasmioTextEditingOverlay(host: GlasmioTextEditingHost, backdrop: B
 
     val handlesBackdrop = rememberLayerBackdrop()
     if (handles.isNotEmpty()) {
-        // Record the actual widgets at their laid-out positions. The loupe samples this layer with the
-        // same coordinate mapping as the text, so both stay attached through all lens transforms.
         Box(Modifier.fillMaxSize().layerBackdrop(handlesBackdrop, reuseContent = true)) {
             handles.forEach { handle ->
                 key(editor, handle.start) {
@@ -1846,9 +1796,7 @@ internal fun GlasmioTextEditingOverlay(host: GlasmioTextEditingHost, backdrop: B
         originSize = DpSize(originSize.width.dp, originSize.height.dp),
         lensSize = DpSize(132.dp, CapsuleLoupeHeight),
         verticalOffset = 44.dp,
-        // 默认 motion 是 iOS 镜头观感（约 35dp 滞后），拖选时明显不跟手，这里收紧到单帧级跟随。
         motion = FastFollowLoupeMotion,
-        // A caret and a selection widget replay the opening passes when they swap mid-gesture.
         identity = editor.value.selection.collapsed,
         tracking = liveSource != null,
         onDismissed = editor::clearRetainedMagnifier,
@@ -1873,7 +1821,6 @@ private fun GlasmioEditingHandle(
     val path = remember(shape, radius) { editingHandlePath(shape, radius) }
     Canvas(
         Modifier.absoluteOffset {
-                // 只在布局阶段读取逐帧位置，光标与水滴尖端同步而不重组整份正文。
                 val position = if (collapsed) editor.drawnCaretHandleTip(root) ?: anchor else anchor
                 IntOffset((position.x - tip.x).roundToInt(), (position.y - tip.y).roundToInt())
             }

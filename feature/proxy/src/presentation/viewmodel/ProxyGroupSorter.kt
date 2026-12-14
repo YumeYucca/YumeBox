@@ -132,8 +132,6 @@ internal class ProxyGroupSorter {
         val resolvedGroups = groups.resolveMemberDelays()
         val results = groups.mapIndexed { index, group ->
             val originalOrder = originalOrderCache[group.name].orEmpty()
-            // Resolve before the cache check. A parent of other groups does not change when a
-            // nested leaf delay arrives, but its rows must show the selected node's delay.
             val resolved = resolvedGroups[index]
             val cached =
                 previousCache[group.name]?.takeIf { entry ->

@@ -63,9 +63,6 @@ class ProxyViewModel(
 
     private val _delayTestProgress = MutableStateFlow<DelayTestProgress?>(null)
 
-    // Re-entrancy latch for [testDelay] only. It is not derivable from [DelayTestState]: the name
-    // set is published inside the launched coroutine, so a second call in the same frame would slip
-    // past a set-based guard, and "test all" holds the bulk path even when no group names exist.
     private var groupDelayTestInProgress = false
 
     /** UI selection shared between the left group list and shell right-pane node list. */
@@ -180,7 +177,6 @@ class ProxyViewModel(
     fun testDelay(groupName: String? = null) {
         if (groupDelayTestInProgress) return
         groupDelayTestInProgress = true
-        // Keep the previous final count visible through the indicator's exit animation.
         _delayTestProgress.value = null
         viewModelScope.launch {
             var claimedGroups: Set<String> = emptySet()
@@ -194,11 +190,6 @@ class ProxyViewModel(
                     } else {
                         currentGroups.mapTo(linkedSetOf()) { it.name }
                     }
-                // The runtime probes reachable leaves, so claim the same leaves for the cards.
-                // Hidden
-                // groups stay in the planning map because a visible group can nest one of them.
-                // Direct
-                // members join the set so a nested group card also shows the test capsule.
                 val proxiesByGroup =
                     proxyFacade.proxyGroups.value
                         .ifEmpty { currentGroups }
@@ -210,8 +201,6 @@ class ProxyViewModel(
                         groupNames = claimedGroups.toList(),
                         proxiesByGroup = proxiesByGroup,
                     )
-                // Show the known count during controller warm-up; the fresh runtime plan takes over
-                // when probing starts.
                 if (plan.isNotEmpty()) _delayTestProgress.value = DelayTestProgress(0, plan.size)
                 val leafNames = plan.mapNotNull { (it as? ProxyDelayTarget.Node)?.name }
                 val memberNames = claimedGroups.flatMap { name -> proxiesByGroup[name].orEmpty() }.map { it.name }
@@ -272,9 +261,6 @@ class ProxyViewModel(
     }
 
     fun testProxyDelay(proxyName: String) {
-        // Claim the name atomically: the observed set is both the spinner source and the
-        // "already in flight" guard, so a second tap on the same node while its test runs is still
-        // dropped instead of queueing a duplicate health check.
         val previous = _delayTests.getAndUpdate { state ->
             if (proxyName in state.proxyNames) {
                 state

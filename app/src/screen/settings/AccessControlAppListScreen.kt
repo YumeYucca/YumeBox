@@ -74,7 +74,6 @@ fun AccessControlAppListScreen() {
             searchClearance = searchClearance,
             search = search,
             onFilterClick = {
-                // Leave search first so the sheet never opens over a live query.
                 if (search.isActive) {
                     search.close()
                     viewModel.onSearchQueryChange("")

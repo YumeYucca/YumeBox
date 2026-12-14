@@ -99,8 +99,6 @@ internal fun TrafficBarChart(
     val verticalGridColor = AppTheme.scheme.content.copy(alpha = 0.24f)
     val guideColor = AppTheme.scheme.content.copy(alpha = 0.28f)
     val labelColor = AppTheme.scheme.secondaryContent
-    // One ramp for every bar: the selected bar is the full-strength accent, the rest sit just
-    // under it, so selection reads as emphasis rather than as a second series.
     val barColor = AppTheme.scheme.accent
     val averageLineColor = AppTheme.scheme.accent.copy(alpha = 0.48f)
     val tipBubbleHeight = UiDp.dp60
@@ -212,8 +210,6 @@ internal fun TrafficBarChart(
                                                 bottomEnd = UiDp.dp0,
                                                 bottomStart = UiDp.dp0,
                                             )
-                                            // Scaling in the draw layer keeps the entrance animation off the
-                                            // composition and layout phases: a tab switch only redraws bars.
                                             .graphicsLayer {
                                                 scaleY = growth.value
                                                 transformOrigin = TransformOrigin(0.5f, 1f)

@@ -37,16 +37,12 @@ import timber.log.Timber
 
 class DialerReceiver : BroadcastReceiver() {
     companion object {
-        // 1001/1002 are the foreground services, 1101 auto restart, 1102 Wi-Fi automation: a
-        // shared id would replace another component's notification with this transient one.
         private const val NOTIFICATION_ID = 1103
         private const val CHANNEL_ID = "secret_code"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != "android.provider.Telephony.SECRET_CODE") return
-        // Background activity starts are blocked since Android 10, so the secret code surfaces
-        // a notification whose tap opens the app instead of launching it directly.
         postOpenNotification(context)
     }
 

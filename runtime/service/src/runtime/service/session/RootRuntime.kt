@@ -89,8 +89,6 @@ internal object RootRuntime {
         var nextLivenessCheckAt = 0L
         ControllerReadiness.await(
             ensureAlive = {
-                // The socket probe is the ready signal; the shell check only fails fast once the
-                // process has exited, so it is rate-limited.
                 val now = SystemClock.elapsedRealtime()
                 if (now >= nextLivenessCheckAt) {
                     nextLivenessCheckAt = now + LIVENESS_INTERVAL_MS

@@ -96,7 +96,6 @@ fun rememberAppScrollBehavior(surface: ScrollableState? = null): AppScrollBehavi
                 when {
                     surface.isScrollInProgress -> null
                     !surface.canScrollBackward -> 0f
-                    // Miuix starts with an unbounded limit until the first top bar measurement.
                     else -> state.heightOffsetLimit.takeIf { it > -Float.MAX_VALUE }
                 }
             }
@@ -146,6 +145,5 @@ fun AppScrollBehavior.expandedListPadding(scaffold: PaddingValues): PaddingValue
 fun Modifier.appPageScroll(behavior: AppScrollBehavior, surface: ScrollableState): Modifier {
     if (behavior.surface != null && behavior.surface !== surface) return this
     val scroll = scrollEndHaptic().overScrollVertical(onOffsetChanged = behavior.onOverscroll)
-    // A layout-following title already sees the gesture through the first row. Do not consume it twice.
     return if (behavior.followsLayout) scroll else scroll.nestedScroll(behavior.delegate.nestedScrollConnection)
 }

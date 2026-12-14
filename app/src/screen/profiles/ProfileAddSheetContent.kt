@@ -134,9 +134,6 @@ internal fun ProfileAddSheetContent(
 ) {
     val scope = rememberCoroutineScope()
     val tab = ConfigTab.entries[pager.currentPage]
-    // The host clears the progress in the same frame it closes the sheet. Keep the last busy signal and panel
-    // through the exit animation, or the form fades back in (or swaps to a bare spinner) while sliding away.
-    // Plain fields, not snapshot state: retaining them must not schedule another composition on every progress tick.
     val retained = remember(form.session) { RetainedProgress() }
     if (show)
         SideEffect {
@@ -145,8 +142,6 @@ internal fun ProfileAddSheetContent(
         }
     val shownProgress = if (show) downloadProgress else retained.progress
     val busy = if (show) downloadProgress != null || overrideForm.busy else retained.progress != null || retained.saving
-    // The header check stays visible and is only gated: an incomplete form or an in-flight page change disables it,
-    // and the QR flow adds on scan, so it stays disabled there too.
     val confirm = if (tab == ConfigTab.Overrides) onSubmitOverride else actions.submit
     val confirmEnabled =
         !pager.isScrollInProgress &&

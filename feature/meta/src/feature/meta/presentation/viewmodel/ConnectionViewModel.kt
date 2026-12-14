@@ -88,7 +88,7 @@ class ConnectionViewModel(private val gateway: RuntimeCoreGateway) :
     private suspend fun pollOnce() {
         try {
             refreshConnections()
-        } catch (error: Exception) { // fault barrier: keep the polling loop alive on any failure
+        } catch (error: Exception) {
             if (error is CancellationException) throw error
             Timber.w(error, "Failed to poll connections")
             _uiState.update { it.copy(error = error.message) }
@@ -140,7 +140,7 @@ class ConnectionViewModel(private val gateway: RuntimeCoreGateway) :
                         isLoading = false,
                     )
                 }
-            } catch (error: Exception) { // fault barrier: service IPC failure becomes UI error state
+            } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Timber.w(error, "Failed to query connections")
                 _uiState.update { it.copy(error = error.message, isLoading = false) }

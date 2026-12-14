@@ -200,9 +200,6 @@ private fun createWebView(
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    // Measure the rendered body, not the scroll range: a document shorter than the view
-                    // still reports the full viewport as its scroll range, which left the sheet at its
-                    // max height with an empty gap.
                     view.post {
                         view.evaluateJavascript(ContentHeightScript) { result ->
                             val height = result?.trim()?.toDoubleOrNull()?.toInt() ?: 0

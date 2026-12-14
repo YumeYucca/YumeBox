@@ -63,8 +63,6 @@ object NativeLibraryManager {
         )
 
     init {
-        // A version without digests cannot be verified at all: every install and load would fail
-        // with a confusing "hash mismatch", so say why once.
         if (JAVET_VERSION !in LIBRARY_SHA256_BY_VERSION || JAVET_VERSION !in ARCHIVE_SHA256_BY_VERSION) {
             Timber.e(
                 "No known digest for Javet $JAVET_VERSION: add the SHA-256 of its libjavet.so and " +
@@ -146,7 +144,6 @@ object NativeLibraryManager {
         }
         backupFile.delete()
         targetFile.setReadable(true, false)
-        // Android 14+ refuses System.load() for writable native code; targetSdk 37 enforces it.
         targetFile.setReadOnly()
         cachedIdentity = null
         true
@@ -165,7 +162,6 @@ object NativeLibraryManager {
     @SuppressLint("UnsafeDynamicallyLoadedCode")
     fun loadJniLibrary(): Boolean {
         if (jniLoaded.get()) return true
-        // A mismatched native is not an exception, it is a process abort.
         if (!isLibraryAvailable()) {
             Timber.e("Refusing to load Javet $JAVET_VERSION: ${getLibraryStatus()}")
             return false
@@ -173,7 +169,6 @@ object NativeLibraryManager {
 
         val libraryFile = getLibraryFile() ?: return false
         val path = libraryFile.absolutePath
-        // Also covers libraries installed by builds that did not mark the file read-only.
         libraryFile.setReadable(true, false)
         libraryFile.setReadOnly()
 

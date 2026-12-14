@@ -67,9 +67,6 @@ object ProfileProcessor {
                     val imported =
                         ImportedDao.queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
 
-                    // A previous commit may have stopped after moving the old directory aside. Put
-                    // it back before reading the snapshot so a recoverable update cannot silently
-                    // turn into a first import.
                     if (!targetDir.exists() && backupDir.exists()) {
                         if (!backupDir.renameTo(targetDir)) {
                             Timber.w("Failed to restore interrupted profile commit: $backupDir")
@@ -87,8 +84,6 @@ object ProfileProcessor {
 
                     UpdateSnapshot(
                         imported = imported,
-                        // Sentinel "this profile already committed a config", used below to
-                        // decide whether a failed update may roll back (delete) it.
                         hasCommittedConfig = targetDir.resolve("config.yaml").isFile,
                     )
                 }
@@ -100,8 +95,6 @@ object ProfileProcessor {
                 val isFirstImport = !snapshot.hasCommittedConfig
 
                 try {
-                    // Only Url profiles are fetched: a File profile's config.yaml was already
-                    // written at import time, so HTTP-getting its local source would just clobber it.
                     if (snapshot.imported.type == Profile.Type.Url) {
                         fetchSubscription(stagingDir, snapshot.imported.source) { status ->
                             val fetchedSubInfo = status.toSubscriptionInfo()
@@ -112,29 +105,19 @@ object ProfileProcessor {
                             try {
                                 cb?.updateStatus(status)
                             } catch (error: Exception) {
-                                // fault barrier: the observer may live across a binder; reporting
-                                // failures must not abort the profile fetch itself.
                                 cb = null
                                 Timber.w(error, "Report fetch status: %s", error.message)
                             }
                         }
                     } else {
-                        // Local/file profiles still need provider prefetch. Re-materialize the
-                        // original local source into staging so a missing copy cannot skip every
-                        // proxy/rule provider download.
                         materializeLocalConfig(context, stagingDir, snapshot.imported)
                     }
 
-                    // First-time import only: reject broken main configs before provider downloads
-                    // or commit. Updates keep the previous committed profile if the new payload is
-                    // invalid at runtime instead of blocking refresh here.
                     if (isFirstImport) {
                         val stagedMain = stagingDir.resolve("config.yaml")
                         check(stagedMain.isFile && stagedMain.length() > 0L) {
                             "Profile import produced no config.yaml: ${snapshot.imported.uuid}"
                         }
-                        // Throws on a failed core test, which the catch below turns into a full
-                        // rollback: a subscription the core rejects is never committed.
                         ProfileConfigTester.validateMainConfigOrThrow(context, stagedMain)
                     }
 
@@ -166,7 +149,6 @@ object ProfileProcessor {
                         var backedUp = false
                         var replaced = false
                         try {
-                            // Build the complete next directory before touching the live one.
                             check(stagingDir.copyRecursively(pendingDir, overwrite = true)) {
                                 "Failed to stage profile ${snapshot.imported.uuid}"
                             }
@@ -234,7 +216,6 @@ object ProfileProcessor {
 
                     ProfileUpdateReport(providers = providerReport)
                 } catch (error: Exception) {
-                    // fault barrier: roll back the staged update atomically, then rethrow.
                     profileLock.withLock {
                         if (!snapshot.hasCommittedConfig && ImportedDao.exists(snapshot.imported.uuid)) {
                             val store = ServiceStore()

@@ -58,10 +58,6 @@ fun isTabletWidth(): Boolean {
 @Composable
 fun rememberWindowLayoutMode(): WindowLayoutMode {
     val configuration = LocalConfiguration.current
-    // Device class comes from the SHORTEST side (smallestScreenWidthDp semantics): a phone's
-    // tallest side also clears 700dp, so judging by the longest side would wrongly give phones
-    // the split shell in portrait. Tablets keep the shell in every rotation (issue #151 item 1),
-    // while phones only enter the shell when the current width itself is wide (landscape).
     val shortestSideDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
     val widthDp = configuration.screenWidthDp
     return remember(shortestSideDp, widthDp) {

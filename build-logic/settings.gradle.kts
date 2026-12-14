@@ -1,4 +1,3 @@
-// Included builds resolve their own plugin classpath before the host settings plugin can load.
 pluginManagement {
     repositories {
         if (System.getenv("GITHUB_ACTIONS") == "true") {

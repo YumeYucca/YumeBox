@@ -276,7 +276,6 @@ fun GlasmioTextSelectionMenu(
                         )
                     }
                     .graphicsLayer {
-                        // Keep the selection edge fixed while the entire toolbar scales.
                         val toolbarLeft =
                             position.x
                                 .coerceIn(
@@ -625,8 +624,6 @@ private fun GlasmioTextSelectionMenuOverlay(
                 remaining + additionalItems,
             )
         } else null
-    // Read the retained snapshot only during exit, so updating it after an
-    // active composition does not schedule another composition.
     val presentation = activePresentation ?: retainedPresentation
     SideEffect { if (activePresentation != null) retainedPresentation = activePresentation }
     if (presentation != null) {
@@ -679,7 +676,6 @@ private class GlasmioSelectionToolbar : TextToolbar, TextContextMenuProvider {
 
     override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
         mutator.mutate {
-            // The host keeps its presentation mounted across provider handoffs.
             val request = SelectionMenuSession(dataProvider)
             legacy = null
             session = request

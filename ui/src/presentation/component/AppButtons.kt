@@ -166,7 +166,6 @@ fun AppIconButton(
                     }
                 val surface =
                     when {
-                        // The glass renderer always installs a clickable. Use its quiet solid treatment when disabled.
                         glass -> Modifier.background(GlassTopAppBarDefaults.buttonFill().copy(alpha = opacity.disabled))
                         accent -> Modifier.background(scheme.accent.copy(alpha = opacity.subtle))
                         else -> Modifier
@@ -193,7 +192,6 @@ fun AppIconButton(
                     if (enabled) {
                         content()
                     } else {
-                        // Dim explicitly tinted icons too, without suppressing their accessibility labels.
                         Box(modifier = Modifier.alpha(opacity.disabled)) { content() }
                     }
                 }

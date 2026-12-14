@@ -23,7 +23,6 @@ java {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
-    // The pure proxy/traffic projections expose StateFlow/SharedFlow; they must not pull in Android to do it.
     api(libs.kotlinx.coroutines.core)
     implementation(libs.snake.yaml)
 }

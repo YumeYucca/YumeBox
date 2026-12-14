@@ -98,7 +98,6 @@ internal fun EditorActionsMenu(
     val anchorCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val open = { expanded = true }
     val effectiveEnabled = enabled && !formatting
-    // The cascading menu emits an empty anchor. Keep that out of the merged button row.
     Box(modifier.onGloballyPositioned { anchorCoords[0] = it }) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (onSave != null) {
@@ -111,7 +110,6 @@ internal fun EditorActionsMenu(
                 enabled = effectiveEnabled,
                 modifier = Modifier.glasmioMenuAnchor(anchor, if (effectiveEnabled) open else null),
             ) {
-                // The toolbar menu uses the library's horizontal ellipsis, not a vertical dot column.
                 SfIcon("ellipsis", menu.More, tint = GlasmioTheme.colors.content)
             }
         }

@@ -192,11 +192,8 @@ internal fun rememberProfileEditDraft(
     session: Int = 0,
 ): ProfileEditDraft {
     val draft = remember(profileId, session) { ProfileEditDraft().apply { profile?.let(::seedFrom) } }
-    // The draft is a key: a new session must load the size into the new draft even when the profile itself is
-    // unchanged.
     LaunchedEffect(draft, profile?.uuid, profile?.updatedAt) { draft.loadConfigFileSize(profile) }
     return draft
 }
 
-// 0 means "size unknown", which the file row renders as no text at all.
 internal fun profileFileSizeText(bytes: Long): String = if (bytes > 0L) ByteFormatter.format(bytes) else ""

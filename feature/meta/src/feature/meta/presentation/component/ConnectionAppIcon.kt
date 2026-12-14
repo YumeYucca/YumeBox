@@ -58,8 +58,6 @@ internal fun ConnectionLeadingIcon(
     bitmapSize: Int = CONNECTION_APP_ICON_BITMAP_SIZE,
 ) {
     val sizes = AppTheme.sizes
-    // The resolver caches package lookups, so rows must share the app-scoped instance; resolving is a binder call and
-    // belongs off the composition thread, exactly like the icon decode below it.
     val appIdentityResolver = koinInject<AppIdentityResolver>()
     val identity by
         produceState<AppIdentity?>(initialValue = null, metadata, appIdentityResolver) {

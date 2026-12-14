@@ -89,7 +89,6 @@ data class AppTrafficDeltaRecord(
 
 object TrafficStatisticsBuckets {
     const val UNATTRIBUTED_APP_KEY = "system:unattributed"
-    // Written by AppIdentityResolver; it cannot name this file's type, so the key lives here.
     const val UNKNOWN_APP_KEY = "unknown"
     const val UNATTRIBUTED_APP_NAME = "未归属流量"
 

@@ -49,7 +49,6 @@ object ServiceStoreMigration {
         copyBoolean(service, network, "system_proxy", "systemProxy")
         copyBoolean(service, network, "allow_bypass", "allowBypass")
         copyBoolean(service, network, "allow_ipv6", "enableIPv6")
-        // The legacy key held the lowercase core spelling; the data store parses enum names exactly.
         if (!network.containsKey("tunStack") && service.containsKey("tun_stack_mode")) {
             service.decodeString("tun_stack_mode")?.let { raw ->
                 val canonical = TunStack.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.name
@@ -74,8 +73,6 @@ object ServiceStoreMigration {
             if (canonical != null) {
                 network.encode("accessControlMode", canonical)
             } else if (raw.isNotBlank()) {
-                // Older builds had a deny-all mode the current UI no longer expresses; the store
-                // falls back to allow-all rather than writing a value it cannot parse.
                 Timber.w("Dropping unsupported legacy access-control mode %s", raw)
             }
         }

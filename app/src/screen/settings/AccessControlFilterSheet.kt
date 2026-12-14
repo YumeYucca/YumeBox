@@ -41,7 +41,6 @@ import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.yumeyucca.lucide.Check
 import io.github.yumeyucca.lucide.Lucide
 
-// :data cannot depend on YumeTxt, so persisted sort modes are localized at the app boundary.
 internal val AccessControlSortMode.displayName: String
     get() =
         when (this) {

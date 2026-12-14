@@ -200,9 +200,6 @@ private fun LazyItemScope.ProfileOverrideConfigRow(
     onSelectedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Only the handle starts a drag, so the row's tap area and checkbox stay usable.
-    // ReorderableItem
-    // extends LazyItemScope, so it has to stay a direct child of the list item.
     ReorderableItem(
         state = reorderState,
         key = reorderKey,

@@ -38,7 +38,6 @@ internal class TextCaretMotion {
                 !target.direct &&
                 last.rect.size == target.rect.size
         ) {
-            // 对应 VS Code 的 transition: all 80ms，采用 CSS 默认 ease 曲线。
             position.animateTo(
                 target.rect.topLeft,
                 tween(80, easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)),

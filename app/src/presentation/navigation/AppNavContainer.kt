@@ -168,8 +168,6 @@ fun AppNavContainer(component: AppNavigationComponent) {
             }
         }
 
-    // Deep links belong to the retained navigation component, not to Route.Main's composition.
-    // They therefore work even when a child route is currently covering the main pager.
     val usesSplitShell = rememberWindowLayoutMode().usesSplitShell
     val pendingDeepLink by MainActivity.pendingDeepLink.collectAsState()
     LaunchedEffect(pendingDeepLink, usesSplitShell) {

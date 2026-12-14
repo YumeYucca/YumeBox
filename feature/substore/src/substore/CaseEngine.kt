@@ -85,7 +85,7 @@ class CaseEngine(
 
             runtime.allowEval(true)
             runtime.getExecutor(argv2EnvScript).executeVoid()
-        } catch (error: Exception) { // fault barrier: Javet engine init throws unspecified exceptions
+        } catch (error: Exception) {
             Timber.e(error, "CaseEngine init failed")
         }
     }
@@ -111,14 +111,10 @@ class CaseEngine(
 
                     runtime.getExecutor(codeFile).executeVoid()
                     while (shouldAwait) {
-                        // Blocks for as long as the bundle keeps a recurrent handle (the HTTP
-                        // server). If the bundle drains its loop instead (server failed to bind,
-                        // nothing registered), await() returns at once: sleep between non-blocking
-                        // polls so shutdown remains immediate while avoiding 1000Hz busy-waiting.
                         runtime.await(V8AwaitMode.RunNoWait)
                         if (shouldAwait) Thread.sleep(10)
                     }
-                } catch (_: InterruptedException) {} catch (error: Exception) { // fault barrier: embedded JS engine
+                } catch (_: InterruptedException) {} catch (error: Exception) {
                     Timber.e(error, "CaseEngine run failed")
                 } finally {
                     cleanup()
@@ -141,8 +137,6 @@ class CaseEngine(
     @Suppress("TooGenericExceptionCaught")
     fun stopServer() {
         if (!::thread.isInitialized) {
-            // The service can discard an engine that was constructed but never started (generation abort or a
-            // failed initialization check). Its V8 runtime still owns native resources.
             cleanup()
             return
         }
@@ -155,7 +149,7 @@ class CaseEngine(
                 thread.interrupt()
                 thread.join(5000)
             }
-        } catch (error: Exception) { // fault barrier: best-effort Javet engine shutdown
+        } catch (error: Exception) {
             Timber.e(error, "CaseEngine stop failed")
         }
     }

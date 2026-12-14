@@ -54,7 +54,6 @@ fun CodeTextEditor(
     viewportInsets: PaddingValues? = null,
     revealSelection: Boolean = !searching,
 ) {
-    // 代码视口必须拥有可观察的 Glasmio 滚动宿主，不能退回不可观察的内部滚动。
     val host = LocalGlasmioTextEditingHost.current
     val rootView = LocalView.current.rootView
     if (host == null || host.windowView !== rootView) {
@@ -110,7 +109,6 @@ fun CodeTextEditor(
             )
         }
     val syntaxPainter = key(state, language, colors.isDark) { rememberGlasmioCodeSyntaxPainter(editorTextStyle) }
-    // TextMate 在后台生成 token；纯文本和颜色共用可见行绘制，不改变原生输入布局。
     var syntax by
         remember(state, language, colors.isDark) {
             mutableStateOf(EditorSyntax(text, emptyList()))
@@ -136,7 +134,6 @@ fun CodeTextEditor(
                 state.edit(next)
                 if (previous != next.text) onSourceChange(next.text)
             } else {
-                // 只读页面仍保存 Glasmio 的选区，不把选区变更误当作正文编辑。
                 state.edit(next.copy(text = state.value.text))
             }
         },

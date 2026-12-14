@@ -239,7 +239,6 @@ internal fun NodeGroupCard(
                 }
             }
         }
-        // The split pane marks the group whose nodes it is showing; without it the two panes read as unrelated lists.
         if (selected) {
             Spacer(
                 Modifier.matchParentSize()
@@ -255,8 +254,6 @@ internal fun NodeGroupCard(
 
 @Composable
 private fun GroupDelayLabel(selection: ProxyGroupSelection) {
-    // The group card keeps its navigation chevron until a real delay is available. The number is
-    // the selected node's measurement, including a copy published on another group.
     val latency = rememberGroupLatencyLabel(selection)
     if (latency != null) {
         AppText(

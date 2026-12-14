@@ -89,10 +89,6 @@ internal fun ProxyTopBar(
                                     imageVector = Lucide.ListFilter,
                                     contentDescription = YumeTxt.Proxy.Action.Sort,
                                 )
-                                // Composed inside the button so the empty menu anchor adds no slot
-                                // to the action
-                                // group. It morphs out of this icon instead of waiting for a dialog
-                                // window.
                                 GlasmioMenu(
                                     expanded = sortExpanded,
                                     onExpandedChange = { sortExpanded = it },

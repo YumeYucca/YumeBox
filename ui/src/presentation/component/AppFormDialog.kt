@@ -60,7 +60,6 @@ fun AppFormDialog(
         confirmText = confirmText,
         onDismissFinished = onDismissFinished,
     ) {
-        // A form can be taller than the screen, so its fields scroll while the button row stays put.
         Column(
             modifier =
                 Modifier.fillMaxWidth().let { base ->

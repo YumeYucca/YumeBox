@@ -271,13 +271,8 @@ class AccessControlViewModel(
                 }
             if (generation != appLoadGeneration) return@launch
 
-            // Read after discovery so checkbox changes during the IO query are not replaced by a
-            // stale snapshot.
             val storedSelection = settings.accessControlPackages.value
             val selectedPackages = normalizePackageSet(storedSelection)
-            // Older versions saved bare names for the calling user. Persist explicit keys before
-            // user-0 semantics can
-            // be inferred from those values on a non-primary Android user.
             if (currentAndroidUserId() != 0 && storedSelection.any { '#' !in it }) {
                 controller.applyPackages(selectedPackages)
             }
@@ -303,7 +298,6 @@ class AccessControlViewModel(
     fun refreshSelection() {
         checkInstalledAppsPermission()
         if (!loadedWithRoot && RootPackageShell.hasCachedRootAccess()) {
-            // Only the first root read has nothing to show; a later one keeps the rows on screen.
             loadApps(showLoading = _uiState.value.apps.isEmpty())
             return
         }
@@ -355,9 +349,6 @@ class AccessControlViewModel(
 
         val discovered = linkedMapOf<String, Pair<UserPackageSpec, ApplicationInfo?>>()
 
-        // HyperOS returns an empty (or system-only) list instead of throwing when the app-list
-        // permission is missing; let root fill user 0 too whenever no third-party package is
-        // visible.
         val hasVisibleThirdParty = currentUserAppsByPkg.values.any { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
         if (!hasVisibleThirdParty && rootPackageKeys == null) {
             rootPackageKeys = RootPackageShell.queryInstalledPackageKeys()
@@ -370,9 +361,6 @@ class AccessControlViewModel(
             }
         }
 
-        // Cross-profile launchable apps; API 35+ also exposes system packages present at profile
-        // creation. Arbitrary
-        // hidden third-party packages cannot be enumerated without root.
         val userManager = context.getSystemService(UserManager::class.java)
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         val myUserHandle = Process.myUserHandle()
@@ -391,10 +379,6 @@ class AccessControlViewModel(
             discovered = discovered,
         )
 
-        // Root shell listing (`--user all -U`) covers every user/profile on the device, including
-        // system/background
-        // packages in Dual Apps (999), Work profiles (10), full secondary users, and HyperOS
-        // fallback.
         if (rootPackageKeys != null) {
             for (rawKey in rootPackageKeys) {
                 val spec = parseUserPackageSpec(rawKey) ?: continue

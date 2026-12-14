@@ -121,8 +121,6 @@ internal class BackupStoreAdapter(
             remoteController =
                 RemoteControllerBackup(
                     controllerEnabled = remoteController.controllerEnabled.value,
-                    // Backups are plaintext ZIPs: never write the bearer tokens meant to stay inside the encrypted
-                    // store.
                     backends =
                         if (redactRemoteSecrets) remoteController.backends.value.map { it.copy(secret = "") }
                         else remoteController.backends.value,
@@ -137,7 +135,6 @@ internal class BackupStoreAdapter(
         )
 
     fun clearAndApply(payload: BackupPayload) {
-        // Clearing drops the encrypted backend list; keep it so a restore can reattach secrets the backup omits.
         val previousRemoteBackends = remoteController.backends.value
         clearConfigurationStores()
         applyAppSettings(payload.appSettings)
@@ -162,8 +159,6 @@ internal class BackupStoreAdapter(
                 "override_bindings",
             )
             .forEach { id -> mmkvProvider.getMMKV(id).clearAll() }
-        // ProfileStore caches the decoded list; clearing its MMKV file directly would leave that
-        // cache stale until the next write.
         ProfileStore.clear()
         refreshPreferenceCachesAfterRawClear()
     }
@@ -326,8 +321,6 @@ internal class BackupStoreAdapter(
         value: RemoteControllerBackup,
         previousBackends: List<RemoteBackend>,
     ) {
-        // Backup payloads carry no secrets. A same-device restore keeps the stored token for the same backend id;
-        // restoring on another device requires entering it again.
         val previousSecrets = previousBackends.associate { it.id to it.secret }
         remoteController.backends.set(
             value.backends.map { backend ->

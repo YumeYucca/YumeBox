@@ -52,9 +52,6 @@ import org.tukaani.xz.XZInputStream
 import timber.log.Timber
 
 class App : Application() {
-    // Nothing above this scope collects the failure of a fire-and-forget task, and an unhandled
-    // exception in a `launch` would tear the process down. Each step below reports its own failure;
-    // this handler is the backstop for the work that cannot.
     private val startupScope =
         CoroutineScope(
             SupervisorJob() +
@@ -120,8 +117,6 @@ class App : Application() {
                 ?: error("Crash report has no output stream")
             true
         } catch (_: Throwable) {
-            // Never leave a half-written Downloads row behind: the source file is retried next
-            // launch, and every retry would otherwise add another empty entry.
             runCatching { contentResolver.delete(uri, null, null) }
             false
         }
@@ -137,10 +132,6 @@ class App : Application() {
 
         instance = this
         installCrashDump()
-        // File listing and a MediaStore copy on the main thread would sit in front of Koin and the
-        // first frame; the diagnostic sweep has no ordering requirement with the rest of startup.
-        // The public Downloads copy is a debug-only diagnostic; release dumps stay in app-private
-        // storage.
         if (BuildInfo.DEBUG) {
             startupScope.launch(Dispatchers.IO) { publishPendingCrashReports() }
         }
@@ -151,15 +142,9 @@ class App : Application() {
 
         Global.init(this)
         MMKV.initialize(this)
-        // Finish the settings-key migration before Koin creates the first store; a service that starts
-        // from a system broadcast may read these keys without the UI having been opened.
         ServiceStoreMigration.run()
-        // Shortcuts pinned by older releases still contain the controller secret; rewrite them
-        // after MMKV is ready so the launcher database no longer holds it.
         startupScope.launch(Dispatchers.IO) { DashboardShortcutHelper.migrateLegacyPanelShortcuts(this@App) }
 
-        // Runtime notifications/tiles jump to these activities; the runtime layer must not
-        // name app classes, so the entry points are injected here.
         Components.MAIN_ACTIVITY = ComponentName(this, MainActivity::class.java)
 
         val koinApp = startKoin {
@@ -280,22 +265,14 @@ class App : Application() {
             }
         }
         startupScope.launch {
-            // Same ordering the inline extraction used to give: nothing that can reach the core runs
-            // before the geo databases are on disk. A warm-up failure must not cancel the rest of
-            // this chain: the runtime's own start path re-checks the geo files it needs (and root
-            // mode awaits this same warm-up), so everything below is still safe to run.
             startupStep("Startup warm-up failed") { StartupTaskCoordinator.awaitWarmup() }
             startupStep("Failed to bootstrap custom routing default content") {
                 koin.get<CustomRoutingBootstrapper>().ensureDefaultContent()
             }
             startupStep("Failed to ensure Moe wallpaper local copy") { ensureMoeWallpaperLocalCopy(appSettings) }
-            // Constructing the collector is what starts it (its init launches the poll loops).
             startupStep("Failed to start app traffic statistics collection") {
                 koin.get<AppTrafficStatisticsCollector>()
             }
-            // First-open assets are independent of the proxy preview; joining the preview warm-up
-            // first would delay the bundled Sub-Store install for as long as a compile/hand-off
-            // happens to take.
             if (featureStore.isFirstTimeOpen()) {
                 withContext(Dispatchers.IO) {
                     AppUtil.initFirstOpen()

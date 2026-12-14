@@ -28,7 +28,6 @@ internal fun readPackedTextAssets(input: InputStream): Map<String, ByteArray> =
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.isDirectory) continue
-                // PackTextAssets 使用 STORED，条目长度在本地头中，不需要扩容或复制全文。
                 require(entry.size in 0..Int.MAX_VALUE.toLong()) { entry.name }
                 put(entry.name, ByteArray(entry.size.toInt()).also(data::readFully))
             }

@@ -71,7 +71,6 @@ fun OpenSourceLicensesScreen(navigator: Navigator) {
             scrollBehavior = scrollBehavior,
             scaffoldPadding = innerPadding,
         ) {
-            // Match About page: breathing room under the large TopBar title.
             item { Spacer(modifier = Modifier.height(UiDp.dp24)) }
 
             if (libraryItems.isNotEmpty()) {

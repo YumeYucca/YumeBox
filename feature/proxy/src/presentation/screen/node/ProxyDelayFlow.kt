@@ -51,8 +51,6 @@ internal fun ProvideProxyDelayFlows(
     content: @Composable () -> Unit,
 ) {
     val provider = remember(viewModel) { viewModel::proxyDelayFlow }
-    // Keep the State object, not the collected value: a derivedStateOf remembered without keys would capture the first
-    // snapshot and never see later delay-test updates.
     val uiState = viewModel.uiState.collectAsState()
     val delayTestState = rememberUpdatedState(uiState.value.delayTests)
     CompositionLocalProvider(

@@ -215,8 +215,6 @@ private suspend fun readImageBounds(context: Context, model: String): Pair<Int, 
             }
         }
             .onFailure { error ->
-                // A cancelled draw is not an unreadable image: propagating keeps the caller's
-                // coroutine cancelled instead of handing it a "no intrinsic size" fallback.
                 if (error is CancellationException) throw error
             }
             .getOrNull()

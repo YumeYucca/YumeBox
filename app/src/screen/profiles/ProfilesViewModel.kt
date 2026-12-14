@@ -88,14 +88,12 @@ class ProfilesViewModel(
         refreshProfiles()
     }
 
-    // Fault barrier: any refresh failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     fun refreshProfiles() {
         val generation = ++refreshGeneration
         viewModelScope.launch {
             try {
                 setLoading(true)
-                // A drag can move rows while the query is suspended. Read again after its write.
                 while (generation == refreshGeneration) {
                     val order = orderGeneration
                     val allProfiles = orderLock.withLock { profilesRepository.queryAllProfiles() }
@@ -114,8 +112,6 @@ class ProfilesViewModel(
         }
     }
 
-    // Fault barrier: any create failure rolls back the staged profile and becomes UI error
-    // state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     fun createProfile(
         type: Profile.Type,
@@ -129,11 +125,7 @@ class ProfilesViewModel(
             var createdUuid: UUID? = null
             try {
                 setLoading(true)
-                // Set before the first suspend call: the sheet derives "an import is running" from
-                // this value, so it has to flip in the same frame as the tap, not one IPC later.
                 _downloadProgress.value = DownloadProgress(message = YumeTxt.ProfilesVM.Progress.Preparing)
-                // File imports must persist the content/file URI as source so ProfileProcessor can
-                // re-materialize config.yaml and prefetch proxy/rule providers on update.
                 val resolvedSource = source.ifBlank {
                     if (type == Profile.Type.File) fileUri?.toString().orEmpty() else ""
                 }
@@ -162,8 +154,6 @@ class ProfilesViewModel(
                 createdUuid?.let { uuid ->
                     runCatching { profilesRepository.deleteProfile(uuid) }
                         .onFailure { deleteError ->
-                            // Cancellation during the rollback is not a rollback failure, and must
-                            // not let the error banner below run after the job was cancelled.
                             if (deleteError is CancellationException) throw deleteError
                             Timber.w(deleteError, "Failed to rollback profile creation: $uuid")
                         }
@@ -177,7 +167,6 @@ class ProfilesViewModel(
         }
     }
 
-    // Fault barrier: any delete failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     fun deleteProfile(uuid: UUID) {
         viewModelScope.launch {
@@ -197,7 +186,6 @@ class ProfilesViewModel(
         }
     }
 
-    // Fault barrier: any update/fetch failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     fun updateProfile(uuid: UUID) {
         viewModelScope.launch {
@@ -223,7 +211,6 @@ class ProfilesViewModel(
      * the database row: a new subscription URL would never be fetched and a re-picked file would never be re-validated
      * or re-prefetched.
      */
-    // Fault barrier: any copy/patch/update failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     fun applyProfileEdits(
         uuid: UUID,
@@ -264,7 +251,6 @@ class ProfilesViewModel(
         Timber.i("Profile imported: $uuid")
     }
 
-    // Fault barrier: any reorder failure logs and re-syncs the list from storage (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     fun reorderProfiles(source: UUID, destination: UUID) {
         val current = _profiles.value
@@ -288,7 +274,6 @@ class ProfilesViewModel(
         }
     }
 
-    // Fault barrier: any toggle failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     fun setProfileActive(
         uuid: UUID,
@@ -304,8 +289,6 @@ class ProfilesViewModel(
                     profilesRepository.clearActiveProfile(profile)
                 }
 
-                // Keep the list in the intended state while the refresh runs; a stale refresh
-                // must not flip the pill back for a frame.
                 _profiles.value =
                     _profiles.value.map { item ->
                         when {

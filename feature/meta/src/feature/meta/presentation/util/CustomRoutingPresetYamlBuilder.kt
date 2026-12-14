@@ -91,8 +91,6 @@ private fun buildProxyGroups(
     enabledItems: Set<OverridePresetItem>,
     healthCheckGroups: Set<OfficialMrsHealthCheckGroupType>,
 ): List<Map<String, Any?>> {
-    // Each health-check kind maps to one region list and one group-name accessor; pairing them once
-    // keeps the selectable names and the emitted region groups in sync.
     val regionsByType =
         healthCheckGroups.ordered.map { type ->
             type to regionsFor(type, selectedUrlTestRegions, selectedFallbackRegions)
@@ -155,8 +153,6 @@ private fun OverridePresetRegion.groupNameFor(type: OfficialMrsHealthCheckGroupT
 
 private fun buildRules(enabledItems: Set<OverridePresetItem>): List<String> = buildList {
     ruleOrder.filter { it in enabledItems }.forEach { item -> addAll(item.detectionRules) }
-    // normalizeEnabledItems() keeps Match enabled when nothing else is and every item carries at
-    // least one rule, so the list is non-empty here; the empty guard is kept as a cheap invariant.
     if (OverridePresetItem.Match in enabledItems || isEmpty()) {
         if (OfficialMrs.matchRule !in this) {
             add(OfficialMrs.matchRule)

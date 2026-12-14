@@ -189,9 +189,7 @@ private fun DetailSheetSection(
             text = title,
             style = GlasmioTheme.textStyles.subheadline.copy(fontWeight = FontWeight.Normal),
             color = GlasmioTheme.colors.secondaryContent,
-            modifier =
-                Modifier.padding(top = UiDp.dp12, start = UiDp.dp16, end = UiDp.dp16)
-                    .semantics { heading() },
+            modifier = Modifier.padding(top = UiDp.dp12, start = UiDp.dp16, end = UiDp.dp16).semantics { heading() },
         )
         GlasmioGroupedList(content = content)
     }

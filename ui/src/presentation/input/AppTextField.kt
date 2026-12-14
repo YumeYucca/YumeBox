@@ -235,8 +235,6 @@ fun AppTextFieldRow(
     val colors = AppTheme.scheme
     val keyboardController = LocalSoftwareKeyboardController.current
     val valueEndPadding = if (trailingIcon != null) UiDp.dp40 else UiDp.dp8
-    // The label half is a second, much wider way into the field: a tap there puts the caret in the
-    // value instead of doing nothing, which is what made these rows feel unresponsive.
     var fieldView by remember { mutableStateOf<EditText?>(null) }
     Column(modifier = modifier.fillMaxWidth()) {
         if (showTopDivider) {
@@ -269,7 +267,6 @@ fun AppTextFieldRow(
                     modifier =
                         Modifier.fillMaxWidth()
                             .heightIn(min = UiDp.dp56)
-                            // The value stops short of the card edge instead of hugging it.
                             .padding(start = UiDp.dp8, end = valueEndPadding),
                     enabled = enabled,
                     keyboardOptions = keyboardOptions,
@@ -308,8 +305,6 @@ fun AppTextFieldRow(
     showTopDivider: Boolean = false,
     hint: String? = null,
 ) {
-    // The platform EditText owns cursor and selection, so the caller's String is mirrored into a
-    // TextFieldValue exactly like the String overload of [AppTextField] does.
     val fieldValue = rememberMirroredTextFieldValue(value)
     AppTextFieldRow(
         label = label,
@@ -466,8 +461,6 @@ private fun PlatformEditText(
             editText.isCursorVisible = enabled
             val inputType = keyboardOptions.keyboardType.toInputType(singleLine)
             if (editText.inputType != inputType) {
-                // Changing the input type (the age key's eye toggles password/plain) rebuilds the
-                // transformation and drops the caret to the start; put it back where it was.
                 val selectionStart = editText.selectionStart
                 val selectionEnd = editText.selectionEnd
                 editText.inputType = inputType

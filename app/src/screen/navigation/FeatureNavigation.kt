@@ -47,8 +47,6 @@ fun FeatureScreen(navigator: Navigator) {
     val scope = rememberCoroutineScope()
     val remoteControllerStore = koinInject<RemoteControllerStore>()
 
-    // The payload outlives the dialog: the sheet keeps drawing while it animates out, so it may
-    // only be cleared from [PanelShortcutDialog.onDismissFinished].
     var shortcutRequest by remember { mutableStateOf<PanelShortcutRequest?>(null) }
     var shortcutDialogVisible by remember { mutableStateOf(false) }
 

@@ -8,8 +8,6 @@ import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.serialization.json.*
 import org.w3c.dom.Element
 
-// JitPack-published artifacts ship bare POMs without <licenses>; attribution was
-// audited against the upstream repositories and must stay explicit here.
 private val supplementalLicenses =
     mapOf(
         "com.github.topjohnwu.libsu:core" to listOf("Apache-2.0"),

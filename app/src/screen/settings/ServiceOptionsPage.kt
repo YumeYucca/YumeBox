@@ -42,8 +42,6 @@ internal fun ServiceOptionsPage(
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = rememberAppScrollBehavior()
-    // AppScaffold, not a plain Scaffold: it records the page backdrop the dropdown popups sample.
-    // Without it the stack/DNS/Wi-Fi pickers silently fall back to the legacy window popup.
     AppScaffold(
         topBar = {
             TopBar(

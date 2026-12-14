@@ -61,9 +61,6 @@ class AppTrafficStatisticsCollector(
                     monitoringJob = startTrafficMonitoring()
                 } else {
                     if (previousMonitoring != null) {
-                        // Final sample while the core is still tearing down: the runtime publishes
-                        // Stopping before it terminates the process, so the controller can still
-                        // answer. Skip it if the window is already gone.
                         collectTrafficDataSafely()
                     }
                     resetBaselines()

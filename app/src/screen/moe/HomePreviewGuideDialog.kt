@@ -68,7 +68,6 @@ internal fun HomePreviewGuideDialog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val density = LocalDensity.current
-    // Keep the dialog body within ~70% of the window height so title/buttons stay reachable.
     val contentMaxHeight = with(density) { (LocalWindowInfo.current.containerSize.height * 0.70f).toDp() }
 
     AppDialog(

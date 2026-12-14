@@ -43,8 +43,6 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 abstract class TrafficStatisticsDao {
 
-    // region writes (accumulate)
-
     /**
      * Records a batch of app deltas and applies 90-day retention, all in one transaction.
      *
@@ -153,10 +151,6 @@ abstract class TrafficStatisticsDao {
 
     @Insert protected abstract suspend fun insertApp(entity: AppTrafficDailyEntity)
 
-    // endregion
-
-    // region reads (aggregation)
-
     /**
      * Today's rows only: the write path keeps one row per app per day (`date_millis` is today's start), so the result
      * is one row per app and a range switch needs no re-sort there. Oldest activity first, so a stable sort keeps the
@@ -212,10 +206,6 @@ abstract class TrafficStatisticsDao {
     )
     abstract fun getHourlyTotalsFlow(cutoffMillis: Long): Flow<List<HourlyTrafficSummary>>
 
-    // endregion
-
-    // region retention & clear
-
     @Query("DELETE FROM app_traffic_daily WHERE date_millis < :cutoffMillis")
     protected abstract suspend fun deleteAppOlderThan(cutoffMillis: Long): Int
 
@@ -231,6 +221,4 @@ abstract class TrafficStatisticsDao {
     @Query("DELETE FROM app_traffic_daily") protected abstract suspend fun clearAllApp()
 
     @Query("DELETE FROM traffic_hourly") protected abstract suspend fun clearAllHourly()
-
-    // endregion
 }

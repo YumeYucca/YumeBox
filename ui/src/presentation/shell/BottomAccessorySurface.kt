@@ -86,7 +86,6 @@ private fun accessorySpring(damping: Float, response: Double) =
         visibilityThreshold = .0001f,
     )
 
-// MeiloX MiniPlayerChromeMotion: narrow before descending, lift before widening.
 private val narrow = accessorySpring(.72f, .36)
 private val descend = accessorySpring(.76f, .42)
 private val lift = accessorySpring(.72f, .30)
@@ -95,7 +94,6 @@ private class AccessoryAxis(initial: Float) {
     val progress = mutableFloatStateOf(initial)
     private var velocity = 0f
 
-    // Keep the last frame's velocity across both the 50 ms handoff and a direction reversal.
     suspend fun move(target: Float, spec: SpringSpec<Float>) {
         if (progress.floatValue == target && velocity == 0f) return
         animate(progress.floatValue, target, initialVelocity = velocity, animationSpec = spec) { position, speed ->
@@ -113,8 +111,6 @@ internal fun BottomAccessorySurface(
     tabWidth: Dp,
     inline: Boolean,
 ) {
-    // Switching groups scrolls programmatically, outside the nested-scroll gesture driver.
-    // Preserve the restored bar position on attach and only expand on a live switch.
     LaunchedEffect(slot, navigation) {
         snapshotFlow { slot.contentKey() }.drop(1).collect { navigation.expand() }
     }
@@ -146,8 +142,6 @@ internal fun BottomAccessorySurface(
     val active = LocalBottomBarTrailingAction.current?.accessory === slot
     val contentKey = slot.contentKey()
     Box(contentAlignment = Alignment.TopEnd) {
-        // Reserve the hit area above the capsule even while idle. The locator follows the capsule's
-        // vertical spring but aligns to the moving outer edge of the separate trailing control.
         key(slot, contentKey) {
             slot.locator(
                 active,
@@ -171,8 +165,6 @@ internal fun BottomAccessorySurface(
             modifier =
                 Modifier.padding(top = CompactBottomControlSize + UiDp.dp8)
                     .layout { measurable, constraints ->
-                        // The outer allocation stays fixed so the navigation never moves with the
-                        // accessory.
                         val width = constraints.maxWidth
                         val start: Dp
                         val end: Dp
@@ -209,7 +201,6 @@ internal fun BottomAccessorySurface(
                         )
                     },
         ) {
-            // Keep the glass and its springs, never the previous item's image or delay subscription.
             key(slot, contentKey) { slot.content(morph) }
         }
     }
@@ -235,13 +226,11 @@ class BottomBarListLocator(val list: LazyListState) {
             fun remaining(): Float {
                 val info = list.layoutInfo
                 val rows = info.visibleItemsInfo
-                // A group refresh can remove the target before the locator leaves composition.
                 if (index >= info.totalItemsCount || rows.isEmpty()) return 0f
                 val height = info.viewportEndOffset - info.afterContentPadding
                 val target = rows.firstOrNull { it.index == index }
                 val inset = if (index == 0) 0 else height / 3
                 var distance = (target?.offset ?: scope.calculateDistanceTo(index)) - inset
-                // The first and last rows cannot always reach the one-third line.
                 val first = rows.first()
                 val last = rows.last()
                 if (first.index == 0) distance = maxOf(distance, first.offset)
@@ -256,9 +245,6 @@ class BottomBarListLocator(val list: LazyListState) {
             val recoil = -distance.coerceIn(-viewport.toFloat(), viewport.toFloat()) * .04f
             var previous = 0f
             try {
-                // Re-estimate each frame until the actual row is measured, without
-                // animateScrollToItem's
-                // long-distance teleport. Keep the entire motion interruptible by a user drag.
                 animate(0f, 1f, animationSpec = tween(duration)) { progress, _ ->
                     if (previous < 1f) scrollBy(remaining() * ((progress - previous) / (1f - previous)))
                     previous = progress
@@ -288,7 +274,6 @@ internal fun BottomBarLocator(
     modifier: Modifier,
 ) {
     val list = locator.list
-    // Lazy layout includes rows under both glass bars. Its origin is after beforeContentPadding.
     val offscreen by
         remember(list, selectedKey, selectedIndex) {
             derivedStateOf {

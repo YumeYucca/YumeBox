@@ -81,7 +81,6 @@ internal fun rememberProxyGroupBarItem(
             remember(groups, group.name) { groups.indexOfFirst { it.name == group.name } }
         } else {
             remember(group.proxies, group.now) {
-                // Only the node list has a header before its rows.
                 val row = group.proxies.indexOfFirst { it.name == group.now }
                 if (row < 0) -1 else row + 1
             }
@@ -101,7 +100,6 @@ internal fun rememberProxyGroupBarItem(
 internal fun ProxyGroupBar(item: ProxyGroupBarItem, compactProgress: State<Float>) {
     val latency = rememberGroupLatencyLabel(item.selection)
     val colors = LocalGlassColors.current
-    // Only animate the incoming foreground. A reversal disposes it instead of stacking outgoing groups.
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(entrance) { entrance.animateTo(1f, AnimationSpecs.TopBar.ActionSpring) }
     Row(

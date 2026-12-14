@@ -52,9 +52,6 @@ fun resolveCoreIdentity(root: File, request: Properties): Map<String, String> {
             .map(::loadProperties)
             .firstOrNull { it.getProperty("core.commit", "unknown") != "unknown" } ?: Properties()
     val explicitCommit = request.getProperty("core.commit")?.takeIf(String::isNotBlank)
-    // The stamp describes the .so that is actually packaged; the checkout can move without a native rebuild
-    // (sync_kernel
-    // reclones), so it is only a fallback for artifacts whose stamp is missing.
     val fromStamp = explicitCommit == null && stamp.getProperty("core.commit") != null
     val commit = explicitCommit ?: stamp.getProperty("core.commit") ?: liveCommit ?: "unknown"
     val configuredBranch =

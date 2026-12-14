@@ -129,10 +129,6 @@ class MainActivity : FragmentActivity() {
         applyExcludeFromRecents(appSettingsStore.excludeFromRecents.value)
 
         intentController = IntentController(lifecycleScope)
-        // The launch intent survives an Activity recreation, so handling it again after a rotation
-        // would re-deliver a link the user already acted on. A fresh create, on the other hand, is
-        // always a real delivery, and links that arrive while we are running come through
-        // [onNewIntent], which is the only other path that publishes one.
         if (savedInstanceState == null) handleIntent(intent)
 
         val startupPermissionsRequested = requestStartupPermissions()
@@ -215,7 +211,6 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Keep [getIntent] naming the newest link so a later recreation reads the same target.
         setIntent(intent)
         handleIntent(intent)
     }
@@ -285,9 +280,6 @@ class MainActivity : FragmentActivity() {
         if (systemWallpaperPermissionRequestHandled) return
         systemWallpaperPermissionRequestHandled = true
         if (!appSettingsStore.useSystemWallpaper.value) return
-        // Ask once: the About debug reset clears this flag so the prompt can be re-armed on a
-        // later launch. Without the read the app throws the user into system settings on every
-        // fresh Activity creation while the wallpaper is on and the grant is missing.
         if (appSettingsStore.systemWallpaperPermissionRequested.value) return
         appSettingsStore.systemWallpaperPermissionRequested.set(true)
         if (SystemWallpaperAccess.isGranted()) return

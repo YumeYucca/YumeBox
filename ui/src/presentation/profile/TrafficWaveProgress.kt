@@ -74,7 +74,6 @@ internal fun TrafficWaveProgress(
             animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
             label = "profileTrafficRatio",
         )
-    // Phase crawls forward one wavelength per cycle when visibly active on screen.
     val phase =
         if (shouldAnimate) {
             val transition = rememberInfiniteTransition(label = "waveCrawl")

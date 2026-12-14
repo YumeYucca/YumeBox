@@ -85,8 +85,6 @@ fun YumeTheme(
 
     val accent = colorScheme.primary
     val glassScheme = remember(isDark, accent) { glasmioColorScheme(isDark, accent) }
-    // The activity owns window insets. Liquid glass only changes the material, never the page
-    // recording.
     CompositionLocalProvider(LocalGlasmioDisplayCutoutFixEnabled provides false) {
         GlasmioIconProvider(resolver = AppGlasmioIconResolver) {
             GlasmioTheme(
@@ -96,10 +94,6 @@ fun YumeTheme(
             ) {
                 MiuixTheme(colors = colorScheme) {
                     ProvideAppTokens {
-                        // The root records just the window background; every page then records its
-                        // own body into
-                        // the layer its route owns, so glass overlays sample the page instead of
-                        // the shell.
                         GlasmioBackdropHost(
                             sampledColor = AppTheme.scheme.surface,
                             modifier = Modifier.fillMaxSize(),

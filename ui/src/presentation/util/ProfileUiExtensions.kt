@@ -66,7 +66,6 @@ val Profile.trafficPreview: ProfileTrafficPreview?
                     remainingBytes / 1024.0.pow(scaledTotal.rank),
                 )
             }
-        // totalBytes is non-null only when total > 0, so the division is safe.
         val usedRatio = (usedBytes.toFloat() / totalBytesValue).coerceIn(0f, 1f)
         val remainingRatio = 1f - usedRatio
         return ProfileTrafficPreview(

@@ -54,7 +54,6 @@ internal class RuntimeGroupHub(
         )
     private val refreshMutex = Mutex()
     private val delayTestMutex = Mutex()
-    // Background polling would republish a snapshot taken before the probe and drop live results.
     private val delayTestRunning = AtomicBoolean(false)
     private val delayedRefreshLock = Any()
     private val clearGeneration = AtomicLong()
@@ -97,8 +96,6 @@ internal class RuntimeGroupHub(
         return try {
             val ok = coreOps.patchSelector(group, proxyName)
             if (ok) {
-                // The selector is already committed in the core. A follow-up read failure must
-                // not paint the old node back over a successful selection.
                 runCatching { refreshProxyGroup(group) }
                     .onFailure { error ->
                         if (error is CancellationException) throw error
@@ -115,8 +112,6 @@ internal class RuntimeGroupHub(
             }
             ok
         } catch (error: CancellationException) {
-            // The remote/local core may already have accepted the selection. A cancelled
-            // follow-up refresh must not paint the old node back over it.
             throw error
         } catch (error: Exception) {
             groupStore.clearSelectedNow(group, expected = proxyName)
@@ -158,9 +153,6 @@ internal class RuntimeGroupHub(
         refreshMutex.withLock {
             if (!isCurrentEpoch(epoch)) return
             val snapshot = session.snapshotValue()
-            // Preview groups arrive through PreviewRuntimeControl; this store only mirrors the
-            // real core. Querying the local controller while nothing runs used the real endpoint
-            // (and often stale secret) instead of the preview one.
             if (!snapshot.running) return@withLock
             val groups =
                 withContext(Dispatchers.IO) {
@@ -212,7 +204,6 @@ internal class RuntimeGroupHub(
         runCatching { refreshProxyGroups() }
             .onFailure { error ->
                 if (error is CancellationException) {
-                    // An internal controller cancellation is not this polling loop's cancellation.
                     currentCoroutineContext().ensureActive()
                     Timber.d(error, "Runtime proxy group sync skipped")
                     return@onFailure
@@ -254,13 +245,10 @@ internal class RuntimeGroupHub(
     ) {
         val context =
             delayTestMutex.withLock { withContext(Dispatchers.Default) { currentDelayTestContext() } } ?: return
-        // Resolve provider ownership once in the background; probes share the in-flight refresh.
         withContext(Dispatchers.IO) {
             runCatching { coreOps.warmUpProviderSnapshot() }
                 .onFailure { error -> if (error is CancellationException) throw error }
         }
-        // Probing and live publishing run off the UI thread; StateFlow delivers each finished
-        // chip to Compose. The group list is reconciled once from the returned result set.
         val measured =
             withContext(Dispatchers.Default) {
                 delayTestRunning.set(true)

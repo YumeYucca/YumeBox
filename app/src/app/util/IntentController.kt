@@ -52,7 +52,6 @@ class IntentController(private val scope: CoroutineScope) : KoinComponent {
         }
     }
 
-    // Fault barrier: external intents must never crash the app; any failure is logged only.
     @Suppress("TooGenericExceptionCaught")
     private fun handleStartRuntime() {
         scope.launch {
@@ -78,7 +77,6 @@ class IntentController(private val scope: CoroutineScope) : KoinComponent {
         }
     }
 
-    // Fault barrier: external intents must never crash the app; any failure is logged only.
     @Suppress("TooGenericExceptionCaught")
     private fun handleStopRuntime() {
         scope.launch {

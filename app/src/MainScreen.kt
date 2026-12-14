@@ -72,8 +72,6 @@ internal fun MainScreen(
     val windowLayoutMode = rememberWindowLayoutMode()
     val appSettingsViewModel = koinViewModel<AppSettingsViewModel>()
     val homeViewModel = koinViewModel<HomeViewModel>()
-    // The pager only needs two low-frequency fields; collecting the whole home state here would
-    // recompose the shell on every traffic tick.
     val homeState = homeViewModel.uiState.collectAsState()
     val nodesEverReady by remember(homeState) { derivedStateOf { homeState.value.nodesEverReady } }
     val vpnPrepareIntent by remember(homeState) { derivedStateOf { homeState.value.vpnPrepareIntent } }
@@ -99,8 +97,6 @@ internal fun MainScreen(
         remember(selectedPanelType, panelProtocol) {
             SubStorePanel.fromIndex(selectedPanelType)?.url(panelProtocol).orEmpty()
         }
-    // Remembered so the lambda keeps its identity: `MainRootPageState` is `@Immutable` and compares
-    // by value, so a fresh lambda on every recomposition would make it always differ.
     val openNetworkPanel: () -> Unit =
         remember(panelUrl, context, remoteControllerStore, localNetworkGate) {
             {
@@ -116,7 +112,6 @@ internal fun MainScreen(
                     }
             }
         }
-    // A bound reference is a new object per recomposition, and the host compares its arguments.
     val onSplitLeftFractionChange: (Float) -> Unit =
         remember(appSettingsViewModel) { appSettingsViewModel::onSplitLeftRatioChange }
     val settledDestination = pageModel.settled
@@ -129,8 +124,6 @@ internal fun MainScreen(
 
     LaunchedEffect(vpnPrepareIntent) {
         val intent = vpnPrepareIntent ?: return@LaunchedEffect
-        // A stripped build can ship without the consent activity, and an exception out of the
-        // launcher would escape this effect and take the composition down with it.
         val shown = runCatching {
             vpnPermissionLauncher.launch(intent)
         }
@@ -150,21 +143,9 @@ internal fun MainScreen(
 
     val usesSplitShell = windowLayoutMode.usesSplitShell
 
-    // The right pane shows the current tab's side content: whatever the user opened there belongs
-    // to
-    // the tab they opened it from, so leaving that tab takes the pane back to its resting route
-    // instead of pinning a page across every other tab. The proxy tab keeps its pane, because the
-    // pane is that tab's own content. Only a real tab change counts — the stack outlives this
-    // screen,
-    // so a pane restored after a rotation or after returning from a pushed route survives the first
-    // run of the effect.
     LaunchedEffect(settledDestination) {
-        // Write-back happens on every settled destination, including the first one; the pane reset
-        // below only on a real tab change, which is what [MainPageModel.previousSettled] answers.
         onDestinationSettled(settledDestination)
         if (pageModel.previousSettled == settledDestination) return@LaunchedEffect
-        // Read here, not in the composition body: a pane push must not recompose the shell, and the
-        // question only has to be answered when the tab actually changes.
         if (settledDestination != BottomBarDestination.Proxy && detailNavigator.currentRoute != PaneRestingRoute) {
             detailNavigator.replaceAll(listOf(PaneRestingRoute))
         }
@@ -178,8 +159,6 @@ internal fun MainScreen(
         onPopDetail = { detailNavigator.pop() },
     )
 
-    // `LocalNavigator` is provided once by the route stack that hosts this screen; only the
-    // right-pane navigator is page-specific, so it is the one thing installed here.
     val bottomBarTrailingAction = remember { BottomBarTrailingActionState() }
     CompositionLocalProvider(
         LocalDetailNavigator provides if (usesSplitShell) detailNavigator else null,
@@ -222,9 +201,6 @@ private fun MainScreenBackHandler(
     val canPopRoute = root.backStack.isNotEmpty()
     val canPopDetail = splitShell && detail.backStack.isNotEmpty()
     val canReturnHome = mainPagerState.selectedPage != 0 && !canPopRoute && !canPopDetail
-    // A route the split shell pushed into the detail pane closes before back is allowed to leave
-    // the
-    // page, so the two handlers are never enabled at the same time.
     BackHandler(enabled = canReturnHome) { mainPagerState.animateToPage(0) }
     BackHandler(enabled = canPopDetail) { onPopDetail() }
 }

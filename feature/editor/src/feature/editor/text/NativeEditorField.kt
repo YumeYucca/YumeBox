@@ -107,13 +107,11 @@ internal fun NativeEditorField(
     SideEffect { binding.accept(value) }
     LaunchedEffect(binding) { binding.observe { notifyValue(it) } }
 
-    // Foundation supplies a snapshot-aware getter, not a layout result per callback.
     var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     val receiveLayout: Density.(() -> TextLayoutResult?) -> Unit = remember { { layout = it } }
     val notifyLayout by rememberUpdatedState(onTextLayout)
     LaunchedEffect(binding, formatter) {
         snapshotFlow {
-            // A new source may format to the same display string with a different offset map.
             if (formatter != null) binding.state.text
             layout?.invoke()?.let { it to formatter?.presentation }
         }

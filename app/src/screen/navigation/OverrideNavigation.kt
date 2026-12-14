@@ -64,8 +64,6 @@ internal fun ProfileOverrides(
         viewModel = overrideConfigViewModel,
         header = header,
         onOpenCodeEditor = { config ->
-            // The stored content is read from disk, so the request is built on a coroutine: doing
-            // it inline would block the frame that opens the editor.
             scope.launch {
                 val previewId =
                     configPreviewSlot.put(
@@ -93,15 +91,9 @@ internal fun ProfileOverrides(
 
 @Composable
 fun OverrideConfigPreviewRoute(navigator: Navigator, previewId: Long) {
-    // The request is a handoff, not state: whatever opened the preview put it there, so dropping it
-    // on the way out cannot strand another screen.
     val configPreviewSlot = LocalConfigPreviewSlot.current
-    // Pinned to this route's own handoff: the shell keeps the outgoing route composed for the whole
-    // stack animation, so a newer preview can already be open while this one is still on screen.
     val ownRequest = remember(previewId) { configPreviewSlot.get(previewId) }
     DisposableEffect(previewId) { onDispose { configPreviewSlot.release(previewId) } }
-    // Nothing to preview means the route outlived its request (process death); show the plain
-    // read-only editor rather than a blank document.
     ConfigPreviewScreen(
         navigator = navigator,
         title = ownRequest?.title ?: YumeTxt.Editor.Title.Preview,

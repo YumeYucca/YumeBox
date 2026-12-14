@@ -92,11 +92,8 @@ internal fun ProfileExpiryBadge(
     }
 }
 
-// About ten years or more counts as permanent.
 private const val EXPIRY_PERMANENT_DAYS = 3650L
 
-// Scale the countdown unit: days → months → years → permanent, so a value like
-// "expires in 3649 days" never shows up.
 private fun formatExpiryHeadline(daysLeft: Long): String {
     val strings = YumeTxt.Component.ProfileCard
     return when {

@@ -91,8 +91,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
-// Palette of the timetable app's customize page: a flat dark scrim around the window, mid-grey
-// chips for the tools and a red chip once the tool would clear the picture.
 private val EditorScrim = Color(0xFF1A1A1A)
 private val EditorToolContainer = Color(0xFF363636)
 private val EditorCancelContainer = Color(0xFF5C5C5C)
@@ -133,7 +131,6 @@ fun MoeWallpaperCropScreen(
     val useSystemWallpaper by viewModel.useSystemWallpaper.state.collectAsState()
     val storedStatusBarSpacing by viewModel.moeStatusBarSpacing.state.collectAsState()
 
-    // A blank source previews the bundled wallpaper, exactly as the home page falls back to it.
     var wallpaperSource by remember { mutableStateOf(wallpaperUri) }
     var followSystemWallpaper by remember { mutableStateOf(useSystemWallpaper) }
     var zoom by remember { mutableFloatStateOf(initialZoom.coerceIn(1f, 5f)) }
@@ -196,8 +193,6 @@ fun MoeWallpaperCropScreen(
             val topReserved = statusBarInset + EditorTopBarTopPadding + EditorCapsuleHeight + 16.dp
             val bottomReserved = navigationBarInset + EditorToolRowHeight + 16.dp
 
-            // Width-driven like the reference, shrunk only when a short screen cannot fit the
-            // chrome.
             val screenAspect = screenHeight / screenWidth
             val availableHeight = (screenHeight - topReserved - bottomReserved).coerceAtLeast(1.dp)
             val fullWindowHeight = screenWidth * EditorWindowWidthFraction * screenAspect
@@ -211,8 +206,6 @@ fun MoeWallpaperCropScreen(
             val windowCorner = maxOf(appCornerRadius() * previewScale, EditorWindowMinCorner)
             val windowShape = RoundedCornerShape(windowCorner)
 
-            // The viewport is solved at full screen size, the size the preview is actually laid out
-            // at.
             val viewportLayout =
                 calculateWallpaperViewportLayout(
                     containerWidthPx = with(density) { screenWidth.toPx() }.coerceAtLeast(1f),
@@ -259,8 +252,6 @@ fun MoeWallpaperCropScreen(
                         )
                     }
                 }
-                // Covers the preview so it only pans the picture; the home's own taps stay inert
-                // here.
                 Box(
                     modifier =
                         Modifier.matchParentSize().pointerInput(
@@ -270,7 +261,6 @@ fun MoeWallpaperCropScreen(
                         ) {
                             detectDragGestures { change, dragAmount ->
                                 change.consume()
-                                // Window pixels are scaled-down screen pixels.
                                 biasX =
                                     panBias(
                                         biasX,
@@ -308,7 +298,6 @@ fun MoeWallpaperCropScreen(
                     viewModel.onMoeSidebarExpandedChange(sidebarExpanded)
                     viewModel.onMoeStatusBarSpacingChange(statusBarSpacing)
                     when {
-                        // Following the system wallpaper leaves the stored picture untouched.
                         followSystemWallpaper -> {
                             viewModel.onUseSystemWallpaperChange(true)
                             saveCrop()

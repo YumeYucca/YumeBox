@@ -75,9 +75,6 @@ class ServiceRuntimeCoreGateway(context: Context) : RuntimeCoreGateway {
                         CoreRouter(
                             local = CoreProcess.controller(appContext),
                             remote = ensureRemoteController(),
-                            // The observable route can lag an attach by a dispatch; routing
-                            // through the coordinator's synchronous view keeps the backend switch
-                            // atomic with the store write.
                             route = { RuntimeCoordinator.routeNow() },
                         )
                     val nextProfile = ProfileService(appContext)

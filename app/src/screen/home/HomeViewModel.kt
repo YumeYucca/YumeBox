@@ -60,9 +60,6 @@ class HomeViewModel(
 
     private val _startAttempt = MutableStateFlow<StartAttempt>(StartAttempt.None)
 
-    // A consent request outlives the screen: [MainScreen] is disposed as soon as another route is
-    // pushed, and a dropped request left the connect flow waiting forever with no dialog and no
-    // error. It stays pending until the screen reads it and calls [consumeVpnPrepareIntent].
     private val _vpnPrepareIntent = MutableStateFlow<Intent?>(null)
 
     private var reconcileJob: Job? = null
@@ -145,7 +142,6 @@ class HomeViewModel(
         observeProfileChanges()
     }
 
-    // Fault barrier: repository failure only logs and marks profiles as loaded (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     private fun refreshProfiles() {
         viewModelScope.launch {
@@ -157,9 +153,6 @@ class HomeViewModel(
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     Timber.e(error, "Failed to refresh profiles")
-                    // A failed load must still end up loaded: keep the last good snapshot, or
-                    // an empty one on the very first load, so the screen never sticks on the
-                    // skeleton.
                     _homeProfiles.value ?: HomeProfiles(all = emptyList(), recommended = null)
                 }
         }
@@ -178,9 +171,6 @@ class HomeViewModel(
                 .distinctUntilChanged()
                 .collect { phase ->
                     when (phase) {
-                        // Keep the pending launch marker until Running. Some launch paths report
-                        // Starting and then briefly fall back to Idle while the service/core is
-                        // being brought up; clearing it here makes the UI flash back to Start.
                         RuntimePhase.Starting -> Unit
 
                         RuntimePhase.Running ->
@@ -193,10 +183,6 @@ class HomeViewModel(
                                 _startAttempt.value = StartAttempt.None
                             }
 
-                        // The launcher sets the pending transition before requesting the service.
-                        // Keep that intermediate state while the runtime still reports Idle;
-                        // otherwise the button briefly jumps back to Start until the kernel
-                        // eventually reports Starting.
                         RuntimePhase.Idle -> if (!_startAttempt.value.isStartup) resetPendingStart()
 
                         RuntimePhase.Failed -> resetPendingStart()
@@ -213,9 +199,6 @@ class HomeViewModel(
                 .distinctUntilChanged()
                 .collect { (phase, lastError, generation) ->
                     if (phase != RuntimePhase.Failed || lastError.isNullOrBlank()) {
-                        // Leaving the Failed phase cancels a pending suppression: it only exists to
-                        // dedupe the failure the start path already reported, so it must not
-                        // outlive that failure and swallow a later, unrelated one.
                         suppressNextRuntimeFailureToast = false
                         return@collect
                     }
@@ -242,8 +225,6 @@ class HomeViewModel(
 
     fun reconcileRuntimeState() {
         if (reconcileJob?.isActive == true) return
-        // Off-main: reconcile touches the persisted runtime state (MMKV) and the active-profile
-        // query; keeping it off the main thread avoids hitching navigation.
         reconcileJob =
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching {
@@ -296,7 +277,6 @@ class HomeViewModel(
         viewModelScope.launch { startProxyInternal(request) }
     }
 
-    // Fault barrier: any stop failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     suspend fun stopProxy() {
         if (currentControlState() != HomeProxyControlState.Running) return
@@ -325,7 +305,6 @@ class HomeViewModel(
 
     fun consumeError() = clearErrorState()
 
-    // Fault barrier: any start failure is surfaced as UI error state (CE rethrown).
     @Suppress("TooGenericExceptionCaught")
     private suspend fun startProxyInternal(request: PendingStartRequest) {
         val startedAt = System.currentTimeMillis()
@@ -343,9 +322,6 @@ class HomeViewModel(
 
             Timber.i("Home startProxy completed in ${System.currentTimeMillis() - startedAt}ms, mode=${request.mode}")
 
-            // With a remote controller active ProxyFacade.startProxy() is a no-op, so no runtime
-            // phase change will arrive to clear the pending transition; clear it here instead of
-            // leaving the home button stuck on "Connecting".
             if (proxyFacade.isRemoteControllerActive()) {
                 resetPendingStart()
             }
@@ -360,8 +336,6 @@ class HomeViewModel(
             if (error is CancellationException) throw error
             resetPendingStart()
             Timber.e(error, "Failed to start proxy")
-            // startProxyInternal already surfaces the failure; skip the duplicate Failed-phase
-            // toast.
             suppressNextRuntimeFailureToast = true
             lastPresentedFailureGeneration = runtimeSnapshot.value.generation
             showError(YumeTxt.Home.Message.StartFailed.format(readableStartupError(error.message)))

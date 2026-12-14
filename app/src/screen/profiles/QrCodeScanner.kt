@@ -94,7 +94,6 @@ internal fun StableQrScanner(onScanned: (String) -> Unit) {
             }
 
             coroutineScope.launch {
-                // Camera bind fault barrier: CameraX/OEM failures must not crash the scanner UI.
                 @Suppress("TooGenericExceptionCaught")
                 try {
                     val cameraProvider = context.getStableCameraProvider()
@@ -157,7 +156,6 @@ internal suspend fun Context.getStableCameraProvider(): ProcessCameraProvider =
             future.addListener(
                 {
                     if (!continuation.isActive) return@addListener
-                    // Callback only fires after completion, so get() does not block.
                     @Suppress("BlockingMethodInNonBlockingContext") continuation.resume(future.get())
                 },
                 ContextCompat.getMainExecutor(this),

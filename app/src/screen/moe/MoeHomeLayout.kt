@@ -53,8 +53,6 @@ internal data class MoeHomeLayoutState(
     val wallpaperBiasX: Float,
     val wallpaperBiasY: Float,
     val statusBarTop: Dp,
-    // Pager progress is read where it is drawn, not here: it changes on every scroll frame, and a
-    // plain Float in this state would recompose the whole home layout as the pager moves.
     val pageProgress: State<Float>,
     val sidebarProgress: State<Float>,
     val sidebarToggleProgress: State<Float>,
@@ -121,9 +119,6 @@ internal fun MoeHomeLayout(
                 surface = state.contentSurface,
                 fallback = AppTheme.scheme.accent,
             )
-        // Read the device corner once and floor it once: the panel, its decoration and the hero
-        // card all inherit the same radius, so a device that reports a flat corner cannot leave
-        // any of them square.
         val deviceCorner = MoeUi.Shape.panelCorner(appCornerRadius())
         val hero =
             moeHeroGeometry(
@@ -154,8 +149,6 @@ private fun BoxScope.MoePhoneHomeLayout(
     screenCorner: Dp,
 ) {
     val density = LocalDensity.current
-    // Dedicated layer backdrop so the sidebar glass blurs only the wallpaper layer, not the
-    // content panel.
     val sidebarBackdrop = rememberAppLayerBackdrop()
     val sidebarWidth = maxWidth * MoeUi.Sidebar.fraction
     val contentStart = (sidebarWidth - MoeUi.Sidebar.contentOverlap).coerceAtLeast(UiDp.dp0)
@@ -313,9 +306,6 @@ private fun MoeHeroCard(
             }
             .graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 0f)
-                // At rest the eased term is exactly 0, so the hero sits at scale 1 without a
-                // special case. Derived here rather than in the caller so a page turn only
-                // re-runs this layer block instead of recomposing the card.
                 val pageTurn = FastOutSlowInEasing.transform(1f - state.pageProgress.value.coerceIn(0f, 1f))
                 val scale = lerpFloat(1f, MoeUi.Hero.pageTurnScale, pageTurn)
                 scaleX = scale
@@ -343,9 +333,6 @@ private fun BoxScope.MoeHeroOverlay(
     val overlayGradient =
         remember(state.contentSurface) {
             Brush.verticalGradient(
-                // Fully opaque from 0.92 so the rounded corner band never lets the
-                // wallpaper bleed through as a colored line (issue #151 item 6); the
-                // longer fade avoids the hard mid-way cut (item 5).
                 0f to Color.Transparent,
                 0.52f to Color.Transparent,
                 0.82f to state.contentSurface.copy(alpha = 0.88f),
@@ -435,14 +422,10 @@ private enum class MoeTabletFlow {
     Filling,
 }
 
-// Keep the Moe panel readable on ultra-wide screens without a right-side config pane.
 private val TabletPanelMaxWidth = UiDp.dp560
 
-// Below this height the pane can no longer pin the hero above a weighted copy block.
 private val TabletShortWindow = UiDp.dp560
 
-// The split shell only ever hands the home a narrow pane, so the tablet layout pins the rail open
-// as a fixed control column instead of fading it in on a toggle the pane cannot reach.
 private val TabletSidebarWidth = 76.dp
 
 private fun moeTabletPanelModifier(
@@ -490,8 +473,6 @@ private fun MoeTabletHomeLayout(
                 visibleWidth = TabletSidebarWidth,
             )
         }
-        // No wallpaper sits behind this pane, so the glass has nothing to separate the rail from
-        // the panel with; a hairline draws the boundary instead.
         AppVerticalDivider()
         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             MoeTabletHomePanel(
@@ -517,12 +498,9 @@ private fun MoeTabletHomePanel(
     scrollState: ScrollState,
 ) {
     val contentMaxWidth = minOf(maxWidth, TabletPanelMaxWidth)
-    // Phone-landscape panes are barely wider than the content itself; a floor keeps the launch
-    // controls clear of the divider and screen edges instead of pressing against them.
     val horizontalGutter = ((maxWidth - contentMaxWidth) / 2f).coerceIn(UiDp.dp16, maxWidth / 2f)
 
     Column(moeTabletPanelModifier(flow, horizontalGutter, scrollState)) {
-        // The rail already carries the clock and battery, so the hero stays a pure wallpaper card.
         MoeHeroCard(state = state, geometry = hero)
 
         MoeHomeCopySection(

@@ -18,7 +18,6 @@
  *
  */
 
-// Adapted from Yumehub's MiuixTopAppBarLayout (compose-miuix-ui ea1b935d).
 // Copyright 2026, compose-miuix-ui contributors. SPDX-License-Identifier: Apache-2.0
 package com.github.yumeyucca.yumebox.presentation.component
 

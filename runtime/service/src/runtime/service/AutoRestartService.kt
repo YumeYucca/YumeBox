@@ -75,8 +75,6 @@ class AutoRestartService : Service() {
     private val profileManager by lazy { ProfileService(applicationContext) }
     private var autoStartJob: Job? = null
 
-    // Duplicate triggers (boot + replaced racing) are merged into one job; the finally block
-    // must stop with the latest delivered startId or the service lingers in foreground forever.
     @Volatile private var lastStartId = -1
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -99,8 +97,6 @@ class AutoRestartService : Service() {
             try {
                 runCatching { checkAndAutoStart(reason) }
                     .onFailure { error ->
-                        // Timeouts are already converted inside checkAndAutoStart, so a cancellation
-                        // reaching here is real; the finally below still clears the gate.
                         if (error is CancellationException) throw error
                         Timber.tag(TAG).e(error, "Auto start failed: ${error.message}")
                     }
@@ -118,9 +114,6 @@ class AutoRestartService : Service() {
     }
 
     private fun ensureForegroundStarted() {
-        // Idempotent on purpose: a stop-with-stale-id can leave this instance alive and out of the
-        // foreground while a one-shot guard still claims it started, and the next start would then
-        // never call startForeground — a guaranteed "did not start in time" kill.
         createNotificationChannel()
         val type =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -149,8 +142,6 @@ class AutoRestartService : Service() {
             return
         }
         StartupTaskCoordinator.awaitWarmup()
-        // This background start is the post-update cold start; the next UI launch must not skip.
-        // Boot and replace starts never auto-update the profile: the network may not be up yet.
         featureStore.consumePostUpdateColdStartPending()
 
         val activeProfile = profileManager.queryActive()
@@ -160,13 +151,11 @@ class AutoRestartService : Service() {
             return
         }
 
-        // A restart against an already-active runtime would tear down the live core.
         if (RuntimeCoordinator.state.value.active) {
             log.skip("${runMode.name} runtime already active")
             return
         }
         if (runMode == RunMode.VpnService && VpnService.prepare(this) != null) {
-            // The consent dialog cannot be shown from the background; the user must open the app.
             log.skip("VPN permission is missing")
             return
         }

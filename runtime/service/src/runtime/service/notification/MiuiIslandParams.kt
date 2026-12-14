@@ -64,8 +64,6 @@ object MiuiIslandParams {
                 put("enableFloat", false)
                 put("updatable", true)
                 put("outEffectSrc", "")
-                // "reopen" redisplays a notification id that was cancelled. Updates of a live
-                // island must not ask for that, or a dropped frame comes back as a new island.
                 put("reopen", if (promote) "reopen" else "close")
                 put("sequence", sequence.incrementAndGet())
                 put("aodTitle", profileName)
@@ -74,7 +72,6 @@ object MiuiIslandParams {
                     JSONObject().apply {
                         put("type", 2)
                         put("title", profileName)
-                        // Second notification line selected in the notification settings.
                         put("content", usageText)
                         put("subTitle", "")
                         put("extraTitle", "")

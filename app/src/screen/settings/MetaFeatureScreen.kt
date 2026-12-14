@@ -58,8 +58,6 @@ private data class GeoFileStatus(
 fun MetaFeatureScreen(navigator: Navigator) {
     val scrollBehavior = rememberAppScrollBehavior()
     val context = LocalContext.current
-    // Geo downloads must outlive this screen: cancelling an in-flight HttpURLConnection
-    // read from the composition scope closes the socket on the wrong thread and crashes.
     val downloadScope: CoroutineScope = koinInject(qualifier = named(APPLICATION_SCOPE_NAME))
     val downloadClient: SubStoreDownloadClient = koinInject()
 

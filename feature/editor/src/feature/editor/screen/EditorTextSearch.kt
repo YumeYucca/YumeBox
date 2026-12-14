@@ -204,7 +204,6 @@ internal fun EditorTextSearch(
             enabled = active,
             autoFocus = active,
             morphProgress = progress,
-            // Keep the full dock height while the capsule springs open from its trailing edge.
             modifier =
                 Modifier.layout { measurable, constraints ->
                     val full = constraints.maxWidth

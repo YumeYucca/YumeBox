@@ -205,8 +205,6 @@ class FeatureViewModel(
     fun setAllowLanAccess(allow: Boolean) {
         allowLanAccess.set(allow)
         if (serviceRunningState.value) {
-            // Restart through the same guarded path as the toggle: a restricted start throws on the
-            // main thread otherwise.
             viewModelScope.launch {
                 runCatching { SubStoreServiceController.startService(application, currentServiceRequest()) }
                     .onFailure { error ->
@@ -269,13 +267,10 @@ class FeatureViewModel(
                 successMessage = YumeTxt.Feature.SubStore.JavetDownloadSuccess,
                 failureMessage = YumeTxt.Feature.SubStore.JavetDownloadFailed,
             ) {
-                // XZ expansion, SHA-256 verification, and System.load are all blocking file/native
-                // work: the VM scope runs on Main, so confine the whole install to IO.
                 withContext(Dispatchers.IO) {
                     NativeLibraryManager.initialize(application)
                     val temporaryFile = requireNotNull(NativeLibraryManager.getDownloadTempFile())
                     temporaryFile.delete()
-                    // Versioned asset first, legacy fixed tag as fallback.
                     NativeLibraryManager.JAVET_ARCHIVE_URLS.any { url ->
                         downloadClient.download(url, temporaryFile) &&
                             NativeLibraryManager.installDownloadedArchive(temporaryFile)
@@ -331,8 +326,6 @@ class FeatureViewModel(
         failureMessage: String,
         action: suspend () -> Boolean,
     ): Boolean {
-        // Atomic claim: two callers (a double tap on install, install while a payload download
-        // is in flight) must not both start writing the same payload file.
         val previous = _downloading.getAndUpdate { if (resource in it) it else it + resource }
         if (resource in previous) return false
         return try {
@@ -344,7 +337,7 @@ class FeatureViewModel(
             success
         } catch (error: CancellationException) {
             throw error
-        } catch (error: Exception) { // fault barrier: one failed payload toasts instead of aborting the batch
+        } catch (error: Exception) {
             showToast(YumeTxt.Feature.SubStore.DownloadError.format(error.message ?: YumeTxt.Util.Error.UnknownError))
             false
         } finally {

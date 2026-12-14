@@ -42,7 +42,6 @@ internal class ProfileAddFormState {
     val name = mutableStateOf(TextFieldValue())
     val url = mutableStateOf(TextFieldValue())
     val filePath = mutableStateOf("")
-    // Shown at the right edge of the file row: a non-zero size is the "file already picked" signal.
     val fileSize = mutableStateOf(0L)
     val ageSecretKey = mutableStateOf(TextFieldValue())
     var overrideForm by mutableStateOf(OverrideAddForm())

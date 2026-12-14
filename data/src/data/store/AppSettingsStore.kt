@@ -41,13 +41,11 @@ class AppSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = exter
     val autoUpdateCurrentProfileOnStart by boolFlow(true)
     val excludeFromRecents by boolFlow(false)
     val showTrafficNotification by boolFlow(true)
-    // Read by the foreground service through the same multi-process "settings" store.
     val liveUpdatesEnabled by boolFlow(true)
     val notificationFirstLine by enumFlow(NotificationLineContent.ProfileName)
     val notificationSecondLine by enumFlow(NotificationLineContent.LiveTraffic)
     val notificationFirstLineText by strFlow("")
     val notificationSecondLineText by strFlow("")
-    // Read by the foreground service through the same multi-process "settings" store.
     val superIslandEnabled by boolFlow(true)
     val liquidGlassEnabled by boolFlow(false)
     val classicHomeEnabled by boolFlow(false)
@@ -68,7 +66,6 @@ class AppSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = exter
     val predictiveBackMaxProgress by floatFlow(50.0f)
     val customUserAgent by strFlow("")
     val autoCheckUpdate by boolFlow(true)
-    // Empty follows the installed build's channel; "stable" is Release, "nightly" is Nightly.
     val updateChannel by strFlow("")
 
     init {

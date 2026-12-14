@@ -116,8 +116,6 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
                 _currentProfile.value = null
                 _trafficNow.value = 0L
                 _trafficTotal.value = 0L
-                // Local node data belongs to the local core. The remote controller may serve a
-                // different profile, so do not let a stale list drive selection or delay tests.
                 deps.onClearGroups(true)
                 publishSnapshot(
                     RuntimeSnapshot(
@@ -138,8 +136,6 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
 
     fun bootstrap() {
         eventBridge.register()
-        // Attached/paused-local are session state, not preferences. A process that died while
-        // attached must not keep advertising a remote runtime it never re-probed.
         preferences.setControllerAttached(false)
         preferences.takePausedLocal()
         if (preferences.isRemoteControllerWanted()) applyRemoteControllerState()
@@ -177,18 +173,11 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     }
 
     suspend fun setCurrentProfile(profile: Profile?) = operationMutex.withLock {
-        // A remote attach can land between the caller's active check and this write. The remote
-        // runtime serves a different controller, so a local profile must not overwrite the
-        // summary it just cleared.
         if (profile != null && isRemoteControllerActive()) return@withLock
         _currentProfile.value = profile
-        // A compare-and-set merge keeps a lifecycle publish that landed meanwhile; read-copy-write
-        // here could republish an older phase/owner over it.
         _runtimeSnapshot.update { snapshot ->
             snapshot.copy(
                 profileReady = profile != null,
-                // Null means "the backend has no active profile"; keeping the previous name would
-                // show a profile that is no longer active.
                 profileUuid = profile?.uuid?.toString(),
                 profileName = profile?.name,
             )
@@ -200,8 +189,6 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     }
 
     private fun updateTrafficReady() {
-        // Compare-and-set: a remote attach may publish a new owner between the read and the write;
-        // copying the stale snapshot back would overwrite that transition.
         _runtimeSnapshot.update { snapshot ->
             if (snapshot.trafficReady) snapshot else snapshot.copy(trafficReady = true)
         }
@@ -219,9 +206,6 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
      */
     private fun applyLocalLocked(state: RuntimeState, forceRefresh: Boolean) {
         if (isRemoteControllerActive() || _runtimeSnapshot.value.owner == RuntimeOwner.RemoteController) {
-            // The remote controller owns the published snapshot; a reload that was still in flight
-            // locally must not
-            // survive as a stale flag on it.
             if (_runtimeSnapshot.value.reloading) {
                 publishSnapshot(_runtimeSnapshot.value.copy(reloading = false))
             }
@@ -251,7 +235,6 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
                 lastError = state.lastError,
             )
         }
-        // Readiness survives only while the same session keeps running (reload, error notes).
         val keep =
             previous.owner == state.owner &&
                 previous.phase == RuntimePhase.Running &&
@@ -281,8 +264,6 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
         }
         control.verify()
         operationMutex.withLock {
-            // The remote can attach while verify() is suspended. Do not turn its freshly published
-            // snapshot into an idle one just because the owner was local when this call started.
             if (isRemoteControllerActive()) return@withLock
             if (_runtimeSnapshot.value.owner == RuntimeOwner.RemoteController) {
                 publishSnapshot(

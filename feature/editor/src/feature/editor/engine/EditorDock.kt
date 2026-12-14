@@ -52,7 +52,6 @@ fun EditorDock(
                     shadowAlpha = 0f,
                 )
     ) {
-        // 保留原生材质的边缘高光与磨砂，底栏不使用菜单的外侧投影。
         GlasmioToolbarActionGroup(
             modifier = Modifier.height(height).clip(shape).padding(contentPadding),
             style = GlasmioToolbarActionStyle.Merged,

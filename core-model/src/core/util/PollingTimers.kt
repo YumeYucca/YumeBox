@@ -47,7 +47,6 @@ object PollingTimerSpecs {
     val RuntimeProxyGroupSyncSlow = PollingTimerSpec("runtime_proxy_group_sync_slow", 3_000L, 0L)
     val ServiceTrafficNotification = PollingTimerSpec("service_traffic_notification", 1_000L, 0L)
     val SessionConnectionTracking = PollingTimerSpec("session_connection_tracking", 5_000L, 0L)
-    // A tick may await a 1.5 s network probe; conflate() in the switch drops the ticks that pile up meanwhile.
     val RemoteControllerProbe = PollingTimerSpec("remote_controller_probe", 1_000L, 1_000L)
     val TrafficStatsCollection = PollingTimerSpec("traffic_stats_collection", 15_000L, 0L)
     val ProxyHealthcheckRefresh = PollingTimerSpec("proxy_healthcheck_refresh", 1_500L, 1_500L)
@@ -67,13 +66,10 @@ object PollingTimerSpecs {
 object PollingTimers {
     private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-    // One lightweight scheduler lane for all periodic tick emission in this process.
     private val schedulerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val tickerCache = ConcurrentHashMap<PollingTimerSpec, SharedFlow<Long>>()
 
     fun ticks(spec: PollingTimerSpec): Flow<Long> =
-        // `computeIfAbsent`, not `getOrPut`: the latter reads then writes, so two first callers can
-        // each build (and subscribe to) their own shared flow for the same spec.
         tickerCache.computeIfAbsent(spec) {
             flow {
                     if (spec.initialDelayMillis > 0L) {

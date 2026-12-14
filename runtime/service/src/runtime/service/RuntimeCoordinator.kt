@@ -186,22 +186,13 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
     override fun routeNow(): RuntimeRoute = RuntimeRouteResolver.resolve(state.value, RemoteControllerStore.isActive())
 
     init {
-        // Attached/paused ownership belongs to a live session, not to the process. A service-only
-        // process (boot, tile, root reconnect) can otherwise start with a stale "controller
-        // attached" flag and refuse to start the local runtime until the app opens.
         RemoteControllerStore.shared.controllerAttached.set(false)
         RemoteControllerStore.shared.takePausedLocal()
         scope.launch { operationLoop() }
         scope.launch { reloadLoop() }
         scope.launch { observePreviewRuntime() }
-        // Preview transitions do not touch the real slot, so publish them as their own generations.
         scope.launch {
             preview.slot.collect { slot ->
-                // Compare-and-set instead of read-copy-write: the real-slot publishers run
-                // concurrently on
-                // this dispatcher, and a plain assignment here could overwrite a phase transition
-                // with the
-                // state this collector read a moment earlier.
                 stateMachine.publishPreview(slot)
             }
         }
@@ -222,8 +213,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
     }
 
     override suspend fun ensurePreviewRunning() {
-        // Warmups and node refreshes can outlive the foreground; the preview shell is only a UI
-        // stand-in, so do not compile or fork it while the app is in the background.
         if (!AppVisibilityTracker.isForeground.value || !usePreviewForNodes()) return
         preview.ensureRunning()
     }
@@ -246,9 +235,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
             withContext(Dispatchers.IO) { preview.stop() }
             return
         }
-        // Always ask the manager: it compares the compiled fingerprint and reuses a live process
-        // for the same profile. Skipping this whenever a process was "ready" kept the old profile's
-        // node list after an idle profile switch.
         preview.ensureRunning()
     }
 
@@ -262,8 +248,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                     foreground to current
                 }
                 .collectLatest { (foreground, currentRoute) ->
-                    // The profile probe is a SQLite read; keep it off whatever thread published the
-                    // state.
                     val hasActiveProfile = withContext(Dispatchers.IO) { preview.hasActiveProfile() }
                     when {
                         !foreground || currentRoute != RuntimeRoute.Idle ->
@@ -287,7 +271,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         try {
             runOp { startOperation(mode, source) }
         } catch (error: CancellationException) {
-            // A stop cancels the start it supersedes; only the caller's own cancellation escapes.
             currentCoroutineContext().ensureActive()
         }
     }
@@ -319,8 +302,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                 typed.block()
             }
             try {
-                // Join (not await) first: a cancelled start continues its NonCancellable
-                // teardown after cancellation, and the next command must not overlap that teardown.
                 job.join()
                 try {
                     typed.result.complete(job.await())
@@ -330,7 +311,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                     typed.result.completeExceptionally(error)
                 }
             } catch (error: CancellationException) {
-                // A superseding stop cancelled this command; keep the loop alive unless the loop itself is cancelled.
                 typed.result.cancel(error)
                 currentCoroutineContext().ensureActive()
             } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
@@ -364,20 +344,12 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         val result: CompletableDeferred<T>,
     )
 
-    // ---- TunService callbacks (main thread) ----
-
     internal fun onVpnServiceStarted(service: TunService) {
         vpnService = service
         val attach = vpnAttach
         attach?.complete(service)
-        // The flag is set by awaitVpnService's catch before teardown runs, so a service that
-        // attaches
-        // early is cleaned by teardown (it already sees vpnService) and one that attaches late
-        // lands
-        // here. Never adopt an abandoned request: that would connect after the user stopped it.
         if (abandonVpnAttach) {
             abandonVpnAttach = false
-            // Do not let startVpn reuse an instance that is about to be torn down.
             if (activeVpn !== service && vpnService === service) vpnService = null
             scope.launch { withContext(Dispatchers.Main) { service.finish() } }
         } else if (attach == null && activeVpn !== service) {
@@ -388,7 +360,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
     internal fun onVpnRevoked(service: TunService) {
         if (activeVpn !== service) return
         scope.launch {
-            // Nothing retries a revoke, so a teardown that reports failure must not escape here.
             runCatching { stop("VPN connection revoked by system") }
                 .onFailure { error ->
                     if (error is CancellationException) throw error
@@ -429,14 +400,10 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         }
     }
 
-    // ---- serialized operations (only operationLoop calls these) ----
-
     private suspend fun bootstrapRuntime() {
         if (bootstrapped) return
         bootstrapped = true
         bootstrapRequested.set(true)
-        // Registration must not latch on failure: a receiver that never registered would leave
-        // every later config change silently unapplied for the rest of the process lifetime.
         runCatching { registerConfigReceiver() }
             .onFailure { error ->
                 bootstrapped = false
@@ -447,9 +414,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                 withContext(Dispatchers.IO) {
                         runCatching { CoreProcess.reconnectRoot(context) }
                             .onFailure { error ->
-                                // A cancelled probe is not a failed root daemon: swallowing it here
-                                // would publish RuntimePhase.Failed for the whole service on a plain
-                                // cancellation.
                                 if (error is CancellationException) throw error
                                 Timber.tag(TAG).w(error, "Root daemon reconnect probe failed")
                             }
@@ -457,14 +421,10 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                     }
                     ?.let(RunMode::fromCoreArg)
             } catch (error: CancellationException) {
-                // The first command was superseded before bootstrap finished; the next command must
-                // run the probe again instead of treating the coordinator as initialized.
                 bootstrapped = false
                 throw error
             }
         if (rootMode != null) {
-            // Process death drops StatusProvider's cached name while the root daemon keeps serving;
-            // rehydrate it from the active profile so the surviving runtime is not shown as unnamed.
             StatusProvider.currentProfile =
                 withContext(Dispatchers.IO) {
                     ServiceStore().activeProfile?.let { uuid ->
@@ -504,14 +464,11 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
             VpnService.prepare(context)?.let { throw VpnPermissionRequired(it) }
         }
         context.requireBuiltinGeoAssets()
-        // Prep work can suspend on the system permission dialog. A remote attach during it must
-        // win before any local core is forked.
         if (routeNow() == RuntimeRoute.Remote && source != RuntimeStartSource.ControllerFallback) return
 
         val owner = ownerOf(mode)
         val swapsRoot = owner == RuntimeOwner.RootDaemon && previous.owner == RuntimeOwner.RootDaemon
         if (previous.owner != RuntimeOwner.None && !swapsRoot) {
-            // Straight from Stopping to Starting: an Idle in between would wake idle-only work.
             publish(
                 previous.owner,
                 previous.mode,
@@ -519,8 +476,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                 startedAt = previous.startedAt,
             )
             if (!teardownQuietly(previous.owner)) {
-                // The old owner still holds the tun interface and controller socket. Starting the new
-                // one anyway would run two cores against one device; report the stop failure instead.
                 val failedMode = previous.mode ?: mode
                 fail(failedMode, STOP_FAILED, previous.owner)
                 error("$STOP_FAILED before starting $mode")
@@ -566,8 +521,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                 }
             }
             publish(owner, mode, RuntimePhase.Running, startedAt = startedAt)
-            // A remote attach can land while the local core is still coming up. Remote ownership
-            // wins; never leave both backends serving.
             if (routeNow() == RuntimeRoute.Remote && source != RuntimeStartSource.ControllerFallback) {
                 Timber.tag(TAG).i("Remote controller attached during %s start; stopping local core", owner)
                 if (teardownQuietly(owner)) {
@@ -638,14 +591,9 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         vpnAttach = attach
         try {
             ContextCompat.startForegroundService(context, Intent(context, TunService::class.java))
-            // A timeout must surface as a start failure, not as cancellation: the caller keeps the
-            // "Connecting" attempt only until the phase settles, and a cancellation here would
-            // leave
-            // the runtime Idle with no error after a service that never attached.
             return withTimeoutOrNull(VPN_ATTACH_TIMEOUT_MS) { attach.await() }
                 ?: error("TunService did not attach within ${VPN_ATTACH_TIMEOUT_MS}ms")
         } catch (error: Exception) {
-            // The request is already with the system. Whoever owns the service now must end it.
             abandonVpnAttach = true
             throw error
         } finally {
@@ -663,18 +611,11 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         publish(current.owner, current.mode, RuntimePhase.Stopping, startedAt = current.startedAt)
         var stopped = false
         try {
-            // NonCancellable: a cancelled caller must not leave the core half torn down.
             withContext(NonCancellable) { teardownSlot(current.owner) }
             stopped = true
         } catch (error: CancellationException) {
-            // Teardown runs under NonCancellable, so a cancellation reaching this branch means the
-            // teardown itself was cut short: the core may still be serving, so publishing Idle here
-            // would claim a disconnect that did not happen. Propagate and leave the phase at
-            // Stopping — the caller that cancelled is the only one who can still observe it.
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            // The core is still serving. Idle here would claim a disconnect that never happened,
-            // so the failure channel owns the terminal phase and the caller sees the error.
             val message = STOP_FAILED + ": " + (error.message ?: error.javaClass.simpleName)
             val mode = current.mode
             if (mode != null) {
@@ -690,20 +631,15 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
 
     /** [changedAt]: when the triggering config change arrived; null for an explicit reload. */
     private suspend fun reloadOperation(changedAt: Long?) {
-        // The external controller owns the live config; a broadcast-triggered reload must not start a
-        // local core while it is attached.
         if (routeNow() == RuntimeRoute.Remote) return
         val current = stateMachine.state.value
         if (current.phase != RuntimePhase.Running) return
         val mode = current.mode ?: return
         val activeProfile = ServiceStore().activeProfile
         if (activeProfile == null || !withContext(Dispatchers.IO) { ImportedDao.exists(activeProfile) }) {
-            // The active profile was deleted or cleared while the core was serving it. Recompiling
-            // would fail and leave Failed on screen; stopping is the honest outcome.
             stopOperation("active profile is no longer available")
             return
         }
-        // The running spec was read after that change arrived, so it already carries it.
         if (changedAt != null && changedAt < specReadAt) return
         when (current.owner) {
             RuntimeOwner.VpnService -> {
@@ -725,12 +661,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                 } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                     Timber.tag(TAG).w(error, "Root reload failed")
                 } finally {
-                    // launchSlot raises the flag with its Starting publish and lowers it again
-                    // when
-                    // it reaches a terminal phase; anything thrown while recovering from a failed
-                    // launch (probe or teardown) skips that publish and would leave the flag
-                    // raised,
-                    // keeping every consumer that waits for a settled state waiting forever.
                     val latest = stateMachine.state.value
                     if (latest.reloading) publish(latest.copy(reloading = false))
                 }
@@ -768,8 +698,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                 if (tornDown) RuntimeOwner.None else RuntimeOwner.VpnService,
             )
         } finally {
-            // A cancelled reload never reaches any of the publishes above: clear the flag it raised
-            // so the runtime cannot stay flagged as reloading with nothing running.
             val latest = stateMachine.state.value
             if (latest.reloading) publish(latest.copy(reloading = false))
             startJob = null
@@ -825,8 +753,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         if (current.owner != RuntimeOwner.VpnService || current.phase != RuntimePhase.Running) {
             return
         }
-        // A reload replaces the child core; the gap between the old exit and the new one is not a
-        // crash. Keep watching after it settles instead of turning the reload into a failure.
         if (current.reloading) {
             watchJob?.cancel()
             watchJob = watchVpnCore()
@@ -850,14 +776,9 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
             }
 
             RuntimeOwner.RootDaemon -> {
-                // A daemon that refuses to die still holds the tun interface, the routes and the
-                // controller socket, so a failure here has to reach the caller instead of a log.
                 try {
                     withContext(Dispatchers.IO) { CoreProcess.stopRoot() }
                 } finally {
-                    // A refused stop leaves the daemon alive, and stopOperation then clears the owner,
-                    // so nothing retries: a foreground service kept here would outlive every chance
-                    // to shut it down and its notification would contradict the Failed phase.
                     RootForegroundService.stop(context)
                 }
             }
@@ -886,9 +807,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         val service = activeVpn ?: vpnService
         activeVpn = null
         if (service != null) {
-            // Register the destroy latch before the session unwinds: the system can destroy the
-            // service
-            // mid-stop, and a latch installed afterwards would never be completed.
             val destroyed =
                 if (vpnService === service) {
                     VpnDestroyLatch(service).also { vpnDestroy = it }
@@ -945,9 +863,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
 
     private fun publish(next: RuntimeState) {
         val previous = stateMachine.state.value
-        // The preview slot is owned by its own flow; preserve whatever the latest emission is
-        // instead of
-        // overwriting it with a value read before this transition.
         stateMachine.publish(next)
         if (previous.phase != next.phase || previous.owner != next.owner) {
             Timber.tag(TAG).i("%s %s -> %s %s", previous.owner, previous.phase, next.owner, next.phase)
@@ -962,8 +877,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
             RunMode.Tun,
             RunMode.Ebpf -> RuntimeOwner.RootDaemon
         }
-
-    // ---- config changes ----
 
     private fun registerConfigReceiver() {
         val filter =
@@ -995,7 +908,6 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
      */
     private fun scheduleReload(changedAt: Long) {
         if (!stateMachine.state.value.active) return
-        // CONFLATED keeps only the newest timestamp and buffers it even before reloadLoop starts.
         reloadRequests.trySend(changedAt)
     }
 

@@ -132,7 +132,6 @@ internal fun AppInputDialog(
                 confirmEnabled = confirmEnabled,
             ),
     ) {
-        // Scrim/back callbacks run in the host, but a window-backed alert owns its own focus and IME.
         DisposableEffect(hideInput) {
             windowInputHider.value = hideInput
             onDispose { windowInputHider.value = null }

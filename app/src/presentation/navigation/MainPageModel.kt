@@ -92,7 +92,6 @@ internal fun rememberMainPageModel(
     val destinations =
         rememberMainDestinationState(
             initialDestination = initialDestination,
-            // A session that starts on the proxy page must not wait for the first node load.
             proxyInitiallyCommitted = initialDestination == BottomBarDestination.Proxy,
         )
     val pagerState =
@@ -103,7 +102,6 @@ internal fun rememberMainPageModel(
     val pager = rememberMainPagerState(pagerState)
 
     LaunchedEffect(everReady, pager.pagerState.isScrollInProgress) {
-        // Insert the proxy page only after the first node load and after a swipe has settled.
         destinations.revealProxy(
             everReady = everReady,
             scrolling = pager.pagerState.isScrollInProgress,
@@ -115,8 +113,6 @@ internal fun rememberMainPageModel(
         if (pager.pagerState.currentPage != targetPage) {
             pager.pagerState.requestScrollToPage(targetPage)
         }
-        // The bar's contents changed, so the page it rests on has to be re-derived even when the page
-        // number itself did not move.
         pager.syncPage()
     }
 

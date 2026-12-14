@@ -132,8 +132,6 @@ internal fun MoeSidebarContent(
     icons: List<MoeSidebarIconItem>,
     visibleWidth: Dp,
 ) {
-    // Keep the rail inside the visible sidebar width; the content panel starts immediately after
-    // this width, so adding horizontal decoration padding would push digits under the panel.
     val laneWidth = visibleWidth.coerceAtLeast(0.dp)
     Box(
         modifier = Modifier.fillMaxHeight().width(laneWidth),
@@ -186,9 +184,6 @@ internal fun MoeLaunchControls(
             modifier = Modifier.weight(1f),
             onClick = onLaunchClick,
         )
-        // The slot follows update availability only. Keying it on the runtime phase too made the
-        // weighted launch button resize on Idle -> Connecting (then back on Running), so its centred
-        // label jerked sideways the moment a launch began whenever an update was waiting.
         AnimatedVisibility(
             visible = hasUpdate,
             enter =

@@ -66,9 +66,6 @@ internal class LocalNetworkGate(
             action()
             return
         }
-        // A newer request replaces the parked one rather than queueing behind it: the dialog is
-        // showing for the newest tap, and replaying an older action afterwards would open a screen
-        // the user has since moved on from.
         pendingAction = action
         requestPermission(LocalNetworkPermission)
     }
@@ -84,16 +81,12 @@ internal class LocalNetworkGate(
 @Composable
 internal fun rememberLocalNetworkGate(): LocalNetworkGate {
     val context = LocalContext.current
-    // The launcher is created below the gate but the gate needs to launch it, so the gate calls
-    // through a box the launcher fills in once it exists.
     val launcher = remember { mutableStateOf<(String) -> Unit>({}) }
     val gate = remember(context) { LocalNetworkGate(context) { permission -> launcher.value(permission) } }
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             gate.onPermissionResult(granted)
         }
-    // A bound method reference is a fresh object per evaluation, so it is remembered rather than
-    // re-created on every recomposition that reaches this point.
     val launchPermission = remember<(String) -> Unit>(permissionLauncher) { permissionLauncher::launch }
     SideEffect { launcher.value = launchPermission }
     return gate

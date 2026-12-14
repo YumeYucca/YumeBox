@@ -84,8 +84,6 @@ private suspend fun fetchExternalProvidersInner(
         )
     )
 
-    // Source config is the source of truth for *which* providers to download. liboverride is
-    // only used to obtain the rewritten path that runtime will later resolve.
     val (rewrittenPaths, pathMapFallback) =
         loadLiboverrideProviderPaths(
             context = context,
@@ -187,7 +185,6 @@ private suspend fun fetchExternalProvidersInner(
             }
         }
 
-    // Final progress tick for UI: surface a short failed-name list without blocking import.
     if (failedNames.isNotEmpty()) {
         onStatus(
             FetchStatus(

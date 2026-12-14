@@ -70,7 +70,6 @@ sealed interface Route {
         override val screenName: String = "connection"
     }
 
-
     data object TrafficStatistics : Route {
         override val screenName: String = "traffic"
     }

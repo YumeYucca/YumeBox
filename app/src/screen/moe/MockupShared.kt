@@ -68,8 +68,6 @@ internal fun MockupPhoneFrame(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    // Cap height so the guide dialog never overflows on tablets / landscape.
-    // Portrait phone aspect (~0.46 w/h) is preserved within that cap.
     val density = LocalDensity.current
     val maxFrameHeight = with(density) { minOf(240.dp, (LocalWindowInfo.current.containerSize.height * 0.34f).toDp()) }
     BoxWithConstraints(

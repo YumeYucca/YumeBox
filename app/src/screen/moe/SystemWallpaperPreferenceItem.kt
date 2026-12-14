@@ -38,7 +38,6 @@ internal fun SystemWallpaperPreferenceItem(
             waitingForAccess = false
             onCheckedChange(enabled)
         } else {
-            // Reset the dragged thumb until access is granted, even if settings cannot open.
             switchSession++
             waitingForAccess = context.startActivitySafely(SystemWallpaperAccess.settingsIntent(context))
         }

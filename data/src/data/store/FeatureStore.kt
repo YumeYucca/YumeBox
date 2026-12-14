@@ -41,7 +41,6 @@ class FeatureStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalM
     val frontendPort by intFlow(8080)
     val selectedPanelType by intFlow(0)
 
-    // Retained for backup compatibility with versions that exposed browser open modes.
     val panelOpenMode by enumFlow(LinkOpenMode.IN_APP)
     val panelProtocol by enumFlow(RemoteProtocol.HTTPS)
     val showWebControlInProxy by boolFlow(false)

@@ -125,7 +125,6 @@ fun isDarkSurface(color: Color): Boolean = color.luminance() < 0.5f
 /** Default theme seed for the accent colour scheme. */
 const val DEFAULT_THEME_SEED_ARGB: Long = 0xFF007339L
 
-// Node metadata uses the original seed tint, independent of the toolbar's tonal palette.
 private val nodeTagTones =
     Color(DEFAULT_THEME_SEED_ARGB).let { seed ->
         ToneColors(

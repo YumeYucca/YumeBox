@@ -58,8 +58,6 @@ internal class VpnSession(service: VpnService) {
     suspend fun reload(spec: RuntimeSpec) {
         val previous = checkNotNull(loaded) { "runtime not started" }
         log.i(RuntimeLog.Type.Reload, "begin profile=${spec.profileName}")
-        // A rejected compile never touched the running core: report it as a rejected reload so the
-        // coordinator keeps the previous profile, instead of relaunching a config that still serves.
         val runtime =
             try {
                 LoadedRuntime(spec, pipeline.compile(spec).finalYaml)
@@ -94,7 +92,6 @@ internal class VpnSession(service: VpnService) {
     }
 
     private suspend fun awaitReady(runtime: LoadedRuntime) {
-        // Parsed only when the core reports zero groups: a normal start never decodes the YAML.
         val expectedGroups by lazy { pipeline.extractProxyGroupNames(runtime.config) }
         var controllerAnswered = false
         ControllerReadiness.await(

@@ -75,7 +75,6 @@ fun OverrideList(
     var showDelete by remember { mutableStateOf(false) }
     var exportTargetConfig by remember { mutableStateOf<OverrideConfig?>(null) }
 
-    // Resolve by key: headings and built-ins never participate in the user's drag order.
     val reorderState =
         rememberReorderableLazyListState(listState) { from, to ->
             val current = uiState.userConfigs

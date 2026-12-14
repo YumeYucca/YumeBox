@@ -97,8 +97,6 @@ internal fun ProfilesPageContent(
     val activeList = if (tab == ConfigTab.Subscription) subscriptionsList else overridesList
     val scrollBehavior = rememberListHeaderScrollBehavior(activeList)
     val overrides = koinViewModel<OverrideConfigViewModel>()
-    // Refresh on return from another screen, independently of pager composition and sheet
-    // dismissal.
     LifecycleResumeEffect(overrides) {
         overrides.refresh()
         onPauseOrDispose {}
@@ -110,8 +108,6 @@ internal fun ProfilesPageContent(
             state.openAdd(section = tab)
         }
     }
-    // The menu lives at the page root: its layers are page-sized and the card sits in a clipping
-    // list.
     var actionsTarget by remember { mutableStateOf<ProfileActionsTarget?>(null) }
 
     fun onProfileAction(profile: Profile, action: ProfileAction) {
@@ -139,8 +135,6 @@ internal fun ProfilesPageContent(
         }
     }
 
-    // Adding a profile is the page's own command, so it lives in the navigation bar's trailing slot
-    // instead of the top bar's action area. Sorting is drag-and-drop on the list itself.
     BottomBarTrailingAction(
         isActive = isActive,
         scrollSurface = activeList,
@@ -156,7 +150,6 @@ internal fun ProfilesPageContent(
     LaunchedEffect(target, showMenu) {
         if (!showMenu && actionsTarget === target) actionsTarget = null
     }
-    // Record only while the popup needs the page, and never include the popup in its own sample.
     val showOverrideMenu = isActive && tab == ConfigTab.Overrides && overrideMenu.isOpen
     val menuBackdrop = if (showMenu || showOverrideMenu) rememberLayerBackdrop() else null
 
@@ -228,7 +221,6 @@ internal fun ProfilesPageContent(
                 onOverrideAdded = { id ->
                     val index = overrides.uiState.value.userConfigs.indexOfLast { it.id == id }
                     if (index >= 0) {
-                        // The tab slot and section heading precede the imported cards.
                         val row = if (index == 0) 0 else index + 2
                         val layout = overridesList.layoutInfo
                         val bottom = layout.viewportEndOffset - layout.afterContentPadding

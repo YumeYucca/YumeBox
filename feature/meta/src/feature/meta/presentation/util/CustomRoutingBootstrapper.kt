@@ -29,10 +29,6 @@ class CustomRoutingBootstrapper(private val overrideConfigRepository: OverrideCo
     suspend fun ensureDefaultContent(): String {
         val existingContent = overrideConfigRepository.loadCustomRoutingContent()
         if (!existingContent.isNullOrBlank()) {
-            // Content file exists, but its metadata entry may be missing (e.g. content was
-            // written without going through save()). The compile pipeline keeps the custom
-            // routing override in a profile chain only when the metadata entry exists, so
-            // re-save here to heal the metadata when it is absent.
             val hasMetadata =
                 overrideConfigRepository.getById(OverrideInternalConstants.CUSTOM_ROUTING_OVERRIDE_ID) != null
             if (!hasMetadata) {

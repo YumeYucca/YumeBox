@@ -114,8 +114,6 @@ internal fun AddLinkDialog(
                     else -> null
                 }
             if (invalid != null) {
-                // Validation is never drawn in the dialog: an inline error line resized it and read as part of the
-                // form.
                 context.toast(invalid)
             } else {
                 onNameChange(currentName.text)
