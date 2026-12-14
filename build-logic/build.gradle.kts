@@ -14,7 +14,7 @@ kotlin {
 
 configurations.configureEach {
     resolutionStrategy.eachDependency {
-        if (requested.group == "com.google.guava") useVersion("33.7.2-android")
+        if (requested.group == "com.google.guava" && requested.name == "guava") useVersion("33.7.2-android")
     }
 }
 

@@ -29,7 +29,8 @@ subprojects {
                     useVersion("4.5.14")
                 requested.group == "org.apache.commons" && requested.name == "commons-lang3" ->
                     useVersion("3.20.0")
-                requested.group == "com.google.guava" -> useVersion("33.7.2-android")
+                requested.group == "com.google.guava" && requested.name == "guava" ->
+                    useVersion("33.7.2-android")
             }
         }
     }
