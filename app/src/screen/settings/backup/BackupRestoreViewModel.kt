@@ -28,7 +28,7 @@ import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
 import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,12 +54,8 @@ class BackupRestoreViewModel(
     private val application: Application,
     private val repository: BackupRepository,
 ) : ContractStateViewModel<BackupRestoreUiState, Unit>(BackupRestoreUiState()) {
-    private val _events =
-        MutableSharedFlow<BackupRestoreEvent>(
-            extraBufferCapacity = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST,
-        )
-    val events: SharedFlow<BackupRestoreEvent> = _events.asSharedFlow()
+    private val _events = Channel<BackupRestoreEvent>(Channel.BUFFERED)
+    val events: Flow<BackupRestoreEvent> = _events.receiveAsFlow()
 
     fun defaultBackupFileName(): String = repository.defaultBackupFileName()
 
@@ -101,6 +97,6 @@ class BackupRestoreViewModel(
     }
 
     private suspend fun emitMessage(message: String) {
-        _events.emit(BackupRestoreEvent.Message(message))
+        _events.send(BackupRestoreEvent.Message(message))
     }
 }

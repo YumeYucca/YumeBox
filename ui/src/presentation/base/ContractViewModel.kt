@@ -25,7 +25,7 @@ package com.github.yumeyucca.yumebox.presentation.base
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 
 /**
@@ -38,21 +38,16 @@ import kotlinx.coroutines.flow.*
 private class ContractStateHolder<State : LoadableState<State>, Effect : Any>(initialState: State) {
     val state = MutableStateFlow(initialState)
 
-    private val effects =
-        MutableSharedFlow<Effect>(
-            replay = 0,
-            extraBufferCapacity = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST,
-        )
+    private val effects = Channel<Effect>(Channel.BUFFERED)
 
-    val effect: SharedFlow<Effect> = effects.asSharedFlow()
+    val effect: Flow<Effect> = effects.receiveAsFlow()
 
     fun update(transform: (State) -> State) {
         state.update(transform)
     }
 
     fun emit(value: Effect) {
-        effects.tryEmit(value)
+        effects.trySend(value)
     }
 
     fun setLoading(loading: Boolean) {
@@ -91,7 +86,7 @@ abstract class ContractStateViewModel<State : LoadableState<State>, Effect : Any
     open val uiState: StateFlow<State>
         get() = _uiState
 
-    val effect: SharedFlow<Effect> = contract.effect
+    val effect: Flow<Effect> = contract.effect
 
     protected fun updateState(transform: (State) -> State) = contract.update(transform)
 
@@ -101,7 +96,7 @@ abstract class ContractStateViewModel<State : LoadableState<State>, Effect : Any
 
     protected fun postMessage(message: String, effect: Effect? = null) = contract.postMessage(message, effect)
 
-    /** Emits a one-shot effect without a message; the collector sees it once, if it is listening. */
+    /** Emits a one-shot effect without a message; the collector sees it once. */
     protected fun emitEffect(effect: Effect) = contract.emit(effect)
 
     protected fun clearErrorState() = contract.clearError()
@@ -125,7 +120,7 @@ abstract class AndroidContractStateViewModel<State : LoadableState<State>, Effec
     open val uiState: StateFlow<State>
         get() = _uiState
 
-    val effect: SharedFlow<Effect> = contract.effect
+    val effect: Flow<Effect> = contract.effect
 
     protected fun updateState(transform: (State) -> State) = contract.update(transform)
 
@@ -135,7 +130,7 @@ abstract class AndroidContractStateViewModel<State : LoadableState<State>, Effec
 
     protected fun postMessage(message: String, effect: Effect? = null) = contract.postMessage(message, effect)
 
-    /** Emits a one-shot effect without a message; the collector sees it once, if it is listening. */
+    /** Emits a one-shot effect without a message; the collector sees it once. */
     protected fun emitEffect(effect: Effect) = contract.emit(effect)
 
     protected fun clearErrorState() = contract.clearError()
