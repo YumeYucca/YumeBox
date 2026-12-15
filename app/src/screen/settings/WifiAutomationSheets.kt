@@ -65,6 +65,7 @@ internal fun WifiScanSheet(
         if (phase == WifiScanPhase.Unavailable) onDismiss()
     }
 
+    val scanning = phase == WifiScanPhase.Idle || phase == WifiScanPhase.Scanning
     AppBottomSheet(
         show = show,
         title = YumeTxt.NetworkSettings.WifiAutomation.ManualDialogTitle,
@@ -78,6 +79,20 @@ internal fun WifiScanSheet(
         onDismissFinished = onDismissFinished,
         insideMargin = WifiSheetInsideMargin,
         fitContent = true,
+        busy = scanning,
+        busyContent = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.space12),
+            ) {
+                AppProgress()
+                AppText(
+                    text = YumeTxt.NetworkSettings.WifiAutomation.Scanning,
+                    style = AppTheme.type.body2,
+                    color = AppTheme.scheme.content,
+                )
+            }
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -86,22 +101,7 @@ internal fun WifiScanSheet(
             when (phase) {
                 WifiScanPhase.Idle,
                 WifiScanPhase.Scanning ->
-                    Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp176),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(spacing.space12),
-                        ) {
-                            AppProgress()
-                            AppText(
-                                text = YumeTxt.NetworkSettings.WifiAutomation.Scanning,
-                                style = AppTheme.type.body2,
-                                color = AppTheme.scheme.content,
-                            )
-                        }
-                    }
+                    Box(modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp176))
 
                 WifiScanPhase.Unavailable -> Unit
 
