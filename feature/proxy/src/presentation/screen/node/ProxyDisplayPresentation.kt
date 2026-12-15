@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
+import android.util.LruCache
 import com.github.yumeyucca.yumebox.presentation.util.extractFlaggedName
 
 internal data class ProxyDisplayPresentation(
@@ -27,7 +28,9 @@ internal data class ProxyDisplayPresentation(
     val displayName: String,
 )
 
-internal fun resolveProxyDisplayPresentation(
+private val presentationCache = LruCache<String, ProxyDisplayPresentation>(512)
+
+private fun resolveProxyDisplayPresentationUncached(
     name: String,
     title: String?,
 ): ProxyDisplayPresentation {
@@ -52,4 +55,13 @@ internal fun resolveProxyDisplayPresentation(
         countryCode = primary.countryCode ?: fallback?.countryCode,
         displayName = primary.displayName.ifBlank { fallback?.displayName.orEmpty().ifBlank { normalizedName } },
     )
+}
+
+internal fun resolveProxyDisplayPresentation(
+    name: String,
+    title: String?,
+): ProxyDisplayPresentation {
+    val cacheKey = name + '\u0000' + title.orEmpty()
+    presentationCache.get(cacheKey)?.let { return it }
+    return resolveProxyDisplayPresentationUncached(name, title).also { presentationCache.put(cacheKey, it) }
 }

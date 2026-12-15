@@ -41,9 +41,8 @@ import com.github.panpf.sketch.request.ImageRequest
 import com.github.panpf.sketch.state.IntColorDrawableStateImage
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.util.ProxyGroupIconMatcher
+import com.github.yumeyucca.yumebox.domain.model.ProxyGroupDelayIndex
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
-import com.github.yumeyucca.yumebox.domain.model.displayedSelectionDelay
-import com.github.yumeyucca.yumebox.domain.model.resolveTerminalProxy
 import com.github.yumeyucca.yumebox.presentation.component.AppCard
 import com.github.yumeyucca.yumebox.presentation.component.AppChip
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
@@ -73,9 +72,18 @@ internal fun rememberProxyGroupSelection(
     group: ProxyGroupInfo,
     allGroups: List<ProxyGroupInfo>,
 ): ProxyGroupSelection {
+    val delayIndex = remember(allGroups) { ProxyGroupDelayIndex(allGroups) }
+    return rememberProxyGroupSelection(group, delayIndex)
+}
+
+@Composable
+internal fun rememberProxyGroupSelection(
+    group: ProxyGroupInfo,
+    delayIndex: ProxyGroupDelayIndex,
+): ProxyGroupSelection {
     val currentProxy =
-        remember(group.name, group.now, allGroups) {
-            allGroups.resolveTerminalProxy(group.now) ?: group.proxies.firstOrNull { it.name == group.now }
+        remember(group.name, group.now, delayIndex) {
+            delayIndex.resolveTerminalProxy(group.now) ?: group.proxies.firstOrNull { it.name == group.now }
         }
     val presentation =
         remember(currentProxy?.name, currentProxy?.title, group.now) {
@@ -88,7 +96,7 @@ internal fun rememberProxyGroupSelection(
         remember(presentation.displayName, group.now) {
             presentation.displayName.ifBlank { group.now.trim() }.ifBlank { YumeTxt.Proxy.Mode.Direct }
         }
-    val fallbackDelay = remember(group.name, allGroups) { allGroups.displayedSelectionDelay(group) }
+    val fallbackDelay = remember(group.name, delayIndex) { delayIndex.selectedLeafDelay(group.name) }
     val proxyName = currentProxy?.name ?: group.now
     return remember(proxyName, displayName, presentation.countryCode, fallbackDelay) {
         ProxyGroupSelection(
@@ -127,6 +135,7 @@ internal fun LazyListScope.nodeGroupItems(
     onGroupClick: (ProxyGroupInfo) -> Unit,
     selectedGroupName: String? = null,
     itemVerticalPadding: Dp = UiDp.dp5,
+    delayIndex: ProxyGroupDelayIndex? = null,
 ) {
     itemsIndexed(
         items = groups,
@@ -139,6 +148,7 @@ internal fun LazyListScope.nodeGroupItems(
             selected = group.name == selectedGroupName,
             onClick = onGroupClick,
             modifier = Modifier.fillMaxWidth().padding(vertical = itemVerticalPadding),
+            delayIndex = delayIndex,
         )
     }
 }
@@ -150,8 +160,10 @@ internal fun NodeGroupCard(
     onClick: (ProxyGroupInfo) -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    delayIndex: ProxyGroupDelayIndex? = null,
 ) {
-    val selection = rememberProxyGroupSelection(group, allGroups)
+    val resolvedDelayIndex = delayIndex ?: remember(allGroups) { ProxyGroupDelayIndex(allGroups) }
+    val selection = rememberProxyGroupSelection(group, resolvedDelayIndex)
     val iconUri = rememberProxyGroupIconUri(group)
     val selectionInset = UiDp.dp10
     val cornerRadius = UiDp.dp24

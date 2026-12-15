@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.domain.model.ProxyGroupDelayIndex
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.presentation.component.AppScrollBehavior
 import com.github.yumeyucca.yumebox.presentation.component.EmptyScene
@@ -100,6 +101,7 @@ internal fun ProxyGroupListPage(
                 groups.filter { group -> group.name.contains(normalizedQuery, ignoreCase = true) }
             }
         }
+    val delayIndex = remember(allGroups) { ProxyGroupDelayIndex(allGroups) }
     if (visibleGroups.isEmpty()) {
         val filtered = normalizedQuery.isNotEmpty()
         EmptyState(
@@ -128,6 +130,7 @@ internal fun ProxyGroupListPage(
             onGroupClick = onGroupClick,
             selectedGroupName = selectedGroupName,
             itemVerticalPadding = ProxyRowInset,
+            delayIndex = delayIndex,
         )
     }
 }

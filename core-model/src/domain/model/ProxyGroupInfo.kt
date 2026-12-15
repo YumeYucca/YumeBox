@@ -74,7 +74,7 @@ fun List<ProxyGroupInfo>.resolvePrimaryNode(): Proxy? {
  * the freshest non-zero delay wins. An empty selection stays unknown.
  */
 fun List<ProxyGroupInfo>.displayedSelectionDelay(group: ProxyGroupInfo): Int =
-    GroupDelayIndex(this).selectedLeafDelay(group.name)
+    ProxyGroupDelayIndex(this).selectedLeafDelay(group.name)
 
 /**
  * Copies group members so each nested group row carries the delay a direct tap would show. Leaf rows stay as they are.
@@ -83,7 +83,7 @@ fun List<ProxyGroupInfo>.displayedSelectionDelay(group: ProxyGroupInfo): Int =
  */
 fun List<ProxyGroupInfo>.resolveMemberDelays(): List<ProxyGroupInfo> {
     if (isEmpty()) return this
-    val index = GroupDelayIndex(this)
+    val index = ProxyGroupDelayIndex(this)
     var anyChanged = false
     val resolved = map { group ->
         if (group.proxies.isEmpty()) {
@@ -118,31 +118,50 @@ fun List<ProxyGroupInfo>.resolveMemberDelays(): List<ProxyGroupInfo> {
  * delay (a direct probe of its name), then the current selection walked to a leaf, then the fastest measured leaf when
  * that selection is empty or still unmeasured. Timeout is shown only when the row, its selection, and every measured
  * leaf failed.
+ *
+ * Build one index per group snapshot and share it across a list instead of rebuilding the name maps for every row.
  */
-private class GroupDelayIndex(private val groups: List<ProxyGroupInfo>) {
+class ProxyGroupDelayIndex(groups: List<ProxyGroupInfo>) {
     private val exactGroups: Map<String, ProxyGroupInfo>
     private val foldedGroups: Map<String, ProxyGroupInfo>
     private val groupNames: Set<String>
     private val delayByName: Map<String, Int>
+    private val foldedDelayByName: Map<String, Int>
+    private val exactProxies: Map<String, Proxy>
+    private val foldedProxies: Map<String, Proxy>
+    private val selectedDelayCache = HashMap<String, Int>()
+    private val measuredDelayCache = HashMap<String, Int?>()
+    private val resolutionCache = HashMap<String, Proxy?>()
 
     init {
         val exact = HashMap<String, ProxyGroupInfo>(groups.size)
         val folded = HashMap<String, ProxyGroupInfo>(groups.size)
         val names = HashSet<String>(groups.size * 2)
         val delays = HashMap<String, Int>()
+        val foldedDelays = HashMap<String, Int>()
+        val exactProxyMap = HashMap<String, Proxy>()
+        val foldedProxyMap = HashMap<String, Proxy>()
         for (group in groups) {
             exact[group.name] = group
-            folded[group.name.lowercase()] = group
+            val foldedGroupName = group.name.lowercase()
+            folded[foldedGroupName] = group
             names.add(group.name)
-            names.add(group.name.lowercase())
+            names.add(foldedGroupName)
             for (proxy in group.proxies) {
                 delays[proxy.name] = preferDelay(delays[proxy.name], proxy.delay)
+                val foldedProxyName = proxy.name.lowercase()
+                foldedDelays[foldedProxyName] = preferDelay(foldedDelays[foldedProxyName], proxy.delay)
+                exactProxyMap.putIfAbsent(proxy.name, proxy)
+                foldedProxyMap.putIfAbsent(foldedProxyName, proxy)
             }
         }
         exactGroups = exact
         foldedGroups = folded
         groupNames = names
         delayByName = delays
+        foldedDelayByName = foldedDelays
+        exactProxies = exactProxyMap
+        foldedProxies = foldedProxyMap
     }
 
     fun displayedMemberDelay(proxy: Proxy): Int {
@@ -157,10 +176,38 @@ private class GroupDelayIndex(private val groups: List<ProxyGroupInfo>) {
     }
 
     fun selectedLeafDelay(groupName: String): Int {
+        selectedDelayCache[groupName]?.let { return it }
         val selected = findGroup(groupName)?.now?.trim().orEmpty()
-        if (selected.isEmpty()) return 0
-        val terminal = groups.resolveTerminalProxy(selected) ?: return 0
-        return freshest(terminal.name)
+        val delay =
+            if (selected.isEmpty()) {
+                0
+            } else {
+                resolveTerminalProxy(selected)?.let { terminal -> freshest(terminal.name) } ?: 0
+            }
+        selectedDelayCache[groupName] = delay
+        return delay
+    }
+
+    /** Resolves [entryName] through nested groups to its terminal leaf, using this snapshot's maps. */
+    fun resolveTerminalProxy(entryName: String): Proxy? {
+        if (resolutionCache.containsKey(entryName)) return resolutionCache[entryName]
+        val resolved = resolveTerminal(entryName, linkedSetOf())
+        resolutionCache[entryName] = resolved
+        return resolved
+    }
+
+    private fun resolveTerminal(entryName: String, visited: MutableSet<String>): Proxy? {
+        val normalized = entryName.trim()
+        if (normalized.isEmpty() || !visited.add(normalized.lowercase())) return null
+        findGroup(normalized)?.let { group -> return resolveTerminal(group.now, visited) }
+        val proxy = exactProxies[normalized] ?: foldedProxies[normalized.lowercase()] ?: return null
+        val nestedGroup = findGroup(proxy.name)
+        if (proxy.isProxyGroup || nestedGroup != null) {
+            nestedGroup?.let { group ->
+                return resolveTerminal(group.now, visited) ?: proxy
+            }
+        }
+        return proxy
     }
 
     private fun isGroupName(name: String): Boolean = name in groupNames || name.lowercase() in groupNames
@@ -169,7 +216,7 @@ private class GroupDelayIndex(private val groups: List<ProxyGroupInfo>) {
         delayByName[name]?.let {
             return it
         }
-        return delayByName.entries.firstOrNull { (key, _) -> key.equals(name, ignoreCase = true) }?.value ?: 0
+        return foldedDelayByName[name.lowercase()] ?: 0
     }
 
     private fun findGroup(name: String): ProxyGroupInfo? {
@@ -180,6 +227,7 @@ private class GroupDelayIndex(private val groups: List<ProxyGroupInfo>) {
 
     /** Fastest positive leaf under [groupName], or -1 when every measured leaf timed out. */
     private fun measuredLeafDelay(groupName: String): Int? {
+        if (measuredDelayCache.containsKey(groupName)) return measuredDelayCache[groupName]
         var bestPositive: Int? = null
         var sawTimeout = false
         fun consider(delay: Int) {
@@ -196,7 +244,7 @@ private class GroupDelayIndex(private val groups: List<ProxyGroupInfo>) {
             val group = findGroup(normalized) ?: return
             for (member in group.proxies) {
                 val child = findGroup(member.name)
-                if ((member.isProxyGroup || child != null) && child != null) {
+                if (child != null) {
                     visit(member.name, visiting)
                 } else {
                     consider(freshest(member.name))
@@ -204,7 +252,9 @@ private class GroupDelayIndex(private val groups: List<ProxyGroupInfo>) {
             }
         }
         visit(groupName, mutableSetOf())
-        return bestPositive ?: if (sawTimeout) -1 else null
+        val result = bestPositive ?: if (sawTimeout) -1 else null
+        measuredDelayCache[groupName] = result
+        return result
     }
 }
 

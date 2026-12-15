@@ -216,6 +216,6 @@ internal class ProxyGroupSorter {
 
     private fun List<Proxy>.hasSameProxyOrderAs(other: List<Proxy>): Boolean {
         if (size != other.size) return false
-        return indices.all { index -> this[index] == other[index] }
+        return indices.all { index -> this[index] === other[index] }
     }
 }
