@@ -54,9 +54,16 @@ internal class BackupStoreAdapter(
                     autoUpdateCurrentProfileOnStart = appSettings.autoUpdateCurrentProfileOnStart.value,
                     excludeFromRecents = appSettings.excludeFromRecents.value,
                     showTrafficNotification = appSettings.showTrafficNotification.value,
+                    liveUpdatesEnabled = appSettings.liveUpdatesEnabled.value,
+                    notificationFirstLine = appSettings.notificationFirstLine.value,
+                    notificationSecondLine = appSettings.notificationSecondLine.value,
+                    notificationFirstLineText = appSettings.notificationFirstLineText.value,
+                    notificationSecondLineText = appSettings.notificationSecondLineText.value,
+                    superIslandEnabled = appSettings.superIslandEnabled.value,
                     liquidGlassEnabled = appSettings.liquidGlassEnabled.value,
                     classicHomeEnabled = appSettings.classicHomeEnabled.value,
                     useSystemWallpaper = appSettings.useSystemWallpaper.value,
+                    systemWallpaperPermissionRequested = appSettings.systemWallpaperPermissionRequested.value,
                     moeWallpaperUri = appSettings.moeWallpaperUri.value,
                     moeWallpaperSourceUri = appSettings.moeWallpaperSourceUri.value,
                     moeWallpaperZoom = appSettings.moeWallpaperZoom.value,
@@ -65,9 +72,14 @@ internal class BackupStoreAdapter(
                     moeHomeQuote = appSettings.moeHomeQuote.value,
                     moeHomeQuoteAuthor = appSettings.moeHomeQuoteAuthor.value,
                     moeSidebarExpanded = appSettings.moeSidebarExpanded.value,
+                    moeStatusBarSpacing = appSettings.moeStatusBarSpacing.value,
+                    splitLeftRatio = appSettings.splitLeftRatio.value,
                     pageScale = appSettings.pageScale.value,
+                    predictiveBackEnabled = appSettings.predictiveBackEnabled.value,
+                    predictiveBackMaxProgress = appSettings.predictiveBackMaxProgress.value,
                     customUserAgent = appSettings.customUserAgent.value,
                     autoCheckUpdate = appSettings.autoCheckUpdate.value,
+                    updateChannel = appSettings.updateChannel.value,
                 ),
             networkSettings =
                 NetworkSettingsBackup(
@@ -77,6 +89,7 @@ internal class BackupStoreAdapter(
                     allowBypass = networkSettings.allowBypass.value,
                     enableIPv6 = networkSettings.enableIPv6.value,
                     systemProxy = networkSettings.systemProxy.value,
+                    disableAllOverride = networkSettings.disableAllOverride.value,
                     tunStack = networkSettings.tunStack.value,
                     tunRouteExcludeAddress = networkSettings.tunRouteExcludeAddress.value,
                     tunIfName = networkSettings.tunIfName.value,
@@ -94,6 +107,13 @@ internal class BackupStoreAdapter(
                     accessControlShowSystemApps = networkSettings.accessControlShowSystemApps.value,
                     accessControlSortMode = networkSettings.accessControlSortMode.value,
                     accessControlImportStrategy = networkSettings.accessControlImportStrategy.value,
+                    wifiAutomationEnabled = networkSettings.wifiAutomationEnabled.value,
+                    wifiAutomationLocationRequested = networkSettings.wifiAutomationLocationRequested.value,
+                    wifiAutomationRules = networkSettings.wifiAutomationRules.value,
+                    wifiAutomationOtherWifiAction = networkSettings.wifiAutomationOtherWifiAction.value,
+                    wifiAutomationNoWifiAction = networkSettings.wifiAutomationNoWifiAction.value,
+                    wifiAutomationOtherWifiProfileUuid = networkSettings.wifiAutomationOtherWifiProfileUuid.value,
+                    wifiAutomationNoWifiProfileUuid = networkSettings.wifiAutomationNoWifiProfileUuid.value,
                 ),
             featureSettings =
                 FeatureSettingsBackup(
@@ -105,6 +125,7 @@ internal class BackupStoreAdapter(
                     panelProtocol = featureSettings.panelProtocol.value,
                     showWebControlInProxy = featureSettings.showWebControlInProxy.value,
                     exitUiWhenBackground = featureSettings.exitUiWhenBackground.value,
+                    subStoreAutoCloseMode = featureSettings.subStoreAutoCloseMode.value,
                     isFirstOpen = featureSettings.isFirstOpen,
                 ),
             proxyDisplaySettings =
@@ -175,9 +196,16 @@ internal class BackupStoreAdapter(
             appSettings.autoUpdateCurrentProfileOnStart,
             appSettings.excludeFromRecents,
             appSettings.showTrafficNotification,
+            appSettings.liveUpdatesEnabled,
+            appSettings.notificationFirstLine,
+            appSettings.notificationSecondLine,
+            appSettings.notificationFirstLineText,
+            appSettings.notificationSecondLineText,
+            appSettings.superIslandEnabled,
             appSettings.liquidGlassEnabled,
             appSettings.classicHomeEnabled,
             appSettings.useSystemWallpaper,
+            appSettings.systemWallpaperPermissionRequested,
             appSettings.moeWallpaperUri,
             appSettings.moeWallpaperSourceUri,
             appSettings.moeWallpaperZoom,
@@ -186,9 +214,14 @@ internal class BackupStoreAdapter(
             appSettings.moeHomeQuote,
             appSettings.moeHomeQuoteAuthor,
             appSettings.moeSidebarExpanded,
+            appSettings.moeStatusBarSpacing,
+            appSettings.splitLeftRatio,
             appSettings.pageScale,
+            appSettings.predictiveBackEnabled,
+            appSettings.predictiveBackMaxProgress,
             appSettings.customUserAgent,
             appSettings.autoCheckUpdate,
+            appSettings.updateChannel,
         )
         refreshAfterRawStoreClear(
             networkSettings.runMode,
@@ -197,6 +230,7 @@ internal class BackupStoreAdapter(
             networkSettings.allowBypass,
             networkSettings.enableIPv6,
             networkSettings.systemProxy,
+            networkSettings.disableAllOverride,
             networkSettings.tunStack,
             networkSettings.tunRouteExcludeAddress,
             networkSettings.tunIfName,
@@ -214,6 +248,13 @@ internal class BackupStoreAdapter(
             networkSettings.accessControlShowSystemApps,
             networkSettings.accessControlSortMode,
             networkSettings.accessControlImportStrategy,
+            networkSettings.wifiAutomationEnabled,
+            networkSettings.wifiAutomationLocationRequested,
+            networkSettings.wifiAutomationRules,
+            networkSettings.wifiAutomationOtherWifiAction,
+            networkSettings.wifiAutomationNoWifiAction,
+            networkSettings.wifiAutomationOtherWifiProfileUuid,
+            networkSettings.wifiAutomationNoWifiProfileUuid,
         )
         refreshAfterRawStoreClear(
             featureSettings.allowLanAccess,
@@ -224,6 +265,7 @@ internal class BackupStoreAdapter(
             featureSettings.panelProtocol,
             featureSettings.showWebControlInProxy,
             featureSettings.exitUiWhenBackground,
+            featureSettings.subStoreAutoCloseMode,
         )
         refreshAfterRawStoreClear(
             proxyDisplaySettings.sortMode,
@@ -238,6 +280,9 @@ internal class BackupStoreAdapter(
         )
         refreshAfterRawStoreClear(
             remoteController.controllerEnabled,
+            remoteController.controllerAttached,
+            remoteController.pausedLocalOwner,
+            remoteController.pausedLocalMode,
             remoteController.backends,
             remoteController.activeBackendId,
         )
@@ -252,9 +297,16 @@ internal class BackupStoreAdapter(
         appSettings.autoUpdateCurrentProfileOnStart.set(value.autoUpdateCurrentProfileOnStart)
         appSettings.excludeFromRecents.set(value.excludeFromRecents)
         appSettings.showTrafficNotification.set(value.showTrafficNotification)
+        appSettings.liveUpdatesEnabled.set(value.liveUpdatesEnabled)
+        appSettings.notificationFirstLine.set(value.notificationFirstLine)
+        appSettings.notificationSecondLine.set(value.notificationSecondLine)
+        appSettings.notificationFirstLineText.set(value.notificationFirstLineText)
+        appSettings.notificationSecondLineText.set(value.notificationSecondLineText)
+        appSettings.superIslandEnabled.set(value.superIslandEnabled)
         appSettings.liquidGlassEnabled.set(value.liquidGlassEnabled)
         appSettings.classicHomeEnabled.set(value.classicHomeEnabled)
         appSettings.useSystemWallpaper.set(value.useSystemWallpaper)
+        appSettings.systemWallpaperPermissionRequested.set(value.systemWallpaperPermissionRequested)
         appSettings.moeWallpaperUri.set(value.moeWallpaperUri)
         appSettings.moeWallpaperSourceUri.set(value.moeWallpaperSourceUri)
         appSettings.moeWallpaperZoom.set(value.moeWallpaperZoom)
@@ -263,9 +315,14 @@ internal class BackupStoreAdapter(
         appSettings.moeHomeQuote.set(value.moeHomeQuote)
         appSettings.moeHomeQuoteAuthor.set(value.moeHomeQuoteAuthor)
         appSettings.moeSidebarExpanded.set(value.moeSidebarExpanded)
+        appSettings.moeStatusBarSpacing.set(value.moeStatusBarSpacing)
+        appSettings.splitLeftRatio.set(value.splitLeftRatio)
         appSettings.pageScale.set(value.pageScale)
+        appSettings.predictiveBackEnabled.set(value.predictiveBackEnabled)
+        appSettings.predictiveBackMaxProgress.set(value.predictiveBackMaxProgress)
         appSettings.customUserAgent.set(value.customUserAgent)
         appSettings.autoCheckUpdate.set(value.autoCheckUpdate)
+        appSettings.updateChannel.set(value.updateChannel)
     }
 
     private fun applyNetworkSettings(value: NetworkSettingsBackup) {
@@ -275,6 +332,7 @@ internal class BackupStoreAdapter(
         networkSettings.allowBypass.set(value.allowBypass)
         networkSettings.enableIPv6.set(value.enableIPv6)
         networkSettings.systemProxy.set(value.systemProxy)
+        networkSettings.disableAllOverride.set(value.disableAllOverride)
         networkSettings.tunStack.set(value.tunStack)
         networkSettings.tunRouteExcludeAddress.set(value.tunRouteExcludeAddress)
         networkSettings.tunIfName.set(value.tunIfName)
@@ -292,6 +350,13 @@ internal class BackupStoreAdapter(
         networkSettings.accessControlShowSystemApps.set(value.accessControlShowSystemApps)
         networkSettings.accessControlSortMode.set(value.accessControlSortMode)
         networkSettings.accessControlImportStrategy.set(value.accessControlImportStrategy)
+        networkSettings.wifiAutomationEnabled.set(value.wifiAutomationEnabled)
+        networkSettings.wifiAutomationLocationRequested.set(value.wifiAutomationLocationRequested)
+        networkSettings.wifiAutomationRules.set(value.wifiAutomationRules)
+        networkSettings.wifiAutomationOtherWifiAction.set(value.wifiAutomationOtherWifiAction)
+        networkSettings.wifiAutomationNoWifiAction.set(value.wifiAutomationNoWifiAction)
+        networkSettings.wifiAutomationOtherWifiProfileUuid.set(value.wifiAutomationOtherWifiProfileUuid)
+        networkSettings.wifiAutomationNoWifiProfileUuid.set(value.wifiAutomationNoWifiProfileUuid)
     }
 
     private fun applyFeatureSettings(value: FeatureSettingsBackup) {
@@ -303,6 +368,7 @@ internal class BackupStoreAdapter(
         featureSettings.panelProtocol.set(value.panelProtocol)
         featureSettings.showWebControlInProxy.set(value.showWebControlInProxy)
         featureSettings.exitUiWhenBackground.set(value.exitUiWhenBackground)
+        featureSettings.subStoreAutoCloseMode.set(value.subStoreAutoCloseMode)
         featureSettings.isFirstOpen = value.isFirstOpen
     }
 

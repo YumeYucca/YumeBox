@@ -73,9 +73,16 @@ data class AppSettingsBackup(
     val autoUpdateCurrentProfileOnStart: Boolean = true,
     val excludeFromRecents: Boolean = false,
     val showTrafficNotification: Boolean = true,
+    val liveUpdatesEnabled: Boolean = true,
+    val notificationFirstLine: NotificationLineContent = NotificationLineContent.ProfileName,
+    val notificationSecondLine: NotificationLineContent = NotificationLineContent.LiveTraffic,
+    val notificationFirstLineText: String = "",
+    val notificationSecondLineText: String = "",
+    val superIslandEnabled: Boolean = true,
     val liquidGlassEnabled: Boolean = false,
     val classicHomeEnabled: Boolean = false,
     val useSystemWallpaper: Boolean = true,
+    val systemWallpaperPermissionRequested: Boolean = false,
     val moeWallpaperUri: String = "",
     val moeWallpaperSourceUri: String = "",
     val moeWallpaperZoom: Float = 1.0f,
@@ -84,9 +91,14 @@ data class AppSettingsBackup(
     val moeHomeQuote: String = "时间一分一秒流逝而去 终结一步一步迎面而来",
     val moeHomeQuoteAuthor: String = "恋文",
     val moeSidebarExpanded: Boolean = true,
+    val moeStatusBarSpacing: Boolean = false,
+    val splitLeftRatio: Float = 0.42f,
     val pageScale: Float = 1.0f,
+    val predictiveBackEnabled: Boolean = false,
+    val predictiveBackMaxProgress: Float = 50.0f,
     val customUserAgent: String = "",
     val autoCheckUpdate: Boolean = true,
+    val updateChannel: String = "",
 )
 
 @Serializable
@@ -97,6 +109,7 @@ data class NetworkSettingsBackup(
     val allowBypass: Boolean = true,
     val enableIPv6: Boolean = false,
     val systemProxy: Boolean = true,
+    val disableAllOverride: Boolean = false,
     val tunStack: TunStack = TunStack.GVisor,
     val tunRouteExcludeAddress: List<String> = emptyList(),
     val tunIfName: String = "Yume",
@@ -114,6 +127,13 @@ data class NetworkSettingsBackup(
     val accessControlShowSystemApps: Boolean = false,
     val accessControlSortMode: AccessControlSortMode = AccessControlSortMode.LABEL,
     val accessControlImportStrategy: AccessControlImportStrategy = AccessControlImportStrategy.MERGE,
+    val wifiAutomationEnabled: Boolean = false,
+    val wifiAutomationLocationRequested: Boolean = false,
+    val wifiAutomationRules: List<WifiAutomationRule> = emptyList(),
+    val wifiAutomationOtherWifiAction: WifiAutomationFallbackAction = WifiAutomationFallbackAction.Keep,
+    val wifiAutomationNoWifiAction: WifiAutomationFallbackAction = WifiAutomationFallbackAction.Keep,
+    val wifiAutomationOtherWifiProfileUuid: String = "",
+    val wifiAutomationNoWifiProfileUuid: String = "",
 )
 
 @Serializable
@@ -126,6 +146,7 @@ data class FeatureSettingsBackup(
     val panelProtocol: RemoteProtocol = RemoteProtocol.HTTPS,
     val showWebControlInProxy: Boolean = false,
     val exitUiWhenBackground: Boolean = false,
+    val subStoreAutoCloseMode: Int = 0,
     val isFirstOpen: Boolean = true,
 )
 
