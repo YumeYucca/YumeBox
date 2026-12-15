@@ -111,29 +111,21 @@ class RemoteControllerStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = 
 
     companion object {
         const val MMKV_ID = "remote_controller"
-
-        /**
-         * The process-wide instance: the UI writes the same store the services read, so the cached `StateFlow`s cannot
-         * drift. See [NetworkSettingsStore.shared].
-         */
-        val shared: RemoteControllerStore by lazy { RemoteControllerStore(MMKVProvider().getMMKV(MMKV_ID)) }
-
-        fun isActive(): Boolean = shared.isActive()
-
-        /**
-         * [isActive] as a flow, so a caller that only reacts to state changes still notices the remote controller
-         * attaching or detaching. Every input of [isActive] is observed; the value re-reads the store so the answer
-         * cannot drift from the synchronous check.
-         */
-        fun observeActive(): Flow<Boolean> =
-            combine(
-                    shared.controllerEnabled.state,
-                    shared.controllerAttached.state,
-                    shared.activeBackendId.state,
-                    shared.backends.state,
-                ) { _, _, _, _ ->
-                    shared.isActive()
-                }
-                .distinctUntilChanged()
     }
+
+    /**
+     * [isActive] as a flow, so a caller that only reacts to state changes still notices the remote controller
+     * attaching or detaching. Every input of [isActive] is observed; the value re-reads the store so the answer cannot
+     * drift from the synchronous check.
+     */
+    fun observeActive(): Flow<Boolean> =
+        combine(
+                controllerEnabled.state,
+                controllerAttached.state,
+                activeBackendId.state,
+                backends.state,
+            ) { _, _, _, _ ->
+                isActive()
+            }
+            .distinctUntilChanged()
 }

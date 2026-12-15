@@ -29,9 +29,6 @@ class FeatureStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalM
     companion object {
         const val MMKV_ID = "substore"
 
-        /** The process-wide instance; see [NetworkSettingsStore.shared]. */
-        val shared: FeatureStore by lazy { FeatureStore(MMKVProvider().getMMKV(MMKV_ID)) }
-
         private const val KEY_LAST_APP_VERSION_CODE = "last_app_version_code"
         private const val KEY_POST_UPDATE_COLD_START_PENDING = "post_update_cold_start_pending"
     }

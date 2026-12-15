@@ -27,8 +27,10 @@ import android.content.ComponentName
  * — the runtime layer must not hardcode app class names, and the app process always initializes before any of these
  * consumers run.
  */
-object Components {
-    const val PROXY_PAGE_DEEP_LINK = "yumebox://page/proxy"
-
-    lateinit var MAIN_ACTIVITY: ComponentName
+class RuntimeComponents(
+    val mainActivity: ComponentName,
+) {
+    companion object {
+        const val PROXY_PAGE_DEEP_LINK = "yumebox://page/proxy"
+    }
 }

@@ -63,8 +63,8 @@ object PollingTimerSpecs {
         )
 }
 
-object PollingTimers {
-    private const val STOP_TIMEOUT_MILLIS = 5_000L
+class PollingTimers {
+    private val STOP_TIMEOUT_MILLIS = 5_000L
 
     private val schedulerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val tickerCache = ConcurrentHashMap<PollingTimerSpec, SharedFlow<Long>>()

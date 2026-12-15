@@ -143,6 +143,12 @@
             android:value="https://play.google.com/store"/>
 
         <provider
+            android:name=".AppGraphInitProvider"
+            android:authorities="${applicationId}.app-graph"
+            android:exported="false"
+            android:initOrder="2147483647" />
+
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"

@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Manual pause blocks auto start only within current app process lifetime. Foreground auto actions also run at most
  * once per process lifetime. After process restart, state resets naturally.
  */
-object AutoStartSessionGate {
+class AutoStartSessionGate {
     private val paused = AtomicBoolean(false)
     private val autoInFlight = AtomicBoolean(false)
     private val autoHandled = AtomicBoolean(false)

@@ -28,14 +28,6 @@ object LocaleUtil {
     private const val FLAG_BASE_URI = "circle-flag:///flags/"
     private const val UNKNOWN_FLAG_PATH = "other/earth.svg"
 
-    @Volatile private var override: Locale? = null
-
-    fun setCurrentLocale(locale: Locale?) {
-        override = locale
-    }
-
-    fun currentLocale(): Locale = override ?: Locale.getDefault()
-
     fun unknownFlagUri(baseUri: String = FLAG_BASE_URI): String = "$baseUri$UNKNOWN_FLAG_PATH"
 
     fun normalizeFlagUri(

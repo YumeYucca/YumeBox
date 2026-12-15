@@ -29,11 +29,6 @@ import com.tencent.mmkv.MMKV
 class ProxyDisplaySettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
     companion object {
         const val MMKV_ID = "proxy_display"
-
-        /** The process-wide instance; see [NetworkSettingsStore.shared]. */
-        val shared: ProxyDisplaySettingsStore by lazy {
-            ProxyDisplaySettingsStore(MMKVProvider().getMMKV(MMKV_ID))
-        }
     }
 
     val sortMode by enumFlow(ProxySortMode.DEFAULT)

@@ -27,11 +27,6 @@ object Intents {
 
     fun actionOverrideChanged(packageName: String): String = intentAction(packageName, "OVERRIDE_CHANGED")
 
-    val ACTION_PROFILE_CHANGED: String
-        get() = actionProfileChanged(packageName)
-
-    val ACTION_OVERRIDE_CHANGED: String
-        get() = actionOverrideChanged(packageName)
 
     const val EXTRA_UUID = "uuid"
     const val EXTRA_AFFECTS_RUNTIME = "affects_runtime"

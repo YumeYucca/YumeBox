@@ -63,18 +63,6 @@ data class NetworkSettingsSnapshot(
 class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
     companion object {
         const val MMKV_ID = "network_settings"
-
-        /**
-         * The process-wide instance.
-         *
-         * Every property above caches a `MutableStateFlow` per store instance, so a second `NetworkSettingsStore` over
-         * the same MMKV file silently splits notifications: a write through one instance never reaches a screen
-         * collecting the other. Code that cannot receive Koin injection (Android services, runtime factories) uses this
-         * instance; Koin binds the same object.
-         */
-        val shared: NetworkSettingsStore by lazy {
-            NetworkSettingsStore(MMKVProvider().getMMKV(MMKV_ID))
-        }
     }
 
     val runMode by enumFlow(RunMode.VpnService)

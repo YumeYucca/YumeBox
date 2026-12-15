@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Process-wide activity visibility for suspending UI-only work while the app is backgrounded. */
-object AppVisibilityTracker : Application.ActivityLifecycleCallbacks {
+class AppVisibilityTracker : Application.ActivityLifecycleCallbacks {
     private val _isForeground = MutableStateFlow(false)
     val isForeground: StateFlow<Boolean> = _isForeground.asStateFlow()
 

@@ -35,6 +35,8 @@ internal class BackupStoreAdapter(
     private val remoteController: RemoteControllerStore,
     private val proxyFacade: ProxyFacade,
     private val mmkvProvider: MMKVProvider,
+    private val profileStore: ProfileStore,
+    private val serviceStore: ServiceStore,
 ) {
     /**
      * [redactRemoteSecrets] is true for anything the user can share (export, merge base). The pre-restore rollback
@@ -128,10 +130,10 @@ internal class BackupStoreAdapter(
                 ),
             profiles =
                 ProfilesBackup(
-                    imported = ProfileStore.loadImported().map(ImportedBackup::from),
-                    profileOrder = ProfileStore.loadProfileOrder().map(UUID::toString),
+                    imported = profileStore.loadImported().map(ImportedBackup::from),
+                    profileOrder = profileStore.loadProfileOrder().map(UUID::toString),
                 ),
-            service = ServiceBackup(activeProfile = ServiceStore().activeProfile?.toString()),
+            service = ServiceBackup(activeProfile = serviceStore.activeProfile?.toString()),
         )
 
     fun clearAndApply(payload: BackupPayload) {
@@ -144,7 +146,7 @@ internal class BackupStoreAdapter(
         applyProfileLinks(payload.profileLinks)
         applyRemoteController(payload.remoteController, previousRemoteBackends)
         applyProfiles(payload.profiles)
-        ServiceStore().activeProfile = payload.service.activeProfile?.let(UUID::fromString)
+        serviceStore.activeProfile = payload.service.activeProfile?.let(UUID::fromString)
     }
 
     private fun clearConfigurationStores() {
@@ -159,7 +161,7 @@ internal class BackupStoreAdapter(
                 "override_bindings",
             )
             .forEach { id -> mmkvProvider.getMMKV(id).clearAll() }
-        ProfileStore.clear()
+        profileStore.clear()
         refreshPreferenceCachesAfterRawClear()
     }
 
@@ -333,8 +335,8 @@ internal class BackupStoreAdapter(
     }
 
     private fun applyProfiles(value: ProfilesBackup) {
-        ProfileStore.saveImported(value.imported.map(ImportedBackup::toImported))
-        ProfileStore.saveProfileOrder(value.profileOrder.map(UUID::fromString))
+        profileStore.saveImported(value.imported.map(ImportedBackup::toImported))
+        profileStore.saveProfileOrder(value.profileOrder.map(UUID::fromString))
     }
 }
 

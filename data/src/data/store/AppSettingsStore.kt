@@ -28,9 +28,6 @@ import com.tencent.mmkv.MMKV
 class AppSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
     companion object {
         const val MMKV_ID = "settings"
-
-        /** The process-wide instance; see [NetworkSettingsStore.shared]. */
-        val shared: AppSettingsStore by lazy { AppSettingsStore(MMKVProvider().getMMKV(MMKV_ID)) }
     }
 
     val themeMode by enumFlow(ThemeMode.Auto)

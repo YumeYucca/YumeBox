@@ -41,9 +41,6 @@ enum class LinkOpenMode {
 class ProfileLinksStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
     companion object {
         const val MMKV_ID = "profile_links"
-
-        /** The process-wide instance; see [NetworkSettingsStore.shared]. */
-        val shared: ProfileLinksStore by lazy { ProfileLinksStore(MMKVProvider().getMMKV(MMKV_ID)) }
     }
 
     private val json = LenientJson

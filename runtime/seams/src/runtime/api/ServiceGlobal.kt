@@ -21,14 +21,6 @@
 package com.github.yumeyucca.yumebox.runtime.api
 
 import android.content.Context
-import com.github.yumeyucca.yumebox.core.Global
-
-fun initializeServiceGlobal(app: Context) {
-    Global.init(app)
-}
-
 val Context.appContextOrSelf: Context
     get() = applicationContext ?: this
 
-val packageName: String
-    get() = Global.application.packageName

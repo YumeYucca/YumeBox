@@ -37,6 +37,7 @@ class AppTrafficStatisticsCollector(
     private val trafficStatisticsStore: TrafficStatisticsStore,
     private val appIdentityResolver: AppIdentityResolver,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val pollingTimers: PollingTimers,
 ) {
     private var collectionJob: Job? = null
     private var monitoringJob: Job? = null
@@ -73,7 +74,7 @@ class AppTrafficStatisticsCollector(
         resetBaselines()
         return scope.launch {
             collectTrafficDataSafely()
-            PollingTimers.ticks(PollingTimerSpecs.TrafficStatsCollection).collect { collectTrafficDataSafely() }
+            pollingTimers.ticks(PollingTimerSpecs.TrafficStatsCollection).collect { collectTrafficDataSafely() }
         }
     }
 

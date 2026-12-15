@@ -23,7 +23,7 @@ package com.github.yumeyucca.yumebox.core.runtime
 import kotlinx.coroutines.*
 import timber.log.Timber
 
-object StartupTaskCoordinator {
+class StartupTaskCoordinator {
     private val fallback = CompletableDeferred(Unit)
 
     @Volatile private var warmup: Deferred<Unit>? = null
