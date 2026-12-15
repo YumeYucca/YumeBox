@@ -30,6 +30,7 @@ import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.api.LogObserver
 import com.github.yumeyucca.yumebox.runtime.api.LogSubscription
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +46,12 @@ class CoreRouter(
     private val remote: CoreApi,
     private val route: () -> RuntimeRoute,
 ) : CoreApi {
-    private val logScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val logScope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.IO +
+                CoroutineExceptionHandler { _, error -> Timber.e(error, "Uncaught failure in CoreRouter scope") }
+        )
     private var logRoutingJob: Job? = null
     private var activeLogToken: Any? = null
     private var routedLogSubscription: LogSubscription? = null

@@ -28,7 +28,9 @@ import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupInfo
 import com.github.yumeyucca.yumebox.domain.model.toInfo
 import com.github.yumeyucca.yumebox.runtime.api.*
+import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
+import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryManager
 import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryTracker
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeCoreOps
 import com.github.yumeyucca.yumebox.runtime.client.session.RuntimeGroupHub
@@ -94,6 +96,9 @@ class ProxyFacade(
     private val previewControl: PreviewRuntimeControl,
     private val gateway: RuntimeCoreGateway,
     private val delayStore: ProxyDelayStore,
+    private val appVisibilityTracker: AppVisibilityTracker,
+    private val pollingTimers: PollingTimers,
+    private val connectionHistoryManager: ConnectionHistoryManager,
     route: () -> RuntimeRoute,
 ) {
     private val routeNow = route
@@ -102,7 +107,12 @@ class ProxyFacade(
         const val RUNTIME_PAYLOAD_REFRESH_TICKS = 15
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Default +
+                CoroutineExceptionHandler { _, error -> Timber.e(error, "Uncaught failure in ProxyFacade scope") }
+        )
 
     private val session: RuntimeSession
     private val coreOps = RuntimeCoreOps(gateway)
@@ -111,7 +121,15 @@ class ProxyFacade(
 
     private var previewWarmupJob: Job? = null
     private val syncPriorityRequests = MutableStateFlow<Map<ProxyGroupSyncSource, ProxyGroupSyncPriority>>(emptyMap())
-    private val connectionHistory = ConnectionHistoryTracker(scope, gateway) { runtimeSnapshot.value.running }
+    private val connectionHistory =
+        ConnectionHistoryTracker(
+            scope,
+            gateway,
+            { runtimeSnapshot.value.running },
+            appVisibilityTracker,
+            pollingTimers,
+            connectionHistoryManager,
+        )
 
     val runtimeSnapshot: StateFlow<RuntimeSnapshot>
     val isRunning: StateFlow<Boolean>
@@ -127,6 +145,8 @@ class ProxyFacade(
             RuntimeSession(
                 RuntimeSessionDeps(
                     context = context,
+                    appVisibilityTracker = appVisibilityTracker,
+                    pollingTimers = pollingTimers,
                     scope = scope,
                     preferences = preferences,
                     route = routeNow,
@@ -136,12 +156,12 @@ class ProxyFacade(
                     queryTrafficTotalAction = { coreOps.queryTrafficTotal() },
                     onAfterRunning = {
                         previewControl.stopPreview()
-                        if (AppVisibilityTracker.isForeground.value) {
+                        if (appVisibilityTracker.isForeground.value) {
                             refreshAllSafely()
                         }
                     },
                     onAfterIdle = {
-                        if (AppVisibilityTracker.isForeground.value) {
+                        if (appVisibilityTracker.isForeground.value) {
                             refreshPreviewStateSafely()
                         }
                     },
@@ -163,6 +183,7 @@ class ProxyFacade(
                 session = session,
                 coreOps = coreOps,
                 delayStore = delayStore,
+                pollingTimers = pollingTimers,
             )
         runtimeSnapshot = session.runtimeSnapshot
         isRunning = runtimeSnapshot.map { snapshot -> snapshot.running }.stateIn(scope, SharingStarted.Eagerly, false)
@@ -354,7 +375,7 @@ class ProxyFacade(
             combine(
                     session.runtimeSnapshot,
                     syncPriorityRequests,
-                    AppVisibilityTracker.isForeground,
+                    appVisibilityTracker.isForeground,
                 ) { snapshot, requests, isForeground ->
                     resolveEffectiveProxyGroupSyncPriority(snapshot, requests, isForeground)
                 }
@@ -380,7 +401,7 @@ class ProxyFacade(
 
     private fun observeAppVisibility() {
         scope.launch {
-            AppVisibilityTracker.isForeground.collect { isForeground ->
+            appVisibilityTracker.isForeground.collect { isForeground ->
                 if (isForeground) {
                     bestEffort("Runtime reconcile skipped") { session.reconcile() }
                 } else {

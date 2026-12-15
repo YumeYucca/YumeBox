@@ -43,6 +43,9 @@ internal class ConnectionHistoryTracker(
     private val scope: CoroutineScope,
     private val gateway: RuntimeCoreGateway,
     private val isRunning: () -> Boolean,
+    private val appVisibilityTracker: AppVisibilityTracker,
+    private val pollingTimers: PollingTimers,
+    private val connectionHistoryManager: ConnectionHistoryManager,
 ) {
     private var job: Job? = null
 
@@ -50,13 +53,13 @@ internal class ConnectionHistoryTracker(
         if (job?.isActive == true) return
         job =
             scope.launch(Dispatchers.IO) {
-                AppVisibilityTracker.isForeground.collectLatest { foreground ->
+                appVisibilityTracker.isForeground.collectLatest { foreground ->
                     if (!foreground) return@collectLatest
-                    PollingTimers.ticks(PollingTimerSpecs.SessionConnectionTracking).collect {
+                    pollingTimers.ticks(PollingTimerSpecs.SessionConnectionTracking).collect {
                         if (!isRunning()) return@collect
                         runCatching {
                             val snapshot = gateway.core().queryConnections()
-                            ConnectionHistoryManager.updateConnections(snapshot.connections)
+                            connectionHistoryManager.updateConnections(snapshot.connections)
                         }
                             .onFailure { error ->
                                 if (error is CancellationException) throw error

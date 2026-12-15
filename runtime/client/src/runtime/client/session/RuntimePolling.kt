@@ -33,6 +33,7 @@ internal class RuntimePolling(
     private val isRunning: () -> Boolean,
     private val onTrafficTick: suspend (tick: Int) -> Unit,
     private val onGroupTick: suspend () -> Unit,
+    private val pollingTimers: PollingTimers,
 ) {
     /**
      * Traffic start/stop arrive from different coroutines: the local state mirror, the remote-controller attach job,
@@ -49,7 +50,7 @@ internal class RuntimePolling(
             if (trafficJob?.isActive == true) return
             trafficJob = scope.launch {
                 var tick = 0
-                PollingTimers.ticks(PollingTimerSpecs.RuntimeTrafficPolling).collect {
+                pollingTimers.ticks(PollingTimerSpecs.RuntimeTrafficPolling).collect {
                     if (!isRunning()) return@collect
                     onTrafficTick(tick)
                     tick++
@@ -79,7 +80,7 @@ internal class RuntimePolling(
                     ProxyGroupSyncPriority.SLOW -> PollingTimerSpecs.RuntimeProxyGroupSyncSlow
                     ProxyGroupSyncPriority.OFF -> return
                 }
-            groupJob = scope.launch { PollingTimers.ticks(timerSpec).collect { onGroupTick() } }
+            groupJob = scope.launch { pollingTimers.ticks(timerSpec).collect { onGroupTick() } }
         }
     }
 }

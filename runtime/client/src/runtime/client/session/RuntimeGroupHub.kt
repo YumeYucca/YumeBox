@@ -40,6 +40,7 @@ internal class RuntimeGroupHub(
     private val scope: CoroutineScope,
     private val session: RuntimeSession,
     private val coreOps: RuntimeCoreOps,
+    private val pollingTimers: PollingTimers,
     delayStore: ProxyDelayStore,
 ) {
     private companion object {
@@ -315,7 +316,7 @@ internal class RuntimeGroupHub(
 
     private suspend fun awaitDelay(delayMillis: Long, name: String) {
         if (delayMillis <= 0L) return
-        PollingTimers.awaitTick(
+        pollingTimers.awaitTick(
             PollingTimerSpecs.dynamic(
                 name = name,
                 intervalMillis = delayMillis,

@@ -109,7 +109,7 @@ internal class RuntimeRemoteSwitch(
     private fun startWatch() {
         if (probeJob?.isActive == true) return
         probeJob = scope.launch {
-            PollingTimers.ticks(PollingTimerSpecs.RemoteControllerProbe).conflate().collect {
+            deps.pollingTimers.ticks(PollingTimerSpecs.RemoteControllerProbe).conflate().collect {
                 val backend = store.activeRemoteBackend()
                 val reachable =
                     if (store.isRemoteControllerWanted()) RemoteControllerProbe.isReachable(probe) else false

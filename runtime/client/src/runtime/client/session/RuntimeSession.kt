@@ -99,6 +99,7 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
                 deps.onTrafficTickExtra(tick)
             },
             onGroupTick = { deps.onGroupTick() },
+            pollingTimers = deps.pollingTimers,
         )
 
     private val eventBridge =
@@ -156,7 +157,7 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
     private fun nextGeneration(): Long = ++generationCounter
 
     fun startTrafficPolling() {
-        if (AppVisibilityTracker.isForeground.value) {
+        if (deps.appVisibilityTracker.isForeground.value) {
             polling.startTraffic()
         }
     }

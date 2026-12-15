@@ -21,6 +21,8 @@
 package com.github.yumeyucca.yumebox.runtime.client.session
 
 import android.content.Context
+import com.github.yumeyucca.yumebox.core.util.PollingTimers
+import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeControl
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePreferences
@@ -30,6 +32,8 @@ import kotlinx.coroutines.CoroutineScope
 /** Construction bag for [RuntimeSession]. Keeps the session entry free of long argument lists. */
 internal data class RuntimeSessionDeps(
     val context: Context,
+    val appVisibilityTracker: AppVisibilityTracker,
+    val pollingTimers: PollingTimers,
     val scope: CoroutineScope,
     val preferences: RuntimePreferences,
     /** Synchronous route answer owned by the runtime coordinator; avoids a second remote-active resolver. */

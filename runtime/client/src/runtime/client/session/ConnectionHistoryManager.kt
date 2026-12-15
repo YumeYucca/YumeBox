@@ -22,8 +22,8 @@ package com.github.yumeyucca.yumebox.runtime.client.session
 
 import com.github.yumeyucca.yumebox.core.model.ConnectionInfo
 
-object ConnectionHistoryManager {
-    private const val MAX_SIZE = 100
+class ConnectionHistoryManager {
+    private val MAX_SIZE = 100
 
     private val _closedConnections = mutableListOf<ConnectionInfo>()
     private var previousConnections: Map<String, ConnectionInfo> = emptyMap()
