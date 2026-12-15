@@ -26,6 +26,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.TextStyles
@@ -90,6 +91,7 @@ data class AppType(
     val button: TextStyle,
     val footnote1: TextStyle,
     val footnote2: TextStyle,
+    val chip: TextStyle,
     val headline1: TextStyle,
     val headline2: TextStyle,
     val subtitle: TextStyle,
@@ -108,6 +110,7 @@ data class AppType(
                 button = styles.button,
                 footnote1 = styles.footnote1,
                 footnote2 = styles.footnote2,
+                chip = styles.footnote1.copy(fontSize = UiSp.sp11, fontWeight = FontWeight.Medium),
                 headline1 = styles.headline1,
                 headline2 = styles.headline2,
                 subtitle = styles.subtitle,

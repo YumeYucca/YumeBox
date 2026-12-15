@@ -143,12 +143,12 @@ data class Sizes(
     val connectionLeadingIconSize: Dp = UiDp.dp44,
     val connectionLeadingIconCornerRadius: Dp = UiDp.dp14,
     val nodeCardBorderWidth: Dp = UiDp.dp1,
-    val nodeCardPaddingHorizontal: Dp = UiDp.dp16,
+    val nodeCardPaddingHorizontal: Dp = UiDp.dp14,
     val nodeCardPaddingVertical: Dp = UiDp.dp10,
-    val nodeCardContentGap: Dp = UiDp.dp16,
+    val nodeCardContentGap: Dp = UiDp.dp12,
     val nodeCardTitleGap: Dp = UiDp.dp4,
     val nodeLargeIconSize: Dp = UiDp.dp44,
-    val nodeLargeIconCornerRadius: Dp = UiDp.dp14,
+    val nodeLargeIconCornerRadius: Dp = UiDp.dp12,
     val nodeLargeIconFlagSize: Dp = UiDp.dp28,
     val nodeTagIconSize: Dp = UiDp.dp9,
     val nodeChainNodeHorizontalPadding: Dp = UiDp.dp8,
@@ -158,6 +158,7 @@ data class Sizes(
 
 data class Opacity(
     val ambientShadow: Float = 0.015f,
+    val faint: Float = 0.05f,
     val ultraSubtle: Float = 0.045f,
     val verySubtle: Float = 0.08f,
     val subtle: Float = 0.10f,

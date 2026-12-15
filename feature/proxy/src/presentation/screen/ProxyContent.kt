@@ -45,7 +45,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 
 internal const val ProxyTabsKey = 0
-internal val ProxyRowInset = UiDp.dp3
+internal val ProxyRowInset = UiDp.dp5
 
 /** Keep the viewport behind the glass title and inset the scrolling content, not the list itself. */
 @Composable

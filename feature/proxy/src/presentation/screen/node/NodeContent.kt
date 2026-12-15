@@ -62,7 +62,7 @@ internal fun LazyListScope.nodeCardItems(
             onClick = onProxyClick,
             onTestClick = onProxyTest,
             showCountryFlag = true,
-            modifier = Modifier.animateItem().padding(vertical = itemVerticalPadding),
+            modifier = Modifier.padding(vertical = itemVerticalPadding),
         )
     }
 }

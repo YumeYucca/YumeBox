@@ -22,10 +22,21 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,21 +48,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
-import com.github.yumeyucca.yumebox.presentation.component.AppCard
-import com.github.yumeyucca.yumebox.presentation.component.AppChip
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
+import com.github.yumeyucca.yumebox.presentation.component.appSinkFeedback
+import com.github.yumeyucca.yumebox.presentation.component.appSquircleBackground
 import com.github.yumeyucca.yumebox.presentation.component.appSquircleBorder
 import com.github.yumeyucca.yumebox.presentation.icon.Yume
 import com.github.yumeyucca.yumebox.presentation.icon.yume.BadgeDollarSign
@@ -60,9 +75,8 @@ import com.github.yumeyucca.yumebox.presentation.icon.yume.Tags
 import com.github.yumeyucca.yumebox.presentation.icon.yume.clock
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.nodeTagColor
+import com.github.yumeyucca.yumebox.presentation.theme.resolve
 import com.github.yumeyucca.yumebox.presentation.util.extractNodeTags
-import kotlinx.coroutines.flow.map
 
 /** Measured delay rendered as a chip label plus the colour its bucket resolves to. */
 @Immutable internal data class NodeLatency(val text: String, val color: Color)
@@ -70,26 +84,28 @@ import kotlinx.coroutines.flow.map
 /** "Ping" reads the same in every shipped language, so it stays out of the generated locale files. */
 private const val UntestedLatencyText = "Ping"
 
+private const val MaxKeywordChips = 2
+
 @Composable
 internal fun nodeLatencyLabel(delay: Int?): NodeLatency =
     when {
         delay == null || delay == 0 -> NodeLatency(UntestedLatencyText, AppTheme.scheme.secondaryContent)
-        delay < 0 -> NodeLatency(YumeTxt.Proxy.Node.Timeout, AppTheme.colors.latency.timeout)
+        delay < 0 -> NodeLatency(YumeTxt.Proxy.Node.Timeout, AppTheme.colors.latency.timeout.resolve())
         delay in 1..300 ->
             NodeLatency(
                 YumeTxt.Home.NodeInfo.DelayValue.format(delay),
-                AppTheme.colors.latency.fast,
+                AppTheme.colors.latency.fast.resolve(),
             )
         delay in 301..1000 ->
             NodeLatency(
                 YumeTxt.Home.NodeInfo.DelayValue.format(delay),
-                AppTheme.colors.latency.moderate,
+                AppTheme.colors.latency.moderate.resolve(),
             )
 
         else ->
             NodeLatency(
                 YumeTxt.Home.NodeInfo.DelayValue.format(delay),
-                AppTheme.colors.latency.slow,
+                AppTheme.colors.latency.slow.resolve(),
             )
     }
 
@@ -197,34 +213,37 @@ internal fun NodeSelectableCard(
             label = "node_card_selection",
         )
     val showBorder by remember { derivedStateOf { selection.value > 0.001f } }
-    AppCard(
-        modifier = modifier.fillMaxWidth().semantics { selected = isSelected },
-        applyHorizontalPadding = false,
-        cornerRadius = cornerRadius,
-        pressFeedback = true,
-        onClick =
-            onClick?.let { click ->
-                {
+    val click =
+        onClick?.let { click ->
+            Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = appSinkFeedback(),
+                onClick = {
                     if (!isSelected) hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                     click()
-                }
-            },
+                },
+            )
+        } ?: Modifier
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics { selected = isSelected }
+                .appSquircleBackground(AppTheme.scheme.surfaceContainer, cornerRadius)
+                .then(click)
+                .padding(horizontal = paddingHorizontal, vertical = paddingVertical)
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = paddingHorizontal, vertical = paddingVertical)) {
-                content(isSelected)
-            }
-            if (showBorder) {
-                Spacer(
-                    Modifier.matchParentSize()
-                        .graphicsLayer { alpha = selection.value }
-                        .appSquircleBorder(
-                            width = AppTheme.sizes.nodeCardBorderWidth,
-                            color = AppTheme.scheme.accent,
-                            cornerRadius = cornerRadius,
-                        )
-                )
-            }
+        content(isSelected)
+        if (showBorder) {
+            Spacer(
+                Modifier.matchParentSize()
+                    .graphicsLayer { alpha = selection.value }
+                    .appSquircleBorder(
+                        width = AppTheme.sizes.nodeCardBorderWidth,
+                        color = AppTheme.scheme.accent,
+                        cornerRadius = cornerRadius,
+                    )
+            )
         }
     }
 }
@@ -267,7 +286,8 @@ internal fun NodeCard(
             val tags = remember(proxy.name) { extractNodeTags(proxy.name) }
             val typeLabel = remember(proxy.type) { displayName(proxy.type) }
             val iconLabel = remember(proxy.type) { iconLabel(proxy.type) }
-            val tagColor = nodeTagColor()
+            val keywords = tags.keywords
+            val hiddenKeywords = keywords.size - MaxKeywordChips
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -302,13 +322,12 @@ internal fun NodeCard(
                             horizontalArrangement = chipSpacing,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AppChip(text = typeLabel, color = tagColor)
-                            tags.keywords.forEach { keyword ->
-                                AppChip(text = keyword, color = tagColor)
-                            }
+                            NodeTagChip(typeLabel)
+                            keywords.take(MaxKeywordChips).forEach { keyword -> NodeTagChip(keyword) }
                             tags.multiplier?.let { multiplier ->
-                                if (multiplier > 0f) NodeMultiplierChip(multiplier, tagColor)
+                                if (multiplier > 0f) NodeMultiplierChip(multiplier)
                             }
+                            if (hiddenKeywords > 0) NodeTagChip("+$hiddenKeywords")
                         }
                         LiveNodeLatencyChip(
                             proxy = proxy,
@@ -377,9 +396,14 @@ private fun NodeCompactCardContent(
 /** A node's name: one line, one style, wherever a card shows it. */
 @Composable
 private fun NodeDisplayName(name: String, modifier: Modifier = Modifier) {
+    val baseStyle = AppTheme.type.body2
+    val style =
+        remember(baseStyle) {
+            baseStyle.copy(fontWeight = FontWeight.SemiBold)
+        }
     AppText(
         text = name,
-        style = AppTheme.type.body2,
+        style = style,
         color = AppTheme.scheme.content,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -451,13 +475,23 @@ internal fun NodeLargeIcon(
 }
 
 @Composable
-private fun NodeMultiplierChip(multiplier: Float, tagColor: Color) {
+private fun NodeTagChip(text: String, modifier: Modifier = Modifier) {
+    NodeChip(
+        text = text,
+        color = AppTheme.scheme.secondaryContent,
+        background = AppTheme.scheme.secondaryContent.copy(alpha = AppTheme.opacity.faint),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun NodeMultiplierChip(multiplier: Float) {
     val isHigh = multiplier >= 2.0f
-    val color = if (isHigh) AppTheme.colors.status.destructive else tagColor
+    val color = if (isHigh) AppTheme.colors.status.destructive else AppTheme.scheme.accent
     val background =
-        if (isHigh) AppTheme.colors.status.destructiveContainer else tagColor.copy(alpha = AppTheme.opacity.subtle)
-    val label = if (multiplier == multiplier.toLong().toFloat()) "x${multiplier.toLong()}" else "x$multiplier"
-    AppChip(
+        if (isHigh) AppTheme.colors.status.destructiveContainer else color.copy(alpha = AppTheme.opacity.faint)
+    val label = if (multiplier == multiplier.toLong().toFloat()) "×${multiplier.toLong()}" else "×$multiplier"
+    NodeChip(
         text = label,
         color = color,
         background = background,
@@ -480,29 +514,83 @@ private fun NodeLatencyChip(
     onClick: (() -> Unit)?,
 ) {
     val iconSize = AppTheme.sizes.nodeTagIconSize
-    AppChip(
+    NodeChip(
         text = label,
         color = color,
+        background = color.copy(alpha = AppTheme.opacity.faint),
+        modifier = Modifier.widthIn(min = UiDp.dp48),
         onClick = onClick,
         enabled = !isTesting,
+        tabularDigits = true,
         leading = {
-            if (isTesting) {
-                RotatingCircleGauge(
-                    isRotating = true,
-                    modifier = Modifier.size(iconSize),
-                    tint = color,
-                    contentDescription = null,
-                )
-            } else {
-                AppIcon(
-                    imageVector = Yume.clock,
-                    contentDescription = if (onClick == null) null else YumeTxt.Proxy.Action.Test,
-                    tint = color,
-                    modifier = Modifier.size(iconSize),
-                )
+            Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+                if (isTesting) {
+                    RotatingCircleGauge(
+                        isRotating = true,
+                        modifier = Modifier.size(iconSize),
+                        tint = color,
+                        contentDescription = null,
+                    )
+                } else {
+                    AppIcon(
+                        imageVector = Yume.clock,
+                        contentDescription = if (onClick == null) null else YumeTxt.Proxy.Action.Test,
+                        tint = color,
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
             }
         },
     )
+}
+
+/** Capsule drawn directly on the node card; no clip layer and one text node. */
+@Composable
+private fun NodeChip(
+    text: String,
+    color: Color,
+    background: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    tabularDigits: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val spacing = AppTheme.spacing
+    val baseStyle = AppTheme.type.chip
+    val style =
+        remember(baseStyle, tabularDigits) {
+            if (tabularDigits) baseStyle.copy(fontFeatureSettings = "tnum") else baseStyle
+        }
+    val colorProducer = remember(color) { ColorProducer { color } }
+    val click =
+        if (onClick == null) {
+            Modifier
+        } else {
+            Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = appSinkFeedback(),
+                enabled = enabled,
+                onClick = onClick,
+            )
+        }
+    val capsule =
+        Modifier.drawBehind { drawRoundRect(color = background, cornerRadius = CornerRadius(size.height / 2)) }
+            .then(click)
+    Row(
+        modifier = modifier.then(capsule).height(UiDp.dp20).padding(horizontal = UiDp.dp7),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.space3),
+    ) {
+        leading?.invoke()
+        BasicText(
+            text = text,
+            style = style,
+            color = colorProducer,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
 }
 
 @Composable
@@ -523,7 +611,6 @@ private fun NodeSelectionTag(isSelected: Boolean) {
         }
     }
     if (!isSelected) return
-
     AppIcon(
         imageVector = Yume.Tags,
         contentDescription = null,

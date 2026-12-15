@@ -40,10 +40,10 @@ data class LogLevelColors(
 )
 
 data class LatencyColors(
-    val fast: Color = Color(0xFF007906),
-    val moderate: Color = Color(0xFFFFB300),
-    val slow: Color = Color(0xFFE53935),
-    val timeout: Color = Color(0xFF9E9E9E),
+    val fast: ToneColors = ToneColors(light = Color(0xFF0F8F63), dark = Color(0xFF55DBA6)),
+    val moderate: ToneColors = ToneColors(light = Color(0xFFB87A12), dark = Color(0xFFFFC857)),
+    val slow: ToneColors = ToneColors(light = Color(0xFFD9480F), dark = Color(0xFFFF7A59)),
+    val timeout: ToneColors = ToneColors(light = Color(0xFF9C9CA3), dark = Color(0xFF9C9CA3)),
 )
 
 data class ProtocolColors(

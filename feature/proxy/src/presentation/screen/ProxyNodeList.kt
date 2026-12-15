@@ -153,7 +153,7 @@ internal fun ProxyNodesPage(
             columns = GridCells.Fixed(2),
             state = gridState,
             contentPadding = contentPadding,
-            horizontalArrangement = Arrangement.spacedBy(UiDp.dp8),
+            horizontalArrangement = Arrangement.spacedBy(UiDp.dp10),
             modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior, gridState),
             overscrollEffect = null,
         ) {
@@ -171,7 +171,7 @@ internal fun ProxyNodesPage(
                     onTestClick = proxyViewModel::testProxyDelay,
                     showCountryFlag = true,
                     compact = true,
-                    modifier = Modifier.fillMaxWidth().animateItem().padding(vertical = ProxyRowInset),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = ProxyRowInset),
                 )
             }
         }
