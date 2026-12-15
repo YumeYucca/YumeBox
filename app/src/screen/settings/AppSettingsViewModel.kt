@@ -91,6 +91,9 @@ class AppSettingsViewModel(
     val notificationFirstLineText: Preference<String> = settings.notificationFirstLineText
     val notificationSecondLineText: Preference<String> = settings.notificationSecondLineText
     val liquidGlassEnabled: Preference<Boolean> = settings.liquidGlassEnabled
+    val smoothCornerEnabled: Preference<Boolean> = settings.smoothCornerEnabled
+    val blurEnabled: Preference<Boolean> = settings.blurEnabled
+    val reduceTransparency: Preference<Boolean> = settings.reduceTransparency
     val classicHomeEnabled: Preference<Boolean> = settings.classicHomeEnabled
     val useSystemWallpaper: Preference<Boolean> = settings.useSystemWallpaper
     val moeWallpaperUri: Preference<String> = settings.moeWallpaperUri
@@ -364,6 +367,12 @@ class AppSettingsViewModel(
     fun onAppLanguageChange(language: AppLanguage) = controller.applyAppLanguage(language)
 
     fun onLiquidGlassEnabledChange(enabled: Boolean) = liquidGlassEnabled.set(enabled)
+
+    fun onSmoothCornerEnabledChange(enabled: Boolean) = smoothCornerEnabled.set(enabled)
+
+    fun onBlurEnabledChange(enabled: Boolean) = blurEnabled.set(enabled)
+
+    fun onReduceTransparencyChange(enabled: Boolean) = reduceTransparency.set(enabled)
 
     fun onPredictiveBackMaxProgressChange(progress: Float) = predictiveBackMaxProgress.set(progress.coerceIn(1f, 100f))
 

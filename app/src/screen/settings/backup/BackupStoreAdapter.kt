@@ -61,6 +61,9 @@ internal class BackupStoreAdapter(
                     notificationSecondLineText = appSettings.notificationSecondLineText.value,
                     superIslandEnabled = appSettings.superIslandEnabled.value,
                     liquidGlassEnabled = appSettings.liquidGlassEnabled.value,
+                    smoothCornerEnabled = appSettings.smoothCornerEnabled.value,
+                    blurEnabled = appSettings.blurEnabled.value,
+                    reduceTransparency = appSettings.reduceTransparency.value,
                     classicHomeEnabled = appSettings.classicHomeEnabled.value,
                     useSystemWallpaper = appSettings.useSystemWallpaper.value,
                     systemWallpaperPermissionRequested = appSettings.systemWallpaperPermissionRequested.value,
@@ -203,6 +206,9 @@ internal class BackupStoreAdapter(
             appSettings.notificationSecondLineText,
             appSettings.superIslandEnabled,
             appSettings.liquidGlassEnabled,
+            appSettings.smoothCornerEnabled,
+            appSettings.blurEnabled,
+            appSettings.reduceTransparency,
             appSettings.classicHomeEnabled,
             appSettings.useSystemWallpaper,
             appSettings.systemWallpaperPermissionRequested,
@@ -304,6 +310,9 @@ internal class BackupStoreAdapter(
         appSettings.notificationSecondLineText.set(value.notificationSecondLineText)
         appSettings.superIslandEnabled.set(value.superIslandEnabled)
         appSettings.liquidGlassEnabled.set(value.liquidGlassEnabled)
+        appSettings.smoothCornerEnabled.set(value.smoothCornerEnabled)
+        appSettings.blurEnabled.set(value.blurEnabled)
+        appSettings.reduceTransparency.set(value.reduceTransparency)
         appSettings.classicHomeEnabled.set(value.classicHomeEnabled)
         appSettings.useSystemWallpaper.set(value.useSystemWallpaper)
         appSettings.systemWallpaperPermissionRequested.set(value.systemWallpaperPermissionRequested)

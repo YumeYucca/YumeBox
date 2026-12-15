@@ -29,25 +29,20 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.net.toUri
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.core.model.ThemeMode
 import com.github.yumeyucca.yumebox.core.util.SubscriptionUserAgentDefaults
 import com.github.yumeyucca.yumebox.data.model.AppLanguage
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
-import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
-import com.github.yumeyucca.yumebox.presentation.theme.label
 import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.startActivitySafely
-import com.github.yumeyucca.yumebox.screen.settings.component.ThemeColorPickerItem
 import com.github.yumeyucca.yumebox.update.AppUpdateChannel
 import org.koin.androidx.compose.koinViewModel
 
@@ -63,14 +58,12 @@ fun AppSettingsScreen(navigator: Navigator) {
             scaffoldPadding = innerPadding,
         ) {
             item { AppBehaviorSettingsSection(viewModel) }
-            item { AppThemeModeSettingsSection(viewModel) }
+            item { AppThemeSettingsSection(viewModel, navigator) }
             item {
                 AppNotificationSettingsSection(
                     onOpenNotificationSettings = { navigator.push(Route.NotificationSettings) }
                 )
             }
-            item { AppInterfaceSettingsSection(viewModel) }
-            item { AppNavigationSettingsSection(viewModel) }
             item { AppPrivacySettingsSection(viewModel) }
             item { AppServiceSettingsSection(viewModel) }
             item { AppNetworkSettingsSection(viewModel) }
@@ -106,44 +99,14 @@ private fun AppBehaviorSettingsSection(viewModel: AppSettingsViewModel) {
 }
 
 @Composable
-private fun AppThemeModeSettingsSection(viewModel: AppSettingsViewModel) {
+private fun AppThemeSettingsSection(
+    viewModel: AppSettingsViewModel,
+    navigator: Navigator,
+) {
     val uiState = viewModel.uiState.collectAsState()
     val section by remember(uiState) { derivedStateOf { uiState.value.interfaceSection } }
 
-    Title(YumeTxt.AppSettings.Interface.ThemeModeTitle)
-    AppCard {
-        PreferenceEnumItem(
-            title = YumeTxt.AppSettings.Interface.ThemeModeTitle,
-            currentValue = section.themeMode,
-            values = ThemeMode.entries,
-            onValueChange = viewModel::onThemeModeChange,
-            label = { mode -> mode.label },
-        )
-        ThemeColorPickerItem(
-            themeSeedColorArgb = section.themeSeedColorArgb,
-            onThemeSeedColorChange = viewModel::onThemeSeedColorChange,
-        )
-    }
-    SectionSummary(YumeTxt.AppSettings.Appearance.ThemeSummary)
-}
-
-@Composable
-private fun AppNotificationSettingsSection(onOpenNotificationSettings: () -> Unit) {
-    Title(YumeTxt.AppSettings.Notification.Title)
-    AppCard {
-        AppSettingsItem(
-            title = YumeTxt.AppSettings.Notification.ContentSection,
-            behavior = AppSettingsBehavior.Navigate(onOpenNotificationSettings),
-        )
-    }
-}
-
-@Composable
-private fun AppInterfaceSettingsSection(viewModel: AppSettingsViewModel) {
-    val uiState = viewModel.uiState.collectAsState()
-    val section by remember(uiState) { derivedStateOf { uiState.value.interfaceSection } }
-
-    Title(YumeTxt.AppSettings.Section.Interface)
+    Title(YumeTxt.AppSettings.Section.Theme)
     AppCard {
         PreferenceEnumItem(
             title = YumeTxt.AppSettings.Interface.LanguageTitle,
@@ -162,46 +125,23 @@ private fun AppInterfaceSettingsSection(viewModel: AppSettingsViewModel) {
             },
         )
         AppSettingsItem(
-            title = YumeTxt.AppSettings.Interface.LiquidGlassTitle,
-            behavior =
-                AppSettingsBehavior.Toggle(
-                    checked = section.liquidGlassEnabled,
-                    onCheckedChange = viewModel::onLiquidGlassEnabledChange,
-                ),
-        )
-        PageScalePreferenceItem(
-            pageScale = section.pageScale,
-            onApply = viewModel::onPageScaleChange,
+            title = YumeTxt.AppSettings.Interface.ThemeSettingsTitle,
+            behavior = AppSettingsBehavior.Navigate { navigator.push(Route.ThemeSettings) },
         )
     }
-    SectionSummary(YumeTxt.AppSettings.Appearance.InterfaceSummary)
+    SectionSummary(YumeTxt.AppSettings.Appearance.ThemeSummary)
 }
 
 @Composable
-private fun AppNavigationSettingsSection(viewModel: AppSettingsViewModel) {
-    val context = LocalContext.current
-    val predictiveBackEnabled by viewModel.predictiveBackEnabled.state.collectAsState()
-    val predictiveBackMaxProgress by viewModel.predictiveBackMaxProgress.state.collectAsState()
-
-    Title(YumeTxt.AppSettings.Section.Navigation)
+private fun AppNotificationSettingsSection(onOpenNotificationSettings: () -> Unit) {
+    Title(YumeTxt.AppSettings.Notification.Title)
     AppCard {
         AppSettingsItem(
-            title = YumeTxt.AppSettings.Interface.PredictiveBackTitle,
-            behavior =
-                AppSettingsBehavior.Toggle(
-                    checked = predictiveBackEnabled,
-                    onCheckedChange = { enabled ->
-                        viewModel.onPredictiveBackEnabledChange(enabled)
-                        context.toast(YumeTxt.AppSettings.Interface.PredictiveBackRestartSummary)
-                    },
-                ),
-        )
-        PredictiveBackProgressPreferenceItem(
-            progress = predictiveBackMaxProgress,
-            onApply = viewModel::onPredictiveBackMaxProgressChange,
+            title = YumeTxt.AppSettings.Notification.ContentSection,
+            behavior = AppSettingsBehavior.Navigate(onOpenNotificationSettings),
         )
     }
-    SectionSummary(YumeTxt.AppSettings.Appearance.NavigationSummary)
+    SectionSummary(YumeTxt.AppSettings.Notification.EntrySummary)
 }
 
 @Composable
@@ -290,111 +230,6 @@ private fun AppNetworkSettingsSection(viewModel: AppSettingsViewModel) {
 private fun isBatteryOptimizationIgnored(context: Context): Boolean {
     val powerManager = context.getSystemService(PowerManager::class.java) ?: return false
     return powerManager.isIgnoringBatteryOptimizations(context.packageName)
-}
-
-@Composable
-private fun PageScalePreferenceItem(
-    pageScale: Float,
-    onApply: (Float) -> Unit,
-) {
-    var pageScaleLocal by remember(pageScale) { mutableFloatStateOf(pageScale) }
-    var showPageScaleDialog by remember { mutableStateOf(false) }
-
-    AppSettingsItem(
-        title = YumeTxt.AppSettings.Interface.PageScaleTitle,
-        endActions = {
-            AppText(
-                text = "${(pageScaleLocal * 100).toInt()}%",
-                color = AppTheme.scheme.tertiaryContent,
-            )
-        },
-        behavior = AppSettingsBehavior.Navigate { showPageScaleDialog = true },
-        holdDownState = showPageScaleDialog,
-        bottomAction = {
-            AppSlider(
-                value = pageScaleLocal,
-                onValueChange = { pageScaleLocal = it },
-                onValueChangeFinished = { onApply(pageScaleLocal) },
-                valueRange = 0.8f..1.2f,
-                magnetThreshold = 0.01f,
-                hapticFeedback = true,
-            )
-        },
-    )
-
-    PageScaleDialog(
-        show = showPageScaleDialog,
-        pageScale = pageScaleLocal,
-        onApply = { scale ->
-            pageScaleLocal = scale
-            onApply(scale)
-        },
-        onDismissRequest = { showPageScaleDialog = false },
-    )
-}
-
-@Composable
-private fun PageScaleDialog(
-    show: Boolean,
-    pageScale: Float,
-    onApply: (Float) -> Unit,
-    onDismissRequest: () -> Unit,
-) {
-    var scaleText by remember(show, pageScale) { mutableStateOf((pageScale * 100).toInt().toString()) }
-
-    AppTextFieldDialog(
-        show = show,
-        title = YumeTxt.AppSettings.Interface.PageScaleTitle,
-        value = scaleText,
-        onValueChange = { value ->
-            if (value.isEmpty() || value.all(Char::isDigit)) {
-                scaleText = value
-            }
-        },
-        onDismissRequest = onDismissRequest,
-        onConfirm = {
-            val percent = (scaleText.toFloatOrNull() ?: (pageScale * 100)).coerceIn(80f, 120f)
-            onApply(percent / 100f)
-            onDismissRequest()
-        },
-        summary = YumeTxt.AppSettings.Interface.PageScaleDialogSummary,
-        singleLine = true,
-        trailingIcon = {
-            AppText(
-                text = "%",
-                modifier = Modifier.padding(horizontal = UiDp.dp16),
-                color = AppTheme.scheme.tertiaryContent,
-            )
-        },
-    )
-}
-
-@Composable
-private fun PredictiveBackProgressPreferenceItem(
-    progress: Float,
-    onApply: (Float) -> Unit,
-) {
-    var localProgress by remember(progress) { mutableFloatStateOf(progress) }
-
-    AppSettingsItem(
-        title = YumeTxt.AppSettings.Interface.PredictiveBackProgressTitle,
-        endActions = {
-            AppText(
-                text = "${localProgress.toInt()}%",
-                color = AppTheme.scheme.tertiaryContent,
-            )
-        },
-        bottomAction = {
-            AppSlider(
-                value = localProgress,
-                onValueChange = { localProgress = it },
-                onValueChangeFinished = { onApply(localProgress) },
-                valueRange = 1f..100f,
-                magnetThreshold = 0.01f,
-                hapticFeedback = true,
-            )
-        },
-    )
 }
 
 @Composable

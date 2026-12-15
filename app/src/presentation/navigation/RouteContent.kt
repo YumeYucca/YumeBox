@@ -67,6 +67,10 @@ internal fun RouteContent(
             AppSettingsScreen(navigator)
         }
 
+        Route.ThemeSettings -> {
+            ThemeSettingsScreen()
+        }
+
         Route.NotificationSettings -> {
             NotificationSettingsScreen()
         }

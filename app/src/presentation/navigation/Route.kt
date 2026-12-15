@@ -45,6 +45,8 @@ sealed interface Route {
         override val screenName: String = "appsettings"
     }
 
+    data object ThemeSettings : Route
+
     data object NotificationSettings : Route
 
     /** Settings master list (SettingPager) hosted as a standalone pushed page. */

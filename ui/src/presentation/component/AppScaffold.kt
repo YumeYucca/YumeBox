@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.LocalAppBlurEnabled
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
@@ -56,6 +57,7 @@ fun AppPageBackdrop(content: @Composable () -> Unit) {
 /** Record the body once, before headers and overlays, including on custom pages without a top bar. */
 @Composable
 fun Modifier.recordAppPageBody(): Modifier {
+    if (!LocalAppBlurEnabled.current) return this
     val source = LocalPageBackdrop.current ?: return this
     return layerBackdrop(source, reuseContent = true).trackBackdropPosition(source)
 }

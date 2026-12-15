@@ -167,6 +167,7 @@ public data class YumeStrings_AppSettings_Section(
     public val Network: String,
     public val Navigation: String,
     public val Home: String,
+    public val Theme: String,
 )
 
 public data class YumeStrings_AppSettings_Behavior(
@@ -193,6 +194,12 @@ public data class YumeStrings_AppSettings_Interface(
     public val ColorThemeCodeLabel: String,
     public val ColorThemeCustomSummary: String,
     public val LiquidGlassTitle: String,
+    public val ThemeSettingsTitle: String,
+    public val EffectsTitle: String,
+    public val EffectsSummary: String,
+    public val SmoothCornerTitle: String,
+    public val BlurTitle: String,
+    public val ReduceTransparencyTitle: String,
     public val PageScaleTitle: String,
     public val PageScaleDialogSummary: String,
     public val PredictiveBackTitle: String,

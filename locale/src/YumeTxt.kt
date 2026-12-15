@@ -1032,6 +1032,19 @@ public object YumeTxt {
                         YumeLocaleManager.activeStrings.AppSettings.Section.Home,
                         *args,
                     )
+
+            public val Theme: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Section.Theme
+
+            @androidx.compose.runtime.Composable
+            public fun Theme(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Section.Theme
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Section.Theme,
+                        *args,
+                    )
         }
 
         public object Behavior {
@@ -1294,6 +1307,84 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.AppSettings.Interface.LiquidGlassTitle,
+                        *args,
+                    )
+
+            public val ThemeSettingsTitle: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeSettingsTitle
+
+            @androidx.compose.runtime.Composable
+            public fun ThemeSettingsTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeSettingsTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.ThemeSettingsTitle,
+                        *args,
+                    )
+
+            public val EffectsTitle: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.EffectsTitle
+
+            @androidx.compose.runtime.Composable
+            public fun EffectsTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.EffectsTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.EffectsTitle,
+                        *args,
+                    )
+
+            public val EffectsSummary: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.EffectsSummary
+
+            @androidx.compose.runtime.Composable
+            public fun EffectsSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.EffectsSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.EffectsSummary,
+                        *args,
+                    )
+
+            public val SmoothCornerTitle: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.SmoothCornerTitle
+
+            @androidx.compose.runtime.Composable
+            public fun SmoothCornerTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.SmoothCornerTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.SmoothCornerTitle,
+                        *args,
+                    )
+
+            public val BlurTitle: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.BlurTitle
+
+            @androidx.compose.runtime.Composable
+            public fun BlurTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.BlurTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.BlurTitle,
+                        *args,
+                    )
+
+            public val ReduceTransparencyTitle: String
+                get() = YumeLocaleManager.activeStrings.AppSettings.Interface.ReduceTransparencyTitle
+
+            @androidx.compose.runtime.Composable
+            public fun ReduceTransparencyTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.AppSettings.Interface.ReduceTransparencyTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.AppSettings.Interface.ReduceTransparencyTitle,
                         *args,
                     )
 

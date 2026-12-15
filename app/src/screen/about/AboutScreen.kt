@@ -58,6 +58,7 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.LocalAppBlurEnabled
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.isDarkTheme
 import com.github.yumeyucca.yumebox.presentation.util.toast
@@ -84,7 +85,8 @@ fun AboutScreen(navigator: Navigator) {
     val listState = rememberLazyListState()
     val exportLogsLauncher = rememberDiagnosticsExportLauncher()
     val backdrop = rememberAppLayerBackdrop()
-    val blur = remember { appRuntimeShaderSupported() }
+    val appBlurEnabled = LocalAppBlurEnabled.current
+    val blur = remember(appBlurEnabled) { appRuntimeShaderSupported() && appBlurEnabled }
     val isDark = isDarkTheme()
     val logoBlend = remember(isDark) { logoBlendColors(isDark) }
     val cardBlend = remember(isDark) { cardBlendColors(isDark) }

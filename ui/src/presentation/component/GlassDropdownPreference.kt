@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.LocalAppBlurEnabled
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import kotlinx.coroutines.delay
@@ -96,6 +97,7 @@ fun <T> GlassDropdownPreference(
     enabled: Boolean = true,
     maxHeight: Dp? = null,
 ) {
+    val appBlurEnabled = LocalAppBlurEnabled.current
     val selectedIndex = options.indexOfFirst { it.value == selected }
     val rowEnabled = enabled && options.isNotEmpty()
     val sizing = maxHeight?.let { GlassPopupSizing(maxHeight = it) } ?: GlassPopupSizing()
@@ -175,7 +177,7 @@ fun <T> GlassDropdownPreference(
                 show = expanded && rowEnabled,
                 onDismissRequest = { expanded = false },
                 anchorBounds = rowBounds,
-                backdrop = rememberMiuixBackdrop(LocalBlurBackdrop.current),
+                backdrop = rememberMiuixBackdrop(LocalBlurBackdrop.current.takeIf { appBlurEnabled }),
                 anchor = anchor,
                 sizing = sizing,
             ) {

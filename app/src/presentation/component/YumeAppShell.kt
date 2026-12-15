@@ -38,11 +38,17 @@ fun YumeAppShell(content: @Composable () -> Unit) {
     val themeMode = appSettingsViewModel.themeMode.state.collectAsState().value
     val themeSeedColorArgb = appSettingsViewModel.themeSeedColorArgb.state.collectAsState().value
     val liquidGlass = appSettingsViewModel.liquidGlassEnabled.state.collectAsState().value
+    val smoothCorners = appSettingsViewModel.smoothCornerEnabled.state.collectAsState().value
+    val blurEnabled = appSettingsViewModel.blurEnabled.state.collectAsState().value
+    val reduceTransparency = appSettingsViewModel.reduceTransparency.state.collectAsState().value
     ProvideAndroidPlatformTheme {
         YumeTheme(
             themeMode = themeMode,
             themeSeedColorArgb = themeSeedColorArgb,
             liquidGlass = liquidGlass,
+            smoothCorners = smoothCorners,
+            blurEnabled = blurEnabled,
+            reduceTransparency = reduceTransparency,
             content = content,
         )
     }

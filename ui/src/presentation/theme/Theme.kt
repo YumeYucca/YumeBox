@@ -24,15 +24,19 @@ package com.github.yumeyucca.yumebox.presentation.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.ProvideYumeStrings
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.ThemeMode
+import io.github.neoruaa.glasmio.core.GlasmioShapes
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.LocalGlasmioDisplayCutoutFixEnabled
@@ -44,9 +48,22 @@ import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import io.github.neoruaa.glasmio.icons.MaterialGlasmioIconResolver
+import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val LocalPlatformSystemUiEffect = compositionLocalOf<@Composable (isDark: Boolean) -> Unit> { {} }
+
+/** Global blur switch read by every surface that samples a backdrop. */
+val LocalAppBlurEnabled = staticCompositionLocalOf { true }
+
+private val FallbackGlasmioShapes =
+    GlasmioShapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(16.dp),
+        medium = RoundedCornerShape(26.dp),
+        large = RoundedCornerShape(38.dp),
+        extraLarge = RoundedCornerShape(44.dp),
+    )
 
 /**
  * Whether this mode resolves to a dark colour scheme.
@@ -77,6 +94,9 @@ fun YumeTheme(
     themeMode: ThemeMode? = null,
     themeSeedColorArgb: Long = DEFAULT_THEME_SEED_ARGB,
     liquidGlass: Boolean = false,
+    smoothCorners: Boolean = true,
+    blurEnabled: Boolean = true,
+    reduceTransparency: Boolean = false,
     content: @Composable () -> Unit,
 ) = ProvideYumeStrings {
     val isDark = (themeMode ?: ThemeMode.Auto).isDark()
@@ -85,12 +105,26 @@ fun YumeTheme(
 
     val accent = colorScheme.primary
     val glassScheme = remember(isDark, accent) { glasmioColorScheme(isDark, accent) }
-    CompositionLocalProvider(LocalGlasmioDisplayCutoutFixEnabled provides false) {
+    val effectiveBlur = blurEnabled && !reduceTransparency
+    val appearance =
+        remember(liquidGlass, reduceTransparency, blurEnabled) {
+            GlassAppearance(
+                liquidGlassEnabled = liquidGlass,
+                reduceTransparency = reduceTransparency || !blurEnabled,
+            )
+        }
+    val shapes = remember(smoothCorners) { if (smoothCorners) GlasmioShapes() else FallbackGlasmioShapes }
+    CompositionLocalProvider(
+        LocalGlasmioDisplayCutoutFixEnabled provides false,
+        LocalSquircleEnabled provides smoothCorners,
+        LocalAppBlurEnabled provides effectiveBlur,
+    ) {
         GlasmioIconProvider(resolver = AppGlasmioIconResolver) {
             GlasmioTheme(
                 isDark = isDark,
                 colorScheme = glassScheme,
-                appearance = GlassAppearance(liquidGlassEnabled = liquidGlass),
+                appearance = appearance,
+                shapes = shapes,
             ) {
                 MiuixTheme(colors = colorScheme) {
                     ProvideAppTokens {

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.LocalAppBlurEnabled
 import io.github.neoruaa.glasmio.core.LocalGlassDimensions
 import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionGroup
 import io.github.neoruaa.glasmio.glass.GlasmioToolbarActionHost
@@ -150,12 +151,13 @@ private fun PageTopBar(
     actionsContent: (@Composable () -> Unit)? = null,
 ) {
     Box(modifier.fillMaxWidth()) {
+        val activeBackdrop = backdrop?.takeIf { LocalAppBlurEnabled.current }
         GlassTopAppBar(
             title = "",
             expandable = false,
             isContentScrolled = scrolled,
-            progressiveBlur = backdrop != null,
-            backdrop = backdrop,
+            progressiveBlur = activeBackdrop != null,
+            backdrop = activeBackdrop,
             modifier = Modifier.matchParentSize().clearAndSetSemantics {},
             contentModifier = Modifier.fillMaxSize(),
             bandBrush = GlassTopAppBarDefaults.bandBrush(backgroundColor),
