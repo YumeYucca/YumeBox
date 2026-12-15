@@ -22,11 +22,10 @@ package com.github.yumeyucca.yumebox.presentation.screen.node
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestState
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
@@ -51,8 +50,10 @@ internal fun ProvideProxyDelayFlows(
     content: @Composable () -> Unit,
 ) {
     val provider = remember(viewModel) { viewModel::proxyDelayFlow }
-    val uiState = viewModel.uiState.collectAsState()
-    val delayTestState = rememberUpdatedState(uiState.value.delayTests)
+    val delayTestState = remember(viewModel) { mutableStateOf(viewModel.delayTestStateFlow.value) }
+    LaunchedEffect(viewModel) {
+        viewModel.delayTestStateFlow.collect { delayTestState.value = it }
+    }
     CompositionLocalProvider(
         LocalProxyDelayFlow provides provider,
         LocalDelayTestState provides delayTestState,

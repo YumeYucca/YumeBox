@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -91,12 +92,14 @@ internal fun ProxyNodesPage(
     contentPadding: PaddingValues,
     scrollBehavior: AppScrollBehavior,
     proxyViewModel: ProxyViewModel,
-    delayTestProgress: DelayTestProgress?,
+    delayTestProgress: State<DelayTestProgress?>,
     locator: BottomBarListLocator,
 ) {
     val group = state.activeGroup
     val query = state.query
     val nodes = remember(group?.proxies, query) { group?.filterNodes(query).orEmpty() }
+    val testProxyDelay = remember(proxyViewModel) { proxyViewModel::testProxyDelay }
+    val cardModifier = remember { Modifier.fillMaxWidth().padding(vertical = ProxyRowInset) }
     val nodeClick =
         remember(group, proxyViewModel) {
             group?.let {
@@ -134,10 +137,14 @@ internal fun ProxyNodesPage(
         }
     }
     val keys =
-        remember(nodes) {
-            buildList<Any>(nodes.size + 1) {
-                add(ProxyTabsKey)
-                nodes.mapTo(this, Proxy::name)
+        remember(nodes, query, testing, grid) {
+            if (!testing && (grid || query.isBlank())) {
+                buildList<Any>(nodes.size + 1) {
+                    add(ProxyTabsKey)
+                    nodes.mapTo(this, Proxy::name)
+                }
+            } else {
+                emptyList()
             }
         }
     if (grid) {
@@ -168,10 +175,10 @@ internal fun ProxyNodesPage(
                     proxy = proxy,
                     isSelected = proxy.name == group?.now,
                     onClick = nodeClick,
-                    onTestClick = proxyViewModel::testProxyDelay,
+                    onTestClick = testProxyDelay,
                     showCountryFlag = true,
                     compact = true,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = ProxyRowInset),
+                    modifier = cardModifier,
                 )
             }
         }
@@ -193,7 +200,7 @@ internal fun ProxyNodesPage(
                     proxies = nodes,
                     selectedProxyName = group.now,
                     onProxyClick = nodeClick,
-                    onProxyTest = proxyViewModel::testProxyDelay,
+                    onProxyTest = testProxyDelay,
                     itemVerticalPadding = ProxyRowInset,
                 )
             }
@@ -202,8 +209,9 @@ internal fun ProxyNodesPage(
 }
 
 @Composable
-private fun DelayTestIndicator(visible: Boolean, progress: DelayTestProgress?) {
+private fun DelayTestIndicator(visible: Boolean, progress: State<DelayTestProgress?>) {
     val duration = AnimationSpecs.Proxy.RefreshIndicatorDuration
+    val currentProgress = progress.value
     AnimatedVisibility(
         visibleState = remember { MutableTransitionState(false) }.apply { targetState = visible },
         enter =
@@ -225,7 +233,7 @@ private fun DelayTestIndicator(visible: Boolean, progress: DelayTestProgress?) {
             AppProgress()
             AppText(
                 text =
-                    progress?.let { YumeTxt.Proxy.Testing.Progress.format(it.completed, it.total) }
+                    currentProgress?.let { YumeTxt.Proxy.Testing.Progress.format(it.completed, it.total) }
                         ?: YumeTxt.Proxy.Testing.InProgress,
                 style = AppTheme.type.subtitle,
                 color = AppTheme.scheme.secondaryContent,

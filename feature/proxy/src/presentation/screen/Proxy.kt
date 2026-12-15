@@ -106,10 +106,14 @@ private fun ProxyPageShell(
     isActive: Boolean,
 ) {
     val proxyViewModel = koinViewModel<ProxyViewModel>()
-    val proxyState by proxyViewModel.uiState.collectAsState()
-    val proxyGroups = proxyState.proxyGroups
-    val sortMode = proxyState.sortMode
-    val uiSelectedGroupName = proxyState.selectedGroupName
+    val proxyGroups by proxyViewModel.groupsFlow.collectAsState()
+    val sortMode by proxyViewModel.sortModeFlow.collectAsState()
+    val uiSelectedGroupName by proxyViewModel.selectedGroupNameFlow.collectAsState()
+    val delayTestProgress =
+        remember(proxyViewModel) { mutableStateOf(proxyViewModel.delayTestProgressFlow.value) }
+    LaunchedEffect(proxyViewModel) {
+        proxyViewModel.delayTestProgressFlow.collect { delayTestProgress.value = it }
+    }
 
     val localSelection = rememberSelectedGroupController()
     val selectionController =
@@ -233,7 +237,7 @@ private fun ProxyPageShell(
                                 contentPadding = contentPadding,
                                 scrollBehavior = scrollBehavior,
                                 proxyViewModel = proxyViewModel,
-                                delayTestProgress = proxyState.delayTestProgress,
+                                delayTestProgress = delayTestProgress,
                                 locator = locator,
                             )
                         }

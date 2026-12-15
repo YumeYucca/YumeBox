@@ -51,6 +51,7 @@ internal fun LazyListScope.nodeCardItems(
     onProxyTest: ((String) -> Unit)? = null,
     itemVerticalPadding: Dp = UiDp.dp0,
 ) {
+    val cardModifier = Modifier.padding(vertical = itemVerticalPadding)
     itemsIndexed(
         items = proxies,
         key = { _, proxy -> proxy.name },
@@ -62,7 +63,7 @@ internal fun LazyListScope.nodeCardItems(
             onClick = onProxyClick,
             onTestClick = onProxyTest,
             showCountryFlag = true,
-            modifier = Modifier.padding(vertical = itemVerticalPadding),
+            modifier = cardModifier,
         )
     }
 }

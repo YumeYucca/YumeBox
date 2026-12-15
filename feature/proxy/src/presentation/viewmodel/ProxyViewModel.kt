@@ -112,6 +112,22 @@ class ProxyViewModel(
     private val sortedProxyGroups: StateFlow<List<ProxyGroupInfo>> =
         groupSorter.bind(scope = viewModelScope, proxyGroups = proxyGroups, sortMode = sortMode)
 
+    /** Narrow flows so delay-test ticks do not recompose the page chrome through the combined [uiState]. */
+    internal val groupsFlow: StateFlow<List<ProxyGroupInfo>>
+        get() = sortedProxyGroups
+
+    internal val sortModeFlow: StateFlow<ProxySortMode>
+        get() = sortMode
+
+    internal val selectedGroupNameFlow: StateFlow<String?>
+        get() = _uiSelectedGroupName
+
+    internal val delayTestStateFlow: StateFlow<DelayTestState>
+        get() = _delayTests
+
+    internal val delayTestProgressFlow: StateFlow<DelayTestProgress?>
+        get() = _delayTestProgress
+
     /** The page's single state: sorted groups, sort mode, shared selection, in-flight tests and base feedback. */
     override val uiState: StateFlow<ProxyUiState> =
         combine(
