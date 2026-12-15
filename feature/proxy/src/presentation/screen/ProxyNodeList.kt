@@ -20,20 +20,22 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -47,6 +49,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.data.model.ProxySortMode
@@ -74,6 +79,7 @@ import com.github.yumeyucca.yumebox.presentation.viewmodel.DelayTestProgress
 import com.github.yumeyucca.yumebox.presentation.viewmodel.ProxyViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
+import kotlin.math.roundToInt
 
 private fun ProxyGroupInfo.filterNodes(query: String): List<Proxy> {
     val normalizedQuery = query.trim()
@@ -95,14 +101,47 @@ internal fun ProxyNodesPage(
     delayTestProgress: State<DelayTestProgress?>,
     locator: BottomBarListLocator,
 ) {
-    val group = state.activeGroup
+    AnimatedContent(
+        targetState = state.activeGroup,
+        contentKey = { it?.name },
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "ProxyNodesContent",
+        modifier = Modifier.fillMaxSize(),
+    ) { targetGroup ->
+        ProxyNodesContent(
+            state = state,
+            group = targetGroup,
+            sortMode = sortMode,
+            contentPadding = contentPadding,
+            scrollBehavior = scrollBehavior,
+            proxyViewModel = proxyViewModel,
+            delayTestProgress = delayTestProgress,
+            locator = locator,
+        )
+    }
+}
+
+@Composable
+private fun ProxyNodesContent(
+    state: ProxyPageState,
+    group: ProxyGroupInfo?,
+    sortMode: ProxySortMode,
+    contentPadding: PaddingValues,
+    scrollBehavior: AppScrollBehavior,
+    proxyViewModel: ProxyViewModel,
+    delayTestProgress: State<DelayTestProgress?>,
+    locator: BottomBarListLocator,
+) {
+    val activeGroup = state.activeGroup
+    val resolvedGroup = if (group?.name == activeGroup?.name) activeGroup else group
+    val isActiveGroup = resolvedGroup?.name == activeGroup?.name
     val query = state.query
-    val nodes = remember(group?.proxies, query) { group?.filterNodes(query).orEmpty() }
+    val nodes = remember(resolvedGroup?.proxies, query) { group?.filterNodes(query).orEmpty() }
     val testProxyDelay = remember(proxyViewModel) { proxyViewModel::testProxyDelay }
     val cardModifier = remember { Modifier.fillMaxWidth().padding(vertical = ProxyRowInset) }
     val nodeClick =
-        remember(group, proxyViewModel) {
-            group?.let {
+        remember(resolvedGroup, proxyViewModel) {
+            resolvedGroup?.let {
                 nodeClickHandler(
                     group = it,
                     onSelectProxy = { name -> proxyViewModel.selectProxy(it.name, name) },
@@ -111,15 +150,16 @@ internal fun ProxyNodesPage(
             }
         }
     val grid = state.pane == ProxyPageMode.SplitDetail
-    val gridState = state.nodeGridState
-    val listState = state.nodeListState
+    val listState = if (isActiveGroup) state.nodeListState else remember { LazyListState() }
+    val gridState = if (isActiveGroup) state.nodeGridState else remember { LazyGridState() }
     val delayTests = LocalDelayTestState.current
-    val groupName = group?.name
+    val groupName = resolvedGroup?.name
     val testing by
         remember(delayTests, groupName) {
             derivedStateOf { groupName != null && groupName in delayTests.value.groupNames }
         }
-    LaunchedEffect(group?.name, grid, gridState, locator) {
+    LaunchedEffect(groupName, grid, gridState, locator, isActiveGroup) {
+        if (!isActiveGroup) return@LaunchedEffect
         snapshotFlow { testing }
             .filter { it }
             .collectLatest {
@@ -148,11 +188,11 @@ internal fun ProxyNodesPage(
             }
         }
     if (grid) {
-        key(group?.name) {
+        key(groupName) {
             KeepLazyGridTopAnchorOnReorder(
                 gridState = gridState,
                 itemKeys = keys,
-                enabled = sortMode == ProxySortMode.BY_LATENCY && group != null && !testing,
+                enabled = sortMode == ProxySortMode.BY_LATENCY && resolvedGroup != null && !testing,
                 scrollToTopOnEnabled = true,
             )
         }
@@ -173,7 +213,7 @@ internal fun ProxyNodesPage(
             items(nodes, key = { it.name }) { proxy ->
                 NodeCard(
                     proxy = proxy,
-                    isSelected = proxy.name == group?.now,
+                    isSelected = proxy.name == resolvedGroup?.now,
                     onClick = nodeClick,
                     onTestClick = testProxyDelay,
                     showCountryFlag = true,
@@ -184,7 +224,7 @@ internal fun ProxyNodesPage(
         }
     } else {
         if (query.isBlank() && !testing) {
-            key(group?.name) { KeepLazyListTopAnchorOnDataChange(listState, keys) }
+            key(groupName) { KeepLazyListTopAnchorOnDataChange(listState, keys) }
         }
         ScreenLazyColumn(
             lazyListState = listState,
@@ -193,12 +233,12 @@ internal fun ProxyNodesPage(
             contentPadding = contentPadding,
         ) {
             item(key = ProxyTabsKey) { header() }
-            if (nodes.isEmpty() || group == null) {
+            if (nodes.isEmpty() || resolvedGroup == null) {
                 item { NoNodesState(query, Modifier.fillParentMaxHeight(.8f)) }
             } else {
                 nodeCardItems(
                     proxies = nodes,
-                    selectedProxyName = group.now,
+                    selectedProxyName = resolvedGroup.now,
                     onProxyClick = nodeClick,
                     onProxyTest = testProxyDelay,
                     itemVerticalPadding = ProxyRowInset,
@@ -210,23 +250,31 @@ internal fun ProxyNodesPage(
 
 @Composable
 private fun DelayTestIndicator(visible: Boolean, progress: State<DelayTestProgress?>) {
-    val duration = AnimationSpecs.Proxy.RefreshIndicatorDuration
+    val reveal by
+        animateFloatAsState(
+            targetValue = if (visible) 1f else 0f,
+            animationSpec =
+                tween(
+                    durationMillis = AnimationSpecs.Proxy.RefreshIndicatorDuration,
+                    easing = AnimationSpecs.Legacy,
+                ),
+            label = "delay_refresh_reveal",
+        )
+    if (!visible && reveal == 0f) return
     val currentProgress = progress.value
-    AnimatedVisibility(
-        visibleState = remember { MutableTransitionState(false) }.apply { targetState = visible },
-        enter =
-            expandVertically(
-                tween(duration, easing = AnimationSpecs.EmphasizedDecelerate),
-                expandFrom = Alignment.Top,
-            ) + fadeIn(tween(duration)),
-        exit =
-            shrinkVertically(
-                tween(duration, easing = AnimationSpecs.EmphasizedAccelerate),
-                shrinkTowards = Alignment.Top,
-            ) + fadeOut(tween(duration)),
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clipToBounds()
+                .revealDown(reveal),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = UiDp.dp12),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = reveal }
+                    .padding(vertical = UiDp.dp12),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(UiDp.dp6),
         ) {
@@ -241,6 +289,13 @@ private fun DelayTestIndicator(visible: Boolean, progress: State<DelayTestProgre
         }
     }
 }
+
+private fun Modifier.revealDown(reveal: Float): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val height = (placeable.height * reveal).roundToInt().coerceIn(0, placeable.height)
+        layout(placeable.width, height) { placeable.place(0, 0) }
+    }
 
 @Composable
 private fun NoNodesState(query: String, modifier: Modifier) {
