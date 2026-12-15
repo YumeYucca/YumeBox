@@ -23,8 +23,11 @@ package com.github.yumeyucca.yumebox.app.util
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
+import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
+import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
 import com.github.yumeyucca.yumebox.runtime.client.ProfilesRepository
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import com.tencent.mmkv.MMKV
 
 /**
@@ -38,4 +41,6 @@ class AutoStartDependencies(
     val appSettingsStorage: AppSettingsStore,
     val networkSettingsStorage: NetworkSettingsStore,
     val serviceCache: MMKV,
+    val runtimeCoordinator: RuntimeCoordinator,
+    val autoStartSessionGate: AutoStartSessionGate,
 )

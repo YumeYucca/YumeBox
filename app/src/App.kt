@@ -21,11 +21,9 @@
 package com.github.yumeyucca.yumebox
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.res.Configuration
 import com.github.yumeyucca.yumebox.app.util.AppLanguageManager
 import com.github.yumeyucca.yumebox.app.util.DashboardShortcutHelper
-import com.github.yumeyucca.yumebox.core.Global
 import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.core.util.PlatformIdentifier
@@ -33,25 +31,22 @@ import com.github.yumeyucca.yumebox.data.analytics.AnonymousAnalyticsReporter
 import com.github.yumeyucca.yumebox.data.controller.AppTrafficStatisticsCollector
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
-import com.github.yumeyucca.yumebox.di.appModule
+import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
+import com.github.yumeyucca.yumebox.di.AppGraph
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.CustomRoutingBootstrapper
 import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
-import com.github.yumeyucca.yumebox.runtime.api.Components
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
-import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStoreMigration
 import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
 import com.github.yumeyucca.yumebox.substore.util.AppUtil
-import com.tencent.mmkv.MMKV
 import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.*
-import org.koin.android.ext.koin.androidContext
 import org.koin.core.Koin
-import org.koin.core.context.startKoin
 import org.tukaani.xz.XZInputStream
 import timber.log.Timber
 
 class App : Application() {
+    private lateinit var languageManager: AppLanguageManager
     private val startupScope =
         CoroutineScope(
             SupervisorJob() +
@@ -122,50 +117,38 @@ class App : Application() {
         }
     }
 
-    companion object {
-        lateinit var instance: App
-            private set
-    }
-
     override fun onCreate() {
         super.onCreate()
 
-        instance = this
         installCrashDump()
         if (BuildInfo.DEBUG) {
             startupScope.launch(Dispatchers.IO) { publishPendingCrashReports() }
         }
-        AppVisibilityTracker.register(this)
         if (BuildInfo.DEBUG && Timber.forest().isEmpty()) {
             Timber.plant(Timber.DebugTree())
         }
 
-        Global.init(this)
-        MMKV.initialize(this)
-        ServiceStoreMigration.run()
-        startupScope.launch(Dispatchers.IO) { DashboardShortcutHelper.migrateLegacyPanelShortcuts(this@App) }
-
-        Components.MAIN_ACTIVITY = ComponentName(this, MainActivity::class.java)
-
-        val koinApp = startKoin {
-            androidContext(this@App)
-            modules(appModule)
+        val koin: Koin = AppGraph.initialize(this)
+        koin.get<AppVisibilityTracker>().register(this)
+        startupScope.launch(Dispatchers.IO) {
+            DashboardShortcutHelper.migrateLegacyPanelShortcuts(this@App, koin.get<RemoteControllerStore>())
         }
 
-        val appSettingsStorage: AppSettingsStore = koinApp.koin.get()
-        AppLanguageManager.apply(appSettingsStorage.appLanguage.value)
+        val appSettingsStorage: AppSettingsStore = koin.get()
+        languageManager = koin.get()
+        languageManager.apply(appSettingsStorage.appLanguage.value)
 
-        val featureStore: FeatureStore = koinApp.koin.get()
+        val featureStore: FeatureStore = koin.get()
         featureStore.syncAppVersion(BuildInfo.VERSION_CODE)
-        startGeoExtraction()
-        scheduleDeferredStartupTasks(koinApp.koin, featureStore, appSettingsStorage)
+        startGeoExtraction(koin.get())
+        scheduleDeferredStartupTasks(koin, featureStore, appSettingsStorage)
 
         PlatformIdentifier.getPlatformIdentifier()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        AppLanguageManager.refreshSystemLanguage()
+        languageManager.refreshSystemLanguage()
     }
 
     /**
@@ -176,8 +159,8 @@ class App : Application() {
      * the core can read these files — that guarantee is the coordinator's job, not this method's. It stays idempotent:
      * existing files are left alone, so the work after a first run is three `exists()` calls.
      */
-    private fun startGeoExtraction() {
-        StartupTaskCoordinator.startWarmup(startupScope) { withContext(Dispatchers.IO) { extractGeoFiles() } }
+    private fun startGeoExtraction(coordinator: StartupTaskCoordinator) {
+        coordinator.startWarmup(startupScope) { withContext(Dispatchers.IO) { extractGeoFiles() } }
     }
 
     private fun extractGeoFiles() {
@@ -222,7 +205,10 @@ class App : Application() {
      * the home screen keeps rendering the user's choice after a cache or data wipe. Silent no-op otherwise; the render
      * path falls back to the bundled asset.
      */
-    private suspend fun ensureMoeWallpaperLocalCopy(appSettings: AppSettingsStore) {
+    private suspend fun ensureMoeWallpaperLocalCopy(
+        appSettings: AppSettingsStore,
+        wallpaperImporter: MoeWallpaperImporter,
+    ) {
         val stored = appSettings.moeWallpaperUri.value
         if (!stored.startsWith("file://")) return
         val localPath = stored.removePrefix("file://")
@@ -230,7 +216,7 @@ class App : Application() {
         if (File(localPath).exists()) return
         val source = appSettings.moeWallpaperSourceUri.value
         if (source.isBlank()) return
-        val reimported = MoeWallpaperImporter.importToLocal(this, source)
+        val reimported = wallpaperImporter.importToLocal(this, source)
         if (reimported != null) {
             appSettings.moeWallpaperUri.set(reimported)
         }
@@ -265,17 +251,19 @@ class App : Application() {
             }
         }
         startupScope.launch {
-            startupStep("Startup warm-up failed") { StartupTaskCoordinator.awaitWarmup() }
+            startupStep("Startup warm-up failed") { koin.get<StartupTaskCoordinator>().awaitWarmup() }
             startupStep("Failed to bootstrap custom routing default content") {
                 koin.get<CustomRoutingBootstrapper>().ensureDefaultContent()
             }
-            startupStep("Failed to ensure Moe wallpaper local copy") { ensureMoeWallpaperLocalCopy(appSettings) }
+            startupStep("Failed to ensure Moe wallpaper local copy") {
+                ensureMoeWallpaperLocalCopy(appSettings, koin.get())
+            }
             startupStep("Failed to start app traffic statistics collection") {
                 koin.get<AppTrafficStatisticsCollector>()
             }
             if (featureStore.isFirstTimeOpen()) {
                 withContext(Dispatchers.IO) {
-                    AppUtil.initFirstOpen()
+                    AppUtil(this@App).initFirstOpen()
                     featureStore.markFirstOpenHandled()
                 }
             }

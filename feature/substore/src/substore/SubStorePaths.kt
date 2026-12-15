@@ -20,19 +20,14 @@
 
 package com.github.yumeyucca.yumebox.substore
 
-import com.github.yumeyucca.yumebox.core.Global
+import android.content.Context
 import java.io.File
 
-object SubStorePaths {
-    private const val BASE_DIR = "Sub-Store"
-    private const val FRONTEND_DIR = "frontend"
-    private const val BACKEND_DIR = "backend"
-    private const val DATA_DIR = "data"
-    private const val FRONTEND_INDEX = "index.html"
-    private const val BACKEND_BUNDLE = "sub-store.bundle.js"
+class SubStorePaths(context: Context) {
+    private val appContext = context.applicationContext ?: context
 
     private val baseDir: File
-        get() = File(Global.application.filesDir, BASE_DIR)
+        get() = File(appContext.filesDir, BASE_DIR)
 
     val frontendDir: File
         get() = File(baseDir, FRONTEND_DIR)
@@ -62,4 +57,13 @@ object SubStorePaths {
     fun isFrontendReady(): Boolean = frontendDir.resolve(FRONTEND_INDEX).let { it.isFile && it.length() > 0L }
 
     fun isResourcesReady(): Boolean = isBackendReady() && isFrontendReady()
+
+    private companion object {
+        const val BASE_DIR = "Sub-Store"
+        const val FRONTEND_DIR = "frontend"
+        const val BACKEND_DIR = "backend"
+        const val DATA_DIR = "data"
+        const val FRONTEND_INDEX = "index.html"
+        const val BACKEND_BUNDLE = "sub-store.bundle.js"
+    }
 }

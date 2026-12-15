@@ -20,24 +20,27 @@
 
 package com.github.yumeyucca.yumebox.substore.util
 
-import com.github.yumeyucca.yumebox.core.Global
+import android.content.Context
 import com.github.yumeyucca.yumebox.substore.SubStorePaths
 import java.io.File
 import timber.log.Timber
 
-object AppUtil {
+class AppUtil(context: Context) {
+    private val appContext = context.applicationContext ?: context
+    private val paths = SubStorePaths(appContext)
+
     fun initFirstOpen() {
-        SubStorePaths.ensureStructure()
+        paths.ensureStructure()
         createRootJson()
         guarded("Extract backend bundle failed") {
-            copyAsset("backend/sub-store.bundle.js", SubStorePaths.backendBundle)
+            copyAsset("backend/sub-store.bundle.js", paths.backendBundle)
         }
         extractFrontendDist()
     }
 
     private fun createRootJson() {
         guarded("Create root.json failed") {
-            val rootJsonFile = File(SubStorePaths.dataDir, "root.json")
+            val rootJsonFile = File(paths.dataDir, "root.json")
             rootJsonFile.parentFile?.mkdirs()
             if (!rootJsonFile.exists()) rootJsonFile.writeText("{}")
         }
@@ -45,7 +48,7 @@ object AppUtil {
 
     private fun extractFrontendDist() {
         guarded("Extract frontend assets failed") {
-            val cacheDir = Global.application.cacheDir
+            val cacheDir = appContext.cacheDir
 
             val zipPath = File(cacheDir, "substore_frontend.zip")
             copyAsset("frontend/dist.zip", zipPath)
@@ -62,7 +65,7 @@ object AppUtil {
             }
 
             val extractedRoot = File(stagingDir, "dist").takeIf { it.exists() } ?: stagingDir
-            val targetDir = SubStorePaths.frontendDir
+            val targetDir = paths.frontendDir
             targetDir.parentFile?.mkdirs()
             if (targetDir.exists()) {
                 targetDir.deleteRecursively()
@@ -76,7 +79,7 @@ object AppUtil {
 
     private fun copyAsset(assetPath: String, targetFile: File) {
         targetFile.parentFile?.mkdirs()
-        Global.application.assets.open(assetPath).use { input ->
+        appContext.assets.open(assetPath).use { input ->
             targetFile.outputStream().use { output -> input.copyTo(output) }
         }
     }

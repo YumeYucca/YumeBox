@@ -75,6 +75,8 @@ class AppSettingsViewModel(
     private val settings: AppSettingsStore,
     private val featureStore: FeatureStore,
     private val controller: AppSettingsController,
+    private val shizukuManager: ShizukuManager,
+    private val wallpaperImporter: MoeWallpaperImporter,
 ) : ContractStateViewModel<AppSettingsUiState, Unit>(AppSettingsUiState()) {
     val themeMode: Preference<ThemeMode> = settings.themeMode
     val appLanguage: Preference<AppLanguage> = settings.appLanguage
@@ -215,11 +217,11 @@ class AppSettingsViewModel(
     }
 
     private fun readShizukuAccess(): ShizukuAccessState {
-        val running = ShizukuManager.isRunning()
+        val running = shizukuManager.isRunning()
         return ShizukuAccessState(
             islandSupported = _shizukuAccess.value.islandSupported,
             running = running,
-            granted = running && ShizukuManager.hasPermission(),
+            granted = running && shizukuManager.hasPermission(),
         )
     }
 
@@ -228,7 +230,7 @@ class AppSettingsViewModel(
         val access = readShizukuAccess().also { _shizukuAccess.value = it }
         when {
             !access.running -> {
-                if (!ShizukuManager.openShizuku(application)) {
+                if (!shizukuManager.openShizuku(application)) {
                     application.toast(YumeTxt.AppSettings.ServiceSection.ShizukuNotRunning)
                 }
             }
@@ -238,7 +240,7 @@ class AppSettingsViewModel(
             }
 
             else -> {
-                ShizukuManager.requestPermission { allowed ->
+                shizukuManager.requestPermission { allowed ->
                     viewModelScope.launch {
                         refreshShizukuAccess()
                         application.toast(
@@ -381,7 +383,7 @@ class AppSettingsViewModel(
     ) {
         viewModelScope.launch {
             useSystemWallpaper.set(false)
-            val localPath = MoeWallpaperImporter.importToLocal(application, sourceUri)
+            val localPath = wallpaperImporter.importToLocal(application, sourceUri)
             if (localPath != null) {
                 moeWallpaperUri.set(localPath)
                 moeWallpaperSourceUri.set(sourceUri)

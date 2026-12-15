@@ -28,9 +28,14 @@ import android.os.Looper
 import com.github.yumeyucca.yumebox.substore.engine.NativeLibraryManager
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import timber.log.Timber
 
-class SubStoreService : Service() {
+class SubStoreService : Service(), KoinComponent {
+    private val paths by lazy { SubStorePaths(this) }
+    private val controller by lazy { get<SubStoreServiceController>() }
+    private val nativeLibraryManager by lazy { get<NativeLibraryManager>() }
     @Volatile private var caseEngine: CaseEngine? = null
     @Volatile private var activeRequest: SubStoreServiceRequest? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -42,7 +47,7 @@ class SubStoreService : Service() {
     override fun onBind(intent: Intent): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val request = SubStoreServiceController.requestFrom(intent)
+        val request = controller.requestFrom(intent)
         val opGeneration = generation.incrementAndGet()
         serviceExecutor.execute {
             if (generation.get() != opGeneration) return@execute
@@ -66,7 +71,7 @@ class SubStoreService : Service() {
         opGeneration: Long,
     ) {
         if (caseEngine != null && activeRequest == request) {
-            SubStoreServiceController.markRunning()
+            controller.markRunning()
             return
         }
         if (caseEngine != null) {
@@ -75,7 +80,7 @@ class SubStoreService : Service() {
         if (generation.get() != opGeneration) return
 
         runCatching {
-            if (!SubStorePaths.isResourcesReady()) {
+            if (!paths.isResourcesReady()) {
                 error("Sub-Store resources are not installed")
             }
             if (NetworkUtil.isPortInUse(request.frontendPort) || NetworkUtil.isPortInUse(request.backendPort)) {
@@ -89,6 +94,7 @@ class SubStoreService : Service() {
 
             val engine =
                 CaseEngine(
+                    paths = paths,
                     backendPort = request.backendPort,
                     frontendPort = request.frontendPort,
                     allowLan = request.allowLan,
@@ -110,7 +116,7 @@ class SubStoreService : Service() {
 
             engine.startServer()
             activeRequest = request
-            SubStoreServiceController.markRunning()
+            controller.markRunning()
         }
             .onFailure { error ->
                 Timber.e(error, "Sub-Store service start failed")
@@ -120,16 +126,14 @@ class SubStoreService : Service() {
     }
 
     private fun ensureJavetLibraryLoaded(): Boolean = runCatching {
-        NativeLibraryManager.initialize(applicationContext)
-
-        if (!NativeLibraryManager.isLibraryAvailable()) {
+        if (!nativeLibraryManager.isLibraryAvailable()) {
             Timber.e("Javet library is not downloaded")
             return false
         }
 
-        val loaded = NativeLibraryManager.loadJniLibrary()
+        val loaded = nativeLibraryManager.loadJniLibrary()
         if (!loaded) {
-            Timber.e("Javet load failed: ${NativeLibraryManager.getLibraryStatus()}")
+            Timber.e("Javet load failed: ${nativeLibraryManager.getLibraryStatus()}")
         }
         loaded
     }
@@ -153,6 +157,6 @@ class SubStoreService : Service() {
     private fun resetState() {
         caseEngine = null
         activeRequest = null
-        SubStoreServiceController.markStopped()
+        controller.markStopped()
     }
 }

@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
  * @return a `file://` URI pointing at the local copy on success, or `null` if the source could not be read (caller
  *   should fall back to the original source URI in that case).
  */
-object MoeWallpaperImporter {
+class MoeWallpaperImporter {
     private val revision = MutableStateFlow(0L)
     internal val localRevision = revision.asStateFlow()
 

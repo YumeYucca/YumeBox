@@ -41,6 +41,7 @@ class IntentController(private val scope: CoroutineScope) : KoinComponent {
     private val proxyFacade: ProxyFacade by inject()
     private val profilesRepository: ProfilesRepository by inject()
     private val networkSettingsStorage: NetworkSettingsStore by inject()
+    private val autoStartSessionGate: AutoStartSessionGate by inject()
 
     fun handleIntent(intent: Intent?) {
         intent?.let { safeIntent ->
@@ -63,7 +64,7 @@ class IntentController(private val scope: CoroutineScope) : KoinComponent {
                 }
 
                 Timber.i("External start: profile=${activeProfile.name}")
-                AutoStartSessionGate.clearManualPaused()
+                autoStartSessionGate.clearManualPaused()
 
                 val mode = networkSettingsStorage.runMode.value
                 proxyFacade.startProxy(mode)
@@ -82,7 +83,7 @@ class IntentController(private val scope: CoroutineScope) : KoinComponent {
         scope.launch {
             Timber.i("External stop")
             try {
-                AutoStartSessionGate.markManualPaused()
+                autoStartSessionGate.markManualPaused()
                 proxyFacade.stopProxy()
                 Timber.i("External stop ok")
             } catch (error: CancellationException) {

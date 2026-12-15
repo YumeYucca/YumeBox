@@ -21,8 +21,8 @@
 package com.github.yumeyucca.yumebox.screen.profiles
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
-import com.github.yumeyucca.yumebox.App
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import java.io.File
 import java.util.*
@@ -30,9 +30,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-internal fun importedProfileDir(profile: Profile): File = App.instance.filesDir.importedProfileDir(profile.uuid)
+internal fun importedProfileDir(context: Context, profile: Profile): File =
+    context.applicationContext.filesDir.importedProfileDir(profile.uuid)
 
-internal fun importedConfigFile(profile: Profile): File = importedProfileDir(profile).resolve("config.yaml")
+internal fun importedConfigFile(context: Context, profile: Profile): File =
+    importedProfileDir(context, profile).resolve("config.yaml")
 
 internal suspend fun Application.copyProfileImport(
     uri: Uri,

@@ -45,7 +45,10 @@ import timber.log.Timber
  * The list screen hands the tapped row over through a staged snapshot, so the first frame already shows real numbers;
  * everything after that comes from polling here.
  */
-class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
+class ConnectionDetailViewModel(
+    private val gateway: RuntimeCoreGateway,
+    private val pollingTimers: PollingTimers,
+) :
     ContractStateViewModel<ConnectionDetailViewModel.ConnectionDetailState, Unit>(ConnectionDetailState()) {
     data class ConnectionDetailState(
         val info: ConnectionInfo? = null,
@@ -86,7 +89,7 @@ class ConnectionDetailViewModel(private val gateway: RuntimeCoreGateway) :
             val gone = pollOnce(connectionId)
             _uiState.update { it.copy(hasLoaded = true) }
             if (gone) return@launch
-            PollingTimers.ticks(PollingTimerSpecs.ConnectionsPolling).takeWhile { !pollOnce(connectionId) }.collect {}
+            pollingTimers.ticks(PollingTimerSpecs.ConnectionsPolling).takeWhile { !pollOnce(connectionId) }.collect {}
         }
     }
 

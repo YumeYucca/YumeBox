@@ -42,13 +42,15 @@ enum class SubStoreServiceLifecycle {
         get() = this != Stopped
 }
 
-object SubStoreServiceController {
-    const val DEFAULT_FRONTEND_PORT = 8080
-    const val DEFAULT_BACKEND_PORT = 8081
+class SubStoreServiceController {
+    private val EXTRA_FRONTEND_PORT = "frontendPort"
+    private val EXTRA_BACKEND_PORT = "backendPort"
+    private val EXTRA_ALLOW_LAN = "allowLan"
 
-    private const val EXTRA_FRONTEND_PORT = "frontendPort"
-    private const val EXTRA_BACKEND_PORT = "backendPort"
-    private const val EXTRA_ALLOW_LAN = "allowLan"
+    companion object {
+        const val DEFAULT_FRONTEND_PORT = 8080
+        const val DEFAULT_BACKEND_PORT = 8081
+    }
 
     private val _lifecycle = MutableStateFlow(SubStoreServiceLifecycle.Stopped)
     val lifecycle: StateFlow<SubStoreServiceLifecycle> = _lifecycle.asStateFlow()

@@ -64,6 +64,7 @@ class AccessControlViewModel(
     application: Application,
     private val settings: NetworkSettingsStore,
     private val controller: AccessControlController,
+    private val rootPackageShell: RootPackageShell,
 ) :
     AndroidContractStateViewModel<
         AccessControlViewModel.UiState,
@@ -297,7 +298,7 @@ class AccessControlViewModel(
      */
     fun refreshSelection() {
         checkInstalledAppsPermission()
-        if (!loadedWithRoot && RootPackageShell.hasCachedRootAccess()) {
+        if (!loadedWithRoot && rootPackageShell.hasCachedRootAccess()) {
             loadApps(showLoading = _uiState.value.apps.isEmpty())
             return
         }
@@ -319,8 +320,8 @@ class AccessControlViewModel(
         val selfPackageName = context.packageName
         val currentUserId = currentAndroidUserId()
 
-        val shouldQueryRoot = settings.runMode.value == RunMode.Tun || RootPackageShell.hasCachedRootAccess()
-        var rootPackageKeys = if (shouldQueryRoot) RootPackageShell.queryInstalledPackageKeys() else null
+        val shouldQueryRoot = settings.runMode.value == RunMode.Tun || rootPackageShell.hasCachedRootAccess()
+        var rootPackageKeys = if (shouldQueryRoot) rootPackageShell.queryInstalledPackageKeys() else null
         if (rootPackageKeys != null) {
             loadedWithRoot = true
         }
@@ -331,7 +332,7 @@ class AccessControlViewModel(
             .getOrElse { error ->
                 if (error is SecurityException) {
                     if (rootPackageKeys == null) {
-                        rootPackageKeys = RootPackageShell.queryInstalledPackageKeys()
+                        rootPackageKeys = rootPackageShell.queryInstalledPackageKeys()
                         if (rootPackageKeys != null) loadedWithRoot = true
                     }
                     if (rootPackageKeys != null) emptyList() else throw error
@@ -351,7 +352,7 @@ class AccessControlViewModel(
 
         val hasVisibleThirdParty = currentUserAppsByPkg.values.any { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
         if (!hasVisibleThirdParty && rootPackageKeys == null) {
-            rootPackageKeys = RootPackageShell.queryInstalledPackageKeys()
+            rootPackageKeys = rootPackageShell.queryInstalledPackageKeys()
             if (rootPackageKeys != null) loadedWithRoot = true
         }
         if (hasVisibleThirdParty || rootPackageKeys == null) {

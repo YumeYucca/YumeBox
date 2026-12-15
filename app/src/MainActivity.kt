@@ -39,6 +39,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.arkivanov.decompose.retainedComponent
 import com.github.yumeyucca.yumebox.app.util.AppLanguageManager
+import org.koin.core.context.GlobalContext
 import com.github.yumeyucca.yumebox.app.util.AutoStartDependencies
 import com.github.yumeyucca.yumebox.app.util.IntentController
 import com.github.yumeyucca.yumebox.app.util.ProxyAutoStartHelper
@@ -111,13 +112,16 @@ class MainActivity : FragmentActivity() {
     private val networkSettingsStorage: NetworkSettingsStore by inject()
     private val profilesRepository: ProfilesRepository by inject()
     private val proxyFacade: ProxyFacade by inject()
+    private val runtimeCoordinator: com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator by inject()
+    private val autoStartSessionGate: AutoStartSessionGate by inject()
+    private val startupTaskCoordinator: StartupTaskCoordinator by inject()
     private val serviceCache: MMKV by inject(qualifier = named("service_cache"))
     private val applicationScope: CoroutineScope by inject(qualifier = named(APPLICATION_SCOPE_NAME))
 
     private lateinit var intentController: IntentController
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(AppLanguageManager.wrap(newBase))
+        super.attachBaseContext(GlobalContext.get().get<AppLanguageManager>().wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -188,15 +192,17 @@ class MainActivity : FragmentActivity() {
                 appSettingsStorage = appSettingsStore,
                 networkSettingsStorage = networkSettingsStorage,
                 serviceCache = serviceCache,
+                runtimeCoordinator = runtimeCoordinator,
+                autoStartSessionGate = autoStartSessionGate,
             )
         val autoStartContext = appContextOrSelf
         applicationScope.launch {
-            if (!AutoStartSessionGate.tryBeginAutoActions()) {
+            if (!autoStartSessionGate.tryBeginAutoActions()) {
                 return@launch
             }
             var handled = false
             try {
-                StartupTaskCoordinator.awaitWarmup()
+                startupTaskCoordinator.awaitWarmup()
                 with(autoStartDependencies) { ProxyAutoStartHelper.checkAndAutoStart(autoStartContext) }
                 handled = true
             } catch (error: CancellationException) {
@@ -204,7 +210,7 @@ class MainActivity : FragmentActivity() {
             } catch (error: Exception) {
                 Timber.e(error, "Auto-start after warm-up failed")
             } finally {
-                AutoStartSessionGate.finishAutoActions(markHandled = handled)
+                autoStartSessionGate.finishAutoActions(markHandled = handled)
             }
         }
     }

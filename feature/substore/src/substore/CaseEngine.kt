@@ -30,6 +30,7 @@ import java.io.File
 import timber.log.Timber
 
 class CaseEngine(
+    private val paths: SubStorePaths,
     backendPort: Int,
     frontendPort: Int,
     allowLan: Boolean,
@@ -60,7 +61,7 @@ class CaseEngine(
     init {
         @Suppress("TooGenericExceptionCaught")
         try {
-            SubStorePaths.ensureStructure()
+            paths.ensureStructure()
             val nodeRuntimeOptions = NodeRuntimeOptions()
             nodeRuntimeOptions.setConsoleArguments(
                 arrayOf(
@@ -68,12 +69,12 @@ class CaseEngine(
                     "--allow-fs-write",
                     "--SUB_STORE_FRONTEND_HOST=$host",
                     "--SUB_STORE_FRONTEND_PORT=$frontendPort",
-                    "--SUB_STORE_FRONTEND_PATH=${SubStorePaths.frontendDir.absolutePath}",
+                    "--SUB_STORE_FRONTEND_PATH=${paths.frontendDir.absolutePath}",
                     "--SUB_STORE_BACKEND_API_HOST=$host",
                     "--SUB_STORE_BACKEND_API_PORT=$backendPort",
                     "--SUB_STORE_BACKEND_CUSTOM_NAME=YumeBox",
-                    "--SUB_STORE_DATA_BASE_PATH=${SubStorePaths.dataDir.absolutePath}",
-                    "--SUB_STORE_WORKING_DIR=${SubStorePaths.workingDir.absolutePath}",
+                    "--SUB_STORE_DATA_BASE_PATH=${paths.dataDir.absolutePath}",
+                    "--SUB_STORE_WORKING_DIR=${paths.workingDir.absolutePath}",
                 )
             )
 
@@ -102,7 +103,7 @@ class CaseEngine(
         isRunning = true
         shouldAwait = true
 
-        val codeFile: File = SubStorePaths.backendBundle
+        val codeFile: File = paths.backendBundle
 
         thread =
             Thread {

@@ -60,6 +60,10 @@ class FeatureViewModel(
     store: FeatureStore,
     private val application: Application,
     private val downloadClient: SubStoreDownloadClient,
+    private val paths: SubStorePaths,
+    private val pollingTimers: PollingTimers,
+    private val subStoreServiceController: SubStoreServiceController,
+    private val nativeLibraryManager: NativeLibraryManager,
 ) :
     ContractStateViewModel<FeatureViewModel.FeatureScreenState, Unit>(
         FeatureScreenState(panelType = SubStorePanel.fromIndex(store.selectedPanelType.value))
@@ -84,12 +88,12 @@ class FeatureViewModel(
             )
 
     private val serviceRunningState: StateFlow<Boolean> =
-        SubStoreServiceController.lifecycle
+        subStoreServiceController.lifecycle
             .map { it.isActive }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
-                initialValue = SubStoreServiceController.lifecycle.value.isActive,
+                initialValue = subStoreServiceController.lifecycle.value.isActive,
             )
 
     private var autoCloseJob: Job? = null
@@ -167,7 +171,7 @@ class FeatureViewModel(
         if (!checkSubStoreReadiness()) return
         viewModelScope.launch {
             try {
-                SubStoreServiceController.startService(
+                subStoreServiceController.startService(
                     context = application,
                     request = currentServiceRequest(),
                 )
@@ -199,14 +203,14 @@ class FeatureViewModel(
 
     fun stopService() {
         cancelAutoCloseTimer()
-        SubStoreServiceController.stopService(application)
+        subStoreServiceController.stopService(application)
     }
 
     fun setAllowLanAccess(allow: Boolean) {
         allowLanAccess.set(allow)
         if (serviceRunningState.value) {
             viewModelScope.launch {
-                runCatching { SubStoreServiceController.startService(application, currentServiceRequest()) }
+                runCatching { subStoreServiceController.startService(application, currentServiceRequest()) }
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         showToast(error.message ?: YumeTxt.Util.Error.UnknownError)
@@ -229,14 +233,13 @@ class FeatureViewModel(
 
     fun initializeSubStoreStatus() {
         viewModelScope.launch(Dispatchers.IO) {
-            _isSubStoreInitialized.value = SubStorePaths.isResourcesReady()
+            _isSubStoreInitialized.value = paths.isResourcesReady()
             initializeJavetStatus()
         }
     }
 
     private fun initializeJavetStatus() {
-        NativeLibraryManager.initialize(application)
-        _isJavetLoaded.value = NativeLibraryManager.isLibraryAvailable() && NativeLibraryManager.loadJniLibrary()
+        _isJavetLoaded.value = nativeLibraryManager.isLibraryAvailable() && nativeLibraryManager.loadJniLibrary()
     }
 
     fun setSelectedPanelType(panelType: SubStorePanel) {
@@ -268,13 +271,12 @@ class FeatureViewModel(
                 failureMessage = YumeTxt.Feature.SubStore.JavetDownloadFailed,
             ) {
                 withContext(Dispatchers.IO) {
-                    NativeLibraryManager.initialize(application)
-                    val temporaryFile = requireNotNull(NativeLibraryManager.getDownloadTempFile())
+                    val temporaryFile = nativeLibraryManager.getDownloadTempFile()
                     temporaryFile.delete()
-                    NativeLibraryManager.JAVET_ARCHIVE_URLS.any { url ->
+                    nativeLibraryManager.JAVET_ARCHIVE_URLS.any { url ->
                         downloadClient.download(url, temporaryFile) &&
-                            NativeLibraryManager.installDownloadedArchive(temporaryFile)
-                    } && NativeLibraryManager.loadJniLibrary()
+                            nativeLibraryManager.installDownloadedArchive(temporaryFile)
+                    } && nativeLibraryManager.loadJniLibrary()
                 }
             }
         _isJavetLoaded.value = downloaded || wasJavetLoaded
@@ -288,12 +290,12 @@ class FeatureViewModel(
             failureMessage = YumeTxt.Feature.SubStore.FrontendDownloadFailed,
         ) {
             withContext(Dispatchers.IO) {
-                SubStorePaths.ensureStructure()
-                SubStorePaths.frontendDir.apply { if (!exists()) mkdirs() }
+                paths.ensureStructure()
+                paths.frontendDir.apply { if (!exists()) mkdirs() }
             }
             downloadClient.downloadAndExtract(
                 url = "https://github.com/sub-store-org/Sub-Store-Front-End/releases/latest/download/dist.zip",
-                targetDir = SubStorePaths.frontendDir,
+                targetDir = paths.frontendDir,
             )
         }
     }
@@ -305,12 +307,12 @@ class FeatureViewModel(
             failureMessage = YumeTxt.Feature.SubStore.BackendDownloadFailed,
         ) {
             withContext(Dispatchers.IO) {
-                SubStorePaths.ensureStructure()
-                SubStorePaths.backendDir.apply { if (!exists()) mkdirs() }
+                paths.ensureStructure()
+                paths.backendDir.apply { if (!exists()) mkdirs() }
             }
             downloadClient.download(
                 url = "https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store.bundle.js",
-                targetFile = SubStorePaths.backendBundle,
+                targetFile = paths.backendBundle,
             )
         }
     }
@@ -332,7 +334,7 @@ class FeatureViewModel(
             val success = action()
             showToast(if (success) successMessage else failureMessage)
             if (success) {
-                _isSubStoreInitialized.value = withContext(Dispatchers.IO) { SubStorePaths.isResourcesReady() }
+                _isSubStoreInitialized.value = withContext(Dispatchers.IO) { paths.isResourcesReady() }
             }
             success
         } catch (error: CancellationException) {
@@ -354,7 +356,7 @@ class FeatureViewModel(
         mode.minutes?.let { minutes ->
             autoCloseJob = viewModelScope.launch {
                 val timeoutMillis = minutes * 60 * 1000L
-                PollingTimers.awaitTick(
+                pollingTimers.awaitTick(
                     PollingTimerSpecs.dynamic(
                         name = "substore_auto_close",
                         intervalMillis = timeoutMillis,

@@ -21,15 +21,22 @@
 package com.github.yumeyucca.yumebox.di
 
 import com.github.yumeyucca.yumebox.presentation.viewmodel.FeatureViewModel
+import com.github.yumeyucca.yumebox.substore.SubStorePaths
+import com.github.yumeyucca.yumebox.substore.SubStoreServiceController
+import com.github.yumeyucca.yumebox.substore.engine.NativeLibraryManager
 import com.github.yumeyucca.yumebox.substore.util.SubStoreDownloadClient
 import org.koin.android.ext.koin.androidApplication
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val featureSubStoreViewModelModule = module {
+    single { SubStorePaths(androidContext()) }
     single { SubStoreDownloadClient(androidApplication(), get()) }
-    viewModel { FeatureViewModel(get(), androidApplication(), get()) }
+    single { SubStoreServiceController() }
+    single { NativeLibraryManager(androidContext()) }
+    viewModel { FeatureViewModel(get(), androidApplication(), get(), get(), get(), get(), get()) }
 }
 
 val featureSubStoreModules: List<Module> = listOf(featureSubStoreViewModelModule)

@@ -28,10 +28,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.tukaani.xz.XZInputStream
 import timber.log.Timber
 
-@SuppressLint("StaticFieldLeak")
-object NativeLibraryManager {
-    const val JAVET_LIBRARY_FILE_NAME = "libjavet.so"
-    const val JAVET_ARCHIVE_FILE_NAME = "libjavet.so.xz"
+class NativeLibraryManager(context: Context) {
+    private val context: Context = context.applicationContext
+    private val libraryDir: File
+        get() = context.filesDir.resolve(LIBRARY_DIR_NAME)
+
+    companion object {
+        const val JAVET_LIBRARY_FILE_NAME = "libjavet.so"
+        const val JAVET_ARCHIVE_FILE_NAME = "libjavet.so.xz"
+    }
 
     /**
      * Javet version the Java layer in this APK was compiled against. A native of another version must never reach
@@ -63,6 +68,7 @@ object NativeLibraryManager {
         )
 
     init {
+        libraryDir.mkdirs()
         if (JAVET_VERSION !in LIBRARY_SHA256_BY_VERSION || JAVET_VERSION !in ARCHIVE_SHA256_BY_VERSION) {
             Timber.e(
                 "No known digest for Javet $JAVET_VERSION: add the SHA-256 of its libjavet.so and " +
@@ -71,9 +77,7 @@ object NativeLibraryManager {
         }
     }
 
-    private const val LIBRARY_DIR_NAME = "lib"
-
-    private var context: Context? = null
+    private val LIBRARY_DIR_NAME = "lib"
 
     private data class CachedLibraryIdentity(
         val path: String,
@@ -85,22 +89,13 @@ object NativeLibraryManager {
     @Volatile private var cachedIdentity: CachedLibraryIdentity? = null
     private val jniLoaded = AtomicBoolean(false)
 
-    fun initialize(context: Context) {
-        if (this.context != null) return
-        this.context = context.applicationContext
-        libraryDir?.mkdirs()
-    }
+    fun getLibraryFile(): File = File(libraryDir, JAVET_LIBRARY_FILE_NAME)
 
-    fun getLibraryFile(): File? {
-        if (context == null) return null
-        return File(requireNotNull(libraryDir), JAVET_LIBRARY_FILE_NAME)
-    }
-
-    fun getDownloadTempFile(): File? =
-        getLibraryFile()?.let { library -> File(library.parentFile, "$JAVET_ARCHIVE_FILE_NAME.download") }
+    fun getDownloadTempFile(): File =
+        getLibraryFile().let { library -> File(library.parentFile, "$JAVET_ARCHIVE_FILE_NAME.download") }
 
     fun installDownloadedArchive(downloadedArchive: File): Boolean {
-        val targetFile = getLibraryFile() ?: return false
+        val targetFile = getLibraryFile()
         if (!isArchiveFileValid(downloadedArchive)) {
             Timber.e("Native library archive hash mismatch (expected Javet $JAVET_VERSION)")
             return false
@@ -167,7 +162,7 @@ object NativeLibraryManager {
             return false
         }
 
-        val libraryFile = getLibraryFile() ?: return false
+        val libraryFile = getLibraryFile()
         val path = libraryFile.absolutePath
         libraryFile.setReadable(true, false)
         libraryFile.setReadOnly()
@@ -187,7 +182,7 @@ object NativeLibraryManager {
     }
 
     fun getLibraryStatus(): String {
-        val libraryFile = getLibraryFile() ?: return "Library manager not initialized"
+        val libraryFile = getLibraryFile()
         return when {
             !libraryFile.exists() -> "Library file not found: ${libraryFile.absolutePath}"
             !libraryFile.canRead() -> "Library file is not readable: ${libraryFile.absolutePath}"
@@ -202,12 +197,9 @@ object NativeLibraryManager {
         }
     }
 
-    private val libraryDir: File?
-        get() = context?.filesDir?.resolve(LIBRARY_DIR_NAME)
-
     /** Resolves the Javet version of the file on disk from its digest; null when no build matches. */
     private fun identifyInstalledVersion(): String? {
-        val file = getLibraryFile() ?: return null
+        val file = getLibraryFile()
         if (!file.isFile || !file.canRead()) {
             cachedIdentity = null
             return null

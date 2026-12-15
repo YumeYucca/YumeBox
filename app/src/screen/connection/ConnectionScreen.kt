@@ -50,7 +50,9 @@ import com.github.yumeyucca.yumebox.presentation.search.rememberPageSearchState
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryManager
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /** Tab label, listed in [ConnectionTab] order; the segmented row indexes tabs by ordinal. */
 private val ConnectionTab.label: String
@@ -64,6 +66,7 @@ private val ConnectionTab.label: String
 @Composable
 fun ConnectionScreen() {
     val viewModel = koinViewModel<ConnectionViewModel>()
+    val connectionHistoryManager = koinInject<ConnectionHistoryManager>()
     val screen by viewModel.uiState.collectAsState()
     val filteredConnections by
         produceState(
@@ -73,7 +76,10 @@ fun ConnectionScreen() {
             screen.sortBy,
             screen.selectedTab,
         ) {
-            value = withContext(Dispatchers.Default) { buildFilteredConnections(screen) }
+            value =
+                withContext(Dispatchers.Default) {
+                    buildFilteredConnections(screen) { connectionHistoryManager.getClosedConnections() }
+                }
         }
     val search = rememberPageSearchState()
     val scrollBehavior = rememberAppScrollBehavior()

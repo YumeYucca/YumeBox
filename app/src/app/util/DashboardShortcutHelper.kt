@@ -45,14 +45,14 @@ object DashboardShortcutHelper {
      * base-URL + backend-id form so an upgrade removes the secret from the launcher database; shortcuts whose backend
      * no longer exists keep the panel but lose the auto-setup values.
      */
-    fun migrateLegacyPanelShortcuts(context: Context) {
+    fun migrateLegacyPanelShortcuts(context: Context, remoteControllerStore: RemoteControllerStore) {
         val pinned = runCatching {
             ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_PINNED)
         }
             .getOrElse {
                 return
             }
-        val updates = pinned.mapNotNull { info -> runCatching { migratedShortcut(context, info) }.getOrNull() }
+        val updates = pinned.mapNotNull { info -> runCatching { migratedShortcut(context, info, remoteControllerStore) }.getOrNull() }
         if (updates.isEmpty()) return
         runCatching { ShortcutManagerCompat.updateShortcuts(context, updates) }
             .onFailure { Timber.w(it, "Could not migrate pinned panel shortcuts") }
@@ -61,6 +61,7 @@ object DashboardShortcutHelper {
     private fun migratedShortcut(
         context: Context,
         info: ShortcutInfoCompat,
+        remoteControllerStore: RemoteControllerStore,
     ): ShortcutInfoCompat? {
         val intent = info.intent
         if (intent.component?.packageName != context.packageName) return null
@@ -70,11 +71,11 @@ object DashboardShortcutHelper {
         val base = url.substringBefore("#/setup").substringBefore('?').trimEnd('/')
         if (!base.isBuiltInPanelBase()) return null
         return ShortcutInfoCompat.Builder(info)
-            .setIntent(WebViewActivity.intent(context, base, legacyBackendOf(url)?.id))
+            .setIntent(WebViewActivity.intent(context, base, legacyBackendOf(url, remoteControllerStore)?.id))
             .build()
     }
 
-    private fun legacyBackendOf(url: String): RemoteBackend? {
+    private fun legacyBackendOf(url: String, remoteControllerStore: RemoteControllerStore): RemoteBackend? {
         val parameters = Uri.parse(url)
         val host = parameters.panelParameter("hostname") ?: return null
         val port = parameters.panelParameter("port")?.toIntOrNull() ?: return null
@@ -85,7 +86,7 @@ object DashboardShortcutHelper {
                 else -> return null
             }
         val secret = parameters.panelParameter("secret")
-        return RemoteControllerStore.shared.backends.value.firstOrNull {
+        return remoteControllerStore.backends.value.firstOrNull {
             it.host == host && it.port == port && it.protocol == protocol && (secret == null || it.secret == secret)
         }
     }

@@ -25,9 +25,7 @@ package com.github.yumeyucca.yumebox.app.util
 import android.content.Context
 import android.net.VpnService
 import com.github.yumeyucca.yumebox.core.model.RunMode
-import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
 import com.github.yumeyucca.yumebox.runtime.api.Profile
-import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import com.github.yumeyucca.yumebox.runtime.service.util.AutoStartExecutionGate
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
@@ -43,7 +41,7 @@ object ProxyAutoStartHelper {
             deps.proxyFacade.applyRemoteControllerState()
             return
         }
-        if (AutoStartSessionGate.shouldSkipAutoStart()) {
+        if (deps.autoStartSessionGate.shouldSkipAutoStart()) {
             Timber.tag(TAG).i("Skip auto start: manual pause gate is active in current session")
             return
         }
@@ -72,7 +70,7 @@ object ProxyAutoStartHelper {
             return
         }
 
-        if (deps.proxyFacade.runtimeSnapshot.value.running || RuntimeCoordinator.state.value.active) {
+        if (deps.proxyFacade.runtimeSnapshot.value.running || deps.runtimeCoordinator.state.value.active) {
             return
         }
 

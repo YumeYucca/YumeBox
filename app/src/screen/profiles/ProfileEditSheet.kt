@@ -237,7 +237,7 @@ private fun openProfileConfigInEditor(
     configPreviewSlot: ConfigPreviewSlot,
     navigator: Navigator,
 ) {
-    val configFile = importedConfigFile(profile)
+    val configFile = importedConfigFile(context, profile)
     scope.launch {
         val content =
             withContext(Dispatchers.IO) {

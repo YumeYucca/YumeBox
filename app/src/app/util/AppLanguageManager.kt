@@ -34,7 +34,7 @@ import com.github.yumeyucca.yumebox.data.model.AppLanguage
 import java.util.*
 
 @SuppressLint("AppBundleLocaleChanges")
-object AppLanguageManager {
+class AppLanguageManager {
     @Volatile private var activeLanguage: AppLanguage = AppLanguage.System
 
     @Volatile private var activeLocale: Locale = Locale.getDefault()
@@ -56,7 +56,6 @@ object AppLanguageManager {
         )
 
         Locale.setDefault(locale)
-        LocaleUtil.setCurrentLocale(locale)
         val lyricistTag =
             when (language) {
                 AppLanguage.System ->

@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.di
 
 import com.github.yumeyucca.yumebox.BuildInfo
+import com.github.yumeyucca.yumebox.MainActivity
 import com.github.yumeyucca.yumebox.analytics.ANALYTICS_ENDPOINT
 import com.github.yumeyucca.yumebox.app.util.AppLanguageManager
 import com.github.yumeyucca.yumebox.core.model.ConnectionSnapshot
@@ -29,7 +30,10 @@ import com.github.yumeyucca.yumebox.data.controller.*
 import com.github.yumeyucca.yumebox.data.store.*
 import com.github.yumeyucca.yumebox.data.store.room.createTrafficStatisticsDao
 import com.github.yumeyucca.yumebox.data.update.AppUpdateRepository
+import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
+import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
 import com.github.yumeyucca.yumebox.runtime.api.PreviewRuntimeControl
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeControl
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
@@ -37,6 +41,27 @@ import com.github.yumeyucca.yumebox.runtime.api.RuntimePreferences
 import com.github.yumeyucca.yumebox.runtime.client.ProfilesRepository
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
+import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeStatus
+import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeFailureRecord
+import com.github.yumeyucca.yumebox.core.util.PollingTimers
+import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryManager
+import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
+import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
+import com.github.yumeyucca.yumebox.runtime.service.root.RootPackageShell
+import com.github.yumeyucca.yumebox.runtime.service.shizuku.ShizukuManager
+import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
+import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileConfigTester
+import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileProcessor
+import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileService
+import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileStore
+import com.github.yumeyucca.yumebox.runtime.service.session.RootRuntime
+import com.github.yumeyucca.yumebox.runtime.service.session.SessionRuntimeSpecFactory
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -71,15 +96,66 @@ val appFoundationModule = module {
     single { MMKVProvider() }
     mmkv("traffic_statistics")
     mmkv("service_cache")
+    mmkv("settings")
+    mmkv("network_settings")
+    mmkv("remote_controller")
+    mmkv("profile_links")
+    mmkv("substore")
+    mmkv("proxy_display")
+    mmkv("profiles")
+    mmkv("root_tun_state")
 
-    single { AppSettingsStore.shared }
-    single { NetworkSettingsStore.shared }
-    single { RemoteControllerStore.shared }
+    single { AppSettingsStore(get(named("settings"))) }
+    single { NetworkSettingsStore(get(named("network_settings"))) }
+    single { RemoteControllerStore(get(named("remote_controller"))) }
     single { RuntimePreferencesStore(get(), get()) }
     single<RuntimePreferences> { get<RuntimePreferencesStore>() }
-    single { ProfileLinksStore.shared }
-    single { FeatureStore.shared }
-    single { ProxyDisplaySettingsStore.shared }
+    single { ProfileLinksStore(get(named("profile_links"))) }
+    single { FeatureStore(get(named("substore"))) }
+    single { ProxyDisplaySettingsStore(get(named("proxy_display"))) }
+
+    single { AutoStartSessionGate() }
+    single { PollingTimers() }
+    single { RootPackageShell() }
+    single { ConnectionHistoryManager() }
+    single { MoeWallpaperImporter() }
+    single { AppLanguageManager() }
+    single { StartupTaskCoordinator() }
+    single { AppVisibilityTracker() }
+    single { RuntimeComponents(android.content.ComponentName(androidContext(), MainActivity::class.java)) }
+    single { ServiceStore() }
+    single { RuntimeStatus() }
+    single { ProfileStore(get(named("profiles"))) }
+    single { ImportedDao(get()) }
+    single { ShizukuManager() }
+    single { RootDaemonState(get(named("root_tun_state"))) }
+    single { RootDaemonProbe(get()) }
+    single { RuntimeFailureRecord(get(named("service_cache"))) }
+    single { KernelManager() }
+    single { CoreArtifacts(get()) }
+    single { ProfileConfigTester(get()) }
+    single { ProfileProcessor(get(), get(), get(), get()) }
+    single { ProfileService(androidContext(), get(), get(), get(), get(), get()) }
+    single { SessionRuntimeSpecFactory(androidContext(), get(), get(), get(), get()) }
+    single { RootRuntime(get(), get(), get(), get(), get(), get()) }
+    single {
+        RuntimeCoordinator(
+            androidContext(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+        )
+    }
+    single { ProxyDelayStore() }
 
     single { createTrafficStatisticsDao(androidApplication()) }
     single { TrafficStatisticsStore(get(named("traffic_statistics")), get()) }
@@ -95,7 +171,7 @@ val appDataRuntimeModule = module {
             versionCode = BuildInfo.VERSION_CODE,
         )
     }
-    single { AppSettingsController(get(), applyLanguage = AppLanguageManager::apply) }
+    single { AppSettingsController(get(), applyLanguage = get<AppLanguageManager>()::apply) }
     single {
         val proxyFacade = get<ProxyFacade>()
         NetworkSettingsController(
@@ -119,7 +195,7 @@ val appDataRuntimeModule = module {
             restartProxy = { mode -> proxyFacade.reloadProxy(mode) },
         )
     }
-    single<RuntimeCoreGateway> { ServiceRuntimeCoreGateway(androidContext()) }
+    single<RuntimeCoreGateway> { ServiceRuntimeCoreGateway(androidContext(), get(), get(), get()) }
     single {
         ProvidersController(
             context = androidContext(),
@@ -147,10 +223,10 @@ val appDataRuntimeModule = module {
         )
     }
 
-    single<RuntimeControl> { RuntimeCoordinator }
-    single<PreviewRuntimeControl> { RuntimeCoordinator }
-    single { RuntimeCoordinator.delayStore }
+    single<RuntimeControl> { get<RuntimeCoordinator>() }
+    single<PreviewRuntimeControl> { get<RuntimeCoordinator>() }
     single {
+        val coordinator = get<RuntimeCoordinator>()
         ProxyFacade(
             context = androidContext(),
             preferences = get(),
@@ -158,7 +234,10 @@ val appDataRuntimeModule = module {
             previewControl = get(),
             gateway = get(),
             delayStore = get(),
-            route = { RuntimeCoordinator.routeNow() },
+            appVisibilityTracker = get(),
+            pollingTimers = get(),
+            connectionHistoryManager = get(),
+            route = { coordinator.routeNow() },
         )
     }
     single { AppIdentityResolver(androidContext()) }
@@ -181,6 +260,7 @@ val appDataRuntimeModule = module {
                 },
             trafficStatisticsStore = get(),
             appIdentityResolver = get(),
+            pollingTimers = get(),
         )
     }
 }

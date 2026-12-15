@@ -26,7 +26,6 @@ import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.api.ProfileApi
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeCoreGateway
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
-import com.github.yumeyucca.yumebox.runtime.api.initializeServiceGlobal
 import com.github.yumeyucca.yumebox.runtime.client.access.CoreRouter
 import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
@@ -46,7 +45,12 @@ import timber.log.Timber
  * remote controller client (`CoreController`) and profile CRUD (`ProfileService`). Keeping it here is what lets
  * `runtime:client` and every feature module compile without the service module on their classpath.
  */
-class ServiceRuntimeCoreGateway(context: Context) : RuntimeCoreGateway {
+class ServiceRuntimeCoreGateway(
+    context: Context,
+    private val coordinator: RuntimeCoordinator,
+    private val profileService: ProfileService,
+    private val remoteControllerStore: RemoteControllerStore,
+) : RuntimeCoreGateway {
     private val appContext = context.appContextOrSelf
     private val mutex = Mutex()
     @Volatile private var coreApi: CoreApi? = null
@@ -70,14 +74,13 @@ class ServiceRuntimeCoreGateway(context: Context) : RuntimeCoreGateway {
                 val profile = profileApi
                 if (core != null && profile != null) return@withLock core to profile
                 try {
-                    initializeServiceGlobal(appContext)
                     val nextCore =
                         CoreRouter(
                             local = CoreProcess.controller(appContext),
                             remote = ensureRemoteController(),
-                            route = { RuntimeCoordinator.routeNow() },
+                            route = { coordinator.routeNow() },
                         )
-                    val nextProfile = ProfileService(appContext)
+                    val nextProfile = profileService
                     coreApi = nextCore
                     profileApi = nextProfile
                     nextCore to nextProfile
@@ -92,7 +95,7 @@ class ServiceRuntimeCoreGateway(context: Context) : RuntimeCoreGateway {
 
     private fun ensureRemoteController(): CoreController =
         remoteApi
-            ?: RemoteControllerStore.shared
+            ?: remoteControllerStore
                 .let { store -> CoreController(backendProvider = { store.activeBackend() }) }
                 .also { remoteApi = it }
 }

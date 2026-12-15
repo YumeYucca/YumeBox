@@ -70,7 +70,11 @@ data class ConnectionState(
     override fun withMessage(message: String?): ConnectionState = copy(message = message)
 }
 
-class ConnectionViewModel(private val gateway: RuntimeCoreGateway) :
+class ConnectionViewModel(
+    private val gateway: RuntimeCoreGateway,
+    private val connectionHistoryManager: ConnectionHistoryManager,
+    private val pollingTimers: PollingTimers,
+) :
     ContractStateViewModel<ConnectionState, Unit>(ConnectionState()) {
     private var pollingJob: Job? = null
 
@@ -79,7 +83,7 @@ class ConnectionViewModel(private val gateway: RuntimeCoreGateway) :
 
         pollingJob = viewModelScope.launch {
             pollOnce()
-            PollingTimers.ticks(PollingTimerSpecs.ConnectionsPolling).collect { pollOnce() }
+            pollingTimers.ticks(PollingTimerSpecs.ConnectionsPolling).collect { pollOnce() }
         }
     }
 
@@ -154,11 +158,14 @@ class ConnectionViewModel(private val gateway: RuntimeCoreGateway) :
 }
 
 /** Search/sort projection of [currentState]; kept out of the state holder so it cannot disagree with the snapshot. */
-fun buildFilteredConnections(currentState: ConnectionState): List<ConnectionInfo> {
+fun buildFilteredConnections(
+    currentState: ConnectionState,
+    closedConnections: () -> List<ConnectionInfo>,
+): List<ConnectionInfo> {
     val connections =
         when (currentState.selectedTab) {
             ConnectionTab.ACTIVE -> currentState.snapshot?.connections ?: emptyList()
-            ConnectionTab.CLOSED -> ConnectionHistoryManager.getClosedConnections()
+            ConnectionTab.CLOSED -> closedConnections()
         }
 
     val filtered =

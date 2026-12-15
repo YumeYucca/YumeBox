@@ -41,9 +41,14 @@ import com.github.yumeyucca.yumebox.data.model.SubStorePanel
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.presentation.theme.YumeTheme
 import com.github.yumeyucca.yumebox.presentation.webview.WebViewScreen
+import org.koin.core.context.GlobalContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import timber.log.Timber
 
-class WebViewActivity : ComponentActivity() {
+class WebViewActivity : ComponentActivity(), KoinComponent {
+    private val remoteControllerStore by inject<RemoteControllerStore>()
+
     companion object {
         private const val EXTRA_INITIAL_URL = "initial_url"
         private const val EXTRA_REMOTE_BACKEND_ID = "remote_backend_id"
@@ -87,7 +92,7 @@ class WebViewActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(AppLanguageManager.wrap(newBase))
+        super.attachBaseContext(GlobalContext.get().get<AppLanguageManager>().wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -124,7 +129,7 @@ class WebViewActivity : ComponentActivity() {
         val backendId = intent.getStringExtra(EXTRA_REMOTE_BACKEND_ID)?.takeIf { it.isNotBlank() } ?: return loadableUrl
         if (!loadableUrl.isBuiltInPanelUrl()) return loadableUrl
         val backend =
-            RemoteControllerStore.shared.backends.value.firstOrNull { it.id == backendId } ?: return loadableUrl
+            remoteControllerStore.backends.value.firstOrNull { it.id == backendId } ?: return loadableUrl
         return buildRemotePanelUrl(loadableUrl, backend)
     }
 

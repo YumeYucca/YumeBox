@@ -78,6 +78,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 private val MoeHomeSurfaceLight = Color.White
 
@@ -97,7 +98,9 @@ fun MoeHomePage(
     val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
     val appSettingsViewModel = koinViewModel<AppSettingsViewModel>()
     val context = LocalContext.current
-    val wallpaperRevision by MoeWallpaperImporter.localRevision.collectAsState()
+    val wallpaperImporter = koinInject<MoeWallpaperImporter>()
+    val pollingTimers = koinInject<PollingTimers>()
+    val wallpaperRevision by wallpaperImporter.localRevision.collectAsState()
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -176,7 +179,7 @@ fun MoeHomePage(
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 value = System.currentTimeMillis()
                 if (isRunning && !screen.isRemoteController) {
-                    PollingTimers.ticks(PollingTimerSpecs.MoeElapsedClock).collect {
+                    pollingTimers.ticks(PollingTimerSpecs.MoeElapsedClock).collect {
                         value = System.currentTimeMillis()
                     }
                 } else {

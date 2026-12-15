@@ -51,6 +51,7 @@ class NetworkSettingsViewModel(
     application: Application,
     private val settings: NetworkSettingsStore,
     private val controller: NetworkSettingsController,
+    private val kernelManager: KernelManager,
 ) :
     AndroidContractStateViewModel<NetworkSettingsUiState, Unit>(
         application,
@@ -114,7 +115,7 @@ class NetworkSettingsViewModel(
 
     init {
         viewModelScope.launch {
-            _activeKernelId.value = withContext(Dispatchers.IO) { KernelManager.activeKernelId(getApplication()) }
+            _activeKernelId.value = withContext(Dispatchers.IO) { kernelManager.activeKernelId(getApplication()) }
             refreshInstalledKernels()
             _rootAvailable.value = RootAccessSupport.isGranted()
             refreshEbpfAvailability()
@@ -199,10 +200,10 @@ class NetworkSettingsViewModel(
         kernelFetchJob = viewModelScope.launch {
             try {
                 runCatchingCancellable {
-                    val index = KernelManager.fetchIndex()
+                    val index = kernelManager.fetchIndex()
                     _activeKernelId.value =
                         withContext(Dispatchers.IO) {
-                            KernelManager.activeKernelId(getApplication())
+                            kernelManager.activeKernelId(getApplication())
                         }
                     _kernels.value = index.kernels
                 }
@@ -228,7 +229,7 @@ class NetworkSettingsViewModel(
                         selected.forEachIndexed { index, kernel ->
                             _kernelOperation.value = KernelOperation.Install(kernel.id, index + 1, selected.size)
                             withContext(Dispatchers.IO) {
-                                KernelManager.install(getApplication(), kernel)
+                                kernelManager.install(getApplication(), kernel)
                             }
                         }
                         refreshInstalledKernels()
@@ -264,7 +265,7 @@ class NetworkSettingsViewModel(
         val context = getApplication<Application>()
         val installed =
             withContext(Dispatchers.IO) {
-                id == KernelManager.BUNDLED_ALPHA_ID || KernelManager.isInstalled(context, id)
+                id == KernelManager.BUNDLED_ALPHA_ID || kernelManager.isInstalled(context, id)
             }
         if (installed) {
             activateKernel(id)
@@ -272,14 +273,14 @@ class NetworkSettingsViewModel(
         }
         val kernel = _kernels.value.firstOrNull { it.id == id }
         if (kernel == null) {
-            runCatchingCancellable { KernelManager.fetchIndex() }.onSuccess { _kernels.value = it.kernels }
+            runCatchingCancellable { kernelManager.fetchIndex() }.onSuccess { _kernels.value = it.kernels }
             return
         }
         runCatchingCancellable {
-            withContext(Dispatchers.IO) { KernelManager.install(context, kernel) }
+            withContext(Dispatchers.IO) { kernelManager.install(context, kernel) }
         }
             .onSuccess {
-                withContext(Dispatchers.IO) { KernelManager.activate(context, kernel.id) }
+                withContext(Dispatchers.IO) { kernelManager.activate(context, kernel.id) }
                 refreshInstalledKernels()
                 onKernelActivated(kernel.id)
             }
@@ -288,7 +289,7 @@ class NetworkSettingsViewModel(
     private suspend fun activateKernel(id: String) {
         val context = getApplication<Application>()
         runCatchingCancellable {
-            withContext(Dispatchers.IO) { KernelManager.activate(context, id) }
+            withContext(Dispatchers.IO) { kernelManager.activate(context, id) }
         }
             .onSuccess { onKernelActivated(id) }
     }
@@ -296,7 +297,7 @@ class NetworkSettingsViewModel(
     /** Pure probe: whether an eBPF kernel is installed and running. It never touches the config. */
     private suspend fun refreshEbpfAvailability() {
         _ebpfAvailable.value =
-            _rootAvailable.value && withContext(Dispatchers.IO) { KernelManager.isEbpfKernelActive(getApplication()) }
+            _rootAvailable.value && withContext(Dispatchers.IO) { kernelManager.isEbpfKernelActive(getApplication()) }
     }
 
     /**
@@ -327,11 +328,11 @@ class NetworkSettingsViewModel(
         _installedKernels.value =
             withContext(Dispatchers.IO) {
                 val context = getApplication<Application>()
-                KernelManager.installedKernelIds(context).map { id ->
+                kernelManager.installedKernelIds(context).map { id ->
                     InstalledKernelUi(
                         id = id,
-                        name = KernelManager.installedName(context, id),
-                        commit = KernelManager.installedCommit(context, id),
+                        name = kernelManager.installedName(context, id),
+                        commit = kernelManager.installedCommit(context, id),
                     )
                 }
             }

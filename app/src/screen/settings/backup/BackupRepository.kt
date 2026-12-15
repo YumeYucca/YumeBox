@@ -44,6 +44,9 @@ internal constructor(
     private val application: Application,
     private val proxyFacade: ProxyFacade,
     private val storeAdapter: BackupStoreAdapter,
+    private val subStorePaths: SubStorePaths,
+    private val subStoreServiceController: SubStoreServiceController,
+    private val wallpaperImporter: MoeWallpaperImporter,
     private val archiveManager: BackupArchiveManager = BackupArchiveManager(),
 ) {
     suspend fun exportBackup(output: OutputStream) = withContext(Dispatchers.IO) { writeCurrentBackup(output) }
@@ -156,7 +159,7 @@ internal constructor(
                     extracted.overridesDir,
                     application.filesDir.resolve("overrides"),
                 )
-                replaceBackupDirectory(extracted.subStoreDataDir, SubStorePaths.dataDir)
+                replaceBackupDirectory(extracted.subStoreDataDir, subStorePaths.dataDir)
             }
             BackupRestoreStrategy.Merge -> {
                 mergeBackupDirectory(extracted.importedDir, application.importedDir)
@@ -164,12 +167,12 @@ internal constructor(
                     extracted.overridesDir,
                     application.filesDir.resolve("overrides"),
                 )
-                mergeBackupDirectory(extracted.subStoreDataDir, SubStorePaths.dataDir)
+                mergeBackupDirectory(extracted.subStoreDataDir, subStorePaths.dataDir)
             }
         }
 
         if (wallpaperFile != null && (strategy == BackupRestoreStrategy.Overwrite || localWallpaperFile == null)) {
-            wallpaperFile.inputStream().use { MoeWallpaperImporter.replaceLocal(application, it) }
+            wallpaperFile.inputStream().use { wallpaperImporter.replaceLocal(application, it) }
         } else if (strategy == BackupRestoreStrategy.Overwrite && wallpaperFile == null) {
             application.moeWallpaperFile().delete()
         }
@@ -178,7 +181,7 @@ internal constructor(
     private suspend fun stopRuntimeBeforeRestore() {
         runCatching { proxyFacade.stopProxy() }.onFailure { error -> if (error is CancellationException) throw error }
         try {
-            SubStoreServiceController.stopService(application)
+            subStoreServiceController.stopService(application)
         } catch (_: Throwable) {}
     }
 
@@ -197,7 +200,7 @@ internal constructor(
         BackupArchiveManager.BackupFiles(
             importedDir = application.importedDir,
             overridesDir = application.filesDir.resolve("overrides"),
-            subStoreDataDir = SubStorePaths.dataDir,
+            subStoreDataDir = subStorePaths.dataDir,
             moeWallpaperFile = application.moeWallpaperFile(),
         )
 

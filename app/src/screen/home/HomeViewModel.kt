@@ -49,6 +49,7 @@ class HomeViewModel(
     private val proxyFacade: ProxyFacade,
     private val profilesRepository: ProfilesRepository,
     private val networkSettingsStore: NetworkSettingsStore,
+    private val autoStartSessionGate: AutoStartSessionGate,
 ) : AndroidContractStateViewModel<HomeScreenState, HomeUiEffect>(application, HomeScreenState()) {
     /** Dedupes Failed-phase toasts against the same runtime generation / start attempt. */
     private var lastPresentedFailureGeneration: Long = -1L
@@ -285,7 +286,7 @@ class HomeViewModel(
 
         try {
             withContext(Dispatchers.IO) {
-                AutoStartSessionGate.markManualPaused()
+                autoStartSessionGate.markManualPaused()
                 proxyFacade.stopProxy()
             }
         } catch (error: Exception) {
@@ -316,7 +317,7 @@ class HomeViewModel(
                     profilesRepository.setActiveProfile(UUID.fromString(request.profileId))
                 }
 
-                AutoStartSessionGate.clearManualPaused()
+                autoStartSessionGate.clearManualPaused()
                 proxyFacade.startProxy(request.mode)
             }
 

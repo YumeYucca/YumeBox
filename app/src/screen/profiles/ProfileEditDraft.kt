@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.screen.profiles
 
+import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.TextFieldValue
 import com.github.yumeyucca.yumebox.core.util.ByteFormatter
 import com.github.yumeyucca.yumebox.runtime.api.Profile
@@ -133,7 +135,7 @@ internal class ProfileEditDraft internal constructor() {
      * Reads the imported config file's length off the main thread. A profile that is not there (yet, or any more)
      * clears the size instead of leaving the previous profile's number on screen.
      */
-    suspend fun loadConfigFileSize(profile: Profile?) {
+    suspend fun loadConfigFileSize(context: Context, profile: Profile?) {
         if (profile == null) {
             configFileSize = null
             return
@@ -141,7 +143,7 @@ internal class ProfileEditDraft internal constructor() {
         configFileSize =
             withContext(Dispatchers.IO) {
                 runCatching {
-                    importedConfigFile(profile).takeIf { it.exists() }?.length()
+                    importedConfigFile(context, profile).takeIf { it.exists() }?.length()
                 }
                     .getOrElse { error ->
                         if (error is CancellationException) throw error
@@ -191,8 +193,11 @@ internal fun rememberProfileEditDraft(
     profile: Profile?,
     session: Int = 0,
 ): ProfileEditDraft {
+    val context = LocalContext.current
     val draft = remember(profileId, session) { ProfileEditDraft().apply { profile?.let(::seedFrom) } }
-    LaunchedEffect(draft, profile?.uuid, profile?.updatedAt) { draft.loadConfigFileSize(profile) }
+    LaunchedEffect(draft, profile?.uuid, profile?.updatedAt) {
+        draft.loadConfigFileSize(context, profile)
+    }
     return draft
 }
 

@@ -34,8 +34,8 @@ import org.koin.dsl.module
 
 val featureMetaViewModelModule = module {
     single { CustomRoutingBootstrapper(get()) }
-    viewModel { ConnectionViewModel(get()) }
-    viewModel { ConnectionDetailViewModel(get()) }
+    viewModel { ConnectionViewModel(get(), get(), get()) }
+    viewModel { ConnectionDetailViewModel(get(), get()) }
     viewModel { TrafficStatisticsViewModel(get<TrafficStatisticsStore>()) }
     viewModel { CustomRoutingViewModel(get(), get(), get()) }
 }

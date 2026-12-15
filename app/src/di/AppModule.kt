@@ -49,6 +49,8 @@ val appIntegrationModule = module {
             remoteController = get(),
             proxyFacade = get(),
             mmkvProvider = get(),
+            profileStore = get(),
+            serviceStore = get(),
         )
     }
     single {
@@ -56,18 +58,21 @@ val appIntegrationModule = module {
             application = androidApplication(),
             proxyFacade = get(),
             storeAdapter = get(),
+            subStorePaths = get(),
+            subStoreServiceController = get(),
+            wallpaperImporter = get(),
         )
     }
 }
 
 val appViewModelModule = module {
-    viewModel { AppSettingsViewModel(androidApplication(), get(), get(), get()) }
-    viewModel { HomeViewModel(androidApplication(), get(), get(), get()) }
+    viewModel { AppSettingsViewModel(androidApplication(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(androidApplication(), get(), get(), get(), get()) }
     viewModel { AppUpdateViewModel(androidApplication(), get(), get()) }
     viewModel { ProfilesViewModel(androidApplication(), get(), get()) }
-    viewModel { NetworkSettingsViewModel(androidApplication(), get(), get()) }
+    viewModel { NetworkSettingsViewModel(androidApplication(), get(), get(), get()) }
     viewModel { RemoteControllerViewModel(get(), get()) }
-    viewModel { AccessControlViewModel(androidApplication(), get(), get()) }
+    viewModel { AccessControlViewModel(androidApplication(), get(), get(), get()) }
     viewModel { WifiAutomationViewModel(androidApplication(), get(), get()) }
     viewModel { BackupRestoreViewModel(androidApplication(), get()) }
 }
