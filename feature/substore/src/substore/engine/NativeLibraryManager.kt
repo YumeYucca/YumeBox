@@ -30,6 +30,7 @@ import timber.log.Timber
 
 class NativeLibraryManager(context: Context) {
     private val context: Context = context.applicationContext
+    private val LIBRARY_DIR_NAME = "lib"
     private val libraryDir: File
         get() = context.filesDir.resolve(LIBRARY_DIR_NAME)
 
@@ -76,8 +77,6 @@ class NativeLibraryManager(context: Context) {
             )
         }
     }
-
-    private val LIBRARY_DIR_NAME = "lib"
 
     private data class CachedLibraryIdentity(
         val path: String,
