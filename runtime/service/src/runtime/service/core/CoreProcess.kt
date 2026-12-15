@@ -79,7 +79,12 @@ data class VpnTunnel(
  * Egress: in VPN mode the app's own UID stays inside the tunnel so regular app requests are proxied, while each
  * outbound core socket is exempted individually via `SCM_RIGHTS` + [VpnService.protect].
  */
-class CoreProcess(private val context: Context) {
+class CoreProcess(
+    private val context: Context,
+    private val artifacts: CoreArtifacts,
+    private val rootDaemonState: RootDaemonState,
+    private val rootDaemonProbe: RootDaemonProbe,
+) {
     @Volatile private var ownerChannel: Channel? = null
     @Volatile private var ownerExecutor: ExecutorService? = null
 
@@ -403,8 +408,8 @@ class CoreProcess(private val context: Context) {
         val fifo = File(home, ROOT_CONFIG_PIPE).apply { delete() }
         Os.mkfifo(fifo.absolutePath, ROOT_PIPE_MODE)
 
-        val shell = CoreArtifacts.shell(context).absolutePath
-        val coreLibrary = CoreArtifacts.library(context).absolutePath
+        val shell = artifacts.shell(context).absolutePath
+        val coreLibrary = artifacts.library(context).absolutePath
         val logFile = File(home, CORE_LOG).absolutePath
         val command =
             "exec ${quote(shell)} ${CoreArtifacts.LIBRARY_OPTION} ${quote(coreLibrary)} " +
@@ -449,12 +454,12 @@ class CoreProcess(private val context: Context) {
                 pid = pid,
                 secret = secret,
                 mode = mode,
-                startTimeTicks = RootDaemonProbe.startTimeTicks(pid) ?: 0L,
+                startTimeTicks = rootDaemonProbe.startTimeTicks(pid) ?: 0L,
                 launchedAt = System.currentTimeMillis(),
             )
         val paths = fileProviderPaths(config, home)
-        RootDaemonState.saveFileProviders(paths)
-        RootDaemonProbe.commit(record)
+        rootDaemonState.saveFileProviders(paths)
+        rootDaemonProbe.commit(record)
         Timber.tag(TAG).i("root core launched, pid=%d mode=%s", pid, mode)
         return CoreEndpoint(sock, secret, paths).also { current = it }
     }
@@ -521,6 +526,15 @@ class CoreProcess(private val context: Context) {
      * The previous core must be gone before a new one is forked. VPN and root share tun, routes and the controller
      * socket, so a successor that starts during teardown races the predecessor and leaves two mihomo processes up.
      */
+    private fun reapRootDaemon() {
+        val record = rootDaemonState.load() ?: return
+        if (!rootDaemonProbe.reap(record)) {
+            error("root core ${record.pid} is still running")
+        }
+        rootDaemonProbe.discard()
+        running = null
+    }
+
     private fun reapBeforeLaunch() {
         PreviewCoreProcess.stopActive()
         val child = running
@@ -575,8 +589,8 @@ class CoreProcess(private val context: Context) {
         args: Array<String>,
     ): NativeProcess {
         val wd = home.absolutePath
-        val bundled = CoreArtifacts.shell(context).absolutePath
-        val launchArgs = CoreArtifacts.arguments(context, args)
+        val bundled = artifacts.shell(context).absolutePath
+        val launchArgs = artifacts.arguments(context, args)
         return try {
             NativeProcess.start(bundled, launchArgs, workdir = wd)
         } catch (t: Throwable) {
@@ -588,7 +602,7 @@ class CoreProcess(private val context: Context) {
     /** Copy the PIE shell out of nativeLibraryDir into app storage and chmod it executable. */
     @SuppressLint("SetWorldReadable")
     private fun extractBin(): File {
-        val src = CoreArtifacts.shell(context)
+        val src = artifacts.shell(context)
         val dst = File(context.filesDir, "bin/mihomo")
         dst.parentFile?.mkdirs()
         if (!dst.exists() || dst.length() != src.length()) {
@@ -636,7 +650,8 @@ class CoreProcess(private val context: Context) {
         }
 
         /** True when a VPN child or a live root record already owns tun, routes and the socket. */
-        internal fun realCoreReserved(): Boolean = isLocalCoreAlive() || RootDaemonProbe.trackedAlive()
+        internal fun realCoreReserved(rootDaemonProbe: RootDaemonProbe): Boolean =
+            isLocalCoreAlive() || rootDaemonProbe.trackedAlive()
 
         /** True while the non-root VPN child core is alive. */
         fun isLocalCoreAlive(): Boolean = running?.pid?.let(::isVpnProcessAlive) == true
@@ -668,25 +683,29 @@ class CoreProcess(private val context: Context) {
          * Reattach to a live root daemon after an app restart: probe liveness and republish [current] from the
          * persisted secret without relaunching. Returns the mode, or null (clearing stale state).
          */
-        fun reconnectRoot(context: Context): String? = withLifecycleLock {
-            val record = RootDaemonState.load() ?: return@withLifecycleLock null
-            when (RootDaemonProbe.identity(record)) {
+        fun reconnectRoot(
+            context: Context,
+            rootDaemonState: RootDaemonState,
+            rootDaemonProbe: RootDaemonProbe,
+        ): String? = withLifecycleLock {
+            val record = rootDaemonState.load() ?: return@withLifecycleLock null
+            when (rootDaemonProbe.identity(record)) {
                 null -> {
                     null
                 }
 
                 false -> {
-                    RootDaemonProbe.discard()
+                    rootDaemonProbe.discard()
                     null
                 }
 
                 true -> {
-                    RootDaemonProbe.commit(record)
+                    rootDaemonProbe.commit(record)
                     current =
                         CoreEndpoint(
                             context.runtimeHomeDir.resolve(SOCK).absolutePath,
                             record.secret,
-                            RootDaemonState.loadFileProviders(),
+                            rootDaemonState.loadFileProviders(),
                         )
                     record.mode
                 }
@@ -694,7 +713,10 @@ class CoreProcess(private val context: Context) {
         }
 
         /** Stop the root daemon and return only after that pid is gone. */
-        fun stopRoot() = withLifecycleLock { reapRootDaemon() }
+        fun stopRoot(
+            rootDaemonState: RootDaemonState,
+            rootDaemonProbe: RootDaemonProbe,
+        ) = withLifecycleLock { reapRootDaemonForStop(rootDaemonState, rootDaemonProbe) }
 
         private val lifecycleLock = ReentrantLock()
 
@@ -707,12 +729,15 @@ class CoreProcess(private val context: Context) {
             }
         }
 
-        private fun reapRootDaemon() {
-            val record = RootDaemonState.load() ?: return
-            if (!RootDaemonProbe.reap(record)) {
+        private fun reapRootDaemonForStop(
+            rootDaemonState: RootDaemonState,
+            rootDaemonProbe: RootDaemonProbe,
+        ) {
+            val record = rootDaemonState.load() ?: return
+            if (!rootDaemonProbe.reap(record)) {
                 error("root core ${record.pid} is still running")
             }
-            RootDaemonProbe.discard()
+            rootDaemonProbe.discard()
             current = null
         }
 

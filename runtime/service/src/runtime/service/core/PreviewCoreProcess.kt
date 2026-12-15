@@ -1,7 +1,21 @@
 /*
  * This file is part of YumeBox.
  *
- * Copyright (c) YumeYucca 2025 - Present
+ * YumeBox is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Copyright (c)  YumeYucca 2025 - Present
+ *
  */
 
 package com.github.yumeyucca.yumebox.runtime.service.core
@@ -20,13 +34,17 @@ import timber.log.Timber
  * Owns the inspect-only core child. It does not share the root record, the VPN endpoint, or the socket-owner channel. A
  * real core launch reaps this child, and this child does not fork while that core is alive.
  */
-class PreviewCoreProcess(private val context: Context) {
+class PreviewCoreProcess(
+    private val context: Context,
+    private val artifacts: CoreArtifacts,
+    private val rootDaemonProbe: RootDaemonProbe,
+) {
     private var process: NativeProcess? = null
     private var controller: CoreController? = null
 
     fun start(config: String): Unit = CoreProcess.withLifecycleLock {
         synchronized(gate) {
-            if (CoreProcess.realCoreReserved()) {
+            if (CoreProcess.realCoreReserved(rootDaemonProbe)) {
                 error("preview refused while a runtime core is active")
             }
             stopLocked()
@@ -100,9 +118,9 @@ class PreviewCoreProcess(private val context: Context) {
         workdir: File,
         args: Array<String>,
     ): NativeProcess {
-        val launchArgs = CoreArtifacts.previewArguments(context, args)
+        val launchArgs = artifacts.previewArguments(context, args)
         return try {
-            NativeProcess.start(CoreArtifacts.previewShell(context).absolutePath, launchArgs, workdir.absolutePath)
+            NativeProcess.start(artifacts.previewShell(context).absolutePath, launchArgs, workdir.absolutePath)
         } catch (error: Throwable) {
             Timber.tag(TAG).w(error, "preview exec from nativeLibraryDir failed; retrying extracted copy")
             NativeProcess.start(extractBin().absolutePath, launchArgs, workdir.absolutePath)
@@ -110,7 +128,7 @@ class PreviewCoreProcess(private val context: Context) {
     }
 
     private fun extractBin(): File {
-        val source = CoreArtifacts.previewShell(context)
+        val source = artifacts.previewShell(context)
         val target = File(context.filesDir, "bin/preview")
         target.parentFile?.mkdirs()
         if (!target.exists() || target.length() != source.length()) {

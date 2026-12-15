@@ -28,15 +28,15 @@ import java.io.File
  * Root pid checks go through libsu's persistent shell. [CoreProcess] still owns the lifecycle lock and the controller
  * endpoint.
  */
-internal object RootDaemonProbe {
+class RootDaemonProbe(private val state: RootDaemonState) {
     fun trackedAlive(): Boolean {
-        val record = RootDaemonState.load() ?: return false
+        val record = state.load() ?: return false
         if (record.pid <= 0) return false
         return identity(record) != false
     }
 
     fun isAlive(): Boolean {
-        val record = RootDaemonState.load() ?: return false
+        val record = state.load() ?: return false
         val now = SystemClock.elapsedRealtime()
         val cached = liveness
         if (
@@ -77,7 +77,7 @@ internal object RootDaemonProbe {
 
     /** Persists [record] and the liveness cache together. */
     fun commit(record: RootDaemonState.Record) {
-        RootDaemonState.save(record)
+        state.save(record)
         liveness =
             Liveness(
                 pid = record.pid,
@@ -89,7 +89,7 @@ internal object RootDaemonProbe {
 
     /** Drops the persisted record and the liveness cache together. */
     fun discard() {
-        RootDaemonState.clear()
+        state.clear()
         liveness = null
     }
 
@@ -164,9 +164,9 @@ internal object RootDaemonProbe {
     @Volatile private var liveness: Liveness? = null
 
     private val EXECUTABLE_NAMES = setOf(CoreArtifacts.SHELL_NAME, "mihomo")
-    private const val START_TIME_INDEX_AFTER_COMM = 19
-    private const val CACHE_MS = 400L
-    private const val POLL_MS = 50L
-    private const val TERM_ATTEMPTS = 40
-    private const val KILL_ATTEMPTS = 10
+    private val START_TIME_INDEX_AFTER_COMM = 19
+    private val CACHE_MS = 400L
+    private val POLL_MS = 50L
+    private val TERM_ATTEMPTS = 40
+    private val KILL_ATTEMPTS = 10
 }

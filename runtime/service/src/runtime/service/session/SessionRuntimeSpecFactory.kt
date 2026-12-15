@@ -40,11 +40,13 @@ import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
 
 class SessionRuntimeSpecFactory(
     context: Context,
-    private val store: ServiceStore = ServiceStore(),
+    private val store: ServiceStore,
+    private val networkSettings: NetworkSettingsStore,
+    private val importedDao: ImportedDao,
+    private val rootPackageShell: RootPackageShell,
 ) {
     private val context: Context = context.appContextOrSelf
     private val compiledConfigPipeline = CompiledConfigPipeline(this.context)
-    private val networkSettings by lazy { NetworkSettingsStore.shared }
 
     fun createVpnSpec(): RuntimeSpec = createSpec(RunMode.VpnService)
 
@@ -146,7 +148,7 @@ class SessionRuntimeSpecFactory(
                 .mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }
                 .toSet()
         if (selectedPackages.isEmpty()) return emptyList()
-        val rootUidMap = RootPackageShell.queryPackageUidMap(selectedPackages)
+        val rootUidMap = rootPackageShell.queryPackageUidMap(selectedPackages)
         return selectedPackages
             .mapNotNull { pkgKey -> rootUidMap?.get(pkgKey) ?: resolvePackageUid(pkgKey) }
             .filter { it != excludeUid }
@@ -208,6 +210,6 @@ class SessionRuntimeSpecFactory(
 
     private fun requireActiveProfile(): Imported {
         val profileId = store.activeProfile ?: error("No active profile selected")
-        return ImportedDao.queryByUUID(profileId) ?: error("Active profile metadata not found: $profileId")
+        return importedDao.queryByUUID(profileId) ?: error("Active profile metadata not found: $profileId")
     }
 }

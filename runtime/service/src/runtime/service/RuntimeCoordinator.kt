@@ -29,7 +29,6 @@ import android.net.VpnService
 import android.os.SystemClock
 import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
-import com.github.yumeyucca.yumebox.core.Global
 import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.runtime.requireBuiltinGeoAssets
@@ -50,6 +49,7 @@ import com.github.yumeyucca.yumebox.runtime.api.RuntimeState
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeStateMachine
 import com.github.yumeyucca.yumebox.runtime.api.VpnPermissionRequired
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
@@ -64,6 +64,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -91,19 +92,39 @@ import timber.log.Timber
  * core behind, and [state] is the only source of truth — nothing is inferred from service liveness or persisted phase
  * slots.
  */
-object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
-    private const val TAG = "RuntimeCoordinator"
-    private const val VPN_ATTACH_TIMEOUT_MS = 10_000L
-    private const val VPN_DESTROY_TIMEOUT_MS = 3_000L
-    private const val CORE_WATCH_INTERVAL_MS = 500L
-    private const val RELOAD_DEBOUNCE_MS = 150L
-    private const val BACKEND_UNAVAILABLE = "runtime backend unavailable"
-    private const val STOP_FAILED = "runtime stop failed"
+class RuntimeCoordinator(
+    context: Context,
+    val delayStore: ProxyDelayStore,
+    private val remoteControllerStore: RemoteControllerStore,
+    private val serviceStore: ServiceStore,
+    private val importedDao: ImportedDao,
+    private val runtimeStatus: RuntimeStatus,
+    private val specFactory: SessionRuntimeSpecFactory,
+    private val rootRuntime: RootRuntime,
+    private val artifacts: CoreArtifacts,
+    private val appVisibilityTracker: AppVisibilityTracker,
+    private val rootDaemonState: RootDaemonState,
+    private val rootDaemonProbe: RootDaemonProbe,
+    private val failureRecord: RuntimeFailureRecord,
+) : RuntimeControl, PreviewRuntimeControl {
+    private val TAG = "RuntimeCoordinator"
+    private val VPN_ATTACH_TIMEOUT_MS = 10_000L
+    private val VPN_DESTROY_TIMEOUT_MS = 3_000L
+    private val CORE_WATCH_INTERVAL_MS = 500L
+    private val RELOAD_DEBOUNCE_MS = 150L
+    private val BACKEND_UNAVAILABLE = "runtime backend unavailable"
+    private val STOP_FAILED = "runtime stop failed"
 
-    private val context: Context
-        get() = Global.application
+    private val context: Context = context.applicationContext
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Default +
+                CoroutineExceptionHandler { _, error ->
+                    Timber.e(error, "Uncaught failure in RuntimeCoordinator scope")
+                }
+        )
 
     /**
      * All runtime mutations, executed by [operationLoop] one at a time.
@@ -154,11 +175,8 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
      * feed [observePreviewRuntime], and callers only use the operations below.
      */
     private val preview: PreviewRuntimeManager by lazy {
-        PreviewRuntimeManager(context, delayStore)
+        PreviewRuntimeManager(context, delayStore, serviceStore, importedDao, specFactory, artifacts, rootDaemonProbe)
     }
-
-    /** Delay measurements shared by the preview runtime and the node list; one store, one truth. */
-    val delayStore: ProxyDelayStore by lazy { ProxyDelayStore() }
 
     override val nodeState: StateFlow<PreviewNodeState>
         get() = preview.state
@@ -173,7 +191,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
      * no local state never woke the loop. [route] observes both inputs.
      */
     override val route: StateFlow<RuntimeRoute> =
-        combine(state, RemoteControllerStore.observeActive()) { runtime, remote ->
+        combine(state, remoteControllerStore.observeActive()) { runtime, remote ->
                 RuntimeRouteResolver.resolve(runtime, remote)
             }
             .stateIn(scope, SharingStarted.Eagerly, RuntimeRoute.Idle)
@@ -183,11 +201,11 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
      * before it connects the remote backend, so a query made from that coroutine must already see
      * [RuntimeRoute.Remote]. The flow stays the observable projection for preview gating.
      */
-    override fun routeNow(): RuntimeRoute = RuntimeRouteResolver.resolve(state.value, RemoteControllerStore.isActive())
+    override fun routeNow(): RuntimeRoute = RuntimeRouteResolver.resolve(state.value, remoteControllerStore.isActive())
 
     init {
-        RemoteControllerStore.shared.controllerAttached.set(false)
-        RemoteControllerStore.shared.takePausedLocal()
+        remoteControllerStore.controllerAttached.set(false)
+        remoteControllerStore.takePausedLocal()
         scope.launch { operationLoop() }
         scope.launch { reloadLoop() }
         scope.launch { observePreviewRuntime() }
@@ -213,7 +231,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
     }
 
     override suspend fun ensurePreviewRunning() {
-        if (!AppVisibilityTracker.isForeground.value || !usePreviewForNodes()) return
+        if (!appVisibilityTracker.isForeground.value || !usePreviewForNodes()) return
         preview.ensureRunning()
     }
 
@@ -231,7 +249,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
      * leave an unreferenced child process behind just because the route did not emit.
      */
     override suspend fun resumePreviewWhenEligible() {
-        if (!AppVisibilityTracker.isForeground.value || !usePreviewForNodes()) {
+        if (!appVisibilityTracker.isForeground.value || !usePreviewForNodes()) {
             withContext(Dispatchers.IO) { preview.stop() }
             return
         }
@@ -244,7 +262,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
 
     private fun observePreviewRuntime() {
         scope.launch {
-            combine(AppVisibilityTracker.isForeground, route) { foreground, current ->
+            combine(appVisibilityTracker.isForeground, route) { foreground, current ->
                     foreground to current
                 }
                 .collectLatest { (foreground, currentRoute) ->
@@ -412,7 +430,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         val rootMode =
             try {
                 withContext(Dispatchers.IO) {
-                        runCatching { CoreProcess.reconnectRoot(context) }
+                        runCatching { CoreProcess.reconnectRoot(context, rootDaemonState, rootDaemonProbe) }
                             .onFailure { error ->
                                 if (error is CancellationException) throw error
                                 Timber.tag(TAG).w(error, "Root daemon reconnect probe failed")
@@ -425,13 +443,13 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                 throw error
             }
         if (rootMode != null) {
-            StatusProvider.currentProfile =
+            runtimeStatus.currentProfile =
                 withContext(Dispatchers.IO) {
-                    ServiceStore().activeProfile?.let { uuid ->
-                        ImportedDao.queryByUUID(uuid)?.let { ProfileNameUtils.resolveDisplayName(it.name, it.source) }
+                    serviceStore.activeProfile?.let { uuid ->
+                        importedDao.queryByUUID(uuid)?.let { ProfileNameUtils.resolveDisplayName(it.name, it.source) }
                     }
                 }
-            val launchedAt = RootDaemonState.load()?.launchedAt?.takeIf { it > 0L }
+            val launchedAt = rootDaemonState.load()?.launchedAt?.takeIf { it > 0L }
             publish(RuntimeOwner.RootDaemon, rootMode, RuntimePhase.Running, startedAt = launchedAt)
             try {
                 RootForegroundService.start(context)
@@ -439,7 +457,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
             onRunning(RuntimeOwner.RootDaemon)
             return
         }
-        RuntimeFailureRecord.load()?.let { failure ->
+        failureRecord.load()?.let { failure ->
             publish(
                 RuntimeOwner.None,
                 failure.mode,
@@ -493,7 +511,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         swapsRoot: Boolean,
         reloading: Boolean = false,
     ) {
-        RuntimeFailureRecord.clear()
+        failureRecord.clear()
         startJob = currentCoroutineContext()[Job]
         val startedAt = System.currentTimeMillis()
         specReadAt = SystemClock.elapsedRealtime()
@@ -517,7 +535,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
 
                 else -> {
                     RootForegroundService.start(context)
-                    withContext(Dispatchers.IO) { RootRuntime.start(context, mode) }
+                    withContext(Dispatchers.IO) { rootRuntime.start(context, mode) }
                 }
             }
             publish(owner, mode, RuntimePhase.Running, startedAt = startedAt)
@@ -561,7 +579,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         previous: RuntimeState,
         lastError: String?,
     ): Boolean {
-        if (!swapsRoot || !withContext(Dispatchers.IO) { RootDaemonProbe.trackedAlive() }) {
+        if (!swapsRoot || !withContext(Dispatchers.IO) { rootDaemonProbe.trackedAlive() }) {
             return false
         }
         publish(
@@ -580,9 +598,9 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
             .beginSession(RuntimeLog.Type.Launcher, "request start source=$source mode=VpnService")
         val service = vpnService ?: awaitVpnService()
         activeVpn = service
-        val spec = withContext(Dispatchers.IO) { SessionRuntimeSpecFactory(context).createVpnSpec() }
+        val spec = withContext(Dispatchers.IO) { specFactory.createVpnSpec() }
         service.session.start(spec)
-        StatusProvider.currentProfile = spec.profileName
+        runtimeStatus.currentProfile = spec.profileName
     }
 
     private suspend fun awaitVpnService(): TunService {
@@ -607,7 +625,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
             if (reason != null) publish(RuntimeOwner.None, current.mode, RuntimePhase.Idle, lastError = reason)
             return
         }
-        RuntimeFailureRecord.clear()
+        failureRecord.clear()
         publish(current.owner, current.mode, RuntimePhase.Stopping, startedAt = current.startedAt)
         var stopped = false
         try {
@@ -635,8 +653,8 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         val current = stateMachine.state.value
         if (current.phase != RuntimePhase.Running) return
         val mode = current.mode ?: return
-        val activeProfile = ServiceStore().activeProfile
-        if (activeProfile == null || !withContext(Dispatchers.IO) { ImportedDao.exists(activeProfile) }) {
+        val activeProfile = serviceStore.activeProfile
+        if (activeProfile == null || !withContext(Dispatchers.IO) { importedDao.exists(activeProfile) }) {
             stopOperation("active profile is no longer available")
             return
         }
@@ -679,13 +697,13 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         specReadAt = SystemClock.elapsedRealtime()
         startJob = currentCoroutineContext()[Job]
         try {
-            val spec = withContext(Dispatchers.IO) { SessionRuntimeSpecFactory(context).createVpnSpec() }
+            val spec = withContext(Dispatchers.IO) { specFactory.createVpnSpec() }
             service.session.reload(spec)
-            StatusProvider.currentProfile = spec.profileName
+            runtimeStatus.currentProfile = spec.profileName
             publish(current.copy(reloading = false, real = current.real.copy(lastError = null)))
         } catch (error: ReloadRejectedException) {
-            ServiceStore().activeProfile = UUID.fromString(error.restored.profileUuid)
-            StatusProvider.currentProfile = error.restored.profileName
+            serviceStore.activeProfile = UUID.fromString(error.restored.profileUuid)
+            runtimeStatus.currentProfile = error.restored.profileName
             publish(current.copy(reloading = false, real = current.real.copy(lastError = error.message)))
         } catch (error: CancellationException) {
             throw error
@@ -710,7 +728,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         val alive =
             when (current.owner) {
                 RuntimeOwner.VpnService -> CoreProcess.isLocalCoreAlive()
-                RuntimeOwner.RootDaemon -> withContext(Dispatchers.IO) { RootDaemonProbe.isAlive() }
+                RuntimeOwner.RootDaemon -> withContext(Dispatchers.IO) { rootDaemonProbe.isAlive() }
                 else -> true
             }
         if (alive) return
@@ -777,7 +795,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
 
             RuntimeOwner.RootDaemon -> {
                 try {
-                    withContext(Dispatchers.IO) { CoreProcess.stopRoot() }
+                    withContext(Dispatchers.IO) { CoreProcess.stopRoot(rootDaemonState, rootDaemonProbe) }
                 } finally {
                     RootForegroundService.stop(context)
                 }
@@ -836,7 +854,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         owner: RuntimeOwner = RuntimeOwner.None,
     ) {
         Timber.tag(TAG).e("%s runtime failed: %s", mode, message)
-        RuntimeFailureRecord.save(mode, message)
+        failureRecord.save(mode, message)
         publish(owner, mode, RuntimePhase.Failed, lastError = message)
     }
 
@@ -879,10 +897,11 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
         }
 
     private fun registerConfigReceiver() {
+        val profileChanged = Intents.actionProfileChanged(context.packageName)
         val filter =
             IntentFilter().apply {
-                addAction(Intents.ACTION_PROFILE_CHANGED)
-                addAction(Intents.ACTION_OVERRIDE_CHANGED)
+                addAction(profileChanged)
+                addAction(Intents.actionOverrideChanged(context.packageName))
             }
         ContextCompat.registerReceiver(
             context,
@@ -892,7 +911,7 @@ object RuntimeCoordinator : RuntimeControl, PreviewRuntimeControl {
                     intent: Intent?,
                 ) {
                     val affectsRuntime =
-                        intent?.action != Intents.ACTION_PROFILE_CHANGED ||
+                        intent?.action != profileChanged ||
                             intent.getBooleanExtra(Intents.EXTRA_AFFECTS_RUNTIME, true)
                     if (affectsRuntime) scheduleReload(SystemClock.elapsedRealtime())
                 }

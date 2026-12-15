@@ -25,7 +25,7 @@ import com.github.yumeyucca.yumebox.runtime.api.FetchObserver
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.runtime.api.ProfileUpdateReport
 import com.github.yumeyucca.yumebox.runtime.api.ProviderPrefetchReport
-import com.github.yumeyucca.yumebox.runtime.service.StatusProvider
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeStatus
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
 import com.github.yumeyucca.yumebox.runtime.service.util.sendProfileChanged
@@ -41,7 +41,12 @@ import timber.log.Timber
  * Orchestrates profile update/delete: locks, staging commit/rollback, subscription fetch, and best-effort external
  * provider prefetch. Heavy lifting lives in focused modules under this package.
  */
-object ProfileProcessor {
+class ProfileProcessor(
+    private val importedDao: ImportedDao,
+    private val serviceStore: ServiceStore,
+    private val runtimeStatus: RuntimeStatus,
+    private val configTester: ProfileConfigTester,
+) {
     /** Serializes every profile list read-modify-write, including [ProfileService]'s create/clone/patch. */
     internal val profileLock = Mutex()
     private val processLock = Mutex()
@@ -65,7 +70,7 @@ object ProfileProcessor {
                 val backupDir = context.importedDir.resolve("$uuid.backup")
                 val snapshot = profileLock.withLock {
                     val imported =
-                        ImportedDao.queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
+                        importedDao.queryByUUID(uuid) ?: throw IllegalArgumentException("profile $uuid not found")
 
                     if (!targetDir.exists() && backupDir.exists()) {
                         if (!backupDir.renameTo(targetDir)) {
@@ -118,7 +123,7 @@ object ProfileProcessor {
                         check(stagedMain.isFile && stagedMain.length() > 0L) {
                             "Profile import produced no config.yaml: ${snapshot.imported.uuid}"
                         }
-                        ProfileConfigTester.validateMainConfigOrThrow(context, stagedMain)
+                        configTester.validateMainConfigOrThrow(context, stagedMain)
                     }
 
                     providerReport =
@@ -143,7 +148,7 @@ object ProfileProcessor {
 
                     var committed = false
                     profileLock.withLock {
-                        if (!ImportedDao.exists(snapshot.imported.uuid)) return@withLock
+                        if (!importedDao.exists(snapshot.imported.uuid)) return@withLock
                         pendingDir.deleteRecursively()
                         backupDir.deleteRecursively()
                         var backedUp = false
@@ -188,7 +193,7 @@ object ProfileProcessor {
                                     snapshot.imported.createdAt,
                                     ageSecretKey = snapshot.imported.ageSecretKey,
                                 )
-                            ImportedDao.update(updated)
+                            importedDao.update(updated)
                             committed = true
                             backupDir.deleteRecursively()
                         } catch (error: Exception) {
@@ -210,21 +215,20 @@ object ProfileProcessor {
                     if (committed) {
                         context.sendProfileChanged(
                             snapshot.imported.uuid,
-                            affectsRuntime = ServiceStore().activeProfile == snapshot.imported.uuid,
+                            affectsRuntime = serviceStore.activeProfile == snapshot.imported.uuid,
                         )
                     }
 
                     ProfileUpdateReport(providers = providerReport)
                 } catch (error: Exception) {
                     profileLock.withLock {
-                        if (!snapshot.hasCommittedConfig && ImportedDao.exists(snapshot.imported.uuid)) {
-                            val store = ServiceStore()
-                            val affectsRuntime = store.activeProfile == snapshot.imported.uuid
+                        if (!snapshot.hasCommittedConfig && importedDao.exists(snapshot.imported.uuid)) {
+                            val affectsRuntime = serviceStore.activeProfile == snapshot.imported.uuid
                             if (affectsRuntime) {
-                                store.activeProfile = null
-                                StatusProvider.currentProfile = null
+                                serviceStore.activeProfile = null
+                                runtimeStatus.currentProfile = null
                             }
-                            ImportedDao.remove(snapshot.imported.uuid)
+                            importedDao.remove(snapshot.imported.uuid)
                             targetDir.deleteRecursively()
                             context.sendProfileChanged(
                                 snapshot.imported.uuid,
@@ -257,13 +261,12 @@ object ProfileProcessor {
     ) {
         withContext(Dispatchers.IO + NonCancellable) {
             profileLock.withLock {
-                val store = ServiceStore()
-                val affectsRuntime = store.activeProfile == uuid
+                val affectsRuntime = serviceStore.activeProfile == uuid
                 if (affectsRuntime) {
-                    store.activeProfile = null
-                    StatusProvider.currentProfile = null
+                    serviceStore.activeProfile = null
+                    runtimeStatus.currentProfile = null
                 }
-                ImportedDao.remove(uuid)
+                importedDao.remove(uuid)
 
                 val imported = context.importedDir.resolve(uuid.toString())
                 imported.deleteRecursively()

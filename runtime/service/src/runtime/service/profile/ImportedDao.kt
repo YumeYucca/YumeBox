@@ -22,38 +22,37 @@ package com.github.yumeyucca.yumebox.runtime.service.profile
 
 import java.util.*
 
-object ImportedDao {
-    fun queryByUUID(uuid: UUID): Imported? =
-        synchronized(ProfileStore) { ProfileStore.loadImported().find { it.uuid == uuid } }
+class ImportedDao(private val store: ProfileStore) {
+    fun queryByUUID(uuid: UUID): Imported? = synchronized(store) { store.loadImported().find { it.uuid == uuid } }
 
     fun insert(imported: Imported): Long =
-        synchronized(ProfileStore) {
-            val list = ProfileStore.loadImported().toMutableList()
+        synchronized(store) {
+            val list = store.loadImported().toMutableList()
             list.add(imported)
-            ProfileStore.saveImported(list)
+            store.saveImported(list)
             1L
         }
 
     fun update(imported: Imported) =
-        synchronized(ProfileStore) {
-            val list = ProfileStore.loadImported().toMutableList()
+        synchronized(store) {
+            val list = store.loadImported().toMutableList()
             val index = list.indexOfFirst { it.uuid == imported.uuid }
             if (index >= 0) {
                 list[index] = imported
-                ProfileStore.saveImported(list)
+                store.saveImported(list)
             }
         }
 
     fun remove(uuid: UUID) =
-        synchronized(ProfileStore) {
-            val list = ProfileStore.loadImported().toMutableList()
+        synchronized(store) {
+            val list = store.loadImported().toMutableList()
             list.removeAll { it.uuid == uuid }
-            ProfileStore.saveImported(list)
+            store.saveImported(list)
         }
 
-    fun exists(uuid: UUID): Boolean = synchronized(ProfileStore) { ProfileStore.loadImported().any { it.uuid == uuid } }
+    fun exists(uuid: UUID): Boolean = synchronized(store) { store.loadImported().any { it.uuid == uuid } }
 
-    fun queryAllUUIDs(): List<UUID> = synchronized(ProfileStore) { ProfileStore.loadImported().map { it.uuid } }
+    fun queryAllUUIDs(): List<UUID> = synchronized(store) { store.loadImported().map { it.uuid } }
 
-    fun queryAll(): List<Imported> = synchronized(ProfileStore) { ProfileStore.loadImported() }
+    fun queryAll(): List<Imported> = synchronized(store) { store.loadImported() }
 }

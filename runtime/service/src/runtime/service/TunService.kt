@@ -24,26 +24,66 @@ import android.content.Intent
 import android.net.VpnService
 import androidx.core.app.ServiceCompat
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
-import com.github.yumeyucca.yumebox.runtime.api.initializeServiceGlobal
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.service.notification.ServiceNotificationManager
 import com.github.yumeyucca.yumebox.runtime.service.session.VpnSession
 import com.github.yumeyucca.yumebox.runtime.service.util.cancelAndJoinBlocking
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
+import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
+import com.github.yumeyucca.yumebox.core.util.PollingTimers
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
+import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
+import com.github.yumeyucca.yumebox.runtime.service.shizuku.ShizukuManager
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
+import timber.log.Timber
 
 /**
  * Android host of the VPN core. It only owns what Android requires of a VpnService (the foreground notification, revoke
  * and destroy callbacks); [RuntimeCoordinator] decides when the [session] starts, reloads and stops.
  */
-class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.Default) {
-    internal val session by lazy { VpnSession(this) }
-    private val notificationManager by lazy { ServiceNotificationManager(this, ServiceNotificationManager.vpnConfig) }
+class TunService :
+    VpnService(),
+    KoinComponent,
+    CoroutineScope by CoroutineScope(
+        Dispatchers.Default +
+            CoroutineExceptionHandler { _, error -> Timber.e(error, "Uncaught failure in TunService scope") }
+    ) {
+    internal val session by lazy {
+        VpnSession(
+            this,
+            get<NetworkSettingsStore>(),
+            get<CoreArtifacts>(),
+            get<RuntimeComponents>(),
+            get<RootDaemonState>(),
+            get<RootDaemonProbe>(),
+        )
+    }
+    private val coordinator by lazy { get<RuntimeCoordinator>() }
+    private val notificationManager by lazy {
+        ServiceNotificationManager(
+            this,
+            ServiceNotificationManager.vpnConfig,
+            get<ServiceStore>(),
+            get<AppSettingsStore>(),
+            get<ImportedDao>(),
+            coordinator,
+            get<RuntimeComponents>(),
+            get<ShizukuManager>(),
+            get<PollingTimers>(),
+        )
+    }
     private var notificationJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
-        initializeServiceGlobal(appContextOrSelf)
         notificationManager.createChannel()
         startForeground(
             ServiceNotificationManager.vpnConfig.notificationId,
@@ -55,7 +95,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         if (notificationJob?.isActive != true) {
             notificationJob = notificationManager.startTrafficUpdate(this)
         }
-        RuntimeCoordinator.onVpnServiceStarted(this)
+        coordinator.onVpnServiceStarted(this)
         return START_REDELIVER_INTENT
     }
 
@@ -69,7 +109,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     }
 
     override fun onRevoke() {
-        RuntimeCoordinator.onVpnRevoked(this)
+        coordinator.onVpnRevoked(this)
         super.onRevoke()
     }
 
@@ -77,7 +117,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         notificationJob?.cancel()
         notificationJob = null
         notificationManager.release()
-        RuntimeCoordinator.onVpnServiceDestroyed(this)
+        coordinator.onVpnServiceDestroyed(this)
         super.onDestroy()
         cancelAndJoinBlocking()
     }

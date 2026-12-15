@@ -34,7 +34,7 @@ val File.directoryLastModified: Long?
 
 fun Context.sendProfileChanged(uuid: UUID, affectsRuntime: Boolean) {
     val intent =
-        Intent(Intents.ACTION_PROFILE_CHANGED)
+        Intent(Intents.actionProfileChanged(packageName))
             .putExtra(Intents.EXTRA_UUID, uuid.toString())
             .putExtra(Intents.EXTRA_AFFECTS_RUNTIME, affectsRuntime)
             .setPackage(packageName)

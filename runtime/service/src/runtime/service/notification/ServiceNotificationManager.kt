@@ -41,15 +41,15 @@ import com.github.yumeyucca.yumebox.data.model.NotificationDisplaySettings
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.domain.model.resolvePrimaryNode
 import com.github.yumeyucca.yumebox.domain.model.toInfo
-import com.github.yumeyucca.yumebox.runtime.api.Components
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.service.R
 import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
+import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.profile.Imported
-import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
 import com.github.yumeyucca.yumebox.runtime.service.shizuku.ShizukuManager
 import com.github.yumeyucca.yumebox.runtime.service.util.ServiceLogoIcons
 import com.tencent.mmkv.MMKV
@@ -65,6 +65,13 @@ import kotlinx.coroutines.withContext
 class ServiceNotificationManager(
     private val service: Service,
     private val config: Config,
+    private val serviceStore: ServiceStore,
+    private val appSettings: AppSettingsStore,
+    private val importedDao: ImportedDao,
+    private val coordinator: RuntimeCoordinator,
+    private val components: RuntimeComponents,
+    private val shizukuManager: ShizukuManager,
+    private val pollingTimers: PollingTimers,
 ) {
     data class Config(
         val notificationId: Int,
@@ -72,8 +79,6 @@ class ServiceNotificationManager(
         val channelName: String,
     )
 
-    private val serviceStore by lazy { ServiceStore() }
-    private val appSettings by lazy { AppSettingsStore.shared }
     private val notificationManager by lazy { NotificationManagerCompat.from(service) }
     @Volatile private var released = false
 
@@ -110,7 +115,7 @@ class ServiceNotificationManager(
     fun startTrafficUpdate(scope: CoroutineScope): Job =
         scope.launch(Dispatchers.IO) {
             try {
-                PollingTimers.ticks(PollingTimerSpecs.ServiceTrafficNotification).collect {
+                pollingTimers.ticks(PollingTimerSpecs.ServiceTrafficNotification).collect {
                     refreshRunningNotification()
                 }
             } finally {
@@ -226,14 +231,14 @@ class ServiceNotificationManager(
 
     private suspend fun acquireBypass(): Boolean {
         if (bypassAcquired) return true
-        if (!ShizukuManager.acquireXmsfBypass(service)) return false
+        if (!shizukuManager.acquireXmsfBypass(service)) return false
         bypassAcquired = true
         return true
     }
 
     private suspend fun releaseBypass(): Boolean {
         if (!bypassAcquired) return true
-        if (!ShizukuManager.releaseXmsfBypass(service)) return false
+        if (!shizukuManager.releaseXmsfBypass(service)) return false
         bypassAcquired = false
         return true
     }
@@ -262,7 +267,7 @@ class ServiceNotificationManager(
                 service,
                 0,
                 Intent().apply {
-                    component = Components.MAIN_ACTIVITY
+                    component = components.mainActivity
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -276,8 +281,8 @@ class ServiceNotificationManager(
                 service,
                 1,
                 Intent().apply {
-                    component = Components.MAIN_ACTIVITY
-                    data = Uri.parse(Components.PROXY_PAGE_DEEP_LINK)
+                    component = components.mainActivity
+                    data = Uri.parse(RuntimeComponents.PROXY_PAGE_DEEP_LINK)
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -332,7 +337,7 @@ class ServiceNotificationManager(
             )
         }
 
-    private fun resolveProfile(): Imported? = serviceStore.activeProfile?.let { ImportedDao.queryByUUID(it) }
+    private fun resolveProfile(): Imported? = serviceStore.activeProfile?.let { importedDao.queryByUUID(it) }
 
     private suspend fun resolveCurrentNode(core: CoreApi): String? {
         val now = SystemClock.elapsedRealtime()
@@ -349,7 +354,7 @@ class ServiceNotificationManager(
     private fun shouldShowTrafficNotification(): Boolean = appSettings.showTrafficNotification.value
 
     private fun isIslandEnabled(): Boolean =
-        RuntimeCoordinator.routeNow() != RuntimeRoute.Remote &&
+        coordinator.routeNow() != RuntimeRoute.Remote &&
             appSettings.superIslandEnabled.value &&
             HyperOsIsland.isSupported()
 

@@ -27,22 +27,27 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
-import com.github.yumeyucca.yumebox.runtime.api.initializeServiceGlobal
 import com.tencent.mmkv.MMKV
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
+import org.koin.core.context.GlobalContext
 
 /**
  * Runs before `Application.onCreate`: initializes MMKV and pre-creates the stores the root daemon shares with the app.
  * Runtime state itself lives in [RuntimeCoordinator].
  */
-class StatusProvider : ContentProvider() {
+class StatusProvider : ContentProvider(), KoinComponent {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? =
         when (method) {
-            METHOD_CURRENT_PROFILE ->
-                if (RuntimeCoordinator.state.value.phase == RuntimePhase.Running) {
-                    Bundle().apply { putString("name", currentProfile) }
+            METHOD_CURRENT_PROFILE -> {
+                val koin = GlobalContext.getOrNull() ?: return null
+                val coordinator = koin.get<RuntimeCoordinator>()
+                if (coordinator.state.value.phase == RuntimePhase.Running) {
+                    Bundle().apply { putString("name", koin.get<RuntimeStatus>().currentProfile) }
                 } else {
                     null
                 }
+            }
 
             else -> super.call(method, arg, extras)
         }
@@ -72,7 +77,6 @@ class StatusProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         try {
             val app = context?.applicationContext as? Application ?: return true
-            initializeServiceGlobal(app)
             MMKV.initialize(app)
             listOf("service", "network_settings", "profiles", "root_tun_state").forEach { id ->
                 try {
@@ -93,7 +97,5 @@ class StatusProvider : ContentProvider() {
 
         private val legacyRuntimeFiles =
             listOf("service_running.lock", "service_autostart.lock", "service_running_mode.txt")
-
-        @Volatile var currentProfile: String? = null
     }
 }

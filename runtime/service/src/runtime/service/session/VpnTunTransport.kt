@@ -29,9 +29,12 @@ import android.os.Build
 import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
-import com.github.yumeyucca.yumebox.runtime.api.Components
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.currentAndroidUserId
 import com.github.yumeyucca.yumebox.runtime.service.R
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.VpnTunnel
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
@@ -41,10 +44,14 @@ import java.net.InetAddress
 
 class VpnTunTransport(
     private val vpnService: VpnService,
-    private val settings: NetworkSettingsStore = NetworkSettingsStore.shared,
+    private val settings: NetworkSettingsStore,
+    artifacts: CoreArtifacts,
+    private val components: RuntimeComponents,
+    rootDaemonState: RootDaemonState,
+    rootDaemonProbe: RootDaemonProbe,
 ) {
     private val log = RuntimeLog.writer(vpnService, RuntimeLog.Source.LocalTun)
-    private val core = CoreProcess(vpnService)
+    private val core = CoreProcess(vpnService, artifacts, rootDaemonState, rootDaemonProbe)
 
     /** Blocking: reaps any previous core, establishes the tun and forks the child with [runtime]. */
     fun start(runtime: LoadedRuntime) {
@@ -76,7 +83,7 @@ class VpnTunTransport(
                     vpnService,
                     R.id.nf_vpn_status,
                     Intent()
-                        .setComponent(Components.MAIN_ACTIVITY)
+                        .setComponent(components.mainActivity)
                         .addFlags(
                             Intent.FLAG_ACTIVITY_NEW_TASK or
                                 Intent.FLAG_ACTIVITY_CLEAR_TOP or

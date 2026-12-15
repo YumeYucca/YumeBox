@@ -22,7 +22,12 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.net.VpnService
 import android.os.SystemClock
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
 import kotlinx.coroutines.CancellationException
@@ -33,10 +38,17 @@ import kotlinx.coroutines.withContext
  * The VPN data plane of one `TunService` instance: one compile per start/reload, one fork, then a `/group` readiness
  * probe. Callers serialize all calls; cancellation aborts between the blocking steps.
  */
-internal class VpnSession(service: VpnService) {
+internal class VpnSession(
+    service: VpnService,
+    settings: NetworkSettingsStore,
+    artifacts: CoreArtifacts,
+    components: RuntimeComponents,
+    rootDaemonState: RootDaemonState,
+    rootDaemonProbe: RootDaemonProbe,
+) {
     private val context = service.appContextOrSelf
     private val pipeline = CompiledConfigPipeline(context)
-    private val transport = VpnTunTransport(service)
+    private val transport = VpnTunTransport(service, settings, artifacts, components, rootDaemonState, rootDaemonProbe)
     private val log = RuntimeLog.writer(context, RuntimeLog.Source.LocalTun)
 
     @Volatile private var loaded: LoadedRuntime? = null

@@ -22,10 +22,10 @@ package com.github.yumeyucca.yumebox.runtime.service.profile
 
 import java.util.*
 
-fun generateProfileUUID(): UUID {
+fun generateProfileUUID(importedDao: ImportedDao): UUID {
     var result = UUID.randomUUID()
 
-    while (ImportedDao.exists(result)) {
+    while (importedDao.exists(result)) {
         result = UUID.randomUUID()
     }
 

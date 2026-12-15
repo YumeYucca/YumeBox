@@ -16,40 +16,69 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
-import com.github.yumeyucca.yumebox.runtime.api.initializeServiceGlobal
 import com.github.yumeyucca.yumebox.runtime.service.notification.ServiceNotificationManager
 import com.github.yumeyucca.yumebox.runtime.service.util.cancelAndJoinBlocking
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
+import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
+import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
+import com.github.yumeyucca.yumebox.core.util.PollingTimers
+import com.github.yumeyucca.yumebox.runtime.service.shizuku.ShizukuManager
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
+import timber.log.Timber
 
 /**
  * Foreground notification host for the detached root Tun daemon. The core itself remains a root-owned process so it can
  * survive an app process restart; this service only owns Android's user-visible lifecycle and traffic notification.
  */
-class RootForegroundService : Service(), CoroutineScope by CoroutineScope(Dispatchers.Default) {
-    private val notificationManager by lazy { ServiceNotificationManager(this, ServiceNotificationManager.rootConfig) }
+class RootForegroundService :
+    Service(),
+    KoinComponent,
+    CoroutineScope by CoroutineScope(
+        Dispatchers.Default +
+            CoroutineExceptionHandler { _, error ->
+                Timber.e(error, "Uncaught failure in RootForegroundService scope")
+            }
+    ) {
+    private val coordinator by lazy { get<RuntimeCoordinator>() }
+    private val notificationManager by lazy {
+        ServiceNotificationManager(
+            this,
+            ServiceNotificationManager.rootConfig,
+            get<ServiceStore>(),
+            get<AppSettingsStore>(),
+            get<ImportedDao>(),
+            coordinator,
+            get<RuntimeComponents>(),
+            get<ShizukuManager>(),
+            get<PollingTimers>(),
+        )
+    }
     private var notificationJob: Job? = null
 
     private var remoteStartRejected = false
 
     override fun onCreate() {
         super.onCreate()
-        initializeServiceGlobal(appContextOrSelf)
         notificationManager.createChannel()
         startForeground(
             ServiceNotificationManager.rootConfig.notificationId,
             notificationManager.createInitialNotification(),
         )
-        if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
+        if (coordinator.routeNow() == RuntimeRoute.Remote) {
             remoteStartRejected = true
             stopSelf()
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (remoteStartRejected && RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
+        if (remoteStartRejected && coordinator.routeNow() == RuntimeRoute.Remote) {
             stopSelf(startId)
             return START_NOT_STICKY
         }

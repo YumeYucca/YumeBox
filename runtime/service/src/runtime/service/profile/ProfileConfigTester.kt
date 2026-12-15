@@ -35,14 +35,14 @@ import timber.log.Timber
  *
  * This test is the gate that decides whether a subscription is importable at all.
  */
-internal object ProfileConfigTester {
-    private const val TAG = "ProfileConfigTester"
-    private const val TIMEOUT_MS = 20_000L
-    private const val MAX_ERROR_CHARS = 400
-    private const val MAX_OUTPUT_CHARS = 64 * 1024
-    private const val OUTPUT_BUFFER_CHARS = 4096
-    private const val CORE_FATAL_PREFIX = "mihomo:"
-    private const val TEST_FAILED_MARKER = "test failed:"
+class ProfileConfigTester(private val artifacts: CoreArtifacts) {
+    private val TAG = "ProfileConfigTester"
+    private val TIMEOUT_MS = 20_000L
+    private val MAX_ERROR_CHARS = 400
+    private val MAX_OUTPUT_CHARS = 64 * 1024
+    private val OUTPUT_BUFFER_CHARS = 4096
+    private val CORE_FATAL_PREFIX = "mihomo:"
+    private val TEST_FAILED_MARKER = "test failed:"
 
     fun validateMainConfigOrThrow(context: Context, configFile: File) {
         validateMainConfig(context, configFile).getOrThrow()
@@ -69,7 +69,7 @@ internal object ProfileConfigTester {
                 ProcessBuilder(
                         binary.absolutePath,
                         CoreArtifacts.LIBRARY_OPTION,
-                        CoreArtifacts.library(context).absolutePath,
+                        artifacts.library(context).absolutePath,
                         "--test",
                         "--home",
                         homeDir.absolutePath,
@@ -136,7 +136,7 @@ internal object ProfileConfigTester {
     private fun reject(error: Throwable): Result<Unit> = Result.failure(error)
 
     private fun resolveCoreBinary(context: Context): File? {
-        val bundled = CoreArtifacts.shell(context)
+        val bundled = artifacts.shell(context)
         if (bundled.isFile && bundled.canExecute()) {
             return bundled
         }
@@ -145,7 +145,7 @@ internal object ProfileConfigTester {
 
     @SuppressLint("SetWorldReadable")
     private fun extractBin(context: Context): File {
-        val src = CoreArtifacts.shell(context)
+        val src = artifacts.shell(context)
         val dst = File(context.filesDir, "bin/mihomo")
         dst.parentFile?.mkdirs()
         if (!dst.exists() || dst.length() != src.length()) {

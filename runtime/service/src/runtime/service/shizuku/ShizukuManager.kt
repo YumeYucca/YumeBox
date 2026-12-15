@@ -40,19 +40,19 @@ import rikka.shizuku.SystemServiceHelper
  * `rikka.shizuku.ShizukuProvider` (declared in the app manifest) initializes it in its `onCreate`, which runs before
  * `Application.onCreate`.
  */
-object ShizukuManager {
-    private const val TAG = "YumeBoxShizuku"
-    private const val XMSF_PACKAGE = "com.xiaomi.xmsf"
-    private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
-    private const val PERMISSION_REQUEST_CODE = 1001
-    private const val USER_SERVICE_VERSION = 2
-    private const val BIND_TIMEOUT_SECONDS = 3L
+class ShizukuManager {
+    private val TAG = "YumeBoxShizuku"
+    private val XMSF_PACKAGE = "com.xiaomi.xmsf"
+    private val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+    private val PERMISSION_REQUEST_CODE = 1001
+    private val USER_SERVICE_VERSION = 2
+    private val BIND_TIMEOUT_SECONDS = 3L
 
     /**
      * Packed builds keep this class in the APK's loader DEX (see :pack), because the packed payload below
      * /data/user/0/<pkg> is not readable for the shell user Shizuku runs as.
      */
-    private const val LOADER_USER_SERVICE_CLASS = "com.github.yumeyucca.yumebox.loader.ShizukuUserService"
+    private val LOADER_USER_SERVICE_CLASS = "com.github.yumeyucca.yumebox.loader.ShizukuUserService"
 
     private val userServiceClass: String by lazy {
         runCatching { Class.forName(LOADER_USER_SERVICE_CLASS) }

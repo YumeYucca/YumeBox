@@ -30,11 +30,10 @@ import com.tencent.mmkv.MMKV
  * record is meaningful; anything else found under these keys is a leftover of the old persisted phase slot and is
  * dropped on read.
  */
-internal object RuntimeFailureRecord {
+class RuntimeFailureRecord(private val cache: MMKV) {
     data class Failure(val mode: RunMode, val error: String)
 
     fun load(): Failure? {
-        val cache = cache()
         LEGACY_KEYS.forEach(cache::removeValueForKey)
         val phase = cache.decodeString(KEY_PHASE)
         val mode = enumByNameOrNull<RunMode>(cache.decodeString(KEY_MODE))
@@ -48,7 +47,7 @@ internal object RuntimeFailureRecord {
     }
 
     fun save(mode: RunMode, error: String) {
-        cache().apply {
+        cache.apply {
             encode(KEY_MODE, mode.name)
             encode(KEY_PHASE, RuntimePhase.Failed.name)
             encode(KEY_AT, System.currentTimeMillis())
@@ -57,7 +56,7 @@ internal object RuntimeFailureRecord {
     }
 
     fun clear() {
-        cache().apply {
+        cache.apply {
             removeValueForKey(KEY_MODE)
             removeValueForKey(KEY_PHASE)
             removeValueForKey(KEY_AT)
@@ -65,13 +64,10 @@ internal object RuntimeFailureRecord {
         }
     }
 
-    private fun cache(): MMKV = MMKV.mmkvWithID(SERVICE_CACHE_ID, MMKV.MULTI_PROCESS_MODE)
-
-    private const val SERVICE_CACHE_ID = "service_cache"
-    private const val KEY_MODE = "local_runtime_mode"
-    private const val KEY_PHASE = "local_runtime_phase"
-    private const val KEY_AT = "local_runtime_started_at"
-    private const val KEY_LAST_ERROR = "local_runtime_last_error"
+    private val KEY_MODE = "local_runtime_mode"
+    private val KEY_PHASE = "local_runtime_phase"
+    private val KEY_AT = "local_runtime_started_at"
+    private val KEY_LAST_ERROR = "local_runtime_last_error"
     private val LEGACY_KEYS = listOf("local_runtime_session", "local_tun_starting")
-    private const val RETENTION_MS = 10 * 60_000L
+    private val RETENTION_MS = 10 * 60_000L
 }

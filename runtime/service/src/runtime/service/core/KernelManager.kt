@@ -32,19 +32,21 @@ import org.tukaani.xz.XZInputStream
 import timber.log.Timber
 
 /** Downloadable `libmihomocore.so` catalog and installer. Bundled Alpha remains the fallback. */
-object KernelManager {
-    const val INDEX_URL = "https://github.com/YumeYucca/Kernel-Builder/releases/download/kernel/kernel-index.json"
-    const val BUNDLED_ALPHA_ID = "bundled-alpha"
-    private const val CORE_FILE_PREFIX = "libmihomocore-"
-    private const val CORE_METADATA_SUFFIX = ".json"
-    private const val ACTIVE_FILE = "active-kernel"
-    private const val ABI = "arm64-v8a"
-    private const val LEGACY_SHELL_ABI = 1
-    private const val SHELL_ABI = 2
-    private const val MAX_KERNEL_BYTES = 128L * 1024 * 1024
-    private const val COPY_BUFFER_BYTES = 64 * 1024
-    private const val CAPABILITY_EBPF = "ebpf"
-    private const val LEGACY_EBPF_ID = "ebpf"
+class KernelManager {
+    companion object {
+        const val INDEX_URL = "https://github.com/YumeYucca/Kernel-Builder/releases/download/kernel/kernel-index.json"
+        const val BUNDLED_ALPHA_ID = "bundled-alpha"
+        private const val CORE_FILE_PREFIX = "libmihomocore-"
+        private const val CORE_METADATA_SUFFIX = ".json"
+        private const val ACTIVE_FILE = "active-kernel"
+        private const val ABI = "arm64-v8a"
+        private const val LEGACY_SHELL_ABI = 1
+        private const val SHELL_ABI = 2
+        private const val MAX_KERNEL_BYTES = 128L * 1024 * 1024
+        private const val COPY_BUFFER_BYTES = 64 * 1024
+        private const val CAPABILITY_EBPF = "ebpf"
+        private const val LEGACY_EBPF_ID = "ebpf"
+    }
 
     private val json = LenientJson
     private val installMutex = Mutex()

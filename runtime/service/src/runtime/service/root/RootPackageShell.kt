@@ -27,7 +27,7 @@ import com.github.yumeyucca.yumebox.runtime.api.currentAndroidUserId
 import com.topjohnwu.superuser.Shell
 
 /** Package (`pkg` / `pkg#userId`) → uid lookups through the root shell; one full listing serves every query. */
-object RootPackageShell {
+class RootPackageShell {
     private class CacheEntry(val uids: Map<String, Int>, val cachedAt: Long)
 
     private val packageUidRegex = Regex("""^package:(\S+).*(?:uid|userId):(\d+(?:,\d+)*)\b""")
@@ -90,5 +90,5 @@ object RootPackageShell {
         return uids
     }
 
-    private const val CACHE_TTL_MS = 5 * 60 * 1000L
+    private val CACHE_TTL_MS = 5 * 60 * 1000L
 }

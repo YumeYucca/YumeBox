@@ -1,7 +1,21 @@
 /*
  * This file is part of YumeBox.
  *
- * Copyright (c) YumeYucca 2025 - Present
+ * YumeBox is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Copyright (c)  YumeYucca 2025 - Present
+ *
  */
 
 package com.github.yumeyucca.yumebox.runtime.service.preview
@@ -21,12 +35,15 @@ import com.github.yumeyucca.yumebox.runtime.api.PreviewNodeState
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import com.github.yumeyucca.yumebox.runtime.service.core.PreviewCoreProcess
+import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
 import com.github.yumeyucca.yumebox.runtime.service.session.CompiledConfigPipeline
 import com.github.yumeyucca.yumebox.runtime.service.session.SessionRuntimeSpecFactory
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,12 +69,15 @@ import timber.log.Timber
 class PreviewRuntimeManager(
     context: Context,
     private val delayStore: ProxyDelayStore,
+    private val serviceStore: ServiceStore,
+    private val importedDao: ImportedDao,
+    private val factory: SessionRuntimeSpecFactory,
+    artifacts: CoreArtifacts,
+    rootDaemonProbe: RootDaemonProbe,
 ) {
     private val context = context.applicationContext
-    private val factory = SessionRuntimeSpecFactory(this.context)
     private val pipeline = CompiledConfigPipeline(this.context)
-    private val process = PreviewCoreProcess(this.context)
-    private val serviceStore = ServiceStore()
+    private val process = PreviewCoreProcess(this.context, artifacts, rootDaemonProbe)
     private val mutex = Mutex()
     private val generation = AtomicLong(0L)
     private val _state = MutableStateFlow(PreviewNodeState())
@@ -70,7 +90,14 @@ class PreviewRuntimeManager(
     /** Lifecycle of the inspect-only process; null while it is not running. */
     val slot: StateFlow<CoreSlot?> = _slot.asStateFlow()
 
-    private val watchdog = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val watchdog =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.IO +
+                CoroutineExceptionHandler { _, error ->
+                    Timber.e(error, "Uncaught failure in PreviewRuntimeManager scope")
+                }
+        )
 
     init {
         watchdog.launch {
@@ -93,7 +120,7 @@ class PreviewRuntimeManager(
      * Not a cheap flag though — it reads the persisted active profile through [ImportedDao], so a main-thread caller
      * has to hop to IO first.
      */
-    fun hasActiveProfile(): Boolean = serviceStore.activeProfile?.let(ImportedDao::queryByUUID) != null
+    fun hasActiveProfile(): Boolean = serviceStore.activeProfile?.let(importedDao::queryByUUID) != null
 
     /**
      * Compiles the preview config and forks the inspect-only process. Every caller is a UI coroutine, and all of it

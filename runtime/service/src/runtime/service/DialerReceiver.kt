@@ -31,11 +31,13 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.runtime.api.Components
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import com.github.yumeyucca.yumebox.runtime.service.util.ServiceLogoIcons
 import timber.log.Timber
 
-class DialerReceiver : BroadcastReceiver() {
+class DialerReceiver : BroadcastReceiver(), KoinComponent {
     companion object {
         private const val NOTIFICATION_ID = 1103
         private const val CHANNEL_ID = "secret_code"
@@ -62,7 +64,7 @@ class DialerReceiver : BroadcastReceiver() {
 
             val launchIntent =
                 Intent(Intent.ACTION_MAIN).apply {
-                    component = Components.MAIN_ACTIVITY
+                    component = get<RuntimeComponents>().mainActivity
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
             val pendingIntent =

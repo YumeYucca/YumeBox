@@ -28,10 +28,10 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
-import com.github.yumeyucca.yumebox.runtime.api.Components
+import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePhase
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeStartSource
@@ -47,12 +47,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import timber.log.Timber
 
 @SuppressLint("NewApi")
-class ProxyTileService : TileService() {
-    private val profileManager by lazy { ProfileService(applicationContext) }
-    private val networkSettingsStorage by lazy { NetworkSettingsStore.shared }
+class ProxyTileService : TileService(), KoinComponent {
+    private val profileManager by lazy { get<ProfileService>() }
+    private val networkSettingsStorage by lazy { get<NetworkSettingsStore>() }
+    private val remoteControllerStore by lazy { get<RemoteControllerStore>() }
+    private val coordinator by lazy { get<RuntimeCoordinator>() }
+    private val autoStartSessionGate by lazy { get<AutoStartSessionGate>() }
+    private val runtimeComponents by lazy { get<RuntimeComponents>() }
     private val tileLabelText: String by lazy {
         applicationInfo.loadLabel(packageManager).toString().ifBlank { "YumeBox" }
     }
@@ -70,7 +76,7 @@ class ProxyTileService : TileService() {
         super.onStartListening()
         updateJob?.cancel()
         updateJob = scope.launch {
-            combine(RuntimeCoordinator.state, RemoteControllerStore.observeActive()) { state, remote ->
+            combine(coordinator.state, remoteControllerStore.observeActive()) { state, remote ->
                     state to remote
                 }
                 .collect { (state, remote) -> render(state, remote) }
@@ -84,20 +90,20 @@ class ProxyTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val state = RuntimeCoordinator.state.value
+        val state = coordinator.state.value
         if (toggleJob?.isActive == true && state.phase != RuntimePhase.Starting) return
         toggleJob?.cancel()
 
         toggleJob = scope.launch {
-            if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
+            if (coordinator.routeNow() == RuntimeRoute.Remote) {
                 Timber.i("Tile tap ignored: the remote controller owns the runtime")
                 return@launch
             }
             try {
                 if (state.phase.isActiveOrStopping) {
-                    AutoStartSessionGate.markManualPaused()
+                    autoStartSessionGate.markManualPaused()
                     showTile(active = true, YumeTxt.Service.Tile.Disconnecting)
-                    RuntimeCoordinator.stop()
+                    coordinator.stop()
                 } else {
                     startFromTile()
                 }
@@ -110,7 +116,7 @@ class ProxyTileService : TileService() {
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 Timber.e(error, "Error toggling proxy from tile")
             } finally {
-                render(RuntimeCoordinator.state.value, RuntimeCoordinator.routeNow() == RuntimeRoute.Remote)
+                render(coordinator.state.value, coordinator.routeNow() == RuntimeRoute.Remote)
             }
         }
     }
@@ -121,14 +127,14 @@ class ProxyTileService : TileService() {
             showTile(active = false, YumeTxt.Service.Tile.ClickToOpen)
             val intent =
                 Intent(Intent.ACTION_MAIN).apply {
-                    component = Components.MAIN_ACTIVITY
+                    component = runtimeComponents.mainActivity
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             startActivityAndCollapseCompat(intent, requestCode = 1001)
             return
         }
         showTile(active = false, YumeTxt.Service.Tile.Connecting)
-        RuntimeCoordinator.start(networkSettingsStorage.runMode.value, RuntimeStartSource.Tile)
+        coordinator.start(networkSettingsStorage.runMode.value, RuntimeStartSource.Tile)
     }
 
     private fun render(

@@ -30,12 +30,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.builtins.ListSerializer
 
-object ProfileStore {
-    private const val IMPORTED_KEY = "imported"
-    private const val PROFILE_ORDER_KEY = "profile_order"
-
-    private val mmkv by lazy { MMKV.mmkvWithID("profiles", MMKV.MULTI_PROCESS_MODE) }
-
+class ProfileStore(private val mmkv: MMKV) {
     private var importedCache: List<Imported>? = null
     private var orderCache: List<UUID>? = null
 
@@ -103,5 +98,10 @@ object ProfileStore {
             }
         orderCache = decoded
         return decoded
+    }
+
+    private companion object {
+        const val IMPORTED_KEY = "imported"
+        const val PROFILE_ORDER_KEY = "profile_order"
     }
 }

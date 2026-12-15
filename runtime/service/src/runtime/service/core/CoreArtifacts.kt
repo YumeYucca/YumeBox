@@ -24,18 +24,20 @@ import android.content.Context
 import java.io.File
 
 /** Resolves the APK shell and the selected downloaded core, falling back to bundled Alpha. */
-internal object CoreArtifacts {
-    const val SHELL_NAME = "libmihomo.so"
-    const val PREVIEW_SHELL_NAME = "libpreview.so"
-    const val LIBRARY_NAME = "libmihomocore.so"
-    const val LIBRARY_OPTION = "--core-library"
+class CoreArtifacts(private val kernelManager: KernelManager) {
+    companion object {
+        const val SHELL_NAME = "libmihomo.so"
+        const val PREVIEW_SHELL_NAME = "libpreview.so"
+        const val LIBRARY_NAME = "libmihomocore.so"
+        const val LIBRARY_OPTION = "--core-library"
+    }
 
     fun shell(context: Context): File = File(context.applicationInfo.nativeLibraryDir, SHELL_NAME)
 
     fun previewShell(context: Context): File = File(context.applicationInfo.nativeLibraryDir, PREVIEW_SHELL_NAME)
 
     fun library(context: Context): File {
-        KernelManager.installed(context)?.let {
+        kernelManager.installed(context)?.let {
             return it
         }
         return bundledLibrary(context)

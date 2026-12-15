@@ -21,7 +21,7 @@
 package com.github.yumeyucca.yumebox.runtime.service.core
 
 import com.github.yumeyucca.yumebox.core.util.PersistedJson
-import com.github.yumeyucca.yumebox.data.store.MMKVProvider
+import com.tencent.mmkv.MMKV
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import timber.log.Timber
@@ -32,14 +32,13 @@ import timber.log.Timber
  * the REST socket — held in the multi-process `root_tun_state` MMKV (pre-created by StatusProvider). The app is the
  * single writer; the daemon never touches it.
  */
-object RootDaemonState {
-    private const val ID = "root_tun_state"
-    private const val KEY_PID = "root_daemon_pid"
-    private const val KEY_SECRET = "root_daemon_secret"
-    private const val KEY_MODE = "root_daemon_mode"
-    private const val KEY_START_TIME_TICKS = "root_daemon_start_time_ticks"
-    private const val KEY_LAUNCHED_AT = "root_daemon_launched_at"
-    private const val KEY_FILE_PROVIDERS = "root_daemon_file_providers"
+class RootDaemonState(private val mmkv: MMKV) {
+    private val KEY_PID = "root_daemon_pid"
+    private val KEY_SECRET = "root_daemon_secret"
+    private val KEY_MODE = "root_daemon_mode"
+    private val KEY_START_TIME_TICKS = "root_daemon_start_time_ticks"
+    private val KEY_LAUNCHED_AT = "root_daemon_launched_at"
+    private val KEY_FILE_PROVIDERS = "root_daemon_file_providers"
 
     /** [mode] is the launch `--mode` value: "tun" or "ebpf". */
     data class Record(
@@ -51,15 +50,13 @@ object RootDaemonState {
         val launchedAt: Long = 0L,
     )
 
-    private fun store() = MMKVProvider().getMMKV(ID)
-
     internal fun saveFileProviders(paths: Map<String, String>) {
-        if (paths.isEmpty()) store().removeValueForKey(KEY_FILE_PROVIDERS)
-        else store().encode(KEY_FILE_PROVIDERS, PersistedJson.encodeToString(paths))
+        if (paths.isEmpty()) mmkv.removeValueForKey(KEY_FILE_PROVIDERS)
+        else mmkv.encode(KEY_FILE_PROVIDERS, PersistedJson.encodeToString(paths))
     }
 
     internal fun loadFileProviders(): Map<String, String> {
-        val encoded = store().decodeString(KEY_FILE_PROVIDERS) ?: return emptyMap()
+        val encoded = mmkv.decodeString(KEY_FILE_PROVIDERS) ?: return emptyMap()
         return try {
             PersistedJson.decodeFromString<Map<String, String>>(encoded)
         } catch (error: SerializationException) {
@@ -69,7 +66,7 @@ object RootDaemonState {
     }
 
     fun save(record: Record) {
-        store().apply {
+        mmkv.apply {
             encode(KEY_PID, record.pid)
             encode(KEY_SECRET, record.secret)
             encode(KEY_MODE, record.mode)
@@ -79,7 +76,7 @@ object RootDaemonState {
     }
 
     fun load(): Record? {
-        val mmkv = store()
+        val mmkv = mmkv
         val pid = mmkv.decodeInt(KEY_PID, 0).takeIf { it > 0 } ?: return null
         val mode =
             mmkv.decodeString(KEY_MODE).orEmpty().ifEmpty {
@@ -95,7 +92,7 @@ object RootDaemonState {
     }
 
     fun clear() {
-        store().apply {
+        mmkv.apply {
             removeValueForKey(KEY_PID)
             removeValueForKey(KEY_SECRET)
             removeValueForKey(KEY_MODE)

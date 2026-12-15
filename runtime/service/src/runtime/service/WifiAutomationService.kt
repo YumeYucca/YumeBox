@@ -36,6 +36,7 @@ import com.github.yumeyucca.yumebox.runtime.service.session.WifiSsidObserver
 import com.github.yumeyucca.yumebox.runtime.service.util.ServiceLogoIcons
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,16 +44,26 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 import timber.log.Timber
 
 /**
  * User-started foreground service that keeps SSID monitoring alive when the VPN is stopped. It intentionally has no
  * boot receiver: background-location permission is not part of v1.
  */
-class WifiAutomationService : Service() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val settings by lazy { NetworkSettingsStore.shared }
-    private val profileService by lazy { ProfileService(this) }
+class WifiAutomationService : Service(), KoinComponent {
+    private val serviceScope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Default +
+                CoroutineExceptionHandler { _, error ->
+                    Timber.e(error, "Uncaught failure in WifiAutomationService scope")
+                }
+        )
+    private val settings by lazy { get<NetworkSettingsStore>() }
+    private val profileService by lazy { get<ProfileService>() }
+    private val coordinator by lazy { get<RuntimeCoordinator>() }
     private var observer: WifiSsidObserver? = null
     private var applyJob: Job? = null
 
@@ -110,7 +121,7 @@ class WifiAutomationService : Service() {
 
     private suspend fun applyRule(observation: WifiSsidObservation) {
         if (!settings.wifiAutomationEnabled.value || settings.runMode.value != RunMode.VpnService) return
-        if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) return
+        if (coordinator.routeNow() == RuntimeRoute.Remote) return
 
         when (observation) {
             is WifiSsidObservation.Connected -> {
@@ -164,13 +175,13 @@ class WifiAutomationService : Service() {
     }
 
     private suspend fun startVpnIfPossible() {
-        if (RuntimeCoordinator.state.value.active) return
+        if (coordinator.state.value.active) return
         if (VpnService.prepare(this) != null) {
             Timber.i("Wi-Fi automation skipped start: VPN permission missing")
             return
         }
         try {
-            RuntimeCoordinator.start(RunMode.VpnService, RuntimeStartSource.WifiAutomation)
+            coordinator.start(RunMode.VpnService, RuntimeStartSource.WifiAutomation)
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -179,9 +190,9 @@ class WifiAutomationService : Service() {
     }
 
     private suspend fun stopVpn() {
-        if (RuntimeCoordinator.state.value.owner != RuntimeOwner.VpnService) return
+        if (coordinator.state.value.owner != RuntimeOwner.VpnService) return
         try {
-            RuntimeCoordinator.stop()
+            coordinator.stop()
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {

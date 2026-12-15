@@ -45,6 +45,7 @@ import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileService
 import com.github.yumeyucca.yumebox.runtime.service.util.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,9 +54,13 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import com.tencent.mmkv.MMKV
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
+import org.koin.core.qualifier.named
 import timber.log.Timber
 
-class AutoRestartService : Service() {
+class AutoRestartService : Service(), KoinComponent {
     companion object {
         private const val TAG = "AutoRestartService"
         private const val NOTIFICATION_ID = 1101
@@ -66,13 +71,20 @@ class AutoRestartService : Service() {
         private const val ACTIVATION_TIMEOUT_MS = 60_000L
     }
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val mmkvProvider by lazy { MMKVProvider() }
-    private val appSettingsStorage by lazy { AppSettingsStore.shared }
-    private val featureStore by lazy { FeatureStore.shared }
-    private val networkSettingsStorage by lazy { NetworkSettingsStore.shared }
-    private val serviceCache by lazy { mmkvProvider.getMMKV("service_cache") }
-    private val profileManager by lazy { ProfileService(applicationContext) }
+    private val serviceScope =
+        CoroutineScope(
+            SupervisorJob() +
+                Dispatchers.Default +
+                CoroutineExceptionHandler { _, error -> Timber.e(error, "Uncaught failure in AutoRestartService scope") }
+        )
+    private val appSettingsStorage by lazy { get<AppSettingsStore>() }
+    private val featureStore by lazy { get<FeatureStore>() }
+    private val networkSettingsStorage by lazy { get<NetworkSettingsStore>() }
+    private val serviceCache by lazy { get<MMKV>(named("service_cache")) }
+    private val profileManager by lazy { get<ProfileService>() }
+    private val coordinator by lazy { get<RuntimeCoordinator>() }
+    private val startupTaskCoordinator by lazy { get<StartupTaskCoordinator>() }
+    private val autoStartSessionGate by lazy { get<AutoStartSessionGate>() }
     private var autoStartJob: Job? = null
 
     @Volatile private var lastStartId = -1
@@ -133,15 +145,15 @@ class AutoRestartService : Service() {
             log.skip("automatic restart is disabled")
             return
         }
-        if (RuntimeCoordinator.routeNow() == RuntimeRoute.Remote) {
+        if (coordinator.routeNow() == RuntimeRoute.Remote) {
             log.skip("remote controller mode active")
             return
         }
-        if (AutoStartSessionGate.shouldSkipAutoStart()) {
+        if (autoStartSessionGate.shouldSkipAutoStart()) {
             log.skip("manual pause gate is active in current session")
             return
         }
-        StartupTaskCoordinator.awaitWarmup()
+        startupTaskCoordinator.awaitWarmup()
         featureStore.consumePostUpdateColdStartPending()
 
         val activeProfile = profileManager.queryActive()
@@ -151,7 +163,7 @@ class AutoRestartService : Service() {
             return
         }
 
-        if (RuntimeCoordinator.state.value.active) {
+        if (coordinator.state.value.active) {
             log.skip("${runMode.name} runtime already active")
             return
         }
@@ -167,9 +179,9 @@ class AutoRestartService : Service() {
                 else -> RuntimeStartSource.AutoRestart
             }
         try {
-            withTimeout(ACTIVATION_TIMEOUT_MS) { RuntimeCoordinator.start(runMode, source) }
+            withTimeout(ACTIVATION_TIMEOUT_MS) { coordinator.start(runMode, source) }
         } catch (error: TimeoutCancellationException) {
-            RuntimeCoordinator.stop()
+            coordinator.stop()
             log.e(RuntimeLog.Type.AutoStart, "timeout reason=$reason mode=$runMode")
             throw IllegalStateException("runtime activation timed out", error)
         } catch (error: CancellationException) {
@@ -178,7 +190,7 @@ class AutoRestartService : Service() {
             log.e(RuntimeLog.Type.AutoStart, "failed reason=$reason error=${error.message}")
             throw error
         }
-        if (RuntimeCoordinator.state.value.phase == RuntimePhase.Running) {
+        if (coordinator.state.value.phase == RuntimePhase.Running) {
             log.i(RuntimeLog.Type.AutoStart, "success: running reason=$reason mode=$runMode")
             Timber.tag(TAG).i("Auto start active: reason=$reason profile=${activeProfile.name}, mode=$runMode")
         }
@@ -201,13 +213,13 @@ class AutoRestartService : Service() {
 
     /**
      * An APK replacement kills app-owned services but not the detached root daemon. Tear it down before the restart
-     * preference is consulted, so no process keeps running replaced code; [RuntimeCoordinator.verify] first reattaches
+     * preference is consulted, so no process keeps running replaced code; [coordinator.verify] first reattaches
      * a surviving daemon so the owner check below can see it.
      */
     private suspend fun dropReplacedRootDaemon(reason: String) {
-        RuntimeCoordinator.verify()
-        if (reason == REASON_PACKAGE_REPLACED && RuntimeCoordinator.state.value.owner == RuntimeOwner.RootDaemon) {
-            RuntimeCoordinator.stop()
+        coordinator.verify()
+        if (reason == REASON_PACKAGE_REPLACED && coordinator.state.value.owner == RuntimeOwner.RootDaemon) {
+            coordinator.stop()
         }
     }
 

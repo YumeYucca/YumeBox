@@ -24,6 +24,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
@@ -40,7 +41,14 @@ import kotlinx.coroutines.withContext
  * already serving keeps serving through the compile; [CoreProcess.startRoot] reaps it under the lifecycle lock right
  * before the new exec.
  */
-internal object RootRuntime {
+class RootRuntime(
+    private val kernelManager: KernelManager,
+    private val specFactory: SessionRuntimeSpecFactory,
+    private val artifacts: CoreArtifacts,
+    private val startupTaskCoordinator: StartupTaskCoordinator,
+    private val rootDaemonState: RootDaemonState,
+    private val rootDaemonProbe: RootDaemonProbe,
+) {
     /**
      * On failure the daemon this call launched is reaped again, so afterwards [RootDaemonProbe.trackedAlive] tells
      * whether the previous daemon still serves.
@@ -49,32 +57,32 @@ internal object RootRuntime {
         require(mode == RunMode.Tun || mode == RunMode.Ebpf) { "RootRuntime handles root modes only, got $mode" }
         val log = RuntimeLog.writer(context, mode)
         log.beginSession(RuntimeLog.Type.Launcher, "root start mode=${mode.name}")
-        val previousPid = RootDaemonState.load()?.pid
+        val previousPid = rootDaemonState.load()?.pid
         try {
             withContext(Dispatchers.IO) {
                 RootAccessSupport.require()
                 if (mode == RunMode.Ebpf) {
-                    check(KernelManager.isEbpfKernelActive(context)) {
+                    check(kernelManager.isEbpfKernelActive(context)) {
                         "eBPF mode requires an active kernel with the ebpf capability"
                     }
                 }
             }
-            StartupTaskCoordinator.awaitWarmup()
-            val spec = withContext(Dispatchers.IO) { SessionRuntimeSpecFactory(context).createRootSpec(mode) }
+            startupTaskCoordinator.awaitWarmup()
+            val spec = withContext(Dispatchers.IO) { specFactory.createRootSpec(mode) }
             log.i(
                 RuntimeLog.Type.Launcher,
                 "profile=${spec.profileName} overrides=${spec.overrideSpecs.size}",
             )
             val config = CompiledConfigPipeline(context).compile(spec).finalYaml
             log.i(RuntimeLog.Type.Launcher, "compiled")
-            withContext(Dispatchers.IO) { CoreProcess(context).startRoot(mode.coreArg, config) }
+            withContext(Dispatchers.IO) { CoreProcess(context, artifacts, rootDaemonState, rootDaemonProbe).startRoot(mode.coreArg, config) }
             awaitReady(context)
             log.i(RuntimeLog.Type.Launcher, "success: root daemon running mode=${mode.name}")
         } catch (error: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) {
-                if (RootDaemonState.load()?.pid != previousPid) {
+                if (rootDaemonState.load()?.pid != previousPid) {
                     try {
-                        CoreProcess.stopRoot()
+                        CoreProcess.stopRoot(rootDaemonState, rootDaemonProbe)
                     } catch (_: Throwable) {}
                 }
             }
@@ -92,7 +100,7 @@ internal object RootRuntime {
                 val now = SystemClock.elapsedRealtime()
                 if (now >= nextLivenessCheckAt) {
                     nextLivenessCheckAt = now + LIVENESS_INTERVAL_MS
-                    if (!RootDaemonProbe.trackedAlive()) {
+                    if (!rootDaemonProbe.trackedAlive()) {
                         error(CoreProcess.coreLogTail(context) ?: "root core exited during startup")
                     }
                 }
@@ -113,5 +121,5 @@ internal object RootRuntime {
         )
     }
 
-    private const val LIVENESS_INTERVAL_MS = 300L
+    private val LIVENESS_INTERVAL_MS = 300L
 }

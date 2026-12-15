@@ -27,7 +27,7 @@ import com.github.yumeyucca.yumebox.runtime.api.FetchObserver
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.runtime.api.ProfileApi
 import com.github.yumeyucca.yumebox.runtime.api.ProfileUpdateReport
-import com.github.yumeyucca.yumebox.runtime.service.StatusProvider
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeStatus
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.util.directoryLastModified
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
@@ -38,8 +38,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-class ProfileService(private val context: Context) : ProfileApi {
-    private val store = ServiceStore()
+class ProfileService(
+    private val context: Context,
+    private val profileStore: ProfileStore,
+    private val importedDao: ImportedDao,
+    private val store: ServiceStore,
+    private val runtimeStatus: RuntimeStatus,
+    private val processor: ProfileProcessor,
+) : ProfileApi {
 
     override suspend fun create(
         type: Profile.Type,
@@ -47,7 +53,7 @@ class ProfileService(private val context: Context) : ProfileApi {
         source: String,
         ageSecretKey: String?,
     ): UUID {
-        val uuid = generateProfileUUID()
+        val uuid = generateProfileUUID(importedDao)
         val normalizedName = name.trim().ifBlank { "New Profile" }
         val now = System.currentTimeMillis()
 
@@ -66,22 +72,22 @@ class ProfileService(private val context: Context) : ProfileApi {
                 ageSecretKey = normalizeAgeSecretKey(ageSecretKey),
             )
 
-        ProfileProcessor.profileLock.withLock { ImportedDao.insert(imported) }
+        processor.profileLock.withLock { importedDao.insert(imported) }
 
         return uuid
     }
 
     override suspend fun clone(uuid: UUID): UUID =
         withContext(Dispatchers.IO) {
-            ProfileProcessor.profileLock.withLock {
+            processor.profileLock.withLock {
                 cloneLocked(uuid)
             }
         }
 
     private fun cloneLocked(uuid: UUID): UUID {
-        val newUUID = generateProfileUUID()
+        val newUUID = generateProfileUUID(importedDao)
 
-        val imported = ImportedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
+        val imported = importedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
 
         val now = System.currentTimeMillis()
         val newImported =
@@ -107,7 +113,7 @@ class ProfileService(private val context: Context) : ProfileApi {
         targetDir.deleteRecursively()
         try {
             check(sourceDir.copyRecursively(targetDir)) { "Failed to clone profile $uuid" }
-            ImportedDao.insert(newImported)
+            importedDao.insert(newImported)
             return newUUID
         } catch (error: Exception) {
             targetDir.deleteRecursively()
@@ -123,8 +129,8 @@ class ProfileService(private val context: Context) : ProfileApi {
         updateAgeSecretKey: Boolean,
         ageSecretKey: String?,
     ) {
-        ProfileProcessor.profileLock.withLock {
-            val imported = ImportedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
+        processor.profileLock.withLock {
+            val imported = importedDao.queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
 
             val updated =
                 imported.copy(
@@ -139,7 +145,7 @@ class ProfileService(private val context: Context) : ProfileApi {
                         },
                 )
 
-            ImportedDao.update(updated)
+            importedDao.update(updated)
         }
         context.sendProfileChanged(uuid, affectsRuntime = store.activeProfile == uuid)
     }
@@ -147,18 +153,18 @@ class ProfileService(private val context: Context) : ProfileApi {
     override suspend fun update(
         uuid: UUID,
         callback: FetchObserver?,
-    ): ProfileUpdateReport = ProfileProcessor.update(context, uuid, callback)
+    ): ProfileUpdateReport = processor.update(context, uuid, callback)
 
     override suspend fun delete(uuid: UUID) {
-        ProfileProcessor.delete(context, uuid)
+        processor.delete(context, uuid)
     }
 
     override suspend fun queryByUUID(uuid: UUID): Profile? = withContext(Dispatchers.IO) { resolveProfile(uuid) }
 
     override suspend fun queryAll(): List<Profile> =
         withContext(Dispatchers.IO) {
-            val imported = ImportedDao.queryAll()
-            val order = ProfileStore.loadProfileOrder()
+            val imported = importedDao.queryAll()
+            val order = profileStore.loadProfileOrder()
             val orderIndex = order.withIndex().associate { it.value to it.index }
             imported.map(::toProfile).sortedBy { orderIndex[it.uuid] ?: Int.MAX_VALUE }
         }
@@ -166,10 +172,10 @@ class ProfileService(private val context: Context) : ProfileApi {
     override suspend fun queryActive(): Profile? =
         withContext(Dispatchers.IO) {
             val active = store.activeProfile ?: return@withContext null
-            val imported = ImportedDao.queryByUUID(active)
+            val imported = importedDao.queryByUUID(active)
             if (imported == null) {
                 store.activeProfile = null
-                StatusProvider.currentProfile = null
+                runtimeStatus.currentProfile = null
                 return@withContext null
             }
             toProfile(imported)
@@ -177,18 +183,18 @@ class ProfileService(private val context: Context) : ProfileApi {
 
     override suspend fun setActive(profile: Profile) {
         store.activeProfile = profile.uuid
-        StatusProvider.currentProfile = profile.name
+        runtimeStatus.currentProfile = profile.name
         context.sendProfileChanged(profile.uuid, affectsRuntime = true)
     }
 
     override suspend fun clearActive(profile: Profile) {
         store.activeProfile = null
-        StatusProvider.currentProfile = null
+        runtimeStatus.currentProfile = null
         context.sendProfileChanged(profile.uuid, affectsRuntime = true)
     }
 
     override suspend fun reorder(uuids: List<UUID>) {
-        val existing = ImportedDao.queryAllUUIDs()
+        val existing = importedDao.queryAllUUIDs()
         val existingSet = existing.toSet()
 
         val normalized = buildList {
@@ -196,10 +202,10 @@ class ProfileService(private val context: Context) : ProfileApi {
             existing.forEach { uuid -> if (uuid !in this) add(uuid) }
         }
 
-        ProfileStore.saveProfileOrder(normalized)
+        profileStore.saveProfileOrder(normalized)
     }
 
-    private fun resolveProfile(uuid: UUID): Profile? = ImportedDao.queryByUUID(uuid)?.let(::toProfile)
+    private fun resolveProfile(uuid: UUID): Profile? = importedDao.queryByUUID(uuid)?.let(::toProfile)
 
     private fun toProfile(imported: Imported): Profile {
         val active = store.activeProfile
