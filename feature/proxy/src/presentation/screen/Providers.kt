@@ -256,7 +256,7 @@ private fun ProviderAction(
         AppIconButton(
             modifier =
                 Modifier.height(UiDp.dp35)
-                    .background(tint.copy(alpha = AppTheme.opacity.subtle), CircleShape)
+                    .background(tint.copy(alpha = AppTheme.opacity.faint), CircleShape)
                     .then(if (canUpload) Modifier.glasmioMenuAnchor(anchor) else Modifier),
             enabled = !updating,
             onClick = { if (canUpload) expanded = true else onUpdate() },

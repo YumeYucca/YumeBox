@@ -231,9 +231,10 @@ internal fun NodeSelectableCard(
                 .semantics { selected = isSelected }
                 .appSquircleBackground(AppTheme.scheme.surfaceContainer, cornerRadius)
                 .then(click)
-                .padding(horizontal = paddingHorizontal, vertical = paddingVertical)
     ) {
-        content(isSelected)
+        Box(Modifier.fillMaxWidth().padding(horizontal = paddingHorizontal, vertical = paddingVertical)) {
+            content(isSelected)
+        }
         if (showBorder) {
             Spacer(
                 Modifier.matchParentSize()
@@ -313,7 +314,7 @@ internal fun NodeCard(
 
                     val chipSpacing = Arrangement.spacedBy(sizes.listItemVerticalMinimal)
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp20),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp18),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = chipSpacing,
                     ) {
@@ -371,7 +372,7 @@ private fun NodeCompactCardContent(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp20),
+            modifier = Modifier.fillMaxWidth().heightIn(min = UiDp.dp18),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppText(
@@ -399,7 +400,7 @@ private fun NodeDisplayName(name: String, modifier: Modifier = Modifier) {
     val baseStyle = AppTheme.type.body2
     val style =
         remember(baseStyle) {
-            baseStyle.copy(fontWeight = FontWeight.SemiBold)
+            baseStyle.copy(fontWeight = FontWeight.Medium)
         }
     AppText(
         text = name,
@@ -489,7 +490,7 @@ private fun NodeMultiplierChip(multiplier: Float) {
     val isHigh = multiplier >= 2.0f
     val color = if (isHigh) AppTheme.colors.status.destructive else AppTheme.scheme.accent
     val background =
-        if (isHigh) AppTheme.colors.status.destructiveContainer else color.copy(alpha = AppTheme.opacity.faint)
+        if (isHigh) AppTheme.colors.status.destructiveContainer else color.copy(alpha = AppTheme.opacity.subtle)
     val label = if (multiplier == multiplier.toLong().toFloat()) "×${multiplier.toLong()}" else "×$multiplier"
     NodeChip(
         text = label,
@@ -517,8 +518,8 @@ private fun NodeLatencyChip(
     NodeChip(
         text = label,
         color = color,
-        background = color.copy(alpha = AppTheme.opacity.faint),
-        modifier = Modifier.widthIn(min = UiDp.dp48),
+        background = color.copy(alpha = AppTheme.opacity.subtle),
+        modifier = Modifier.widthIn(min = UiDp.dp44),
         onClick = onClick,
         enabled = !isTesting,
         tabularDigits = true,
@@ -578,7 +579,7 @@ private fun NodeChip(
         Modifier.drawBehind { drawRoundRect(color = background, cornerRadius = CornerRadius(size.height / 2)) }
             .then(click)
     Row(
-        modifier = modifier.then(capsule).height(UiDp.dp20).padding(horizontal = UiDp.dp7),
+        modifier = modifier.then(capsule).height(UiDp.dp18).padding(horizontal = UiDp.dp6),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.space3),
     ) {
@@ -595,22 +596,19 @@ private fun NodeChip(
 
 @Composable
 private fun NodeSelectionTag(isSelected: Boolean) {
-    val scale = remember { Animatable(if (isSelected) 0.72f else 1f) }
-
-    LaunchedEffect(isSelected) {
-        if (isSelected) {
-            scale.snapTo(0.72f)
-            scale.animateTo(
-                targetValue = 1f,
-                animationSpec =
-                    keyframes {
-                        durationMillis = 260
-                        1.1f at 150 using FastOutSlowInEasing
-                    },
-            )
-        }
-    }
     if (!isSelected) return
+    val scale = remember { Animatable(0.72f) }
+
+    LaunchedEffect(Unit) {
+        scale.animateTo(
+            targetValue = 1f,
+            animationSpec =
+                keyframes {
+                    durationMillis = 260
+                    1.1f at 150 using FastOutSlowInEasing
+                },
+        )
+    }
     AppIcon(
         imageVector = Yume.Tags,
         contentDescription = null,

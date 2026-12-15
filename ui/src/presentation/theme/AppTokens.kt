@@ -110,7 +110,7 @@ data class AppType(
                 button = styles.button,
                 footnote1 = styles.footnote1,
                 footnote2 = styles.footnote2,
-                chip = styles.footnote1.copy(fontSize = UiSp.sp11, fontWeight = FontWeight.Medium),
+                chip = styles.footnote1.copy(fontSize = UiSp.sp10, fontWeight = FontWeight.Medium),
                 headline1 = styles.headline1,
                 headline2 = styles.headline2,
                 subtitle = styles.subtitle,

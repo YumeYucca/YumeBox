@@ -150,7 +150,7 @@ data class Sizes(
     val nodeLargeIconSize: Dp = UiDp.dp44,
     val nodeLargeIconCornerRadius: Dp = UiDp.dp12,
     val nodeLargeIconFlagSize: Dp = UiDp.dp28,
-    val nodeTagIconSize: Dp = UiDp.dp9,
+    val nodeTagIconSize: Dp = UiDp.dp12,
     val nodeChainNodeHorizontalPadding: Dp = UiDp.dp8,
     val nodeChainNodeVerticalPadding: Dp = UiDp.dp4,
     val nodeChainIndicatorSize: Dp = UiDp.dp6,
