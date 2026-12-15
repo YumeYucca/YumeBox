@@ -53,6 +53,11 @@ jobs:
           set -eu
           build_type="${{ inputs.build_type }}"
           suffix="$(printf '%s' "${build_type}" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')"
-          ./gradlew ":app:assemble${suffix}" ":pack:assemble${suffix}" ":feature:substore:assemble${suffix}" --no-daemon \
+          # Compile resources and Java/Kotlin only; R8 and dexing run in packaging.
+          ./gradlew \
+            ":app:process${suffix}Resources" ":app:compile${suffix}Kotlin" ":app:compile${suffix}JavaWithJavac" \
+            ":pack:process${suffix}Resources" ":pack:compile${suffix}JavaWithJavac" \
+            ":feature:substore:process${suffix}Resources" ":feature:substore:compile${suffix}Kotlin" ":feature:substore:compile${suffix}JavaWithJavac" \
+            --no-daemon \
             -Pupdate.channel="${{ inputs.channel }}" \
             -Pupdate.baseUrl="${{ vars.R2_PUBLIC_BASE_URL }}"
