@@ -126,6 +126,19 @@ private fun createWebView(
     initialUrl: String,
 ): WebView {
     val activity = context as? WebViewActivity
+    val isBundledFrontend = initialUrl.startsWith("file:")
+    val frontendRoot =
+        runCatching { java.io.File(context.filesDir, "frontend").canonicalFile.toPath() }.getOrNull()
+
+    fun isAllowedFileUrl(uri: Uri?): Boolean {
+        if (!isBundledFrontend || uri == null || uri.scheme != "file") return false
+        val path = uri.path ?: return false
+        val root = frontendRoot ?: return false
+        return runCatching {
+            java.io.File(path).canonicalFile.toPath().startsWith(root)
+        }
+            .getOrDefault(false)
+    }
 
     return WebView(context).apply {
         layoutParams =
@@ -138,8 +151,8 @@ private fun createWebView(
             javaScriptEnabled = true
             domStorageEnabled = true
 
-            allowFileAccess = true
-            allowContentAccess = true
+            allowFileAccess = isBundledFrontend
+            allowContentAccess = isBundledFrontend
 
             setSupportZoom(true)
             builtInZoomControls = false
@@ -151,7 +164,7 @@ private fun createWebView(
 
             cacheMode = WebSettings.LOAD_DEFAULT
 
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
         webViewClient =
@@ -160,12 +173,15 @@ private fun createWebView(
                     view: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
-                    val scheme = request?.url?.scheme
-                    val isWebScheme = scheme == "http" || scheme == "https" || scheme == "file"
+                    val uri = request?.url
+                    val scheme = uri?.scheme
+                    val isHttpScheme = scheme == "http" || scheme == "https"
+                    val isAllowedFile = isAllowedFileUrl(uri)
 
-                    if (scheme != null && !isWebScheme) {
+                    if (scheme != null && !isHttpScheme && !isAllowedFile) {
+                        if (scheme == "file" || scheme == "content") return true
                         try {
-                            val intent = Intent(Intent.ACTION_VIEW, request.url)
+                            val intent = Intent(Intent.ACTION_VIEW, uri)
                             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(intent)
                             return true
