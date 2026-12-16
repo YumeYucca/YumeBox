@@ -136,8 +136,6 @@ class RustCoreBuilder:
             "ANDROID_NDK_HOME": ndk_dir,
             "ANDROID_NDK_ROOT": ndk_dir,
             "NDK_HOME": ndk_dir,
-            "CC_aarch64_linux_android": cc,
-            "CXX_aarch64_linux_android": cxx,
             "AR_aarch64_linux_android": str(ar),
             "RANLIB_aarch64_linux_android": str(ranlib),
             "BORING_BSSL_RUST_CPPLIB_aarch64_linux_android": "c++_static",
@@ -150,6 +148,16 @@ class RustCoreBuilder:
             "CARGO_TARGET_DIR": str(self.target_dir),
             "RUSTFLAGS": rustflags,
         }
+        # boring-sys forwards target-specific CC/CXX to CMake alongside the Android
+        # toolchain file; the two compiler paths fight over CMakeCache. Plain CC/CXX
+        # still reaches target build scripts through cc-rs, while host build
+        # dependencies ignore it.
+        if SystemDetector.os_name() == "windows":
+            env["CC_aarch64_linux_android"] = cc
+            env["CXX_aarch64_linux_android"] = cxx
+        else:
+            env["CC"] = cc
+            env["CXX"] = cxx
         if target_flags is not None:
             env["CFLAGS_aarch64_linux_android"] = target_flags
             env["CXXFLAGS_aarch64_linux_android"] = target_flags

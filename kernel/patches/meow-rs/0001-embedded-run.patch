@@ -26,10 +26,10 @@ index b8a6538..510855e 100644
          .map_err(|e| anyhow::anyhow!("failed to install the sanitizing log bridge: {e}"))?;
      tracing::subscriber::set_global_default(subscriber)
          .map_err(|e| anyhow::anyhow!("failed to install the tracing subscriber: {e}"))?;
-@@ -277,6 +277,7 @@ fn main() -> Result<()> {
+@@ -355,6 +355,7 @@ fn main() -> Result<()> {
+         eprintln!("warning: --ext-ctl-routing-mark is not supported and will be ignored");
      }
  
-     // Handle subcommands before initializing logging/runtime
 +    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
      if let Some(cmd) = &args.command {
          return handle_subcommand(cmd, &args);
