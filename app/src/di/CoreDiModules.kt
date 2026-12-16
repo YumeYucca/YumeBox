@@ -25,6 +25,9 @@ import com.github.yumeyucca.yumebox.MainActivity
 import com.github.yumeyucca.yumebox.analytics.ANALYTICS_ENDPOINT
 import com.github.yumeyucca.yumebox.app.util.AppLanguageManager
 import com.github.yumeyucca.yumebox.core.model.ConnectionSnapshot
+import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
+import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.data.analytics.AnonymousAnalyticsReporter
 import com.github.yumeyucca.yumebox.data.controller.*
 import com.github.yumeyucca.yumebox.data.store.*
@@ -40,28 +43,25 @@ import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimePreferences
 import com.github.yumeyucca.yumebox.runtime.client.ProfilesRepository
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
+import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryManager
 import com.github.yumeyucca.yumebox.runtime.service.RuntimeCoordinator
-import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
-import com.github.yumeyucca.yumebox.core.util.AutoStartSessionGate
+import com.github.yumeyucca.yumebox.runtime.service.RuntimeFailureRecord
 import com.github.yumeyucca.yumebox.runtime.service.RuntimeStatus
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
-import com.github.yumeyucca.yumebox.runtime.service.RuntimeFailureRecord
-import com.github.yumeyucca.yumebox.core.util.PollingTimers
-import com.github.yumeyucca.yumebox.runtime.client.session.ConnectionHistoryManager
-import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
-import com.github.yumeyucca.yumebox.runtime.service.root.RootPackageShell
-import com.github.yumeyucca.yumebox.runtime.service.shizuku.ShizukuManager
 import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileConfigTester
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileProcessor
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileService
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileStore
+import com.github.yumeyucca.yumebox.runtime.service.root.RootPackageShell
 import com.github.yumeyucca.yumebox.runtime.service.session.RootRuntime
 import com.github.yumeyucca.yumebox.runtime.service.session.SessionRuntimeSpecFactory
+import com.github.yumeyucca.yumebox.runtime.service.shizuku.ShizukuManager
+import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -137,10 +137,11 @@ val appFoundationModule = module {
     single { ProfileProcessor(get(), get(), get(), get()) }
     single { ProfileService(androidContext(), get(), get(), get(), get(), get()) }
     single { SessionRuntimeSpecFactory(androidContext(), get(), get(), get(), get()) }
-    single { RootRuntime(get(), get(), get(), get(), get(), get()) }
+    single { RootRuntime(get(), get(), get(), get(), get(), get(), get()) }
     single {
         RuntimeCoordinator(
             androidContext(),
+            get(),
             get(),
             get(),
             get(),

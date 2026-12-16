@@ -23,7 +23,8 @@ package com.github.yumeyucca.yumebox.runtime.service.core
 import android.content.Context
 import com.github.yumeyucca.yumebox.core.bridge.Channel
 import com.github.yumeyucca.yumebox.core.bridge.NativeProcess
-import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
+import com.github.yumeyucca.yumebox.core.model.ControlChannel
+import com.github.yumeyucca.yumebox.core.model.ProxyGroup
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
 import com.github.yumeyucca.yumebox.runtime.transport.CoreController
@@ -41,8 +42,12 @@ class PreviewCoreProcess(
 ) {
     private var process: NativeProcess? = null
     private var controller: CoreController? = null
+    private var endpoint: CoreEndpoint? = null
 
-    fun start(config: String): Unit = CoreProcess.withLifecycleLock {
+    fun start(
+        config: String,
+        controlChannel: ControlChannel = ControlChannel.IpcFirst,
+    ): Unit = CoreProcess.withLifecycleLock {
         synchronized(gate) {
             if (CoreProcess.realCoreReserved(rootDaemonProbe)) {
                 error("preview refused while a runtime core is active")
@@ -50,15 +55,19 @@ class PreviewCoreProcess(
             stopLocked()
             val home = context.runtimeHomeDir.apply { mkdirs() }
             val workdir = File(home, PREVIEW_WORKDIR).apply { mkdirs() }
-            File(home, SOCK).delete()
-            val controllerSecret = controllerSecretFromConfig(config)
-            val nextEndpoint = CoreEndpoint(File(home, SOCK).absolutePath, controllerSecret)
+            val sockFile = File(home, SOCK).apply { delete() }
+            val plan =
+                prepareControllerPlan(
+                    sockFile = sockFile,
+                    config = config,
+                    channel = controlChannel,
+                    shellAbi = artifacts.activeKernelShellAbi(context),
+                )
             val args =
                 arrayOf(
                     "--home",
                     home.absolutePath,
-                    "--controller",
-                    nextEndpoint.sock,
+                    *plan.args.toTypedArray(),
                     "--mode",
                     "preview",
                 )
@@ -82,9 +91,16 @@ class PreviewCoreProcess(
             }
             process = proc
             active = this
+            endpoint = plan.endpoint
             controller =
                 CoreController(
-                    local = CoreController.Local(UnixSocketFactory(nextEndpoint.sock)) { nextEndpoint.secret }
+                    local =
+                        CoreController.Local(
+                            socketFactory = LocalControllerSocketFactory({ endpoint }, sockFile.absolutePath),
+                            baseUrl = { endpoint?.activeBaseUrl ?: "http://localhost" },
+                            endpointKey = { endpoint?.activeKey ?: "local" },
+                            secret = { endpoint?.activeSecret.orEmpty() },
+                        )
                 )
             Timber.tag(TAG).i("preview core launched, pid=%d", proc.pid)
         }
@@ -98,6 +114,7 @@ class PreviewCoreProcess(
         if (active === this) active = null
         val previous = process
         process = null
+        endpoint = null
         controller?.close()
         controller = null
         if (previous != null) {
@@ -112,6 +129,16 @@ class PreviewCoreProcess(
         }
 
     fun controller(): CoreController = synchronized(gate) { checkNotNull(controller) { "Preview core is not running" } }
+
+    suspend fun probeAllProxyGroups(): List<ProxyGroup> {
+        val (currentEndpoint, currentController) =
+            synchronized(gate) {
+                endpoint to checkNotNull(controller) { "Preview core is not running" }
+            }
+        return probeWithFallback(currentEndpoint, onSwitch = { currentController.invalidateProviderList() }) {
+            currentController.queryAllProxyGroups()
+        }
+    }
 
     private fun spawn(
         home: File,

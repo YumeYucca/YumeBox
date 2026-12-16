@@ -24,6 +24,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.KernelManager
@@ -43,6 +44,7 @@ import kotlinx.coroutines.withContext
  */
 class RootRuntime(
     private val kernelManager: KernelManager,
+    private val settings: NetworkSettingsStore,
     private val specFactory: SessionRuntimeSpecFactory,
     private val artifacts: CoreArtifacts,
     private val startupTaskCoordinator: StartupTaskCoordinator,
@@ -61,6 +63,10 @@ class RootRuntime(
         try {
             withContext(Dispatchers.IO) {
                 RootAccessSupport.require()
+                if (mode == RunMode.Tun) {
+                    val runtime = kernelManager.activeKernelRuntime(context)
+                    check(runtime == "mihomo") { "Root Tun mode requires a mihomo kernel; active runtime is $runtime" }
+                }
                 if (mode == RunMode.Ebpf) {
                     check(kernelManager.isEbpfKernelActive(context)) {
                         "eBPF mode requires an active kernel with the ebpf capability"
@@ -75,8 +81,12 @@ class RootRuntime(
             )
             val config = CompiledConfigPipeline(context).compile(spec).finalYaml
             log.i(RuntimeLog.Type.Launcher, "compiled")
-            withContext(Dispatchers.IO) { CoreProcess(context, artifacts, rootDaemonState, rootDaemonProbe).startRoot(mode.coreArg, config) }
+            withContext(Dispatchers.IO) {
+                CoreProcess(context, artifacts, rootDaemonState, rootDaemonProbe)
+                    .startRoot(mode.coreArg, config, settings.controlChannel.value)
+            }
             awaitReady(context)
+            withContext(Dispatchers.IO) { CoreProcess.confirmRootEndpoint(rootDaemonState, rootDaemonProbe) }
             log.i(RuntimeLog.Type.Launcher, "success: root daemon running mode=${mode.name}")
         } catch (error: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) {

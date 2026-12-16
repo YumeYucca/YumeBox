@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
@@ -56,6 +57,7 @@ data class NetworkSettingsSnapshot(
     val enableIPv6: Boolean = false,
     val systemProxy: Boolean = true,
     val disableAllOverride: Boolean = false,
+    val controlChannel: ControlChannel = ControlChannel.IpcFirst,
     val accessControlMode: AccessControlMode = AccessControlMode.ALLOW_ALL,
     val tun: TunOptionsSnapshot = TunOptionsSnapshot(),
 )
@@ -74,6 +76,7 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     val systemProxy by boolFlow(true)
 
     val disableAllOverride by boolFlow(false)
+    val controlChannel by enumFlow(ControlChannel.IpcFirst)
 
     val tunStack by enumFlow(TunStack.Mips)
     val tunRouteExcludeAddress by stringListFlow(emptyList())
@@ -122,6 +125,7 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
             enableIPv6 = enableIPv6.value,
             systemProxy = systemProxy.value,
             disableAllOverride = disableAllOverride.value,
+            controlChannel = controlChannel.value,
             accessControlMode = accessControlMode.value,
             tun =
                 TunOptionsSnapshot(
@@ -151,8 +155,12 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
             ) { mode, bypassPrivate, dns, allow, ipv6 ->
                 BaseSnapshot(mode, bypassPrivate, dns, allow, ipv6)
             },
-            combine(systemProxy.state, disableAllOverride.state, accessControlMode.state) { proxy, disableAll, access ->
-                ProxySnapshot(proxy, disableAll, access)
+            combine(systemProxy.state, disableAllOverride.state, controlChannel.state, accessControlMode.state) {
+                proxy,
+                disableAll,
+                channel,
+                access ->
+                ProxySnapshot(proxy, disableAll, channel, access)
             },
             combine(
                 tunIfName.state,
@@ -175,6 +183,7 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
                 enableIPv6 = base.enableIPv6,
                 systemProxy = proxy.systemProxy,
                 disableAllOverride = proxy.disableAllOverride,
+                controlChannel = proxy.controlChannel,
                 accessControlMode = proxy.accessControlMode,
                 tun =
                     TunOptionsSnapshot(
@@ -201,6 +210,7 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     private data class ProxySnapshot(
         val systemProxy: Boolean,
         val disableAllOverride: Boolean,
+        val controlChannel: ControlChannel,
         val accessControlMode: AccessControlMode,
     )
 

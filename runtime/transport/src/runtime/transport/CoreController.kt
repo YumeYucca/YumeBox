@@ -64,9 +64,11 @@ class CoreController(
     private val local: Local? = null,
     private val backendProvider: () -> RemoteBackend? = { null },
 ) : CoreApi {
-    /** Local controller endpoint: fixed socket factory, secret read per request. */
+    /** Local controller endpoint: socket factory, base URL, and secret read per request. */
     class Local(
         val socketFactory: SocketFactory,
+        val baseUrl: () -> String = { LOCAL_BASE_URL },
+        val endpointKey: () -> String = { LOCAL_ENDPOINT_KEY },
         val fileProviders: () -> Map<String, String> = { emptyMap() },
         val secret: () -> String,
     )
@@ -109,7 +111,14 @@ class CoreController(
                 socketTimeoutMillis = REQUEST_TIMEOUT_MS
                 requestTimeoutMillis = REQUEST_TIMEOUT_MS
             }
-            local?.let { target -> engine { config { socketFactory(target.socketFactory) } } }
+            local?.let { target ->
+                engine {
+                    config {
+                        socketFactory(target.socketFactory)
+                        proxy(java.net.Proxy.NO_PROXY)
+                    }
+                }
+            }
         }
     }
     private val client: HttpClient by clientDelegate
@@ -142,7 +151,7 @@ class CoreController(
     }
 
     override val endpointKey: String
-        get() = local?.let { LOCAL_ENDPOINT_KEY } ?: backendProvider()?.let(::remoteEndpointKey) ?: REMOTE_NONE_KEY
+        get() = local?.endpointKey?.invoke() ?: backendProvider()?.let(::remoteEndpointKey) ?: REMOTE_NONE_KEY
 
     private fun remoteEndpointKey(backend: RemoteBackend): String = "remote:${backend.id}:${backend.normalizedBaseUrl}"
 
@@ -150,7 +159,7 @@ class CoreController(
     private fun endpoint(): Endpoint {
         val local = local
         return if (local != null) {
-            Endpoint(LOCAL_BASE_URL, local.secret(), LOCAL_ENDPOINT_KEY)
+            Endpoint(local.baseUrl(), local.secret(), local.endpointKey())
         } else {
             val backend = requireBackend()
             Endpoint(backend.normalizedBaseUrl, backend.secret, remoteEndpointKey(backend))

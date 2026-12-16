@@ -31,6 +31,7 @@ import android.system.Os
 import com.github.yumeyucca.yumebox.core.bridge.Channel
 import com.github.yumeyucca.yumebox.core.bridge.NativeProcess
 import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
+import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
@@ -44,6 +45,9 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.SecureRandom
 import java.util.*
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutorService
@@ -55,14 +59,139 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
+import javax.net.SocketFactory
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
-/** The running core's UNIX REST controller: socket path + bearer secret. */
+/** The running core's local REST controller: Unix socket IPC and/or loopback HTTP + bearer secret. */
 data class CoreEndpoint(
-    val sock: String,
+    val sock: String?,
     val secret: String,
     val fileProviders: Map<String, String> = emptyMap(),
+    val httpAddress: String? = null,
+    val httpSecret: String = secret,
+    @Volatile var activeHttp: Boolean = sock == null && httpAddress != null,
+) {
+    val useHttp: Boolean
+        get() = activeHttp && !httpAddress.isNullOrBlank()
+
+    val activeBaseUrl: String
+        get() = if (useHttp) "http://$httpAddress" else "http://localhost"
+
+    val activeSecret: String
+        get() = if (useHttp) httpSecret else secret
+
+    val activeKey: String
+        get() = if (useHttp) "local:http:$httpAddress" else "local:ipc:${sock.orEmpty()}"
+}
+
+internal class ControllerLaunchPlan(
+    val args: List<String>,
+    val endpoint: CoreEndpoint,
 )
+
+internal class LocalControllerSocketFactory(
+    private val endpoint: () -> CoreEndpoint?,
+    private val defaultSock: String,
+) : SocketFactory() {
+    private fun delegate(): SocketFactory =
+        if (endpoint()?.useHttp == true) getDefault() else UnixSocketFactory(endpoint()?.sock ?: defaultSock)
+
+    override fun createSocket(): Socket = delegate().createSocket()
+
+    override fun createSocket(host: String?, port: Int): Socket = delegate().createSocket(host, port)
+
+    override fun createSocket(
+        host: String?,
+        port: Int,
+        localHost: InetAddress?,
+        localPort: Int,
+    ): Socket = delegate().createSocket(host, port, localHost, localPort)
+
+    override fun createSocket(host: InetAddress?, port: Int): Socket = delegate().createSocket(host, port)
+
+    override fun createSocket(
+        address: InetAddress?,
+        port: Int,
+        localAddress: InetAddress?,
+        localPort: Int,
+    ): Socket = delegate().createSocket(address, port, localAddress, localPort)
+}
+
+internal fun prepareControllerPlan(
+    sockFile: File,
+    config: String,
+    channel: ControlChannel,
+    shellAbi: Int,
+    fileProviders: Map<String, String> = emptyMap(),
+): ControllerLaunchPlan {
+    val configSecret = controllerSecretFromConfig(config)
+    val effectiveChannel = if (shellAbi < 3) ControlChannel.IpcFirst else channel
+    val allowFallbackHttp = shellAbi >= 3 && effectiveChannel == ControlChannel.IpcFirst
+    val httpOnly = shellAbi >= 3 && effectiveChannel == ControlChannel.Http
+
+    val sockPath = if (httpOnly) null else sockFile.absolutePath
+    val httpAddress = if (httpOnly || allowFallbackHttp) "127.0.0.1:${allocateLoopbackPort()}" else null
+    val httpSecret = if (httpAddress != null) configSecret.ifBlank { generateControllerSecret() } else configSecret
+
+    val args = buildList {
+        if (sockPath != null) {
+            add("--controller")
+            add(sockPath)
+        }
+        if (httpAddress != null) {
+            add("--controller-http")
+            add(httpAddress)
+            add("--controller-secret")
+            add(httpSecret)
+        }
+    }
+    return ControllerLaunchPlan(
+        args = args,
+        endpoint =
+            CoreEndpoint(
+                sock = sockPath,
+                secret = configSecret,
+                fileProviders = fileProviders,
+                httpAddress = httpAddress,
+                httpSecret = httpSecret,
+                activeHttp = sockPath == null && httpAddress != null,
+            ),
+    )
+}
+
+internal suspend fun <T> probeWithFallback(
+    endpoint: CoreEndpoint?,
+    onSwitch: () -> Unit = {},
+    block: suspend () -> T,
+): T {
+    if (endpoint == null || endpoint.httpAddress == null || endpoint.sock == null) {
+        return block()
+    }
+    if (File(endpoint.sock).exists()) {
+        endpoint.activeHttp = false
+        return block()
+    }
+    endpoint.activeHttp = true
+    return try {
+        block().also { onSwitch() }
+    } catch (error: CancellationException) {
+        endpoint.activeHttp = false
+        throw error
+    } catch (error: Throwable) {
+        endpoint.activeHttp = false
+        throw error
+    }
+}
+
+private fun allocateLoopbackPort(): Int =
+    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { socket -> socket.localPort }
+
+private fun generateControllerSecret(): String {
+    val bytes = ByteArray(16)
+    SecureRandom().nextBytes(bytes)
+    return bytes.joinToString("") { "%02x".format(it) }
+}
 
 /** Tun fd created only after the previous core has exited. */
 data class VpnTunnel(
@@ -95,11 +224,12 @@ class CoreProcess(
     fun startVpn(
         config: String,
         stack: String,
+        controlChannel: ControlChannel = ControlChannel.IpcFirst,
         openTunnel: () -> VpnTunnel,
     ): CoreEndpoint = withLifecycleLock {
         reapBeforeLaunch()
         val tunnel = openTunnel()
-        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, stack)
+        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, stack, controlChannel)
     }
 
     private fun launchVpn(
@@ -108,18 +238,24 @@ class CoreProcess(
         dns: String,
         config: String,
         stack: String,
+        controlChannel: ControlChannel,
     ): CoreEndpoint {
         try {
             val home = prepareHome(clearCoreLog = true)
-            val sock = File(home, SOCK).absolutePath
-            val secret = controllerSecretFromConfig(config)
+            val plan =
+                prepareControllerPlan(
+                    sockFile = File(home, SOCK),
+                    config = config,
+                    channel = controlChannel,
+                    shellAbi = artifacts.activeKernelShellAbi(context),
+                    fileProviders = fileProviderPaths(config, home),
+                )
 
             val args =
                 arrayOf(
                     "--home",
                     home.absolutePath,
-                    "--controller",
-                    sock,
+                    *plan.args.toTypedArray(),
                     "--gateway",
                     gateway,
                     "--dns",
@@ -188,7 +324,8 @@ class CoreProcess(
                 )
             }
 
-            return CoreEndpoint(sock, secret, fileProviderPaths(config, home)).also { current = it }
+            current = plan.endpoint
+            return plan.endpoint
         } finally {
             closeReceivedFd(tunFd)
         }
@@ -391,18 +528,26 @@ class CoreProcess(
     fun startRoot(
         mode: String,
         config: String,
+        controlChannel: ControlChannel = ControlChannel.IpcFirst,
     ): CoreEndpoint = withLifecycleLock {
         reapBeforeLaunch()
-        launchRoot(mode, config)
+        launchRoot(mode, config, controlChannel)
     }
 
     private fun launchRoot(
         mode: String,
         config: String,
+        controlChannel: ControlChannel,
     ): CoreEndpoint {
         val home = prepareHome(clearCoreLog = false)
-        val sock = File(home, SOCK).absolutePath
-        val secret = controllerSecretFromConfig(config)
+        val plan =
+            prepareControllerPlan(
+                sockFile = File(home, SOCK),
+                config = config,
+                channel = controlChannel,
+                shellAbi = artifacts.activeKernelShellAbi(context),
+                fileProviders = fileProviderPaths(config, home),
+            )
 
         File(home, LEGACY_ROOT_CONFIG).delete()
         val fifo = File(home, ROOT_CONFIG_PIPE).apply { delete() }
@@ -411,11 +556,12 @@ class CoreProcess(
         val shell = artifacts.shell(context).absolutePath
         val coreLibrary = artifacts.library(context).absolutePath
         val logFile = File(home, CORE_LOG).absolutePath
+        val controllerFlags = plan.args.joinToString(" ") { quote(it) }
         val command =
             "exec ${quote(shell)} ${CoreArtifacts.LIBRARY_OPTION} ${quote(coreLibrary)} " +
                 "--mode $mode --home ${quote(home.absolutePath)} " +
                 "--sdk ${Build.VERSION.SDK_INT} " +
-                "--controller ${quote(sock)} " +
+                "$controllerFlags " +
                 "--config ${quote(fifo.absolutePath)} " +
                 "</dev/null >${quote(logFile)} 2>&1 & echo \$!"
 
@@ -452,16 +598,17 @@ class CoreProcess(
         val record =
             RootDaemonState.Record(
                 pid = pid,
-                secret = secret,
+                secret = plan.endpoint.activeSecret,
                 mode = mode,
                 startTimeTicks = rootDaemonProbe.startTimeTicks(pid) ?: 0L,
                 launchedAt = System.currentTimeMillis(),
+                controllerHttp = if (plan.endpoint.useHttp) plan.endpoint.httpAddress.orEmpty() else "",
             )
-        val paths = fileProviderPaths(config, home)
-        rootDaemonState.saveFileProviders(paths)
+        rootDaemonState.saveFileProviders(plan.endpoint.fileProviders)
         rootDaemonProbe.commit(record)
         Timber.tag(TAG).i("root core launched, pid=%d mode=%s", pid, mode)
-        return CoreEndpoint(sock, secret, paths).also { current = it }
+        current = plan.endpoint
+        return plan.endpoint
     }
 
     /**
@@ -701,11 +848,15 @@ class CoreProcess(
 
                 true -> {
                     rootDaemonProbe.commit(record)
+                    val httpAddress = record.controllerHttp.ifEmpty { null }
                     current =
                         CoreEndpoint(
-                            context.runtimeHomeDir.resolve(SOCK).absolutePath,
-                            record.secret,
-                            rootDaemonState.loadFileProviders(),
+                            sock = if (httpAddress == null) context.runtimeHomeDir.resolve(SOCK).absolutePath else null,
+                            secret = record.secret,
+                            fileProviders = rootDaemonState.loadFileProviders(),
+                            httpAddress = httpAddress,
+                            httpSecret = record.secret,
+                            activeHttp = httpAddress != null,
                         )
                     record.mode
                 }
@@ -767,22 +918,49 @@ class CoreProcess(
         /** Shared local-core controller client (unix socket path fixed, secret from [current]). */
         fun controller(context: Context): CoreApi = sharedController(context)
 
+        /** Persist the resolved root controller channel once readiness probe picks IPC or HTTP. */
+        internal fun confirmRootEndpoint(
+            rootDaemonState: RootDaemonState,
+            rootDaemonProbe: RootDaemonProbe,
+        ) {
+            val endpoint = current ?: return
+            val record = rootDaemonState.load() ?: return
+            val httpAddress = if (endpoint.useHttp) endpoint.httpAddress.orEmpty() else ""
+            val secret = endpoint.activeSecret
+            if (record.controllerHttp == httpAddress && record.secret == secret) return
+            rootDaemonProbe.commit(record.copy(controllerHttp = httpAddress, secret = secret))
+        }
+
         /** Root startup probe: `/configs` answers as soon as the controller listens. */
         internal suspend fun probeController(context: Context) {
-            sharedController(context).queryTunnelState()
+            val client = sharedController(context)
+            probeWithFallback(current, onSwitch = { controller?.invalidateProviderList() }) {
+                client.queryTunnelState()
+            }
         }
 
         /** VPN startup probe: number of groups the loaded config exposes. */
-        internal suspend fun probeGroupCount(context: Context): Int = sharedController(context).queryGroupCount()
+        internal suspend fun probeGroupCount(context: Context): Int {
+            val client = sharedController(context)
+            return probeWithFallback(current, onSwitch = { controller?.invalidateProviderList() }) {
+                client.queryGroupCount()
+            }
+        }
 
         private fun sharedController(context: Context): CoreController =
             controller
                 ?: CoreController(
                         local =
                             CoreController.Local(
-                                socketFactory = UnixSocketFactory(context.runtimeHomeDir.resolve(SOCK).absolutePath),
+                                socketFactory =
+                                    LocalControllerSocketFactory(
+                                        endpoint = { current },
+                                        defaultSock = context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                                    ),
+                                baseUrl = { current?.activeBaseUrl ?: "http://localhost" },
+                                endpointKey = { current?.activeKey ?: "local" },
                                 fileProviders = { current?.fileProviders.orEmpty() },
-                                secret = { current?.secret.orEmpty() },
+                                secret = { current?.activeSecret.orEmpty() },
                             )
                     )
                     .also { controller = it }
@@ -793,6 +971,7 @@ class CoreProcess(
         /** sendmsg and the child's config read share one bounded handoff window. */
         private const val HANDOFF_TIMEOUT_MS = 5_000L
         private const val OWNER_QUERY_BUFFER_SIZE = 4096
+        // Mirrors KERNEL_CHANNEL_RPC_HEADER and KERNEL_RPC_OP_* in kernel/abi/kernel_abi.h.
         private const val RPC_HEADER_SIZE = 5
         private const val OP_PROTECT: Byte = 0x01
         private const val OP_OWNER_QUERY: Byte = 0x02

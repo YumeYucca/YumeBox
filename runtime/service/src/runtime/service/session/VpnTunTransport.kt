@@ -33,9 +33,9 @@ import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.currentAndroidUserId
 import com.github.yumeyucca.yumebox.runtime.service.R
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
-import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.VpnTunnel
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
 import com.github.yumeyucca.yumebox.runtime.service.util.buildIncludedRoutesFromExcludedCidrs
@@ -59,6 +59,7 @@ class VpnTunTransport(
         core.startVpn(
             config = runtime.config,
             stack = settings.tunStack.value.forVpnService().toCoreStack(),
+            controlChannel = settings.controlChannel.value,
             openTunnel = { openTunnel(runtime.config) },
         )
         log.i(RuntimeLog.Type.Transport, "success: tun attached and core launched")

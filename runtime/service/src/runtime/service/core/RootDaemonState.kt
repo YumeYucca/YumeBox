@@ -36,6 +36,7 @@ class RootDaemonState(private val mmkv: MMKV) {
     private val KEY_PID = "root_daemon_pid"
     private val KEY_SECRET = "root_daemon_secret"
     private val KEY_MODE = "root_daemon_mode"
+    private val KEY_CONTROLLER_HTTP = "root_daemon_controller_http"
     private val KEY_START_TIME_TICKS = "root_daemon_start_time_ticks"
     private val KEY_LAUNCHED_AT = "root_daemon_launched_at"
     private val KEY_FILE_PROVIDERS = "root_daemon_file_providers"
@@ -48,6 +49,7 @@ class RootDaemonState(private val mmkv: MMKV) {
         val startTimeTicks: Long = 0L,
         /** Wall-clock launch time, so a reattached session keeps its real uptime. */
         val launchedAt: Long = 0L,
+        val controllerHttp: String = "",
     )
 
     internal fun saveFileProviders(paths: Map<String, String>) {
@@ -70,6 +72,7 @@ class RootDaemonState(private val mmkv: MMKV) {
             encode(KEY_PID, record.pid)
             encode(KEY_SECRET, record.secret)
             encode(KEY_MODE, record.mode)
+            encode(KEY_CONTROLLER_HTTP, record.controllerHttp)
             encode(KEY_START_TIME_TICKS, record.startTimeTicks)
             encode(KEY_LAUNCHED_AT, record.launchedAt)
         }
@@ -88,6 +91,7 @@ class RootDaemonState(private val mmkv: MMKV) {
             mode = mode,
             startTimeTicks = mmkv.decodeLong(KEY_START_TIME_TICKS, 0L),
             launchedAt = mmkv.decodeLong(KEY_LAUNCHED_AT, 0L),
+            controllerHttp = mmkv.decodeString(KEY_CONTROLLER_HTTP).orEmpty(),
         )
     }
 
@@ -96,6 +100,7 @@ class RootDaemonState(private val mmkv: MMKV) {
             removeValueForKey(KEY_PID)
             removeValueForKey(KEY_SECRET)
             removeValueForKey(KEY_MODE)
+            removeValueForKey(KEY_CONTROLLER_HTTP)
             removeValueForKey(KEY_START_TIME_TICKS)
             removeValueForKey(KEY_LAUNCHED_AT)
             removeValueForKey(KEY_FILE_PROVIDERS)

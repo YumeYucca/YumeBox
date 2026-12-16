@@ -24,6 +24,7 @@ import android.content.Context
 import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.core.model.ProxyGroup
 import com.github.yumeyucca.yumebox.core.model.ProxySort
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayTestSession
 import com.github.yumeyucca.yumebox.domain.model.ProxyGroupOverlay
@@ -70,6 +71,7 @@ class PreviewRuntimeManager(
     context: Context,
     private val delayStore: ProxyDelayStore,
     private val serviceStore: ServiceStore,
+    private val networkSettings: NetworkSettingsStore,
     private val importedDao: ImportedDao,
     private val factory: SessionRuntimeSpecFactory,
     artifacts: CoreArtifacts,
@@ -147,16 +149,18 @@ class PreviewRuntimeManager(
                 try {
                     if (generation.get() != requestGeneration) return@withLock
                     val compiled = pipeline.compile(factory.createPreviewSpec())
+                    val channel = networkSettings.controlChannel.value
+                    val runtimeFingerprint = "${compiled.fingerprint}:${channel.name}"
                     if (generation.get() != requestGeneration) return@withLock
-                    if (process.isAlive() && _state.value.ready && _state.value.fingerprint == compiled.fingerprint) {
+                    if (process.isAlive() && _state.value.ready && _state.value.fingerprint == runtimeFingerprint) {
                         return@withLock
                     }
-                    if (!process.isAlive() || _state.value.fingerprint != compiled.fingerprint) {
+                    if (!process.isAlive() || _state.value.fingerprint != runtimeFingerprint) {
                         if (generation.get() != requestGeneration) return@withLock
                         requestGeneration = generation.incrementAndGet()
                         delayOverlay.clear()
                         _slot.value = null
-                        process.start(compiled.finalYaml)
+                        process.start(compiled.finalYaml, channel)
                         if (generation.get() != requestGeneration) {
                             process.stop()
                             return@withLock
@@ -169,8 +173,7 @@ class PreviewRuntimeManager(
                     }
                     if (generation.get() == requestGeneration && process.isAlive()) {
                         _slot.value = CoreSlot(owner = RuntimeOwner.Preview, phase = RuntimePhase.Running)
-                        _state.value =
-                            PreviewNodeState(fingerprint = compiled.fingerprint, groups = groups, ready = true)
+                        _state.value = PreviewNodeState(fingerprint = runtimeFingerprint, groups = groups, ready = true)
                         delayStore.publishProxyGroups(groups)
                     }
                 } catch (error: CancellationException) {
@@ -360,7 +363,7 @@ class PreviewRuntimeManager(
                 currentCoroutineContext().ensureActive()
                 if (generation.get() != requestGeneration || !process.isAlive()) return@withTimeoutOrNull null
                 groups =
-                    runCatching { process.controller().queryAllProxyGroups() }
+                    runCatching { process.probeAllProxyGroups() }
                         .onFailure { error -> if (error is CancellationException) throw error }
                         .getOrNull()
                 if (groups == null) delay(CONTROLLER_RETRY_MS)

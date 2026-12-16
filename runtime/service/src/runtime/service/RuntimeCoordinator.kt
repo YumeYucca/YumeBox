@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.runtime.requireBuiltinGeoAssets
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.domain.model.ProxyDelayStore
 import com.github.yumeyucca.yumebox.runtime.api.AppVisibilityTracker
@@ -96,6 +97,7 @@ class RuntimeCoordinator(
     context: Context,
     val delayStore: ProxyDelayStore,
     private val remoteControllerStore: RemoteControllerStore,
+    private val networkSettingsStore: NetworkSettingsStore,
     private val serviceStore: ServiceStore,
     private val importedDao: ImportedDao,
     private val runtimeStatus: RuntimeStatus,
@@ -175,7 +177,16 @@ class RuntimeCoordinator(
      * feed [observePreviewRuntime], and callers only use the operations below.
      */
     private val preview: PreviewRuntimeManager by lazy {
-        PreviewRuntimeManager(context, delayStore, serviceStore, importedDao, specFactory, artifacts, rootDaemonProbe)
+        PreviewRuntimeManager(
+            context,
+            delayStore,
+            serviceStore,
+            networkSettingsStore,
+            importedDao,
+            specFactory,
+            artifacts,
+            rootDaemonProbe,
+        )
     }
 
     override val nodeState: StateFlow<PreviewNodeState>
@@ -911,8 +922,7 @@ class RuntimeCoordinator(
                     intent: Intent?,
                 ) {
                     val affectsRuntime =
-                        intent?.action != profileChanged ||
-                            intent.getBooleanExtra(Intents.EXTRA_AFFECTS_RUNTIME, true)
+                        intent?.action != profileChanged || intent.getBooleanExtra(Intents.EXTRA_AFFECTS_RUNTIME, true)
                     if (affectsRuntime) scheduleReload(SystemClock.elapsedRealtime())
                 }
             },
