@@ -1,4 +1,4 @@
-"""Mihomo core version identity handling."""
+"""Kernel core version identity handling."""
 
 from __future__ import annotations
 
@@ -45,11 +45,54 @@ def run_git(repo_dir: Path, args: list[str]) -> str | None:
     return value[0].strip() if value and value[0].strip() else None
 
 
-def resolve_core_version_stamp(config: ProjectConfig, project_root: Path) -> CoreVersionStamp:
-    configured_branch = config.get_string("external.mihomo.branch", "Alpha") or "Alpha"
-    suffix = config.get_string("external.mihomo.suffix")
-    include_timestamp = config.get_bool("external.mihomo.includeTimestamp", False)
-    repo_dir = project_root / config.get_string("external.mihomo.dir", "lib/mihomo/mihomo")
+DEFAULT_KERNEL_DIRECTORIES = {
+    "mihomo": "kernel/sources/mihomo",
+    "concord": "kernel/sources/concord",
+    "clash-rs": "kernel/sources/clash-rs",
+    "meow-rs": "kernel/sources/meow-rs",
+}
+
+DEFAULT_RUNTIME_DISPLAY_NAMES = {
+    "concord": "Concord",
+    "clash-rs": "clash-rs",
+    "meow-rs": "meow-rs",
+}
+
+
+def resolve_core_version_stamp(
+    config: ProjectConfig,
+    project_root: Path,
+    runtime: str = "mihomo",
+    source_dir: Path | None = None,
+    branch_override: str | None = None,
+) -> CoreVersionStamp:
+    legacy = runtime == "mihomo"
+    default_branch = "Alpha" if legacy else DEFAULT_RUNTIME_DISPLAY_NAMES.get(runtime, runtime)
+    configured_branch = (
+        branch_override
+        or config.get_string(
+            f"external.{runtime}.branch",
+            config.get_string("external.mihomo.branch", "Alpha") if legacy else default_branch,
+        )
+        or default_branch
+    )
+    suffix = config.get_string(
+        f"external.{runtime}.suffix",
+        config.get_string("external.mihomo.suffix", "") if legacy else "",
+    )
+    include_timestamp = config.get_bool(
+        f"external.{runtime}.includeTimestamp",
+        config.get_bool("external.mihomo.includeTimestamp", False) if legacy else False,
+    )
+    repo_dir = source_dir or project_root / config.get_string(
+        f"external.{runtime}.dir",
+        config.get_string(
+            "external.mihomo.dir",
+            DEFAULT_KERNEL_DIRECTORIES.get(runtime, f"kernel/sources/{runtime}"),
+        )
+        if legacy
+        else DEFAULT_KERNEL_DIRECTORIES.get(runtime, f"kernel/sources/{runtime}"),
+    )
     commit = run_git(repo_dir, ["rev-parse", "--short=8", "HEAD"])
     if not commit or not re.fullmatch(r"[0-9a-fA-F]{4,40}", commit):
         commit = "unknown"
@@ -64,12 +107,17 @@ def resolve_core_version_stamp(config: ProjectConfig, project_root: Path) -> Cor
     return CoreVersionStamp(branch, commit, display_version, git_version_arg, build_time)
 
 
-def write_core_version_stamp(stamp: CoreVersionStamp, abis: list[str], project_root: Path) -> None:
+def write_core_version_stamp(
+    stamp: CoreVersionStamp,
+    abis: list[str],
+    project_root: Path,
+    label: str = "GoCore",
+) -> None:
     text = stamp.to_properties_text()
     generated = project_root / "build/generated/core-version.properties"
     generated.parent.mkdir(parents=True, exist_ok=True)
     generated.write_text(text, encoding="utf-8")
-    print(f"[GoCore] Stamped core version: {stamp.display_version} -> {generated}")
+    print(f"[{label}] Stamped core version: {stamp.display_version} -> {generated}")
     for abi in abis:
         destination = project_root / "jniLibs" / abi / "core-version.properties"
         destination.parent.mkdir(parents=True, exist_ok=True)

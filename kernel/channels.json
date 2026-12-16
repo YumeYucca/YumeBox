@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 2,
+  "shellAbi": 3,
+  "defaultKernel": "alpha",
+  "abis": [
+    "arm64-v8a"
+  ],
+  "template": {
+    "repository": "YumeYucca/YumeBox",
+    "ref": "Moe"
+  },
+  "channels": [
+    {
+      "id": "alpha",
+      "name": "Mihomo-Alpha",
+      "repository": "https://github.com/MetaCubeX/mihomo.git",
+      "ref": "Alpha",
+      "suffix": "",
+      "runtime": "mihomo",
+      "sourceDir": "kernel/sources/mihomo",
+      "buildTags": "foss,with_gvisor,cmfa",
+      "capabilities": [],
+      "patches": [
+        "kernel/patches/mihomo/common"
+      ]
+    },
+    {
+      "id": "meta",
+      "name": "Mihomo-Meta",
+      "repository": "https://github.com/MetaCubeX/mihomo.git",
+      "ref": "Meta",
+      "suffix": "",
+      "runtime": "mihomo",
+      "sourceDir": "kernel/sources/mihomo",
+      "buildTags": "foss,with_gvisor,cmfa",
+      "capabilities": [],
+      "patches": [
+        "kernel/patches/mihomo/common"
+      ]
+    },
+    {
+      "id": "smart",
+      "name": "Mihomo-Smart",
+      "repository": "https://github.com/vernesong/mihomo.git",
+      "ref": "Alpha",
+      "suffix": "",
+      "runtime": "mihomo",
+      "sourceDir": "kernel/sources/mihomo",
+      "buildTags": "foss,with_gvisor,cmfa",
+      "capabilities": [],
+      "patches": [
+        "kernel/patches/mihomo/common",
+        "kernel/patches/mihomo/smart"
+      ]
+    },
+    {
+      "id": "ebpf",
+      "name": "Mihomo-eBPF",
+      "repository": "https://github.com/liuran001/mihomo.git",
+      "ref": "Alpha",
+      "suffix": "",
+      "runtime": "mihomo",
+      "sourceDir": "kernel/sources/mihomo",
+      "buildTags": "foss,with_gvisor,cmfa,with_ebpf",
+      "capabilities": [
+        "ebpf"
+      ],
+      "patches": [
+        "kernel/patches/mihomo/common"
+      ]
+    },
+    {
+      "id": "concord",
+      "name": "Concord",
+      "repository": "https://github.com/concord-net/concord.git",
+      "ref": "main",
+      "suffix": "",
+      "runtime": "concord",
+      "sourceDir": "kernel/sources/concord",
+      "capabilities": [],
+      "patches": [
+        "kernel/patches/concord"
+      ]
+    },
+    {
+      "id": "clash-rs",
+      "name": "clash-rs",
+      "repository": "https://github.com/oxi-proxy/clash-rs.git",
+      "ref": "master",
+      "suffix": "",
+      "runtime": "clash-rs",
+      "sourceDir": "kernel/sources/clash-rs",
+      "capabilities": [],
+      "patches": [
+        "kernel/patches/clash-rs"
+      ]
+    },
+    {
+      "id": "meow-rs",
+      "name": "meow-rs",
+      "repository": "https://github.com/meow-rs/meow-rs.git",
+      "ref": "main",
+      "suffix": "",
+      "runtime": "meow-rs",
+      "sourceDir": "kernel/sources/meow-rs",
+      "capabilities": [],
+      "patches": [
+        "kernel/patches/meow-rs"
+      ]
+    }
+  ]
+}

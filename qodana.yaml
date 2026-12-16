@@ -20,6 +20,7 @@ profile:
 exclude:
   - name: All
     paths:
+      - kernel
       - lib
       - scripts
       - website

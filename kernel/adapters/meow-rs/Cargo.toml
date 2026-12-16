@@ -1,0 +1,43 @@
+[package]
+name = "meow-rs-adapter"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "mihomocore"
+crate-type = ["cdylib"]
+
+[dependencies]
+meow_embed = { package = "meow-app", path = "../../sources/meow-rs/crates/meow-app", default-features = false, features = [
+    "ss",
+    "ss-obfs",
+    "trojan",
+    "vless",
+    "vless-vision",
+    "vmess",
+    "hysteria2",
+    "anytls",
+    "wireguard",
+    "dns-server",
+    "dns-encrypted",
+    "dns-doh-h2",
+    "dns-quic",
+    "listener-http",
+    "listener-socks5",
+    "listener-mixed",
+    "listener-shadowsocks",
+    "listener-anytls",
+    "listener-vless",
+    "listener-tun",
+    "public-suffix",
+] }
+meow-config = { path = "../../sources/meow-rs/crates/meow-config", default-features = false }
+meow-common = { path = "../../sources/meow-rs/crates/meow-common", default-features = false }
+serde_yaml = { package = "yaml_serde", version = "0.10" }
+kernel-abi = { path = "../kernel-abi" }
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

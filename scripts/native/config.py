@@ -74,7 +74,7 @@ class ProjectConfig:
         return "".join(decoded)
 
     def get_string(self, key: str, default: str = "") -> str:
-        env_key = key.replace(".", "_").upper()
+        env_key = key.replace(".", "_").replace("-", "_").upper()
         return os.environ.get(env_key, self.properties.get(key, default))
 
     def get_int(self, key: str, default: int) -> int:
@@ -182,9 +182,55 @@ class NdkTools:
         extension = ".cmd" if SystemDetector.os_name() == "windows" else ""
         return self._tool(f"aarch64-linux-android{self.get_min_android_api()}-clang{extension}")
 
+    def get_cxx_path(self, abi: str) -> Path:
+        if abi != SUPPORTED_ANDROID_ABI:
+            raise ValueError(f"Unsupported ABI: {abi}")
+        extension = ".cmd" if SystemDetector.os_name() == "windows" else ""
+        return self._tool(f"aarch64-linux-android{self.get_min_android_api()}-clang++{extension}")
+
+    def get_ar_path(self) -> Path:
+        extension = ".exe" if SystemDetector.os_name() == "windows" else ""
+        return self._tool(f"llvm-ar{extension}")
+
     def get_strip_path(self) -> Path:
         extension = ".exe" if SystemDetector.os_name() == "windows" else ""
         return self._tool(f"llvm-strip{extension}")
+
+    def get_real_clang_path(self) -> Path:
+        extension = ".exe" if SystemDetector.os_name() == "windows" else ""
+        return self._tool(f"clang{extension}")
+
+    def get_real_cxx_path(self) -> Path:
+        extension = ".exe" if SystemDetector.os_name() == "windows" else ""
+        return self._tool(f"clang++{extension}")
+
+    def get_ranlib_path(self) -> Path:
+        extension = ".exe" if SystemDetector.os_name() == "windows" else ""
+        return self._tool(f"llvm-ranlib{extension}")
+
+    def get_sysroot_path(self) -> Path:
+        sysroot = self.toolchain_bin_dir.parent / "sysroot"
+        if not sysroot.is_dir():
+            raise RuntimeError(f"NDK sysroot not found: {sysroot}")
+        return sysroot
+
+    def get_libclang_dir(self) -> Path | None:
+        toolchain_root = self.toolchain_bin_dir.parent
+        if SystemDetector.os_name() == "windows":
+            if (self.toolchain_bin_dir / "libclang.dll").is_file():
+                return self.toolchain_bin_dir
+            return None
+        for candidate in (
+            toolchain_root / "lib64",
+            toolchain_root / "lib",
+            self.toolchain_bin_dir,
+        ):
+            if candidate.is_dir() and (
+                any(candidate.glob("libclang.so*"))
+                or (candidate / "libclang.dylib").is_file()
+            ):
+                return candidate
+        return None
 
     def get_min_android_api(self) -> int:
         return max(self.config.get_int("android.minSdk", 33), 33)

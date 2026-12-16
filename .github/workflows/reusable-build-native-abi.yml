@@ -38,7 +38,7 @@ jobs:
         with:
           go-download-base-url: 'https://github.com/MetaCubeX/go/releases/download/build'
           go-version: '1.27'
-          # No go.mod at the repo root (modules live in lib/native/go + the later-synced
+          # No go.mod at the repo root (modules live in kernel/adapters/mihomo + the later-synced
           # mihomo tree), so setup-go's dependency cache can't resolve one — disable it to
           # drop the "Restore cache failed: ... go.mod" warning. Go module caching, if ever
           # wanted, would need an explicit actions/cache keyed on the real go.sum paths.
@@ -47,7 +47,7 @@ jobs:
       - name: Apply Go patches
         run: |
           cd "$(go env GOROOT)"
-          for p in "$GITHUB_WORKSPACE"/.github/patch/*.patch; do patch -p1 < "$p"; done
+          for p in "$GITHUB_WORKSPACE"/kernel/patches/go-stdlib/*.patch; do patch -p1 < "$p"; done
 
       - name: Setup Rust
         # nightly + rust-src: the rust build uses -Zbuild-std and

@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+import shutil
+from typing import Any
+
+from .channels import apply_kernel_patches, resolve_patch_dirs
 from .command import command_failure, execute_command
 from .config import NdkTools, ProjectConfig, configured_abis
-from .version import CoreVersionStamp, resolve_core_version_stamp, write_core_version_stamp
+from .version import (
+    DEFAULT_KERNEL_DIRECTORIES,
+    CoreVersionStamp,
+    resolve_core_version_stamp,
+    write_core_version_stamp,
+)
 
 
 class GoCoreBuilder:
@@ -12,16 +23,36 @@ class GoCoreBuilder:
     OUTPUT_LIBRARY_NAME = "libmihomocore.so"
     ANDROID_PACKED_RELOCATIONS_LDFLAG = "-extldflags=-Wl,--pack-dyn-relocs=android"
 
-    def __init__(self, config: ProjectConfig, ndk_tools: NdkTools):
+    def __init__(
+        self,
+        config: ProjectConfig,
+        ndk_tools: NdkTools,
+        *,
+        channel: dict[str, Any] | None = None,
+        patch_dirs: list[Path] | None = None,
+    ):
         self.config = config
         self.ndk_tools = ndk_tools
+        self.channel = channel
         self.root = config.project_root
-        self.source_dir = self.root / "lib/native/go"
+        self.source_dir = self.root / "kernel/adapters/mihomo"
         self.output_dir = self.root / "build/native/go-core"
         self.app_jni_root = self.root / "jniLibs"
-        self.mihomo_dir = self.root / "lib/mihomo/mihomo"
-        self.kernel_patch_dir = self.root / ".github/patches/mihomo"
-        self.build_tags = config.get_csv("golang.buildTags", "cmfa")
+        source_override = os.environ.get("KERNEL_SOURCE_DIR", "").strip()
+        self.mihomo_dir = self.root / (
+            source_override
+            or (channel.get("sourceDir") if channel else "")
+            or config.get_string("external.mihomo.dir", DEFAULT_KERNEL_DIRECTORIES["mihomo"])
+        )
+        self.patch_dirs = (
+            patch_dirs if patch_dirs is not None else resolve_patch_dirs(self.root, "mihomo", channel)
+        )
+        if os.environ.get("GOLANG_BUILDTAGS"):
+            self.build_tags = config.get_csv("golang.buildTags", "cmfa")
+        elif channel and channel.get("buildTags"):
+            self.build_tags = [tag.strip() for tag in str(channel["buildTags"]).split(",") if tag.strip()]
+        else:
+            self.build_tags = config.get_csv("golang.buildTags", "cmfa")
         self.build_flags = config.get_csv("golang.buildFlags", "-trimpath")
         self.package_name = config.get_string("golang.packageName", "cfa/native")
         self.core_version_stamp: CoreVersionStamp | None = None
@@ -30,7 +61,17 @@ class GoCoreBuilder:
         if not self.source_dir.exists():
             raise RuntimeError(f"[GoCore] Source directory not found: {self.source_dir}")
         self.apply_kernel_patches()
-        self.core_version_stamp = resolve_core_version_stamp(self.config, self.root)
+        branch_override = (
+            self.channel.get("name") or self.channel.get("id")
+            if self.channel and not os.environ.get("EXTERNAL_MIHOMO_BRANCH")
+            else None
+        )
+        self.core_version_stamp = resolve_core_version_stamp(
+            self.config,
+            self.root,
+            source_dir=self.mihomo_dir,
+            branch_override=branch_override,
+        )
         abis = configured_abis(self.config)
         write_core_version_stamp(self.core_version_stamp, abis, self.root)
         print(f"[GoCore] Building shared core ({self.OUTPUT_LIBRARY_NAME}) for ABIs: {', '.join(abis)}")
@@ -38,33 +79,7 @@ class GoCoreBuilder:
             self.build_for_abi(abi)
 
     def apply_kernel_patches(self) -> None:
-        if not self.kernel_patch_dir.is_dir() or not (self.mihomo_dir / ".git").exists():
-            return
-        patches = sorted(self.kernel_patch_dir.glob("*.patch"))
-        if not patches:
-            return
-        print(f"[GoCore] Applying {len(patches)} mihomo kernel patch(es)")
-        for patch in patches:
-            already_applied = execute_command(
-                ["git", "apply", "--reverse", "--check", str(patch)],
-                working_dir=self.mihomo_dir,
-                print_stdout=False,
-                print_stderr=False,
-                stderr_is_error=False,
-            ).success
-            if already_applied:
-                print(f"[GoCore]   already applied: {patch.name}")
-                continue
-            result = execute_command(
-                ["git", "apply", str(patch)],
-                working_dir=self.mihomo_dir,
-                stdout_prefix="[patch]",
-                stderr_prefix="[patch]",
-                stderr_is_error=False,
-            )
-            if not result.success:
-                raise RuntimeError(f"Failed to apply kernel patch {patch.name}: {command_failure(result)}")
-            print(f"[GoCore]   applied: {patch.name}")
+        apply_kernel_patches(self.mihomo_dir, self.patch_dirs, label="GoCore", runtime="mihomo")
 
     def build_for_abi(self, abi: str) -> None:
         arch = self.ABI_TO_GO_ARCH.get(abi)
@@ -74,7 +89,24 @@ class GoCoreBuilder:
         output_file = self.output_dir / abi / self.OUTPUT_LIBRARY_NAME
         output_file.parent.mkdir(parents=True, exist_ok=True)
         flags = self.merge_core_ldflags(self.build_flags, self.core_version_stamp)
-        command = ["go", "build", "-buildmode", "c-shared", *flags]
+        command = ["go", "build", "-buildmode", "c-shared"]
+        default_source = (self.root / "kernel/sources/mihomo").resolve()
+        if self.mihomo_dir.resolve() != default_source:
+            modfile = output_file.parent / "adapter.mod"
+            source_mod = (self.source_dir / "go.mod").read_text(encoding="utf-8")
+            target_path = self.mihomo_dir.resolve().as_posix()
+            lines = [
+                f"replace github.com/metacubex/mihomo => {target_path}"
+                if line.strip().startswith("replace github.com/metacubex/mihomo =>")
+                else line
+                for line in source_mod.splitlines()
+            ]
+            modfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            source_sum = self.source_dir / "go.sum"
+            if source_sum.is_file():
+                shutil.copy2(source_sum, output_file.parent / "adapter.sum")
+            command.extend(["-modfile", str(modfile), "-mod=mod"])
+        command.extend(flags)
         if self.build_tags:
             command.extend(["-tags", ",".join(self.build_tags)])
         command.extend(["-o", str(output_file), self.package_name])

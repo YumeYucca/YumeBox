@@ -37,7 +37,7 @@ updates:
           - "*"
 
   - package-ecosystem: gomod
-    directory: /lib/native/go
+    directory: /kernel/adapters/mihomo
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
@@ -48,20 +48,5 @@ updates:
       - go
     groups:
       native-go-dependencies:
-        patterns:
-          - "*"
-
-  - package-ecosystem: gomod
-    directory: /lib/mihomo
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
-    commit-message:
-      prefix: "deps"
-    labels:
-      - dependencies
-      - go
-    groups:
-      mihomo-go-dependencies:
         patterns:
           - "*"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize the selected mihomo branch and update kernel.properties."""
+"""Synchronize the selected kernel channel checkout from kernel/channels.json."""
 
 from __future__ import annotations
 
@@ -9,9 +9,13 @@ from pathlib import Path
 import shutil
 import stat
 import subprocess
+import sys
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-REPO_URL = "https://github.com/MetaCubeX/mihomo.git"
+from scripts.native.channels import load_channels
 
 
 def run(command: list[str], cwd: Path | None = None) -> None:
@@ -24,20 +28,29 @@ def remove_readonly(func, path: str, _exc_info) -> None:
     func(path)
 
 
-def update_kernel_properties(path: Path, branch: str, suffix: str | None = None) -> None:
+def update_kernel_properties(
+    path: Path,
+    repo_url: str,
+    branch: str,
+    source_dir: str,
+    build_tags: str,
+    suffix: str | None = None,
+) -> None:
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     current = {}
     for line in lines:
         key, separator, value = line.partition("=")
         if separator:
             current[key] = value
-    # A channel sync must not erase the user's configured suffix (e.g. -smart).
     resolved_suffix = current.get("external.mihomo.suffix", "") if suffix is None else suffix
     values = {
-        "external.mihomo.repo": REPO_URL,
+        "external.mihomo.repo": repo_url,
         "external.mihomo.branch": branch,
+        "external.mihomo.dir": source_dir,
         "external.mihomo.suffix": resolved_suffix,
     }
+    if build_tags:
+        values["golang.buildTags"] = build_tags
     seen: set[str] = set()
     updated: list[str] = []
     for line in lines:
@@ -51,47 +64,65 @@ def update_kernel_properties(path: Path, branch: str, suffix: str | None = None)
     temporary = path.with_name(f"{path.name}.tmp.{os.getpid()}")
     temporary.write_text("\n".join(updated) + "\n", encoding="utf-8")
     temporary.replace(path)
-    print(f"Updated kernel.properties -> repo={REPO_URL} branch={branch} suffix={resolved_suffix}")
+    print(f"Updated kernel.properties -> repo={repo_url} branch={branch} dir={source_dir}")
 
 
-def sync_repo(project_root: Path, branch: str) -> None:
-    mihomo_dir = project_root / "lib/mihomo/mihomo"
-    staging_dir = mihomo_dir.with_name(f"{mihomo_dir.name}.sync.{os.getpid()}")
+def sync_repo(project_root: Path, repo_url: str, branch: str, relative_dir: str) -> Path:
+    target_dir = project_root / relative_dir
+    staging_dir = target_dir.with_name(f"{target_dir.name}.sync.{os.getpid()}")
     if staging_dir.exists():
         shutil.rmtree(staging_dir, onerror=remove_readonly)
-    print(f"Cloning {REPO_URL} (branch {branch}) -> {staging_dir}")
-    mihomo_dir.parent.mkdir(parents=True, exist_ok=True)
+    print(f"Cloning {repo_url} (branch {branch}) -> {staging_dir}")
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
     try:
-        run(["git", "clone", "--branch", branch, "--single-branch", REPO_URL, str(staging_dir)])
+        run(["git", "clone", "--depth=1", "--branch", branch, "--single-branch", repo_url, str(staging_dir)])
     except BaseException:
-        # A failed clone must leave the existing checkout untouched.
         shutil.rmtree(staging_dir, onerror=remove_readonly)
         raise
-    if mihomo_dir.exists():
-        print(f"Replacing existing directory {mihomo_dir}")
-        shutil.rmtree(mihomo_dir, onerror=remove_readonly)
-    staging_dir.replace(mihomo_dir)
+    if target_dir.exists():
+        print(f"Replacing existing directory {target_dir}")
+        shutil.rmtree(target_dir, onerror=remove_readonly)
+    staging_dir.replace(target_dir)
+    return target_dir
 
 
 def run_tidy(path: Path) -> None:
     if not (path / "go.mod").is_file():
         print(f"Skipping tidy for {path} (no go.mod found)")
         return
+    if shutil.which("go") is None:
+        print(f"Warning: 'go' not found on PATH; skipping go mod tidy in {path}")
+        return
     print(f"Running go mod tidy in {path}")
     run(["go", "mod", "tidy"], cwd=path)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Synchronize the mihomo kernel source")
-    parser.add_argument("channel", choices=("alpha", "Alpha", "meta", "Meta"))
-    args = parser.parse_args()
     project_root = Path(__file__).resolve().parents[1]
-    branch = "Alpha" if args.channel.lower() == "alpha" else "Meta"
-    sync_repo(project_root, branch)
-    update_kernel_properties(project_root / "kernel.properties", branch)
-    run_tidy(project_root / "lib/mihomo/mihomo")
-    run_tidy(project_root / "lib/native/go")
-    print(f"Done: selected {args.channel}")
+    channels = load_channels(project_root)
+    parser = argparse.ArgumentParser(description="Synchronize the selected kernel source")
+    parser.add_argument("channel", help=f"Channel id from kernel/channels.json ({', '.join(channels)})")
+    args = parser.parse_args()
+    channel = channels.get(args.channel.lower())
+    if channel is None:
+        parser.error(f"Unknown channel '{args.channel}'. Available: {', '.join(channels)}")
+    runtime = channel.get("runtime", "mihomo")
+    source_dir = channel.get("sourceDir") or f"kernel/sources/{runtime}"
+    repo_url = channel["repository"]
+    branch = channel["ref"]
+    synced_dir = sync_repo(project_root, repo_url, branch, source_dir)
+    if runtime == "mihomo":
+        update_kernel_properties(
+            project_root / "kernel.properties",
+            repo_url,
+            branch,
+            source_dir,
+            channel.get("buildTags", ""),
+            suffix=channel.get("suffix") or None,
+        )
+        run_tidy(synced_dir)
+        run_tidy(project_root / "kernel/adapters/mihomo")
+    print(f"Done: selected {channel['id']} ({runtime}) -> {source_dir}")
     return 0
 
 

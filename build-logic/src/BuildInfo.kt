@@ -49,7 +49,7 @@ fun requestPlan(properties: Properties): BuildPlan =
 
 fun resolveCoreIdentity(root: File, request: Properties): Map<String, String> {
     val config = loadProperties(root.resolve("kernel.properties"))
-    val tree = root.resolve(config.getProperty("external.mihomo.dir", "lib/mihomo/mihomo"))
+    val tree = root.resolve(config.getProperty("external.mihomo.dir", "kernel/sources/mihomo"))
     val liveCommit =
         if (tree.isDirectory)
             runCatching {

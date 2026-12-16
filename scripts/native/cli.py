@@ -6,6 +6,8 @@ import argparse
 from pathlib import Path
 import shutil
 
+from .adapter_core import RustCoreBuilder
+from .channels import find_channel
 from .cmake_builder import compat_builder, loader_builder, shell_builder
 from .command import command_exists
 from .config import NdkTools, ProjectConfig, SystemDetector
@@ -25,13 +27,16 @@ __   __                             ____
 
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description="YumeBox Native Build Tool")
-    result.add_argument("--go", action="store_true", help="Build the mihomo shared core and PIE shell")
-    result.add_argument("--coreexe", action="store_true", help="Compatibility alias of --go")
+    result.add_argument("--core", action="store_true", help="Build the selected kernel core shared library")
+    result.add_argument("--go", action="store_true", help="Compatibility alias of --core")
+    result.add_argument("--coreexe", action="store_true", help="Compatibility alias of --core")
     result.add_argument("--shell", action="store_true", help="Build only the mihomo PIE shells")
     result.add_argument("--rust", action="store_true", help="Build Rust config compiler")
     result.add_argument("--loader", action="store_true", help="Build the C/liblzma native payload extractor")
     result.add_argument("--compat", action="store_true", help="Build the out-of-process core bridge")
     result.add_argument("--geo", action="store_true", help="Download and compress Geo databases")
+    result.add_argument("--channel", default=None, help="Channel id from kernel/channels.json (alpha, meta, smart, ebpf, concord, clash-rs, meow-rs)")
+    result.add_argument("--runtime", default=None, help="Kernel runtime adapter to build (mihomo, concord, clash-rs, meow-rs)")
     result.add_argument("--clean", action="store_true", help="Clean build outputs")
     result.add_argument("--all", action="store_true", help="Build everything")
     return result
@@ -61,14 +66,14 @@ def main(argv: list[str] | None = None) -> int:
     print("=== YumeBox Native Build Tool ===")
     print(f"OS: {SystemDetector.os_name()}, Host: {SystemDetector.host_tag()}")
     config = ProjectConfig(root)
-    explicit = any((args.go, args.coreexe, args.shell, args.rust, args.loader, args.compat, args.geo, args.all))
-    build_go = not explicit or args.all or args.go or args.coreexe
-    build_shell = build_go or args.all or args.shell
+    explicit = any((args.core, args.go, args.coreexe, args.shell, args.rust, args.loader, args.compat, args.geo, args.all))
+    build_core = not explicit or args.all or args.core or args.go or args.coreexe
+    build_shell = build_core or args.all or args.shell
     build_rust = not explicit or args.all or args.rust
     build_loader = not explicit or args.all or args.loader
     build_compat = not explicit or args.all or args.compat
     download_geo = not explicit or args.all or args.geo
-    needs_ndk = build_go or build_shell or build_rust or build_loader or build_compat
+    needs_ndk = build_core or build_shell or build_rust or build_loader or build_compat
     ndk_tools = NdkTools(config) if needs_ndk else None
     if ndk_tools:
         print(f"NDK: {ndk_tools.ndk_dir}")
@@ -76,8 +81,27 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Rust: {'OK' if command_exists('cargo') else 'NOT FOUND'}")
     print("XZ: Python standard library lzma")
 
-    if build_go:
-        GoCoreBuilder(config, ndk_tools).build_all()
+    channel = find_channel(root, args.channel)
+    if args.channel and channel is None:
+        print(f"[Core] Unknown channel '{args.channel}' in kernel/channels.json")
+        return 1
+    if channel is not None:
+        runtime = channel["runtime"]
+        if args.runtime is not None and args.runtime != runtime:
+            print(f"[Core] Channel '{args.channel}' uses runtime '{runtime}', not '{args.runtime}'")
+            return 1
+    else:
+        runtime = args.runtime or "mihomo"
+
+    if build_core:
+        try:
+            if runtime == "mihomo":
+                GoCoreBuilder(config, ndk_tools, channel=channel).build_all()
+            else:
+                RustCoreBuilder(config, ndk_tools, runtime, channel=channel).build_all()
+        except RuntimeError as error:
+            print(error)
+            return 1
     if build_shell:
         shell_builder(config, ndk_tools).build_all()
     if build_rust:

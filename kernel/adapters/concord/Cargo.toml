@@ -1,0 +1,92 @@
+[package]
+name = "concord-adapter"
+version = "0.1.0"
+edition = "2021"
+resolver = "3"
+
+[lib]
+name = "mihomocore"
+crate-type = ["cdylib"]
+
+[dependencies]
+concord = { package = "concord-android", path = "../../sources/concord/bins/android" }
+concord-config = { path = "../../sources/concord/crates/config" }
+concord-ffi = { path = "../../sources/concord/crates/ffi" }
+kernel-abi = { path = "../kernel-abi" }
+serde_json = "1"
+
+[patch.crates-io]
+cpufeatures = { path = "../../sources/concord/vendor/cpufeatures" }
+gotatun = { path = "../../sources/concord/vendor/gotatun" }
+h3 = { path = "../../sources/concord/vendor/h3" }
+h3-quinn = { path = "../../sources/concord/vendor/h3-quinn" }
+boring = { path = "../../sources/concord/vendor/boring" }
+h2 = { path = "../../sources/concord/vendor/h2" }
+tun-rs = { path = "../../sources/concord/vendor/tun-rs" }
+quinn = { path = "../../sources/concord/vendor/quinn" }
+quinn-proto = { path = "../../sources/concord/vendor/quinn-proto" }
+shadowsocks = { path = "../../sources/concord/vendor/shadowsocks" }
+mio = { path = "../../sources/concord/vendor/mio" }
+tokio = { path = "../../sources/concord/vendor/tokio" }
+rustls = { path = "../../sources/concord/vendor/rustls" }
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = "symbols"
+
+[profile.release.package.tokio]
+opt-level = 3
+
+[profile.release.package.mio]
+opt-level = 3
+
+[profile.release.package.bytes]
+opt-level = 3
+
+[profile.release.package.concord-config]
+opt-level = "s"
+
+[profile.release.package.concord-rules]
+opt-level = "s"
+
+[profile.release.package.concord-tun]
+opt-level = 3
+
+[profile.release.package.concord-netstack]
+opt-level = 3
+
+[profile.release.package.concord-net]
+opt-level = 3
+
+[profile.release.package.concord-tunnel]
+opt-level = 3
+
+[profile.release.package.concord-proxy]
+opt-level = 3
+
+[profile.release.package.concord-quic]
+opt-level = 3
+
+[profile.release.package.concord-tls]
+opt-level = 3
+
+[profile.release.package.quinn]
+opt-level = 3
+
+[profile.release.package.quinn-proto]
+opt-level = 3
+
+[profile.release.package.quinn-udp]
+opt-level = 3
+
+[profile.release.package.aes]
+opt-level = 3
+
+[profile.release.package.aes-gcm]
+opt-level = 3
+
+[profile.release.package.boring-sys]
+opt-level = 3

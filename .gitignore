@@ -80,7 +80,9 @@ Thumbs.db
 /docs/override-merge-plan/
 /docs/config/
 /docs/amper
-/lib/mihomo/mihomo/
+/kernel/sources/*
+!/kernel/sources/.gitkeep
+/kernel/adapters/*/Cargo.lock
 /.codex/environments/environment.toml
 /docs/code-review/
 .cursor

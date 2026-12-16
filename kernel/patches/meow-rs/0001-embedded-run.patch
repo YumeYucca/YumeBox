@@ -1,0 +1,149 @@
+diff --git a/crates/meow-app/Cargo.toml b/crates/meow-app/Cargo.toml
+index 445d7a0..7112281 100644
+--- a/crates/meow-app/Cargo.toml
++++ b/crates/meow-app/Cargo.toml
+@@ -156,6 +156,10 @@ full = [
+     "public-suffix",
+ ]
+ 
++[lib]
++name = "meow_embed"
++path = "src/embed.rs"
++
+ [[bin]]
+ name = "meow"
+ path = "src/main.rs"
+diff --git a/crates/meow-app/src/main.rs b/crates/meow-app/src/main.rs
+index b8a6538..510855e 100644
+--- a/crates/meow-app/src/main.rs
++++ b/crates/meow-app/src/main.rs
+@@ -231,7 +231,7 @@ fn install_subscriber_and_log_bridge<S>(subscriber: S) -> Result<()>
+ where
+     S: tracing::Subscriber + Send + Sync + 'static,
+ {
+-    log::set_boxed_logger(Box::new(meow_app::log_sanitizer::SanitizingLogTracer::new()))
++    log::set_boxed_logger(Box::new(crate::log_sanitizer::SanitizingLogTracer::new()))
+         .map_err(|e| anyhow::anyhow!("failed to install the sanitizing log bridge: {e}"))?;
+     tracing::subscriber::set_global_default(subscriber)
+         .map_err(|e| anyhow::anyhow!("failed to install the tracing subscriber: {e}"))?;
+@@ -277,6 +277,7 @@ fn main() -> Result<()> {
+     }
+ 
+     // Handle subcommands before initializing logging/runtime
++    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+     if let Some(cmd) = &args.command {
+         return handle_subcommand(cmd, &args);
+     }
+@@ -1017,9 +1018,11 @@ fn tun_feature_gate(enable: bool) -> Option<&'static str> {
+     (enable && !cfg!(feature = "listener-tun")).then_some("listener-tun")
+ }
+ 
++#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+ mod subcommands;
+ #[cfg(test)]
+ use subcommands::convert_ruleset;
++#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+ use subcommands::handle_subcommand;
+ 
+ /// Build a listener bind address from an IP-literal `listen` string and a port.
+@@ -1287,7 +1290,7 @@ async fn run(
+         // right dependency set for the prospective-route sweep.
+         let running_listeners = config.listeners.named.clone();
+         tokio::spawn(async move {
+-            meow_app::subscription_refresh::run_loop(
++            crate::subscription_refresh::run_loop(
+                 raw_config,
+                 tunnel,
+                 config_path,
+@@ -1328,7 +1331,7 @@ async fn run(
+         // republish sweep's dependency set, as subscription_refresh's.
+         let running_listeners = config.listeners.named.clone();
+         tokio::spawn(async move {
+-            meow_app::geodata_fetch::missing_geosite_retry_loop(
++            crate::geodata_fetch::missing_geosite_retry_loop(
+                 geodata,
+                 tunnel,
+                 raw_config,
+@@ -1356,7 +1359,7 @@ async fn run(
+         let cache_dir = geodata_cache_dir;
+         let running_listeners = config.listeners.named.clone();
+         tokio::spawn(async move {
+-            meow_app::geodata_fetch::auto_update_loop(
++            crate::geodata_fetch::auto_update_loop(
+                 geodata,
+                 geo_needs,
+                 tunnel,
+diff --git a/crates/meow-app/src/embed.rs b/crates/meow-app/src/embed.rs
+new file mode 100644
+index 0000000..73d8022
+--- /dev/null
++++ b/crates/meow-app/src/embed.rs
+@@ -0,0 +1,68 @@
++//! Minimal in-process embedding entry point for the YumeBox Shell ABI v3.
++
++#![allow(dead_code, unused_imports)]
++
++pub mod geodata_fetch;
++pub mod log_sanitizer;
++pub mod subscription_refresh;
++
++include!("main.rs");
++
++pub fn embed_run(
++    home: &str,
++    ext_ctl: Option<&str>,
++    ext_ctl_unix: Option<&str>,
++    secret: Option<&str>,
++    mode: &str,
++    config: &[u8],
++    enable_bootstrap_dns: bool,
++) -> Result<(), String> {
++    if mode == "vpn" && enable_bootstrap_dns {
++        let bootstrap = Arc::new(meow_dns::Resolver::new(
++            vec![
++                std::net::SocketAddr::from(([223, 5, 5, 5], 53)),
++                std::net::SocketAddr::from(([8, 8, 8, 8], 53)),
++            ],
++            Vec::new(),
++            meow_common::dns_mode::DnsMode::Normal,
++            Arc::<_>::default(),
++            false,
++            false,
++        ));
++        meow_common::set_host_resolver(Arc::new(meow_dns::ResolverHostHook::new(bootstrap)));
++    }
++
++    std::fs::create_dir_all(home).map_err(|error| format!("create home: {error}"))?;
++    let config_path = std::path::Path::new(home).join("config.yaml");
++    let config_string = if mode == "test" || mode == "preview" {
++        use base64::Engine;
++        Some(base64::engine::general_purpose::STANDARD.encode(config))
++    } else {
++        std::fs::write(&config_path, config).map_err(|error| format!("write config: {error}"))?;
++        None
++    };
++    let args = Args {
++        config: config_path.to_string_lossy().into_owned(),
++        directory: Some(home.to_owned()),
++        test: mode == "test",
++        geodata_mode: false,
++        config_string,
++        ext_ui: None,
++        ext_ctl: ext_ctl.map(str::to_owned),
++        ext_ctl_tls: None,
++        ext_ctl_unix: ext_ctl_unix.map(str::to_owned),
++        ext_ctl_pipe: None,
++        ext_ctl_routing_mark: None,
++        #[cfg(target_os = "linux")]
++        pin_routing_mark: false,
++        secret: secret.map(str::to_owned),
++        secret_file: None,
++        post_up: None,
++        post_down: None,
++        age_secret_key: None,
++        no_external_plugins: false,
++        command: None,
++    };
++    run_application(args, &LogTarget::Console, ShutdownSignal::Console, None)
++        .map_err(|error| format!("{error:#}"))
++}

@@ -1,0 +1,124 @@
+diff --git a/clash-lib/src/app/dns/dns_client.rs b/clash-lib/src/app/dns/dns_client.rs
+index 73b2824..d995742 100644
+--- a/clash-lib/src/app/dns/dns_client.rs
++++ b/clash-lib/src/app/dns/dns_client.rs
+@@ -869,9 +869,13 @@ async fn dns_stream_builder(
+     addr: net::SocketAddr,
+     iface: Option<OutboundInterface>,
+ ) -> Result<(client::Client<DnsRuntimeProvider>, JoinHandle<()>), Error> {
++    let father: crate::app::dns::ThreadSafeDNSResolver = match &opts.father {
++        Some(father) => father.clone(),
++        None => Arc::new(dns::SystemResolver::new(false)?),
++    };
+     let runtime = DnsRuntimeProvider::new(
+         opts.proxy.clone(),
+-        Arc::new(dns::SystemResolver::new(false)?),
++        father,
+         iface,
+         opts.fw_mark,
+         opts.rule_dispatch.clone(),
+diff --git a/clash-lib/src/lib.rs b/clash-lib/src/lib.rs
+index 865d50f..1f854d1 100644
+--- a/clash-lib/src/lib.rs
++++ b/clash-lib/src/lib.rs
+@@ -79,6 +79,38 @@ pub enum TokioRuntime {
+     SingleThread,
+ }
+ 
++/// Android `VpnService.protect` hook installed by an embedding host.
++static SOCKET_PROTECTOR: RwLock<Option<Arc<dyn Fn(i32) -> bool + Send + Sync>>> =
++    RwLock::new(None);
++
++pub fn set_socket_protector(protector: Option<Arc<dyn Fn(i32) -> bool + Send + Sync>>) {
++    *SOCKET_PROTECTOR
++        .write()
++        .unwrap_or_else(|error| error.into_inner()) = protector;
++}
++
++pub(crate) fn protect_socket(socket: &socket2::Socket) -> io::Result<()> {
++    #[cfg(unix)]
++    {
++        use std::os::fd::AsRawFd;
++        let protect = SOCKET_PROTECTOR
++            .read()
++            .unwrap_or_else(|error| error.into_inner())
++            .clone();
++        if let Some(protect) = protect {
++            if !protect(socket.as_raw_fd()) {
++                return Err(io::Error::new(
++                    io::ErrorKind::PermissionDenied,
++                    "VpnService rejected socket",
++                ));
++            }
++        }
++    }
++    #[cfg(not(unix))]
++    let _ = socket;
++    Ok(())
++}
++
+ /// Process-level settings that also apply to replacement configurations.
+ #[derive(Default)]
+ pub struct StartupOverrides {
+diff --git a/clash-lib/src/proxy/shadowquic/mod.rs b/clash-lib/src/proxy/shadowquic/mod.rs
+index 2cb9162..087d2c3 100644
+--- a/clash-lib/src/proxy/shadowquic/mod.rs
++++ b/clash-lib/src/proxy/shadowquic/mod.rs
+@@ -70,6 +70,19 @@ impl SocketFactory for BoundSocketFactory {
+     }
+ }
+ 
++struct ProtectedSocketFactory {
++    inner: Arc<dyn SocketFactory>,
++}
++
++#[async_trait]
++impl SocketFactory for ProtectedSocketFactory {
++    async fn create_socket(&self) -> io::Result<socket2::Socket> {
++        let socket = self.inner.create_socket().await?;
++        crate::protect_socket(&socket)?;
++        Ok(socket)
++    }
++}
++
+ struct CachedConnection {
+     _endpoint: ShadowQuicClient,
+     peer: SocketAddr,
+@@ -149,6 +162,9 @@ impl Handler {
+                 mark,
+             });
+         }
++        ep.socket_factory = Arc::new(ProtectedSocketFactory {
++            inner: ep.socket_factory,
++        });
+         ep
+     }
+ 
+diff --git a/clash-lib/src/proxy/utils/socket_helpers.rs b/clash-lib/src/proxy/utils/socket_helpers.rs
+index 742dd0c..10fce19 100644
+--- a/clash-lib/src/proxy/utils/socket_helpers.rs
++++ b/clash-lib/src/proxy/utils/socket_helpers.rs
+@@ -137,6 +137,7 @@ pub async fn new_tcp_stream(
+ 
+     TcpSide::Outbound
+         .apply_keepalive(&socket, TCP_KEEPALIVE_DISABLED.load(Ordering::Relaxed))?;
++    crate::protect_socket(&socket)?;
+     socket.set_tcp_nodelay(true)?;
+     socket.set_nonblocking(true)?;
+ 
+@@ -352,6 +353,7 @@ pub fn new_udp_socket_blocking(
+         ),
+     };
+     debug!("created udp socket");
++    crate::protect_socket(&socket)?;
+ 
+     let bind_iface =
+         binding_for(iface, family_hint, socket2::Protocol::UDP, so_mark);
+@@ -464,6 +466,7 @@ pub fn new_dual_stack_udp_socket(
+             ),
+         };
+ 
++    crate::protect_socket(&socket)?;
+     if let Some(iface) = iface {
+         let family = socket2::Domain::for_address(bind_addr);
+         must_bind_socket_on_interface(&socket, iface, family).inspect_err(|x| {

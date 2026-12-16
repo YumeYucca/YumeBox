@@ -1,0 +1,32 @@
+[package]
+name = "clash-rs-adapter"
+version = "0.1.0"
+edition = "2021"
+resolver = "3"
+
+[lib]
+name = "mihomocore"
+crate-type = ["cdylib"]
+
+[dependencies]
+clash-lib = { path = "../../sources/clash-rs/clash-lib", default-features = false, features = [
+    "zero_copy",
+    "tun",
+    "shadowsocks",
+    "tuic",
+    "ssh",
+    "shadowquic",
+    "wireguard",
+] }
+kernel-abi = { path = "../kernel-abi" }
+serde_yaml = { package = "yaml_serde", version = "0.10" }
+
+[patch.crates-io]
+rustls = { git = "https://github.com/oxi-proxy/rustls.git", branch = "watfaq/0.23.46" }
+tokio-rustls = { git = "https://github.com/oxi-proxy/tokio-rustls.git", branch = "watfaq/0.26.4" }
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

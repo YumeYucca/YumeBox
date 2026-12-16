@@ -1,0 +1,20 @@
+diff --git a/clash-lib/src/proxy/tun/device.rs b/clash-lib/src/proxy/tun/device.rs
+index 44290cd..0791a6e 100644
+--- a/clash-lib/src/proxy/tun/device.rs
++++ b/clash-lib/src/proxy/tun/device.rs
+@@ -24,12 +24,12 @@ pub(super) struct Opened {
+ 
+ impl Opened {
+     fn new(device: Arc<tun_rs::AsyncDevice>, created: bool) -> Self {
+-        // `tun-rs` has no `if_index` on OpenHarmony.
+-        #[cfg(target_env = "ohos")]
++        // `tun-rs` has no `if_index` on Android or OpenHarmony.
++        #[cfg(any(target_os = "android", target_env = "ohos"))]
+         let index =
+             std::io::Result::<u32>::Err(std::io::ErrorKind::Unsupported.into());
+         // A device handed over as a file descriptor may not tell its index.
+-        #[cfg(not(target_env = "ohos"))]
++        #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+         let index = device.if_index().inspect_err(|e| {
+             tracing::warn!("cannot tell the TUN's interface index: {e}");
+         });

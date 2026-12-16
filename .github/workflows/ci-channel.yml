@@ -52,10 +52,12 @@ jobs:
           test -f scripts/native-build.py
           test -f scripts/native/cli.py
           test -f scripts/native/go_core.py
-          test -f lib/native/go/native/entry.go
-          test -f lib/native/go/go.mod
-          test -f lib/native/shell/CMakeLists.txt
-          test -f lib/native/shell/shell.c
+          test -f kernel/adapters/mihomo/native/entry.go
+          test -f kernel/adapters/mihomo/go.mod
+          test -f kernel/shell/CMakeLists.txt
+          test -f kernel/shell/shell.c
+          test -f kernel/abi/kernel_abi.h
+          test -f kernel/channels.json
           test -f kernel.properties
           # Character classes keep this pattern from matching its own line here.
           ! grep -Eq 'channel:[[:space:]]*smart|YumeBox[-]smart' .github/workflows/ci-channel.yml

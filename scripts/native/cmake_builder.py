@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import shutil
+
 from .command import command_failure, execute_command
 from .config import NdkTools, ProjectConfig, configured_abis
 
@@ -42,6 +45,14 @@ class CMakeBuilder:
         print(f"[building] Building for {abi} ({self.name} C)...")
         obj_dir = self.output_dir / "obj" / abi
         binary_dir = self.output_dir / abi
+        cache_file = obj_dir / "CMakeCache.txt"
+        if cache_file.is_file():
+            for line in cache_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.startswith("CMAKE_HOME_DIRECTORY:INTERNAL="):
+                    cached_source = Path(line.split("=", 1)[1].strip()).resolve()
+                    if cached_source != self.source_dir.resolve():
+                        shutil.rmtree(obj_dir, ignore_errors=True)
+                    break
         obj_dir.mkdir(parents=True, exist_ok=True)
         binary_dir.mkdir(parents=True, exist_ok=True)
         toolchain = self.ndk_tools.ndk_dir / "build/cmake/android.toolchain.cmake"
@@ -79,7 +90,7 @@ class CMakeBuilder:
 
 
 def shell_builder(config: ProjectConfig, ndk_tools: NdkTools) -> CMakeBuilder:
-    return CMakeBuilder(config, ndk_tools, name="CoreShell", source_relative="lib/native/shell", output_relative="build/native/core-shell", target=("mihomo-shell", "mihomo-preview-shell"), output_names=("libmihomo.so", "libpreview.so"), output_kind="runtime")
+    return CMakeBuilder(config, ndk_tools, name="CoreShell", source_relative="kernel/shell", output_relative="build/native/core-shell", target=("mihomo-shell", "mihomo-preview-shell"), output_names=("libmihomo.so", "libpreview.so"), output_kind="runtime")
 
 
 def loader_builder(config: ProjectConfig, ndk_tools: NdkTools) -> CMakeBuilder:

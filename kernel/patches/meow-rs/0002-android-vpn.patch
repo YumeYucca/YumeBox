@@ -1,0 +1,182 @@
+diff --git a/crates/meow-app/src/main.rs b/crates/meow-app/src/main.rs
+index b8a6538..2682215 100644
+--- a/crates/meow-app/src/main.rs
++++ b/crates/meow-app/src/main.rs
+@@ -2154,6 +2154,7 @@ async fn run(
+     let by = shutdown.wait().await?;
+     info!("Shutting down ({by})...");
+     ntp_supervisor.shutdown().await;
++    tunnel.stop_tun().await;
+     meow_common::logbook::engine_stopped(meow_common::logbook::Stop::Requested(by));
+     meow_common::traffic_ledger::uninstall();
+     drop(controller_file);
+diff --git a/crates/meow-common/src/lib.rs b/crates/meow-common/src/lib.rs
+index 4556ebf..273462f 100644
+--- a/crates/meow-common/src/lib.rs
++++ b/crates/meow-common/src/lib.rs
+@@ -132,3 +132,18 @@ pub use vless_reality::{
+ 
+ pub mod health_check;
+ pub use health_check::HealthCheckSpec;
++
++static INHERITED_TUN_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
++
++pub fn set_inherited_tun_fd(fd: i32) {
++    INHERITED_TUN_FD.store(fd, std::sync::atomic::Ordering::SeqCst);
++}
++
++pub fn take_inherited_tun_fd() -> Option<i32> {
++    let fd = INHERITED_TUN_FD.swap(-1, std::sync::atomic::Ordering::SeqCst);
++    (fd >= 0).then_some(fd)
++}
++
++pub fn has_inherited_tun_fd() -> bool {
++    INHERITED_TUN_FD.load(std::sync::atomic::Ordering::SeqCst) >= 0
++}
+diff --git a/crates/meow-config/src/lib.rs b/crates/meow-config/src/lib.rs
+index 9e6c6c6..ec60a9a 100644
+--- a/crates/meow-config/src/lib.rs
++++ b/crates/meow-config/src/lib.rs
+@@ -1569,6 +1569,7 @@ pub fn parse_tun_config(
+ 
+     let (auto_route, route_mode) = parse_auto_route(r)?;
+     let global = auto_route && route_mode == TunRouteMode::Global;
++    let embedded_tun = meow_common::has_inherited_tun_fd();
+ 
+     let outbound_interface = raw_outbound_interface(r);
+     if outbound_interface.is_some() && !global {
+@@ -1589,13 +1590,13 @@ pub fn parse_tun_config(
+     // device would capture nothing, so it is normalised out for the same
+     // restart-diff reason as `outbound-interface` above.
+     let inet6_address = parse_inet6_address("tun.inet6-address", r.inet6_address.as_ref())?;
+-    if inet6_address.is_some() && !global {
++    if inet6_address.is_some() && !global && !embedded_tun {
+         warn!(
+             "tun.inet6-address: only used when auto-route captures all traffic \
+              ('auto-route: true'); ignored (the device stays IPv4-only)"
+         );
+     }
+-    let inet6_address = inet6_address.filter(|_| global);
++    let inet6_address = inet6_address.filter(|_| global || embedded_tun);
+ 
+     Ok(TunConfig {
+         enable: r.enable,
+diff --git a/crates/meow-listener/Cargo.toml b/crates/meow-listener/Cargo.toml
+index 8ec53da..d6279d6 100644
+--- a/crates/meow-listener/Cargo.toml
++++ b/crates/meow-listener/Cargo.toml
+@@ -119,7 +119,6 @@ smol_str = { workspace = true }
+ tun-rs = { workspace = true, optional = true }
+ lwip = { workspace = true, optional = true }
+ futures = { workspace = true, optional = true }
+-route_manager = { workspace = true, optional = true }
+ meow-dns = { workspace = true, optional = true }
+ ipnet = { workspace = true, optional = true }
+ # listener-wireguard: vendored boringtun noise (responder side) + the
+@@ -186,6 +185,9 @@ hmac = { workspace = true }
+ aes-gcm = { workspace = true }
+ tempfile = { workspace = true }
+ 
++[target.'cfg(not(target_os = "android"))'.dependencies]
++route_manager = { workspace = true, optional = true }
++
+ # listener-tun: the Wintun adapter's addresses are assigned through IP
+ # Helper (`tun/windows_device.rs`) so they come up Preferred, not tentative.
+ [target.'cfg(target_os = "windows")'.dependencies]
+diff --git a/crates/meow-listener/src/tun/mod.rs b/crates/meow-listener/src/tun/mod.rs
+index b6b8b66..ad5fa02 100644
+--- a/crates/meow-listener/src/tun/mod.rs
++++ b/crates/meow-listener/src/tun/mod.rs
+@@ -553,6 +553,28 @@ impl TunListener {
+             Some(std::net::IpAddr::V4(gateway)) => Some(gateway),
+             _ => None,
+         };
++        #[cfg(unix)]
++        let inherited_device = meow_common::take_inherited_tun_fd()
++            .map(|fd| -> io::Result<_> {
++                info!("TUN listener '{}': adopting inherited descriptor", self.name);
++                // SAFETY: the host ABI transfers sole ownership of this TUN fd.
++                let adopted = unsafe { tun_rs::AsyncDevice::from_fd(fd) }?;
++                #[cfg(target_os = "android")]
++                let name = "tun0".to_string();
++                #[cfg(not(target_os = "android"))]
++                let name = adopted.name().unwrap_or_else(|_| "tun0".to_string());
++                Ok((adopted, name, 0u32, base_addr, cfg.inet6_address.map(|net| net.addr())))
++            })
++            .transpose()?;
++        #[cfg(not(unix))]
++        let inherited_device: Option<(tun_rs::AsyncDevice, String, u32, std::net::Ipv4Addr, Option<std::net::Ipv6Addr>)> = None;
++        let (device, dev_name, if_index, used_addr, used_addr6) = if let Some(inherited) = inherited_device {
++            inherited
++        } else {
++            #[cfg(target_os = "android")]
++            return Err(io::Error::other("Android TUN requires an inherited descriptor").into());
++            #[cfg(not(target_os = "android"))]
++            {
+         let mut device: Option<tun_rs::AsyncDevice> = None;
+         let mut dev_name = String::new();
+         let mut used_addr = base_addr;
+@@ -712,6 +734,9 @@ impl TunListener {
+         let device = device.unwrap();
+         // SAFETY: set on the same break that sets `device`.
+         let if_index = if_index.unwrap();
++        (device, dev_name, if_index, used_addr, used_addr6)
++            }
++        };
+ 
+         let tun_create_ms = t0.elapsed().as_secs_f64() * 1000.0;
+         info!("TUN device '{dev_name}' created in {tun_create_ms:.0}ms");
+diff --git a/crates/meow-listener/src/tun/route.rs b/crates/meow-listener/src/tun/route.rs
+index 4527161..1f49b50 100644
+--- a/crates/meow-listener/src/tun/route.rs
++++ b/crates/meow-listener/src/tun/route.rs
+@@ -9,14 +9,28 @@
+ //! case some platforms report "route exists").
+ 
+ use ipnet::IpNet;
++#[cfg(not(target_os = "android"))]
+ use route_manager::{Route, RouteManager};
++#[cfg(not(target_os = "android"))]
+ use tracing::{debug, warn};
+ 
++#[cfg(target_os = "android")]
++pub(super) struct RouteGuard;
++
++#[cfg(target_os = "android")]
++impl RouteGuard {
++    pub(super) fn setup(_if_index: u32, _nets: &[IpNet]) -> std::io::Result<Self> {
++        Ok(Self)
++    }
++}
++
++#[cfg(not(target_os = "android"))]
+ pub(super) struct RouteGuard {
+     manager: RouteManager,
+     installed: Vec<Route>,
+ }
+ 
++#[cfg(not(target_os = "android"))]
+ impl RouteGuard {
+     /// Install one on-link route per net through interface `if_index`.
+     /// Individual failures are logged and skipped so a pre-existing
+@@ -41,6 +55,7 @@ impl RouteGuard {
+     }
+ }
+ 
++#[cfg(not(target_os = "android"))]
+ impl Drop for RouteGuard {
+     fn drop(&mut self) {
+         for route in &self.installed {
+diff --git a/crates/meow-lwip/old-src/custom/arch/cc_others.h b/crates/meow-lwip/old-src/custom/arch/cc_others.h
+index 379142f..cec3b22 100644
+--- a/crates/meow-lwip/old-src/custom/arch/cc_others.h
++++ b/crates/meow-lwip/old-src/custom/arch/cc_others.h
+@@ -54,7 +54,7 @@
+ 
+ #define LWIP_ERRNO_INCLUDE <errno.h>
+ 
+-#if defined(LWIP_UNIX_LINUX) || defined(LWIP_UNIX_HURD)
++#if defined(LWIP_UNIX_LINUX) || defined(LWIP_UNIX_HURD) || defined(LWIP_UNIX_ANDROID)
+ #define LWIP_ERRNO_STDINCLUDE	1
+ #endif
+ 
