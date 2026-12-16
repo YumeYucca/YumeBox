@@ -199,6 +199,10 @@ internal fun TrafficBarChart(
                                     modifier =
                                         Modifier.width(actualBarWidth)
                                             .fillMaxHeight(targetFraction)
+                                            .graphicsLayer {
+                                                scaleY = growth.value
+                                                transformOrigin = TransformOrigin(0.5f, 1f)
+                                            }
                                             .appSquircleBackground(
                                                 if (index == activeIndex && showSelectionTip) {
                                                     barColor
@@ -210,10 +214,6 @@ internal fun TrafficBarChart(
                                                 bottomEnd = UiDp.dp0,
                                                 bottomStart = UiDp.dp0,
                                             )
-                                            .graphicsLayer {
-                                                scaleY = growth.value
-                                                transformOrigin = TransformOrigin(0.5f, 1f)
-                                            }
                                 )
                             }
                         }
