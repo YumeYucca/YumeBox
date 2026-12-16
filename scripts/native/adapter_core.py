@@ -110,16 +110,20 @@ class RustCoreBuilder:
         real_cxx = self.ndk_tools.get_real_cxx_path()
         ndk_dir = str(self.ndk_tools.ndk_dir)
 
+        shared_rustflags = (
+            "-C link-arg=-Wl,-z,max-page-size=16384 "
+            "-C link-arg=-Wl,-soname,libmihomocore.so "
+            "-C link-arg=-Wl,--no-undefined "
+            "-C link-arg=-lc++abi "
+            "-C link-arg=-Wl,--exclude-libs,libc++_static.a "
+            "-C link-arg=-Wl,--exclude-libs,libc++abi.a"
+        )
         if SystemDetector.os_name() == "windows":
             cc = str(real_clang)
             cxx = str(real_cxx)
             linker = str(real_clang)
             target_flags = f"--target={target_triple} --sysroot={sysroot}"
-            rustflags = (
-                f"-C link-arg=--target={target_triple} "
-                "-C link-arg=-Wl,-z,max-page-size=16384 "
-                "-C link-arg=-Wl,-soname,libmihomocore.so"
-            )
+            rustflags = f"-C link-arg=--target={target_triple} {shared_rustflags}"
         else:
             clang_wrapper = self.ndk_tools.get_clang_path(abi)
             cxx_wrapper = self.ndk_tools.get_cxx_path(abi)
@@ -127,10 +131,7 @@ class RustCoreBuilder:
             cxx = str(cxx_wrapper)
             linker = str(clang_wrapper)
             target_flags = None
-            rustflags = (
-                "-C link-arg=-Wl,-z,max-page-size=16384 "
-                "-C link-arg=-Wl,-soname,libmihomocore.so"
-            )
+            rustflags = shared_rustflags
 
         env: dict[str, str] = {
             "ANDROID_NDK_HOME": ndk_dir,
