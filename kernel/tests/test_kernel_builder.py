@@ -77,7 +77,8 @@ class KernelBuilderTests(unittest.TestCase):
                 for line in output.read_text(encoding="utf-8").splitlines()
             )
             self.assertEqual(values["release_tag"], "kernel")
-            self.assertEqual(values["release_name"], "kernel")
+            self.assertEqual(values["release_name"], "Kernels Nightly")
+            self.assertEqual(values["release_prerelease"], "false")
             matrix = {item["id"]: item for item in json.loads(values["matrix"])}
             self.assertEqual(
                 set(matrix),

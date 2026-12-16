@@ -221,7 +221,8 @@ def validate_config(args: argparse.Namespace) -> None:
 
     if mode == "official":
         tag = "kernel"
-        release_name = "kernel"
+        release_name = "Kernels Nightly"
+        values["RELEASE_PRERELEASE"] = "false"
     else:
         tag = values["RELEASE_TAG"]
         if not os.environ.get("INPUT_RELEASE_TAG") and os.environ.get("GITHUB_RUN_ID"):
