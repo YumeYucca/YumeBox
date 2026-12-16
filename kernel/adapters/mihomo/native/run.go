@@ -99,13 +99,11 @@ func run(opts options, bindings hostBindings, rawConfig []byte) error {
 		// open a TUN device, bind DNS listeners, or require root routing.
 		cfg.General.Tun.Enable = false
 		cfg.DNS.Listen = ""
-		filtered := cfg.Listeners[:0]
-		for _, named := range cfg.Listeners {
-			if _, ok := named.(*IN.Tun); !ok {
-				filtered = append(filtered, named)
+		for name, named := range cfg.Listeners {
+			if _, ok := named.(*IN.Tun); ok {
+				delete(cfg.Listeners, name)
 			}
 		}
-		cfg.Listeners = filtered
 	}
 	if opts.tunFd >= 0 {
 		if err := configureTun(cfg, opts.tunFd, opts.gateway, opts.dns, opts.stack); err != nil {
