@@ -17,6 +17,24 @@ diff --git a/crates/meow-app/src/main.rs b/crates/meow-app/src/main.rs
 index b8a6538..510855e 100644
 --- a/crates/meow-app/src/main.rs
 +++ b/crates/meow-app/src/main.rs
+@@ -50,7 +50,7 @@
+     clippy::unnecessary_wraps,
+     reason = "returns None on non-Linux or dhat-heap builds"
+ )]
+-fn build_memory_reclaimer() -> Option<meow_app::memory_reclaim::MemoryReclaimer> {
++fn build_memory_reclaimer() -> Option<crate::memory_reclaim::MemoryReclaimer> {
+     #[cfg(all(
+         not(feature = "dhat-heap"),
+         any(
+@@ -63,7 +63,7 @@
+         let after_workers: Option<fn()> = Some(reclaim_glibc_c_heap);
+         #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+         let after_workers: Option<fn()> = None;
+-        Some(meow_app::memory_reclaim::MemoryReclaimer::new(
++        Some(crate::memory_reclaim::MemoryReclaimer::new(
+             reclaim_mimalloc_worker,
+             after_workers,
+         ))
 @@ -231,7 +231,7 @@ fn install_subscriber_and_log_bridge<S>(subscriber: S) -> Result<()>
  where
      S: tracing::Subscriber + Send + Sync + 'static,
@@ -46,6 +64,23 @@ index b8a6538..510855e 100644
  use subcommands::handle_subcommand;
  
  /// Build a listener bind address from an IP-literal `listen` string and a port.
+@@ -1164,7 +1164,7 @@ async fn run(
+     shutdown: ShutdownSignal,
+     on_ready: Option<ReadyCallback>,
+     early_binding: EarlyOutboundBinding,
+-    reclaimer: Option<meow_app::memory_reclaim::MemoryReclaimer>,
++    reclaimer: Option<crate::memory_reclaim::MemoryReclaimer>,
+ ) -> Result<()> {
+     let raw_config = Arc::new(RwLock::new(config.raw.clone()));
+ 
+@@ -1271,6 +1271,6 @@ async fn run(
+     let _reclaim_guard = reclaimer.as_ref().map(|r| {
+         r.spawn_scavenger(
+             Arc::downgrade(tunnel.statistics()),
+-            meow_app::memory_reclaim::ScavengerPolicy::default(),
++            crate::memory_reclaim::ScavengerPolicy::default(),
+         )
+     });
 @@ -1287,7 +1290,7 @@ async fn run(
          // right dependency set for the prospective-route sweep.
          let running_listeners = config.listeners.named.clone();
@@ -78,13 +113,14 @@ new file mode 100644
 index 0000000..73d8022
 --- /dev/null
 +++ b/crates/meow-app/src/embed.rs
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,69 @@
 +//! Minimal in-process embedding entry point for the YumeBox Shell ABI v3.
 +
 +#![allow(dead_code, unused_imports)]
 +
 +pub mod geodata_fetch;
 +pub mod log_sanitizer;
++pub mod memory_reclaim;
 +pub mod subscription_refresh;
 +
 +include!("main.rs");
