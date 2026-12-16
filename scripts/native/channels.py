@@ -72,7 +72,7 @@ def apply_kernel_patches(
     print(f"[{label}] Applying {len(patches)} {runtime} kernel patch(es)")
     for patch in patches:
         already_applied = execute_command(
-            ["git", "apply", "--reverse", "--check", str(patch)],
+            ["git", "apply", "--reverse", "--check", "--ignore-space-change", str(patch)],
             working_dir=repo_dir,
             print_stdout=False,
             print_stderr=False,
@@ -82,7 +82,7 @@ def apply_kernel_patches(
             print(f"[{label}]   already applied: {patch.name}")
             continue
         result = execute_command(
-            ["git", "apply", str(patch)],
+            ["git", "apply", "--ignore-space-change", str(patch)],
             working_dir=repo_dir,
             stdout_prefix="[patch]",
             stderr_prefix="[patch]",

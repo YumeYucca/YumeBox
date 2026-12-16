@@ -420,7 +420,7 @@ fn ensure_safe_paths(home: &Path) -> Result<(), String> {
     static INSTALLED: OnceLock<Result<(), String>> = OnceLock::new();
     INSTALLED
         .get_or_init(|| {
-            clash_lib::config::safe_paths::SafePaths::install(home, false)
+            clash_lib::SafePaths::install(home, false)
                 .map(|_| ())
                 .map_err(|error| format!("install path policy: {error}"))
         })
