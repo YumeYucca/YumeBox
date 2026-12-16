@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
@@ -90,6 +91,7 @@ fun NetworkSettingsScreen(navigator: Navigator) {
                 KernelSection(
                     screen = screen,
                     onSelectKernel = viewModel::selectKernel,
+                    onControlChannelChange = viewModel::onControlChannelChange,
                     onOpenKernelDownload = {
                         downloadSession++
                         showKernelDownloadSheet = true
@@ -190,6 +192,7 @@ private fun AdvancedOptionsSection(
 private fun KernelSection(
     screen: NetworkSettingsUiState,
     onSelectKernel: (String) -> Unit,
+    onControlChannelChange: (ControlChannel) -> Unit,
     onOpenKernelDownload: () -> Unit,
 ) {
     Title(YumeTxt.NetworkSettings.Section.Kernel)
@@ -209,6 +212,18 @@ private fun KernelSection(
             onSelected = onSelectKernel,
             enabled = !screen.kernelMutating,
         )
+        GlassDropdownPreference(
+            options =
+                ControlChannel.entries.map { channel ->
+                    GlassDropdownOption(
+                        value = channel,
+                        label = channel.title,
+                    )
+                },
+            selected = screen.controlChannel,
+            title = YumeTxt.NetworkSettings.Kernel.ControlChannelTitle,
+            onSelected = onControlChannelChange,
+        )
         AppSettingsItem(
             title = YumeTxt.NetworkSettings.Kernel.RefreshTitle,
             summary = null,
@@ -217,6 +232,13 @@ private fun KernelSection(
     }
     SectionSummary(YumeTxt.NetworkSettings.Kernel.SectionSummary)
 }
+
+private val ControlChannel.title: String
+    get() =
+        when (this) {
+            ControlChannel.IpcFirst -> YumeTxt.NetworkSettings.Kernel.ControlChannelIpcFirst
+            ControlChannel.Http -> YumeTxt.NetworkSettings.Kernel.ControlChannelHttp
+        }
 
 /** Label of a run mode inside the mode dropdown. */
 private val RunMode.title: String
@@ -231,12 +253,14 @@ private fun kernelLabel(id: String, commit: String? = null, name: String? = null
     val label =
         when (id) {
             KernelManager.BUNDLED_ALPHA_ID -> YumeTxt.NetworkSettings.Kernel.BundledAlpha
-            "alpha" -> "Alpha"
-            "mate" -> "Mate"
-            "meta" -> "Meta"
-            "smart" -> "Smart"
-            "ebpf" -> "eBPF"
-            else -> name ?: id
+            "alpha" -> "Mihomo-Alpha"
+            "mate", "meta" -> "Mihomo-Meta"
+            "smart" -> "Mihomo-Smart"
+            "ebpf" -> "Mihomo-eBPF"
+            "concord" -> "Concord"
+            "clash-rs" -> "clash-rs"
+            "meow", "meow-rs" -> "meow-rs"
+            else -> name?.takeIf(String::isNotBlank) ?: id
         }
     return if (id == KernelManager.BUNDLED_ALPHA_ID || commit == null) {
         label
@@ -318,7 +342,7 @@ private fun KernelDownloadSheet(
                         val installedName = screen.installedKernels.firstOrNull { it.id == kernel.id }?.name
                         val checked = kernel.id in selectedIds
                         GlasmioListRow(
-                            title = kernelLabel(kernel.id, kernel.commit, installedName),
+                            title = kernelLabel(kernel.id, kernel.commit, kernel.name.ifBlank { installedName }),
                             modifier =
                                 Modifier.semantics {
                                     role = Role.Checkbox

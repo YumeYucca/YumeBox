@@ -89,7 +89,10 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 ActiveTitle = "当前内核",
-                SectionSummary = "切换当前运行内核，或获取并下载远程内核",
+                ControlChannelTitle = "控制通道",
+                ControlChannelIpcFirst = "IPC 优先",
+                ControlChannelHttp = "HTTP",
+                SectionSummary = "切换当前运行内核与控制通道（IPC 优先在不支持时自动回退 HTTP），或下载远程内核",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "获取最新内核",
                 Fetching = "获取中",
@@ -227,7 +230,10 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 ActiveTitle = "目前核心",
-                SectionSummary = "切換目前執行核心，或取得並下載遠端核心",
+                ControlChannelTitle = "控制通道",
+                ControlChannelIpcFirst = "IPC 優先",
+                ControlChannelHttp = "HTTP",
+                SectionSummary = "切換目前執行核心與控制通道（IPC 優先在不支援時自動回退 HTTP），或下載遠端核心",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "取得最新核心",
                 Fetching = "取得中",
@@ -366,7 +372,11 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 ActiveTitle = "Active kernel",
-                SectionSummary = "Switch the active kernel, or fetch and download remote kernels",
+                ControlChannelTitle = "Control channel",
+                ControlChannelIpcFirst = "IPC First",
+                ControlChannelHttp = "HTTP",
+                SectionSummary =
+                    "Switch the active kernel and control channel (IPC First falls back to HTTP if unsupported), or download remote kernels",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "Get latest kernels",
                 Fetching = "Fetching",
@@ -506,7 +516,10 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 ActiveTitle = "使用中のカーネル",
-                SectionSummary = "現在のカーネルを切り替え、リモートカーネルを取得・ダウンロードします",
+                ControlChannelTitle = "制御チャネル",
+                ControlChannelIpcFirst = "IPC 優先",
+                ControlChannelHttp = "HTTP",
+                SectionSummary = "使用中のカーネルと制御チャネル（IPC 優先は非対応時に HTTP へ自動フォールバック）の切替、またはリモートカーネルの取得",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "最新カーネルを取得",
                 Fetching = "取得中",
@@ -644,7 +657,11 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 ActiveTitle = "Активное ядро",
-                SectionSummary = "Переключение активного ядра, получение и загрузка удалённых ядер",
+                ControlChannelTitle = "Канал управления",
+                ControlChannelIpcFirst = "Сначала IPC",
+                ControlChannelHttp = "HTTP",
+                SectionSummary =
+                    "Переключение активного ядра и канала управления (приоритет IPC с откатом на HTTP при отсутствии поддержки) или загрузка удалённых ядер",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "Получить последние ядра",
                 Fetching = "Получение",

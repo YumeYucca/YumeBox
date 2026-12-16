@@ -22,6 +22,7 @@ package com.github.yumeyucca.yumebox.screen.settings
 
 import android.app.Application
 import androidx.lifecycle.viewModelScope
+import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
@@ -64,6 +65,7 @@ class NetworkSettingsViewModel(
     private val enableIPv6: Preference<Boolean> = settings.enableIPv6
     private val systemProxy: Preference<Boolean> = settings.systemProxy
     private val disableAllOverride: Preference<Boolean> = settings.disableAllOverride
+    private val controlChannel: Preference<ControlChannel> = settings.controlChannel
     private val accessControlMode: Preference<AccessControlMode> = settings.accessControlMode
 
     private val tunStack: Preference<TunStack> = settings.tunStack
@@ -177,6 +179,10 @@ class NetworkSettingsViewModel(
 
     fun onDisableAllOverrideChange(enabled: Boolean) {
         controller.setAndRestartIfNeeded(disableAllOverride, enabled)
+    }
+
+    fun onControlChannelChange(channel: ControlChannel) {
+        controller.setAndRestartIfNeeded(controlChannel, channel)
     }
 
     /**
@@ -377,6 +383,9 @@ data class NetworkSettingsUiState(
 
     val disableAllOverride: Boolean
         get() = network.disableAllOverride
+
+    val controlChannel: ControlChannel
+        get() = network.controlChannel
 
     val accessControlMode: AccessControlMode
         get() = network.accessControlMode

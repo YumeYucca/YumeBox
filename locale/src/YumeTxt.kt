@@ -6368,6 +6368,45 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val ControlChannelTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelTitle
+
+            @androidx.compose.runtime.Composable
+            public fun ControlChannelTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelTitle,
+                        *args,
+                    )
+
+            public val ControlChannelIpcFirst: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelIpcFirst
+
+            @androidx.compose.runtime.Composable
+            public fun ControlChannelIpcFirst(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelIpcFirst
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelIpcFirst,
+                        *args,
+                    )
+
+            public val ControlChannelHttp: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelHttp
+
+            @androidx.compose.runtime.Composable
+            public fun ControlChannelHttp(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelHttp
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ControlChannelHttp,
+                        *args,
+                    )
+
             public val SectionSummary: String
                 get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SectionSummary
 

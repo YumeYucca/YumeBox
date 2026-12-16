@@ -883,6 +883,9 @@ public data class YumeStrings_NetworkSettings_TunOptions(
 
 public data class YumeStrings_NetworkSettings_Kernel(
     public val ActiveTitle: String,
+    public val ControlChannelTitle: String,
+    public val ControlChannelIpcFirst: String,
+    public val ControlChannelHttp: String,
     public val SectionSummary: String,
     public val BundledAlpha: String,
     public val RefreshTitle: String,

@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.screen.settings.backup
 
+import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.core.model.RunMode
@@ -113,6 +114,7 @@ data class NetworkSettingsBackup(
     val enableIPv6: Boolean = false,
     val systemProxy: Boolean = true,
     val disableAllOverride: Boolean = false,
+    val controlChannel: ControlChannel = ControlChannel.IpcFirst,
     val tunStack: TunStack = TunStack.GVisor,
     val tunRouteExcludeAddress: List<String> = emptyList(),
     val tunIfName: String = "Yume",

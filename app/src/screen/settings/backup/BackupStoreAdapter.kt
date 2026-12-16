@@ -93,6 +93,7 @@ internal class BackupStoreAdapter(
                     enableIPv6 = networkSettings.enableIPv6.value,
                     systemProxy = networkSettings.systemProxy.value,
                     disableAllOverride = networkSettings.disableAllOverride.value,
+                    controlChannel = networkSettings.controlChannel.value,
                     tunStack = networkSettings.tunStack.value,
                     tunRouteExcludeAddress = networkSettings.tunRouteExcludeAddress.value,
                     tunIfName = networkSettings.tunIfName.value,
@@ -237,6 +238,7 @@ internal class BackupStoreAdapter(
             networkSettings.enableIPv6,
             networkSettings.systemProxy,
             networkSettings.disableAllOverride,
+            networkSettings.controlChannel,
             networkSettings.tunStack,
             networkSettings.tunRouteExcludeAddress,
             networkSettings.tunIfName,
@@ -342,6 +344,7 @@ internal class BackupStoreAdapter(
         networkSettings.enableIPv6.set(value.enableIPv6)
         networkSettings.systemProxy.set(value.systemProxy)
         networkSettings.disableAllOverride.set(value.disableAllOverride)
+        networkSettings.controlChannel.set(value.controlChannel)
         networkSettings.tunStack.set(value.tunStack)
         networkSettings.tunRouteExcludeAddress.set(value.tunRouteExcludeAddress)
         networkSettings.tunIfName.set(value.tunIfName)
