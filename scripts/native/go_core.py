@@ -61,6 +61,11 @@ class GoCoreBuilder:
         if not self.source_dir.exists():
             raise RuntimeError(f"[GoCore] Source directory not found: {self.source_dir}")
         self.apply_kernel_patches()
+        if "with_ebpf" in self.build_tags and not (self.mihomo_dir / "listener/sing_ebpf").is_dir():
+            raise RuntimeError(
+                "[GoCore] Build tag with_ebpf requires "
+                f"{self.mihomo_dir / 'listener/sing_ebpf'}, which the selected kernel source does not provide"
+            )
         branch_override = (
             self.channel.get("name") or self.channel.get("id")
             if self.channel and not os.environ.get("EXTERNAL_MIHOMO_BRANCH")

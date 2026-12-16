@@ -24,9 +24,8 @@ package main
 */
 import "C"
 
-// The eBPF listener only exists in kernels that ship listener/sing_ebpf;
-// importing it makes a mismatched with_ebpf build fail instead of advertising
-// an unavailable capability.
-import _ "github.com/metacubex/mihomo/listener/sing_ebpf"
-
+// GoCoreBuilder checks that the selected mihomo source actually ships
+// listener/sing_ebpf before building with with_ebpf, so a mismatched build
+// fails instead of advertising an unavailable capability. Keep this file free
+// of the optional package import so go mod tidy succeeds for sources without it.
 const descriptorExtraCapabilities uint32 = uint32(C.KERNEL_CAP_EBPF)
