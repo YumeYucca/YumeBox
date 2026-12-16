@@ -23,6 +23,11 @@ package com.github.yumeyucca.yumebox.runtime.transport
 import com.github.yumeyucca.yumebox.core.model.ProviderList
 import com.github.yumeyucca.yumebox.core.model.TunnelState
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 @Serializable internal data class RawProvidersResponse(val providers: Map<String, RawProvider> = emptyMap())
 
@@ -49,7 +54,16 @@ internal data class RawProviderSummary(
     val updatedAt: String? = null,
 )
 
-@Serializable internal data class RawGroupResponse(val proxies: List<RawProxy> = emptyList())
+internal object RawGroupListSerializer :
+    JsonTransformingSerializer<List<RawProxy>>(ListSerializer(RawProxy.serializer())) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonObject) JsonArray(element.values.toList()) else element
+}
+
+@Serializable
+internal data class RawGroupResponse(
+    @Serializable(with = RawGroupListSerializer::class) val proxies: List<RawProxy> = emptyList()
+)
 
 @Serializable
 internal data class RawProxy(
