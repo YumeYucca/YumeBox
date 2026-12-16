@@ -19,6 +19,13 @@ if str(REPO_ROOT) not in sys.path:
 
 from kernel.builder.kernel_builder import compress_core, fetch_source, release_version
 from kernel.builder.lib.config import validate_config
+from kernel.builder.lib.release import (
+    format_release_timestamp,
+    load_previous_asset_downloads,
+    load_previous_download_stats,
+    merge_download_stats,
+    render_release_notes,
+)
 from kernel.builder.lib.source import valid_arm64_core, verify_native_source
 
 
@@ -72,9 +79,15 @@ class KernelBuilderTests(unittest.TestCase):
             self.assertEqual(values["release_tag"], "kernel")
             self.assertEqual(values["release_name"], "kernel")
             matrix = {item["id"]: item for item in json.loads(values["matrix"])}
-            self.assertEqual(set(matrix), {"alpha", "meta", "smart", "ebpf"})
+            self.assertEqual(
+                set(matrix),
+                {"alpha", "meta", "smart", "ebpf", "concord", "clash-rs", "meow-rs"},
+            )
             self.assertEqual(matrix["smart"]["patches"], "kernel/patches/mihomo/common,kernel/patches/mihomo/smart")
             self.assertEqual(matrix["ebpf"]["capabilities"], ["ebpf"])
+            self.assertEqual(matrix["concord"]["runtime"], "concord")
+            self.assertEqual(matrix["clash-rs"]["runtime"], "clash-rs")
+            self.assertEqual(matrix["meow-rs"]["runtime"], "meow-rs")
 
     def test_compression_is_streamed_and_reversible(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -252,7 +265,9 @@ class KernelBuilderTests(unittest.TestCase):
             self.assertEqual(matrix["alpha"]["patches"], "")
             self.assertEqual(matrix["meta"]["patches"], "kernel/patches/mihomo/common")
             self.assertEqual(matrix["alpha"]["sourceDir"], "kernel/sources/clash-rs")
-            self.assertNotIn("concord", matrix)
+            self.assertEqual(matrix["concord"]["runtime"], "concord")
+            self.assertEqual(matrix["clash-rs"]["runtime"], "clash-rs")
+            self.assertEqual(matrix["meow-rs"]["runtime"], "meow-rs")
             self.assertEqual(values["rust_version"], "stable")
 
             alpha["runtime"] = "unknown-runtime"
@@ -322,6 +337,82 @@ class KernelBuilderTests(unittest.TestCase):
             self.assertEqual(matrix[0]["runtime"], "concord")
             self.assertEqual(matrix[0]["patches"], "kernel/patches/concord")
             self.assertEqual(matrix[0]["sourceDir"], "kernel/sources/concord")
+
+    def test_release_notes_and_download_stats_are_cumulative(self) -> None:
+        self.assertEqual(
+            format_release_timestamp("2026-12-16T01:11:39Z"),
+            "Wed Dec 16 09:11:39 CST 2026",
+        )
+        manifest = {
+            "schemaVersion": 4,
+            "generatedAt": "2026-12-16T01:11:39Z",
+            "release": {
+                "kind": "official",
+                "tag": "kernel",
+                "manifestUrl": "https://github.com/YumeYucca/Kernel-Builder/releases/download/kernel/kernel-index.json",
+            },
+            "kernels": [
+                {
+                    "id": "alpha",
+                    "name": "Mihomo-Alpha",
+                    "runtime": "mihomo",
+                    "version": "alpha-988295c7",
+                    "commit": "988295c7" + "0" * 32,
+                    "sourceRef": "Alpha",
+                    "asset": "kernel-alpha.so.xz",
+                    "sizeBytes": 14_000_000,
+                },
+                {
+                    "id": "concord",
+                    "name": "Concord",
+                    "runtime": "concord",
+                    "version": "concord-01234567",
+                    "commit": "01234567" + "0" * 32,
+                    "sourceRef": "main",
+                    "asset": "kernel-concord.so.xz",
+                    "sizeBytes": 12_000_000,
+                },
+            ],
+        }
+        previous = {
+            "schemaVersion": 1,
+            "releaseTag": "kernel",
+            "kernels": {
+                "alpha": {"asset": "kernel-alpha.so.xz", "downloads": 5},
+                "concord": {"asset": "kernel-concord.so.xz", "downloads": 2},
+            },
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            release_json = Path(temporary) / "release.json"
+            release_json.write_text(
+                json.dumps({"assets": [{"name": "kernel-alpha.so.xz", "download_count": 3}]}),
+                encoding="utf-8",
+            )
+            stats_file = Path(temporary) / "stats.json"
+            stats_file.write_text(json.dumps(previous), encoding="utf-8")
+            self.assertEqual(load_previous_asset_downloads(str(release_json)), {"kernel-alpha.so.xz": 3})
+            loaded = load_previous_download_stats(str(stats_file))
+            self.assertEqual(loaded["kernels"]["concord"]["downloads"], 2)
+        stats = merge_download_stats(
+            loaded,
+            manifest["kernels"],
+            {"kernel-alpha.so.xz": 3, "kernel-concord.so.xz": 4},
+            release_tag="kernel",
+            generated_at="2026-12-16T01:11:39Z",
+            kind="official",
+        )
+        self.assertEqual(stats["totalDownloads"], 14)
+        self.assertEqual(stats["kernels"]["alpha"]["downloads"], 8)
+        self.assertEqual(stats["kernels"]["concord"]["downloads"], 6)
+        notes = render_release_notes(manifest, stats)
+        self.assertIn("Release created at Wed Dec 16 09:11:39 CST 2026", notes)
+        self.assertIn("Synchronize Alpha, main branch code updates, keeping only the latest version", notes)
+        self.assertIn("⚠️ Nightly builds may be unstable. Use with caution.", notes)
+        self.assertIn(
+            "| Mihomo-Alpha (`alpha`) | `mihomo` | `Alpha` | `alpha-988295c7` | `988295c7` | 13.35 MB | 8 |",
+            notes,
+        )
+        self.assertIn("**Total downloads:** 14", notes)
 
     @staticmethod
     def run_git(directory: Path, *args: str) -> str:

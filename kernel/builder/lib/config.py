@@ -9,7 +9,6 @@ import re
 
 from .common import (
     ABI,
-    OFFICIAL_CHANNELS,
     REQUIRED_ENV,
     RUNTIMES,
     default_source_dir,
@@ -107,8 +106,6 @@ def validate_config(args: argparse.Namespace) -> None:
     ids = [channel.get("id") for channel in configured_channels]
     if len(set(ids)) != len(ids):
         error("Channel ids must be unique")
-    if mode == "official" and not OFFICIAL_CHANNELS.issubset(ids):
-        error("Official releases must contain alpha, meta, smart, and ebpf channels")
 
     top_patches = config.get("patches")
     if top_patches is not None:
@@ -216,9 +213,7 @@ def validate_config(args: argparse.Namespace) -> None:
             error("Custom version cannot contain whitespace")
         channels = [item]
     else:
-        channels = [dict(channel) for channel in configured_channels if channel["id"] in OFFICIAL_CHANNELS]
-        if {channel["id"] for channel in channels} != OFFICIAL_CHANNELS:
-            error("Official releases must contain exactly alpha, meta, smart, and ebpf channels")
+        channels = [dict(channel) for channel in configured_channels]
         custom_version = ""
         for channel in channels:
             if channel["suffix"] == f"-{channel['id']}":

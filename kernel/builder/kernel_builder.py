@@ -149,6 +149,8 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument("--abi", default=ABI)
     item.add_argument("--compression-level", default="9")
     item.add_argument("--config", default=str(DEFAULT_CONFIG))
+    item.add_argument("--previous-release-json", default="")
+    item.add_argument("--previous-stats", default="")
     item.add_argument("--github-output")
     item.set_defaults(handler=package_release)
 

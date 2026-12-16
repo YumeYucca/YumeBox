@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import lzma
 from pathlib import Path
 import re
+from typing import Any
 import zipfile
 
 from .common import (
     ABI,
     DEFAULT_CONFIG,
-    OFFICIAL_CHANNELS,
     RUNTIMES,
     error,
     read_json,
@@ -23,6 +24,139 @@ from .common import (
     write_json,
     write_outputs,
 )
+
+CST = timezone(timedelta(hours=8), "CST")
+DOWNLOAD_STATS_ASSET = "kernel-download-stats.json"
+
+
+def format_release_timestamp(value: str) -> str:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(CST).strftime("%a %b %d %H:%M:%S %Z %Y")
+
+
+def load_previous_asset_downloads(path: str) -> dict[str, int]:
+    if not path:
+        return {}
+    candidate = Path(path)
+    if not candidate.is_file():
+        return {}
+    data = read_json(candidate)
+    assets = data.get("assets", [])
+    if not isinstance(assets, list):
+        return {}
+    counts: dict[str, int] = {}
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        name = asset.get("name")
+        count = asset.get("download_count")
+        if isinstance(name, str) and isinstance(count, int) and count >= 0:
+            counts[name] = count
+    return counts
+
+
+def load_previous_download_stats(path: str) -> dict[str, Any]:
+    if not path:
+        return {}
+    candidate = Path(path)
+    if not candidate.is_file():
+        return {}
+    data = read_json(candidate)
+    if not isinstance(data, dict) or data.get("schemaVersion") != 1 or not isinstance(data.get("kernels"), dict):
+        error(f"Unsupported download stats file: {candidate}")
+    return data
+
+
+def merge_download_stats(
+    previous: dict[str, Any],
+    entries: list[dict[str, Any]],
+    previous_asset_counts: dict[str, int],
+    *,
+    release_tag: str,
+    generated_at: str,
+    kind: str,
+) -> dict[str, Any]:
+    previous_kernels = previous.get("kernels", {})
+    kernels: dict[str, dict[str, Any]] = {}
+    total = 0
+    for entry in entries:
+        channel_id = entry["id"]
+        asset = entry["asset"] if kind == "official" else "kernel-plugin.zip"
+        prior = previous_kernels.get(channel_id, {})
+        prior_downloads = prior.get("downloads", 0) if isinstance(prior, dict) else 0
+        if not isinstance(prior_downloads, int) or prior_downloads < 0:
+            prior_downloads = 0
+        downloads = prior_downloads + previous_asset_counts.get(asset, 0)
+        kernels[channel_id] = {"asset": asset, "downloads": downloads}
+        total += downloads
+    return {
+        "schemaVersion": 1,
+        "releaseTag": release_tag,
+        "updatedAt": generated_at,
+        "buildGeneratedAt": generated_at,
+        "totalDownloads": total,
+        "kernels": kernels,
+    }
+
+
+def render_release_notes(manifest: dict[str, Any], stats: dict[str, Any] | None = None) -> str:
+    entries = manifest.get("kernels", [])
+    release = manifest.get("release", {})
+    kind = release.get("kind", "official")
+    generated_at = manifest.get("generatedAt", "")
+    refs = list(dict.fromkeys(entry.get("sourceRef", "") for entry in entries if entry.get("sourceRef")))
+    lines = [f"Release created at {format_release_timestamp(generated_at)}"]
+    if kind == "official":
+        branches = ", ".join(refs) if refs else "upstream"
+        lines.append(f"Synchronize {branches} branch code updates, keeping only the latest version")
+    else:
+        entry = entries[0] if entries else {}
+        lines.append(f"Custom kernel build for {entry.get('name', entry.get('id', 'unknown'))}")
+    lines.extend(["", "⚠️ Nightly builds may be unstable. Use with caution.", ""])
+    lines.append(f"Kernels ({len(entries)}):" if kind == "official" else "Kernel:")
+    lines.extend(
+        [
+            "",
+            "| Kernel | Runtime | Branch | Version | Commit | Size | Downloads |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    total = 0
+    stats_kernels = stats.get("kernels", {}) if isinstance(stats, dict) else {}
+    for entry in entries:
+        channel_id = entry.get("id", "")
+        downloads = 0
+        item = stats_kernels.get(channel_id, {}) if isinstance(stats_kernels, dict) else {}
+        if isinstance(item, dict):
+            value = item.get("downloads", 0)
+            if isinstance(value, int) and value >= 0:
+                downloads = value
+        total += downloads
+        size = entry.get("sizeBytes")
+        size_text = f"{size / (1024 * 1024):.2f} MB" if isinstance(size, int) and size > 0 else "-"
+        commit = entry.get("commit", "")
+        short_commit = commit[:8] if isinstance(commit, str) else ""
+        lines.append(
+            f"| {entry.get('name', channel_id)} (`{channel_id}`) | "
+            f"`{entry.get('runtime', 'mihomo')}` | `{entry.get('sourceRef', '')}` | "
+            f"`{entry.get('version', '')}` | `{short_commit}` | {size_text} | {downloads} |"
+        )
+    if total == 0 and isinstance(stats, dict):
+        value = stats.get("totalDownloads", 0)
+        if isinstance(value, int) and value >= 0:
+            total = value
+    lines.extend(["", f"**Total downloads:** {total}"])
+    if kind == "official":
+        lines.extend(["", "_Download counts are cumulative across rolling updates of this release._"])
+    manifest_url = release.get("manifestUrl")
+    if manifest_url:
+        lines.extend(["", f"Manifest: [`kernel-index.json`]({manifest_url})"])
+    return "\n".join(lines) + "\n"
 
 
 def index_cores(root: Path, abi: str) -> dict[str, Path]:
@@ -69,8 +203,6 @@ def verify_release_directory(directory: Path) -> None:
     ids = [kernel.get("id") for kernel in kernels]
     if not ids or len(ids) != len(set(ids)):
         error("Release kernel ids must be unique and non-empty")
-    if kind == "official" and set(ids) != OFFICIAL_CHANNELS:
-        error("Official releases must contain exactly alpha, meta, smart, and ebpf kernels")
     if kind == "custom" and len(ids) != 1:
         error("Custom releases must contain exactly one kernel")
     if manifest.get("defaultKernel") not in ids:
@@ -172,8 +304,6 @@ def package_release(args: argparse.Namespace) -> None:
     if len(channel_ids) != len(set(channel_ids)):
         error("Release channel ids must be unique")
     plugin_url = f"https://github.com/{args.release_repository}/releases/download/{args.release_tag}/kernel-plugin.zip"
-    if kind == "official" and set(channel_ids) != OFFICIAL_CHANNELS:
-        error("Official releases must contain exactly alpha, meta, smart, and ebpf channels")
     if kind == "custom" and len(channels) != 1:
         error("Custom releases must contain exactly one kernel channel")
     core_index = index_cores(root, args.abi)
@@ -276,10 +406,16 @@ def package_release(args: argparse.Namespace) -> None:
         "manifest": "kernel-index.json",
     }
     write_json(output / "kernel-release.json", release_record)
-    (output / "RELEASE_NOTES.md").write_text(
-        f"Kernel release {args.release_tag} generated at {args.generated_at}.\n",
-        encoding="utf-8",
+    stats = merge_download_stats(
+        load_previous_download_stats(getattr(args, "previous_stats", "")),
+        entries,
+        load_previous_asset_downloads(getattr(args, "previous_release_json", "")),
+        release_tag=args.release_tag,
+        generated_at=args.generated_at,
+        kind=kind,
     )
+    write_json(output / DOWNLOAD_STATS_ASSET, stats)
+    (output / "RELEASE_NOTES.md").write_text(render_release_notes(manifest, stats), encoding="utf-8")
     if kind == "custom":
         with zipfile.ZipFile(output / "kernel-plugin.zip", "w", compression=zipfile.ZIP_STORED) as archive:
             archive.write(output / "kernel-index.json", "kernel-index.json")

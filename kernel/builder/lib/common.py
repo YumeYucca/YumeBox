@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[3]
 KERNEL_DIR = ROOT / "kernel"
 DEFAULT_CONFIG = KERNEL_DIR / "channels.json"
 ABI = "arm64-v8a"
-OFFICIAL_CHANNELS = {"alpha", "meta", "smart", "ebpf"}
 RUNTIMES = ("mihomo", "concord", "clash-rs", "meow-rs")
 DEFAULT_SOURCE_DIRS = {
     "mihomo": "kernel/sources/mihomo",
