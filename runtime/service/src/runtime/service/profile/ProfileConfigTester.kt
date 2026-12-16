@@ -42,6 +42,7 @@ class ProfileConfigTester(private val artifacts: CoreArtifacts) {
     private val MAX_OUTPUT_CHARS = 64 * 1024
     private val OUTPUT_BUFFER_CHARS = 4096
     private val CORE_FATAL_PREFIX = "mihomo:"
+    private val CORE_FATAL_RUNTIME_PREFIX = Regex("^kernel:\\s*[a-z0-9-]+:")
     private val TEST_FAILED_MARKER = "test failed:"
 
     fun validateMainConfigOrThrow(context: Context, configFile: File) {
@@ -158,11 +159,21 @@ class ProfileConfigTester(private val artifacts: CoreArtifacts) {
 
     /**
      * The condensed, user-facing reason. The native entry point reports a failed parse as `mihomo: configuration file
-     * <path> test failed: <cause>`; only `<cause>` is actionable, the rest is an app-private path.
+     * <path> test failed: <cause>` (v3 shells use `kernel: <runtime>: ...`); only `<cause>` is actionable, the rest is an
+     * app-private path.
      */
     private fun readableError(output: String): String {
         val lines = output.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-        val fatal = lines.lastOrNull { it.startsWith(CORE_FATAL_PREFIX) }?.removePrefix(CORE_FATAL_PREFIX)?.trim()
+        val fatal =
+            lines
+                .lastOrNull { it.startsWith(CORE_FATAL_PREFIX) || CORE_FATAL_RUNTIME_PREFIX.containsMatchIn(it) }
+                ?.let { line ->
+                    when {
+                        line.startsWith(CORE_FATAL_PREFIX) -> line.removePrefix(CORE_FATAL_PREFIX)
+                        else -> CORE_FATAL_RUNTIME_PREFIX.replaceFirst(line, "")
+                    }
+                }
+                ?.trim()
         val cause = fatal?.let { line ->
             val marker = line.indexOf(TEST_FAILED_MARKER, ignoreCase = true)
             if (marker < 0) line else line.substring(marker + TEST_FAILED_MARKER.length).trim()

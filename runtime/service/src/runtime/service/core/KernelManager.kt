@@ -5,6 +5,17 @@
  * it under the terms of the GNU Affero General Public License as
  * published by the Free Software Foundation, either version 3 of the
  * License.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Copyright (c)  YumeYucca 2025 - Present
+ *
  */
 
 package com.github.yumeyucca.yumebox.runtime.service.core
@@ -41,10 +52,11 @@ class KernelManager {
         private const val ACTIVE_FILE = "active-kernel"
         private const val ABI = "arm64-v8a"
         private const val LEGACY_SHELL_ABI = 1
-        private const val SHELL_ABI = 2
+        private val SUPPORTED_SHELL_ABIS = setOf(2, 3)
         private const val MAX_KERNEL_BYTES = 128L * 1024 * 1024
         private const val COPY_BUFFER_BYTES = 64 * 1024
         private const val CAPABILITY_EBPF = "ebpf"
+        private val SUPPORTED_KERNEL_RUNTIMES = setOf("mihomo", "concord", "clash-rs", "meow-rs")
         private const val LEGACY_EBPF_ID = "ebpf"
     }
 
@@ -56,7 +68,7 @@ class KernelManager {
     /** Verdict of the whole-file ELF scan, keyed by path and invalidated by size/mtime. */
     private val verifiedCores = ConcurrentHashMap<String, CoreVerdict>()
 
-    private data class CoreVerdict(val length: Long, val modifiedAt: Long, val valid: Boolean)
+    private data class CoreVerdict(val length: Long, val modifiedAt: Long, val shellAbi: Int, val valid: Boolean)
 
     @Serializable
     data class Index(
@@ -81,6 +93,7 @@ class KernelManager {
         val sizeBytes: Long,
         val compression: String,
         val capabilities: Set<String> = emptySet(),
+        val runtime: String = "mihomo",
     )
 
     @Serializable
@@ -91,6 +104,7 @@ class KernelManager {
         val commit: String,
         val shellAbi: Int = LEGACY_SHELL_ABI,
         val capabilities: Set<String> = emptySet(),
+        val runtime: String = "mihomo",
     )
 
     suspend fun fetchIndex(url: String = INDEX_URL): Index =
@@ -132,7 +146,9 @@ class KernelManager {
                 expanded.outputStream().buffered().use { output -> input.copyTo(output) }
             }
             check(expanded.length() > 0L) { "Kernel archive is empty" }
-            check(isAndroidArm64Core(expanded)) { "Downloaded file is not a compatible Android ARM64 core" }
+            check(isAndroidArm64Core(expanded, kernel.shellAbi)) {
+                "Downloaded file is not a compatible Android ARM64 core"
+            }
             val metadata = metadataFile(context, kernel.id)
             if (metadata.exists()) check(metadata.delete()) { "Unable to replace kernel metadata" }
             replace(target, expanded)
@@ -172,6 +188,18 @@ class KernelManager {
         return CAPABILITY_EBPF in readInstalledKernel(context, id)?.capabilities.orEmpty() || id == LEGACY_EBPF_ID
     }
 
+    fun activeKernelRuntime(context: Context): String {
+        val id = activeKernelId(context)
+        if (id == BUNDLED_ALPHA_ID || !isInstalled(context, id)) return "mihomo"
+        return readInstalledKernel(context, id)?.runtime ?: "mihomo"
+    }
+
+    fun activeKernelShellAbi(context: Context): Int {
+        val id = activeKernelId(context)
+        if (id == BUNDLED_ALPHA_ID || !isInstalled(context, id)) return 3
+        return readInstalledKernel(context, id)?.shellAbi ?: 3
+    }
+
     fun installedKernelIds(context: Context): List<String> =
         libraryDirectory(context)
             .listFiles()
@@ -194,8 +222,9 @@ class KernelManager {
     fun isInstalled(context: Context, id: String): Boolean =
         id == BUNDLED_ALPHA_ID ||
             (isKernelId(id) &&
-                readInstalledKernel(context, id) != null &&
-                libraryFile(context, id).let(::isAndroidArm64Core))
+                readInstalledKernel(context, id)?.let { metadata ->
+                    libraryFile(context, id).let { isAndroidArm64Core(it, metadata.shellAbi) }
+                } == true)
 
     /** Returns the source commit tied to the installed file, never the latest remote commit. */
     fun installedCommit(context: Context, id: String): String? {
@@ -249,8 +278,8 @@ class KernelManager {
     }
 
     private fun validateIndex(index: Index) {
-        check(index.schemaVersion == 3) { "Unsupported kernel index version" }
-        check(index.abi == ABI && index.shellAbi == SHELL_ABI) { "Incompatible kernel index" }
+        check(index.schemaVersion in 3..4) { "Unsupported kernel index version" }
+        check(index.abi == ABI && index.shellAbi in SUPPORTED_SHELL_ABIS) { "Incompatible kernel index" }
         check(index.kernels.isNotEmpty()) { "Kernel index contains no kernels" }
         check(index.kernels.any { it.id == index.defaultKernel }) { "Invalid default kernel" }
         index.kernels.forEach(::validateKernel)
@@ -258,7 +287,7 @@ class KernelManager {
 
     private fun validateKernel(kernel: Kernel) {
         check(isKernelId(kernel.id)) { "Invalid kernel channel" }
-        check(kernel.abi == ABI && kernel.shellAbi == SHELL_ABI) { "Incompatible kernel" }
+        check(kernel.abi == ABI && kernel.shellAbi in SUPPORTED_SHELL_ABIS) { "Incompatible kernel" }
         check(kernel.asset == "kernel-${kernel.id}.so.xz") { "Invalid kernel asset" }
         check(kernel.compression == "xz") { "Unsupported kernel compression" }
         check(kernel.sizeBytes > 0 && kernel.sizeBytes <= MAX_KERNEL_BYTES) { "Invalid kernel size" }
@@ -266,6 +295,7 @@ class KernelManager {
         check(kernel.sha256.matches(Regex("[0-9a-f]{64}"))) { "Invalid kernel checksum" }
         check(kernel.commit.matches(Regex("[0-9a-f]{40}"))) { "Invalid kernel commit" }
         check(kernel.capabilities.all(::isCapability)) { "Invalid kernel capability" }
+        check(kernel.runtime in SUPPORTED_KERNEL_RUNTIMES) { "Unsupported kernel runtime" }
     }
 
     private fun isKernelId(id: String): Boolean = id.matches(Regex("[a-z0-9][a-z0-9-]*")) && id.length <= 48
@@ -280,7 +310,9 @@ class KernelManager {
     }
         .getOrNull()
         ?.takeIf { metadata ->
-            metadata.id == id && metadata.shellAbi == SHELL_ABI && metadata.commit.matches(Regex("[0-9a-f]{6,40}"))
+            metadata.id == id &&
+                metadata.shellAbi in SUPPORTED_SHELL_ABIS &&
+                metadata.commit.matches(Regex("[0-9a-f]{6,40}"))
         }
 
     private fun writeInstalledKernel(context: Context, kernel: Kernel) =
@@ -293,6 +325,7 @@ class KernelManager {
                 commit = kernel.commit,
                 shellAbi = kernel.shellAbi,
                 capabilities = kernel.capabilities,
+                runtime = kernel.runtime,
             ),
         )
 
@@ -309,21 +342,21 @@ class KernelManager {
      * `.so` looking for the entry point. Memoising it per file identity keeps a recomposition from rescanning every
      * installed kernel.
      */
-    private fun isAndroidArm64Core(file: File): Boolean {
+    private fun isAndroidArm64Core(file: File, shellAbi: Int): Boolean {
         val path = file.absolutePath
         val length = file.length()
         val modifiedAt = file.lastModified()
         verifiedCores[path]
-            ?.takeIf { it.length == length && it.modifiedAt == modifiedAt }
+            ?.takeIf { it.length == length && it.modifiedAt == modifiedAt && it.shellAbi == shellAbi }
             ?.let {
                 return it.valid
             }
-        val valid = scanAndroidArm64Core(file)
-        verifiedCores[path] = CoreVerdict(length, modifiedAt, valid)
+        val valid = scanAndroidArm64Core(file, shellAbi)
+        verifiedCores[path] = CoreVerdict(length, modifiedAt, shellAbi, valid)
         return valid
     }
 
-    private fun scanAndroidArm64Core(file: File): Boolean = runCatching {
+    private fun scanAndroidArm64Core(file: File, shellAbi: Int): Boolean = runCatching {
         if (!file.isFile || file.length() < 64) return false
         val header = ByteArray(64)
         file.inputStream().use { check(it.read(header) == header.size) }
@@ -331,21 +364,41 @@ class KernelManager {
         check(header[4] == 2.toByte() && header[5] == 1.toByte())
         check(header[16] == 3.toByte() && header[17] == 0.toByte())
         check((header[18].toInt() and 0xff) == 183 && header[19] == 0.toByte())
-        file.inputStream().buffered().use { input ->
-            val needle = "MihomoMain".toByteArray()
-            var matched = 0
-            while (true) {
-                val value = input.read()
-                if (value < 0) break
-                matched =
-                    if (value.toByte() == needle[matched]) matched + 1 else if (value.toByte() == needle[0]) 1 else 0
-                if (matched == needle.size) return true
+        val needles =
+            if (shellAbi >= 3) {
+                listOf("kernel_run".toByteArray(), "kernel_descriptor".toByteArray())
+            } else {
+                listOf("MihomoMain".toByteArray())
             }
-            false
-        }
+        containsAllMarkers(file, needles)
     }
         .onFailure { Timber.tag("KernelManager").w(it, "Kernel verification failed") }
         .getOrDefault(false)
+
+    private fun containsAllMarkers(file: File, needles: List<ByteArray>): Boolean {
+        val matched = IntArray(needles.size)
+        val found = BooleanArray(needles.size)
+        var remaining = needles.size
+        file.inputStream().buffered().use { input ->
+            while (remaining > 0) {
+                val raw = input.read()
+                if (raw < 0) break
+                val byte = raw.toByte()
+                for (i in needles.indices) {
+                    if (found[i]) continue
+                    val needle = needles[i]
+                    val next = if (byte == needle[matched[i]]) matched[i] + 1 else if (byte == needle[0]) 1 else 0
+                    if (next == needle.size) {
+                        found[i] = true
+                        remaining--
+                    } else {
+                        matched[i] = next
+                    }
+                }
+            }
+        }
+        return remaining == 0
+    }
 
     private fun libraryDirectory(context: Context): File = context.filesDir.resolve("lib")
 

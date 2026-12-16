@@ -43,8 +43,10 @@ class CoreArtifacts(private val kernelManager: KernelManager) {
         return bundledLibrary(context)
     }
 
-    /** Preview needs the bundled core that implements the private `--mode preview` protocol. */
-    fun previewLibrary(context: Context): File = bundledLibrary(context)
+    /** Preview uses the active kernel so its controller and config semantics match the real runtime. */
+    fun previewLibrary(context: Context): File = library(context)
+
+    fun activeKernelShellAbi(context: Context): Int = kernelManager.activeKernelShellAbi(context)
 
     private fun bundledLibrary(context: Context): File {
         File(context.applicationInfo.nativeLibraryDir, LIBRARY_NAME).takeIf(File::isFile)?.let {
