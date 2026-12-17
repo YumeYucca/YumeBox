@@ -17,8 +17,19 @@ From the repository root (quote dotted `-P` arguments in PowerShell):
 
 On Linux/macOS use `./gradlew`. Set `ANDROID_HOME` to an SDK with accepted
 licenses. Native inputs remain in `jniLibs/arm64-v8a`; build them with
-`scripts/native-build.py`. Builtin APKs additionally require the three XZ geo
-files in `build/generated/assets/geo`.
+`scripts/native-build.py`, which requires an explicit kernel selection
+(`--channel <id>` or `--runtime <name>`) for any build that includes the core,
+e.g. `python scripts/native-build.py --all --channel alpha`. Each built channel's
+core is also archived under `build/native/kernels/<channel id>/` so multiple
+kernels can be built without overwriting each other; to pick a
+kernel for the APK pass `-Pkernel.channel=<id>` to `packageDebug` / `packageRelease`
+(e.g. `./gradlew.bat packageRelease -Pkernel.channel=ebpf`). The packager reads
+`build/native/kernels/<id>/arm64-v8a/libmihomocore.so` and
+`build/native/kernels/<id>/core-version.properties` instead of the bundled core;
+without the property it uses `jniLibs/arm64-v8a`. An unknown channel fails with
+the list from `kernel/channels.json`; the APK JSON sidecar records `kernelChannel`.
+Builtin APKs additionally require the three XZ geo files in
+`build/generated/assets/geo`.
 
 Product and version inputs live in `product.properties`. Native configuration
 lives in `kernel.properties`. `-Pbuild.*`, `-Pcore.*`, `-Papk.output.*`,

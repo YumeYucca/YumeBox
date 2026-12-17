@@ -399,6 +399,7 @@ class YumePackagingPlugin : Plugin<Project> {
                         task.variant.set(variant)
                         task.allowUnsigned.set(allowUnsigned)
                         task.rootPath.set(project.rootDir.absolutePath)
+                        task.kernelChannel.set(project.providers.gradleProperty("kernel.channel").orElse(""))
                         val signedApk = app.layout.buildDirectory.file("outputs/apk/$variant/app-$variant.apk")
                         val unsignedApk =
                             app.layout.buildDirectory.file("outputs/apk/$variant/app-$variant-unsigned.apk")
@@ -442,6 +443,8 @@ abstract class PackageApkTask : DefaultTask() {
 
     @get:Input abstract val rootPath: Property<String>
 
+    @get:Input abstract val kernelChannel: Property<String>
+
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val apk: RegularFileProperty
 
     @get:Optional @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val loaderAar: RegularFileProperty
@@ -450,6 +453,14 @@ abstract class PackageApkTask : DefaultTask() {
 
     @TaskAction
     fun pack() {
+        val channel = kernelChannel.get().trim()
+        if (channel.isNotEmpty()) {
+            val archive = File(rootPath.get()).resolve("build/native/kernels/$channel")
+            require(archive.resolve("arm64-v8a/libmihomocore.so").isFile) {
+                "Kernel archive missing for channel '$channel': ${archive.resolve("arm64-v8a/libmihomocore.so")}; " +
+                    "run scripts/native-build.py --core --channel $channel first"
+            }
+        }
         val coordinates =
             coordinatesFile
                 .get()

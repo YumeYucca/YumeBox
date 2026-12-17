@@ -36,6 +36,7 @@ data class CompiledAndroidOutput(val apk: File, val loaderAar: File?, val runtim
 
 val PackagingPropertyKeys =
     listOf(
+        "kernel.channel",
         "geo.bundle",
         "build.number",
         "build.hash",
@@ -54,6 +55,7 @@ val PackagingPropertyKeys =
 fun packageApplication(arguments: Array<String>) {
     if (arguments.any { it == "--help" }) {
         println("./gradlew packageRelease [-Pkey=value] [-Pallow.unsigned=true]")
+        println("Select a built kernel: ./gradlew packageRelease -Pkernel.channel=<id> (from kernel/channels.json)")
         println(
             "Compile only: ./gradlew :app:assembleRelease  |  API: ./gradlew :api:publishToMavenLocal -Papi.version=0.1.0"
         )
@@ -76,6 +78,7 @@ fun packageApplication(arguments: Array<String>) {
         setOf(
             "module",
             "build-type",
+            "kernel.channel",
             "geo.bundle",
             "build.number",
             "build.hash",
@@ -158,7 +161,10 @@ private fun packageLocked(
     require(request.getProperty("build.type") == variant) { "Build request variant does not match $variant" }
     val plan = requestPlan(request)
     val maven = MavenFiles(root)
-    println("Packaging app $variant: ${plan.versionName} (${plan.versionCode}), geo=${plan.geoSegment}")
+    println(
+        "Packaging app $variant: ${plan.versionName} (${plan.versionCode}), geo=${plan.geoSegment}" +
+            request.getProperty("kernel.channel").orEmpty().trim().let { if (it.isEmpty()) "" else ", kernel=$it" }
+    )
     enforceSecurityFloors(compiled.runtimeCoordinates)
     val tools = AndroidTools(androidSdk(root))
     val loader = variant == "release"
@@ -170,11 +176,30 @@ private fun packageLocked(
     val nativeRoot = root.resolve("jniLibs/arm64-v8a")
     val shippedNative =
         listOf("libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so", "libcompat.so", "libloader.so")
-    shippedNative.forEach {
-        require(nativeRoot.resolve(it).isFile) {
-            "Required native input missing: $it; run scripts/native-build.py first"
+    val kernelChannel = request.getProperty("kernel.channel").orEmpty().trim()
+    val kernelArchive = if (kernelChannel.isNotEmpty()) root.resolve("build/native/kernels/$kernelChannel") else null
+    if (kernelArchive != null) {
+        require(kernelChannel in availableKernelChannels(root)) {
+            "Unknown kernel channel '$kernelChannel'; available: ${
+                availableKernelChannels(root).joinToString(", ").ifEmpty { "(none)" }
+            }"
         }
-        additions["lib/arm64-v8a/$it"] = nativeRoot.resolve(it).readBytes()
+        require(kernelArchive.resolve("arm64-v8a/libmihomocore.so").isFile) {
+            "Kernel archive missing for channel '$kernelChannel': ${kernelArchive.resolve("arm64-v8a/libmihomocore.so")}; " +
+                "run scripts/native-build.py --core --channel $kernelChannel first"
+        }
+    }
+    shippedNative.forEach { name ->
+        val input =
+            if (name == "libmihomocore.so" && kernelArchive != null) {
+                kernelArchive.resolve("arm64-v8a/$name")
+            } else {
+                nativeRoot.resolve(name)
+            }
+        require(input.isFile) {
+            "Required native input missing: $name; run scripts/native-build.py first"
+        }
+        additions["lib/arm64-v8a/$name"] = input.readBytes()
     }
     if (request.getProperty("geo.bundle", "false").toBooleanStrict()) {
         listOf("geoip.metadb.xz", "geosite.dat.xz", "ASN.mmdb.xz").forEach { name ->
@@ -226,6 +251,7 @@ private fun packageLocked(
                 put("module", "app")
                 put("variant", variant)
                 put("geo", plan.geoSegment)
+                if (kernelChannel.isNotEmpty()) put("kernelChannel", kernelChannel)
                 put("applicationId", applicationId)
                 put("versionCode", plan.versionCode)
                 put("versionName", plan.versionName)
@@ -292,4 +318,16 @@ private fun sha256(file: File): String {
         }
     }
     return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+/** Channel ids declared in kernel/channels.json (empty when the file is absent or malformed). */
+fun availableKernelChannels(root: File): List<String> {
+    val file = root.resolve("kernel/channels.json")
+    if (!file.isFile) return emptyList()
+    return runCatching {
+            val parsed = Json.parseToJsonElement(file.readText(Charsets.UTF_8)).jsonObject
+            parsed["channels"]?.jsonArray?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.content?.trim() }
+                ?.filter { it.isNotEmpty() }.orEmpty()
+        }
+        .getOrDefault(emptyList())
 }

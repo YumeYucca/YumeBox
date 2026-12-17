@@ -64,11 +64,20 @@ fun resolveCoreIdentity(root: File, request: Properties): Map<String, String> {
             }
                 .getOrNull()
         else null
-    val stamp =
-        sequenceOf(
-                root.resolve("build/generated/core-version.properties"),
+    val kernelChannel = request.getProperty("kernel.channel").orEmpty().trim()
+    val stampCandidates =
+        if (kernelChannel.isNotEmpty()) {
+            listOf(root.resolve("build/native/kernels/$kernelChannel/core-version.properties"))
+        } else {
+            // The bundled core is what jniLibs holds; prefer its own stamp over a possibly
+            // stale generated stamp left by an earlier build of a different channel.
+            listOf(
                 root.resolve("jniLibs/arm64-v8a/core-version.properties"),
+                root.resolve("build/generated/core-version.properties"),
             )
+        }
+    val stamp =
+        stampCandidates
             .map(::loadProperties)
             .firstOrNull { it.getProperty("core.commit", "unknown") != "unknown" } ?: Properties()
     val explicitCommit = request.getProperty("core.commit")?.takeIf(String::isNotBlank)
