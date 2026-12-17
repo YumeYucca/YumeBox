@@ -71,7 +71,6 @@ internal fun ProfileFormContent(
     form: ProfileAddFormState,
     hasCameraPermission: Boolean,
     showCameraPreview: Boolean,
-    onShowKey: () -> Unit,
     actions: ProfileAddSheetActions,
 ) {
     val input = YumeTxt.ProfilesPage.Input
@@ -114,10 +113,7 @@ internal fun ProfileFormContent(
                         tint =
                             if (showKey || form.ageSecretKey.value.text.isNotEmpty()) GlasmioTheme.colors.accent
                             else GlasmioTheme.colors.secondaryContent,
-                        onClick = {
-                            showKey = !showKey
-                            if (showKey) onShowKey()
-                        },
+                        onClick = { showKey = !showKey },
                     )
                 },
             )

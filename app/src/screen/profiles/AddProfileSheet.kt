@@ -72,7 +72,7 @@ internal fun AddProfileSheet(
     val overrideForm = form.overrideForm
     val canHide by rememberUpdatedState(!show || (downloadProgress == null && !overrideForm.busy))
     val sheetState =
-        rememberGlasmioSheetState(skipPartiallyExpanded = false) { value ->
+        rememberGlasmioSheetState(skipPartiallyExpanded = true) { value ->
             value != GlasmioSheetValue.Hidden || canHide
         }
     val scope = rememberCoroutineScope()

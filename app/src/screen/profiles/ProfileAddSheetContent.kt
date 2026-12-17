@@ -153,9 +153,10 @@ internal fun ProfileAddSheetContent(
         onDismissFinished = onDismissFinished,
         onConfirm = confirm,
         confirmEnabled = confirmEnabled,
-        partiallyExpanded = true,
+        partiallyExpanded = false,
         sheetState = sheetState,
         busy = busy,
+        busyCompact = true,
         busyContent = {
             if (shownProgress != null) {
                 DownloadProgressContent(shownProgress)
@@ -165,7 +166,7 @@ internal fun ProfileAddSheetContent(
         },
         tabs = {
             AnimatedVisibility(
-                visible = !busy || tab == ConfigTab.Overrides,
+                visible = !busy,
                 enter = expandVertically(tween(300), expandFrom = Alignment.Top) + fadeIn(tween(220)),
                 exit = shrinkVertically(tween(260), shrinkTowards = Alignment.Top) + fadeOut(tween(180)),
             ) {
@@ -199,7 +200,6 @@ internal fun ProfileAddSheetContent(
                     form = form,
                     hasCameraPermission = hasCameraPermission,
                     showCameraPreview = showCameraPreview,
-                    onShowKey = { scope.launch { sheetState.expand() } },
                     actions = actions,
                 )
             } else {
