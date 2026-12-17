@@ -266,16 +266,16 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val CoreSource: String
-                get() = YumeLocaleManager.activeStrings.About.Link.CoreSource
+            public val Documentation: String
+                get() = YumeLocaleManager.activeStrings.About.Link.Documentation
 
             @androidx.compose.runtime.Composable
-            public fun CoreSource(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.About.Link.CoreSource
+            public fun Documentation(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.About.Link.Documentation
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.About.Link.CoreSource,
+                        YumeLocaleManager.activeStrings.About.Link.Documentation,
                         *args,
                     )
         }

@@ -27,7 +27,7 @@ internal val ZhHansYumeStrings_About: YumeStrings_About =
                 TelegramGroup = "Telegram 群组",
                 TelegramChannel = "Telegram 频道",
                 ProjectSource = "项目源码",
-                CoreSource = "内核源码",
+                Documentation = "使用文档",
             ),
         Support =
             YumeStrings_About_Support(
@@ -73,7 +73,7 @@ internal val ZhYumeStrings_About: YumeStrings_About =
                 TelegramGroup = "Telegram 群組",
                 TelegramChannel = "Telegram 頻道",
                 ProjectSource = "專案原始碼",
-                CoreSource = "核心原始碼",
+                Documentation = "使用說明",
             ),
         Support =
             YumeStrings_About_Support(
@@ -119,7 +119,7 @@ internal val EnYumeStrings_About: YumeStrings_About =
                 TelegramGroup = "Telegram Group",
                 TelegramChannel = "Telegram Channel",
                 ProjectSource = "Project Source",
-                CoreSource = "Core Source",
+                Documentation = "Documentation",
             ),
         Support =
             YumeStrings_About_Support(
@@ -166,7 +166,7 @@ internal val JaYumeStrings_About: YumeStrings_About =
                 TelegramGroup = "Telegram グループ",
                 TelegramChannel = "Telegram チャンネル",
                 ProjectSource = "プロジェクトのソースコード",
-                CoreSource = "コアのソースコード",
+                Documentation = "使い方ガイド",
             ),
         Support =
             YumeStrings_About_Support(
@@ -212,7 +212,7 @@ internal val RuYumeStrings_About: YumeStrings_About =
                 TelegramGroup = "Группа Telegram",
                 TelegramChannel = "Канал Telegram",
                 ProjectSource = "Исходный код проекта",
-                CoreSource = "Исходный код ядра",
+                Documentation = "Документация",
             ),
         Support =
             YumeStrings_About_Support(

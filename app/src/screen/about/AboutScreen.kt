@@ -389,10 +389,12 @@ private fun aboutLinkGroups(
 ): List<List<AboutLinkRow>> =
     listOf(
         listOf(
+            AboutLinkRow.Link(YumeTxt.About.Link.Documentation) {
+                context.openUrl("https://yumebox.yumeyuka.moe/")
+            },
             AboutLinkRow.Link(YumeTxt.About.Link.ProjectSource) {
                 context.openUrl("https://github.com/YumeYucca/YumeBox")
             },
-            AboutLinkRow.Link(YumeTxt.About.Link.CoreSource) { context.openUrl("https://github.com/MetaCubeX/mihomo") },
         ),
         listOf(
             AboutLinkRow.Link(YumeTxt.About.Link.TelegramGroup) { context.openUrl("https://t.me/Eden_Moe") },

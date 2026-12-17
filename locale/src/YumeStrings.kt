@@ -67,7 +67,7 @@ public data class YumeStrings_About_Link(
     public val TelegramGroup: String,
     public val TelegramChannel: String,
     public val ProjectSource: String,
-    public val CoreSource: String,
+    public val Documentation: String,
 )
 
 public data class YumeStrings_About_Support(
