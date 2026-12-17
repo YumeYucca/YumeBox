@@ -6,10 +6,12 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
 import sys
+import time
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -93,8 +95,16 @@ def run_tidy(path: Path) -> None:
     if shutil.which("go") is None:
         print(f"Warning: 'go' not found on PATH; skipping go mod tidy in {path}")
         return
-    print(f"Running go mod tidy in {path}")
-    run(["go", "mod", "tidy"], cwd=path)
+    print(f"Running go mod tidy in {path}", flush=True)
+    for delay in (0, 2, 4):
+        if delay:
+            print(f"HTTP/2 stream failed, retrying go mod tidy in {delay}s", file=sys.stderr)
+            time.sleep(delay)
+        result = subprocess.run(["go", "mod", "tidy"], cwd=path, stderr=subprocess.PIPE)
+        sys.stderr.buffer.write(result.stderr)
+        if result.returncode == 0 or not re.search(rb"stream error: stream ID \d+; INTERNAL_ERROR", result.stderr):
+            break
+    result.check_returncode()
 
 
 def main() -> int:
