@@ -8,6 +8,7 @@ use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use clash_lib::config::safe_paths::SafePaths;
 use kernel_abi::{
     allow_imported_profile_paths, close_fd, descriptor, dns_hijack_targets, install_stop_signals,
     is_privileged_listen_addr, reset_stop, run_entrypoint, split_gateway, stop_requested, Host,
@@ -420,7 +421,7 @@ fn ensure_safe_paths(home: &Path) -> Result<(), String> {
     static INSTALLED: OnceLock<Result<(), String>> = OnceLock::new();
     INSTALLED
         .get_or_init(|| {
-            clash_lib::SafePaths::install(home, false)
+            SafePaths::install(home, false)
                 .map(|_| ())
                 .map_err(|error| format!("install path policy: {error}"))
         })
