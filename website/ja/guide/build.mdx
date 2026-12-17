@@ -74,64 +74,106 @@ keywords:
     ```
   </Step>
 
-  <Step title="mihomo カーネルの同期">
-    既定では Alpha ブランチを同期します。Meta も利用できます：
+  <Step title="カーネルソースの同期">
+    `scripts/sync_kernel.py` には明示的なチャネル ID が必要で、既定のチャネルはありません：
 
     ```bash
     python scripts/sync_kernel.py alpha
     python scripts/sync_kernel.py meta
     ```
+
+    利用可能なチャネルは `kernel/channels.json`（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）に定義されています。このステップを省略しても、カーネル ビルド スクリプトが `kernel/channels.json` の `sourceDir` を直接読み取ります。
   </Step>
 </Steps>
 
 ## ネイティブ コンポーネントのビルド
 
+カーネル選択に暗黙の既定値はありません。`--core`（または `--all`、コンポーネント引数なし）を含むビルドでは `--channel` か `--runtime` でカーネルを明示する必要があり、未指定の場合はスクリプトがエラーで終了します。
+
+### カーネルの選択
+
+| 引数 | 効果 |
+| --- | --- |
+| `--channel <id>` | `kernel/channels.json` のチャネルを選択（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs` など） |
+| `--runtime <name>` | ランタイムを指定してアダプターを選択（`mihomo`、`concord`、`clash-rs`、`meow-rs`）。そのランタイムの最初のチャネルのビルド タグとパッチ レイヤーを使用 |
+
+`--channel` と `--runtime` は同時に指定できません。チャネルはソース ディレクトリ、ビルド タグ、パッチ レイヤー、バージョン接尾辞を決定します。
+
 ### 完全ビルド
 
 ```bash
-python scripts/native-build.py --all
+# 例：alpha チャネルのネイティブ ライブラリをすべて生成し Geo データをダウンロード
+python scripts/native-build.py --all --channel alpha
 ```
 
-すべてのネイティブ ライブラリを生成し、Geo データをダウンロードします。
+`--all` はすべてのネイティブ ライブラリを生成し Geo データをダウンロードします。`--channel`/`--runtime` を指定しない場合はカーネル選択が不足している旨のメッセージと非ゼロの終了コードを返します。
+
+### 複数カーネルのビルド
+
+カーネルごとの共有コア出力は分離され、互いに上書きしません。チャネルをビルドするたびに、パッケージ用の `jniLibs/arm64-v8a/` へ書き込むほか、`build/native/kernels/<channel id>/` にアーカイブを保存します：
+
+```text
+build/native/kernels/alpha/arm64-v8a/libmihomocore.so
+build/native/kernels/alpha/kernel.properties
+build/native/kernels/alpha/core-version.properties
+```
+
+`kernel.properties` には `kernel.channel`、`kernel.runtime`、`kernel.library` が、`core-version.properties` にはそのカーネルのブランチ、コミット、ビルド時刻が記録されます。任意の複数カーネルを順にビルドし、その後パッケージするチャネルの成果物を選べます：
+
+```bash
+python scripts/native-build.py --core --channel alpha
+python scripts/native-build.py --core --channel ebpf
+python scripts/native-build.py --core --channel concord
+```
+
+スクリプトは複数カーネルから「既定」のひとつを選びません。パッケージは `jniLibs/arm64-v8a/` に最後に書き込まれたコアを使うか、アーカイブ内の `libmihomocore.so` を `jniLibs/arm64-v8a/` へ手動で置き換えてください。APK 内のコアのランタイム ファイル名は選択したランタイムに関係なく `libmihomocore.so` で固定です。
 
 ### コンポーネント単位のビルド
 
 | 引数 | 効果 |
 | --- | --- |
-| `--go` | mihomo 共有コア、プレビュー ライブラリ、PIE ランチャー |
+| `--core` | 選択したカーネルの共有コアをビルド。`--go`、`--coreexe` は互換エイリアス |
+| `--shell` | mihomo とプレビューの PIE ランチャーのみ |
 | `--rust` | 設定コンパイラ `liboverride.so` |
 | `--compat` | コア間通信ブリッジ `libcompat.so` |
 | `--loader` | APK ペイロード ローダー `libloader.so` |
-| `--shell` | mihomo とプレビューの PIE ランチャーのみ |
-| `--geo` | Geo データのダウンロードと圧縮 |
-| `--clean` | ビルド成果物の削除 |
+| `--geo` | Geo データのダウンロードと圧縮（`--channel`/`--runtime` 不要） |
+| `--clean` | ビルド成果物の削除（`build/native`、`build/generated`、`jniLibs/arm64-v8a` のネイティブ ライブラリ） |
+
+コア以外のコンポーネントのみをビルドする場合はカーネル指定は不要です：
+
+```bash
+python scripts/native-build.py --shell --rust --compat --loader --geo
+```
 
 既定の ABI は `kernel.properties` の `abi.app.list` から取得されます。環境変数で明示的に指定することもできます：
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --go --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --go --rust --compat --loader
+  python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
 ### ビルド成果物
 
-`jniLibs/arm64-v8a/` のネイティブ ライブラリ：
+`jniLibs/arm64-v8a/` のネイティブ ライブラリ（`--all --channel <id>` で一括生成を推奨）：
 
 | ファイル | 用途 |
 | --- | --- |
 | `libmihomo.so` | mihomo PIE ランチャー |
-| `libmihomocore.so` | mihomo Go 共有コア |
+| `libmihomocore.so` | 選択したチャネルの共有コア（ランタイム ファイル名は固定でチャネルごとに変わらない） |
 | `libpreview.so` | 設定プレビュー |
 | `liboverride.so` | オーバーライド コンパイル |
 | `libcompat.so` | コア間通信ブリッジ |
 | `libloader.so` | APK ネイティブ ペイロード ローダー |
 | `core-version.properties` | カーネルのブランチ、コミット、ビルド情報 |
+
+各チャネルの完全なコア アーカイブは `build/native/kernels/<channel id>/` にあり、`arm64-v8a/libmihomocore.so`、`kernel.properties`、`core-version.properties` を含みます。パッケージ時に `-Pkernel.channel=<id>` でこのアーカイブからコアを選ぶため（下記）、`jniLibs/arm64-v8a/` へ手動コピーする必要はありません。
 
 Geo データは `build/generated/assets/geo/` に配置されます：
 
@@ -144,6 +186,34 @@ ASN.mmdb.xz
 ## APK のビルド
 
 ビルド コマンドは `./gradlew packageDebug` と `./gradlew packageRelease` です。PowerShell ではドットを含む `-P` 引数を単一引用符で囲みます。
+
+### カーネルの選択
+
+`-Pkernel.channel=<id>` を渡すと、指定チャネルのビルド済みカーネルを APK に同梱します：
+
+<CodeGroup>
+  ```bash Linux / macOS
+  ./gradlew packageRelease -Pkernel.channel=ebpf
+  ```
+
+  ```powershell Windows PowerShell
+  .\gradlew.bat packageRelease '-Pkernel.channel=ebpf'
+  ```
+</CodeGroup>
+
+- `<id>` は `kernel/channels.json` のチャネル（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）である必要があります。不明な id は利用可能なチャネル一覧と共にエラーになります。
+- パッケージャーは `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` を APK のコア ライブラリとして、`build/native/kernels/<id>/core-version.properties` を「情報」画面の `CORE_*` バージョン情報として使います。先に `python scripts/native-build.py --core --channel <id>`（または `--all --channel <id>`）でビルドしてください。
+- その他のネイティブ ライブラリ（`libmihomo.so`、`libpreview.so`、`liboverride.so`、`libcompat.so`、`libloader.so`）は引き続き `jniLibs/arm64-v8a/` から取得するため、先に存在している必要があります（`--all --channel <id>` を一度実行）。
+- `-Pkernel.channel` を省略すると `jniLibs/arm64-v8a/` の現在のコア（最後に `native-build.py` へ渡したチャネル）を使用します。チャネルを選んだ場合、出力 JSON に `"kernelChannel"` が記録されます。
+
+複数カーネルをビルドして個別にパッケージ：
+
+```bash
+python scripts/native-build.py --all --channel alpha
+python scripts/native-build.py --core --channel ebpf
+./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+```
 
 ### Debug
 
@@ -231,7 +301,9 @@ adb install -r output_apk/debug/YumeBox-external.apk
 
 | 症状 | 対処 |
 | --- | --- |
-| `jniLibs/arm64-v8a` に `.so` がない | 先に `python scripts/native-build.py --all` を実行する。 |
+| `jniLibs/arm64-v8a` に `.so` がない | 先に `python scripts/native-build.py --all --channel <id>` を実行する。 |
+| `No kernel selected` と表示される | `--channel <id>` か `--runtime <name>` を指定する。スクリプトは既定のカーネルを選択しません。 |
+| `--channel` と `--runtime` を同時に指定した | 排他的なため、どちらか一方だけを指定します。 |
 | SDK が見つからない、または SDK の不一致 | `ANDROID_HOME`、`ANDROID_SDK_ROOT`、`local.properties` を確認し、API 37 / build-tools 37.0.0 をインストールしてライセンスに同意する。 |
 | NDK がない、またはバージョン不一致 | `kernel.properties` が指定する 30.0.16248370 をインストールする。 |
 | CMake または Ninja がない | SDK の CMake 3.22.1 をインストールするか、PATH に用意する。 |

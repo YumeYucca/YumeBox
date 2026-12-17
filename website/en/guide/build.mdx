@@ -74,64 +74,106 @@ The build entry point is the Gradle Wrapper in the repository root (`gradlew`, `
     ```
   </Step>
 
-  <Step title="Sync the mihomo kernel">
-    The Alpha branch is synced by default; Meta is also available:
+  <Step title="Sync kernel sources">
+    `scripts/sync_kernel.py` requires an explicit channel id; there is no default channel:
 
     ```bash
     python scripts/sync_kernel.py alpha
     python scripts/sync_kernel.py meta
     ```
+
+    Available channels are defined in `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). The step can be skipped: the kernel build script reads `sourceDir` from `kernel/channels.json` directly.
   </Step>
 </Steps>
 
 ## Build native components
 
+Kernel selection no longer has an implicit default: any build that includes `--core` (or `--all`, or no component flags) must specify the kernel via `--channel` or `--runtime`; otherwise the script exits with an error.
+
+### Select a kernel
+
+| Flag | Effect |
+| --- | --- |
+| `--channel <id>` | Selects a channel from `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`, ...) |
+| `--runtime <name>` | Selects an adapter by runtime (`mihomo`, `concord`, `clash-rs`, `meow-rs`), using the first channel of that runtime for build tags and patch layers |
+
+`--channel` and `--runtime` are mutually exclusive. The channel determines the source directory, build tags, patch layers and version suffix.
+
 ### Full build
 
 ```bash
-python scripts/native-build.py --all
+# Example: build every native library for the alpha channel and download Geo data
+python scripts/native-build.py --all --channel alpha
 ```
 
-This generates every native library and downloads the Geo data.
+`--all` generates every native library and downloads the Geo data. Without `--channel`/`--runtime` the script reports the missing kernel selection and exits non-zero.
+
+### Multiple kernels
+
+Each kernel's shared core is isolated and does not overwrite the others. Building a channel writes the packaging input to `jniLibs/arm64-v8a/` and also archives a copy under `build/native/kernels/<channel id>/`:
+
+```text
+build/native/kernels/alpha/arm64-v8a/libmihomocore.so
+build/native/kernels/alpha/kernel.properties
+build/native/kernels/alpha/core-version.properties
+```
+
+`kernel.properties` records `kernel.channel`, `kernel.runtime` and `kernel.library`; `core-version.properties` records that kernel's own branch, commit and build time. Build as many kernels as you need in sequence, then pick the channel to package:
+
+```bash
+python scripts/native-build.py --core --channel alpha
+python scripts/native-build.py --core --channel ebpf
+python scripts/native-build.py --core --channel concord
+```
+
+The script never picks a "default" among multiple kernels. Packaging uses the core most recently written to `jniLibs/arm64-v8a/`, or you can copy an archived `libmihomocore.so` into `jniLibs/arm64-v8a/` before packaging. Inside the APK the core runtime file name is fixed as `libmihomocore.so`, regardless of the selected runtime.
 
 ### Per-component builds
 
 | Flag | Effect |
 | --- | --- |
-| `--go` | mihomo shared core, preview library and PIE launcher |
+| `--core` | Builds the shared core of the selected kernel; `--go` and `--coreexe` are compatibility aliases |
+| `--shell` | Only the mihomo and preview PIE launchers |
 | `--rust` | Configuration compiler `liboverride.so` |
 | `--compat` | Core IPC bridge `libcompat.so` |
 | `--loader` | APK payload loader `libloader.so` |
-| `--shell` | Only the mihomo and preview PIE launchers |
-| `--geo` | Downloads and compresses Geo data |
-| `--clean` | Cleans build artifacts |
+| `--geo` | Downloads and compresses Geo data (no `--channel`/`--runtime` needed) |
+| `--clean` | Cleans build artifacts (`build/native`, `build/generated`, native libs in `jniLibs/arm64-v8a`) |
+
+Non-core-only builds do not require a kernel:
+
+```bash
+python scripts/native-build.py --shell --rust --compat --loader --geo
+```
 
 The default ABI comes from `abi.app.list` in `kernel.properties`; you can also set it explicitly through an environment variable:
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --go --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --go --rust --compat --loader
+  python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
 ### Build outputs
 
-Native libraries in `jniLibs/arm64-v8a/`:
+Native libraries in `jniLibs/arm64-v8a/` (recommended: generate all at once with `--all --channel <id>`):
 
 | File | Purpose |
 | --- | --- |
 | `libmihomo.so` | mihomo PIE launcher |
-| `libmihomocore.so` | mihomo Go shared core |
+| `libmihomocore.so` | Shared core of the selected channel (fixed runtime file name; does not change per channel) |
 | `libpreview.so` | Configuration preview |
 | `liboverride.so` | Override compilation |
 | `libcompat.so` | Core IPC bridge |
 | `libloader.so` | APK native payload loader |
 | `core-version.properties` | Kernel branch, commit and build info |
+
+Each channel's full core archive lives in `build/native/kernels/<channel id>/` with `arm64-v8a/libmihomocore.so`, `kernel.properties` and `core-version.properties`. Package with `-Pkernel.channel=<id>` to pick the core from this archive (see below); the archive does not need to be copied into `jniLibs/arm64-v8a/` manually.
 
 Geo data lives in `build/generated/assets/geo/`:
 
@@ -144,6 +186,36 @@ ASN.mmdb.xz
 ## Build the APK
 
 The build commands are `./gradlew packageDebug` and `./gradlew packageRelease`. In PowerShell, `-P` arguments containing dots must be single-quoted.
+
+### Selecting the kernel
+
+Pass `-Pkernel.channel=<id>` to pack a specific built kernel into the APK:
+
+<CodeGroup>
+  ```bash Linux / macOS
+  ./gradlew packageRelease -Pkernel.channel=ebpf
+  ```
+
+  ```powershell Windows PowerShell
+  .\gradlew.bat packageRelease '-Pkernel.channel=ebpf'
+  ```
+</CodeGroup>
+
+How it works:
+
+- `<id>` must be a channel from `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). An unknown id fails with the available channel list.
+- The packager reads `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` as the APK's core library and `build/native/kernels/<id>/core-version.properties` for the `CORE_*` version shown in About. Build that channel first with `python scripts/native-build.py --core --channel <id>` (or `--all --channel <id>`).
+- The other native libraries (`libmihomo.so`, `libpreview.so`, `liboverride.so`, `libcompat.so`, `libloader.so`) still come from `jniLibs/arm64-v8a/`, so they must exist first (run a full `--all --channel <id>` once).
+- Without `-Pkernel.channel`, packaging uses the core currently in `jniLibs/arm64-v8a/`, i.e. the last channel passed to `native-build.py`. The JSON sidecar records `"kernelChannel"` when a channel was selected.
+
+Build several kernels and package each one:
+
+```bash
+python scripts/native-build.py --all --channel alpha
+python scripts/native-build.py --core --channel ebpf
+./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+```
 
 ### Debug
 
@@ -231,7 +303,9 @@ If the file name differs, check the actual artifacts in `output_apk/debug/` firs
 
 | Symptom | Fix |
 | --- | --- |
-| `.so` files missing from `jniLibs/arm64-v8a` | Run `python scripts/native-build.py --all` first. |
+| `.so` files missing from `jniLibs/arm64-v8a` | Run `python scripts/native-build.py --all --channel <id>` first. |
+| `No kernel selected` is reported | Pass `--channel <id>` or `--runtime <name>`; the script no longer defaults to a kernel. |
+| Both `--channel` and `--runtime` were passed | They are mutually exclusive; keep only one. |
 | SDK not found or packaging SDK mismatch | Check `ANDROID_HOME`, `ANDROID_SDK_ROOT` and `local.properties`; install API 37 / build-tools 37.0.0 and accept the licenses. |
 | NDK missing or wrong version | Install 30.0.16248370 as specified by `kernel.properties`. |
 | CMake or Ninja missing | Install SDK CMake 3.22.1 or provide one on PATH. |

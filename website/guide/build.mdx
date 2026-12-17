@@ -74,64 +74,106 @@ keywords:
     ```
   </Step>
 
-  <Step title="同步 mihomo 内核">
-    默认同步 Alpha 分支，也可以改用 Meta：
+  <Step title="同步内核源码">
+    `scripts/sync_kernel.py` 需要一个显式的通道 id，没有默认通道：
 
     ```bash
     python scripts/sync_kernel.py alpha
     python scripts/sync_kernel.py meta
     ```
+
+    可用通道定义在 `kernel/channels.json`（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）。也可以跳过本步骤，由内核构建脚本直接读取 `kernel/channels.json` 中的 `sourceDir`。
   </Step>
 </Steps>
 
 ## 构建原生组件
 
+内核选择不再有隐式默认值：只要本次构建包含 `--core`（或 `--all`、不带组件参数），就必须通过 `--channel` 或 `--runtime` 明确指定内核，否则脚本报错并退出。
+
+### 选择内核
+
+| 参数 | 作用 |
+| --- | --- |
+| `--channel <id>` | 选择 `kernel/channels.json` 中的通道，例如 `alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs` |
+| `--runtime <name>` | 按运行时选择适配器（`mihomo`、`concord`、`clash-rs`、`meow-rs`），使用该运行时第一个通道的构建标签与补丁层 |
+
+`--channel` 与 `--runtime` 互斥。通道决定源码目录、构建标签、补丁层和版本后缀。
+
 ### 完整构建
 
 ```bash
-python scripts/native-build.py --all
+# 示例：构建 alpha 通道的全部原生库并下载 Geo 数据
+python scripts/native-build.py --all --channel alpha
 ```
 
-该命令会生成全部原生库并下载 Geo 数据。
+`--all` 会生成全部原生库并下载 Geo 数据。不传 `--channel`/`--runtime` 时会提示缺少内核选择并返回非零退出码。
+
+### 多内核构建
+
+不同内核的共享核心输出各自隔离，不会互相覆盖。每构建一个通道，除了写入待打包的 `jniLibs/arm64-v8a/` 之外，还会在 `build/native/kernels/<channel id>/` 下保存一份归档：
+
+```text
+build/native/kernels/alpha/arm64-v8a/libmihomocore.so
+build/native/kernels/alpha/kernel.properties
+build/native/kernels/alpha/core-version.properties
+```
+
+`kernel.properties` 记录 `kernel.channel`、`kernel.runtime` 和 `kernel.library`；`core-version.properties` 记录该内核自己的分支、提交与构建时间。可以按需依次构建任意多个内核，再选择其中一个通道的产物打包 APK：
+
+```bash
+python scripts/native-build.py --core --channel alpha
+python scripts/native-build.py --core --channel ebpf
+python scripts/native-build.py --core --channel concord
+```
+
+脚本不会在多个内核之间“默认”选择某一个；每次打包使用最近一次写入 `jniLibs/arm64-v8a/` 的核心，或者用归档的 `libmihomocore.so` 手动替换到 `jniLibs/arm64-v8a/`。APK 内核心的运行时文件名固定为 `libmihomocore.so`，与所选运行时无关。
 
 ### 按组件构建
 
 | 参数 | 作用 |
 | --- | --- |
-| `--go` | mihomo 共享核心、预览库与 PIE 启动壳 |
+| `--core` | 按所选内核构建共享核心；`--go`、`--coreexe` 是兼容别名 |
+| `--shell` | 仅构建 mihomo 与预览功能的 PIE 启动壳 |
 | `--rust` | 配置编译器 `liboverride.so` |
 | `--compat` | 核心进程通信桥 `libcompat.so` |
 | `--loader` | APK 载荷加载 `libloader.so` |
-| `--shell` | 仅构建 mihomo 与预览功能的 PIE 启动壳 |
-| `--geo` | 下载并压缩 Geo 数据 |
-| `--clean` | 清理构建产物 |
+| `--geo` | 下载并压缩 Geo 数据（不需要 `--channel`/`--runtime`） |
+| `--clean` | 清理构建产物（`build/native`、`build/generated`、`jniLibs/arm64-v8a` 中的原生库） |
+
+只构建非核心组件时不需要指定内核：
+
+```bash
+python scripts/native-build.py --shell --rust --compat --loader --geo
+```
 
 默认 ABI 取自 `kernel.properties` 的 `abi.app.list`，也可以用环境变量显式指定：
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --go --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --go --rust --compat --loader
+  python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
 ### 构建产物
 
-`jniLibs/arm64-v8a/` 中的原生库：
+`jniLibs/arm64-v8a/` 中的原生库（推荐用 `--all --channel <id>` 一次性生成全部）：
 
 | 文件 | 用途 |
 | --- | --- |
 | `libmihomo.so` | mihomo PIE 启动壳 |
-| `libmihomocore.so` | mihomo Go 共享核心 |
+| `libmihomocore.so` | 所选通道的共享核心（运行时文件名固定，不随通道变化） |
 | `libpreview.so` | 配置预览 |
 | `liboverride.so` | 覆写编译 |
 | `libcompat.so` | 核心通信桥 |
 | `libloader.so` | APK 原生载荷加载 |
 | `core-version.properties` | 内核分支、提交和构建信息 |
+
+每个通道的完整核心归档位于 `build/native/kernels/<channel id>/`，包含 `arm64-v8a/libmihomocore.so`、`kernel.properties` 和 `core-version.properties`。打包时用 `-Pkernel.channel=<id>` 直接从该归档选核心（见下文），不需要手动复制到 `jniLibs/arm64-v8a/`。
 
 Geo 数据位于 `build/generated/assets/geo/`：
 
@@ -144,6 +186,36 @@ ASN.mmdb.xz
 ## 构建 APK
 
 构建命令为 `./gradlew packageDebug` 或 `./gradlew packageRelease`。PowerShell 中含点的 `-P` 参数需要用单引号包裹。
+
+### 选择内核
+
+传入 `-Pkernel.channel=<id>` 即可把指定通道的已构建内核打进 APK：
+
+<CodeGroup>
+  ```bash Linux / macOS
+  ./gradlew packageRelease -Pkernel.channel=ebpf
+  ```
+
+  ```powershell Windows PowerShell
+  .\gradlew.bat packageRelease '-Pkernel.channel=ebpf'
+  ```
+</CodeGroup>
+
+说明：
+
+- `<id>` 必须是 `kernel/channels.json` 中的通道（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）。未知 id 会报错并列出可用通道。
+- 打包器使用 `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` 作为 APK 核心库，使用 `build/native/kernels/<id>/core-version.properties` 作为“关于”页显示的 `CORE_*` 版本信息。需先用 `python scripts/native-build.py --core --channel <id>`（或 `--all --channel <id>`）构建该通道。
+- 其他原生库（`libmihomo.so`、`libpreview.so`、`liboverride.so`、`libcompat.so`、`libloader.so`）仍取自 `jniLibs/arm64-v8a/`，因此必须先存在（执行过一次 `--all --channel <id>`）。
+- 不传 `-Pkernel.channel` 时，打包使用 `jniLibs/arm64-v8a/` 中现有的核心，即最后一次传给 `native-build.py` 的通道。选了通道时输出 JSON 会记录 `"kernelChannel"`。
+
+构建多个内核并分别打包：
+
+```bash
+python scripts/native-build.py --all --channel alpha
+python scripts/native-build.py --core --channel ebpf
+./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+```
 
 ### Debug
 
@@ -231,7 +303,9 @@ adb install -r output_apk/debug/YumeBox-external.apk
 
 | 现象 | 处理 |
 | --- | --- |
-| `jniLibs/arm64-v8a` 缺少 `.so` | 先运行 `python scripts/native-build.py --all`。 |
+| `jniLibs/arm64-v8a` 缺少 `.so` | 先运行 `python scripts/native-build.py --all --channel <id>`。 |
+| 提示 `No kernel selected` | 传入 `--channel <id>` 或 `--runtime <name>`；脚本不再默认选择内核。 |
+| 同时传入 `--channel` 与 `--runtime` | 两者互斥，只保留一个。 |
 | 找不到 SDK 或打包 SDK 不一致 | 检查 `ANDROID_HOME`、`ANDROID_SDK_ROOT` 与 `local.properties`，安装 API 37 / build-tools 37.0.0 并接受许可证。 |
 | NDK 缺失或版本不匹配 | 安装 `kernel.properties` 指定的 30.0.16248370。 |
 | CMake 或 Ninja 缺失 | 安装 SDK CMake 3.22.1，或在 PATH 中提供。 |

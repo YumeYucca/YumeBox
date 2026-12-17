@@ -74,64 +74,106 @@ keywords:
     ```
   </Step>
 
-  <Step title="Синхронизация ядра mihomo">
-    По умолчанию синхронизируется ветка Alpha; доступен и Meta:
+  <Step title="Синхронизация исходников ядра">
+    `scripts/sync_kernel.py` требует явный идентификатор канала; канала по умолчанию нет:
 
     ```bash
     python scripts/sync_kernel.py alpha
     python scripts/sync_kernel.py meta
     ```
+
+    Доступные каналы описаны в `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). Шаг можно пропустить: скрипт сборки ядра читает `sourceDir` из `kernel/channels.json` напрямую.
   </Step>
 </Steps>
 
 ## Сборка нативных компонентов
 
+У выбора ядра больше нет неявного значения по умолчанию: любая сборка с `--core` (или `--all`, или без флагов компонентов) должна указать ядро через `--channel` или `--runtime`, иначе скрипт завершается с ошибкой.
+
+### Выбор ядра
+
+| Флаг | Действие |
+| --- | --- |
+| `--channel <id>` | Выбирает канал из `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`, ...) |
+| `--runtime <name>` | Выбирает адаптер по runtime (`mihomo`, `concord`, `clash-rs`, `meow-rs`), используя первый канал этого runtime для тегов сборки и слоёв патчей |
+
+`--channel` и `--runtime` взаимно исключают друг друга. Канал определяет каталог исходников, теги сборки, слои патчей и суффикс версии.
+
 ### Полная сборка
 
 ```bash
-python scripts/native-build.py --all
+# Пример: собрать все нативные библиотеки для канала alpha и скачать Geo-данные
+python scripts/native-build.py --all --channel alpha
 ```
 
-Команда собирает все нативные библиотеки и скачивает Geo-данные.
+`--all` собирает все нативные библиотеки и скачивает Geo-данные. Без `--channel`/`--runtime` скрипт сообщает об отсутствии выбора ядра и возвращает ненулевой код.
+
+### Несколько ядер
+
+Выход общего ядра каждого ядра изолирован и не перезаписывает остальные. Сборка канала записывает вход для упаковки в `jniLibs/arm64-v8a/` и сохраняет архивную копию в `build/native/kernels/<channel id>/`:
+
+```text
+build/native/kernels/alpha/arm64-v8a/libmihomocore.so
+build/native/kernels/alpha/kernel.properties
+build/native/kernels/alpha/core-version.properties
+```
+
+`kernel.properties` содержит `kernel.channel`, `kernel.runtime` и `kernel.library`; `core-version.properties` — ветку, коммит и время сборки этого ядра. Соберите нужные ядра по порядку, затем выберите канал для упаковки:
+
+```bash
+python scripts/native-build.py --core --channel alpha
+python scripts/native-build.py --core --channel ebpf
+python scripts/native-build.py --core --channel concord
+```
+
+Скрипт не выбирает «ядро по умолчанию» среди нескольких. Упаковка использует ядро, последним записанное в `jniLibs/arm64-v8a/`, либо вы можете вручную скопировать архивный `libmihomocore.so` в `jniLibs/arm64-v8a/` перед упаковкой. Внутри APK имя файла ядра фиксировано как `libmihomocore.so` независимо от выбранного runtime.
 
 ### Сборка по компонентам
 
 | Флаг | Действие |
 | --- | --- |
-| `--go` | Общее ядро mihomo, библиотека предпросмотра и PIE-ланчер |
+| `--core` | Собирает общее ядро выбранного ядра; `--go` и `--coreexe` — совместимые алиасы |
+| `--shell` | Только PIE-ланчеры mihomo и предпросмотра |
 | `--rust` | Компилятор конфигураций `liboverride.so` |
 | `--compat` | Мост обмена с ядром `libcompat.so` |
 | `--loader` | Загрузчик payload APK `libloader.so` |
-| `--shell` | Только PIE-ланчеры mihomo и предпросмотра |
-| `--geo` | Скачивает и сжимает Geo-данные |
-| `--clean` | Удаляет артефакты сборки |
+| `--geo` | Скачивает и сжимает Geo-данные (`--channel`/`--runtime` не нужны) |
+| `--clean` | Удаляет артефакты сборки (`build/native`, `build/generated`, нативные библиотеки в `jniLibs/arm64-v8a`) |
+
+Сборка только неосновных компонентов не требует ядра:
+
+```bash
+python scripts/native-build.py --shell --rust --compat --loader --geo
+```
 
 ABI по умолчанию берётся из `abi.app.list` в `kernel.properties`; его можно задать и явно через переменную окружения:
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --go --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --go --rust --compat --loader
+  python scripts/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
 ### Артефакты сборки
 
-Нативные библиотеки в `jniLibs/arm64-v8a/`:
+Нативные библиотеки в `jniLibs/arm64-v8a/` (рекомендуется собрать все сразу через `--all --channel <id>`):
 
 | Файл | Назначение |
 | --- | --- |
 | `libmihomo.so` | PIE-ланчер mihomo |
-| `libmihomocore.so` | Общее ядро mihomo на Go |
+| `libmihomocore.so` | Общее ядро выбранного канала (имя файла фиксировано и не зависит от канала) |
 | `libpreview.so` | Предпросмотр конфигурации |
 | `liboverride.so` | Компиляция переопределений |
 | `libcompat.so` | Мост обмена с ядром |
 | `libloader.so` | Загрузчик нативного payload APK |
 | `core-version.properties` | Ветка, коммит и данные сборки ядра |
+
+Полный архив ядра каждого канала находится в `build/native/kernels/<channel id>/` и содержит `arm64-v8a/libmihomocore.so`, `kernel.properties` и `core-version.properties`. При упаковке передайте `-Pkernel.channel=<id>`, чтобы взять ядро из этого архива (см. ниже); вручную копировать его в `jniLibs/arm64-v8a/` не нужно.
 
 Geo-данные находятся в `build/generated/assets/geo/`:
 
@@ -144,6 +186,34 @@ ASN.mmdb.xz
 ## Сборка APK
 
 Команды сборки — `./gradlew packageDebug` и `./gradlew packageRelease`. В PowerShell аргументы `-P` с точками заключаются в одинарные кавычки.
+
+### Выбор ядра
+
+Передайте `-Pkernel.channel=<id>`, чтобы включить в APK конкретное собранное ядро:
+
+<CodeGroup>
+  ```bash Linux / macOS
+  ./gradlew packageRelease -Pkernel.channel=ebpf
+  ```
+
+  ```powershell Windows PowerShell
+  .\gradlew.bat packageRelease '-Pkernel.channel=ebpf'
+  ```
+</CodeGroup>
+
+- `<id>` должен быть каналом из `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). Неизвестный id завершает сборку ошибкой со списком доступных каналов.
+- Упаковщик берёт `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` как библиотеку ядра APK и `build/native/kernels/<id>/core-version.properties` как значения `CORE_*` на экране «О программе». Сначала соберите этот канал командой `python scripts/native-build.py --core --channel <id>` (или `--all --channel <id>`).
+- Остальные нативные библиотеки (`libmihomo.so`, `libpreview.so`, `liboverride.so`, `libcompat.so`, `libloader.so`) по-прежнему берутся из `jniLibs/arm64-v8a/`, поэтому они должны существовать (один раз выполните `--all --channel <id>`).
+- Без `-Pkernel.channel` упаковка использует ядро, лежащее в `jniLibs/arm64-v8a/`, то есть последний канал, переданный в `native-build.py`. Если канал выбран, рядом с APK записывается JSON с полем `"kernelChannel"`.
+
+Сборка нескольких ядер и упаковка каждого:
+
+```bash
+python scripts/native-build.py --all --channel alpha
+python scripts/native-build.py --core --channel ebpf
+./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+```
 
 ### Debug
 
@@ -231,7 +301,9 @@ adb install -r output_apk/debug/YumeBox-external.apk
 
 | Симптом | Решение |
 | --- | --- |
-| В `jniLibs/arm64-v8a` нет `.so` | Сначала выполните `python scripts/native-build.py --all`. |
+| В `jniLibs/arm64-v8a` нет `.so` | Сначала выполните `python scripts/native-build.py --all --channel <id>`. |
+| Выводится `No kernel selected` | Укажите `--channel <id>` или `--runtime <name>`; скрипт больше не выбирает ядро по умолчанию. |
+| Одновременно переданы `--channel` и `--runtime` | Они взаимно исключаются; оставьте только один. |
 | SDK не найден или SDK упаковки не совпадает | Проверьте `ANDROID_HOME`, `ANDROID_SDK_ROOT` и `local.properties`; установите API 37 / build-tools 37.0.0 и примите лицензии. |
 | NDK отсутствует или версия не совпадает | Установите 30.0.16248370, как указано в `kernel.properties`. |
 | Нет CMake или Ninja | Установите SDK CMake 3.22.1 или предоставьте его в PATH. |
