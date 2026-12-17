@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.component.appSelectionBounce
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import io.github.yumeyucca.lucide.CircleCheck
@@ -57,7 +58,7 @@ internal fun ProfileEnabledToggleVisual(
             imageVector = if (isActive) Lucide.CircleCheck else Lucide.CircleDashed,
             contentDescription = status,
             tint = if (isActive) activeColor else colorScheme.secondaryContent,
-            modifier = Modifier.size(UiDp.dp22),
+            modifier = Modifier.size(UiDp.dp22).appSelectionBounce(selected = isActive),
         )
     }
 }

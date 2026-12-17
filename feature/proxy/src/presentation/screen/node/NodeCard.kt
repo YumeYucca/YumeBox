@@ -22,13 +22,10 @@
 
 package com.github.yumeyucca.yumebox.presentation.screen.node
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -39,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -65,6 +61,7 @@ import com.github.yumeyucca.yumebox.core.model.Proxy
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.CountryFlagCircle
+import com.github.yumeyucca.yumebox.presentation.component.appSelectionBounce
 import com.github.yumeyucca.yumebox.presentation.component.appSinkFeedback
 import com.github.yumeyucca.yumebox.presentation.component.appSquircleBackground
 import com.github.yumeyucca.yumebox.presentation.component.appSquircleBorder
@@ -597,26 +594,10 @@ private fun NodeChip(
 @Composable
 private fun NodeSelectionTag(isSelected: Boolean) {
     if (!isSelected) return
-    val scale = remember { Animatable(0.72f) }
-
-    LaunchedEffect(Unit) {
-        scale.animateTo(
-            targetValue = 1f,
-            animationSpec =
-                keyframes {
-                    durationMillis = 260
-                    1.1f at 150 using FastOutSlowInEasing
-                },
-        )
-    }
     AppIcon(
         imageVector = Yume.Tags,
         contentDescription = null,
         tint = AppTheme.scheme.accent,
-        modifier =
-            Modifier.size(UiDp.dp24).graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-            },
+        modifier = Modifier.size(UiDp.dp24).appSelectionBounce(),
     )
 }
