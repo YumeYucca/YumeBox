@@ -5,9 +5,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import shutil
+import sys
 
 from .adapter_core import RustCoreBuilder
-from .channels import find_channel
+from .channels import load_channels
 from .cmake_builder import compat_builder, loader_builder, shell_builder
 from .command import command_exists
 from .config import NdkTools, ProjectConfig, SystemDetector
@@ -35,10 +36,19 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--loader", action="store_true", help="Build the C/liblzma native payload extractor")
     result.add_argument("--compat", action="store_true", help="Build the out-of-process core bridge")
     result.add_argument("--geo", action="store_true", help="Download and compress Geo databases")
-    result.add_argument("--channel", default=None, help="Channel id from kernel/channels.json (alpha, meta, smart, ebpf, concord, clash-rs, meow-rs)")
-    result.add_argument("--runtime", default=None, help="Kernel runtime adapter to build (mihomo, concord, clash-rs, meow-rs)")
+    available = ", ".join(sorted(load_channels(Path(__file__).resolve().parents[2]))) or "none"
+    result.add_argument(
+        "--channel",
+        default=None,
+        help=f"Channel id from kernel/channels.json ({available}); required for --core (no implicit default)",
+    )
+    result.add_argument(
+        "--runtime",
+        default=None,
+        help="Standalone kernel runtime adapter to build (mihomo, concord, clash-rs, meow-rs); mutually exclusive with --channel",
+    )
     result.add_argument("--clean", action="store_true", help="Clean build outputs")
-    result.add_argument("--all", action="store_true", help="Build everything")
+    result.add_argument("--all", action="store_true", help="Build everything (requires --channel or --runtime)")
     return result
 
 
@@ -49,10 +59,33 @@ def clean_build_outputs(root: Path) -> None:
     for name in ("geoip.metadb.xz", "geosite.dat.xz", "ASN.mmdb.xz"):
         (root / "app/assets" / name).unlink(missing_ok=True)
     for abi in ("arm64-v8a",):
-        for name in ("libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so", "libloader.so", "libcompat.so", "core-version.properties"):
+        for name in ("libpreview.so", "libmihomocore.so", "liboverride.so", "libloader.so", "libcompat.so", "core-version.properties", "kernel.properties"):
             (root / "jniLibs" / abi / name).unlink(missing_ok=True)
     (root / "build/generated/core-version.properties").unlink(missing_ok=True)
     print("[Clean] Done")
+
+
+def resolve_kernel(root: Path, channel_id: str | None, runtime_name: str | None) -> tuple[dict | None, str | None, str]:
+    channels = load_channels(root)
+    if channel_id is not None and runtime_name is not None:
+        print("[Core] --channel and --runtime are mutually exclusive")
+        return None, None, "usage"
+    if channel_id is not None:
+        channel = channels.get(channel_id.lower())
+        if channel is None:
+            available = ", ".join(sorted(channels)) or "(none)"
+            print(f"[Core] Unknown channel '{channel_id}' in kernel/channels.json. Available: {available}")
+            return None, None, "error"
+        return channel, str(channel["runtime"]), "ok"
+    if runtime_name is not None:
+        runtime = runtime_name.lower()
+        for entry in channels.values():
+            if entry.get("runtime") == runtime:
+                return entry, runtime, "ok"
+        available = ", ".join(sorted({str(entry.get("runtime")) for entry in channels.values()})) or "(none)"
+        print(f"[Core] Unknown runtime '{runtime_name}'. Available: {available}")
+        return None, None, "error"
+    return None, None, "missing"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -73,6 +106,20 @@ def main(argv: list[str] | None = None) -> int:
     build_loader = not explicit or args.all or args.loader
     build_compat = not explicit or args.all or args.compat
     download_geo = not explicit or args.all or args.geo
+
+    channel, runtime, state = resolve_kernel(root, args.channel, args.runtime)
+    if state in {"error", "usage"}:
+        return 1
+    if state == "missing" and build_core:
+        channels = ", ".join(sorted(load_channels(root))) or "(none)"
+        print(
+            "[Core] No kernel selected. Pass --channel <id> or --runtime <name> "
+            f"(available channels: {channels}); there is no implicit default."
+        )
+        return 2
+    if channel is not None:
+        print(f"[Core] Selected {'channel ' + args.channel if args.channel else 'runtime ' + (runtime or '')}: runtime={runtime}")
+
     needs_ndk = build_core or build_shell or build_rust or build_loader or build_compat
     ndk_tools = NdkTools(config) if needs_ndk else None
     if ndk_tools:
@@ -81,39 +128,26 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Rust: {'OK' if command_exists('cargo') else 'NOT FOUND'}")
     print("XZ: Python standard library lzma")
 
-    channel = find_channel(root, args.channel)
-    if args.channel and channel is None:
-        print(f"[Core] Unknown channel '{args.channel}' in kernel/channels.json")
+    try:
+        if build_core and runtime == "mihomo":
+            GoCoreBuilder(config, ndk_tools, channel=channel).build_all()
+        if build_shell:
+            shell_builder(config, ndk_tools).build_all()
+        if build_rust:
+            RustBuilder(config, ndk_tools).build_all()
+        if build_loader:
+            loader_builder(config, ndk_tools).build_all()
+        if build_compat:
+            compat_builder(config, ndk_tools).build_all()
+        if build_core and runtime != "mihomo":
+            RustCoreBuilder(config, ndk_tools, runtime, channel=channel).build_all()
+        if download_geo:
+            failed = ResourceDownloader(config).download_geo_files()
+            if failed:
+                print(f"[Geo] Missing required databases: {', '.join(failed)}")
+                return 1
+    except (RuntimeError, ValueError) as error:
+        print(error, file=sys.stderr)
         return 1
-    if channel is not None:
-        runtime = channel["runtime"]
-        if args.runtime is not None and args.runtime != runtime:
-            print(f"[Core] Channel '{args.channel}' uses runtime '{runtime}', not '{args.runtime}'")
-            return 1
-    else:
-        runtime = args.runtime or "mihomo"
-
-    if build_core:
-        try:
-            if runtime == "mihomo":
-                GoCoreBuilder(config, ndk_tools, channel=channel).build_all()
-            else:
-                RustCoreBuilder(config, ndk_tools, runtime, channel=channel).build_all()
-        except RuntimeError as error:
-            print(error)
-            return 1
-    if build_shell:
-        shell_builder(config, ndk_tools).build_all()
-    if build_rust:
-        RustBuilder(config, ndk_tools).build_all()
-    if build_loader:
-        loader_builder(config, ndk_tools).build_all()
-    if build_compat:
-        compat_builder(config, ndk_tools).build_all()
-    if download_geo:
-        failed = ResourceDownloader(config).download_geo_files()
-        if failed:
-            print(f"[Geo] Missing required databases: {', '.join(failed)}")
-            return 1
     print("=== Build Complete ===")
     return 0

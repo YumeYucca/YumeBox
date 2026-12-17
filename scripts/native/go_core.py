@@ -131,10 +131,31 @@ class GoCoreBuilder:
         )
         if not result.success or not output_file.is_file():
             raise RuntimeError(f"[GoCore] Failed to build {abi}: {command_failure(result)}")
+        self.stage_artifact(output_file, abi)
+
+    def stage_artifact(self, source: Path, abi: str) -> Path:
+        """Write the built core to its channel-scoped output and the jniLibs bundle."""
+        channel_id = (self.channel or {}).get("id")
+        if channel_id:
+            kernel_root = self.root / "build/native/kernels" / channel_id
+            kernel_lib = kernel_root / abi / self.OUTPUT_LIBRARY_NAME
+            kernel_lib.parent.mkdir(parents=True, exist_ok=True)
+            kernel_lib.write_bytes(source.read_bytes())
+            kernel_root.joinpath("kernel.properties").write_text(
+                f"kernel.channel={channel_id}\n"
+                f"kernel.runtime=mihomo\n"
+                f"kernel.library={self.OUTPUT_LIBRARY_NAME}\n",
+                encoding="utf-8",
+            )
+            if self.core_version_stamp is not None:
+                kernel_root.joinpath("core-version.properties").write_text(
+                    self.core_version_stamp.to_properties_text(), encoding="utf-8"
+                )
         destination = self.app_jni_root / abi / self.OUTPUT_LIBRARY_NAME
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(output_file.read_bytes())
-        print(f"[GoCore] Copied to {destination}")
+        destination.write_bytes(source.read_bytes())
+        print(f"[GoCore] Staged core for channel={channel_id or 'default'}: {destination}")
+        return destination
 
     @classmethod
     def merge_core_ldflags(cls, base_flags: list[str], stamp: CoreVersionStamp | None) -> list[str]:
@@ -156,4 +177,3 @@ class GoCoreBuilder:
             else:
                 flags.insert(index + 1, f"-s -w {inject}")
         return flags
-

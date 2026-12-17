@@ -12,6 +12,7 @@ from .command import command_failure, execute_command
 from .config import NdkTools, ProjectConfig, SystemDetector, configured_abis
 from .version import (
     DEFAULT_KERNEL_DIRECTORIES,
+    CoreVersionStamp,
     resolve_core_version_stamp,
     write_core_version_stamp,
 )
@@ -51,6 +52,7 @@ class RustCoreBuilder:
         )
         self.target_dir = self.root / "build/native/adapters" / runtime
         self.app_jni_root = self.root / "jniLibs"
+        self.core_version_stamp: CoreVersionStamp | None = None
 
     def ensure_available(self) -> None:
         manifest = self.adapter_dir / "Cargo.toml"
@@ -82,6 +84,7 @@ class RustCoreBuilder:
         )
         abis = configured_abis(self.config)
         write_core_version_stamp(stamp, abis, self.root, label="Core")
+        self.core_version_stamp = stamp
         print(
             f"[Core] Building {self.runtime} adapter ({self.OUTPUT_LIBRARY_NAME}) "
             f"for ABIs: {', '.join(abis)}"
@@ -212,7 +215,23 @@ class RustCoreBuilder:
             )
         if not source_lib.is_file():
             raise RuntimeError(f"[Core] Output library not found: {source_lib}")
+        channel_id = (self.channel or {}).get("id")
+        if channel_id:
+            kernel_root = self.root / "build/native/kernels" / channel_id
+            kernel_lib = kernel_root / abi / self.OUTPUT_LIBRARY_NAME
+            kernel_lib.parent.mkdir(parents=True, exist_ok=True)
+            kernel_lib.write_bytes(source_lib.read_bytes())
+            kernel_root.joinpath("kernel.properties").write_text(
+                f"kernel.channel={channel_id}\n"
+                f"kernel.runtime={self.runtime}\n"
+                f"kernel.library={self.OUTPUT_LIBRARY_NAME}\n",
+                encoding="utf-8",
+            )
+            if self.core_version_stamp is not None:
+                kernel_root.joinpath("core-version.properties").write_text(
+                    self.core_version_stamp.to_properties_text(), encoding="utf-8"
+                )
         destination = self.app_jni_root / abi / self.OUTPUT_LIBRARY_NAME
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(source_lib.read_bytes())
-        print(f"[Core] Copied to {destination}")
+        print(f"[Core] Staged core for channel={channel_id or self.runtime}: {destination}")
