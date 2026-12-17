@@ -117,6 +117,7 @@ jobs:
     uses: ./.github/workflows/reusable-bundle-native.yml
     with:
       channel: pre
+      kernel_channel: alpha
     secrets: inherit
 
   build-apk-pre-app:
@@ -134,6 +135,7 @@ jobs:
       build_type: release
       build_hash: ${{ github.sha }}
       build_branch: ${{ github.ref_name }}
+      kernel_channel: alpha
     secrets: inherit
 
   verify-native-bundle:

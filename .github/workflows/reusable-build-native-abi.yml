@@ -140,7 +140,7 @@ jobs:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ steps.native-config.outputs.ndk_version }}
           RUSTUP_TOOLCHAIN: ${{ env.RUST_NIGHTLY }}
-        run: python3 scripts/native-build.py --go --rust --compat --loader
+        run: python3 scripts/native-build.py --core --channel "${{ inputs.kernel_channel }}" --rust --compat --loader
 
       - name: Verify native outputs
         shell: bash
@@ -166,4 +166,5 @@ jobs:
             jniLibs/${{ inputs.abi }}/libcompat.so
             jniLibs/${{ inputs.abi }}/libloader.so
             jniLibs/${{ inputs.abi }}/core-version.properties
+            build/native/kernels/${{ inputs.kernel_channel }}
           if-no-files-found: error

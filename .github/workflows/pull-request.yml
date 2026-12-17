@@ -63,6 +63,7 @@ jobs:
     uses: ./.github/workflows/reusable-bundle-native.yml
     with:
       channel: pr
+      kernel_channel: alpha
     secrets: inherit
 
   # PR builds use the same versionCode formula as channel and release builds: epoch
@@ -85,6 +86,7 @@ jobs:
       build_type: debug
       build_hash: ${{ github.event.pull_request.head.sha }}
       build_branch: ${{ github.event.pull_request.head.ref }}
+      kernel_channel: alpha
     secrets: inherit
 
   # PR builds validate the APK matrix but intentionally do not publish direct

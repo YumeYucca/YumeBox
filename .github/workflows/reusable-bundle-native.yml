@@ -6,6 +6,11 @@ on:
       channel:
         required: true
         type: string
+      kernel_channel:
+        description: "Kernel channel whose archive (build/native/kernels/<id>) is bundled for APK packaging selection."
+        required: false
+        type: string
+        default: "alpha"
 
 permissions:
   contents: read
@@ -38,6 +43,9 @@ jobs:
           test -f "jniLibs/${abi}/libcompat.so"
           test -f "jniLibs/${abi}/libloader.so"
           test -f "jniLibs/${abi}/core-version.properties"
+          test -f "build/native/kernels/${{ inputs.kernel_channel }}/arm64-v8a/libmihomocore.so"
+          test -f "build/native/kernels/${{ inputs.kernel_channel }}/kernel.properties"
+          test -f "build/native/kernels/${{ inputs.kernel_channel }}/core-version.properties"
           # Promote one ABI stamp to the path the Toolchain backend prefers when present.
           mkdir -p build/generated
           cp -f jniLibs/arm64-v8a/core-version.properties build/generated/core-version.properties
@@ -52,6 +60,7 @@ jobs:
           name: native-${{ inputs.channel }}
           path: |
             jniLibs
+            build/native/kernels
             build/generated/assets/geo
             build/generated/core-version.properties
           if-no-files-found: error

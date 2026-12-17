@@ -67,6 +67,7 @@ jobs:
     uses: ./.github/workflows/reusable-bundle-native.yml
     with:
       channel: stable
+      kernel_channel: alpha
     secrets: inherit
 
   build-apk-stable-app:
@@ -82,6 +83,7 @@ jobs:
       meta_asset_name: YumeBox-stable-meta.json
       raw_apk_artifact_name: apk-raw-stable-app
       build_type: release
+      kernel_channel: alpha
     secrets: inherit
 
   prepare-publish-stable-app:

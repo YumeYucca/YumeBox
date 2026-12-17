@@ -33,6 +33,11 @@ on:
         required: false
         type: string
         default: ""
+      kernel_channel:
+        description: "Kernel channel id selected from build/native/kernels/<id> for the bundled core; empty uses jniLibs/arm64-v8a."
+        required: false
+        type: string
+        default: ""
     outputs:
       apk_name_tail:
         description: "Tail used in Toolchain-published APK file names; channel and PR builds use one Asia/Shanghai packaging date, stable builds use the clean version name."
@@ -139,6 +144,10 @@ jobs:
             test -f "jniLibs/${abi}/libcompat.so"
             test -f "jniLibs/${abi}/libloader.so"
           done
+          if [ -n "${{ inputs.kernel_channel }}" ]; then
+            test -f "build/native/kernels/${{ inputs.kernel_channel }}/arm64-v8a/libmihomocore.so"
+            test -f "build/native/kernels/${{ inputs.kernel_channel }}/core-version.properties"
+          fi
           # Core branch/hash stamp from the native job (About / BuildConfig.CORE_*).
           test -f "jniLibs/arm64-v8a/core-version.properties" || test -f "build/generated/core-version.properties"
           if [ "${{ matrix.geo_bundle }}" = "true" ]; then
@@ -177,6 +186,7 @@ jobs:
           BUILD_NUMBER: ${{ needs.prepare-build.outputs.build_number }}
           BUILD_HASH: ${{ inputs.build_hash }}
           BUILD_BRANCH: ${{ inputs.build_branch }}
+          KERNEL_CHANNEL: ${{ inputs.kernel_channel }}
         run: |
           set -eu
           build_type="${{ inputs.build_type }}"
@@ -197,7 +207,8 @@ jobs:
             -Pbuild.branch="${BUILD_BRANCH}" \
             -Papk.output.tail="${{ needs.prepare-build.outputs.apk_name_tail }}" \
             -Papk.output.channel="${{ needs.prepare-build.outputs.channel_segment }}" \
-            -Pgeo.bundle="${{ matrix.geo_bundle }}"
+            -Pgeo.bundle="${{ matrix.geo_bundle }}" \
+            ${KERNEL_CHANNEL:+-Pkernel.channel="${KERNEL_CHANNEL}"}
 
           variant_name="${{ matrix.variant }}"
           built_apks=("${apk_output_dir}"/*-${variant_name}-*.apk)
