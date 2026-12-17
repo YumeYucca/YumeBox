@@ -125,7 +125,7 @@ fun AboutScreen(navigator: Navigator) {
                     coreVersion = BuildInfo.CORE_VERSION,
                     backdrop = if (blur) backdrop else null,
                     logoBlend = logoBlend,
-                    progress = heroProgress,
+                    progress = heroProgress.value,
                     metrics = heroMetrics,
                     onShowDebugPanel = { showDebugPanel = true },
                 )
@@ -362,7 +362,7 @@ private fun AboutHeroLayer(
     coreVersion: String,
     backdrop: AppLayerBackdrop?,
     logoBlend: List<AppBlendColorEntry>,
-    progress: State<AboutHeroProgress>,
+    progress: AboutHeroProgress,
     metrics: AboutHeroMetrics,
     onShowDebugPanel: () -> Unit,
 ) {

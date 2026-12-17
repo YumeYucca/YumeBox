@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -159,10 +158,9 @@ internal class AboutHeroMetrics {
 }
 
 /** One hero stage dissolving while it shrinks by [HeroStageShrinkFraction]. */
-private fun Modifier.heroStage(progress: () -> Float): Modifier = graphicsLayer {
-    val p = progress()
-    alpha = 1f - p
-    val scale = 1f - p * HeroStageShrinkFraction
+private fun Modifier.heroStage(progress: Float): Modifier = graphicsLayer {
+    alpha = 1f - progress
+    val scale = 1f - progress * HeroStageShrinkFraction
     scaleX = scale
     scaleY = scale
 }
@@ -173,7 +171,7 @@ internal fun AboutHero(
     version: String,
     backdrop: AppLayerBackdrop?,
     logoBlend: List<AppBlendColorEntry>,
-    progress: State<AboutHeroProgress>,
+    progress: AboutHeroProgress,
     metrics: AboutHeroMetrics,
     onVersionClick: () -> Unit,
 ) {
@@ -204,7 +202,7 @@ internal fun AboutHero(
             modifier =
                 Modifier.size(HeroLogoSize)
                     .clipToBounds()
-                    .heroStage { progress.value.icon }
+                    .heroStage(progress.icon)
                     .onGloballyPositioned { coords ->
                         metrics.updateIconBottom(coords.positionInWindow().y + coords.size.height)
                     },
@@ -224,7 +222,7 @@ internal fun AboutHero(
                     .onGloballyPositioned { coords ->
                         metrics.updateNameBottom(coords.positionInWindow().y + coords.size.height)
                     }
-                    .heroStage { progress.value.name }
+                    .heroStage(progress.name)
                     .then(blur),
             fontSize = HeroNameFontSizeSp.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -237,7 +235,7 @@ internal fun AboutHero(
                     .onGloballyPositioned { coords ->
                         metrics.updateVersionBottom(coords.positionInWindow().y + coords.size.height)
                     }
-                    .heroStage { progress.value.version }
+                    .heroStage(progress.version)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
