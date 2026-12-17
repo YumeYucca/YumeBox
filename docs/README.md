@@ -19,4 +19,4 @@ YumeBox 的 README 内容现已迁移至：
 - 模型质量监测，用量清晰可查
 - 每日签到领取调用额度
 
-**立即体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
+**立即注册体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
