@@ -73,8 +73,9 @@ fun AboutScreen(navigator: Navigator) {
     val scrollBehavior = rememberAppScrollBehavior()
     val listState = rememberLazyListState()
     val backdrop = rememberAppLayerBackdrop()
+    val shaderSupported = remember { appRuntimeShaderSupported() }
     val appBlurEnabled = LocalAppBlurEnabled.current
-    val blur = remember(appBlurEnabled) { appRuntimeShaderSupported() && appBlurEnabled }
+    val blur = shaderSupported && appBlurEnabled
     val isDark = isDarkTheme()
     val logoBlend = remember(isDark) { logoBlendColors(isDark) }
     val cardBlend = remember(isDark) { cardBlendColors(isDark) }
@@ -88,7 +89,7 @@ fun AboutScreen(navigator: Navigator) {
             AboutDynamicBackground(
                 listState = listState,
                 backdrop = backdrop,
-                blur = blur,
+                recordBackdrop = shaderSupported,
                 scrollProgress = scrollProgress,
             )
             AboutPageList(
@@ -104,7 +105,7 @@ fun AboutScreen(navigator: Navigator) {
             ) {
                 AboutHeroLayer(
                     coreVersion = BuildInfo.CORE_VERSION,
-                    backdrop = if (blur) backdrop else null,
+                    backdrop = backdrop.takeIf { shaderSupported },
                     logoBlend = logoBlend,
                     progress = heroProgress.value,
                     metrics = heroMetrics,
@@ -200,19 +201,22 @@ private fun AboutTopBar(
     )
 }
 
-/** The wallpaper layer behind the list: it fades out with the hero while the page scrolls. */
+/**
+ * The wallpaper layer behind the list: it fades out with the hero while the page scrolls. It records its layer
+ * whenever the shader is available so the hero logo stays glass-filled regardless of the global blur switch.
+ */
 @Composable
 private fun AboutDynamicBackground(
     listState: LazyListState,
     backdrop: AppLayerBackdrop,
-    blur: Boolean,
+    recordBackdrop: Boolean,
     scrollProgress: State<Float>,
 ) {
     val visible by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     BgEffectBackground(
         dynamicBackground = visible,
         modifier = Modifier.fillMaxSize(),
-        bgModifier = if (blur) Modifier.appLayerBackdrop(backdrop) else Modifier,
+        bgModifier = if (recordBackdrop) Modifier.appLayerBackdrop(backdrop) else Modifier,
         isFullSize = true,
         alpha = { 1f - scrollProgress.value },
     )

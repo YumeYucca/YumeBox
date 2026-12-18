@@ -43,7 +43,6 @@ import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
-import com.github.yumeyucca.yumebox.presentation.theme.LocalAppBlurEnabled
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import kotlinx.coroutines.flow.StateFlow
@@ -164,7 +163,7 @@ private fun BoxScope.MoePhoneHomeLayout(
     val sidebarVisible by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.001f } }
     if (sidebarVisible) {
         val effectsVisible by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.03f } }
-        val useWallpaper = LocalAppBlurEnabled.current && appRuntimeShaderSupported()
+        val useWallpaper = appRuntimeShaderSupported()
         val sidebarBackdrop = if (useWallpaper && effectsVisible) rememberAppLayerBackdrop() else null
         if (useWallpaper) {
             MoeWallpaperBackground(

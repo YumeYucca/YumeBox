@@ -41,7 +41,6 @@ import com.github.yumeyucca.yumebox.presentation.component.AppText
 import com.github.yumeyucca.yumebox.presentation.component.FormSheetSection
 import com.github.yumeyucca.yumebox.presentation.component.PagerFormSheet
 import com.github.yumeyucca.yumebox.presentation.component.appRuntimeShaderSupported
-import com.github.yumeyucca.yumebox.presentation.theme.LocalAppBlurEnabled
 import com.github.yumeyucca.yumebox.screen.profiles.ImportTypeRow
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
@@ -118,7 +117,7 @@ internal fun MoeHomeSettingsSheet(
 @Composable
 private fun SidebarSettings(style: MoeSidebarStyle, onChange: (MoeSidebarStyle) -> Unit) {
     val strings = YumeTxt.Home.Settings
-    if (!LocalAppBlurEnabled.current || !appRuntimeShaderSupported()) {
+    if (!appRuntimeShaderSupported()) {
         FormSheetSection(strings.SidebarBlur) {
             GlasmioListRow(title = strings.BlurUnavailable, showTopSeparator = false, showDisclosure = false)
         }
