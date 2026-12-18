@@ -13,6 +13,7 @@ icon: clock
 - **Breaking changes: the rules page, log page, and AGE key generator (with their deep links) are removed; the provider list now lives on the proxy page**
 - **Breaking changes: appearance settings are reorganized — the invert on-primary colors, bottom bar auto-hide, top bar blur, and page scale switches are removed; theme mode, accent color (default `#007339`), smooth corners, blur, reduce transparency, liquid glass, and predictive back now live on the new theme settings page**
 - **The default TUN network stack changes from gVisor to mips (the core default)**
+- **Highlight: multi-runtime kernel support — switch kernels in Settings → Network settings → Kernel → Current kernel (Mihomo Alpha / Meta / Smart / eBPF, Concord, clash-rs, meow-rs, with Shell ABI v3); fetch, download, and select remote kernels from "Get latest kernel"**
 - Rebuilt the app chrome on Glasmio: top bars, sheets, dialogs, lists, menus, and search share one glass component set with progressive blur
 - Added a theme settings page: theme mode, accent color picker (palette and `#RRGGBB` input, default `#007339`), smooth corners, blur, reduce transparency, liquid glass, and predictive back
 - Added a Liquid Glass switch; top-bar action slots animate on the toolbar spring
@@ -28,7 +29,7 @@ icon: clock
 - Rebuilt settings rows on the M3 ListItem and the code editor on the Glasmio text stack; fixed preserving editor state and interactions
 - Kept the About hero pinned inside its list and replaced the core source link with documentation
 - Moved connection details into a sheet and centered the connection empty state under the tab row; attributed traffic statistics per app, reworked the traffic screens, and restored the bar chart entrance animation
-- Kernel selection now happens in sheets with fetch and download progress for remote kernels; added multi-runtime kernel support (Mihomo Alpha / Meta / Smart / eBPF, Concord, clash-rs, meow-rs) with Shell ABI v3, and fixed preview listener filtering for map-typed configs
+- Kernel selection now happens in sheets with fetch and download progress for remote kernels; fixed preview listener filtering for map-typed configs
 - Added a control channel setting: IPC First (falls back to HTTP when unsupported) and HTTP
 - Created the kernel library directory before downloading a kernel
 - Rebuilt Wi-Fi automation on glass sheets without the in-app permission dialog (the system request is the only prompt), and showed Wi-Fi scan progress in the sheet busy state
