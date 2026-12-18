@@ -117,7 +117,15 @@ class WebViewActivity : ComponentActivity(), KoinComponent {
         val loadableUrl =
             intent.getStringExtra(EXTRA_INITIAL_URL).toLoadableUrl() ?: "file://$filesDir/frontend/index.html"
 
-        setContent { YumeTheme { WebViewScreen(initialUrl = resolvePanelUrl(loadableUrl)) } }
+        val resolvedUrl = resolvePanelUrl(loadableUrl)
+        setContent {
+            YumeTheme {
+                WebViewScreen(
+                    initialUrl = resolvedUrl,
+                    allowMixedContent = resolvedUrl.usesHttpControllerFromSecurePanel(),
+                )
+            }
+        }
     }
 
     /**
@@ -133,10 +141,19 @@ class WebViewActivity : ComponentActivity(), KoinComponent {
         return buildRemotePanelUrl(loadableUrl, backend)
     }
 
-    private fun String.isBuiltInPanelUrl(): Boolean =
-        SubStorePanel.entries.any { panel ->
-            panel.url(RemoteProtocol.HTTP) == this || panel.url(RemoteProtocol.HTTPS) == this
+    private fun String.isBuiltInPanelUrl(): Boolean {
+        val baseUrl = substringBefore("/#/").trimEnd('/')
+        return SubStorePanel.entries.any { panel ->
+            panel.url(RemoteProtocol.HTTP) == baseUrl || panel.url(RemoteProtocol.HTTPS) == baseUrl
         }
+    }
+
+    private fun String.usesHttpControllerFromSecurePanel(): Boolean {
+        if (!startsWith("https://") || !isBuiltInPanelUrl()) return false
+        return substringAfter("#/setup?", missingDelimiterValue = "")
+            .substringBefore('&')
+            .equals("http=true", ignoreCase = true)
+    }
 
     private fun String?.toLoadableUrl(): String? {
         val url = this?.trim().orEmpty()

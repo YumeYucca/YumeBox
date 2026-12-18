@@ -29,7 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun WebViewScreen(initialUrl: String) {
+fun WebViewScreen(initialUrl: String, allowMixedContent: Boolean = false) {
     val context = LocalContext.current
     val activity = context as? Activity
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -43,5 +43,9 @@ fun WebViewScreen(initialUrl: String) {
         }
     }
 
-    LocalWebView(initialUrl = initialUrl, onWebViewCreated = { webView = it })
+    LocalWebView(
+        initialUrl = initialUrl,
+        allowMixedContent = allowMixedContent,
+        onWebViewCreated = { webView = it },
+    )
 }

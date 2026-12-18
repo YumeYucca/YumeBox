@@ -55,6 +55,7 @@ private object NoOpWebChromeClient : WebChromeClient()
 fun LocalWebView(
     initialUrl: String,
     modifier: Modifier = Modifier,
+    allowMixedContent: Boolean = false,
     onWebViewCreated: (WebView) -> Unit = {},
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -111,7 +112,7 @@ fun LocalWebView(
 
     AndroidView(
         factory = { ctx ->
-            createWebView(ctx, initialUrl).also {
+            createWebView(ctx, initialUrl, allowMixedContent).also {
                 webViewRef.value = it
                 onWebViewCreated(it)
             }
@@ -124,6 +125,7 @@ fun LocalWebView(
 private fun createWebView(
     context: Context,
     initialUrl: String,
+    allowMixedContent: Boolean,
 ): WebView {
     val activity = context as? WebViewActivity
     val isBundledFrontend = initialUrl.startsWith("file:")
@@ -164,7 +166,12 @@ private fun createWebView(
 
             cacheMode = WebSettings.LOAD_DEFAULT
 
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            mixedContentMode =
+                if (allowMixedContent) {
+                    WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                } else {
+                    WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                }
         }
 
         webViewClient =
