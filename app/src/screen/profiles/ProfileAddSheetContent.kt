@@ -24,6 +24,7 @@ package com.github.yumeyucca.yumebox.screen.profiles
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -213,6 +214,14 @@ internal fun ProfileAddSheetContent(
 @Composable
 private fun ConfigFormPager(pager: PagerState, enabled: Boolean, content: @Composable (ConfigTab) -> Unit) {
     val heights = remember(pager) { Array(ConfigTab.entries.size) { mutableIntStateOf(0) } }
+    val progress = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+    val targetHeight =
+        lerp(
+            heights[ConfigTab.Subscription.ordinal].intValue,
+            heights[ConfigTab.Overrides.ordinal].intValue,
+            progress,
+        )
+    val animatedHeight = animateIntAsState(targetHeight, tween(260), label = "profile_config_height")
     HorizontalPager(
         state = pager,
         // The pager reports the tallest measured page. Keep both forms measured and follow the swipe instead.
@@ -220,14 +229,7 @@ private fun ConfigFormPager(pager: PagerState, enabled: Boolean, content: @Compo
         modifier =
             Modifier.fillMaxWidth().clipToBounds().layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
-                val progress = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-                val height =
-                    lerp(
-                        heights[ConfigTab.Subscription.ordinal].intValue,
-                        heights[ConfigTab.Overrides.ordinal].intValue,
-                        progress,
-                    )
-                layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, 0) }
+                layout(placeable.width, constraints.constrainHeight(animatedHeight.value)) { placeable.place(0, 0) }
             },
         verticalAlignment = Alignment.Top,
         userScrollEnabled = enabled,

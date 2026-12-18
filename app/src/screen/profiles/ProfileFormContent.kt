@@ -56,6 +56,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.util.ProfileImportType
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioTextField
 import io.github.yumeyucca.lucide.Eye
 import io.github.yumeyucca.lucide.EyeOff
@@ -93,9 +94,11 @@ internal fun ProfileFormContent(
                 QrScannerContent(
                     hasCameraPermission = hasCameraPermission,
                     showCameraPreview = showCameraPreview,
-                    onSelectQrImage = actions.selectQrImage,
                     onQrScanned = actions.qrScanned,
                 )
+            }
+            GlasmioGroupedList {
+                FormSheetEntry(YumeTxt.ProfilesPage.QrScanner.SelectFromAlbum, Lucide.Images, actions.selectQrImage)
             }
             return@Column
         }
@@ -167,31 +170,23 @@ internal fun ProfileFormContent(
 private fun QrScannerContent(
     hasCameraPermission: Boolean,
     showCameraPreview: Boolean,
-    onSelectQrImage: () -> Unit,
     onQrScanned: (String) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(UiDp.dp16),
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(UiDp.dp200)
+                .clip(RoundedCornerShape(UiDp.dp12))
+                .background(AppTheme.scheme.surfaceVariant),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .height(UiDp.dp200)
-                    .clip(RoundedCornerShape(UiDp.dp12))
-                    .background(AppTheme.scheme.surfaceVariant),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            if (showCameraPreview) {
-                key("qr_scanner_stable") { StableQrScanner(onScanned = onQrScanned) }
-            } else if (!hasCameraPermission) {
-                AppText(YumeTxt.ProfilesPage.QrScanner.NeedPermission)
-            } else {
-                AppProgress(color = AppTheme.scheme.content)
-            }
+        if (showCameraPreview) {
+            key("qr_scanner_stable") { StableQrScanner(onScanned = onQrScanned) }
+        } else if (!hasCameraPermission) {
+            AppText(YumeTxt.ProfilesPage.QrScanner.NeedPermission)
+        } else {
+            AppProgress(color = AppTheme.scheme.content)
         }
-
-        FormSheetEntry(YumeTxt.ProfilesPage.QrScanner.SelectFromAlbum, Lucide.Images, onSelectQrImage)
     }
 }

@@ -89,7 +89,7 @@ internal fun MoeHomeSettingsSheet(
                 onClick = {
                     quote = AppSettingsStore.DEFAULT_MOE_HOME_QUOTE.asEditorValue()
                     author = AppSettingsStore.DEFAULT_MOE_HOME_QUOTE_AUTHOR.asEditorValue()
-                    if (sidebarStyle != null) onSidebarChange(sidebarStyle.copy(blend = MoeSidebarStyle().blend))
+                    if (sidebarStyle != null) onSidebarChange(MoeSidebarStyle())
                 },
             )
         },

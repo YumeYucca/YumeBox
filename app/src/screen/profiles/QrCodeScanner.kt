@@ -24,6 +24,7 @@ package com.github.yumeyucca.yumebox.screen.profiles
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.net.Uri
 import android.view.ViewGroup
 import androidx.camera.core.CameraSelector
@@ -71,7 +72,13 @@ internal fun StableQrScanner(onScanned: (String) -> Unit) {
         factory = { context ->
             val previewView =
                 PreviewView(context).apply {
+                    // SurfaceView is composited below the translucent Glasmio sheet. It exposes the page behind
+                    // the sheet and ignores the Compose clip, which makes the subscription card appear in the
+                    // scanner and lets its right edge escape the rounded frame. TextureView keeps the camera in
+                    // the sheet's composition layer so both the background and the clip are deterministic.
+                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                     scaleType = PreviewView.ScaleType.FILL_CENTER
+                    setBackgroundColor(Color.BLACK)
                     layoutParams =
                         ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,

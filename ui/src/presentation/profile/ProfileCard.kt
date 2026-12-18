@@ -212,14 +212,16 @@ private fun ProfileTrafficSummary(
                     modifier = Modifier.alignByBaseline(),
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                AppText(
-                    text = "$usedPercent%",
-                    fontSize = UiSp.sp13,
-                    color = if (traffic.lowTraffic) warnColor else colorScheme.secondaryContent,
-                    maxLines = 1,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.alignByBaseline(),
-                )
+                if (expiry == null) {
+                    AppText(
+                        text = "$usedPercent%",
+                        fontSize = UiSp.sp13,
+                        color = if (traffic.lowTraffic) warnColor else colorScheme.secondaryContent,
+                        maxLines = 1,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
             }
         } else {
             AppText(
