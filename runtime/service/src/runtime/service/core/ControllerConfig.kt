@@ -21,15 +21,22 @@
 package com.github.yumeyucca.yumebox.runtime.service.core
 
 /** Read only the compiled top-level scalar. Android SnakeYAML rejects emoji elsewhere in the profile. */
-internal fun controllerAddressFromConfig(yaml: String): String? =
-    yaml.lineSequence()
-        .firstOrNull { it.startsWith("external-controller:") }
+internal fun controllerAddressFromConfig(yaml: String): String? {
+    return yaml.lineSequence()
+        .firstOrNull { it.trimStart().startsWith("external-controller:") }
         ?.substringAfter(':')
         ?.substringBefore('#')
         ?.trim()
-        ?.removeSurrounding("\"")
-        ?.removeSurrounding("'")
+        ?.trim('"', '\'')
+        .takeUnless {
+            it.equals("null", ignoreCase = true) ||
+                it == "~" ||
+                it.equals("true", ignoreCase = true) ||
+                it.equals("false", ignoreCase = true) ||
+                it.toDoubleOrNull() != null
+        }
         ?.takeIf(String::isNotBlank)
+}
 
 /**
  * The top-level `secret:` a compiled config carries, or "" when the profile sets none.
