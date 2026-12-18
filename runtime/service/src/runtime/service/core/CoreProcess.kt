@@ -34,7 +34,6 @@ import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
-import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
@@ -129,19 +128,9 @@ internal fun prepareControllerPlan(
     fileProviders: Map<String, String> = emptyMap(),
 ): ControllerLaunchPlan {
     val configSecret = controllerSecretFromConfig(config)
-    val effectiveChannel = if (shellAbi < 3) ControlChannel.IpcFirst else channel
-    val allowFallbackHttp = shellAbi >= 3 && effectiveChannel == ControlChannel.IpcFirst
-    val httpOnly = shellAbi >= 3 && effectiveChannel == ControlChannel.Http
-
-    val sockPath = if (httpOnly) null else sockFile.absolutePath
-    val configuredControllerAddress = controllerAddressFromConfig(config)
-    val httpAddress =
-        if (httpOnly || allowFallbackHttp) {
-            configuredControllerAddress
-        } else {
-            null
-        }
-    val httpSecret = configSecret
+    val httpAddress = if (shellAbi >= 3) controllerAddressFromConfig(config) else null
+    // Preview strips TCP listeners. Keep IPC available whenever the profile has no HTTP controller.
+    val sockPath = if (channel == ControlChannel.Http && httpAddress != null) null else sockFile.absolutePath
 
     val args = buildList {
         if (sockPath != null) {
@@ -152,7 +141,7 @@ internal fun prepareControllerPlan(
             add("--controller-http")
             add(httpAddress)
             add("--controller-secret")
-            add(httpSecret)
+            add(configSecret)
         }
     }
     return ControllerLaunchPlan(
@@ -163,8 +152,6 @@ internal fun prepareControllerPlan(
                 secret = configSecret,
                 fileProviders = fileProviders,
                 httpAddress = httpAddress,
-                httpSecret = httpSecret,
-                activeHttp = sockPath == null && httpAddress != null,
             ),
     )
 }
@@ -191,12 +178,6 @@ internal suspend fun <T> probeWithFallback(
         endpoint.activeHttp = false
         throw error
     }
-}
-
-/** Reuse the profile's configured HTTP controller address for browser dashboards. */
-private fun controllerAddressFromConfig(yaml: String): String? {
-    val value = YamlCodec.loadMap(yaml)["external-controller"]
-    return (value as? String)?.trim()?.takeIf(String::isNotBlank)
 }
 
 /** A wildcard bind address listens on every interface but is not a useful browser destination. */
