@@ -33,7 +33,7 @@ internal fun controllerAddressFromConfig(yaml: String): String? {
                 it == "~" ||
                 it.equals("true", ignoreCase = true) ||
                 it.equals("false", ignoreCase = true) ||
-                it.toDoubleOrNull() != null
+                it?.toDoubleOrNull() != null
         }
         ?.takeIf(String::isNotBlank)
 }
