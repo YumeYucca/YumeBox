@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import com.github.yumeyucca.yumebox.MainScreen
 import com.github.yumeyucca.yumebox.screen.about.AboutScreen
 import com.github.yumeyucca.yumebox.screen.about.OpenSourceLicensesScreen
+import com.github.yumeyucca.yumebox.screen.about.RuntimeLogsScreen
 import com.github.yumeyucca.yumebox.screen.connection.ConnectionScreen
 import com.github.yumeyucca.yumebox.screen.extensions.ExtensionsScreen
 import com.github.yumeyucca.yumebox.screen.navigation.*
@@ -109,6 +110,10 @@ internal fun RouteContent(
 
         Route.About -> {
             AboutScreen(navigator)
+        }
+
+        Route.RuntimeLogs -> {
+            RuntimeLogsScreen(navigator)
         }
 
         Route.OpenSourceLicenses -> {

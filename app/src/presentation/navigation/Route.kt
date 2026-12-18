@@ -80,6 +80,8 @@ sealed interface Route {
         override val screenName: String = "about"
     }
 
+    data object RuntimeLogs : Route
+
     data object OpenSourceLicenses : Route
 
     /**

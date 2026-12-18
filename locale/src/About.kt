@@ -31,6 +31,7 @@ internal val ZhHansYumeStrings_About: YumeStrings_About =
             ),
         Support =
             YumeStrings_About_Support(
+                RuntimeLogs = "运行日志",
                 ExportLogs = "导出日志",
                 ReportIssue = "报告问题",
                 ExportSuccess = "日志已导出",
@@ -77,6 +78,7 @@ internal val ZhYumeStrings_About: YumeStrings_About =
             ),
         Support =
             YumeStrings_About_Support(
+                RuntimeLogs = "執行日誌",
                 ExportLogs = "匯出日誌",
                 ReportIssue = "回報問題",
                 ExportSuccess = "日誌已匯出",
@@ -123,6 +125,7 @@ internal val EnYumeStrings_About: YumeStrings_About =
             ),
         Support =
             YumeStrings_About_Support(
+                RuntimeLogs = "Runtime Logs",
                 ExportLogs = "Export Logs",
                 ReportIssue = "Report a Problem",
                 ExportSuccess = "Logs exported",
@@ -170,6 +173,7 @@ internal val JaYumeStrings_About: YumeStrings_About =
             ),
         Support =
             YumeStrings_About_Support(
+                RuntimeLogs = "実行ログ",
                 ExportLogs = "ログを書き出す",
                 ReportIssue = "問題を報告",
                 ExportSuccess = "ログを書き出しました",
@@ -216,6 +220,7 @@ internal val RuYumeStrings_About: YumeStrings_About =
             ),
         Support =
             YumeStrings_About_Support(
+                RuntimeLogs = "Журнал работы",
                 ExportLogs = "Экспорт журналов",
                 ReportIssue = "Сообщить о проблеме",
                 ExportSuccess = "Журналы экспортированы",

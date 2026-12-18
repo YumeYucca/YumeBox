@@ -23,10 +23,6 @@
 package com.github.yumeyucca.yumebox.screen.about
 
 import android.content.Context
-import android.net.Uri
-import androidx.activity.compose.ManagedActivityResultLauncher
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -38,7 +34,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -63,13 +58,7 @@ import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.presentation.theme.isDarkTheme
 import com.github.yumeyucca.yumebox.presentation.util.toast
 import com.github.yumeyucca.yumebox.runtime.api.openUrl
-import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
-import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import timber.log.Timber
 
 private val AboutHeroSpacerExtraHeight = 230.dp
 private const val TitleFadeStart = 0.35f
@@ -83,7 +72,6 @@ fun AboutScreen(navigator: Navigator) {
     var showDebugPanel by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = rememberAppScrollBehavior()
     val listState = rememberLazyListState()
-    val exportLogsLauncher = rememberDiagnosticsExportLauncher()
     val backdrop = rememberAppLayerBackdrop()
     val appBlurEnabled = LocalAppBlurEnabled.current
     val blur = remember(appBlurEnabled) { appRuntimeShaderSupported() && appBlurEnabled }
@@ -93,14 +81,7 @@ fun AboutScreen(navigator: Navigator) {
     val heroMetrics = remember { AboutHeroMetrics() }
     val scrollProgress = rememberAboutScrollProgress(listState, heroMetrics)
     val heroProgress = rememberAboutHeroProgress(listState, heroMetrics)
-    val linkGroups =
-        remember(context, navigator, exportLogsLauncher) {
-            aboutLinkGroups(
-                context = context,
-                navigator = navigator,
-                onExportLogs = { exportLogsLauncher.launch("yumebox_diagnostics_${System.currentTimeMillis()}.log") },
-            )
-        }
+    val linkGroups = remember(context, navigator) { aboutLinkGroups(context, navigator) }
 
     AppScaffold(topBar = { AboutTopBar(scrollBehavior = scrollBehavior, progress = scrollProgress) }) { innerPadding ->
         Box(Modifier.fillMaxSize()) {
@@ -129,24 +110,6 @@ fun AboutScreen(navigator: Navigator) {
                     metrics = heroMetrics,
                     onShowDebugPanel = { showDebugPanel = true },
                 )
-            }
-        }
-    }
-}
-
-/**
- * The diagnostics file picker: it writes the log bundle off the main thread and reports the outcome from the main one.
- */
-@Composable
-private fun rememberDiagnosticsExportLauncher(): ManagedActivityResultLauncher<String, Uri?> {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    return rememberLauncherForActivityResult(contract = ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch(Dispatchers.IO) {
-            val success = exportStartupLogs(context, uri)
-            withContext(Dispatchers.Main) {
-                context.toast(if (success) YumeTxt.About.Support.ExportSuccess else YumeTxt.About.Support.ExportFailed)
             }
         }
     }
@@ -385,7 +348,6 @@ private fun AboutHeroLayer(
 private fun aboutLinkGroups(
     context: Context,
     navigator: Navigator,
-    onExportLogs: () -> Unit,
 ): List<List<AboutLinkRow>> =
     listOf(
         listOf(
@@ -401,7 +363,7 @@ private fun aboutLinkGroups(
             AboutLinkRow.Link(YumeTxt.About.Link.TelegramChannel) { context.openUrl("https://t.me/YumeYucca") },
         ),
         listOf(
-            AboutLinkRow.Link(YumeTxt.About.Support.ExportLogs, onClick = onExportLogs),
+            AboutLinkRow.Link(YumeTxt.About.Support.RuntimeLogs) { navigator.push(Route.RuntimeLogs) },
             AboutLinkRow.Link(YumeTxt.About.Support.ReportIssue) {
                 context.openUrl("https://github.com/YumeYucca/YumeBox/issues/new/choose")
             },
@@ -419,33 +381,6 @@ private fun aboutLinkGroups(
             ),
         ),
     )
-
-/** Exports both logs without folding the core's raw output into runtime.log on disk. */
-private fun exportStartupLogs(context: Context, targetUri: Uri): Boolean {
-    val runtimeLog = RuntimeLog.snapshot(context)
-    val coreLog = CoreProcess.coreDiagnosticLog(context)
-    val export = buildString {
-        appendLine("# YumeBox runtime diagnostics")
-        appendLine("# app=${BuildInfo.VERSION_NAME} core=${BuildInfo.CORE_VERSION}")
-        appendLine()
-        appendLine("# runtime.log")
-        append(runtimeLog.ifBlank { "(no runtime entries recorded)\n" })
-        if (isNotEmpty() && last() != '\n') appendLine()
-        appendLine()
-        appendLine("# core.log")
-        append(coreLog.ifBlank { "(no core entries recorded)\n" })
-    }
-
-    return try {
-        context.contentResolver.openOutputStream(targetUri)?.use { output ->
-            output.write(export.toByteArray(Charsets.UTF_8))
-        } ?: return false
-        true
-    } catch (error: Exception) {
-        Timber.e(error, "Failed to export startup logs")
-        false
-    }
-}
 
 private fun logoBlendColors(isDark: Boolean): List<AppBlendColorEntry> =
     if (isDark) {
