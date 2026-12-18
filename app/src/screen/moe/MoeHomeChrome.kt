@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AnimationSpecs
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
@@ -64,64 +65,35 @@ import io.github.yumeyucca.lucide.Rss
 
 @Composable
 internal fun MoeSidebarDecoration(
-    backdrop: AppLayerBackdrop?,
-    blurEnabled: Boolean,
-    blurProgress: Float,
     modifier: Modifier = Modifier,
+    contentColor: Color = AppTheme.scheme.content,
+    style: MoeSidebarStyle? = null,
+    backdrop: AppLayerBackdrop? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val spacing = AppTheme.spacing
-    val darkSurface = isDarkTheme()
-    val glassGradientStart =
-        if (darkSurface) {
-            Color.Black.copy(alpha = 0.36f)
-        } else {
-            AppTheme.scheme.surface.copy(alpha = 0.23f)
+    val decoration =
+        when {
+            style == null -> {
+                // The tablet rail sits on a solid panel and keeps its original gradient.
+                val dark = isDarkTheme()
+                val surface = AppTheme.scheme.surface
+                val gradient =
+                    remember(dark, surface) {
+                        Brush.horizontalGradient(
+                            listOf(
+                                if (dark) Color.Black.copy(alpha = 0.36f) else surface.copy(alpha = 0.23f),
+                                surface.copy(alpha = if (dark) 0.18f else 0.16f),
+                            )
+                        )
+                    }
+                modifier.background(gradient)
+            }
+            backdrop != null -> modifier.glassSurface(backdrop, RectangleShape, style)
+            else -> modifier
         }
-    val glassGradientEnd =
-        if (darkSurface) {
-            AppTheme.scheme.surface.copy(alpha = 0.18f)
-        } else {
-            AppTheme.scheme.surface.copy(alpha = 0.16f)
-        }
-    val glassGradientBrush =
-        remember(glassGradientStart, glassGradientEnd) {
-            Brush.horizontalGradient(colors = listOf(glassGradientStart, glassGradientEnd))
-        }
-    val clampedBlurProgress = blurProgress.coerceIn(0f, 1f)
-    val blurRadius = lerpDp(30.dp, 52.dp, clampedBlurProgress)
-    val blurModifier =
-        if (blurEnabled) {
-            Modifier.glassSurface(
-                backdrop = backdrop,
-                shape = RectangleShape,
-                fallbackColor = AppTheme.scheme.surface.copy(alpha = if (darkSurface) 0.78f else 0.88f),
-                blurRadius = blurRadius.value,
-                tint =
-                    if (darkSurface) {
-                        Color.Black.copy(alpha = 0.24f)
-                    } else {
-                        AppTheme.scheme.surface.copy(alpha = 0.13f)
-                    },
-            )
-        } else {
-            Modifier
-        }
-
-    Box(
-        modifier =
-            modifier
-                .then(blurModifier)
-                .background(
-                    brush = glassGradientBrush,
-                    shape = RectangleShape,
-                )
-                .padding(
-                    horizontal = 0.dp,
-                    vertical = spacing.space24,
-                ),
-        content = content,
-    )
+    CompositionLocalProvider(LocalMoeSidebarContentColor provides contentColor) {
+        Box(modifier = decoration.padding(vertical = AppTheme.spacing.space24), content = content)
+    }
 }
 
 @Composable

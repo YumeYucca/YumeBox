@@ -75,6 +75,7 @@ internal class BackupStoreAdapter(
                     moeHomeQuote = appSettings.moeHomeQuote.value,
                     moeHomeQuoteAuthor = appSettings.moeHomeQuoteAuthor.value,
                     moeSidebarExpanded = appSettings.moeSidebarExpanded.value,
+                    moeSidebarStyle = appSettings.moeSidebarStyle.value,
                     moeStatusBarSpacing = appSettings.moeStatusBarSpacing.value,
                     splitLeftRatio = appSettings.splitLeftRatio.value,
                     pageScale = appSettings.pageScale.value,
@@ -221,6 +222,7 @@ internal class BackupStoreAdapter(
             appSettings.moeHomeQuote,
             appSettings.moeHomeQuoteAuthor,
             appSettings.moeSidebarExpanded,
+            appSettings.moeSidebarStyle,
             appSettings.moeStatusBarSpacing,
             appSettings.splitLeftRatio,
             appSettings.pageScale,
@@ -326,6 +328,7 @@ internal class BackupStoreAdapter(
         appSettings.moeHomeQuote.set(value.moeHomeQuote)
         appSettings.moeHomeQuoteAuthor.set(value.moeHomeQuoteAuthor)
         appSettings.moeSidebarExpanded.set(value.moeSidebarExpanded)
+        appSettings.moeSidebarStyle.set(value.moeSidebarStyle)
         appSettings.moeStatusBarSpacing.set(value.moeStatusBarSpacing)
         appSettings.splitLeftRatio.set(value.splitLeftRatio)
         appSettings.pageScale.set(value.pageScale)

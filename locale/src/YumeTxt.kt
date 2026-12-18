@@ -281,6 +281,19 @@ public object YumeTxt {
         }
 
         public object Support {
+            public val RuntimeLogs: String
+                get() = YumeLocaleManager.activeStrings.About.Support.RuntimeLogs
+
+            @androidx.compose.runtime.Composable
+            public fun RuntimeLogs(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.About.Support.RuntimeLogs
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.About.Support.RuntimeLogs,
+                        *args,
+                    )
+
             public val ExportLogs: String
                 get() = YumeLocaleManager.activeStrings.About.Support.ExportLogs
 
@@ -5044,6 +5057,253 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.Home.Settings.Author,
+                        *args,
+                    )
+
+            public val SidebarBlur: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.SidebarBlur
+
+            @androidx.compose.runtime.Composable
+            public fun SidebarBlur(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.SidebarBlur
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.SidebarBlur,
+                        *args,
+                    )
+
+            public val BlendMode: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendMode
+
+            @androidx.compose.runtime.Composable
+            public fun BlendMode(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendMode
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendMode,
+                        *args,
+                    )
+
+            public val BlendNone: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendNone
+
+            @androidx.compose.runtime.Composable
+            public fun BlendNone(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendNone
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendNone,
+                        *args,
+                    )
+
+            public val BlendInfoThin: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendInfoThin
+
+            @androidx.compose.runtime.Composable
+            public fun BlendInfoThin(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendInfoThin
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendInfoThin,
+                        *args,
+                    )
+
+            public val BlendInfoRegular: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendInfoRegular
+
+            @androidx.compose.runtime.Composable
+            public fun BlendInfoRegular(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendInfoRegular
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendInfoRegular,
+                        *args,
+                    )
+
+            public val BlendColoredThin: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendColoredThin
+
+            @androidx.compose.runtime.Composable
+            public fun BlendColoredThin(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendColoredThin
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendColoredThin,
+                        *args,
+                    )
+
+            public val BlendColoredRegular: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendColoredRegular
+
+            @androidx.compose.runtime.Composable
+            public fun BlendColoredRegular(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendColoredRegular
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendColoredRegular,
+                        *args,
+                    )
+
+            public val BlendColoredThick: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendColoredThick
+
+            @androidx.compose.runtime.Composable
+            public fun BlendColoredThick(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendColoredThick
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendColoredThick,
+                        *args,
+                    )
+
+            public val BlendPuredRegular: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendPuredRegular
+
+            @androidx.compose.runtime.Composable
+            public fun BlendPuredRegular(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendPuredRegular
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendPuredRegular,
+                        *args,
+                    )
+
+            public val BlendPuredThick: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendPuredThick
+
+            @androidx.compose.runtime.Composable
+            public fun BlendPuredThick(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendPuredThick
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendPuredThick,
+                        *args,
+                    )
+
+            public val BlendOverlayThin: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendOverlayThin
+
+            @androidx.compose.runtime.Composable
+            public fun BlendOverlayThin(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendOverlayThin
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendOverlayThin,
+                        *args,
+                    )
+
+            public val BlendOverlayThick: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlendOverlayThick
+
+            @androidx.compose.runtime.Composable
+            public fun BlendOverlayThick(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlendOverlayThick
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlendOverlayThick,
+                        *args,
+                    )
+
+            public val BlurRadius: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlurRadius
+
+            @androidx.compose.runtime.Composable
+            public fun BlurRadius(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlurRadius
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlurRadius,
+                        *args,
+                    )
+
+            public val BlurUnavailable: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.BlurUnavailable
+
+            @androidx.compose.runtime.Composable
+            public fun BlurUnavailable(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.BlurUnavailable
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.BlurUnavailable,
+                        *args,
+                    )
+
+            public val Noise: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.Noise
+
+            @androidx.compose.runtime.Composable
+            public fun Noise(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.Noise
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.Noise,
+                        *args,
+                    )
+
+            public val Brightness: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.Brightness
+
+            @androidx.compose.runtime.Composable
+            public fun Brightness(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.Brightness
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.Brightness,
+                        *args,
+                    )
+
+            public val Contrast: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.Contrast
+
+            @androidx.compose.runtime.Composable
+            public fun Contrast(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.Contrast
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.Contrast,
+                        *args,
+                    )
+
+            public val Saturation: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.Saturation
+
+            @androidx.compose.runtime.Composable
+            public fun Saturation(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.Saturation
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.Saturation,
+                        *args,
+                    )
+
+            public val ResetDefaults: String
+                get() = YumeLocaleManager.activeStrings.Home.Settings.ResetDefaults
+
+            @androidx.compose.runtime.Composable
+            public fun ResetDefaults(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Home.Settings.ResetDefaults
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Home.Settings.ResetDefaults,
                         *args,
                     )
 

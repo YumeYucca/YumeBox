@@ -20,7 +20,9 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.core.model.ThemeMode
+import com.github.yumeyucca.yumebox.core.util.LenientJson
 import com.github.yumeyucca.yumebox.data.model.AppLanguage
 import com.github.yumeyucca.yumebox.data.model.NotificationLineContent
 import com.tencent.mmkv.MMKV
@@ -28,6 +30,8 @@ import com.tencent.mmkv.MMKV
 class AppSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
     companion object {
         const val MMKV_ID = "settings"
+        const val DEFAULT_MOE_HOME_QUOTE = "その指で染めてください"
+        const val DEFAULT_MOE_HOME_QUOTE_AUTHOR = "秽翼的尤斯蒂娅"
     }
 
     val themeMode by enumFlow(ThemeMode.Auto)
@@ -56,9 +60,24 @@ class AppSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = exter
     val moeWallpaperZoom by floatFlow(1.0f)
     val moeWallpaperBiasX by floatFlow(0.0f)
     val moeWallpaperBiasY by floatFlow(0.0f)
-    val moeHomeQuote by strFlow("その指で染めてください")
-    val moeHomeQuoteAuthor by strFlow("秽翼的尤斯蒂娅")
+    val moeHomeQuote by strFlow(DEFAULT_MOE_HOME_QUOTE)
+    val moeHomeQuoteAuthor by strFlow(DEFAULT_MOE_HOME_QUOTE_AUTHOR)
     val moeSidebarExpanded by boolFlow(true)
+    val moeSidebarStyle by
+        MMKVFlowProperty(
+            default = MoeSidebarStyle(),
+            getter = { key, default ->
+                val stored = mmkv.decodeString(key)
+                if (stored == null) default
+                else
+                    try {
+                        LenientJson.decodeFromString<MoeSidebarStyle>(stored)
+                    } catch (_: IllegalArgumentException) {
+                        default
+                    }
+            },
+            setter = { key, value -> mmkv.encode(key, LenientJson.encodeToString(value)) },
+        )
     val moeStatusBarSpacing by boolFlow(false)
     val splitLeftRatio by floatFlow(0.42f)
     val pageScale by floatFlow(1.0f)

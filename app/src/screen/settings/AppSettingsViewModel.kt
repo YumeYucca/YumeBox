@@ -26,6 +26,7 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.BuildInfo
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.core.model.ThemeMode
 import com.github.yumeyucca.yumebox.core.runtime.moeWallpaperFile
 import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
@@ -104,6 +105,7 @@ class AppSettingsViewModel(
     val moeHomeQuote: Preference<String> = settings.moeHomeQuote
     val moeHomeQuoteAuthor: Preference<String> = settings.moeHomeQuoteAuthor
     val moeSidebarExpanded: Preference<Boolean> = settings.moeSidebarExpanded
+    val moeSidebarStyle = settings.moeSidebarStyle.state
     val moeStatusBarSpacing: Preference<Boolean> = settings.moeStatusBarSpacing
     val splitLeftRatio: Preference<Float> = settings.splitLeftRatio
     val pageScale: Preference<Float> = settings.pageScale
@@ -420,6 +422,8 @@ class AppSettingsViewModel(
     fun onMoeHomeQuoteAuthorChange(author: String) = moeHomeQuoteAuthor.set(author)
 
     fun onMoeSidebarExpandedChange(expanded: Boolean) = moeSidebarExpanded.set(expanded)
+
+    fun onMoeSidebarStyleChange(style: MoeSidebarStyle) = settings.moeSidebarStyle.set(style)
 
     fun onMoeStatusBarSpacingChange(enabled: Boolean) = moeStatusBarSpacing.set(enabled)
 

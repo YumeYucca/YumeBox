@@ -11,6 +11,8 @@
 
 package com.github.yumeyucca.yumebox.screen.moe
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -37,10 +39,11 @@ internal fun MoeHomeCopyBlock(
     launchContent: @Composable (() -> Unit)? = null,
 ) {
     val greeting by remember(nowState) { derivedStateOf { moeGreetingText(nowState.value) } }
+    val animatedColor by animateColorAsState(greetingColor, tween(240), label = "moe_greeting_color")
     Column(modifier, Arrangement.spacedBy(MoeUi.Quote.contentGap)) {
         AppText(
             text = greeting,
-            color = greetingColor,
+            color = animatedColor,
             style = AppTheme.type.title1,
             fontWeight = FontWeight.Bold,
             fontSize = MoeUi.Quote.greetingSize,

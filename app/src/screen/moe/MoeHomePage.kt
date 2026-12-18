@@ -47,6 +47,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.core.util.PollingTimerSpecs
 import com.github.yumeyucca.yumebox.core.util.PollingTimers
 import com.github.yumeyucca.yumebox.presentation.component.recordAppPageBody
@@ -112,6 +113,7 @@ fun MoeHomePage(
     val moe by remember(appSettings) { derivedStateOf { appSettings.value.moeHome } }
     val moeHomeQuoteAuthor by appSettingsViewModel.moeHomeQuoteAuthor.state.collectAsState()
     val sidebarExpanded = moe.sidebarExpanded
+    val sidebarStyle by appSettingsViewModel.moeSidebarStyle.collectAsState()
     val statusBarSpacing by appSettingsViewModel.moeStatusBarSpacing.state.collectAsState()
 
     val statusBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -126,6 +128,8 @@ fun MoeHomePage(
     val batteryPercent = rememberMoeBatteryPercent(context)
     var showHomeSettingsSheet by remember { mutableStateOf(false) }
     var homeSettingsSession by remember { mutableIntStateOf(0) }
+    var sidebarDraft by remember(homeSettingsSession) { mutableStateOf<MoeSidebarStyle?>(null) }
+    val displayedSidebarStyle = if (showHomeSettingsSheet) sidebarDraft ?: sidebarStyle else sidebarStyle
     var showUpdateSheet by remember { mutableStateOf(false) }
     var wallpaperRefreshKey by remember { mutableIntStateOf(0) }
 
@@ -277,13 +281,14 @@ fun MoeHomePage(
 
     val layoutState =
         MoeHomeLayoutState(
-            wallpaperUri = wallpaperUri,
+            wallpaper = rememberMoeWallpaperSource(wallpaperUri, wallpaperRefreshKey + wallpaperRevision.toInt()),
             wallpaperZoom = wallpaperZoom,
             wallpaperBiasX = wallpaperBiasX,
             wallpaperBiasY = wallpaperBiasY,
             statusBarTop = statusBarTop,
             pageProgress = pageProgress,
             sidebarProgress = pageProgress,
+            sidebarStyle = displayedSidebarStyle,
             sidebarToggleProgress = animatedSidebarToggleProgressState,
             batteryPercent = batteryPercent,
             sidebarIcons = homeSidebarIcons,
@@ -326,10 +331,8 @@ fun MoeHomePage(
                 openUpdate = { showUpdateSheet = true },
             )
         }
-    CompositionLocalProvider(LocalWallpaperRefreshKey provides (wallpaperRefreshKey + wallpaperRevision.toInt())) {
-        Box(Modifier.fillMaxSize().recordAppPageBody()) {
-            with(actions) { MoeHomeLayout(layoutState, homeLayout) }
-        }
+    Box(Modifier.fillMaxSize().recordAppPageBody()) {
+        with(actions) { MoeHomeLayout(layoutState, homeLayout) }
     }
 
     MoeHomeSettingsSheet(
@@ -340,9 +343,12 @@ fun MoeHomePage(
                 quote = moe.moeHomeQuote,
                 author = moeHomeQuoteAuthor,
             ),
-        onSaveCopy = { edited ->
+        sidebarStyle = displayedSidebarStyle.takeIf { homeLayout == MoeHomeLayoutMode.Phone },
+        onSidebarChange = { sidebarDraft = it },
+        onSave = { edited ->
             appSettingsViewModel.onMoeHomeQuoteChange(edited.quote)
             appSettingsViewModel.onMoeHomeQuoteAuthorChange(edited.author)
+            sidebarDraft?.let(appSettingsViewModel::onMoeSidebarStyleChange)
         },
         onDismiss = { showHomeSettingsSheet = false },
     )

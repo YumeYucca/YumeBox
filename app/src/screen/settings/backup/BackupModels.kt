@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.screen.settings.backup
 
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
+import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.core.model.RunMode
@@ -95,6 +96,7 @@ data class AppSettingsBackup(
     val moeHomeQuote: String = "时间一分一秒流逝而去 终结一步一步迎面而来",
     val moeHomeQuoteAuthor: String = "恋文",
     val moeSidebarExpanded: Boolean = true,
+    val moeSidebarStyle: MoeSidebarStyle = MoeSidebarStyle(),
     val moeStatusBarSpacing: Boolean = false,
     val splitLeftRatio: Float = 0.42f,
     val pageScale: Float = 1.0f,

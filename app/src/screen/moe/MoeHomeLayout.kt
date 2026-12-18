@@ -39,21 +39,24 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.domain.model.TrafficData
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
+import com.github.yumeyucca.yumebox.presentation.theme.LocalAppBlurEnabled
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import kotlinx.coroutines.flow.StateFlow
 
 @Stable
 internal data class MoeHomeLayoutState(
-    val wallpaperUri: String,
+    val wallpaper: ResolvedWallpaperSource?,
     val wallpaperZoom: Float,
     val wallpaperBiasX: Float,
     val wallpaperBiasY: Float,
     val statusBarTop: Dp,
     val pageProgress: State<Float>,
+    val sidebarStyle: MoeSidebarStyle,
     val sidebarProgress: State<Float>,
     val sidebarToggleProgress: State<Float>,
     val batteryPercent: Int?,
@@ -115,7 +118,7 @@ internal fun MoeHomeLayout(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val greetingColor =
             rememberMoeWallpaperAccentColor(
-                wallpaperUri = state.wallpaperUri,
+                resolved = state.wallpaper,
                 surface = state.contentSurface,
                 fallback = AppTheme.scheme.accent,
             )
@@ -149,7 +152,6 @@ private fun BoxScope.MoePhoneHomeLayout(
     screenCorner: Dp,
 ) {
     val density = LocalDensity.current
-    val sidebarBackdrop = rememberAppLayerBackdrop()
     val sidebarWidth = maxWidth * MoeUi.Sidebar.fraction
     val contentStart = (sidebarWidth - MoeUi.Sidebar.contentOverlap).coerceAtLeast(UiDp.dp0)
     val sidebarDecorationWidth = maxOf(sidebarWidth, contentStart + screenCorner)
@@ -160,20 +162,30 @@ private fun BoxScope.MoePhoneHomeLayout(
             }
         }
     val sidebarVisible by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.001f } }
-    val blurEnabled by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.03f } }
     if (sidebarVisible) {
-        MoeWallpaperBackground(
-            wallpaperUri = state.wallpaperUri,
-            wallpaperZoom = state.wallpaperZoom,
-            wallpaperBiasX = state.wallpaperBiasX,
-            wallpaperBiasY = state.wallpaperBiasY,
-            qualityMode = MoeWallpaperQualityMode.BackgroundBlur,
-            modifier = Modifier.matchParentSize().appLayerBackdrop(sidebarBackdrop),
-        )
+        val effectsVisible by remember(sidebarState) { derivedStateOf { sidebarState.value > 0.03f } }
+        val useWallpaper = LocalAppBlurEnabled.current && appRuntimeShaderSupported()
+        val sidebarBackdrop = if (useWallpaper && effectsVisible) rememberAppLayerBackdrop() else null
+        if (useWallpaper) {
+            MoeWallpaperBackground(
+                resolved = state.wallpaper,
+                wallpaperZoom = state.wallpaperZoom,
+                wallpaperBiasX = state.wallpaperBiasX,
+                wallpaperBiasY = state.wallpaperBiasY,
+                qualityMode =
+                    if (state.sidebarStyle.blurRadiusDp > 0f) MoeWallpaperQualityMode.BackgroundBlur
+                    else MoeWallpaperQualityMode.Foreground,
+                modifier =
+                    Modifier.matchParentSize()
+                        .then(if (sidebarBackdrop != null) Modifier.appLayerBackdrop(sidebarBackdrop) else Modifier),
+            )
+        } else {
+            Box(Modifier.matchParentSize().background(state.contentSurface))
+        }
         MoeSidebarDecoration(
+            contentColor = if (useWallpaper) Color.White else AppTheme.scheme.content,
+            style = state.sidebarStyle,
             backdrop = sidebarBackdrop,
-            blurEnabled = blurEnabled,
-            blurProgress = 0.7f,
             modifier =
                 Modifier.align(Alignment.CenterStart).width(sidebarDecorationWidth).fillMaxHeight().graphicsLayer {
                     val s = sidebarState.value
@@ -323,7 +335,7 @@ private fun BoxScope.MoeHeroOverlay(
     headerContent: @Composable BoxScope.() -> Unit = {},
 ) {
     MoeWallpaperBackground(
-        wallpaperUri = state.wallpaperUri,
+        resolved = state.wallpaper,
         wallpaperZoom = state.wallpaperZoom,
         wallpaperBiasX = state.wallpaperBiasX,
         wallpaperBiasY = state.wallpaperBiasY,
@@ -462,12 +474,7 @@ private fun MoeTabletHomeLayout(
     val scrollState = rememberScrollState()
 
     Row(modifier = Modifier.fillMaxSize().background(state.contentSurface)) {
-        MoeSidebarDecoration(
-            backdrop = null,
-            blurEnabled = false,
-            blurProgress = 0f,
-            modifier = Modifier.width(TabletSidebarWidth).fillMaxHeight(),
-        ) {
+        MoeSidebarDecoration(modifier = Modifier.width(TabletSidebarWidth).fillMaxHeight()) {
             MoeSidebarClockContent(
                 state = state,
                 visibleWidth = TabletSidebarWidth,

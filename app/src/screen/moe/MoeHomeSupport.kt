@@ -27,6 +27,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -141,6 +142,8 @@ internal object MoeUi {
     }
 }
 
+internal val LocalMoeSidebarContentColor = compositionLocalOf { Color.White }
+
 @Composable
 internal fun MoeSidebarRail(
     topValue: String,
@@ -215,7 +218,7 @@ private fun MoeSidebarIconItemView(item: MoeSidebarIconItem) {
         AppIcon(
             imageVector = item.icon,
             contentDescription = null,
-            tint = Color.White.copy(alpha = MoeUi.Sidebar.iconAlpha),
+            tint = LocalMoeSidebarContentColor.current.copy(alpha = MoeUi.Sidebar.iconAlpha),
             modifier = Modifier.size(MoeUi.Sidebar.iconSize),
         )
     }
@@ -229,7 +232,7 @@ private fun MoeSidebarTimeValue(value: String) {
     ) {
         AppText(
             text = value,
-            color = Color.White.copy(alpha = MoeUi.Sidebar.timeAlpha),
+            color = LocalMoeSidebarContentColor.current.copy(alpha = MoeUi.Sidebar.timeAlpha),
             style = AppTheme.type.title1,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             fontSize = 43.sp,
@@ -252,7 +255,7 @@ private fun MoeSidebarStatusStack(
         MoeBatteryCapsule(percent = batteryPercent)
         AppText(
             text = batteryPercent?.let { "$it%" } ?: "--%",
-            color = Color.White.copy(alpha = MoeUi.Sidebar.statusAlpha),
+            color = LocalMoeSidebarContentColor.current.copy(alpha = MoeUi.Sidebar.statusAlpha),
             style = AppTheme.type.footnote1,
             fontSize = 12.sp,
             softWrap = false,
@@ -262,6 +265,7 @@ private fun MoeSidebarStatusStack(
 
 @Composable
 private fun MoeBatteryCapsule(percent: Int?) {
+    val color = LocalMoeSidebarContentColor.current
     val clampedPercent = percent?.coerceIn(0, 100) ?: 66
     val fillFraction = (clampedPercent / 100f).coerceIn(0.12f, 1f)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +274,7 @@ private fun MoeBatteryCapsule(percent: Int?) {
                 Modifier.width(MoeUi.Sidebar.batteryWidth)
                     .height(MoeUi.Sidebar.batteryHeight)
                     .clip(RoundedCornerShape(moeRadii.full))
-                    .background(Color.White.copy(alpha = 0.36f))
+                    .background(color.copy(alpha = 0.36f))
                     .padding(2.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -279,7 +283,7 @@ private fun MoeBatteryCapsule(percent: Int?) {
                     Modifier.fillMaxWidth(fillFraction)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(moeRadii.full))
-                        .background(Color.White.copy(alpha = 0.86f))
+                        .background(color.copy(alpha = 0.86f))
             )
         }
         Box(
@@ -287,7 +291,7 @@ private fun MoeBatteryCapsule(percent: Int?) {
                 Modifier.width(MoeUi.Sidebar.batteryKnobWidth)
                     .height(MoeUi.Sidebar.batteryHeight * 0.46f)
                     .clip(RoundedCornerShape(moeRadii.full))
-                    .background(Color.White.copy(alpha = 0.54f))
+                    .background(color.copy(alpha = 0.54f))
         )
     }
 }
@@ -298,7 +302,7 @@ private fun MoeSidebarDivider() {
         modifier =
             Modifier.width(MoeUi.Sidebar.dividerWidth)
                 .height(MoeUi.Sidebar.dividerHeight)
-                .background(Color.White.copy(alpha = MoeUi.Sidebar.dividerAlpha))
+                .background(LocalMoeSidebarContentColor.current.copy(alpha = MoeUi.Sidebar.dividerAlpha))
     )
 }
 

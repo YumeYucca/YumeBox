@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.github.yumeyucca.yumebox.R
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.component.AppBottomSheet
 import com.github.yumeyucca.yumebox.presentation.component.calculateWallpaperViewportLayout
@@ -71,7 +72,6 @@ import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.isDark
 import com.github.yumeyucca.yumebox.screen.home.HomeProxyControlState
 import com.github.yumeyucca.yumebox.screen.moe.LocalUseSystemWallpaper
-import com.github.yumeyucca.yumebox.screen.moe.LocalWallpaperRefreshKey
 import com.github.yumeyucca.yumebox.screen.moe.MoeHomeActions
 import com.github.yumeyucca.yumebox.screen.moe.MoeHomeLayout
 import com.github.yumeyucca.yumebox.screen.moe.MoeHomeLayoutMode
@@ -79,6 +79,7 @@ import com.github.yumeyucca.yumebox.screen.moe.MoeHomeLayoutState
 import com.github.yumeyucca.yumebox.screen.moe.MoeSidebarIconItem
 import com.github.yumeyucca.yumebox.screen.moe.MoeUi
 import com.github.yumeyucca.yumebox.screen.moe.SystemWallpaperPreferenceItem
+import com.github.yumeyucca.yumebox.screen.moe.rememberMoeWallpaperSource
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
@@ -124,6 +125,7 @@ fun MoeWallpaperCropScreen(
     val hapticFeedback = LocalHapticFeedback.current
     val settingsUi = viewModel.uiState.collectAsState()
     val moe by remember(settingsUi) { derivedStateOf { settingsUi.value.moeHome } }
+    val sidebarStyle by viewModel.moeSidebarStyle.collectAsState()
     val quoteAuthor by viewModel.moeHomeQuoteAuthor.state.collectAsState()
     val storedWallpaperUri by viewModel.moeWallpaperUri.state.collectAsState()
     val useSystemWallpaper by viewModel.useSystemWallpaper.state.collectAsState()
@@ -237,6 +239,7 @@ fun MoeWallpaperCropScreen(
                             biasX = viewportLayout.biasX,
                             biasY = viewportLayout.biasY,
                             sidebarExpanded = sidebarExpanded,
+                            sidebarStyle = sidebarStyle,
                             quote =
                                 moe.moeHomeQuote.ifBlank {
                                     YumeTxt.AppSettings.Interface.HomeQuoteDefault
@@ -399,6 +402,7 @@ private fun HomePreview(
     biasX: Float,
     biasY: Float,
     sidebarExpanded: Boolean,
+    sidebarStyle: MoeSidebarStyle,
     quote: String,
     quoteAuthor: String,
     isDarkSurface: Boolean,
@@ -432,12 +436,13 @@ private fun HomePreview(
     }
     val state =
         MoeHomeLayoutState(
-            wallpaperUri = wallpaperUri,
+            wallpaper = rememberMoeWallpaperSource(wallpaperUri, refreshKey = 0),
             wallpaperZoom = zoom,
             wallpaperBiasX = biasX,
             wallpaperBiasY = biasY,
             statusBarTop = statusBarTop,
             pageProgress = settledProgress,
+            sidebarStyle = sidebarStyle,
             sidebarProgress = settledProgress,
             sidebarToggleProgress = sidebarToggleProgressState,
             batteryPercent = null,
@@ -457,9 +462,7 @@ private fun HomePreview(
             hasUpdate = false,
         )
 
-    CompositionLocalProvider(LocalWallpaperRefreshKey provides 0) {
-        with(actions) { MoeHomeLayout(state, MoeHomeLayoutMode.Phone) }
-    }
+    with(actions) { MoeHomeLayout(state, MoeHomeLayoutMode.Phone) }
 }
 
 @Composable
