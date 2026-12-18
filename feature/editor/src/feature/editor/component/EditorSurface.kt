@@ -53,6 +53,7 @@ internal fun EditorSurface(
     onDiscard: () -> Unit = {},
     editable: Boolean = true,
     saving: Boolean = false,
+    extraAction: (@Composable () -> Unit)? = null,
     onSave: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
@@ -89,6 +90,7 @@ internal fun EditorSurface(
                 enabled = !saving,
                 onTextChange = onTextChange,
                 onSave = onSave,
+                extraAction = extraAction,
                 onSearch = { if (searching) dismissSearch() else searching = true },
                 wordWrap = wordWrap,
                 onWordWrap = { wordWrap = !wordWrap },

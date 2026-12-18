@@ -48,6 +48,7 @@ fun ConfigPreviewScreen(
     title: String = YumeTxt.Editor.Title.Preview,
     initialContent: String = "",
     language: LanguageScope = LanguageScope.Yaml,
+    extraAction: (@Composable () -> Unit)? = null,
     onSave: (suspend (String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -95,6 +96,7 @@ fun ConfigPreviewScreen(
         onNavigateUp = navigator::navigateUp,
         editable = onSave != null,
         saving = isSaving,
+        extraAction = extraAction,
         onSave = if (onSave == null) null else saveContent,
     )
 }

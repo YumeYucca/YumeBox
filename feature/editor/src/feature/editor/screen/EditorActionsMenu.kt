@@ -78,6 +78,7 @@ internal fun EditorActionsMenu(
     enabled: Boolean,
     onTextChange: (String) -> Unit,
     onSave: (() -> Unit)?,
+    extraAction: (@Composable () -> Unit)?,
     onSearch: () -> Unit,
     wordWrap: Boolean,
     onWordWrap: () -> Unit,
@@ -100,6 +101,7 @@ internal fun EditorActionsMenu(
     val effectiveEnabled = enabled && !formatting
     Box(modifier.onGloballyPositioned { anchorCoords[0] = it }) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            extraAction?.invoke()
             if (onSave != null) {
                 AppBarIconButton(onClick = onSave, enabled = effectiveEnabled) {
                     AppIcon(Lucide.Check, contentDescription = strings.Action.Save, tint = GlasmioTheme.colors.content)
