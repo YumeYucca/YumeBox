@@ -46,7 +46,6 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.Socket
 import java.util.*
 import java.util.concurrent.ArrayBlockingQueue
@@ -131,10 +130,10 @@ internal fun prepareControllerPlan(
     val httpOnly = shellAbi >= 3 && effectiveChannel == ControlChannel.Http
 
     val sockPath = if (httpOnly) null else sockFile.absolutePath
-    val configuredLoopbackAddress = configuredLoopbackController(config)
+    val configuredControllerAddress = controllerAddressFromConfig(config)
     val httpAddress =
         if (httpOnly || allowFallbackHttp) {
-            configuredLoopbackAddress ?: "127.0.0.1:${allocateLoopbackPort()}"
+            configuredControllerAddress
         } else {
             null
         }
@@ -190,25 +189,19 @@ internal suspend fun <T> probeWithFallback(
     }
 }
 
-private fun allocateLoopbackPort(): Int =
-    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { socket -> socket.localPort }
-
-/** Reuse a profile's loopback controller port so browser dashboards keep their configured address. */
-private fun configuredLoopbackController(yaml: String): String? {
+/** Reuse the profile's configured HTTP controller address for browser dashboards. */
+private fun controllerAddressFromConfig(yaml: String): String? {
     val raw =
         yaml.lineSequence()
             .firstOrNull { it.trimStart().startsWith("external-controller:") }
             ?.substringAfter(":")
+            ?.substringBefore("#")
             ?.trim()
             ?.trim('"', '\'')
             ?.takeIf(String::isNotBlank)
             ?: return null
-    val host = raw.substringBeforeLast(':', missingDelimiterValue = "").trim().lowercase()
     val port = raw.substringAfterLast(':', missingDelimiterValue = "").toIntOrNull()
-    return raw.takeIf {
-        port != null && port in 1..65535 &&
-            (host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]")
-    }
+    return raw.takeIf { port != null && port in 1..65535 }
 }
 
 /** Tun fd created only after the previous core has exited. */
