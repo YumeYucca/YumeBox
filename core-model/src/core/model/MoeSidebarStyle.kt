@@ -25,11 +25,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MoeSidebarStyle(
     val blend: Blend = Blend.ColoredThick,
-    val blurRadiusDp: Float = 40f,
-    val noiseCoefficient: Float = 0.0045f,
-    val brightness: Float = 0f,
-    val contrast: Float = 1f,
-    val saturation: Float = 1f,
+    val blurRadiusDp: Float = 48f,
+    val noiseCoefficient: Float = 0.0035f,
+    val brightness: Float = -0.3f,
+    val contrast: Float = 0.9f,
+    val saturation: Float = 1.15f,
 ) {
     init {
         require(blurRadiusDp in RadiusRange && noiseCoefficient in NoiseRange)

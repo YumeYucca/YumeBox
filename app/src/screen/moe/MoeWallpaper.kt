@@ -64,7 +64,7 @@ internal data class ResolvedWallpaperSource(
     val bounds: Pair<Int, Int>?,
 )
 
-private val bundledWallpaper = ResolvedWallpaperSource(newResourceUri(R.raw.wallpaper), "bundled", null)
+private val bundledWallpaper = ResolvedWallpaperSource(newResourceUri(R.raw.wallpaper), "bundled-butterfly", null)
 private val wallpaperAccentCache = LruCache<String, Color>(16)
 
 @Composable
