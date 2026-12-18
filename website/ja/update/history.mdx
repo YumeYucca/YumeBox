@@ -7,7 +7,7 @@ icon: clock
 
 <Card title="GitHub Releases" icon="download" horizontal href="https://github.com/YumeYucca/YumeBox/releases" />
 
-<Update label="2026-12-17" tags={["機能更新","最適化","修正"]} description="v1.0.0">
+<Update label="2026-12-19" tags={["機能更新","最適化","修正"]} description="v1.0.0">
   ## 変更
 
   - **破壊的変更：ルールページ、ログページ、AGE キー生成器とそのディープリンク入口を削除し、プロバイダーリストをプロキシページに統合**
@@ -46,6 +46,12 @@ icon: clock
   - アーキテクチャを再構築：アプリの依存関係を Koin で注入し、純 JVM のシームとランタイム転送層でモジュールグラフを強制、画面状態を共有プレゼンテーション契約に統合
   - ビルドとリリースの流れを刷新：モジュールを Gradle KTS に移行し、ツールチェーンと ktfmt プラグインを固定・分離、Glasmio と lucide-compose を公開アーティファクトから取得、CI を Java 21 に変更、ネイティブビルドとパッケージングでカーネルチャネル（Alpha を含む）の明示選択とカーネルの累計ダウンロード統計に対応
   - analytics パッケージと Guava の Dependabot セキュリティ警告を修正し、依存関係のバージョンを更新
+
+  - ホームサイドバーの外観カスタマイズを追加：ブレンドモード、ぼかし半径、ノイズ、明るさ、コントラスト、彩度、編集シートのリセットで既定値に復元
+  - 概要ページにランタイムログビューアを追加
+  - ホームサイドバーと概要ページのロゴがグローバルのぼかしスイッチの影響を受けないように修正
+  - コントローラー起動を修正：設定された `external-controller` のアドレスとシークレットに従い、HTTPS パネルからローカル HTTP コントローラーへのアクセスを許可し、絵文字を含むプロファイルの解析失敗を回避
+  - プロファイル追加シートの高さアニメーションを追加し、エディターの操作メニューに追加アクション枠を追加
 
   **Full Changelog**: [https://github.com/YumeYucca/YumeBox/compare/v0.7.1...v1.0.0](https://github.com/YumeYucca/YumeBox/compare/v0.7.1...v1.0.0)
 </Update>

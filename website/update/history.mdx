@@ -7,7 +7,7 @@ icon: clock
 
 <Card title="GitHub Releases" icon="download" horizontal href="https://github.com/YumeYucca/YumeBox/releases" />
 
-<Update label="2026-12-17" tags={["功能更新","优化","修复"]} description="v1.0.0">
+<Update label="2026-12-19" tags={["功能更新","优化","修复"]} description="v1.0.0">
   ## 更改
 
   - **破坏性更新：移除规则页、日志页、AGE 密钥生成器及其深链入口；提供商列表并入代理页**
@@ -46,6 +46,12 @@ icon: clock
   - 重构架构：应用依赖改由 Koin 注入，通过纯 JVM 边界与运行时传输层强制模块依赖图，页面状态统一到共享的展示层契约
   - 刷新构建与发布流程：模块迁移到 Gradle KTS，固定并拆分工具链与 ktfmt 插件，Glasmio 与 lucide-compose 改用已发布构件，CI 目标改为 Java 21，原生构建与打包支持显式选择内核通道（含 Alpha 通道）并统计内核累计下载量
   - 修复 analytics 依赖与 Guava 的 Dependabot 安全告警并更新依赖版本
+
+  - 新增首页侧边栏外观自定义：混色模式、模糊半径、噪点、亮度、对比度和饱和度，编辑面板重置按钮可恢复默认
+  - 新增关于页运行日志查看器
+  - 首页侧边栏和关于页图标不再受全局模糊开关影响
+  - 修复控制器启动：按配置使用 `external-controller` 地址与密钥，支持从 HTTPS 面板访问本地 HTTP 控制器，避免解析含 emoji 的配置失败
+  - 优化配置添加弹窗高度动画；编辑器操作菜单支持额外操作
 
   **Full Changelog**: [https://github.com/YumeYucca/YumeBox/compare/v0.7.1...v1.0.0](https://github.com/YumeYucca/YumeBox/compare/v0.7.1...v1.0.0)
 </Update>

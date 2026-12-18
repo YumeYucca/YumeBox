@@ -36,6 +36,11 @@
 - Refactored the architecture: Koin injects app dependencies, the module graph is enforced with pure-JVM seams and a runtime transport layer, and screen state converges on shared presentation contracts
 - Refreshed the build and release pipeline: modules migrated to Gradle KTS, the toolchain and ktfmt plugin were pinned and split, Glasmio and lucide-compose use published artifacts, CI targets Java 21, and native builds and packaging gained explicit kernel channel selection (including the Alpha channel) with cumulative kernel download stats
 - Fixed Dependabot security alerts for analytics packages and Guava and refreshed dependency versions
+- Added home sidebar appearance customization: blend mode, blur radius, noise, brightness, contrast, and saturation, with reset-to-defaults in the edit sheet
+- Added a runtime log viewer on the About page
+- Kept the home sidebar and About page logo independent of the global blur switch
+- Fixed controller startup: honor the configured `external-controller` address and secret, allow the local HTTP controller from HTTPS panels, and avoid failing to parse emoji-bearing profiles
+- Animated the profile add sheet height and added an extra action slot to the editor action menu
 
 **Full Changelog**: [https://github.com/YumeYucca/YumeBox/compare/v0.7.1...v1.0.0](https://github.com/YumeYucca/YumeBox/compare/v0.7.1...v1.0.0)
 
