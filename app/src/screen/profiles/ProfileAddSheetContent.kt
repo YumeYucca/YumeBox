@@ -35,14 +35,20 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.util.lerp
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.component.AppProgress
@@ -188,13 +194,8 @@ internal fun ProfileAddSheetContent(
         LaunchedEffect(pager.isScrollInProgress) {
             if (pager.isScrollInProgress) focus.clearFocus(force = true)
         }
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            userScrollEnabled = !busy,
-        ) { page ->
-            if (page == ConfigTab.Subscription.ordinal) {
+        ConfigFormPager(pager, enabled = !busy) { page ->
+            if (page == ConfigTab.Subscription) {
                 ProfileFormContent(
                     selectedImportType = selectedImportType,
                     form = form,
@@ -206,5 +207,31 @@ internal fun ProfileAddSheetContent(
                 OverrideFormContent(overrideForm)
             }
         }
+    }
+}
+
+@Composable
+private fun ConfigFormPager(pager: PagerState, enabled: Boolean, content: @Composable (ConfigTab) -> Unit) {
+    val heights = remember(pager) { Array(ConfigTab.entries.size) { mutableIntStateOf(0) } }
+    HorizontalPager(
+        state = pager,
+        // The pager reports the tallest measured page. Keep both forms measured and follow the swipe instead.
+        beyondViewportPageCount = 1,
+        modifier =
+            Modifier.fillMaxWidth().clipToBounds().layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val progress = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                val height =
+                    lerp(
+                        heights[ConfigTab.Subscription.ordinal].intValue,
+                        heights[ConfigTab.Overrides.ordinal].intValue,
+                        progress,
+                    )
+                layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, 0) }
+            },
+        verticalAlignment = Alignment.Top,
+        userScrollEnabled = enabled,
+    ) { page ->
+        Box(Modifier.onSizeChanged { heights[page].intValue = it.height }) { content(ConfigTab.entries[page]) }
     }
 }
