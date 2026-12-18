@@ -34,6 +34,7 @@ import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
+import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
@@ -71,11 +72,14 @@ data class CoreEndpoint(
     val httpSecret: String = secret,
     @Volatile var activeHttp: Boolean = sock == null && httpAddress != null,
 ) {
+    val httpClientAddress: String?
+        get() = httpAddress?.let(::controllerClientAddress)
+
     val useHttp: Boolean
         get() = activeHttp && !httpAddress.isNullOrBlank()
 
     val activeBaseUrl: String
-        get() = if (useHttp) "http://$httpAddress" else "http://localhost"
+        get() = if (useHttp) "http://${httpClientAddress ?: httpAddress}" else "http://localhost"
 
     val activeSecret: String
         get() = if (useHttp) httpSecret else secret
@@ -191,17 +195,26 @@ internal suspend fun <T> probeWithFallback(
 
 /** Reuse the profile's configured HTTP controller address for browser dashboards. */
 private fun controllerAddressFromConfig(yaml: String): String? {
-    val raw =
-        yaml.lineSequence()
-            .firstOrNull { it.trimStart().startsWith("external-controller:") }
-            ?.substringAfter(":")
-            ?.substringBefore("#")
-            ?.trim()
-            ?.trim('"', '\'')
-            ?.takeIf(String::isNotBlank)
-            ?: return null
-    val port = raw.substringAfterLast(':', missingDelimiterValue = "").toIntOrNull()
-    return raw.takeIf { port != null && port in 1..65535 }
+    val value = YamlCodec.loadMap(yaml)["external-controller"]
+    return (value as? String)?.trim()?.takeIf(String::isNotBlank)
+}
+
+/** A wildcard bind address listens on every interface but is not a useful browser destination. */
+private fun controllerClientAddress(address: String): String {
+    val separator = if (address.startsWith('[')) address.indexOf("]:") + 1 else address.lastIndexOf(':')
+    if (separator <= 0) return address
+    val host = address.substring(0, separator).removePrefix("[").removeSuffix("]")
+    val port = address.substring(separator + 1).toIntOrNull() ?: return address
+    val clientHost =
+        when (host.trim().lowercase()) {
+            "",
+            "*",
+            "0.0.0.0",
+            "::" -> "127.0.0.1"
+            else -> host
+        }
+    val hostPart = if (clientHost.contains(':') && !clientHost.startsWith('[')) "[$clientHost]" else clientHost
+    return "$hostPart:$port"
 }
 
 /** Tun fd created only after the previous core has exited. */
@@ -783,9 +796,9 @@ class CoreProcess(
         /** The loopback HTTP endpoint for the built-in dashboards, when a local core is running. */
         fun localControllerBackend(): RemoteBackend? {
             val endpoint = current ?: return null
-            val address = endpoint.httpAddress ?: return null
-            val separator = address.lastIndexOf(':')
-            if (separator <= 0) return null
+            val address = endpoint.httpClientAddress ?: return null
+            val separator = if (address.startsWith('[')) address.indexOf("]:") + 1 else address.lastIndexOf(':')
+            if (separator < 0) return null
             val host = address.substring(0, separator).removePrefix("[").removeSuffix("]")
             val port = address.substring(separator + 1).toIntOrNull() ?: return null
             return RemoteBackend(
