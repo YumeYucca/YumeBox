@@ -742,8 +742,12 @@ static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
     bool supports_unix = declares_unix || !declares_http;
     bool supports_http = declares_http;
     if (controller_sock != NULL && controller_sock[0] != '\0' && supports_unix) {
-        controller_http = NULL;
-        controller_secret = NULL;
+        // A v3 kernel may expose both transports. Unix IPC remains the in-process path while
+        // loopback HTTP keeps local browser dashboards usable. Older kernels still use IPC only.
+        if (controller_http == NULL || controller_http[0] == '\0' || !supports_http) {
+            controller_http = NULL;
+            controller_secret = NULL;
+        }
     } else if (controller_http != NULL && controller_http[0] != '\0' && supports_http) {
         controller_sock = NULL;
     } else if (controller_sock != NULL && controller_sock[0] != '\0') {

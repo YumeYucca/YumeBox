@@ -87,7 +87,8 @@ func run(opts options, bindings hostBindings, rawConfig []byte) error {
 		cfg.Controller.ExternalControllerUnix = ""
 		if opts.controller != "" {
 			cfg.Controller.ExternalControllerUnix = opts.controller
-		} else {
+		}
+		if opts.controllerHttp != "" {
 			cfg.Controller.ExternalController = opts.controllerHttp
 			if opts.controllerSecret != "" {
 				cfg.Controller.Secret = opts.controllerSecret

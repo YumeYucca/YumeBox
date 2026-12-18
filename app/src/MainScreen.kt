@@ -35,6 +35,7 @@ import com.github.yumeyucca.yumebox.app.util.requiresLocalNetworkPermission
 import com.github.yumeyucca.yumebox.data.model.SubStorePanel
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.navigation.LocalDetailNavigator
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
@@ -103,7 +104,7 @@ internal fun MainScreen(
                 panelUrl
                     .takeIf { it.isNotBlank() }
                     ?.let { panel ->
-                        val backend = remoteControllerStore.activeBackend()
+                        val backend = remoteControllerStore.activeBackend() ?: CoreProcess.localControllerBackend()
                         val targetUrl = backend?.let { buildRemotePanelUrl(panel, it) } ?: panel
                         localNetworkGate.run(
                             requiresPermission = backend?.requiresLocalNetworkPermission() == true,

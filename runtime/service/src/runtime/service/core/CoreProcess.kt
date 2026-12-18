@@ -32,6 +32,7 @@ import com.github.yumeyucca.yumebox.core.bridge.Channel
 import com.github.yumeyucca.yumebox.core.bridge.NativeProcess
 import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
+import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
@@ -47,7 +48,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.security.SecureRandom
 import java.util.*
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutorService
@@ -131,8 +131,14 @@ internal fun prepareControllerPlan(
     val httpOnly = shellAbi >= 3 && effectiveChannel == ControlChannel.Http
 
     val sockPath = if (httpOnly) null else sockFile.absolutePath
-    val httpAddress = if (httpOnly || allowFallbackHttp) "127.0.0.1:${allocateLoopbackPort()}" else null
-    val httpSecret = if (httpAddress != null) configSecret.ifBlank { generateControllerSecret() } else configSecret
+    val configuredLoopbackAddress = configuredLoopbackController(config)
+    val httpAddress =
+        if (httpOnly || allowFallbackHttp) {
+            configuredLoopbackAddress ?: "127.0.0.1:${allocateLoopbackPort()}"
+        } else {
+            null
+        }
+    val httpSecret = configSecret
 
     val args = buildList {
         if (sockPath != null) {
@@ -187,10 +193,22 @@ internal suspend fun <T> probeWithFallback(
 private fun allocateLoopbackPort(): Int =
     ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { socket -> socket.localPort }
 
-private fun generateControllerSecret(): String {
-    val bytes = ByteArray(16)
-    SecureRandom().nextBytes(bytes)
-    return bytes.joinToString("") { "%02x".format(it) }
+/** Reuse a profile's loopback controller port so browser dashboards keep their configured address. */
+private fun configuredLoopbackController(yaml: String): String? {
+    val raw =
+        yaml.lineSequence()
+            .firstOrNull { it.trimStart().startsWith("external-controller:") }
+            ?.substringAfter(":")
+            ?.trim()
+            ?.trim('"', '\'')
+            ?.takeIf(String::isNotBlank)
+            ?: return null
+    val host = raw.substringBeforeLast(':', missingDelimiterValue = "").trim().lowercase()
+    val port = raw.substringAfterLast(':', missingDelimiterValue = "").toIntOrNull()
+    return raw.takeIf {
+        port != null && port in 1..65535 &&
+            (host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]")
+    }
 }
 
 /** Tun fd created only after the previous core has exited. */
@@ -602,7 +620,7 @@ class CoreProcess(
                 mode = mode,
                 startTimeTicks = rootDaemonProbe.startTimeTicks(pid) ?: 0L,
                 launchedAt = System.currentTimeMillis(),
-                controllerHttp = if (plan.endpoint.useHttp) plan.endpoint.httpAddress.orEmpty() else "",
+                controllerHttp = plan.endpoint.httpAddress.orEmpty(),
             )
         rootDaemonState.saveFileProviders(plan.endpoint.fileProviders)
         rootDaemonProbe.commit(record)
@@ -769,6 +787,23 @@ class CoreProcess(
                 controller?.invalidateProviderList()
             }
 
+        /** The loopback HTTP endpoint for the built-in dashboards, when a local core is running. */
+        fun localControllerBackend(): RemoteBackend? {
+            val endpoint = current ?: return null
+            val address = endpoint.httpAddress ?: return null
+            val separator = address.lastIndexOf(':')
+            if (separator <= 0) return null
+            val host = address.substring(0, separator).removePrefix("[").removeSuffix("]")
+            val port = address.substring(separator + 1).toIntOrNull() ?: return null
+            return RemoteBackend(
+                id = "local-core",
+                name = "YumeBox",
+                host = host,
+                port = port,
+                secret = endpoint.httpSecret,
+            )
+        }
+
         /** The running core child, tracked statically for timeout recovery (see [killRunning]). */
         @Volatile private var running: NativeProcess? = null
 
@@ -925,7 +960,7 @@ class CoreProcess(
         ) {
             val endpoint = current ?: return
             val record = rootDaemonState.load() ?: return
-            val httpAddress = if (endpoint.useHttp) endpoint.httpAddress.orEmpty() else ""
+            val httpAddress = endpoint.httpAddress.orEmpty()
             val secret = endpoint.activeSecret
             if (record.controllerHttp == httpAddress && record.secret == secret) return
             rootDaemonProbe.commit(record.copy(controllerHttp = httpAddress, secret = secret))
