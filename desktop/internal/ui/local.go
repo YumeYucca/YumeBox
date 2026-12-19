@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package ui
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/YumeYucca/YumeBox-Desktop/internal/controller"
+	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
+	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
+	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+)
+
+func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg storage.Settings, preview bool) (completion, error) {
+	state, err := a.core.Start(ctx, p, key, cfg, preview)
+	if state.Phase != engine.Running {
+		return func() { a.bind(nil, nil, state, false) }, err
+	}
+	c, e := controller.New(state.Endpoint, state.Secret)
+	if e != nil {
+		return nil, e
+	}
+	snap, e := c.Read(ctx)
+	if ctx.Err() != nil && err == nil {
+		stopErr := a.core.Stop()
+		state = a.core.Snapshot()
+		return func() { a.bind(nil, nil, state, false) }, errors.Join(ctx.Err(), stopErr)
+	}
+	return func() {
+		a.bind(c, snap, state, false)
+		if e != nil {
+			a.problem.Set("节点刷新失败，请重试")
+		}
+	}, err
+}
+
+func (a *workspace) start(preview bool) {
+	if !preview {
+		a.watch.monitor.Manual()
+	}
+	a.restartAttempts = 0
+	a.launchCurrent(preview)
+}
+
+func (a *workspace) launchCurrent(preview bool) {
+	a.restartAt = time.Time{}
+	if a.busy.Peek() || a.remote.Peek() {
+		return
+	}
+	p, ok := a.library.Peek().Current()
+	if !ok {
+		a.edit(profile.New(""))
+		return
+	}
+	key := a.keys[p.ID]
+	cfg := a.cfg.Peek()
+	if p.Encrypted() && key == "" {
+		a.edit(p)
+		a.problem.Set("请输入 AGE 密钥并保存后启动")
+		return
+	}
+	title := "启动内核"
+	if preview {
+		title = "预览节点"
+	} else if a.local.Peek().Phase == engine.Running {
+		title = "重新加载配置"
+	}
+	retry := a.restartAttempts > 0
+	a.run(title, func(ctx context.Context) (completion, error) {
+		apply, err := a.launch(ctx, p, key, cfg, preview)
+		if retry && err != nil && ctx.Err() == nil {
+			return func() {
+				if apply != nil {
+					apply()
+				}
+				a.scheduleRestart()
+			}, err
+		}
+		return apply, err
+	})
+}
+
+func (a *workspace) stop() {
+	a.watch.monitor.Manual()
+	a.restartAt = time.Time{}
+	a.restartAttempts = 0
+	if a.busy.Peek() {
+		if a.cancel != nil {
+			a.cancel()
+		}
+		return
+	}
+	if a.remote.Peek() {
+		a.detach()
+		return
+	}
+	a.run("正在停止", func(ctx context.Context) (completion, error) {
+		err := a.core.Stop()
+		state := a.core.Snapshot()
+		return func() { a.bind(nil, nil, state, false) }, err
+	})
+}
+
+func (a *workspace) toggle() {
+	if !a.restartAt.IsZero() || a.remote.Peek() || a.busy.Peek() || a.local.Peek().Phase == engine.Running && !a.local.Peek().Preview {
+		a.stop()
+		return
+	}
+	a.start(false)
+}
