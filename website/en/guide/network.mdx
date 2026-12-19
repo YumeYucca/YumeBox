@@ -1,0 +1,60 @@
+---
+title: Network settings
+sidebarTitle: Network settings
+icon: network
+---
+
+Network settings live in **Settings → Network Settings**. From top to bottom the page shows **Run mode**, **Advanced options**, and **Kernel**.
+
+## Run mode
+
+Tap **Current mode** to pick a run mode from the dropdown:
+
+<ResponseField name="Vpn Service">
+  Permission VPN; Availability Always available; System VPN global proxy, best compatibility
+</ResponseField>
+
+<ResponseField name="Tun">
+  Permission Root; Availability YumeBox has usable root access; Creates a virtual network interface, better performance
+</ResponseField>
+
+<ResponseField name="eBPF">
+  Permission Root, eBPF; Availability Root access and an active kernel with eBPF support; eBPF forwarding proxy, currently `alpha`
+</ResponseField>
+
+- Modes whose requirements are not met are greyed out in the list instead of hidden.
+- Changing the run mode affects the next start and the currently running core.
+- If the mode is eBPF and you switch to a kernel without eBPF support, the app falls back to Tun (with root) or Vpn Service automatically.
+- Note: `Vpn Service has the best compatibility; Tun and eBPF perform better but require root`.
+
+See [Service configuration](/en/guide/runtime) for the options of each mode.
+
+## Advanced options
+
+<ResponseField name="Service configuration">
+  Opens the options page for the current run mode (Vpn Service and Tun have separate pages). eBPF has no separate page, so this row is disabled
+</ResponseField>
+
+<ResponseField name="Disable all overrides">
+  Run the original profile directly (including its Tun and eBPF fields) without applying any built-in, YAML, or JavaScript overrides
+</ResponseField>
+
+With **Disable all overrides** enabled, Tun / eBPF fields in the profile take effect as-is. Make sure the profile content is valid.
+
+## Kernel
+
+The kernel section contains **Current kernel**, **Control channel**, and **Fetch latest kernels**. See [Kernel switching](/en/guide/kernel).
+
+
+- **Access control** is not on the network settings page; it has its own entry under **Settings → Access Control**. See [Access control](/en/guide/access-control).
+- **Wi-Fi automation** is at the bottom of **Service configuration → Vpn Service** and only works in `Vpn Service` mode. See [Wi-Fi automation](/en/guide/wifi-automation).
+
+## Common errors
+
+<ResponseField name="VPN permission denied">
+  System VPN permission was not granted when starting Vpn Service mode
+</ResponseField>
+
+<ResponseField name="Root mode requires YumeBox to have usable root access">
+  Root access is unavailable when selecting Tun / eBPF or starting a root mode
+</ResponseField>

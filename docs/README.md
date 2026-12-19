@@ -1,22 +1,20 @@
 # YumeBox
 
-YumeBox 的 README 内容现已迁移至：
+**English** · [简体中文](./README_ZH.md) · [日本語](./README_JA.md) · [Русский](./README_RU.md)
 
-**https://yumebox.yumeyuka.moe**
+[Documentation](https://yumebox.yumeyuka.moe/en/index) · [Quick start](https://yumebox.yumeyuka.moe/en/guide/quickstart) · [Build from source](https://yumebox.yumeyuka.moe/en/guide/build) · [Overrides](https://yumebox.yumeyuka.moe/en/override/overview)
 
-请前往上述网站查看项目介绍、使用说明、构建步骤、覆写语法和常见问题
+## Sponsors
 
-## 赞助
+**Fengdu API Hub · AI API Services**
 
-**风度中转站 · AI API 服务**
+Special thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project!
 
-感谢 **风度中转站** 为本项目提供 AI Token 额度赞助！
+One API, access to multiple leading AI models.
 
-一个 API，接入多种主流 AI 模型。
+- AI-powered coding, code reviews, and software development
+- Research analysis, academic writing assistance, and model evaluation
+- Model quality monitoring with transparent usage tracking
+- Daily check-ins to earn free API credits
 
-- AI 编程、代码审查、项目开发
-- 科研分析、论文辅助、模型评测
-- 模型质量监测，用量清晰可查
-- 每日签到领取调用额度
-
-**立即注册体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
+**Try it now →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)

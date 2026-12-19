@@ -1,0 +1,44 @@
+---
+title: External controller
+sidebarTitle: External controller
+icon: server
+---
+
+External controller is in **Settings → External Controller** (a standalone page).
+
+With **External controller** enabled, this device takes over control of a remote core (such as a soft router or LAN device) and changes its running state through its API. Enabling it pauses the local core, so make sure the backend is reachable.
+
+## External control
+
+<ResponseField name="External controller">
+  Master switch; cannot be enabled without a backend. When enabled it requests LAN access permission when needed (Android 17 / API 37 and above require `ACCESS_LOCAL_NETWORK` for LAN addresses)
+</ResponseField>
+
+## Backend and protocol
+
+Shown once a backend exists:
+
+<ResponseField name="Control backend">
+  Choose which added backend to control; shown as `host:port` when no name was given
+</ResponseField>
+
+<ResponseField name="Protocol">
+  `HTTP` or `HTTPS`, must match the backend service; applies immediately when changed
+</ResponseField>
+
+## Backend management
+
+<ResponseField name="Add backend">
+  Enter name, IP / host, port (`1`–`65535`), and secret (optional); protocol defaults to `HTTP`
+</ResponseField>
+
+<ResponseField name="Edit backend">
+  Edit the currently selected backend, or delete it
+</ResponseField>
+
+- The first added backend automatically becomes the active control backend.
+- Deleting the active backend switches to the first remaining backend; if none remain, the external controller is turned off.
+- IPv6 literals are supported as the host (brackets are added automatically).
+- Changes to the active backend, protocol, or switch apply to the runtime immediately.
+
+In External Controller mode the local core is paused and notifications are not delivered as HyperOS Super Island.

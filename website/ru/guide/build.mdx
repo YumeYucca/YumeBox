@@ -10,7 +10,7 @@ keywords:
   - Go
 ---
 
-<Info>Итоговый APK нужно собирать через точку входа `packaging`; перед первой сборкой подготовьте нативные компоненты.</Info>
+Итоговый APK нужно собирать через точку входа `packaging`; перед первой сборкой подготовьте нативные компоненты.
 
 ## Требования
 
@@ -272,7 +272,7 @@ key.password=<key-password>
 | `key.alias` | Псевдоним ключа подписи |
 | `key.password` | Пароль ключа |
 
-<Info>Не коммитьте `release.keystore` и `signing.properties`.</Info>
+Не коммитьте `release.keystore` и `signing.properties`.
 
 Неподписанный APK создаётся только при явном `--allow-unsigned` и отсутствии `signing.properties`; такой APK нельзя установить через `adb install`, и CI этот вариант не использует.
 

@@ -32,7 +32,19 @@
 							},
 							{
 								"group": "指南",
-								"pages": ["/guide/quickstart", "/guide/runtime"]
+								"pages": [
+									"/guide/quickstart",
+									"/guide/features",
+									"/guide/network",
+									"/guide/kernel",
+									"/guide/runtime",
+									"/guide/app-settings",
+									"/guide/notifications",
+									"/guide/access-control",
+									"/guide/wifi-automation",
+									"/guide/remote-controller",
+									"/guide/extensions"
+								]
 							},
 							{
 								"group": "覆写",
@@ -179,7 +191,19 @@
 							},
 							{
 								"group": "Guides",
-								"pages": ["/en/guide/quickstart", "/en/guide/runtime"]
+								"pages": [
+									"/en/guide/quickstart",
+									"/en/guide/features",
+									"/en/guide/network",
+									"/en/guide/kernel",
+									"/en/guide/runtime",
+									"/en/guide/app-settings",
+									"/en/guide/notifications",
+									"/en/guide/access-control",
+									"/en/guide/wifi-automation",
+									"/en/guide/remote-controller",
+									"/en/guide/extensions"
+								]
 							},
 							{
 								"group": "Overrides",
@@ -326,7 +350,19 @@
 							},
 							{
 								"group": "ガイド",
-								"pages": ["/ja/guide/quickstart", "/ja/guide/runtime"]
+								"pages": [
+									"/ja/guide/quickstart",
+									"/ja/guide/features",
+									"/ja/guide/network",
+									"/ja/guide/kernel",
+									"/ja/guide/runtime",
+									"/ja/guide/app-settings",
+									"/ja/guide/notifications",
+									"/ja/guide/access-control",
+									"/ja/guide/wifi-automation",
+									"/ja/guide/remote-controller",
+									"/ja/guide/extensions"
+								]
 							},
 							{
 								"group": "オーバーライド",
@@ -374,7 +410,19 @@
 							},
 							{
 								"group": "Руководства",
-								"pages": ["/ru/guide/quickstart", "/ru/guide/runtime"]
+								"pages": [
+									"/ru/guide/quickstart",
+									"/ru/guide/features",
+									"/ru/guide/network",
+									"/ru/guide/kernel",
+									"/ru/guide/runtime",
+									"/ru/guide/app-settings",
+									"/ru/guide/notifications",
+									"/ru/guide/access-control",
+									"/ru/guide/wifi-automation",
+									"/ru/guide/remote-controller",
+									"/ru/guide/extensions"
+								]
 							},
 							{
 								"group": "Переопределения",

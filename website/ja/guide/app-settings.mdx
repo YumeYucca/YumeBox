@@ -1,0 +1,99 @@
+---
+title: アプリ設定
+sidebarTitle: アプリ設定
+icon: settings
+---
+
+アプリ設定は**設定 → アプリ設定**にあり、動作、テーマ、通知表示、プライバシー、サービス、ネットワークの 6 項目があります.
+
+## 動作
+
+<ResponseField name="自動起動" default="オフ">
+  起動時やバックグラウンドタスクのトリガーで現在のプロファイルのプロキシを自動起動. Vpn Service モードで VPN 権限がない場合はスキップ. Xiaomi / HyperOS ではシステムの自動起動スイッチがオフの場合、案内してシステム設定を開く
+</ResponseField>
+
+<ResponseField name="起動時にプロファイルを更新" default="オン">
+  アプリ起動時に現在のプロファイルを自動更新
+</ResponseField>
+
+## テーマ
+
+<ResponseField name="アプリ言語">
+  システムに従う、简体中文、繁體中文、English、日本語、Русский
+</ResponseField>
+
+<ResponseField name="テーマ設定">
+  テーマ設定サブページを開く：テーマモード、テーマカラー、画面効果、ナビゲーション
+</ResponseField>
+
+### テーマ設定
+
+**テーマ**
+
+<ResponseField name="テーマモード">
+  システムに従う、ライト、ダーク
+</ResponseField>
+
+<ResponseField name="テーマカラー">
+  テーマカラーを選択、またはカスタムコード（`#RRGGBB`）を入力
+</ResponseField>
+
+**画面効果**
+
+<ResponseField name="スムーズコーナー">
+  より滑らかな角丸を使用
+</ResponseField>
+
+<ResponseField name="ぼかし効果">
+  背景ぼかしを有効化
+</ResponseField>
+
+<ResponseField name="透明感を下げる">
+  画面の透明度を下げる
+</ResponseField>
+
+<ResponseField name="リキッドグラス">
+  リキッドグラス効果.**ぼかし効果**がオンかつ**透明感を下げる**がオフのときのみ設定可能
+</ResponseField>
+
+**ナビゲーション**
+
+<ResponseField name="予測戻るジェスチャー">
+  予測戻るをオン/オフ.変更は次回アプリ起動後に有効
+</ResponseField>
+
+<ResponseField name="予測戻る進捗">
+  予測戻るアニメーションの進捗を `1%` から `100%` で調整.既定 `50%`
+</ResponseField>
+
+## 通知表示
+
+専用の**通知表示**ページを開き、通知の 2 行の内容、通信表示、Android 16 ライブ通知、HyperOS Super Island と Shizuku 認可を設定できます.[通知表示と Super Island](/ja/guide/notifications)を参照.
+
+## プライバシー
+
+<ResponseField name="バックグラウンドカードを隠す">
+  最近使用したアプリ一覧から YumeBox のカードを隠す
+</ResponseField>
+
+## サービス
+
+<ResponseField name="電池最適化を無制限">
+  システムの電池最適化設定を開き YumeBox を制限なしに設定.無効済みの場合は「電池最適化はオフ」と表示
+</ResponseField>
+
+## ネットワーク
+
+<ResponseField name="更新を自動確認" default="オン">
+  アプリの更新を自動確認
+</ResponseField>
+
+<ResponseField name="更新チャネル">
+  `Release` または `Nightly`
+</ResponseField>
+
+<ResponseField name="User-Agent" default="空">
+  サブスクリプションとネットワーク要求の User-Agent をカスタマイズ.空なら既定値、タップで編集・適用
+</ResponseField>
+
+アプリ設定、テーマ、通知、ネットワーク設定は<a href="/ja/guide/extensions">バックアップと復元</a>に含まれます.

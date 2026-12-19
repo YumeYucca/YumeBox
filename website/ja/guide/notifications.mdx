@@ -1,0 +1,120 @@
+---
+title: 通知表示と Super Island
+sidebarTitle: 通知表示と Super Island
+icon: bell
+---
+
+通知表示は**設定 → アプリ設定 → 通知表示**にあります.プレビュー、通知内容、HyperOS Super Island（対応端末のみ表示）、ライブ通知（Android 16 以上で表示）が含まれます.
+
+## プレビュー
+
+ページ上部で現在のプロファイル、現在のノード、リアルタイム通信量から通知プレビューを生成します.実行中でない場合はサンプルデータを使用.実際の表示スタイルはシステムと HyperOS の通知スタイルに従います.
+
+## 通知内容
+
+<ResponseField name="通信情報を表示">
+  オフにするとプロファイル名と実行状態のみ表示し、通信量やノードなどの詳細は表示しない
+</ResponseField>
+
+<ResponseField name="1 行目">
+  プロファイル名、実行状態、現在のノード、リアルタイム通信量、使用済み通信量、今回の総通信量、総通信量、残り通信量、使用済み / 総量、期限日、カスタムテキスト（「非表示」は不可）
+</ResponseField>
+
+<ResponseField name="2 行目">
+  1 行目と同じ項目に加えて**非表示**も選択可能
+</ResponseField>
+
+<ResponseField name="カスタムテキスト">
+  行の内容で「カスタムテキスト」を選んだときに表示され、タップでその行のテキストを編集
+</ResponseField>
+
+各項目の値：
+
+<ResponseField name="プロファイル名">
+  現在のプロファイル名
+</ResponseField>
+
+<ResponseField name="実行状態">
+  コアの実行状態（実行中）
+</ResponseField>
+
+<ResponseField name="現在のノード">
+  現在のプロキシグループで選択中のノード
+</ResponseField>
+
+<ResponseField name="リアルタイム通信量">
+  下り / 上りのリアルタイム速度
+</ResponseField>
+
+<ResponseField name="使用済み通信量">
+  現在のプロファイルで使用済みの総通信量
+</ResponseField>
+
+<ResponseField name="今回の総通信量">
+  今回の実行セッションの累計通信量
+</ResponseField>
+
+<ResponseField name="総通信量">
+  現在のプロファイルの総通信量
+</ResponseField>
+
+<ResponseField name="残り通信量">
+  総通信量から使用済みを引いた値
+</ResponseField>
+
+<ResponseField name="使用済み / 総量 · 期限">
+  使用済み通信量、総通信量と期限日
+</ResponseField>
+
+<ResponseField name="期限日">
+  現在のプロファイルの期限日
+</ResponseField>
+
+<ResponseField name="カスタムテキスト">
+  手動入力のテキスト
+</ResponseField>
+
+<ResponseField name="非表示">
+  2 行目のみ.その行を隠す
+</ResponseField>
+
+## HyperOS Super Island
+
+システムプロパティ `persist.sys.feature.island` が真の HyperOS 端末にのみ表示されます.
+
+<ResponseField name="Super Island">
+  オンにすると実行中のプロキシ通知に Super Island データが付与され、HyperOS が島として表示.オフにすると通常の通知を使用
+</ResponseField>
+
+### Shizuku 認可
+
+Super Island の安定表示には **Shizuku**（または Sui）が必要です：
+
+<ResponseField name="未実行">
+  Shizuku 未インストールまたはサービス未起動.タップで Shizuku アプリを開こうとします.先にインストールと起動をしてください
+</ResponseField>
+
+<ResponseField name="認可待ち">
+  Shizuku は実行中だが YumeBox 未認可.タップで Shizuku 権限を要求
+</ResponseField>
+
+<ResponseField name="認可済み">
+  Shizuku 認可済みで Super Island が動作可能
+</ResponseField>
+
+- Shizuku 認可は Super Island 更新時に HyperOS の XMSF ネットワーク制限（ファイアウォール）を一時的に解除し、システムに島を維持させるために使用します.アプリ内でのみ使用され、Root は不要です.
+- **通信情報を表示**がオン、外部コントローラー（遠端コア）モードでない、かつ端末が Super Island に対応している場合のみ島として通知されます.「通信情報を表示」がオフなら通常の状態通知を送ります.
+
+## ライブ通知（Android 16+）
+
+Android 16（API 36）以上で表示されます：
+
+<ResponseField name="ライブ通知を使用">
+  YumeBox がシステムのライブ通知を要求するか.オフでも通常の通知は表示されます
+</ResponseField>
+
+<ResponseField name="システムライブ通知">
+  システムスイッチの状態（オン / オフ）を表示.タップでシステムのライブ通知設定を開く.実際のスイッチはシステム設定で有効にする必要があります
+</ResponseField>
+
+通知のタイトルと本文は HyperOS 通知スタイルにも使われ、ライブ通知の内容は Super Island の表示にも使われます.

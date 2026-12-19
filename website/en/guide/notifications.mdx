@@ -1,0 +1,120 @@
+---
+title: Notifications & Super Island
+sidebarTitle: Notifications & Super Island
+icon: bell
+---
+
+Notification display is in **Settings → App Settings → Notification display**. The page contains a preview, notification content, HyperOS Super Island (shown only on supported devices), and Live updates (shown on Android 16 and above).
+
+## Preview
+
+The top of the page builds a notification preview from the current profile, current node, and live traffic; sample data fills in when not running. The actual appearance is determined by the system and HyperOS notification style.
+
+## Notification content
+
+<ResponseField name="Show traffic">
+  When off, only the profile name and running status are shown; traffic and node details are hidden
+</ResponseField>
+
+<ResponseField name="First line">
+  Profile name, running status, current node, live traffic, used traffic, session traffic, total traffic, remaining traffic, used / total, expiry, expiry date, or custom text (cannot be "Hidden")
+</ResponseField>
+
+<ResponseField name="Second line">
+  Same options as the first line, plus **Hidden**
+</ResponseField>
+
+<ResponseField name="Custom text">
+  Appears when a line is set to "Custom text"; tap to edit that line's text
+</ResponseField>
+
+Values for each option:
+
+<ResponseField name="Profile name">
+  Name of the current profile
+</ResponseField>
+
+<ResponseField name="Running status">
+  Core status (Running)
+</ResponseField>
+
+<ResponseField name="Current node">
+  Node selected in the current proxy group
+</ResponseField>
+
+<ResponseField name="Live traffic">
+  Real-time download / upload speed
+</ResponseField>
+
+<ResponseField name="Used traffic">
+  Total traffic used by the current profile
+</ResponseField>
+
+<ResponseField name="Session traffic">
+  Traffic accumulated in this run session
+</ResponseField>
+
+<ResponseField name="Total traffic">
+  Total traffic of the current profile
+</ResponseField>
+
+<ResponseField name="Remaining traffic">
+  Total traffic minus used traffic
+</ResponseField>
+
+<ResponseField name="Used / total · expiry">
+  Used traffic, total traffic, and expiry date
+</ResponseField>
+
+<ResponseField name="Expiry date">
+  Expiry date of the current profile
+</ResponseField>
+
+<ResponseField name="Custom text">
+  Manually entered text
+</ResponseField>
+
+<ResponseField name="Hidden">
+  Second line only; hides the line
+</ResponseField>
+
+## HyperOS Super Island
+
+This section is shown only on HyperOS devices where the system property `persist.sys.feature.island` is true.
+
+<ResponseField name="Super Island">
+  When on, the running proxy notification carries Super Island data so HyperOS displays it as an island; when off, a normal notification is used
+</ResponseField>
+
+### Shizuku authorization
+
+Super Island needs **Shizuku** (or Sui) to display reliably:
+
+<ResponseField name="Not running" default="Shizuku is not installed or its service is not running">
+  Tapping tries to open the Shizuku app; install and start Shizuku first
+</ResponseField>
+
+<ResponseField name="Pending authorization" default="Shizuku is running but YumeBox is not authorized yet">
+  Tap to request Shizuku permission
+</ResponseField>
+
+<ResponseField name="Authorized" default="Shizuku is authorized and Super Island can work">
+  —
+</ResponseField>
+
+- Shizuku authorization is used to briefly lift HyperOS's XMSF networking restriction (firewall) around island updates so the system keeps showing the island; it is only used inside the app and does not require root.
+- The notification is delivered as a Super Island only when **Show traffic** is on, the app is not in External Controller (remote core) mode, and the device supports Super Island; with "Show traffic" off, a plain status notification is sent.
+
+## Live updates (Android 16+)
+
+Shown on Android 16 (API 36) and above:
+
+<ResponseField name="Use live updates">
+  Whether YumeBox requests system live updates; when off, a normal notification is still shown
+</ResponseField>
+
+<ResponseField name="System live updates">
+  Shows the system switch state (On / Off); tap to open the system live notification settings. The actual switch must be enabled in system settings
+</ResponseField>
+
+The notification title and body are still used for the HyperOS notification style; the live notification content also drives Super Island.

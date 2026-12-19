@@ -3,52 +3,58 @@ title: クイックスタート
 sidebarTitle: クイックスタート
 icon: rocket
 ---
-<Info>YumeBox はノードやサブスクリプションを提供しません.最初に設定ファイルまたはサブスクリプション アドレスを準備してください. </Info>
 
-<Warning>v0.7.0 以降は Android 13（API 33）以降が必要です.Android 12 以下はインストール/アップグレードできません.</Warning>
+**YumeBox はノードやサブスクリプションを提供しません.** 先に設定ファイルまたはサブスクリプションのアドレスを準備してください.
+
+**v0.7.0 以降は Android 13（API 33）以降のみ対応します.** Android 12 以下ではインストール／アップグレードできません.
 
 ## 初めて使用する
 
 <Steps>
-  <Step title="APKをインストールする">
-    [YumeBox ダウンロードサイト](https://download.yumebox.yumeyuka.moe/) または [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases) から APK をダウンロードしてインストールします.YumeBox には Android 13（API 33）以降が必要です.
+  <Step title="APK をインストール">
+    [YumeBox ダウンロードサイト](https://download.yumebox.yumeyuka.moe/) または [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases) から APK をダウンロードしてインストールします.
 
-    |バージョン |地理データ |適切なシナリオ |
+    | バージョン | Geo データ | 適切な場面 |
     | ---- | -------- | -------- |
-    | `builtin` |内蔵 |初めてのインストール |
-    | `external` |内蔵されていません |バージョンアップ |
+    | `builtin` | 内蔵 | 初回インストール |
+    | `external` | 内蔵なし | バージョン更新 |
   </Step>
 
-  <Step title="設定のインポート">
-    構成ページで [**構成の追加**] をクリックします.構成名を入力したら、サブスクリプション リンク、ローカル ファイル、または QR コードを介してインポートできます.
+  <Step title="プロファイルをインポート">
+    **設定 → サブスクリプション**で **+** をタップします.追加ダイアログで**タイプ**の右側の矢印をタップし、**サブスクリプションリンク**、**ローカルファイル**、または**QR コードをスキャン**を選び、内容を入力して確定します.
 
-    <Frame><img src="/images/guide/quickstart-import-config.png" alt="設定ファイルインターフェースを追加" noZoom={true} /></Frame>
+    <Frame><img src="/images/guide/quickstart-import-config.png" alt="プロファイル追加ダイアログ" noZoom={true} /></Frame>
   </Step>
 
-  <Step title="構成の選択">
-    構成カードをクリックして、それを現在の構成にします.
+  <Step title="プロファイルを選択">
+    **プロファイルカード**をタップして現在のプロファイルにします.
 
-    <Info> 初回起動時はオーバーライドを追加せず、正常に動作することを確認してから変更することをお勧めします. </Info>
+    **初回起動時はオーバーライドを追加しないでください.** 正常に動作することを確認してから変更します.
 
-    <Frame><img src="/images/guide/quickstart-profile-card.jpg" alt="カードインターフェースの設定" noZoom={true} /></Frame>
+    <Frame><img src="/images/guide/quickstart-profile-card.jpg" alt="プロファイルカード" noZoom={true} /></Frame>
   </Step>
 
   <Step title="サービス構成">
-    **ネットワーク設定** を開き、動作モードを選択します.
+    **ネットワーク設定**を開き、**現在のモード**で実行モードを選択します：
 
-    |モード |権限 |特長 |
-    | ---- | ---- | ---- |
-    | `Vpn Service` | VPN |ルート不要、優れた互換性 |
-    | `Tun` |ルート | Tun 仮想ネットワーク カードを作成する |
-    | `eBPF` |ルート、eBPF | eBPF を使用してトラフィックをブリッジする |
+    <ResponseField name="Vpn Service" type="権限：VPN">
+      Root 不要で互換性が最良.
+    </ResponseField>
 
-    <Info>`eBPF` にはカーネル サポートが必要です.現在 `alpha` 段階にあり、</Info> は将来削除される可能性があります.
+    <ResponseField name="Tun" type="権限：Root">
+      Tun 仮想ネットワークインターフェースを作成.
+    </ResponseField>
 
+    <ResponseField name="eBPF" type="権限：Root、eBPF">
+      eBPF でトラフィックをブリッジ.カーネル対応が必要で、現在 `alpha` 段階、将来削除される可能性があります.
+    </ResponseField>
+
+    各モードの詳細は[サービス構成](/ja/guide/runtime)、カーネルは[カーネル切替](/ja/guide/kernel)を参照してください.
   </Step>
 
-  <Step title="エージェントを開始する">
-    ホームページに戻り、「開始」をクリックしてシステム認証を完了します.
+  <Step title="プロキシを起動">
+    **ホーム**に戻り、**起動**をタップしてシステムの認可を完了します.
 
-    <Check>エージェント グループとノードがロードされたら、使用を開始できます. </Check>
+    **プロキシグループとノードが読み込まれたら、使用を開始できます.**
   </Step>
 </Steps>

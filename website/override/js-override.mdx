@@ -5,43 +5,24 @@ icon: file-braces-corner
 ---
 
 
-<Info>脚本只修改当前配置副本，不会直接修改订阅原文.</Info>
+如果只想在全局模式下调整日志级别，可以用 JavaScript 检查 `profile.mode`。把下面的脚本保存为 `.js` 文件，再[绑定到订阅](/override/overview)。
 
-<Prompt description="生成一个符合 YumeBox 运行时约束的 JavaScript 覆写">
-请为 YumeBox 生成一个 JavaScript 覆写.
+```js 按模式修改.js icon="braces" lines
+function main(profile) {
+  if (profile.mode === "global") {
+    profile["log-level"] = "warning";
+  }
+  return profile;
+}
+```
 
-- 必须定义 `main(profile)`.
-- 必须返回配置对象；需要异步请求时使用 `async main(profile)`.
-- 修改对象字段时直接赋值，修改数组时使用 `deepMerge(profile, patch, true)`.
-- 只使用 YumeBox 提供的 `yaml`、`deepMerge`、`fetch`、`console`、`b64e`、`b64d` 和 `Buffer`.
-- 不要返回数组、字符串、数字或 `undefined`.
-
-目标：
-</Prompt>
-
-## 执行流程
-
-<Steps>
-  <Step title="初始化运行时">
-    当前覆写链第一次出现 `.js` 文件时，初始化 JavaScript 运行时和内置方法.
-  </Step>
-
-  <Step title="传入配置对象">
-    当前配置转换为 JavaScript 对象，并作为 `profile` 参数传入.
-  </Step>
-
-  <Step title="执行 main">
-    脚本可以直接修改 `profile`，也可以返回新的配置对象.同步返回值和已完成的 Promise 都支持.
-  </Step>
-
-  <Step title="检查返回值">
-    返回值必须能转换为 JSON 对象.脚本错误、缺少 `main` 或返回非对象值会停止当前覆写链.
-  </Step>
-</Steps>
-
-同一条覆写链会复用 JavaScript 运行时，但每个脚本在隔离作用域中执行；上一个脚本的 `main`、变量和声明不会泄漏到下一个脚本.
+在其他模式下，脚本直接返回原对象。需要对所有配置做相同修改时，也可以用 [YAML 覆写](/override/yaml)。
 
 ## `main(profile)`
+
+每份脚本都要定义 `main(profile)`。如果这是第一份覆写，`profile` 就是原始配置的副本。否则，它已经包含之前各份覆写所做的修改。
+
+脚本可以直接修改 `profile`，也可以创建新对象。无论哪种写法，最后都要返回完整的配置对象。
 
 ### 最小脚本
 
@@ -61,29 +42,6 @@ function main(profile) {
 }
 ```
 
-### 预期 diff
-
-```js 修改字段 diff.js icon="braces" lines
-function main(profile) {
--  profile["log-level"] = "info"; // [!code --]
-+  profile["log-level"] = "debug"; // [!code ++]
-  return profile;
-}
-```
-
-`// [!code --]` 和 `// [!code ++]` 只用于文档中的差异显示，本身是合法的 JavaScript 注释.
-
-### 条件修改
-
-```js 按模式修改.js icon="braces" lines
-function main(profile) {
-  if (profile.mode === "global") {
-    profile["log-level"] = "warning";
-  }
-  return profile;
-}
-```
-
 ### 异步脚本
 
 ```js 异步 main.js icon="braces" lines
@@ -94,18 +52,18 @@ async function main(profile) {
 }
 ```
 
-Promise 必须最终完成；一直 pending 时会返回 `async main(profile) did not settle`.
+异步函数也要返回完整配置。如果 Promise 一直处于等待状态，YumeBox 会报告 `async main(profile) did not settle`。
 
 ## 返回值要求
 
 | 返回值 | 结果 |
 | --- | --- |
-| 配置对象 | 成功，交给下一个覆写. |
-| 已完成 Promise，结果为对象 | 成功. |
-| 数组、字符串、数字、布尔值、`null` 或 `undefined` | 失败：`JS override result must be an object`. |
-| 无法转换为 JSON 的对象 | 失败并停止编译. |
+| 配置对象 | 成功，交给下一个覆写。 |
+| 已完成 Promise，结果为对象 | 成功。 |
+| 数组、字符串、数字、布尔值、`null` 或 `undefined` | 失败：`JS override result must be an object`。 |
+| 无法转换为 JSON 的对象 | 失败并停止编译。 |
 
-错误示例：
+以下写法只返回规则列表。如果 `profile.rules` 是数组，编译会在这里停止。
 
 ```js 错误的返回值.js icon="braces" lines
 function main(profile) {
@@ -113,4 +71,30 @@ function main(profile) {
 }
 ```
 
-如果 `profile.rules` 是数组，脚本会失败，而不是把数组当作完整配置继续执行.
+## 执行流程
+
+<Steps>
+  <Step title="读取当前配置">
+    遇到第一份 JavaScript 覆写时，YumeBox 初始化脚本运行环境，并将当前配置转换为 JavaScript 对象。
+  </Step>
+  <Step title="调用 main">
+    每份脚本在独立作用域中执行。脚本之间通过 `profile` 传递数据，后一个脚本无法直接读取前一个脚本的局部变量。
+  </Step>
+  <Step title="传递结果">
+    YumeBox 将返回的对象交给下一份覆写。缺少 `main`、执行异常或返回值无效都会中止本次编译。
+  </Step>
+</Steps>
+
+合并列表、读取远端文件或记录日志时，参考[内置 API](/override/js-override/api)和[示例与排错](/override/js-override/examples)。
+
+<Prompt description="生成一个符合 YumeBox 运行时约束的 JavaScript 覆写">
+请为 YumeBox 生成一个 JavaScript 覆写。
+
+- 必须定义 `main(profile)`。
+- 必须返回配置对象；需要异步请求时使用 `async function main(profile)`。
+- 修改对象字段时直接赋值，需要保留原数组并追加内容时使用 `deepMerge(profile, patch, true)`。
+- 只使用 YumeBox 提供的 `yaml`、`deepMerge`、`fetch`、`console`、`b64e`、`b64d` 和 `Buffer`。
+- 不要返回数组、字符串、数字或 `undefined`。
+
+目标：
+</Prompt>

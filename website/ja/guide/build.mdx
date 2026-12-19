@@ -10,7 +10,7 @@ keywords:
   - Go
 ---
 
-<Info>リリース APK は必ず `packaging` エントリーポイントでビルドしてください。初回ビルドの前に、ネイティブ コンポーネントの準備を完了してください。</Info>
+リリース APK は必ず `packaging` エントリーポイントでビルドしてください。初回ビルドの前に、ネイティブ コンポーネントの準備を完了してください。
 
 ## 必要環境
 
@@ -272,7 +272,7 @@ key.password=<key-password>
 | `key.alias` | 署名鍵のエイリアス |
 | `key.password` | 鍵のパスワード |
 
-<Info>`release.keystore` と `signing.properties` はコミットしないでください。</Info>
+`release.keystore` と `signing.properties` はコミットしないでください。
 
 未署名 APK は `--allow-unsigned` を明示的に指定し、かつ `signing.properties` がない場合にのみ生成されます。未署名 APK は `adb install` でインストールできず、CI もこのオプションを使用しません。
 

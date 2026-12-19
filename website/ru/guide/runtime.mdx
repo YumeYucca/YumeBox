@@ -1,76 +1,97 @@
 ---
 title: Конфигурация сервиса
 sidebarTitle: Конфигурация сервиса
-icon: network
+icon: sliders-horizontal
 ---
-<Info> Конфигурация службы находится в разделе **Настройки сети → Дополнительные параметры**. После выбора режима на странице отобразится соответствующий элемент конфигурации </Info>.
+
+Конфигурация сервиса находится в **Настройки сети → Дополнительные параметры → Конфигурация сервиса** и показывает параметры текущего режима работы. При изменении параметров, требующих перезапуска, работающее ядро перезапускается автоматически.
+
+В режиме **eBPF** отдельной страницы конфигурации сервиса нет, пункт недоступен. Параметры eBPF управляются в профиле или переопределениях.
 
 <View title="Vpn Service" icon="shield-check">
 
-  <ResponseField name="绕过私有网络" type="boolean" default="true">
-    Частные адреса не входят в VPN.
+  **Стек протоколов** (Протокол)
+
+  <ResponseField name="Стек протоколов" type="gVisor | Mips" default="gVisor">
+    Стек протоколов, используемый Vpn Service.
   </ResponseField>
 
-  <ResponseField name="DNS 劫持" type="boolean" default="true">
-    Передавайте DNS-запросы mihomo.
+  **Сеть**
+
+  <ResponseField name="Обходить частные сети" type="boolean" default="true">
+    Частные адреса не попадают в VPN.
   </ResponseField>
 
-  <ResponseField name="启用 IPv6" type="boolean" default="false">
-    Добавьте IPv6-адреса и маршруты для VPN.
+  <ResponseField name="Разрешить приложениям обход" type="boolean" default="true">
+    Разрешить приложениям запрашивать обход VPN.
   </ResponseField>
 
-  <ResponseField name="允许应用绕过" type="boolean" default="true">
-    Разрешить запросам приложений обходить VPN.
+  <ResponseField name="Системный прокси VPN" type="boolean" default="true">
+    Установить HTTP-прокси mihomo для приложений с поддержкой системного прокси.
   </ResponseField>
 
-  <ResponseField name="VPN 系统代理" type="boolean" default="true">
-    Настройте HTTP-прокси mihomo для приложений, поддерживающих системные прокси.
+  **DNS и IPv6**
+
+  <ResponseField name="Перехват DNS" type="boolean" default="true">
+    Передавать DNS-запросы в mihomo.
   </ResponseField>
 
-  <Info> Автоматизация Wi-Fi, поддерживает только режим `Vpn Service` </Info>
- 
+  <ResponseField name="Включить IPv6" type="boolean" default="false">
+    Добавить адреса и маршруты IPv6 для VPN.
+  </ResponseField>
+
+  Внизу страницы находится автоматизация Wi-Fi, доступная только в режиме `Vpn Service`. См. <a href="/ru/guide/wifi-automation">Автоматизация Wi-Fi</a>.
+
 </View>
 
 <View title="Tun" icon="network">
 
-  <ResponseField name="虚拟网卡" type="string" default="Yume">
-    Имя интерфейса Tun. Не может быть пустым.
+  **Интерфейс**
+
+  <ResponseField name="Виртуальный интерфейс" type="string" default="Yume">
+    Имя интерфейса Tun; не может быть пустым.
   </ResponseField>
 
   <ResponseField name="MTU" type="integer" default="1500">
-    Размер интерфейса Tun: от `576` до `9000`.
+    Размер интерфейса Tun, от `576` до `9000`.
   </ResponseField>
 
-  <ResponseField name="协议栈" type="System | gVisor | Mixed" default="gVisor">
-    Выберите сетевой стек Tun.
+  **Протокол**
+
+  <ResponseField name="Стек протоколов" type="System | gVisor | Mixed | Mips" default="gVisor">
+    Выбор сетевого стека Tun.
   </ResponseField>
 
-  <ResponseField name="DNS 模式" type="RedirHost | FakeIP" default="RedirHost">
-    `RedirHost` возвращает реальный адрес, `FakeIP` использует пул поддельных IP-адресов.
+  <ResponseField name="Режим DNS" type="RedirHost | FakeIP" default="RedirHost">
+    `RedirHost` возвращает реальные адреса; `FakeIP` использует пул fake-ip.
   </ResponseField>
 
-  <ResponseField name="自动路由" type="boolean" default="true">
-    Маршруты Tun автоматически генерируются mihomo.
+  **Маршрутизация**
+
+  <ResponseField name="Автомаршрут" type="boolean" default="true">
+    mihomo автоматически создаёт маршруты Tun.
   </ResponseField>
 
-  <ResponseField name="严格路由" type="boolean" default="false">
-    Несовпадающие маршруты обрабатываются строго, и пакеты могут быть потеряны, если конфигурация неполная.
+  <ResponseField name="Строгий маршрут" type="boolean" default="false">
+    Строгая обработка несопоставленных маршрутов; при неполной конфигурации возможны потери пакетов.
   </ResponseField>
 
-  <ResponseField name="自动重定向" type="boolean" default="true">
+  <ResponseField name="Автоперенаправление" type="boolean" default="true">
     Автоматически перехватывать TCP-трафик приложений.
   </ResponseField>
 
-  <ResponseField name="启用 IPv6" type="boolean" default="false">
-    Разрешите Tun обрабатывать трафик IPv6.
+  <ResponseField name="Включить IPv6" type="boolean" default="false">
+    Разрешить Tun обрабатывать трафик IPv6.
   </ResponseField>
 
 </View>
 
-<View title="eBPF" icon="cpu">
+## Дополнительные параметры
 
-  <ResponseField name="Обходить IP материкового Китая в ядре" type="boolean" default="true">
-    Записываются rule provider CN-IP и listener `ebpf-in`; остальные параметры остаются в профиле.
-  </ResponseField>
+<ResponseField name="Конфигурация сервиса">
+  Открывает страницу параметров текущего режима; недоступно в режиме eBPF
+</ResponseField>
 
-</View>
+<ResponseField name="Отключить все переопределения">
+  Запуск исходного профиля (включая поля Tun и eBPF) без каких-либо переопределений
+</ResponseField>

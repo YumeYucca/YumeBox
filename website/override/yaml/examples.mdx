@@ -4,7 +4,7 @@ sidebarTitle: 示例与排错
 icon: bug
 ---
 
-本页展示可以直接保存的完整覆写，以及常见错误的实际预期.
+标有 `diff` 的代码块展示修改前后的差异。使用示例时，只复制对应的 YAML 覆写。
 
 ## 修改端口和模式
 
@@ -20,7 +20,7 @@ mode: global # [!code --]
 mode: rule # [!code ++]
 ```
 
-`mixed-port` 和 `mode` 都是标量，普通键会直接覆盖原值.
+`mixed-port` 和 `mode` 都是标量，普通键会直接覆盖原值。
 
 ## 修改 DNS
 
@@ -51,7 +51,7 @@ dns-force:
     - 1.1.1.1
 ```
 
-`dns-force` 会删除原 `dns` 对象中的其他字段，只保留上面的内容.
+`dns-force` 会删除原 `dns` 对象中的其他字段，只保留上面的内容。
 
 ## 添加直连规则
 
@@ -85,7 +85,7 @@ rules-end:
   - RULE-SET,local,PROXY
 ```
 
-运行时补丁会将 Provider 路径规范化到当前配置目录下，避免相对路径离开配置作用域.
+生成运行配置时，YumeBox 会把 Provider 的相对路径限制在当前配置目录内。
 
 ## 修改策略组
 
@@ -111,7 +111,7 @@ proxy-groups:
 
 ## YAML 锚点和 `<<`
 
-覆写文件会先由 YAML 解析器展开锚点、别名和 `<<` 合并键.
+覆写文件会先由 YAML 解析器展开锚点、别名和 `<<` 合并键。
 
 ```yaml 使用锚点.yaml icon="file-code" lines
 provider-default: &provider-default
@@ -141,7 +141,7 @@ example:
 
 ## `reality-opts.short-id`
 
-YumeBox 会保护顶层 `proxies` 列表中 `reality-opts.short-id` 的字符串值.这样 `0123` 和 `1e5` 不会被 YAML 解析成数字.
+在顶层 `proxies` 列表中，YumeBox 会把 `reality-opts.short-id` 当作字符串读取。这样 `0123` 会保留开头的零，`1e5` 也不会被当作科学计数法。
 
 ```yaml Reality short-id.yaml icon="file-code" lines
 proxies-end:
@@ -158,7 +158,7 @@ reality-opts:
   short-id: "0123"
 ```
 
-嵌套在其他自定义对象中的 `short-id` 不会触发这个专用保护.
+其他自定义对象里的 `short-id` 没有这项处理。如果需要保留原文，请给值加上引号。
 
 ## 字面量键
 
@@ -174,11 +174,11 @@ rules+:
   enabled: true # [!code ++]
 ```
 
-未包裹时，`rules+` 会被解析成向 `rules` 追加；包裹后才会写入名为 `rules+` 的字段.
+未包裹时，`rules+` 会被解析成向 `rules` 追加；包裹后才会写入名为 `rules+` 的字段。
 
 ## 多个覆写文件
 
-覆写文件按照订阅中的绑定顺序执行，后一个文件可以修改前一个文件的结果.
+覆写文件按照订阅中的绑定顺序执行，后一个文件可以修改前一个文件的结果。
 
 ```yaml 第一个覆写.yaml icon="file-code" lines
 mixed-port: 7890
@@ -210,7 +210,7 @@ rules:
 
 ```
 
-编译结果会成功，但 warnings 中会出现 `skip empty override file`.
+空文件不会导致编译失败。警告信息中会出现 `skip empty override file`。
 
 ## YAML 解析错误
 
@@ -228,11 +228,11 @@ proxy-groups:
 parse yaml override <覆写文件路径>: <YAML 解析错误>
 ```
 
-错误信息会包含覆写文件路径，后续覆写不会继续执行.
+错误信息会包含覆写文件路径，后续覆写不会继续执行。
 
 ## 错误的根类型
 
-YAML 顶层不是对象时，覆写引擎会把根配置替换成该值；随后编译器会拒绝它：
+YAML 覆写的顶层应为键值对。下面的文件只有一个列表，会把整份配置替换成数组，导致校验失败。
 
 ```yaml 错误的根类型.yaml icon="file-code" lines
 - this-is-a-list
@@ -260,14 +260,13 @@ geosite-matcher must be one of: mph, succinct
 
 ## 运行时边界
 
-用户覆写完成后，YumeBox 仍会执行运行时补丁：
+如果覆写成功，但运行时的设置与预期不同，请先核对[当前模式](/guide/network)。YumeBox 会在执行用户覆写后处理以下字段。
 
 | 场景 | 最终行为 |
 | --- | --- |
-| DNS 未启用 | 补充默认 DNS、`fake-ip` 和过滤项. |
-| `Vpn Service` 或 `eBPF` | 关闭 `tun.enable`、`auto-route` 和 `auto-detect-interface`. |
-| `Tun` | 保留配置中的 Tun 设置. |
-| `listeners` | 移除 `redir` 和 `tun` 类型监听器. |
-| 配置预览 | 清空端口、监听器和 Tun 入口. |
+| Vpn Service | 关闭 `tun.enable`、`auto-route` 和 `auto-detect-interface`，使用应用设置中的协议栈。 |
+| Tun | 默认使用[服务配置](/guide/runtime)生成网卡和路由参数。开启「禁用所有覆写」后，改用原配置的 Tun 参数。 |
+| eBPF | 关闭 `tun.enable`、`auto-route`、`auto-detect-interface` 和 `auto-redirect`，避免同时接管流量。 |
+| 配置预览 | 清空端口、监听器和 Tun 入口。 |
 
-因此，覆写成功不代表所有字段都会成为最终运行值；运行模式相关设置可能在最后被应用补丁调整.
+在 Vpn Service 和默认的 Tun 设置下，如果 DNS 未启用，YumeBox 会补充默认 DNS、`fake-ip` 和过滤项。YumeBox 还会从 `listeners` 中移除 `redir` 和 `tun` 类型的监听器。

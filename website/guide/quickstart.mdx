@@ -4,52 +4,56 @@ sidebarTitle: 快速开始
 icon: rocket
 ---
 
-<Info>YumeBox 不提供节点或订阅，请先准备配置文件或订阅地址.</Info>
+开始前，请准备订阅链接、订阅二维码或 mihomo 配置文件。YumeBox 不提供节点或订阅。
 
-<Warning>从 v0.7.0 起仅支持 Android 13（API 33）及以上，Android 12 及以下无法安装或升级.</Warning>
+从 v0.7.0 起，YumeBox 要求 Android 13（API 33）或更高版本。当前安装包仅支持 64 位 ARM 设备（`arm64-v8a`）。
 
 ## 首次使用
 
 <Steps>
   <Step title="安装 APK">
-    从 [YumeBox 下载站](https://download.yumebox.yumeyuka.moe/) 或 [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases) 下载并安装 APK。YumeBox 需要 Android 13（API 33）或更高版本.
+    从 [YumeBox 下载站](https://download.yumebox.yumeyuka.moe/) 或 [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases) 下载 APK。**首次安装选 `builtin`**，它已包含按地区和网站分类的 Geo 数据。如果手机上已有这些数据，可以选体积更小的 `external`。
 
-    | 版本 | Geo 数据 | 适合场景 |
-    | ---- | -------- | -------- |
-    | `builtin` | 内置 | 首次安装 |
-    | `external` | 不内置 | 版本更新 |
+    下载完成后，打开 APK，按系统提示安装。
   </Step>
 
   <Step title="导入配置">
-    在**配置 → 订阅**点击 **+**. 在添加弹窗中点击**类型**右侧的箭头，选择订阅链接、本地文件或扫码添加，填写对应信息后确认.
+    打开 **配置 → 订阅**，点右下角的 **＋**。在弹窗中，点 **类型** 右侧的箭头选择导入方式。
+
+    - **订阅链接**　粘贴完整的订阅地址。
+    - **本地文件**　点「选择文件」，打开 `.yaml` 或 `.yml` 文件。
+    - **扫码添加**　用相机扫描订阅二维码，或从相册选择二维码图片。
+
+    确认添加后，回到「订阅」列表。订阅下载完成或文件导入成功后，列表中会出现对应的配置卡片。
 
     <Frame><img src="/images/guide/quickstart-import-config.png" alt="添加配置文件界面" noZoom={true} /></Frame>
   </Step>
 
   <Step title="选择配置">
-    点击配置卡片，将它设为当前配置.
+    点刚导入的配置卡片，选择 **启用**。如果卡片上已经显示「当前配置」，可直接进入下一步。
 
-    <Info>首次启动建议先不添加覆写，确认配置可以正常运行后再修改.</Info>
+    「启用」决定启动时使用哪份配置。第一次连接可以先跳过[覆写](/override/overview)，等确认原配置可用后再添加自己的规则。
 
-    <Frame><img src="/images/guide/quickstart-profile-card.jpg" alt="配置卡片界面" noZoom={true} /></Frame>
+    <Frame><img src="/images/guide/quickstart-profile-card.jpg" alt="旧版订阅卡片示例，显示配置名称、流量和到期时间" noZoom={true} /></Frame>
+
+    图中是旧版卡片。新版请点卡片打开菜单，选择「启用」或「更新」。
   </Step>
 
-  <Step title="服务配置">
-    打开**网络设置**，选择运行模式：
+  <Step title="选择运行模式">
+    打开 **设置 → 网络设置 → 当前模式**。首次使用保留默认的 **Vpn Service** 即可，无需 Root。
 
-    | 模式 | 权限 | 特点 |
-    | ---- | ---- | ---- |
-    | `Vpn Service` | VPN | 无需 Root，兼容性好 |
-    | `Tun` | Root | 创建 Tun 虚拟网卡 |
-    | `eBPF` | Root、eBPF | 使用 eBPF 桥接流量 |
-
-    <Info>`eBPF` 需要内核支持,当前处于 `alpha` 阶段,未来可能移除</Info>
-
+    只有 YumeBox 已获得 Root 权限时，才能选 **Tun** 或 **eBPF**。Tun 通过虚拟网卡转发流量。eBPF 仍在实验阶段，还需要[支持 eBPF 的内核](/guide/kernel)。详细参数见[服务配置](/guide/runtime)。
   </Step>
 
   <Step title="启动代理">
-    返回首页，点击启动并完成系统授权.
+    回到 **首页**，点 **启动**。首次使用时，在 Android 弹出的 VPN 连接请求中确认授权。
 
-    <Check>代理组和节点加载完成后，即可开始使用.</Check>
+    首页显示「运行中」后，打开 **代理**。在支持手动切换的代理组里选择节点。如果用的是自动选择组，可以直接检查连接。
+  </Step>
+
+  <Step title="检查连接">
+    用浏览器访问一个网站。打开 **设置 → 扩展资源 → 连接**，搜索刚才访问的域名。如果「活动中」没有记录，再看「已关闭」。
+
+    点开记录，看 **规则** 和 **代理链路**。前者说明这次访问匹配了哪条规则，后者显示实际使用的节点。看到 `DIRECT` 表示这次访问走了直连。想知道为什么没用上选定的节点，可查阅[常见问题](/guide/faq)。
   </Step>
 </Steps>

@@ -4,7 +4,7 @@ sidebarTitle: 示例与排错
 icon: bug
 ---
 
-本页按实际需求展示 JavaScript 覆写.每个示例都包含预期结果或失败行为.
+每个示例都包含独立的 `main(profile)` 函数。使用时单独保存一段脚本。标有 `diff` 的代码块只用来对照修改前后的差异。
 
 ## 修改标量字段
 
@@ -40,7 +40,7 @@ function main(profile) {
 log-level: info
 ```
 
-当条件不满足时，脚本返回原对象，不产生 diff.
+条件不满足时，脚本原样返回配置。
 
 ## 添加对象字段
 
@@ -74,11 +74,15 @@ function main(profile) {
 rules:
   - DOMAIN-SUFFIX,lan,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
-  - DOMAIN-SUFFIX,example.com,PROXY # [!code ++]
   - MATCH,PROXY
+  - DOMAIN-SUFFIX,example.com,PROXY # [!code ++]
 ```
 
-JavaScript 不会像 YAML 一样自动移动 `MATCH`.如果原列表没有把 `MATCH` 放在最后，脚本也不会替你修正.
+<Warning>
+  `"+rules"` 把 `lan` 的规则放到了最前面，`"rules+"` 则把 `example.com` 的规则追加到了 `MATCH` 后面。由于 `MATCH` 会匹配剩余的所有请求，最后一条规则不会生效。
+
+  如果要让新增规则排在原有规则之后、`MATCH` 之前，请用 [YAML 的 `rules-end`](/override/yaml/lists)，或在脚本中先找到 `MATCH` 的位置再插入。
+</Warning>
 
 ## 替换对象或数组
 
@@ -124,7 +128,7 @@ proxies:
   - name: 过期节点 # [!code --]
 ```
 
-如果 `profile.proxies` 不是数组，脚本会使用空数组，最终得到 `proxies: []`.
+如果 `profile.proxies` 不是数组，脚本会使用空数组，最终得到 `proxies: []`。
 
 ## 修改命名策略组
 
@@ -147,7 +151,7 @@ proxy-groups:
       - DIRECT # [!code ++]
 ```
 
-如果找不到 `PROXY`，脚本不会创建新的策略组，也不会报错.
+如果找不到 `PROXY`，脚本不会创建新的策略组，也不会报错。
 
 ## 读取远程 YAML
 
@@ -174,7 +178,7 @@ dns:
   enable: true # [!code ++]
 ```
 
-网络失败、只支持 HTTPS、YAML 内容损坏或 Promise 未完成都会使脚本失败.
+网络失败、只支持 HTTPS、YAML 内容损坏或 Promise 未完成都会使脚本失败。
 
 ## 读取远程 JSON
 
@@ -191,7 +195,7 @@ async function main(profile) {
 }
 ```
 
-如果 `payload.port` 不是数字，脚本会保留原来的 `mixed-port`.
+如果 `payload.port` 不是数字，脚本会保留原来的 `mixed-port`。
 
 ## 请求头和请求体
 
@@ -213,7 +217,7 @@ async function main(profile) {
 }
 ```
 
-对象请求体会在发送前转换为 JSON 字符串.
+对象请求体会在发送前转换为 JSON 字符串。
 
 ## 日志和异常
 
@@ -229,10 +233,10 @@ function main(profile) {
 
 失败时：
 
-- 当前覆写写入 `[exception] 脚本执行失败`.
-- 不会继续执行后续覆写.
-- 普通配置会返回脚本错误和文件路径.
-- 加密配置不会在错误或日志中暴露配置内容和路径.
+- 当前覆写写入 `[exception] 脚本执行失败`。
+- 不会继续执行后续覆写。
+- 普通配置会返回脚本错误和文件路径。
+- 加密配置不会在错误或日志中暴露配置内容和路径。
 
 ## 返回错误值
 
@@ -281,4 +285,4 @@ mixed-port: 1 # [!code --]
 mixed-port: 5 # [!code ++]
 ```
 
-第二个脚本缺少 `main` 时，不会复用第一个脚本的函数，而是直接失败.
+第二个脚本也必须定义自己的 `main`，否则执行到这里就会报错。

@@ -1,0 +1,99 @@
+---
+title: App settings
+sidebarTitle: App settings
+icon: settings
+---
+
+App settings are in **Settings → App Settings** and cover six sections: Behavior, Theme, Notification display, Privacy, Service, and Network.
+
+## Behavior
+
+<ResponseField name="Auto start" default="Off">
+  Starts the proxy for the current profile automatically on boot or background task triggers; skipped in Vpn Service mode when VPN permission is missing. On Xiaomi / HyperOS devices, enabling this while the system autostart switch is off prompts and opens the system autostart settings
+</ResponseField>
+
+<ResponseField name="Update profile on start" default="On">
+  Updates the current profile automatically when the app starts
+</ResponseField>
+
+## Theme
+
+<ResponseField name="App language">
+  Follow system, 简体中文, 繁體中文, English, 日本語, Русский
+</ResponseField>
+
+<ResponseField name="Theme settings">
+  Opens the theme settings subpage: theme mode, theme color, interface effects, and navigation
+</ResponseField>
+
+### Theme settings
+
+**Theme**
+
+<ResponseField name="Theme mode">
+  Follow system, Light, Dark
+</ResponseField>
+
+<ResponseField name="Theme color">
+  Pick a theme color or enter a custom color code (`#RRGGBB`)
+</ResponseField>
+
+**Interface effects**
+
+<ResponseField name="Smooth corners">
+  Use smoother corner shapes
+</ResponseField>
+
+<ResponseField name="Blur">
+  Enable background blur
+</ResponseField>
+
+<ResponseField name="Reduce transparency">
+  Lower interface transparency
+</ResponseField>
+
+<ResponseField name="Liquid glass">
+  Liquid glass effect; only available when **Blur** is on and **Reduce transparency** is off
+</ResponseField>
+
+**Navigation**
+
+<ResponseField name="Predictive back gesture">
+  Turn predictive back on or off; takes effect after the next app launch
+</ResponseField>
+
+<ResponseField name="Predictive back progress">
+  Adjusts the predictive back animation progress from `1%` to `100%`, default `50%`
+</ResponseField>
+
+## Notification display
+
+Opens the dedicated **Notification display** page for the two notification lines, traffic visibility, Android 16 live updates, and HyperOS Super Island with Shizuku authorization. See [Notifications & Super Island](/en/guide/notifications).
+
+## Privacy
+
+<ResponseField name="Hide from recents">
+  Hides the YumeBox card from the recent apps list
+</ResponseField>
+
+## Service
+
+<ResponseField name="Unrestricted battery optimization">
+  Opens the system battery optimization settings to exempt YumeBox; shows "Battery optimization already off" when already exempt
+</ResponseField>
+
+## Network
+
+<ResponseField name="Auto check for updates" default="On">
+  Checks for app updates automatically
+</ResponseField>
+
+<ResponseField name="Update channel">
+  `Release` or `Nightly`
+</ResponseField>
+
+<ResponseField name="User-Agent" default="Empty">
+  Custom User-Agent for subscription and network requests; leave empty for the default, tap to edit and apply
+</ResponseField>
+
+App settings, theme, notifications, and network options are all included in <a href="/en/guide/extensions">Backup & restore</a>.

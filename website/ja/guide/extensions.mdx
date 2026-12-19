@@ -1,0 +1,85 @@
+---
+title: 拡張リソース・ラボ・バックアップ
+sidebarTitle: 拡張リソースとラボ
+icon: archive
+---
+
+本ページは**設定 → 拡張機能**の拡張リソース・ラボ、および**設定 → その他 → バックアップと復元**を扱います.
+
+## 拡張リソース
+
+**設定 → 拡張機能 → 拡張リソース**：
+
+<ResponseField name="接続">
+  接続管理ページを開き、現在の接続を確認・絞り込み・管理
+</ResponseField>
+
+<ResponseField name="通信統計">
+  通信統計ページを開き、リアルタイム速度とアプリ・ルート別の集計を確認
+</ResponseField>
+
+<ResponseField name="Geo ファイルを更新">
+  GeoIP、GeoSite、Country、ASN、Model ファイルをオンライン更新.下部に最終更新日時を表示し、完了時にダウンロード件数を通知（例 `ダウンロード完了：5/5`）
+</ResponseField>
+
+## ラボ
+
+**設定 → 拡張機能 → ラボ**：
+
+### パネル
+
+<ResponseField name="パネルを選択">
+  開くパネルを選択：Zashboard、MetaCubeXD、Yacd
+</ResponseField>
+
+<ResponseField name="パネルプロトコル">
+  パネルを開くプロトコル：`HTTP` または `HTTPS`
+</ResponseField>
+
+<ResponseField name="ショートカットを作成">
+  現在のパネルをホーム画面に追加.名前とアイコンをカスタマイズ可能（既定アイコンに戻すことも可能）.アイコンをタップでパネルを開く
+</ResponseField>
+
+### Sub-Store
+
+<ResponseField name="Sub-Store サービスを起動">
+  本機の Sub-Store サービスを起動または停止
+</ResponseField>
+
+<ResponseField name="Sub-Store パネルを開く">
+  アプリ内で Sub-Store パネルを開く.サービス起動済みかつ 32 ビットでない端末が必要
+</ResponseField>
+
+<ResponseField name="LAN アクセスを許可">
+  LAN 内の他の端末からパネルへのアクセスを許可
+</ResponseField>
+
+<ResponseField name="自動クローズ時間">
+  `常時オン`、`5 分`、`10 分`.時間経過後にサービスを停止し「Sub-Store は自動的に閉じられました」と通知
+</ResponseField>
+
+<ResponseField name="ランタイムとリソースをインストール / 更新">
+  Javet ランタイムと Sub-Store フロントエンド・バックエンドリソースをダウンロードしてインストール.Sub-Store は 32 ビット端末非対応で、リソースを先にダウンロードしランタイムをインストールする必要があります
+</ResponseField>
+
+## バックアップと復元
+
+**設定 → その他 → バックアップと復元**：
+
+<ResponseField name="バックアップをエクスポート">
+  システムのファイル選択で `.zip` バックアップを保存.アプリ設定、ネットワーク設定、外部コントローラー、サブスクリプションリンク、プロファイル、上書き、Sub-Store データを含む
+</ResponseField>
+
+<ResponseField name="バックアップを復元">
+  バックアップファイルを選び確認後に復元.復元前にプロキシと Sub-Store を停止
+</ResponseField>
+
+<ResponseField name="復元方式 · 上書き">
+  バックアップで既存の設定とデータを置き換える
+</ResponseField>
+
+<ResponseField name="復元方式 · マージ">
+  既存データを保持しバックアップの不足項目を追加.競合時は本機の内容を優先
+</ResponseField>
+
+復元後は全画面を更新するためアプリの再起動を推奨します.

@@ -1,77 +1,50 @@
 ---
 title: 服务配置
 sidebarTitle: 服务配置
-icon: network
+icon: sliders-horizontal
 ---
 
-<Info>服务配置位于**网络设置 → 高级选项**，选择模式后，页面会显示对应的配置项</Info>
+打开 **设置 → 网络设置 → 高级选项 → 服务配置**。选择下方与[当前模式](/guide/network)对应的标签，查看各项设置的作用。代理运行时修改参数，YumeBox 会在需要时自动重启内核。
 
-<View title="Vpn Service" icon="shield-check">
+<Tabs>
+  <Tab title="Vpn Service" icon="shield-check">
+    ### 网络与应用
 
-  <ResponseField name="绕过私有网络" type="boolean" default="true">
-    私有地址不进入 VPN.
-  </ResponseField>
+    **绕过私有网络** 默认开启。访问家里的路由器或打印机时，手机会通过局域网直接连接。需要通过 VPN 访问私有地址时，关闭此项。
 
-  <ResponseField name="DNS 劫持" type="boolean" default="true">
-    将 DNS 请求交给 mihomo.
-  </ResponseField>
+    **允许应用绕过** 默认开启。支持切换网络的应用可以自行选择是否使用 VPN。要明确排除某个应用，请到[访问控制](/guide/access-control)选择「拒绝选择」并勾选它。
 
-  <ResponseField name="启用 IPv6" type="boolean" default="false">
-    为 VPN 添加 IPv6 地址和路由.
-  </ResponseField>
+    **VPN 系统代理** 默认开启。YumeBox 会向支持系统代理的应用提供本机 HTTP 代理地址，优先使用配置中的 `mixed-port`，其次使用 `port`。
 
-  <ResponseField name="允许应用绕过" type="boolean" default="true">
-    允许应用请求绕过 VPN.
-  </ResponseField>
+    ### 协议栈、DNS 与 IPv6
 
-  <ResponseField name="VPN 系统代理" type="boolean" default="true">
-    为支持系统代理的应用设置 mihomo HTTP 代理.
-  </ResponseField>
+    | 选项 | 默认值 | 作用 |
+    | --- | --- | --- |
+    | 协议栈 | MIPS | 处理 VPN 虚拟网卡的流量，可切换到 gVisor。 |
+    | DNS 劫持 | 开启 | 即使应用指定了其他 DNS 服务器，普通 DNS 查询仍由内核处理。 |
+    | 运行 IPv6 | 关闭 | 为 VPN 增加 IPv6 地址和路由。 |
 
-  <Info> Wifi 自动化,仅支持 `Vpn Service` 模式</Info>
- 
-</View>
+    页面底部的 [Wi-Fi 自动化](/guide/wifi-automation)可以按 Wi-Fi 名称启停 VPN 或切换订阅。
+  </Tab>
+  <Tab title="Tun" icon="network">
+    ### 网卡与协议
 
-<View title="Tun" icon="network">
+    | 选项 | 默认值 | 调整范围 |
+    | --- | --- | --- |
+    | 虚拟网卡 | `Yume` | 指定接口名，不能为空。 |
+    | MTU | `1500` | 单个 IP 包的最大字节数，可填 576 至 9000。 |
+    | 协议栈 | MIPS | 可选 System、gVisor、Mixed、MIPS。 |
+    | DNS 模式 | RedirHost | RedirHost 返回真实地址，FakeIP 从虚拟地址池分配地址。 |
 
-  <ResponseField name="虚拟网卡" type="string" default="Yume">
-    Tun 接口名称，不能为空.
-  </ResponseField>
+    ### 路由
 
-  <ResponseField name="MTU" type="integer" default="1500">
-    Tun 接口大小，范围为 `576` 到 `9000`.
-  </ResponseField>
+    - **自动路由** 默认开启，由内核为 Tun 网卡配置路由。
+    - **严格路由** 默认关闭。开启前请确认路由配置完整，否则部分连接可能失败。
+    - **自动重定向** 默认开启，用于接管应用的 TCP 流量。
+    - **启用 IPv6** 默认关闭。开启后，Tun 也会处理 IPv6 流量。
 
-  <ResponseField name="协议栈" type="System | gVisor | Mixed" default="gVisor">
-    选择 Tun 网络栈.
-  </ResponseField>
+    如果这里的修改没有生效，请检查「网络设置」里的「禁用所有覆写」是否开启。
+  </Tab>
+</Tabs>
 
-  <ResponseField name="DNS 模式" type="RedirHost | FakeIP" default="RedirHost">
-    `RedirHost` 返回真实地址，`FakeIP` 使用 fake-ip 地址池.
-  </ResponseField>
-
-  <ResponseField name="自动路由" type="boolean" default="true">
-    由 mihomo 自动生成 Tun 路由.
-  </ResponseField>
-
-  <ResponseField name="严格路由" type="boolean" default="false">
-    严格处理未匹配路由，配置不完整时可能丢包.
-  </ResponseField>
-
-  <ResponseField name="自动重定向" type="boolean" default="true">
-    自动接管应用 TCP 流量.
-  </ResponseField>
-
-  <ResponseField name="启用 IPv6" type="boolean" default="false">
-    允许 Tun 处理 IPv6 流量.
-  </ResponseField>
-
-</View>
-
-<View title="eBPF" icon="cpu">
-
-  <ResponseField name="国内 IP 不过核心" type="boolean" default="true">
-    代写 CN-IP rule provider 和 `ebpf-in` listener；其它配置由 profile 自己负责.
-  </ResponseField>
-
-</View>
+**eBPF** 模式没有单独的服务配置页。需要调整参数时，请检查原配置和绑定的[覆写](/override/overview)。

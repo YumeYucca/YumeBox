@@ -1,54 +1,60 @@
 ---
-title: quick start
-sidebarTitle: quick start
+title: Quick start
+sidebarTitle: Quick start
 icon: rocket
 ---
-<Info>YumeBox does not provide nodes or subscriptions, please prepare the configuration file or subscription address first. </Info>
 
-<Warning>Starting with v0.7.0, YumeBox requires Android 13 (API 33) or later; Android 12 and older cannot install or upgrade.</Warning>
+**YumeBox does not provide nodes or subscriptions.** Prepare a configuration file or subscription URL first.
+
+**Starting with v0.7.0, only Android 13 (API 33) and above is supported.** Android 12 and older cannot install or upgrade.
 
 ## First time use
 
 <Steps>
-  <Step title="Install APK">
-    Download and install the APK from the [YumeBox download site](https://download.yumebox.yumeyuka.moe/) or [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases). YumeBox requires Android 13 (API 33) or later.
+  <Step title="Install the APK">
+    Download and install the APK from the [YumeBox download site](https://download.yumebox.yumeyuka.moe/) or [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases).
 
-    | Version | Geo Data | Suitable Scenario |
+    | Version | Geo data | Suitable for |
     | ---- | -------- | -------- |
-    | `builtin` | Built-in | First time installation |
-    | `external` | Not built-in | Version update |
+    | `builtin` | Bundled | First install |
+    | `external` | Not bundled | Version updates |
   </Step>
 
-  <Step title="Import configuration">
-    Click **Add Configuration** on the configuration page. After filling in the configuration name, you can import it through a subscription link, local file or QR code.
+  <Step title="Import a profile">
+    In **Profiles → Subscription**, tap **+**. In the add dialog, tap the arrow next to **Type** and choose **Subscription URL**, **Local file**, or **Scan QR code**, then fill in the details and confirm.
 
-    <Frame><img src="/images/guide/quickstart-import-config.png" alt="Add configuration file interface" noZoom={true} /></Frame>
+    <Frame><img src="/images/guide/quickstart-import-config.png" alt="Add profile dialog" noZoom={true} /></Frame>
   </Step>
 
-  <Step title="Select configuration">
-    Click on the configuration card to make it the current configuration.
+  <Step title="Select a profile">
+    Tap the **profile card** to make it the current profile.
 
-    <Info> It is recommended not to add overrides when starting for the first time, and then modify it after confirming that the configuration can run normally. </Info>
+    **Do not add overrides on first launch.** Confirm the profile runs correctly before changing it.
 
-    <Frame><img src="/images/guide/quickstart-profile-card.jpg" alt="Configure card interface" noZoom={true} /></Frame>
+    <Frame><img src="/images/guide/quickstart-profile-card.jpg" alt="Profile card" noZoom={true} /></Frame>
   </Step>
 
-  <Step title="Service configuration">
-    Open **Network Settings** and select the operating mode:
+  <Step title="Configure the service">
+    Open **Network Settings** and choose a run mode under **Current mode**:
 
-    | Mode | Permissions | Features |
-    | ---- | ---- | ---- |
-    | `Vpn Service` | VPN | No Root required, good compatibility |
-    | `Tun` | Root | Create Tun virtual network card |
-    | `eBPF` | Root, eBPF | mihomo native eBPF listener |
+    <ResponseField name="Vpn Service" type="Permission: VPN">
+      No root required, best compatibility.
+    </ResponseField>
 
-    <Info>`eBPF` requires kernel support, currently in the `alpha` stage, </Info> may be removed in the future
+    <ResponseField name="Tun" type="Permission: Root">
+      Creates a Tun virtual network interface.
+    </ResponseField>
 
+    <ResponseField name="eBPF" type="Permission: Root, eBPF">
+      Bridges traffic with eBPF; requires kernel support and is currently `alpha`, may be removed in the future.
+    </ResponseField>
+
+    See [Service configuration](/en/guide/runtime) for each mode's options and [Kernel switching](/en/guide/kernel) for kernels.
   </Step>
 
-  <Step title="Start agent">
-    Return to the homepage, click Start and complete system authorization.
+  <Step title="Start the proxy">
+    Return to the **Home** screen, tap **Start**, and complete the system authorization.
 
-    <Check>After the agent group and node are loaded, you can start using it. </Check>
+    **Once proxy groups and nodes are loaded, you can start using YumeBox.**
   </Step>
 </Steps>

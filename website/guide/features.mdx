@@ -1,0 +1,40 @@
+---
+title: 功能总览
+sidebarTitle: 功能总览
+icon: layout-grid
+---
+
+## 配置和连接
+
+<CardGroup cols={2}>
+  <Card title="第一次连接" icon="rocket" href="/guide/quickstart">
+    导入订阅或本地配置，启动 VPN，查看网站实际使用的节点。
+  </Card>
+  <Card title="给订阅加规则" icon="file-pen" href="/override/overview">
+    把自己的直连规则单独保存，更新订阅后继续使用。
+  </Card>
+  <Card title="只代理部分应用" icon="shield-check" href="/guide/access-control">
+    可以只选浏览器，也可以排除银行应用。
+  </Card>
+  <Card title="按 Wi-Fi 切换" icon="wifi" href="/guide/wifi-automation">
+    连上家里的 Wi-Fi 时停用 VPN，切到移动网络时自动启动。
+  </Card>
+</CardGroup>
+
+## 在哪里改设置？
+
+| 想做什么 | 从「设置」进入 |
+| --- | --- |
+| 在系统 VPN、Root Tun 和 eBPF 之间切换 | [网络设置 → 当前模式](/guide/network) |
+| 调整 DNS、IPv6、协议栈或虚拟网卡 | [网络设置 → 服务配置](/guide/runtime) |
+| 切换已安装的内核或恢复内置版本 | [网络设置 → 当前内核](/guide/kernel) |
+| 从手机管理路由器上的 mihomo | [外部控制器](/guide/remote-controller) |
+| 修改启动行为、主题、语言或更新通道 | [应用设置](/guide/app-settings) |
+| 在通知栏看网速、剩余流量或到期时间 | [应用设置 → 通知显示](/guide/notifications) |
+| 查看版本和开源许可 | 关于 |
+
+## 查看流量和管理数据
+
+- [扩展资源](/guide/extensions)可查看单次连接使用的节点、按应用统计流量，也可手动更新 Geo 文件。
+- 在[实验室](/guide/extensions)创建控制面板的桌面快捷方式，或启动本机 Sub-Store 服务管理订阅。
+- 换手机时，用[备份与恢复](/guide/extensions)迁移设置、订阅、覆写和 Sub-Store 数据。

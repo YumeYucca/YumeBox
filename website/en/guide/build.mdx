@@ -10,7 +10,7 @@ keywords:
   - Go
 ---
 
-<Info>Release APKs must be built through the `packaging` entry point; prepare the native components first before your initial build.</Info>
+Release APKs must be built through the `packaging` entry point; prepare the native components first before your initial build.
 
 ## Requirements
 
@@ -274,7 +274,7 @@ key.password=<key-password>
 | `key.alias` | Signing key alias |
 | `key.password` | Key password |
 
-<Info>Never commit `release.keystore` or `signing.properties`.</Info>
+Never commit `release.keystore` or `signing.properties`.
 
 An unsigned APK is only produced when `--allow-unsigned` is passed explicitly and `signing.properties` is absent; unsigned APKs cannot be installed with `adb install`, and CI does not use this option.
 

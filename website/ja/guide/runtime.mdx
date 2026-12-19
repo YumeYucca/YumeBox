@@ -1,76 +1,97 @@
 ---
 title: サービス構成
 sidebarTitle: サービス構成
-icon: network
+icon: sliders-horizontal
 ---
-<Info> サービス構成は、**ネットワーク設定 → 詳細オプション** にあります.モードを選択すると、ページに対応する構成項目 </Info> が表示されます.
+
+サービス構成は**ネットワーク設定 → 詳細オプション → サービス構成**にあり、現在の実行モードに対応する設定項目が表示されます.再起動が必要なパラメータを変更すると、実行中のコアは自動的に再起動します.
+
+現在の実行モードが **eBPF** の場合、専用のサービス構成ページはなく、この入口は無効です.eBPF 関連の項目はプロファイルまたは上書きで管理してください.
 
 <View title="Vpn Service" icon="shield-check">
 
-  <ResponseField name="绕过私有网络" type="boolean" default="true">
-    プライベート アドレスは VPN に入りません.
+  **プロトコルスタック**（プロトコル）
+
+  <ResponseField name="プロトコルスタック" type="gVisor | Mips" default="gVisor">
+    Vpn Service が使用するプロトコルスタック.
   </ResponseField>
 
-  <ResponseField name="DNS 劫持" type="boolean" default="true">
-    DNS リクエストを mihomo に引き渡します.
+  **ネットワーク**
+
+  <ResponseField name="プライベートネットワークを迂回" type="boolean" default="true">
+    プライベートアドレスを VPN に入れない.
   </ResponseField>
 
-  <ResponseField name="启用 IPv6" type="boolean" default="false">
-    VPN の IPv6 アドレスとルートを追加します.
+  <ResponseField name="アプリの迂回を許可" type="boolean" default="true">
+    アプリが VPN の迂回を要求できるようにする.
   </ResponseField>
 
-  <ResponseField name="允许应用绕过" type="boolean" default="true">
-    アプリのリクエストが VPN をバイパスできるようにします.
+  <ResponseField name="VPN システムプロキシ" type="boolean" default="true">
+    システムプロキシ対応アプリに mihomo HTTP プロキシを設定.
   </ResponseField>
 
-  <ResponseField name="VPN 系统代理" type="boolean" default="true">
-    システム プロキシをサポートするアプリケーション用に mihomo HTTP プロキシを設定します.
+  **DNS と IPv6**
+
+  <ResponseField name="DNS ハイジャック" type="boolean" default="true">
+    DNS リクエストを mihomo に渡す.
   </ResponseField>
 
-  <Info> Wifi オートメーション、`Vpn Service` モードのみサポート </Info>
- 
+  <ResponseField name="IPv6 を有効化" type="boolean" default="false">
+    VPN に IPv6 アドレスとルートを追加.
+  </ResponseField>
+
+  ページ最下部に Wi-Fi オートメーションがあり、`Vpn Service` モードのみ利用できます.<a href="/ja/guide/wifi-automation">Wi-Fi オートメーション</a>を参照.
+
 </View>
 
 <View title="Tun" icon="network">
 
-  <ResponseField name="虚拟网卡" type="string" default="Yume">
-    Tun インターフェイス名.空にすることはできません.
+  **ネットワークインターフェース**
+
+  <ResponseField name="仮想インターフェース" type="string" default="Yume">
+    Tun インターフェース名.空にできません.
   </ResponseField>
 
   <ResponseField name="MTU" type="integer" default="1500">
-    `576` から `9000` の範囲でインターフェイス サイズを調整します.
+    Tun インターフェースのサイズ.`576` から `9000`.
   </ResponseField>
 
-  <ResponseField name="协议栈" type="System | gVisor | Mixed" default="gVisor">
-    Tun ネットワーク スタックを選択します.
+  **プロトコル**
+
+  <ResponseField name="プロトコルスタック" type="System | gVisor | Mixed | Mips" default="gVisor">
+    Tun ネットワークスタックを選択.
   </ResponseField>
 
-  <ResponseField name="DNS 模式" type="RedirHost | FakeIP" default="RedirHost">
-    `RedirHost` は実際のアドレスを返し、`FakeIP` は偽の IP アドレス プールを使用します.
+  <ResponseField name="DNS モード" type="RedirHost | FakeIP" default="RedirHost">
+    `RedirHost` は実アドレスを返し、`FakeIP` は fake-ip プールを使用.
   </ResponseField>
 
-  <ResponseField name="自动路由" type="boolean" default="true">
-    Tun ルートは mihomo によって自動生成されます.
+  **ルーティング**
+
+  <ResponseField name="自動ルート" type="boolean" default="true">
+    mihomo が Tun ルートを自動生成.
   </ResponseField>
 
-  <ResponseField name="严格路由" type="boolean" default="false">
-    一致しないルートは厳密に処理され、設定が不完全な場合はパケットが失われる可能性があります.
+  <ResponseField name="厳格ルート" type="boolean" default="false">
+    未一致ルートを厳格に処理.設定が不完全だとパケットが失われる可能性があります.
   </ResponseField>
 
-  <ResponseField name="自动重定向" type="boolean" default="true">
-    アプリケーションの TCP トラフィックを自動的に引き継ぎます.
+  <ResponseField name="自動リダイレクト" type="boolean" default="true">
+    アプリの TCP トラフィックを自動で引き継ぐ.
   </ResponseField>
 
-  <ResponseField name="启用 IPv6" type="boolean" default="false">
-    Tun が IPv6 トラフィックを処理できるようにします.
-  </ResponseField>
-
-</View>
-
-<View title="eBPF" icon="cpu">
-
-  <ResponseField name="中国 IP をカーネルでバイパス" type="boolean" default="true">
-    CN-IP rule provider と `ebpf-in` listener を書き込み、その他の設定は profile を使用します.
+  <ResponseField name="IPv6 を有効化" type="boolean" default="false">
+    Tun が IPv6 トラフィックを処理できるようにする.
   </ResponseField>
 
 </View>
+
+## 詳細オプション
+
+<ResponseField name="サービス構成">
+  現在の実行モードの設定ページを開く.eBPF モードでは無効
+</ResponseField>
+
+<ResponseField name="すべての上書きを無効化">
+  元のプロファイル（Tun、eBPF のパラメータを含む）をそのまま実行し、上書きを一切適用しない
+</ResponseField>

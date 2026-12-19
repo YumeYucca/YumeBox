@@ -1,0 +1,60 @@
+---
+title: Access control
+sidebarTitle: Access control
+icon: shield-check
+---
+
+Access control is in **Settings → Access Control** and decides which apps go through the proxy based on an app list.
+
+## Access control settings
+
+<ResponseField name="Enable access control">
+  Turning it on switches to **Allow selected**; turning it off returns to **Allow all**
+</ResponseField>
+
+<ResponseField name="Proxy mode">
+  `Allow all`: every app uses the proxy; `Allow selected`: only listed apps use the proxy; `Reject selected`: listed apps do not use the proxy
+</ResponseField>
+
+## App list
+
+Tap **App list** to open the app picker:
+
+- The search box at the top searches by app name or package name.
+- The filter button opens the filter sheet with **Sort mode**, **Display**, **Batch operations**, and **Region quick select**.
+- The number selected is shown in the title, e.g. `App list (12 selected)`.
+- Some ROMs (such as MIUI / HyperOS) require the "installed apps list" permission before apps can be read; grant it when prompted.
+
+### Filter sheet
+
+<ResponseField name="Sort mode">
+  Package name, app name, install time, update time
+</ResponseField>
+
+<ResponseField name="Display">
+  Display toggles such as show system apps and selected apps first
+</ResponseField>
+
+<ResponseField name="Batch operations">
+  Select all, deselect all, invert
+</ResponseField>
+
+<ResponseField name="Region quick select">
+  China apps, Non-China apps (applied to the current filtered list)
+</ResponseField>
+
+## Import / export
+
+<ResponseField name="Export to clipboard">
+  Copies the selected app package names to the clipboard
+</ResponseField>
+
+<ResponseField name="Import from clipboard">
+  Reads package names from the clipboard and imports them, then reports the count
+</ResponseField>
+
+<ResponseField name="Import strategy">
+  `Merge`: keep the current selection and add imported package names; `Overwrite`: replace the selection with the imported list
+</ResponseField>
+
+Access control only affects per-app proxy routing; it does not change the run mode, service configuration, or Wi-Fi automation rules.

@@ -1,0 +1,54 @@
+---
+title: Kernel switching
+sidebarTitle: Kernel switching
+icon: cpu
+---
+
+Kernel settings are in **Settings → Network Settings → Kernel**.
+
+YumeBox uses the bundled Alpha kernel (`Builtin`) by default. You can also download and switch to remote-built kernels, or change the control channel.
+
+## Current kernel
+
+<ResponseField name="Builtin">
+  The bundled Alpha kernel; always available and acts as the fallback that is never removed
+</ResponseField>
+
+<ResponseField name="Installed remote kernels">
+  Shown as `Name-commit short hash`, for example `Mihomo-Alpha-a1b2c3`; selecting one activates it
+</ResponseField>
+
+- If the core is running when you switch kernels, it restarts as needed to use the new kernel.
+- If the current mode is eBPF and the new kernel does not support eBPF, the mode automatically falls back to Tun (with root) or Vpn Service.
+- A busy state is shown while activating; duplicate selections are blocked during that time.
+
+## Control channel
+
+<ResponseField name="Prefer IPC (default)">
+  Communicate with the core over IPC first; falls back to HTTP automatically when the kernel does not support it
+</ResponseField>
+
+<ResponseField name="HTTP">
+  Communicate through the core's HTTP REST API
+</ResponseField>
+
+Switching the control channel restarts the running core if needed.
+
+## Fetch latest kernels
+
+Tap **Fetch latest kernels** to open the **Remote kernel** bottom sheet:
+
+1. Opening it fetches the downloadable kernel list from the remote index while showing **Fetching**.
+2. All kernels in the list are selected by default; uncheck any you do not want.
+3. Tap the confirm button in the top right to download and install them one by one, showing **Downloading** and progress; the sheet closes when complete.
+4. On fetch or download failure, the sheet shows **Failed to fetch kernels** or **Failed to download kernel** with a retry action.
+
+### Kernel source and verification
+
+- The index is `https://github.com/YumeYucca/Kernel-Builder/releases/download/kernel/kernel-index.json` and must use HTTPS.
+- Only `arm64-v8a` is supported; the kernel must be compatible with the current shell ABI.
+- Download archives are verified by SHA-256 before extraction and installation; the size limit is 128 MB per kernel.
+- Supported kernel runtimes are `mihomo`, `concord`, `clash-rs`, and `meow-rs`.
+- Display names for common kernel IDs include `Mihomo-Alpha`, `Mihomo-Meta`, `Mihomo-Smart`, `Mihomo-eBPF`, `Concord`, `clash-rs`, and `meow-rs`; other IDs use the name from the index.
+
+The **eBPF** run mode requires the active kernel to have eBPF capability; eBPF is only selectable in the run mode list when a kernel with eBPF support is active.

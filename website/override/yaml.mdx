@@ -4,68 +4,37 @@ sidebarTitle: YAML 概览
 icon: file-code
 ---
 
-<Info>只写需要修改的字段，不要复制整份订阅.</Info>
+YAML 覆写只需要写出要改动的字段。例如，想让 `.lan` 域名直连，同时保留原有规则，可以用 `rules-start` 在列表开头插入一条规则。
 
-<Prompt description="生成一个符合 YumeBox 语法的 YAML 覆写">
-请根据下面的 mihomo 原始配置和修改目标，生成一个 YumeBox YAML 覆写.
+```yaml 添加直连规则.yaml icon="file-code" lines
+rules-start:
+  - DOMAIN-SUFFIX,lan,DIRECT
+```
 
-- 只输出可直接保存为 `.yaml` 的覆写内容.
-- 固定字段使用普通键；列表插入开头使用 `key-start`，追加到末尾使用 `key-end`.
-- 需要整字段替换时使用 `key-force`.
-- 保留原配置中没有要求修改的内容.
-- 生成后说明最终会改变哪些字段.
-
-原始配置：
-
-修改目标：
-</Prompt>
-
-
-## 执行流程
-
-<Steps>
-  <Step title="读取原始配置">
-    先解析订阅或本地配置.原始 YAML 错误会停止本次编译.
-  </Step>
-
-  <Step title="读取覆写链">
-    按绑定顺序读取 `.yaml` 和 `.yml` 文件.空文件会跳过并记录提示.
-  </Step>
-
-  <Step title="应用当前文件">
-    解析键名修饰符，再根据字段类型执行替换、追加、合并或强制覆盖.
-  </Step>
-
-  <Step title="生成运行配置">
-    用户覆写完成后，YumeBox 才会补充运行时需要的 DNS、Tun、监听器和 Provider 路径设置.
-  </Step>
-</Steps>
+把这段内容保存为 YAML 覆写，并[绑定到订阅](/override/overview)。在规则模式下，内核先检查这条直连规则。未匹配的请求继续按原有规则处理。直接写 `rules` 会替换整个列表。
 
 ## 修饰符速查
 
-| 写法 | 作用 | 详细说明 |
-| --- | --- | --- |
-| `key` | 普通写入. | 对象递归、数组替换、标量覆盖. |
-| `key-start` | 插入列表开头. | [列表与规则](/override/yaml/lists.mdx) |
-| `key-end` | 追加列表末尾. | [列表与规则](/override/yaml/lists.mdx) |
-| `key-merge` | 合并对象或追加列表项. | [字段行为](/override/yaml/fields.mdx) |
-| `key-force` | 直接替换整个字段. | [字段行为](/override/yaml/fields.mdx) |
-| `+key` | `key-start` 简写. | [列表与规则](/override/yaml/lists.mdx) |
-| `key+` | `key-end` 简写. | [列表与规则](/override/yaml/lists.mdx) |
-| `<key>` | 保留字面量键名. | [示例与排错](/override/yaml/examples.mdx) |
+| 写法 | 处理方式 |
+| --- | --- |
+| `key` | 标量覆盖、列表替换、普通对象递归修改。Provider 映射会整体替换。 |
+| `key-start` 或 `+key` | 插入列表开头。 |
+| `key-end` 或 `key+` | 追加到列表末尾。`rules` 的末尾匹配规则 `MATCH` 仍会保留在最后。 |
+| `key-merge` | 合并对象或追加列表项，具体取决于字段类型。 |
+| `key-force` | 替换整个字段，原有子字段也会丢弃。 |
+| `<key>` | 按字面量处理键名。例如 `<rules+>` 写入名为 `rules+` 的字段。 |
 
-显式的 `-start`、`-end`、`-merge`、`-force` 优先于 `+key` 和 `key+`.例如 `<rules+>` 最终写入真实键名 `rules+`.
+同一个键名同时带有加号和 `-start`、`-end`、`-merge` 或 `-force` 后缀时，按后缀解析。修改策略组或 Provider 前，可对照[字段行为](/override/yaml/fields)和[列表与规则](/override/yaml/lists)。
 
-## 最小示例
+## 修改一个字段还是替换整个对象？
+
+下面的写法只改变端口，其余字段保持不变。
 
 ```yaml 修改端口.yaml icon="file-code" lines
 mixed-port: 7890
 ```
 
-```yaml 添加规则.yaml icon="file-code" lines
-rules-start:
-  - DOMAIN-SUFFIX,lan,DIRECT
-```
+如果要完全换掉 DNS 设置，可以用 `dns-force`。原有的 `fallback` 等未列出的子字段会被移除。只想改部分选项时，写普通的 `dns` 即可。
 
 ```yaml 替换 DNS.yaml icon="file-code" lines
 dns-force:
@@ -74,3 +43,39 @@ dns-force:
   nameserver:
     - 1.1.1.1
 ```
+
+## 执行流程
+
+<Steps>
+  <Step title="读取原始配置">
+    先解析订阅或本地配置。如果原文件有 YAML 语法错误，编译会在这一步停止。
+  </Step>
+
+  <Step title="读取覆写链">
+    按绑定顺序读取 `.yaml` 和 `.yml` 文件。空文件会跳过并记录提示。
+  </Step>
+
+  <Step title="应用当前文件">
+    以 `rules-start` 为例，`rules` 指定要修改的列表，`-start` 指定插入位置。
+  </Step>
+
+  <Step title="生成运行配置">
+    完成覆写后，YumeBox 还会根据运行模式处理 DNS、Tun、监听器和 Provider 路径。
+  </Step>
+</Steps>
+
+更多用法和报错说明见[示例与排错](/override/yaml/examples)。
+
+<Prompt description="生成一个符合 YumeBox 语法的 YAML 覆写">
+请根据下面的 mihomo 脱敏配置片段和修改目标，生成一个 YumeBox YAML 覆写。
+
+- 将可保存为 `.yaml` 的内容放在独立代码块中。
+- 固定字段使用普通键；列表插入开头使用 `key-start`，追加到末尾使用 `key-end`。
+- 需要整字段替换时使用 `key-force`。
+- 保留原配置中没有要求修改的内容。
+- 生成后说明最终会改变哪些字段。
+
+脱敏配置片段（移除订阅地址和密钥）
+
+修改目标：
+</Prompt>

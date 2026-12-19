@@ -10,7 +10,7 @@ keywords:
   - Go
 ---
 
-<Info>正式 APK 必须通过 `packaging` 入口构建；首次构建前请先完成原生组件准备。</Info>
+首次在本机构建，建议先用 Alpha 内核生成 Debug APK。准备好下列工具后，依次同步内核源码、构建原生组件，再运行 `packageDebug`。发布签名版时使用 `packageRelease`。
 
 ## 环境要求
 
@@ -75,20 +75,19 @@ keywords:
   </Step>
 
   <Step title="同步内核源码">
-    `scripts/sync_kernel.py` 需要一个显式的通道 id，没有默认通道：
+    以下命令以 Alpha 为例。同步脚本会重新克隆源码并替换目标目录，执行前请先保存该目录内的本地修改。
 
     ```bash
     python scripts/sync_kernel.py alpha
-    python scripts/sync_kernel.py meta
     ```
 
-    可用通道定义在 `kernel/channels.json`（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）。也可以跳过本步骤，由内核构建脚本直接读取 `kernel/channels.json` 中的 `sourceDir`。
+    其他通道见 `kernel/channels.json`。如果对应的 `sourceDir` 已有正确版本的源码，可跳过同步。
   </Step>
 </Steps>
 
 ## 构建原生组件
 
-内核选择不再有隐式默认值：只要本次构建包含 `--core`（或 `--all`、不带组件参数），就必须通过 `--channel` 或 `--runtime` 明确指定内核，否则脚本报错并退出。
+构建核心时必须指定 `--channel` 或 `--runtime`。这条要求也适用于 `--all` 和不带组件参数的构建。
 
 ### 选择内核
 
@@ -110,7 +109,7 @@ python scripts/native-build.py --all --channel alpha
 
 ### 多内核构建
 
-不同内核的共享核心输出各自隔离，不会互相覆盖。每构建一个通道，除了写入待打包的 `jniLibs/arm64-v8a/` 之外，还会在 `build/native/kernels/<channel id>/` 下保存一份归档：
+每次构建内核都会替换 `jniLibs/arm64-v8a/` 中待打包的版本。脚本还会按通道分别保存归档。以 Alpha 为例，归档包含以下文件。
 
 ```text
 build/native/kernels/alpha/arm64-v8a/libmihomocore.so
@@ -122,17 +121,19 @@ build/native/kernels/alpha/core-version.properties
 
 ```bash
 python scripts/native-build.py --core --channel alpha
+python scripts/sync_kernel.py ebpf
 python scripts/native-build.py --core --channel ebpf
+python scripts/sync_kernel.py concord
 python scripts/native-build.py --core --channel concord
 ```
 
-脚本不会在多个内核之间“默认”选择某一个；每次打包使用最近一次写入 `jniLibs/arm64-v8a/` 的核心，或者用归档的 `libmihomocore.so` 手动替换到 `jniLibs/arm64-v8a/`。APK 内核心的运行时文件名固定为 `libmihomocore.so`，与所选运行时无关。
+要打包指定通道，使用 `-Pkernel.channel=<id>` 选择已构建的归档。省略该参数时，打包器使用 `jniLibs/arm64-v8a/` 里最后写入的内核。
 
 ### 按组件构建
 
 | 参数 | 作用 |
 | --- | --- |
-| `--core` | 按所选内核构建共享核心；`--go`、`--coreexe` 是兼容别名 |
+| `--core` | 构建所选内核和启动壳。`--go`、`--coreexe` 是兼容别名 |
 | `--shell` | 仅构建 mihomo 与预览功能的 PIE 启动壳 |
 | `--rust` | 配置编译器 `liboverride.so` |
 | `--compat` | 核心进程通信桥 `libcompat.so` |
@@ -173,9 +174,7 @@ python scripts/native-build.py --shell --rust --compat --loader --geo
 | `libloader.so` | APK 原生载荷加载 |
 | `core-version.properties` | 内核分支、提交和构建信息 |
 
-每个通道的完整核心归档位于 `build/native/kernels/<channel id>/`，包含 `arm64-v8a/libmihomocore.so`、`kernel.properties` 和 `core-version.properties`。打包时用 `-Pkernel.channel=<id>` 直接从该归档选核心（见下文），不需要手动复制到 `jniLibs/arm64-v8a/`。
-
-Geo 数据位于 `build/generated/assets/geo/`：
+使用 `--geo` 或 `--all` 构建后，检查 `build/generated/assets/geo/` 中是否有以下三个文件。
 
 ```text
 geoip.metadb.xz
@@ -212,6 +211,7 @@ ASN.mmdb.xz
 
 ```bash
 python scripts/native-build.py --all --channel alpha
+python scripts/sync_kernel.py ebpf
 python scripts/native-build.py --core --channel ebpf
 ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
 ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
@@ -249,7 +249,7 @@ Release 会构建 loader DEX 并封装 payload，需要先完成下文的签名�
   ```
 </CodeGroup>
 
-验证通过的 APK 输出到 `output_apk/debug/` 与 `output_apk/release/`，文件名为 `YumeBox-external.apk` 或 `YumeBox-builtin.apk`，并生成同名的 `.apk.json`，记录版本、SHA-256 等构建信息。
+验证通过的 APK 输出到 `output_apk/debug/` 与 `output_apk/release/`，文件名包含 `external` 或 `builtin`，并生成同名的 `.apk.json`，记录版本、SHA-256 等构建信息。
 
 | 变体 | 参数 | 说明 |
 | --- | --- | --- |
@@ -258,7 +258,7 @@ Release 会构建 loader DEX 并封装 payload，需要先完成下文的签名�
 
 ## 签名配置
 
-未配置签名时，Debug 自动生成并使用 debug keystore；只要仓库根目录存在 `signing.properties`，Debug 和 Release 都会优先使用它。Release 必须签名：在仓库根目录放置 `release.keystore`，并创建 `signing.properties`：
+Debug 默认使用自动生成的调试密钥。要构建可直接安装的 Release APK，请在仓库根目录放置 `release.keystore`，并按下面的格式创建 `signing.properties`。文件存在时，Debug 和 Release 都会优先使用这份签名配置。
 
 ```properties
 keystore.path=release.keystore
@@ -274,13 +274,13 @@ key.password=<key-password>
 | `key.alias` | 签名密钥别名 |
 | `key.password` | 密钥密码 |
 
-<Info>不要提交 `release.keystore` 和 `signing.properties`。</Info>
+不要提交 `release.keystore` 和 `signing.properties`。
 
-只有显式传入 `--allow-unsigned` 且没有 `signing.properties` 时才会生成未签名 APK；未签名 APK 无法通过 `adb install` 安装，CI 不使用此选项。
+没有 `signing.properties` 时，可在 `packageRelease` 后传入 `-Pallow.unsigned=true` 生成未签名 APK。未签名 APK 无法直接安装，CI 不使用此选项。
 
 ## CI 构建
 
-所有 CI 作业使用 `macos-26`，只构建 `arm64-v8a`：
+APK 构建工作流使用 `ubuntu-26.04`，只构建 `arm64-v8a`：
 
 | 阶段 | 主要工作 | 结果 |
 | --- | --- | --- |
@@ -290,14 +290,6 @@ key.password=<key-password>
 | Release 发布 | 上传 APK 与发布元数据 | GitHub Release |
 
 CI 使用提交计数作为构建版本号，并写入提交哈希与分支信息。
-
-## 验证安装
-
-```bash
-adb install -r output_apk/debug/YumeBox-external.apk
-```
-
-如果文件名不同，请先查看 `output_apk/debug/` 中的实际产物。
 
 ## 常见问题
 
@@ -313,7 +305,7 @@ adb install -r output_apk/debug/YumeBox-external.apk
 | Go 补丁无法应用 | 确认使用 MetaCubeX/go 1.27，检查补丁是否已应用，必要时使用专用 Go SDK。 |
 | `builtin` 缺少 Geo 文件 | 先运行 `python scripts/native-build.py --geo`，确认三个 XZ 文件齐全。 |
 | Release 签名失败或无法安装 | 检查 `signing.properties` 的四个键与 keystore；覆盖安装须使用相同证书。 |
-| 编译成功但没有最终 APK | 移除 `--compile-only`，使用 `packaging` 入口并检查验证错误。 |
+| 编译成功但没有最终 APK | 用 `packageDebug` 或 `packageRelease` 打包，检查输出中的验证错误。 |
 | ABI 不受支持 | 当前仅支持 `arm64-v8a`。 |
 
-更多构建错误请查看[常见问题](/guide/faq)。
+安装后如何导入订阅和启动代理，见[快速开始](/guide/quickstart)。

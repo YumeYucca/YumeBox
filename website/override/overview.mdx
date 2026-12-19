@@ -4,67 +4,51 @@ sidebarTitle: 概览
 icon: file-pen
 ---
 
-<Info>覆写只作用于应用配置，不会改动原始配置，仅在使用时生效.</Info>
+**覆写** 是单独保存的一组配置改动。例如，把常用网站的直连规则写进覆写，更新订阅后就不用重新添加。每次启动时，YumeBox 都会读取本机保存的订阅内容，再应用你选中的覆写。原始订阅文件保持不变。
 
-覆写的作用可以概括为：读取原始配置，按顺序应用绑定的覆写，生成本次运行使用的配置.
+## 给一份订阅添加直连规则
 
-```mermaid
----
-config:
-  theme: base
-  themeVariables:
-    fontFamily: "Ubuntu Sans, sans-serif"
-    fontSize: "14px"
-    primaryColor: "#eef2ff"
-    primaryTextColor: "#172554"
-    primaryBorderColor: "#818cf8"
-    lineColor: "#64748b"
-    secondaryColor: "#ecfeff"
-    tertiaryColor: "#f8fafc"
-    clusterBkg: "#f8fafc"
-    clusterBorder: "#cbd5e1"
-    edgeLabelBackground: "#ffffff"
----
-flowchart LR
-    A["配置来源<br/>订阅 / 本地文件"] --> B["配置管理<br/>保存并选择当前配置"]
-    B --> C["覆写编译<br/>YAML / JavaScript"]
-    C --> D["运行阶段<br/>补丁、校验、启动 mihomo"]
+<Steps>
+  <Step title="找到内置覆写">
+    打开 **配置 → 覆写配置**，在「内置覆写」里找到 **添加直连规则**。它会把 `baidu.com`、`tencent.com` 及其子域名的直连规则插到列表开头。
+  </Step>
+  <Step title="为订阅启用覆写">
+    切回 **配置 → 订阅**，点要修改的订阅卡片，选 **覆写**。勾选「添加直连规则」后，YumeBox 会自动保存。
 
-    classDef source fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:1.5px;
-    classDef manage fill:#eef2ff,stroke:#818cf8,color:#172554,stroke-width:1.5px;
-    classDef compile fill:#f0fdf4,stroke:#22c55e,color:#14532d,stroke-width:1.5px;
-    classDef runtime fill:#ecfeff,stroke:#0891b2,color:#164e63,stroke-width:1.5px;
-    class A source;
-    class B manage;
-    class C compile;
-    class D runtime;
-```
+    <Frame><img src="/images/guide/override-profile-settings.jpg" alt="旧版订阅设置中的覆写配置入口" noZoom={true} /></Frame>
 
-## 管理覆写
-
-打开**配置 → 覆写配置**，可以查看已导入的覆写和内置覆写. 点击 **+** 后，添加弹窗默认显示**订阅**. 切到右侧的**覆写配置**，点击**类型**右侧的箭头，选择新建配置、本地文件或链接导入. 新建时可选择 YAML 或 JavaScript.
+    图中是旧版入口。新版可直接从卡片菜单进入「覆写」。
+  </Step>
+  <Step title="检查结果">
+    用这份订阅启动代理，在规则模式下访问 `www.baidu.com`。打开 **设置 → 扩展资源 → 连接**，搜索 `baidu.com`。点开对应记录，检查是否命中刚添加的域名规则，代理链路应显示 `DIRECT`。
+  </Step>
+</Steps>
 
 ## 内置覆写
 
-| 名称 | 作用 |
+| 名称 | 会改动什么 |
 | --- | --- |
-| 防止 DNS 泄露 | 添加防泄露规则并启用 `fake-ip`. |
-| 添加直连规则 | 将百度、腾讯规则插入规则列表开头. |
-| 布丁狗的订阅转换 | 添加规则集、代理组和分流规则. |
-| ACL4SSR Online Full | 添加完整的 ACL4SSR 规则集和分流组. |
+| 防止 DNS 泄露 | 添加 DNS 防泄露规则，启用 `fake-ip`。 |
+| 添加直连规则 | 在规则列表开头插入百度、腾讯的直连规则。 |
+| 布丁狗的订阅转换 | 为订阅添加规则集、代理组和分流规则。 |
+| ACL4SSR Online Full | 添加 ACL4SSR 完整规则集和分流组。 |
 
-<Info>内置覆写不可编辑或删除，需要修改时请先复制.</Info>
+内置覆写不能直接编辑或删除。如需修改，选「复制配置」，编辑副本。回到订阅的「覆写」页面，取消勾选原版，改用副本。
 
-## 应用覆写
+## 自定义覆写
 
-回到**配置 → 订阅**，点击订阅卡片，在操作菜单中选择**覆写**，选择需要绑定的覆写后保存.
+打开 **配置 → 覆写配置**，点 **＋**。如果添加窗口显示「订阅」，切到「覆写配置」，再点「类型」右侧的箭头。
 
-<Frame><img src="/images/guide/override-profile-settings.jpg" alt="在订阅设置中选择覆写配置" noZoom={true} /></Frame>
+- **新建配置** 可选 [YAML](/override/yaml) 或 [JavaScript](/override/js-override)。添加一条固定规则或修改端口，用 YAML 即可。要按条件筛选节点或读取远端数据，用 JavaScript。
+- 已有覆写文件时选 **本地文件**，只有下载地址时选 **链接导入**。脚本能读取配置和发起网络请求，请只使用可信来源。
 
+导入或新建的覆写需要在订阅卡片的 **覆写** 页面勾选才会生效。取消勾选只会停用该订阅上的覆写。
 
-### 执行顺序
+## 执行顺序
 
-同一订阅应用多个覆写时，YumeBox 按列表顺序执行；后执行的覆写可以修改前面的结果.
+在订阅的 **覆写** 页面拖动列表项，可以调整执行顺序。YumeBox 从上到下依次应用覆写。
+
+下面的例子展示了端口和规则的区别。两份覆写都修改了 `mixed-port`，所以端口以第二份的 `10802` 为准。两份覆写各插入一条规则，因此两条都会保留。`rules-end` 会把新规则放在原有的 `MATCH` 之前。
 
 ```yaml 原始配置.yaml icon="file-code" lines
 mixed-port: 7890
@@ -85,21 +69,13 @@ rules-end:
   - DOMAIN-SUFFIX,last.example,PROXY
 ```
 
-```yaml 最终结果 diff.yaml icon="file-code" lines
-mixed-port: 7890 # [!code --]
-mixed-port: 10802 # [!code ++]
+```yaml 两次覆写后的结果.yaml icon="file-code" lines
+mixed-port: 10802
 rules:
-  - DOMAIN-SUFFIX,first.example,DIRECT # [!code ++]
+  - DOMAIN-SUFFIX,first.example,DIRECT
   - DOMAIN-SUFFIX,old.example,DIRECT
-  - DOMAIN-SUFFIX,last.example,PROXY # [!code ++]
+  - DOMAIN-SUFFIX,last.example,PROXY
   - MATCH,PROXY
 ```
 
-后续覆写不会重新读取订阅原文，而是接收前一份覆写的结果.
-
-## 自定义覆写
-
-| 类型 | 用途 | 文档 |
-| --- | --- | --- |
-| YAML | 固定字段、规则和列表修改. | [YAML 语法](/override/yaml) |
-| JavaScript | 条件判断、动态处理和远程读取. | [JavaScript 语法](/override/js-override) |
+如果结果和预期不符，请先检查 **设置 → 网络设置 → 禁用所有覆写** 是否已关闭，再逐项停用覆写，找出改变结果的那一项。

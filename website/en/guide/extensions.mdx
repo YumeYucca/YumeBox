@@ -1,0 +1,85 @@
+---
+title: Extensions, Lab & backup
+sidebarTitle: Extensions & Lab
+icon: archive
+---
+
+This page covers Extension Resources and Lab under **Settings → Extensions**, and Backup & Restore under **Settings → More → Backup & Restore**.
+
+## Extension Resources
+
+**Settings → Extensions → Extension Resources**:
+
+<ResponseField name="Connections">
+  Opens connection management to view, filter, and manage current connections
+</ResponseField>
+
+<ResponseField name="Traffic statistics">
+  Opens traffic statistics for live speed and traffic archived by app and by route
+</ResponseField>
+
+<ResponseField name="Update Geo files">
+  Updates GeoIP, GeoSite, Country, ASN, and Model files online; the last update time is shown below and completion reports the downloaded count (e.g. `Download complete: 5/5`)
+</ResponseField>
+
+## Lab
+
+**Settings → Extensions → Lab**:
+
+### Panel
+
+<ResponseField name="Select panel">
+  Choose the panel to open: Zashboard, MetaCubeXD, Yacd
+</ResponseField>
+
+<ResponseField name="Panel protocol">
+  Protocol used to open the panel: `HTTP` or `HTTPS`
+</ResponseField>
+
+<ResponseField name="Create shortcut">
+  Adds the current panel to the home screen with a custom name and icon (reset to default icon); tap the icon to open the panel
+</ResponseField>
+
+### Sub-Store
+
+<ResponseField name="Start Sub-Store service">
+  Starts or stops the local Sub-Store service
+</ResponseField>
+
+<ResponseField name="Open Sub-Store panel">
+  Opens the Sub-Store panel inside the app; requires the service running and a non-32-bit device
+</ResponseField>
+
+<ResponseField name="Allow LAN access">
+  Allows other devices on the LAN to reach the panel
+</ResponseField>
+
+<ResponseField name="Auto close time">
+  `Always on`, `5 minutes`, `10 minutes`; stops the service after the timeout and reports "Sub-Store closed automatically"
+</ResponseField>
+
+<ResponseField name="Install / update runtime & resources">
+  Downloads and installs the Javet runtime plus Sub-Store frontend and backend resources; Sub-Store does not support 32-bit devices, and resources must be downloaded before installing the runtime
+</ResponseField>
+
+## Backup & restore
+
+**Settings → More → Backup & Restore**:
+
+<ResponseField name="Export backup">
+  Saves a `.zip` backup through the system file picker, containing app settings, network settings, external controller, profile links, profiles, overrides, and Sub-Store data
+</ResponseField>
+
+<ResponseField name="Restore backup">
+  Pick a backup file and confirm; the proxy and Sub-Store are stopped before restoring
+</ResponseField>
+
+<ResponseField name="Restore mode · Overwrite">
+  Replace existing settings and data with the backup
+</ResponseField>
+
+<ResponseField name="Restore mode · Merge">
+  Keep existing data and add missing items from the backup; local content wins on conflict
+</ResponseField>
+
+After restoring, restarting the app is recommended to refresh all screens.

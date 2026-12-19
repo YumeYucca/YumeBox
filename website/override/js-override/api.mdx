@@ -4,23 +4,23 @@ sidebarTitle: 内置 API
 icon: terminal
 ---
 
-JavaScript 覆写运行在 YumeBox 内置的 JavaScript 环境中.以下 API 是运行时提供的完整全局方法.
+脚本可以用 `deepMerge` 修改配置、用 `yaml` 解析和生成 YAML、用 `fetch` 读取远端数据。需要排查脚本错误时，可用 `console` 记录执行过程。
 
 ## `deepMerge(target, patch, isOverride)`
 
-`deepMerge` 会原地修改 `target` 并返回它.
+`deepMerge` 直接修改 `target`，返回值仍是同一个对象。合并方式由 `patch` 中的键名和值决定。
 
 | patch 值 | 键写法 | 行为 |
 | --- | --- | --- |
-| 对象 | `key` | 递归合并对象. |
-| 对象 | `key!` | 直接替换整个对象. |
-| 数组 | `key` | 替换数组. |
-| 数组 | `+key` | 插入数组开头. |
-| 数组 | `key+` | 追加数组末尾. |
-| 对象或数组 | `<key>` | 去掉尖括号后按字面量键名处理. |
-| 标量 | `key` | 直接写入键和值. |
+| 对象 | `key` | 递归合并对象。 |
+| 对象 | `key!` | 直接替换整个对象。 |
+| 数组 | `key` | 替换数组。 |
+| 数组 | `+key` | 插入数组开头。 |
+| 数组 | `key+` | 追加数组末尾。 |
+| 对象或数组 | `<key>` | 去掉尖括号后按字面量键名处理。 |
+| 标量 | `key` | 直接写入键和值。 |
 
-`+key` 和 `key+` 只有在 `isOverride` 为 `true` 时才作为数组修饰符.脚本建议始终传入 `true`.
+`isOverride` 默认为 `true`，此时 `+key` 表示在列表开头插入，`key+` 表示追加。传入 `false` 时，加号会保留在键名中。
 
 ```js deepMerge 示例.js icon="braces" lines
 function main(profile) {
@@ -46,7 +46,7 @@ dns:
   "enhanced-mode": fake-ip # [!code ++]
 ```
 
-JavaScript 的 `deepMerge` 不会自动把 `MATCH` 规则移到末尾；需要该行为时，使用 YAML 的 `rules-end`，或在脚本中自行处理数组.
+如果原列表以 `MATCH` 结尾，`"rules+"` 会把新项放在它后面，这些新规则就没有机会匹配。要插到 `MATCH` 前面，请用 YAML 的 [`rules-end`](/override/yaml/lists)，或在脚本中指定插入位置。
 
 错误或无效用法：
 
@@ -59,13 +59,13 @@ function main(profile) {
 }
 ```
 
-`mixed-port` 是标量，数组修饰符会尝试展开原值；如果原值是数字，通常会抛出不可迭代的类型错误.它不会把端口转换成列表.
+`mixed-port` 是标量，数组修饰符会尝试展开原值；如果原值是数字，通常会抛出不可迭代的类型错误。它不会把端口转换成列表。
 
 ## `yaml`
 
 ### `yaml.parse(text)`
 
-将 YAML 文本转换为 JavaScript 值.它使用与 YAML 覆写相同的解析器，支持锚点、别名、`<<` 合并键和顶层 `proxies` 中的 `reality-opts.short-id` 字符串保护.
+将 YAML 文本转换为 JavaScript 值。它使用与 YAML 覆写相同的解析器，支持锚点、别名、`<<` 合并键和顶层 `proxies` 中的 `reality-opts.short-id` 字符串保护。
 
 ```js 解析 YAML.js icon="braces" lines
 function main(profile) {
@@ -91,7 +91,7 @@ function main(profile) {
 
 ### `yaml.stringify(value)`
 
-将 JavaScript 值转换为 YAML 字符串.
+将 JavaScript 值转换为 YAML 字符串。
 
 ```js 生成 YAML.js icon="braces" lines
 function main(profile) {
@@ -104,7 +104,7 @@ function main(profile) {
 }
 ```
 
-`yaml.stringify` 的结果是字符串，不能直接作为 `main` 的返回值；必须返回配置对象.
+`yaml.stringify` 的结果是字符串，不能直接作为 `main` 的返回值；必须返回配置对象。
 
 输出内容类似：
 
@@ -116,18 +116,18 @@ rules:
 
 ## `fetch(input, init)`
 
-内置 `fetch` 只支持 `http://`，不支持 `https://`.连接、读取和写入各有 15 秒超时.
+内置 `fetch` 仅支持明文 HTTP。访问 `https://` 地址会报错。建立连接、读取数据和写入数据的超时时间各为 15 秒。请勿通过明文 HTTP 传输订阅密钥等敏感信息。
 
 ### 请求参数
 
 | 参数 | 类型 | 行为 |
 | --- | --- | --- |
-| `input` | 字符串或对象 | URL 字符串，或包含 `url` 的对象. |
-| `init.method` | 字符串 | HTTP 方法，默认 `GET`. |
-| `init.headers` | 对象 | 请求头. |
-| `init.body` | 字符串或对象 | 字符串直接发送；其他值先 `JSON.stringify`. |
+| `input` | 字符串或对象 | URL 字符串，或包含 `url` 的对象。 |
+| `init.method` | 字符串 | HTTP 方法，默认 `GET`。 |
+| `init.headers` | 对象 | 请求头。 |
+| `init.body` | 字符串或对象 | 字符串直接发送；其他值先 `JSON.stringify`。 |
 
-`init` 中的 `url`、`method`、`headers` 和 `body` 会覆盖 `input` 对象中的同名值.
+`init` 中的 `url`、`method`、`headers` 和 `body` 会覆盖 `input` 对象中的同名值。
 
 ```js HTTP 请求.js icon="braces" lines
 async function main(profile) {
@@ -147,16 +147,16 @@ async function main(profile) {
 
 | 属性或方法 | 结果 |
 | --- | --- |
-| `ok` | 状态码为 `200` 至 `299` 时为 `true`. |
-| `status` | HTTP 状态码. |
-| `statusText` | HTTP 状态文本. |
-| `url` | 请求 URL. |
-| `headers.get(name)` | 获取响应头，不存在时返回 `null`. |
-| `headers.has(name)` | 判断响应头是否存在. |
-| `headers.toJSON()` | 返回响应头对象. |
-| `text()` | 异步读取文本. |
-| `json()` | 异步解析 JSON. |
-| `yaml()` | 异步解析 YAML. |
+| `ok` | 状态码为 `200` 至 `299` 时为 `true`。 |
+| `status` | HTTP 状态码。 |
+| `statusText` | HTTP 状态文本。 |
+| `url` | 请求 URL。 |
+| `headers.get(name)` | 获取响应头，不存在时返回 `null`。 |
+| `headers.has(name)` | 判断响应头是否存在。 |
+| `headers.toJSON()` | 返回响应头对象。 |
+| `text()` | 异步读取文本。 |
+| `json()` | 异步解析 JSON。 |
+| `yaml()` | 异步解析 YAML。 |
 
 ```js 读取 JSON.js icon="braces" lines
 async function main(profile) {
@@ -178,7 +178,7 @@ async function main(profile) {
 }
 ```
 
-脚本会失败，错误包含 `fetch only supports http:// urls`.网络连接失败、URL 为空或响应无法解析时也会停止脚本.
+脚本会失败，错误包含 `fetch only supports http:// urls`。网络连接失败、URL 为空或响应无法解析时也会停止脚本。
 
 非 `2xx` 响应不会自动抛错，必须检查 `response.ok`：
 
@@ -195,7 +195,7 @@ async function main(profile) {
 
 ## `console`
 
-日志写入当前覆写文件同目录、同主文件名的 `.log` 文件；每次执行该覆写前，旧日志会被重置.
+日志与脚本保存在同一目录。例如，`rules.js` 的日志是 `rules.log`。每次运行脚本前，YumeBox 都会清空上一次的日志。
 
 | 方法 | 日志级别 |
 | --- | --- |
@@ -205,7 +205,7 @@ async function main(profile) {
 | `console.error(...)` | `error` |
 | `console.debug(...)` | `debug` |
 
-多个参数会以空格连接；对象会序列化为 JSON.
+多个参数会以空格连接；对象会序列化为 JSON。
 
 ```js 日志 API.js icon="braces" lines
 function main(profile) {
@@ -222,13 +222,13 @@ function main(profile) {
 [debug] "代理数量" 12
 ```
 
-加密配置执行脚本时，日志中的配置值会替换为 `(redacted, encrypted profile)`.
+加密配置执行脚本时，日志中的配置值会替换为 `(redacted, encrypted profile)`。
 
 ## Base64
 
 ### `b64e(value)` 与 `b64d(value)`
 
-`b64e` 将 UTF-8 文本编码为 Base64，`b64d` 将 Base64 解码为 UTF-8 文本.
+`b64e` 将 UTF-8 文本编码为 Base64，`b64d` 将 Base64 解码为 UTF-8 文本。
 
 ```js Base64 API.js icon="braces" lines
 function main(profile) {
@@ -251,12 +251,12 @@ decoded-name: YumeBox
 
 | API | 行为 |
 | --- | --- |
-| `Buffer.from(value, "utf8")` | 将 UTF-8 文本转换为缓冲对象. |
-| `Buffer.from(value, "base64")` | 将 Base64 文本转换为缓冲对象. |
-| `Buffer.isBuffer(value)` | 判断是否为 YumeBox 缓冲对象. |
-| `buffer.toString("utf8")` | 解码为 UTF-8 文本. |
-| `buffer.toString("base64")` | 返回 Base64 文本. |
-| `buffer.valueOf()` | 返回 UTF-8 文本. |
+| `Buffer.from(value, "utf8")` | 将 UTF-8 文本转换为缓冲对象。 |
+| `Buffer.from(value, "base64")` | 将 Base64 文本转换为缓冲对象。 |
+| `Buffer.isBuffer(value)` | 判断是否为 YumeBox 缓冲对象。 |
+| `buffer.toString("utf8")` | 解码为 UTF-8 文本。 |
+| `buffer.toString("base64")` | 返回 Base64 文本。 |
+| `buffer.valueOf()` | 返回 UTF-8 文本。 |
 
 ```js Buffer API.js icon="braces" lines
 function main(profile) {
@@ -274,4 +274,4 @@ client-name: YumeBox
 client-name-base64: WXVtZUJveA==
 ```
 
-只支持 `utf8`、`utf-8` 和 `base64`.其他编码会抛出 `Buffer.from() unsupported encoding` 或 `Buffer.toString() unsupported encoding`.
+只支持 `utf8`、`utf-8` 和 `base64`。其他编码会抛出 `Buffer.from() unsupported encoding` 或 `Buffer.toString() unsupported encoding`。

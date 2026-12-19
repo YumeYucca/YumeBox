@@ -1,0 +1,61 @@
+---
+title: Wi-Fi オートメーション
+sidebarTitle: Wi-Fi オートメーション
+icon: wifi
+---
+
+Wi-Fi オートメーションは**ネットワーク設定 → 詳細オプション → サービス構成 → Vpn Service**ページの最下部にあり、`Vpn Service` モードのみ利用できます.
+
+有効にすると現在接続中の Wi-Fi 名（SSID）を監視し、既知の Wi-Fi への接続・切替時にルールに従って VPN を起動、停止、または指定プロファイルへ切替します.他の Wi-Fi または Wi-Fi 未接続時はフォールバック動作を実行します.
+
+## 有効化と権限
+
+<ResponseField name="**有効化**をオン">
+  初回は精密な位置情報権限が必要.Android は Wi-Fi 名を位置情報として扱います
+</ResponseField>
+
+<ResponseField name="システム位置情報">
+  システムの位置情報がオフだと Android は Wi-Fi 名を隠すため、先に位置情報をオンにします
+</ResponseField>
+
+<ResponseField name="権限が拒否された">
+  システムが再確認しない場合、「アプリ情報 → 権限 → 位置情報」で「アプリ使用中のみ許可」を選び精密位置情報を有効にするよう案内します
+</ResponseField>
+
+- YumeBox はオートメーション有効化時または Wi-Fi スキャン時にのみ精密位置情報権限を使用し、端末内でルールを照合したりスキャン結果を表示します.GPS は読み取らず、Wi-Fi 名もアップロードしません.
+
+## Wi-Fi 名とルール
+
+<ResponseField name="Wi-Fi を追加">
+  スキャンと手動追加ダイアログを開き、スキャン結果から選択または名前を入力し、接続時の動作と切替先プロファイルを設定
+</ResponseField>
+
+<ResponseField name="Wi-Fi を編集">
+  追加済みの Wi-Fi ルールを編集・削除
+</ResponseField>
+
+各ルールの**接続時**の動作：
+
+<ResponseField name="VPN を起動">
+  該当 Wi-Fi に接続時に VPN を起動.切替先プロファイルも選択可能（切替なしは現在のプロファイルを維持）
+</ResponseField>
+
+<ResponseField name="VPN を停止">
+  該当 Wi-Fi に接続時に VPN を停止
+</ResponseField>
+
+## ネットワーク切替（フォールバック）
+
+<ResponseField name="他の Wi-Fi に接続時">
+  ルール外の Wi-Fi に接続時に実行：操作なし、VPN を起動、VPN を停止.VPN 起動時は切替先プロファイルを指定可能
+</ResponseField>
+
+<ResponseField name="Wi-Fi 未接続時">
+  どの Wi-Fi にも接続していないとき（モバイルデータなど）に実行：操作なし、VPN を起動、VPN を停止.VPN 起動時は切替先プロファイルを指定可能
+</ResponseField>
+
+## 動作について
+
+- SSID 変化を検知後、約 1.5 秒の安定待ちウィンドウを置いてから照合し、ネットワークの揺れによる頻繁な起停を防ぎます.
+- VPN の起動には Android の VPN 権限が必要で、未許可時は起動しません.
+- プロファイル切替は現在の有効プロファイルを切り替えてからプロキシを起動します.

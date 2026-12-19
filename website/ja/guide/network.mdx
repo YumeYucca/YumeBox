@@ -1,0 +1,60 @@
+---
+title: ネットワーク設定
+sidebarTitle: ネットワーク設定
+icon: network
+---
+
+ネットワーク設定は**設定 → ネットワーク設定**にあります.ページは上から**実行モード**、**詳細オプション**、**カーネル**の順です.
+
+## 実行モード
+
+**現在のモード**をタップし、ドロップダウンから実行モードを選択します：
+
+<ResponseField name="Vpn Service">
+  権限 VPN；利用条件 常に利用可能；システム VPN のグローバルプロキシ、互換性が最も高い
+</ResponseField>
+
+<ResponseField name="Tun">
+  権限 Root；利用条件 利用可能な Root 権限あり；仮想ネットワークインターフェースを作成、性能が高い
+</ResponseField>
+
+<ResponseField name="eBPF">
+  権限 Root、eBPF；利用条件 Root 権限あり、かつ現在のカーネルが eBPF 対応；eBPF 転送プロキシ、現在 `alpha` 段階
+</ResponseField>
+
+- 条件を満たさないモードは非表示ではなく一覧でグレー表示されます.
+- 実行モードの変更は次回起動と実行中のコアに影響します.
+- 現在が eBPF モードで eBPF 非対応のカーネルに切り替えた場合、Tun（Root あり）または Vpn Service に自動フォールバックします.
+- 補足：`Vpn Service は互換性が最良；Tun、eBPF は性能が良いが Root 権限が必要`.
+
+各モードの設定は[サービス構成](/ja/guide/runtime)を参照してください.
+
+## 詳細オプション
+
+<ResponseField name="サービス構成">
+  現在の実行モードに対応する設定ページを開く（Vpn Service と Tun は別々）。eBPF には専用ページがないため無効
+</ResponseField>
+
+<ResponseField name="すべての上書きを無効化">
+  元のプロファイル（Tun、eBPF のパラメータを含む）をそのまま実行し、内蔵・YAML・JavaScript の上書きを一切適用しない
+</ResponseField>
+
+**すべての上書きを無効化**を有効にすると、プロファイル内の Tun / eBPF フィールドがそのまま適用されます.プロファイルの内容が有効か確認してください.
+
+## カーネル
+
+カーネル欄には**現在のカーネル**、**制御チャネル**、**最新カーネルを取得**があります.詳細は[カーネル切替](/ja/guide/kernel)を参照してください.
+
+
+- **アクセス制御**はネットワーク設定ページではなく、**設定 → アクセス制御**に独立してあります.[アクセス制御](/ja/guide/access-control)を参照.
+- **Wi-Fi オートメーション**は**サービス構成 → Vpn Service**ページの最下部にあり、`Vpn Service` モードのみ利用できます.[Wi-Fi オートメーション](/ja/guide/wifi-automation)を参照.
+
+## よくあるエラー
+
+<ResponseField name="VPN 権限が拒否されました">
+  Vpn Service モード起動時にシステム VPN 権限が付与されていない
+</ResponseField>
+
+<ResponseField name="Root モードには利用可能な Root 権限が必要です">
+  Tun / eBPF 選択や Root モード起動時に Root 権限が利用できない
+</ResponseField>
