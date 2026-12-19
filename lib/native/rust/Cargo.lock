@@ -163,7 +163,7 @@ dependencies = [
 [[package]]
 name = "boa_ast"
 version = "0.22.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "bitflags",
  "boa_interner",
@@ -178,7 +178,7 @@ dependencies = [
 [[package]]
 name = "boa_engine"
 version = "0.22.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "aligned-vec",
  "arrayvec",
@@ -234,7 +234,7 @@ dependencies = [
 [[package]]
 name = "boa_gc"
 version = "0.22.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "arrayvec",
  "boa_macros",
@@ -246,7 +246,7 @@ dependencies = [
 [[package]]
 name = "boa_interner"
 version = "0.22.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "boa_gc",
  "boa_macros",
@@ -261,7 +261,7 @@ dependencies = [
 [[package]]
 name = "boa_macros"
 version = "0.22.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "cfg-if",
  "cow-utils",
@@ -274,7 +274,7 @@ dependencies = [
 [[package]]
 name = "boa_parser"
 version = "0.22.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "bitflags",
  "boa_ast",
@@ -291,7 +291,7 @@ dependencies = [
 [[package]]
 name = "boa_string"
 version = "0.22.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "fast-float2",
  "itoa",
@@ -555,7 +555,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2095,7 +2095,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 [[package]]
 name = "small_btree"
 version = "0.1.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 dependencies = [
  "arrayvec",
 ]
@@ -2206,7 +2206,7 @@ dependencies = [
 [[package]]
 name = "tag_ptr"
 version = "0.1.0"
-source = "git+https://github.com/boa-dev/boa.git?branch=main#4c56bfec2a369d8c9513b7db682822f027a23ba6"
+source = "git+https://github.com/boa-dev/boa.git?branch=main#732b01362d06a6c455606dd84013609124b5ece3"
 
 [[package]]
 name = "temporal_rs"
