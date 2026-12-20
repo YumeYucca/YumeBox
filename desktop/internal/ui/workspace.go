@@ -25,6 +25,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/traffic"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 type workspace struct {
@@ -50,9 +51,12 @@ type workspace struct {
 	order, layout      *Signal[string]
 	metrics            *Signal[*traffic.Metrics]
 	search             *Signal[string]
+	rev                *Signal[uint64]
 	keys               map[string]string
-	sidebarWidth       float32
+	sidebarWidth       *Signal[float32]
 	sideDrag           float32
+	sideDragging       bool
+	sideAnim           *ui.Animated
 	resume             *pausedLocal
 	afterCancel        completion
 	changed            uint64
@@ -93,6 +97,7 @@ type workspace struct {
 	restartAt          time.Time
 	restartAttempts    int
 	nextCheck          map[string]time.Time
+	emptyAnims         map[string]*emptyAnim
 }
 
 func openWorkspace(db ports.Store, assets string) (*workspace, error) {
@@ -136,13 +141,14 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		task:         NewSignal(""),
 		notice:       NewSignal(""),
 		collapsed:    NewSignal(cfg.Collapsed),
-		sidebarWidth: cfg.SidebarWidth,
+		sidebarWidth: NewSignal(sidebarWidth(cfg.SidebarWidth)),
 		remote:       NewSignal(false),
 		form:         NewSignal[*draft](nil),
 		order:        NewSignal(cfg.Order),
 		layout:       NewSignal(cfg.Layout),
 		metrics:      NewSignal(&traffic.Metrics{History: history}),
 		search:       NewSignal(""),
+		rev:          NewSignal(uint64(0)),
 		connKind:     0, connFocus: "", trafficDays: "近 7 天", trafficDim: "日期",
 		resourcesTab: 0, logsLevel: "全部", logsFilter: "全部",
 		providerKind: "代理",
@@ -169,11 +175,11 @@ func (a *workspace) update(fn func()) {
 }
 
 func (a *workspace) invalidate() {
+	bump := func() { a.rev.Update(func(v uint64) uint64 { return v + 1 }) }
 	if a.win != nil {
-		a.win.Update(func() {})
-	}
-	if a.setWin != nil {
-		a.setWin.Update(func() {})
+		a.win.Update(bump)
+	} else {
+		bump()
 	}
 }
 
@@ -181,23 +187,39 @@ func (a *workspace) after(d time.Duration, fn func()) {
 	time.AfterFunc(d, func() { a.update(fn) })
 }
 
-func (a *workspace) theme(cfg model.Settings) {
-	rememberTheme(cfg)
+func (a *workspace) themeSource(theme string) {
 	source := mygo.ThemeSystem
-	switch cfg.Theme {
+	switch theme {
 	case "浅色":
 		source = mygo.ThemeLight
 	case "深色":
 		source = mygo.ThemeDark
 	}
 	mygo.Theme.SetSource(source)
+}
+
+func (a *workspace) theme(cfg model.Settings) {
+	rememberTheme(cfg)
+	a.themeSource(cfg.Theme)
 	a.invalidate()
 }
 
 func (a *workspace) preferences() model.Settings {
 	cfg := a.cfg.Peek()
-	cfg.Order, cfg.Layout, cfg.Collapsed, cfg.SidebarWidth = a.order.Peek(), a.layout.Peek(), a.collapsed.Peek(), a.sidebarWidth
+	cfg.Order, cfg.Layout, cfg.Collapsed, cfg.SidebarWidth = a.order.Peek(), a.layout.Peek(), a.collapsed.Peek(), a.sidebarWidth.Peek()
 	return cfg
+}
+
+func sidebarWidth(w float32) float32 {
+	if w < model.MinSidebarWidth {
+		return model.DefaultSidebarWidth
+	}
+	return min(w, model.MaxSidebarWidth)
+}
+
+// setSidebarWidth moves the sidebar's live width, clamped to its range.
+func (a *workspace) setSidebarWidth(w float32) {
+	a.sidebarWidth.Set(min(max(w, model.MinSidebarWidth), model.MaxSidebarWidth))
 }
 
 // persistSidebarWidth saves the sidebar's width and updates the loaded

@@ -11,16 +11,7 @@ const (
 )
 
 type Appearance struct {
-	Language                                               string
-	Blur, Noise, Brightness, Contrast, Saturation, Clarity float64
-	Blend                                                  string
-	Classic, Still, NoLens                                 bool
-}
-
-var Blends = []string{"None", "InfoThin", "InfoRegular", "ColoredThin", "ColoredRegular", "ColoredThick", "PuredRegular", "PuredThick", "OverlayThin", "OverlayThick"}
-
-func MoeDefaults() Appearance {
-	return Appearance{Language: "System", Blur: 48, Noise: 0.0035, Brightness: -0.3, Contrast: 0.9, Saturation: 1.15, Clarity: 0.45, Blend: "ColoredThick"}
+	Language string
 }
 
 type TunnelSettings struct {
@@ -42,6 +33,12 @@ const (
 	MaxSidebarWidth     float32 = 440
 )
 
+const (
+	DefaultFontSize = 14
+	MinFontSize     = 10
+	MaxFontSize     = 22
+)
+
 type Settings struct {
 	Kernel string
 	Tunnel TunnelSettings
@@ -54,12 +51,11 @@ type Settings struct {
 	UserAgent        string
 	Theme            string
 	Accent           string
-	LightTheme       string
-	DarkTheme        string
 	Font             string
+	FontWeight       int
+	FontSize         int
 	Quote            string
 	Author           string
-	Flat             bool
 	Tray             bool
 	AutoStart        bool
 	Notify, Restart  bool
@@ -74,18 +70,18 @@ func Defaults() Settings {
 			AutoRoute: true, AutoRedirect: true,
 			DNSMode: "redir-host", FakeIPRange: "198.18.0.1/16", FakeIPRange6: "fc00::/18",
 		},
-		Appearance: MoeDefaults(), Order: "原始顺序", Layout: "卡片", Network: System, Port: 7890, Theme: "跟随系统", Accent: "#007339", LightTheme: "cursor-light", DarkTheme: "winc-night", Quote: "その指で染めてください", Author: "秽翼的尤斯蒂娅", Kernel: KernelAlpha, Tray: true, SidebarWidth: DefaultSidebarWidth,
+		Appearance: Appearance{Language: "System"}, Order: "原始顺序", Layout: "卡片", Network: System, Port: 7890, Theme: "跟随系统", Accent: "#007339", FontWeight: 400, FontSize: DefaultFontSize, Quote: "その指で染めてください", Author: "秽翼的尤斯蒂娅", Kernel: KernelAlpha, Tray: true, SidebarWidth: DefaultSidebarWidth,
 	}
 }
 
 // Normalize migrates persisted values written by older versions.
 func (s *Settings) Normalize() {
 	s.Kernel = NormalizeKernel(s.Kernel)
-	if s.LightTheme == "" {
-		s.LightTheme = "cursor-light"
+	if s.FontWeight < 100 || s.FontWeight > 900 {
+		s.FontWeight = 400
 	}
-	if s.DarkTheme == "" {
-		s.DarkTheme = "winc-night"
+	if s.FontSize < MinFontSize || s.FontSize > MaxFontSize {
+		s.FontSize = DefaultFontSize
 	}
 	if s.SidebarWidth == 0 {
 		s.SidebarWidth = DefaultSidebarWidth

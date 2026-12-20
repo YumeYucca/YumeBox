@@ -5,6 +5,7 @@ package ui
 import (
 	"github.com/YumeYucca/YumeBox/resources"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,63 +24,56 @@ func init() {
 		}
 		symbols[name] = ui.MustParseSVG(raw)
 	}
-	for k, path := range map[string]string{
-		"updown": "m7 15 5 5 5-5M7 9l5-5 5 5", "check": "m5 12 5 5 9-10",
-		"right": "m9 6 6 6-6 6", "rail": "M4 4h16v16H4zM10 4v16",
-		"activity": "M2 12h5l3-9 4 18 3-9h5", "clock": "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
-		"x": "M6 6l12 12M6 18L18 6", "folder": "M3 5h6l2 2h10v12H3z",
-		"list": "m7 10 5 5 5-5", "up": "M12 21V3m-7 7 7-7 7 7", "down": "M12 3v18m-7-7 7 7 7-7",
-		"plus": "M12 5v14M5 12h14", "edit": "m15 5 4 4M4 20l5-1 12-12-4-4L5 15z",
-		"delete": "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
-		"copy":   "M8 8h13v13H8zM16 5V3H3v13h2", "search": "M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0",
-		"globe": "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+	for name, icon := range map[string]string{
+		"updown": "chevrons-up-down", "check": "check", "right": "chevron-right",
+		"rail": "panel-left", "activity": "activity", "clock": "clock", "x": "x",
+		"folder": "folder", "list": "list", "up": "arrow-up", "down": "arrow-down",
+		"plus": "plus", "edit": "pencil", "delete": "trash-2", "copy": "copy",
+		"search": "search", "globe": "globe",
 	} {
-		symbols[k] = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="` + path + `"/></svg>`))
+		symbols[name] = glyph("lucide-" + icon)
 	}
 }
 
-func symbol(c *ui.Context, name string, size float32) ui.Element {
-	return ui.Icon(c, symbols[name]).Size(size, size).Shrink(0)
+func symbol(name string, size float32) ui.Element {
+	return ui.Icon(symbols[name]).Style(s.Width(size), s.Height(size), s.NoShrink(true))
 }
 
-func pageSymbol(c *ui.Context, name string, size float32) ui.Element {
-	return ui.Icon(c, symbols[name]).Size(size, size).Shrink(0)
+func pageSymbol(name string, size float32) ui.Element {
+	return ui.Icon(symbols[name]).Style(s.Width(size), s.Height(size), s.NoShrink(true))
 }
 
-func headerTitle(c *ui.Context, pal *palette, title, detail string) ui.Element {
-	return ui.Column(c).Gap(2).Children(func() {
-		ui.Text(c, title).FontSize(15).FontWeight(650).TextColor(pal.text)
+func headerTitle(pal *palette, title, detail string) ui.Element {
+	return ui.Column().Style(s.Gap(2)).Children(func() {
+		ui.Text(title).Style(s.FontSize(fontPx(15)), s.FontWeight(650), s.TextColor(pal.text))
 		if detail != "" {
-			ui.Text(c, detail).FontSize(12).TextColor(pal.textMuted)
+			ui.Text(detail).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
 		}
 	})
 }
 
-func sectionCard(c *ui.Context, pal *palette, el ui.Element) ui.Element {
-	return el.Background(pal.chip).Radius(12).Padding(14, 16).Gap(10)
+func sectionCard(pal *palette, el ui.Element) ui.Element {
+	return el.Style(s.Background(pal.chip), s.Radius(12), s.Padding(14, 16), s.Gap(10))
 }
 
-func stretch(c *ui.Context) *ui.Context { return c }
-
 // actionBtn is the secondary button used by pages, as Kero's button.
-func actionBtn(c *ui.Context, key, label string, pal *palette) ui.Element {
-	return buttonElement(c, key, label, "", false, 30, 8, false, pal)
+func actionBtn(key, label string, pal *palette) ui.Element {
+	return buttonElement(key, label, "", false, 30, 8, false, pal)
 }
 
 // primaryBtn is the accent button used by pages, as Kero's.
-func primaryBtn(c *ui.Context, key, label string, pal *palette) ui.Element {
-	return buttonElement(c, key, label, "", true, 30, 8, false, pal)
+func primaryBtn(key, label string, pal *palette) ui.Element {
+	return buttonElement(key, label, "", true, 30, 8, false, pal)
 }
 
 // roundAction is a quiet square button with an icon, as in a toolbar.
-func roundAction(c *ui.Context, pal *palette, key, name, label string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Size(30, 28).Radius(7).Center().TextColor(pal.textMuted).Label(label).Tooltip(label)
-	if b.Pressed() {
-		b.Background(pal.rowHover.Alpha(0.12))
-	} else if b.Hovered() {
-		b.Background(pal.rowHover)
-		b.TextColor(pal.text)
-	}
-	b.Children(func() { symbol(c, name, 16) })
+func roundAction(pal *palette, key, name, label string) ui.Element {
+	b := ui.ButtonBase().Key(key).Label(label).Tooltip(label).Style(
+		s.Width(30), s.Height(28), s.Radius(7), s.Align(s.Center), s.Justify(s.Center),
+		s.TextColor(pal.textMuted),
+		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
+		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
+	)
+	b.Children(func() { symbol(name, 16) })
 	return b
 }

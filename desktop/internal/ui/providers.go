@@ -12,10 +12,11 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/proxy"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) providerCard(c *ui.Context, pal *palette) {
+func (a *workspace) providerCard(pal *palette) {
 	load := func(names []string) {
 		client := a.client
 		if client == nil {
@@ -49,26 +50,20 @@ func (a *workspace) providerCard(c *ui.Context, pal *palette) {
 			}, errors.Join(err, readErr)
 		})
 	}
-	sectionCard(c, pal, ui.Column(c)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-			ui.Text(c, "Provider").FontSize(17).FontWeight(700).Grow(1)
-			kind := popup(c, "provider-kind", &a.providerKind, []string{"代理", "规则"}, a.tr, 110, pal)
-			if kind.Changed() {
-				a.providerItems, a.providerLoaded = nil, false
-			}
-			read := actionBtn(c, "provider-read", a.tr("读取列表"), pal)
-			if a.busy.Get() {
-				read.Disabled(true)
-			}
-			if read.Clicked() {
+	sectionCard(pal, ui.Column()).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text("Provider").Style(s.FontSize(fontPx(17)), s.FontWeight(700), s.Grow(1))
+			popup("provider-kind", &a.providerKind, []string{"代理", "规则"}, a.tr, 110, pal)
+			read := actionBtn("provider-read", a.tr("读取列表"), pal).Disabled(a.busy)
+			read.OnClick(func() {
 				load(nil)
-			}
+			})
 		})
 		if !a.providerLoaded || a.providerItems == nil {
 			return
 		}
 		if len(a.providerItems) == 0 {
-			ui.Text(c, a.tr("当前没有此类 Provider")).FontSize(13).TextColor(pal.textMuted)
+			a.emptyState(pal, pal.chip, "providers-empty", emptySceneInbox, a.tr("当前没有此类 Provider"), "", nil)
 			return
 		}
 		var all []string
@@ -78,29 +73,23 @@ func (a *workspace) providerCard(c *ui.Context, pal *palette) {
 			if a.providerKind == "规则" {
 				count = item.RuleCount
 			}
-			ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-				ui.Text(c, item.Name).FontSize(13).Grow(1).SingleLine()
-				ui.Text(c, fmt.Sprintf("%s · %d 项", item.VehicleType, count)).FontSize(13).TextColor(pal.textMuted)
+			ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
+				ui.Text(item.Name).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true))
+				ui.Textf("%s · %d 项", item.VehicleType, count).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 				if strings.EqualFold(item.VehicleType, "http") {
 					all = append(all, item.Name)
-					update := actionBtn(c, "provider-update-"+item.Name, a.tr("更新"), pal)
-					if a.busy.Get() {
-						update.Disabled(true)
-					}
-					if update.Clicked() {
+					update := actionBtn("provider-update-"+item.Name, a.tr("更新"), pal).Disabled(a.busy)
+					update.OnClick(func() {
 						load([]string{item.Name})
-					}
+					})
 				}
 			})
 		}
 		if len(all) > 0 {
-			allBtn := actionBtn(c, "provider-update-all", a.tr("更新全部在线项"), pal)
-			if a.busy.Get() {
-				allBtn.Disabled(true)
-			}
-			if allBtn.Clicked() {
+			allBtn := actionBtn("provider-update-all", a.tr("更新全部在线项"), pal).Disabled(a.busy)
+			allBtn.OnClick(func() {
 				load(all)
-			}
+			})
 		}
 	})
 	_ = model.Provider{}

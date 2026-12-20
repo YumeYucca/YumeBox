@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -76,12 +77,12 @@ const controlsW = 3*28 + 2*2
 
 // windowControls are a window's minimize, maximize and close buttons, as
 // drawn at the right of the Settings window's header.
-func (a *workspace) windowControls(c *ui.Context, pal *palette, w *mygo.Window) {
+func (a *workspace) windowControls(pal *palette, w *mygo.Window) {
 	if !showControls || w == nil {
 		return
 	}
-	ui.Row(c.Key("window-controls")).Gap(2).AlignItems(ui.Center).Shrink(0).Margin(0, 0, 0, 6).Children(func() {
-		a.controlButtons(c, pal, w)
+	ui.Row().Key("window-controls").Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Margin(0, 0, 0, 6)).Children(func() {
+		a.controlButtons(pal, w)
 	})
 }
 
@@ -89,27 +90,27 @@ func (a *workspace) windowControls(c *ui.Context, pal *palette, w *mygo.Window) 
 // where they stay as the sidebar slides in and out under them: in a header
 // of the sidebar or of a card, they would slide with it, out of the window.
 // edge is the right padding of the cards' column.
-func (a *workspace) mainControls(c *ui.Context, pal *palette, edge float32) {
+func (a *workspace) mainControls(pal *palette, edge float32) {
 	if !showControls || a.win == nil {
 		return
 	}
-	ui.Row(c.Key("main-controls")).Absolute().Right(edge + 10).Top(barMid - 13).Gap(2).AlignItems(ui.Center).DragWindow().Children(func() {
-		a.controlButtons(c, pal, a.win)
+	ui.Row().Key("main-controls").Style(s.Position(s.Absolute), s.Right(edge+10), s.Top(barMid-13), s.Gap(2), s.Align(s.Center)).DragWindow().Children(func() {
+		a.controlButtons(pal, a.win)
 	})
 }
 
 // controlsRoom keeps room at the right of a header at the window's top
 // right for the window controls over it (mainControls).
-func (a *workspace) controlsRoom(c *ui.Context, gap float32) {
+func (a *workspace) controlsRoom(gap float32) {
 	if !showControls || a.win == nil {
 		return
 	}
-	ui.Box(c.Key("controls-room")).Width(controlsW+6+gap).Shrink(0).Margin(0, 0, 0, -gap)
+	ui.Box().Key("controls-room").Style(s.Width(controlsW+6+gap), s.NoShrink(true), s.Margin(0, 0, 0, -gap))
 }
 
 // controlButtons are the window controls' buttons.
-func (a *workspace) controlButtons(c *ui.Context, pal *palette, w *mygo.Window) {
-	iconButton(c, "minimize", minimizeIcon, a.tr("最小化"), pal, w.Minimize)
+func (a *workspace) controlButtons(pal *palette, w *mygo.Window) {
+	iconButton("minimize", minimizeIcon, a.tr("最小化"), pal, w.Minimize)
 	// The system's maximize button for the pointer, which brings Windows
 	// 11's snap layouts as it rests there: no tooltip over them.
 	maximized := w.IsMaximized()
@@ -117,26 +118,26 @@ func (a *workspace) controlButtons(c *ui.Context, pal *palette, w *mygo.Window) 
 	if maximized {
 		label, svg = a.tr("还原"), restoreIcon
 	}
-	m := ui.ButtonBase(c.Key("maximize")).Size(28, 26).Radius(6).Center().TextColor(pal.textMuted).Label(label).MaximizeButton()
-	if m.Pressed() {
-		m.Background(pal.rowHover.Alpha(0.12))
-	} else if m.Hovered() {
-		m.Background(pal.rowHover).TextColor(pal.text)
-	}
-	m.Children(func() { ui.Icon(c, svg).Size(16, 16) })
-	if m.Clicked() {
+	m := ui.ButtonBase().Key("maximize").Label(label).MaximizeButton().Style(
+		s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted),
+		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
+		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
+	)
+	m.Children(func() { ui.Icon(svg).Style(s.Width(16), s.Height(16)) })
+	m.OnClick(func() {
 		if maximized {
 			w.Unmaximize()
 		} else {
 			w.Maximize()
 		}
-	}
-	b := ui.ButtonBase(c.Key("close-window")).Size(28, 26).Radius(6).Center().TextColor(pal.textMuted).Label(a.tr("关闭")).Tooltip(a.tr("关闭"))
-	if b.Hovered() || b.Pressed() {
-		b.Background(pal.danger).TextColor(ui.RGB(255, 255, 255))
-	}
-	b.Children(func() { ui.Icon(c, closeIcon).Size(16, 16) })
-	if b.Clicked() {
+	})
+	b := ui.ButtonBase().Key("close-window").Label(a.tr("关闭")).Tooltip(a.tr("关闭")).Style(
+		s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted),
+		s.Hover(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
+		s.Pressed(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
+	)
+	b.Children(func() { ui.Icon(closeIcon).Style(s.Width(16), s.Height(16)) })
+	b.OnClick(func() {
 		w.Close()
-	}
+	})
 }

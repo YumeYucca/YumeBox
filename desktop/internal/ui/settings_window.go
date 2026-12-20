@@ -4,25 +4,30 @@ package ui
 
 import (
 	"strings"
-	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/backup"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 type settingsWindowState struct {
-	page          string
-	query         string
-	searchRef     ui.Handle
-	scrolls       map[string]*ui.ScrollState
-	confirm       *confirmation
-	network       *networkSettingsDraft
-	appearance    *appearanceDraft
-	backupPending *backup.Bundle
-	toast         string
+	page           string
+	query          string
+	querySig       *ui.Signal[string]
+	lastQuery      string
+	searchRef      ui.Element
+	scrolls        map[string]*ui.ScrollState
+	confirm        *confirmation
+	network        *networkSettingsDraft
+	appearance     *appearanceDraft
+	backupPending  *backup.Bundle
+	toast          string
+	saveGen        uint64
+	loginPending   bool
+	loginBefore    bool
+	networkRestart bool
 }
 
 func (a *workspace) openSettings(page string) {
@@ -30,7 +35,7 @@ func (a *workspace) openSettings(page string) {
 		a.settings.page = page
 	}
 	if a.settings.page == "" {
-		a.settings.page = "网络与运行"
+		a.settings.page = "网络"
 	}
 	if w := a.setWin; w != nil && !w.IsDestroyed() {
 		w.Show()
@@ -42,9 +47,12 @@ func (a *workspace) openSettings(page string) {
 	a.settings.appearance = a.appearanceDraft(a.cfg.Peek())
 	a.settings.backupPending = nil
 	a.settings.toast = ""
+	if a.settings.querySig == nil {
+		a.settings.querySig = ui.NewSignal(a.settings.query)
+	}
 	w := mygo.NewWindow(framed(mygo.WindowOptions{
-		Title: a.tr("设置"), Width: 820, Height: 620, MinWidth: 700, MinHeight: 480,
-		StateKey: "settings", Content: ui.View(a.settingsView),
+		Title: a.tr("设置"), Width: 800, Height: 515, MinWidth: 700, MinHeight: 480,
+		StateKey: "settings-v2", Content: ui.View(a.settingsWindowView),
 	}))
 	a.setWin = w
 	w.OnClosed(func() {
@@ -52,107 +60,142 @@ func (a *workspace) openSettings(page string) {
 			a.setWin = nil
 		}
 		a.settings.query = ""
+		a.settings.querySig = nil
 		a.settings.confirm = nil
 	})
 	w.Show()
 	w.Focus()
 }
 
-func (a *workspace) settingsView(c *ui.Context) {
-	cfg := a.cfg.Peek()
-	a.applyTheme(c, cfg)
-	pal := paletteFor(c)
+func (a *workspace) settingsWindowView() {
+	ui.Effect(func() {
+		cfg := a.cfg.Get()
+		_ = ui.Untrack(func() bool { a.applyTheme(cfg); return true })
+	})
+	if a.settings.querySig != nil {
+		ui.Watch(func() string { return a.settings.querySig.Get() }, func(v, _ string) { a.settings.query = v })
+	}
+	ui.Dynamic(func() {
+		_ = a.rev.Get()
+		a.settingsView()
+	})
+}
+
+const settingsSearchH = 28
+
+func (a *workspace) settingsView() {
+	c := ui.Current()
+	pal := paletteFor()
 	if a.settings.toast != "" {
 		c.Toast(a.settings.toast)
 		a.settings.toast = ""
 	}
-	c.OnShortcut(ui.Cmd, ui.KeyF, func() { a.settings.searchRef.Focus(c) })
-	row := ui.Row(c).Fill().AlignItems(ui.Stretch)
-	a.backdrop(c, cfg, pal, row)
-	query := strings.TrimSpace(a.settings.query)
+	ui.Shortcut(ui.Cmd, ui.KeyF, func() { a.settings.searchRef.Focus() })
+	row := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
+	a.backdrop(pal, row)
 	row.Children(func() {
 		top := float32(topBar)
 		if ownControls {
-			top = barMid - (controlH+2)/2
+			top = barMid - settingsSearchH/2
 		}
-		ui.Column(c).Width(212).Shrink(0).Background(pal.card).Padding(top, 10, 12, 10).Gap(2).DragWindow().Children(func() {
-			a.settingsSearch(c, pal)
-			shown := 0
+		ui.Column().Style(s.Width(200), s.NoShrink(true), s.Background(pal.sidebar), s.Padding(top, 8, 8, 8), s.Gap(5)).DragWindow().Children(func() {
+			a.settingsSearch(pal)
 			for _, p := range settingsPages {
-				if query != "" && !containsFold(a.tr(p.title)+" "+p.keywords, query) {
-					continue
-				}
-				a.settingsNav(c, pal, p)
-				shown++
+				a.settingsNav(pal, p)
 			}
-			if shown == 0 {
-				ui.Text(c, a.tr("无结果")).FontSize(13).TextColor(pal.textFaint).Padding(8, 10)
-			}
-			ui.Spacer(c)
-			link := ui.ButtonBase(c.Key("open-data")).Padding(6, 10).Gap(6).Radius(7).AlignItems(ui.Center).Label(a.tr("打开数据目录"))
-			fg := pal.textMuted
-			if link.Hovered() {
-				fg = pal.text
-				link.Background(pal.rowHover)
-			}
-			link.TextColor(fg).Tooltip(a.root).Children(func() {
-				ui.Icon(c, folderIcon).Size(13, 13)
-				ui.Text(c, a.tr("打开数据目录")).FontSize(12.5).SingleLine()
+			ui.Spacer()
+			link := ui.ButtonBase().Key("open-data").Label(a.tr("打开数据目录")).Tooltip(a.root).Style(
+				s.Padding(6, 10), s.Gap(6), s.Radius(7), s.Align(s.Center), s.TextColor(pal.textMuted),
+				s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
+			)
+			link.Children(func() {
+				ui.Icon(folderIcon).Style(s.Width(13), s.Height(13))
+				ui.Text(a.tr("打开数据目录")).Style(s.FontSize(fontPx(12.5)), s.SingleLine(true))
 			})
-			if link.Clicked() {
+			link.OnClick(func() {
 				mygo.Shell.OpenPath(a.root)
-			}
+			})
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, 0).Children(func() {
-			card := panedNoLeft(ui.Column(c).Grow(1).MinHeight(0).Radius(0, 14, 14, 0).Background(pal.card), pal).Clip()
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(cardGap, cardGap, cardGap, 0)).Children(func() {
+			card := paned(ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Radius(14), s.Background(pal.card)), pal).Style(s.Overflow(s.Clip))
 			card.Children(func() {
-				page := a.settingsPage(pageID(a.settings.page))
-				if a.settings.scrolls == nil {
-					a.settings.scrolls = map[string]*ui.ScrollState{}
-				}
-				sc := a.settings.scrolls[page.id]
-				if sc == nil {
-					sc = &ui.ScrollState{}
-					a.settings.scrolls[page.id] = sc
-				}
-				box := ui.Box(c.Key("page")).Grow(1).MinHeight(0)
-				_, py, over := box.PointerPosition()
-				edgeOn := sc.Y > 0.5 || over && py < headerH
-				box.Children(func() {
-					ui.Scroll(c.Key("page-"+page.id)).Fill().Padding(headerH+16, 24, 28, 24).
-						ScrollbarInsets(headerH, 0, 0, 0).TrackScroll(sc).Children(func() {
-						ui.Column(c).Gap(22).MaxWidth(620).Children(func() {
-							switch page.id {
-							case "network":
-								a.renderNetwork(c, pal)
-							case "appearance":
-								a.appearancePage(c, pal)
-							case "kernels":
-								a.kernelPage(c, pal)
-							case "controller":
-								a.settingsExternalPage(c, pal)
-							case "backup":
-								a.backupPage(c, pal)
-							case "about":
-								a.settingsAboutPage(c, pal)
-							}
+				ui.Dynamic(func() {
+					query := ""
+					if a.settings.querySig != nil {
+						query = strings.TrimSpace(a.settings.querySig.Get())
+					}
+					page := a.settingsPage(pageID(a.settings.page))
+					if a.settings.scrolls == nil {
+						a.settings.scrolls = map[string]*ui.ScrollState{}
+					}
+					scrollKey := page.id
+					if query != "" {
+						scrollKey = "search"
+						if a.settings.lastQuery != query {
+							a.settings.lastQuery = query
+							a.settings.scrolls["search"] = nil
+						}
+					} else {
+						a.settings.lastQuery = ""
+					}
+					sc := a.settings.scrolls[scrollKey]
+					if sc == nil {
+						sc = ui.NewScrollState()
+						a.settings.scrolls[scrollKey] = sc
+					}
+					box := ui.Box().Key("page").Style(s.Grow(1), s.MinHeight(0))
+					edgeOn := sc.Y() > 0.5
+					box.Children(func() {
+						ui.ScrollView().Key("page-"+scrollKey).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(headerH+16, 24, 28, 24)).
+							ScrollbarInsets(s.Pad(headerH, 0, 0, 0)).TrackScroll(sc).Children(func() {
+							ui.Column().Style(s.Width(s.Fill), s.Gap(22), s.MaxWidth(620), s.AlignSelf(s.Center)).Children(func() {
+								if query != "" {
+									a.settingsSearchResultsBody(pal, query)
+									return
+								}
+								switch page.id {
+								case "network":
+									a.settingsNetworkPage(pal)
+								case "startup":
+									a.settingsStartupPage(pal)
+								case "appearance":
+									a.appearancePage(pal)
+								case "fonts":
+									a.fontsPage(pal)
+								case "home":
+									a.homeSettingsPage(pal)
+								case "kernels":
+									a.kernelPage(pal)
+								case "controller":
+									a.settingsExternalPage(pal)
+								case "backup":
+									a.backupPage(pal)
+								case "about":
+									a.settingsAboutPage(pal)
+								}
+							})
 						})
-					})
-					edge := ui.Box(c.Key("edge")).Absolute().Top(0).Left(0).Right(0).Height(headerH).PassThrough().
-						Material(glass.ScrollEdge{Hard: true, Background: pal.card})
-					edge.Opacity(edge.Animate("on", b2f(edgeOn), 160*time.Millisecond))
-					ui.Row(c).Absolute().Top(0).Left(0).Right(0).Height(headerH).AlignItems(ui.Center).
-						Padding(0, 10, 0, 24).DragWindow().Children(func() {
-						ui.Text(c, a.tr(page.title)).FontSize(15).FontWeight(650).TextColor(pal.text)
-						ui.Spacer(c)
-						a.windowControls(c, pal, a.setWin)
+						edgeOpacity := float32(0)
+						if edgeOn {
+							edgeOpacity = 1
+						}
+						ui.Box().Key("edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(headerH), s.Background(pal.card), s.Opacity(edgeOpacity)).PassThrough(true)
+						ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(headerH), s.Align(s.Center), s.Padding(0, 10, 0, 24)).DragWindow().Children(func() {
+							title := a.tr(page.title)
+							if query != "" {
+								title = a.tr("搜索结果")
+							}
+							ui.Text(title).Style(s.FontSize(fontPx(15)), s.FontWeight(650), s.TextColor(pal.text))
+							ui.Spacer()
+							a.windowControls(pal, a.setWin)
+						})
 					})
 				})
 			})
 		})
 	})
 	if a.settings.confirm != nil {
-		confirmDialog(c, pal, &a.settings.confirm)
+		confirmDialog(pal, &a.settings.confirm)
 	}
 }
 
@@ -165,53 +208,61 @@ func pageID(title string) string {
 	return "network"
 }
 
-func (a *workspace) settingsSearch(c *ui.Context, pal *palette) {
+func (a *workspace) settingsSearch(pal *palette) {
+	query := a.settings.querySig
+	if query == nil {
+		query = ui.NewSignal(a.settings.query)
+		a.settings.querySig = query
+	}
 	var in ui.Element
-	frame := ui.Row(c.Key("search")).Cursor(ui.CursorText).Margin(0, 0, 10, 0)
+	frame := ui.Row().Key("search").Style(s.Height(settingsSearchH), s.Padding(0, 6), s.Gap(6), s.Radius(6), s.Align(s.Center), s.Cursor(s.CursorText), s.Margin(0, 0, 4, 0))
 	frame.Children(func() {
-		ui.Icon(c, searchIcon).Size(13, 13).TextColor(pal.textFaint).Shrink(0)
-		in = ui.TextInputBase(c.Key("in"), &a.settings.query).Bind(&a.settings.searchRef).Grow(1).MinWidth(0).
-			AlignSelf(ui.Stretch).FontSize(13).Placeholder(a.tr("搜索设置")).Label(a.tr("搜索设置"))
-		in.OnShortcut(0, ui.KeyEscape, func() { a.settings.query = "" })
-		if a.settings.query != "" {
-			x := ui.ButtonBase(c.Key("clear")).Size(16, 16).Radius(8).Center().Shrink(0).Label(a.tr("清空搜索")).
-				Background(pal.textFaint.Alpha(0.55)).TextColor(pal.card)
-			if x.Hovered() {
-				x.Background(pal.textMuted)
+		ui.Icon(searchIcon).Style(s.Width(16), s.Height(16), s.TextColor(pal.textFaint), s.NoShrink(true))
+		inp := ui.TextInputBase(query).Placeholder(a.tr("搜索设置")).OnTextKey(func(k ui.TextKey) bool {
+			if k.Key == ui.KeyEscape {
+				query.Set("")
+				return true
 			}
-			x.Children(func() { ui.Icon(c, closeIcon).Size(8, 8) })
-			if x.Clicked() {
-				a.settings.query = ""
-				a.settings.searchRef.Focus(c)
-			}
-		}
+			return false
+		})
+		inp.Key("in")
+		inp.Ref(&a.settings.searchRef)
+		inp.Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.FontSize(fontPx(14)), s.PlaceholderColor(pal.textFaint)).Label(a.tr("搜索设置"))
+		in = inp.Element
 	})
-	field(c, frame, in.Focused(), pal)
+	field(frame, in.Focused(), pal)
+	frame.Style(
+		s.Height(settingsSearchH), s.Background(pal.search), s.BorderColor(pal.search),
+		s.Hover(s.BorderColor(pal.search)), s.Focused(s.BorderColor(pal.accent)),
+	)
+	frame.OnClick(func() {
+		a.settings.searchRef.Focus()
+	})
 }
 
-func (a *workspace) settingsNav(c *ui.Context, pal *palette, p settingsPage) {
-	sel := pageID(a.settings.page) == p.id
-	item := ui.Row(c.Key(p.id)).Height(32).Padding(0, 10).Gap(10).AlignItems(ui.Center).Radius(8)
-	if pal.dark {
-		item.Border(1, ui.Transparent) // room for the chosen item's edge
+func (a *workspace) settingsNav(pal *palette, p settingsPage) {
+	sel := strings.TrimSpace(a.settings.query) == "" && pageID(a.settings.page) == p.id
+	item := ui.ButtonBase().Key(p.id).Label(a.tr(p.title)).Style(
+		s.Height(28), s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Radius(8),
+		s.Background(s.Transparent), s.Hover(s.Background(pal.rowHover)),
+	)
+	if sel {
+		item.Style(s.Background(pal.rowSelectedInactive))
 	}
-	bg := ui.Transparent
-	switch {
-	case sel:
-		bg = pal.rowSelected
-		chosen(item, pal)
-	case item.Hovered():
-		bg = pal.rowHover
-	}
-	item.Background(item.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
-	if (item.Pressed() || item.Clicked()) && !sel {
-		a.settings.page = p.title
+	if !sel {
+		item.OnClick(func() {
+			a.settings.page = p.title
+			a.settings.query = ""
+			if a.settings.querySig != nil {
+				a.settings.querySig.Set("")
+			}
+			a.settings.lastQuery = ""
+			a.invalidate()
+		})
 	}
 	item.Children(func() {
-		ic := ui.Icon(c, p.icon).Size(15, 15).TextColor(pal.textMuted)
-		if sel {
-			ic.TextColor(pal.accent)
-		}
-		ui.Text(c, a.tr(p.title)).FontSize(13.5).TextColor(pal.text).SingleLine()
+		fg := pal.text
+		ui.Icon(p.icon).Style(s.Width(16), s.Height(16), s.TextColor(fg))
+		ui.Text(a.tr(p.title)).Style(s.FontSize(fontPx(13.5)), s.TextColor(fg), s.SingleLine(true))
 	})
 }

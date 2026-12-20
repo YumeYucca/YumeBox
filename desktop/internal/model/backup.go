@@ -8,7 +8,9 @@ import (
 	"strings"
 )
 
-type Sidebar struct {
+// Legacy Android v1 wire fields kept for backup compatibility. The desktop
+// app no longer has Liquid Glass settings and ignores them when restoring.
+type BackupSidebarStyle struct {
 	Blend      string  `json:"blend"`
 	Blur       float64 `json:"blurRadiusDp"`
 	Noise      float64 `json:"noiseCoefficient"`
@@ -17,16 +19,16 @@ type Sidebar struct {
 	Saturation float64 `json:"saturation"`
 }
 type BackupAppearance struct {
-	Language string   `json:"appLanguage,omitempty"`
-	Style    *Sidebar `json:"moeSidebarStyle,omitempty"`
-	Classic  bool     `json:"classicHomeEnabled"`
-	Glass    *bool    `json:"liquidGlassEnabled,omitempty"`
-	Theme    string   `json:"themeMode"`
-	Color    int64    `json:"themeAccentColorArgb"`
-	Quote    string   `json:"moeHomeQuote"`
-	Author   string   `json:"moeHomeQuoteAuthor"`
-	Flat     bool     `json:"reduceTransparency"`
-	Expanded bool     `json:"moeSidebarExpanded"`
+	Language string              `json:"appLanguage,omitempty"`
+	Style    *BackupSidebarStyle `json:"moeSidebarStyle,omitempty"`
+	Classic  bool                `json:"classicHomeEnabled"`
+	Glass    *bool               `json:"liquidGlassEnabled,omitempty"`
+	Theme    string              `json:"themeMode"`
+	Color    int64               `json:"themeAccentColorArgb"`
+	Quote    string              `json:"moeHomeQuote"`
+	Author   string              `json:"moeHomeQuoteAuthor"`
+	Flat     bool                `json:"reduceTransparency"`
+	Expanded bool                `json:"moeSidebarExpanded"`
 }
 type Display struct {
 	Sort   string `json:"sortMode"`
@@ -34,10 +36,19 @@ type Display struct {
 }
 type Backend struct{ ID, Name, Endpoint string }
 
+// DesktopProfile carries profile fields the Android v1 payload cannot store.
+type DesktopProfile struct {
+	ID        string
+	UserAgent string
+	UpdatedAt int64
+}
+
 // Snapshots embed Library to also read earlier profile-only snapshots.
 type Desktop struct {
 	Version  int
 	Settings Settings
+	Profiles []DesktopProfile
+	Backends *[]Backend
 }
 type Bundle struct {
 	Desktop *Desktop
@@ -48,7 +59,43 @@ type Bundle struct {
 }
 
 func (b *Bundle) WithDesktop(cfg Settings) {
-	b.Desktop = &Desktop{Version: 1, Settings: cfg}
+	desktop := &Desktop{Version: 1, Settings: cfg}
+	if b.Backends != nil {
+		list := slices.Clone(*b.Backends)
+		desktop.Backends = &list
+	}
+	for _, p := range b.Library.Profiles {
+		desktop.Profiles = append(desktop.Profiles, DesktopProfile{ID: p.ID, UserAgent: p.UserAgent, UpdatedAt: p.UpdatedAt})
+	}
+	b.Desktop = desktop
+}
+
+// UseDesktop applies desktop-only fields after a bundle is read or loaded
+// from the restore snapshot: full controller endpoints and the profile
+// fields the Android v1 payload does not carry.
+func (b *Bundle) UseDesktop() {
+	if b.Desktop == nil {
+		return
+	}
+	if len(b.Desktop.Profiles) > 0 {
+		extras := make(map[string]DesktopProfile, len(b.Desktop.Profiles))
+		for _, extra := range b.Desktop.Profiles {
+			extras[extra.ID] = extra
+		}
+		for i := range b.Library.Profiles {
+			p := &b.Library.Profiles[i]
+			if extra, ok := extras[p.ID]; ok {
+				p.UserAgent = extra.UserAgent
+				if extra.UpdatedAt > 0 {
+					p.UpdatedAt = extra.UpdatedAt
+				}
+			}
+		}
+	}
+	if b.Desktop.Backends != nil {
+		list := slices.Clone(*b.Desktop.Backends)
+		b.Backends = &list
+	}
 }
 
 func (b Bundle) Settings(local Settings) Settings {
@@ -62,20 +109,9 @@ func (b Bundle) Settings(local Settings) Settings {
 		}
 		local.Accent = fmt.Sprintf("#%06X", app.Color&0xffffff)
 		local.Quote, local.Author = app.Quote, app.Author
-		local.Flat, local.Collapsed = app.Flat, !app.Expanded
-		local.Classic = app.Classic
-		if app.Glass != nil {
-			local.NoLens = !*app.Glass
-		}
+		local.Collapsed = !app.Expanded
 		if slices.Contains([]string{"System", "Zh", "ZhHant", "Ja", "En", "Ru"}, app.Language) {
 			local.Language = app.Language
-		}
-		if st := app.Style; st != nil {
-			if slices.Contains(Blends, st.Blend) {
-				local.Blend = st.Blend
-			}
-			local.Blur, local.Noise = min(100, max(0, st.Blur)), min(.1, max(0, st.Noise))
-			local.Contrast, local.Saturation, local.Brightness = min(3, max(0, st.Contrast)), min(3, max(0, st.Saturation)), min(1, max(-1, st.Brightness))
 		}
 	}
 	if d := b.Display; d != nil {

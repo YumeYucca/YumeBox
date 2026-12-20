@@ -11,6 +11,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/backup"
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/google/uuid"
 )
@@ -57,47 +58,47 @@ func (a *workspace) saveBackend(id, name string, remove bool) {
 	})
 }
 
-func (a *workspace) backendList(c *ui.Context, pal *palette) {
+func (a *workspace) backendList(pal *palette) {
 	list := *a.backends.Get()
-	settingsGroup(c, pal, a.tr("已保存后端"), "", func() {
+	settingsGroup(pal, a.tr("后端"), "", func() {
 		if len(list) == 0 {
-			settingRow(c, pal, a.tr("暂无已保存后端"), "", func() {})
+			settingRow(pal, a.tr("暂无已保存后端"), "", func() {})
 		}
 		for _, entry := range list {
 			entry := entry
-			settingRow(c, pal, entry.Name, entry.Endpoint, func() {
-				load := actionBtn(c, "backend-load-"+entry.ID, a.tr("载入"), pal).Disabled(a.busy.Get())
-				if load.Clicked() {
+			settingRow(pal, entry.Name, entry.Endpoint, func() {
+				load := actionBtn("backend-load-"+entry.ID, a.tr("载入"), pal).Disabled(a.busy)
+				load.OnClick(func() {
 					a.backendSelected, a.backendName = entry.ID, entry.Name
 					a.address.Set(entry.Endpoint)
 					a.secret.Set("")
-				}
-				del := actionBtn(c, "backend-del-"+entry.ID, a.tr("删除"), pal).Disabled(a.busy.Get())
-				if del.Clicked() {
+				})
+				del := actionBtn("backend-del-"+entry.ID, a.tr("删除"), pal).Disabled(a.busy)
+				del.OnClick(func() {
 					a.saveBackend(entry.ID, "", true)
 					if a.backendSelected == entry.ID {
 						a.backendSelected, a.backendName = "", ""
 					}
-				}
+				})
 			})
 		}
-		settingRow(c, pal, a.tr("后端名称"), a.tr("保存当前地址或修改选中的后端"), func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				textField(c, "backend-name", &a.backendName, a.tr("后端名称"), 180, pal)
-				add := actionBtn(c, "backend-add", a.tr("新增"), pal).Disabled(a.busy.Get())
-				if add.Clicked() {
+		settingRow(pal, a.tr("名称"), "", func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				textField("backend-name", &a.backendName, a.tr("名称"), 180, pal)
+				add := actionBtn("backend-add", a.tr("新增"), pal).Disabled(a.busy)
+				add.OnClick(func() {
 					a.saveBackend("", a.backendName, false)
-				}
-				save := actionBtn(c, "backend-save", a.tr("保存修改"), pal).Disabled(a.busy.Get())
-				if save.Clicked() {
+				})
+				save := actionBtn("backend-save", a.tr("保存修改"), pal).Disabled(a.busy)
+				save.OnClick(func() {
 					if a.backendSelected == "" {
 						a.problem.Set("请先载入后端")
 					} else {
 						a.saveBackend(a.backendSelected, a.backendName, false)
 					}
-				}
-				check := actionBtn(c, "backend-check", a.tr("检查连接"), pal).Disabled(a.busy.Get())
-				if check.Clicked() {
+				})
+				check := actionBtn("backend-check", a.tr("检查连接"), pal).Disabled(a.busy)
+				check.OnClick(func() {
 					client, err := controller.New(a.address.Peek(), a.secret.Peek())
 					if err != nil {
 						a.problem.Set(err.Error())
@@ -113,7 +114,7 @@ func (a *workspace) backendList(c *ui.Context, pal *palette) {
 							}, nil
 						})
 					}
-				}
+				})
 			})
 		})
 	})

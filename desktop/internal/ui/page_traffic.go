@@ -8,10 +8,12 @@ import (
 
 	"github.com/YumeYucca/YumeBox/internal/model"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) traffic(c *ui.Context, pal *palette) {
+func (a *workspace) traffic(pal *palette) {
+	c := ui.Current()
 	spans := map[string]int{"今天": 1, "近 7 天": 7, "近 30 天": 30}
 	refresh := func() {
 		a.trafficLoaded = false
@@ -36,87 +38,86 @@ func (a *workspace) traffic(c *ui.Context, pal *palette) {
 			}, nil
 		})
 	}
-	ui.Row(c).AlignItems(ui.Stretch).Gap(12).Children(func() {
+	ui.Row().Style(s.Align(s.Stretch), s.Gap(12)).Children(func() {
 		for _, up := range []bool{false, true} {
 			up := up
-			sessionCard(c, pal, ui.Column(c)).Grow(1).Children(func() {
+			sessionCard(pal, ui.Column()).Style(s.Grow(1)).Children(func() {
 				title, arrow, color := "累计下载", "down", mint
 				if up {
 					title, arrow, color = "累计上传", "up", violet
 				}
-				ui.Row(c).TextColor(color).AlignItems(ui.Center).Children(func() {
-					symbol(c, arrow, 18)
-					ui.Text(c, a.tr(title)).FontWeight(600).FontSize(13)
-					ui.Spacer(c)
+				ui.Row().Style(s.TextColor(color), s.Align(s.Center)).Children(func() {
+					symbol(arrow, 18)
+					ui.Text(a.tr(title)).Style(s.FontWeight(600), s.FontSize(fontPx(13)))
+					ui.Spacer()
 					m := a.metrics.Get()
 					rate := formatBytes(m.Down) + "/s"
 					if up {
 						rate = formatBytes(m.Up) + "/s"
 					}
-					ui.Text(c, rate).FontSize(13)
+					ui.Text(rate).Style(s.FontSize(fontPx(13)))
 				})
 				m := a.metrics.Get()
 				total := formatBytes(m.DownloadTotal)
 				if up {
 					total = formatBytes(m.UploadTotal)
 				}
-				ui.Text(c, total).FontSize(26).FontWeight(700)
+				ui.Text(total).Style(s.FontSize(fontPx(26)), s.FontWeight(700))
 			})
 		}
 	})
-	_, h := c.Size()
+	h := c.Size().Get().Height
 	if h >= 640 {
-		sessionCard(c, pal, ui.Column(c)).Height(154).Gap(10).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Children(func() {
-				symbol(c, "activity", 17)
-				ui.Text(c, a.tr("实时速率")).FontWeight(600).FontSize(13)
-				ui.Spacer(c)
-				ui.Text(c, a.tr("最近 45 次采样")).FontSize(13).TextColor(pal.textMuted)
+		sessionCard(pal, ui.Column()).Style(s.Height(154), s.Gap(10)).Children(func() {
+			ui.Row().Style(s.Align(s.Center)).Children(func() {
+				symbol("activity", 17)
+				ui.Text(a.tr("实时速率")).Style(s.FontWeight(600), s.FontSize(fontPx(13)))
+				ui.Spacer()
+				ui.Text(a.tr("最近 45 次采样")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 			})
-			a.rateChart(c, pal, true)
+			a.rateChart(pal, true)
 		})
 	}
-	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-		ui.Text(c, a.tr("流量记录")).FontSize(17).FontWeight(700).Grow(1)
-		dim := popup(c, "traffic-dim", &a.trafficDim, []string{"日期", "进程", "节点"}, a.tr, 140, pal)
-		if dim.Changed() {
+	ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
+		ui.Text(a.tr("流量记录")).Style(s.FontSize(fontPx(17)), s.FontWeight(700), s.Grow(1))
+		popup("traffic-dim", &a.trafficDim, []string{"日期", "进程", "节点"}, a.tr, 140, pal)
+		popup("traffic-days", &a.trafficDays, []string{"今天", "近 7 天", "近 30 天"}, a.tr, 150, pal)
+		_ = refresh
+		refreshBtn := actionBtn("traffic-refresh", a.tr("刷新"), pal).Disabled(a.busy)
+		refreshBtn.OnClick(func() {
 			refresh()
-		}
-		days := popup(c, "traffic-days", &a.trafficDays, []string{"今天", "近 7 天", "近 30 天"}, a.tr, 150, pal)
-		if days.Changed() {
-			refresh()
-		}
-		refreshBtn := actionBtn(c, "traffic-refresh", a.tr("刷新"), pal)
-		if a.busy.Get() {
-			refreshBtn.Disabled(true)
-		}
-		if refreshBtn.Clicked() {
-			refresh()
-		}
+		})
 	})
-	ui.Scroll(c).Grow(1).MinHeight(0).Gap(10).Children(func() {
+	history := a.metrics.Get().History
+	if a.trafficDim != "日期" {
+		found := false
+		for _, item := range a.trafficDetail {
+			if item.Kind == a.trafficDim {
+				found = true
+				break
+			}
+		}
+		if !found {
+			a.emptyStateFill(pal, pal.card, "traffic-breakdown", emptySceneSearch, a.tr("当前来源暂无归属记录"), "", nil)
+			return
+		}
+	} else if len(history) == 0 {
+		a.emptyStateFill(pal, pal.card, "traffic-history", emptySceneInbox, a.tr("当前来源暂无流量记录"), "", nil)
+		return
+	}
+	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Gap(10)).Children(func() {
 		if a.trafficDim != "日期" {
-			found := false
 			for _, item := range a.trafficDetail {
 				if item.Kind != a.trafficDim {
 					continue
 				}
-				found = true
-				ui.Column(c).Padding(10, 12).Radius(10).Background(pal.chip).Children(func() {
-					ui.Row(c).Gap(10).Children(func() {
-						ui.Text(c, item.Name).FontSize(13).TextColor(pal.textMuted)
-						ui.Text(c, "↑  "+formatBytes(item.Up)+"     ↓  "+formatBytes(item.Down)).FontSize(13).Grow(1).SingleLine()
+				ui.Column().Style(s.Padding(10, 12), s.Radius(10), s.Background(pal.chip)).Children(func() {
+					ui.Row().Style(s.Gap(10)).Children(func() {
+						ui.Text(item.Name).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
+						ui.Text("↑  "+formatBytes(item.Up)+"     ↓  "+formatBytes(item.Down)).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true))
 					})
 				})
 			}
-			if !found {
-				a.emptyView(c, pal, "chart-column", a.tr("当前来源暂无归属记录"))
-			}
-			return
-		}
-		history := a.metrics.Get().History
-		if len(history) == 0 {
-			a.emptyView(c, pal, "chart-column", a.tr("当前来源暂无流量记录"))
 			return
 		}
 		span := spans[a.trafficDays]
@@ -131,23 +132,22 @@ func (a *workspace) traffic(c *ui.Context, pal *palette) {
 			if row.Day < start {
 				continue
 			}
-			ui.Column(c).Padding(10, 12).Radius(10).Background(pal.chip).Children(func() {
-				ui.Row(c).Gap(10).Children(func() {
-					ui.Text(c, row.Day).FontSize(13).TextColor(pal.textMuted)
-					ui.Text(c, "↑  "+formatBytes(row.Up)+"     ↓  "+formatBytes(row.Down)).FontSize(13).Grow(1)
+			ui.Column().Style(s.Padding(10, 12), s.Radius(10), s.Background(pal.chip)).Children(func() {
+				ui.Row().Style(s.Gap(10)).Children(func() {
+					ui.Text(row.Day).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
+					ui.Text("↑  "+formatBytes(row.Up)+"     ↓  "+formatBytes(row.Down)).Style(s.FontSize(fontPx(13)), s.Grow(1))
 				})
-				ui.Row(c).Height(7).Radius(4).Background(pal.chip).Clip().Children(func() {
-					ui.Box(c).Height(7).Width(float32(max(1, 200*row.Down/peak))).Background(mint)
-					ui.Box(c).Height(7).Width(float32(max(1, 200*row.Up/peak))).Background(violet)
+				ui.Row().Style(s.Height(7), s.Radius(4), s.Background(pal.chip), s.Overflow(s.Clip)).Children(func() {
+					ui.Box().Style(s.Height(7), s.Width(float32(max(1, 200*row.Down/peak))), s.Background(mint))
+					ui.Box().Style(s.Height(7), s.Width(float32(max(1, 200*row.Up/peak))), s.Background(violet))
 				})
 			})
 		}
 	})
 }
 
-func sessionCard(c *ui.Context, pal *palette, el ui.Element) ui.Element {
-	el.Padding(14, 16).Gap(8).Radius(12).Background(pal.chip)
-	return el
+func sessionCard(pal *palette, el ui.Element) ui.Element {
+	return el.Style(s.Padding(14, 16), s.Gap(8), s.Radius(12), s.Background(pal.chip))
 }
 
 var _ = model.Breakdown{}

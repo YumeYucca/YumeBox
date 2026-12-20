@@ -15,6 +15,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -65,21 +66,21 @@ func (a *workspace) startLogs(c *controller.Client) {
 	}()
 }
 
-func (a *workspace) coreLogCard(c *ui.Context, pal *palette) {
-	sectionCard(c, pal, ui.Column(c)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-			ui.Text(c, a.tr("内核日志")).FontSize(17).FontWeight(700).Grow(1)
-			level := popup(c, "core-level", &a.logsLevel, []string{"全部", "debug", "info", "warning", "error"}, func(v string) string {
+func (a *workspace) coreLogCard(pal *palette) {
+	sectionCard(pal, ui.Column()).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(a.tr("内核日志")).Style(s.FontSize(fontPx(17)), s.FontWeight(700), s.Grow(1))
+			level := popup("core-level", &a.logsLevel, []string{"全部", "debug", "info", "warning", "error"}, func(v string) string {
 				if v == "全部" {
 					return a.tr("全部")
 				}
 				return v
 			}, 120, pal)
 			_ = level
-			clear := actionBtn(c, "core-clear", a.tr("清空"), pal)
-			if clear.Clicked() {
+			clear := actionBtn("core-clear", a.tr("清空"), pal)
+			clear.OnClick(func() {
 				a.coreLogs.Set([]model.LogEntry{})
-			}
+			})
 		})
 		list := a.coreLogs.Get()
 		shown := 0
@@ -88,38 +89,35 @@ func (a *workspace) coreLogCard(c *ui.Context, pal *palette) {
 			if a.logsLevel != "全部" && !strings.EqualFold(item.Level, a.logsLevel) {
 				continue
 			}
-			ui.Row(c).Gap(10).Children(func() {
-				ui.Text(c, item.Level).FontSize(12).TextColor(pal.textMuted)
-				ui.Text(c, item.Message).FontSize(13).Grow(1).SingleLine().Ellipsis("…")
+			ui.Row().Style(s.Gap(10)).Children(func() {
+				ui.Text(item.Level).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
+				ui.Text(item.Message).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
 			})
 			shown++
 		}
 		if shown == 0 {
-			ui.Text(c, a.tr("本次会话暂无相关事件")).FontSize(13).TextColor(pal.textMuted)
+			a.emptyState(pal, pal.chip, "logs-core-empty", emptySceneInbox, a.tr("本次会话暂无相关事件"), "", nil)
 		}
 	})
 }
 
-func (a *workspace) eventCard(c *ui.Context, pal *palette) {
+func (a *workspace) eventCard(pal *palette) {
 	if !a.logsEntriesLoaded {
 		a.logsEntries = a.core.Events()
 		a.logsEntriesLoaded = true
 	}
-	sectionCard(c, pal, ui.Column(c)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-			ui.Text(c, a.tr("运行日志")).FontSize(17).FontWeight(700).Grow(1)
-			popup(c, "event-filter", &a.logsFilter, []string{"全部", "内核", "配置", "异常"}, a.tr, 110, pal)
-			refresh := actionBtn(c, "event-refresh", a.tr("刷新日志"), pal)
-			if refresh.Clicked() {
+	sectionCard(pal, ui.Column()).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(a.tr("运行日志")).Style(s.FontSize(fontPx(17)), s.FontWeight(700), s.Grow(1))
+			popup("event-filter", &a.logsFilter, []string{"全部", "内核", "配置", "异常"}, a.tr, 110, pal)
+			refresh := actionBtn("event-refresh", a.tr("刷新日志"), pal)
+			refresh.OnClick(func() {
 				a.logsEntries = a.core.Events()
-			}
-			export := actionBtn(c, "event-export", a.tr("导出日志"), pal)
-			if a.busy.Get() {
-				export.Disabled(true)
-			}
-			if export.Clicked() {
+			})
+			export := actionBtn("event-export", a.tr("导出日志"), pal).Disabled(a.busy)
+			export.OnClick(func() {
 				a.exportEvents(a.logsEntries, a.logsFilter)
-			}
+			})
 		})
 		shown := 0
 		for i := len(a.logsEntries) - 1; i >= 0 && shown < 12; i-- {
@@ -127,14 +125,14 @@ func (a *workspace) eventCard(c *ui.Context, pal *palette) {
 			if a.logsFilter != "全部" && item.Kind != a.logsFilter {
 				continue
 			}
-			ui.Row(c).Gap(10).Children(func() {
-				ui.Text(c, item.Time.Format("15:04:05")+" · "+a.tr(item.Kind)).FontSize(12).TextColor(pal.textMuted)
-				ui.Text(c, item.Message).FontSize(13).Grow(1).SingleLine().Ellipsis("…")
+			ui.Row().Style(s.Gap(10)).Children(func() {
+				ui.Text(item.Time.Format("15:04:05")+" · "+a.tr(item.Kind)).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
+				ui.Text(item.Message).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
 			})
 			shown++
 		}
 		if shown == 0 {
-			ui.Text(c, a.tr("本次会话暂无相关事件")).FontSize(13).TextColor(pal.textMuted)
+			a.emptyState(pal, pal.chip, "logs-events-empty", emptySceneInbox, a.tr("本次会话暂无相关事件"), "", nil)
 		}
 	})
 }

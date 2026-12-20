@@ -36,6 +36,7 @@ func Launch() error {
 		return err
 	}
 	defer a.close()
+	a.themeSource(a.cfg.Peek().Theme)
 	var openMain func()
 	show := func() {
 		if a.win == nil || a.win.IsDestroyed() {
@@ -60,7 +61,7 @@ func Launch() error {
 		a.win = mygo.NewWindow(framed(mygo.WindowOptions{
 			Title: "YumeBox", StateKey: "dashboard",
 			Width: 1180, Height: 760, MinWidth: 650, MinHeight: 550,
-			Content: ui.View(a.mountDashboard),
+			Content: ui.View(a.dashboardView),
 		}))
 	}
 	app.OnSecondInstance(func(args []string, dir string) {

@@ -11,17 +11,15 @@ import (
 
 	"github.com/YumeYucca/YumeBox/internal/profile"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) attachments(c *ui.Context, pal *palette, d *draft) {
-	ui.Text(c, a.tr("本地 Provider")).FontSize(13).TextColor(pal.textMuted)
-	fieldBox(c, "attach-name", &a.attachmentName, a.tr("相对路径，如 nodes.yaml"), 260, pal)
-	add := actionBtn(c, "attach-add", a.tr("添加文件"), pal)
-	if a.busy.Get() {
-		add.Disabled(true)
-	}
-	if add.Clicked() {
+func (a *workspace) attachments(pal *palette, d *draft) {
+	ui.Text(a.tr("本地 Provider")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
+	fieldBox("attach-name", &a.attachmentName, a.tr("相对路径，如 nodes.yaml"), 260, pal)
+	add := actionBtn("attach-add", a.tr("添加文件"), pal).Disabled(a.busy)
+	add.OnClick(func() {
 		key := strings.TrimSpace(a.attachmentName)
 		a.pick("选择 Provider 文件", func(path string) {
 			if key == "" {
@@ -45,21 +43,18 @@ func (a *workspace) attachments(c *ui.Context, pal *palette, d *draft) {
 				}, nil
 			})
 		})
-	}
+	})
 	for _, key := range slices.Sorted(maps.Keys(d.p.Files)) {
 		key := key
-		ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-			ui.Text(c, key).FontSize(13).TextColor(pal.textMuted).Grow(1)
-			rm := actionBtn(c, "attach-rm-"+key, a.tr("移除文件"), pal)
-			if a.busy.Get() {
-				rm.Disabled(true)
-			}
-			if rm.Clicked() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(key).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Grow(1))
+			rm := actionBtn("attach-rm-"+key, a.tr("移除文件"), pal).Disabled(a.busy)
+			rm.OnClick(func() {
 				form := *d
 				form.p.Files = maps.Clone(d.p.Files)
 				delete(form.p.Files, key)
 				a.form.Set(&form)
-			}
+			})
 		})
 	}
 }

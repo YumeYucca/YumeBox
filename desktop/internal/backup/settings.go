@@ -12,7 +12,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
-type Sidebar = model.Sidebar
+type Sidebar = model.BackupSidebarStyle
 type Appearance = model.BackupAppearance
 type Display = model.Display
 type Backend = model.Backend
@@ -43,11 +43,12 @@ func Capture(l profile.Library, cfg model.Settings, list []Backend) Bundle {
 	if theme == "" {
 		theme = "Auto"
 	}
-	app := Appearance{Theme: theme, Color: int64(color) | 0xff000000, Quote: cfg.Quote, Author: cfg.Author, Flat: cfg.Flat, Expanded: !cfg.Collapsed}
-	glass := !cfg.NoLens
-	app.Glass = &glass
-	app.Language, app.Classic = cfg.Language, cfg.Classic
-	app.Style = &Sidebar{Blend: cfg.Blend, Blur: cfg.Blur, Noise: cfg.Noise, Brightness: cfg.Brightness, Contrast: cfg.Contrast, Saturation: cfg.Saturation}
+	glass := true
+	app := Appearance{
+		Theme: theme, Color: int64(color) | 0xff000000, Quote: cfg.Quote, Author: cfg.Author,
+		Expanded: !cfg.Collapsed, Language: cfg.Language, Glass: &glass,
+		Style: &Sidebar{Blend: "ColoredThick", Blur: 48, Noise: 0.0035, Brightness: -0.3, Contrast: 0.9, Saturation: 1.15},
+	}
 	display := Display{Sort: "DEFAULT", Layout: "DOUBLE_DETAILED"}
 	switch cfg.Order {
 	case "按名称":

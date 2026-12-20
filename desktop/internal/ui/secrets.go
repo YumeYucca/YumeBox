@@ -5,11 +5,9 @@ package ui
 import (
 	"context"
 	"strings"
-
-	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) keyActions(c *ui.Context, pal *palette, key func() string, value *Signal[string]) {
+func (a *workspace) keyActions(pal *palette, key func() string, value *Signal[string]) {
 	act := func(op string) {
 		id := key()
 		if id == "" {
@@ -47,12 +45,9 @@ func (a *workspace) keyActions(c *ui.Context, pal *palette, key func() string, v
 		})
 	}
 	for _, op := range []string{"读取密钥", "存入系统密钥环", "移除密钥"} {
-		b := actionBtn(c, "key-"+op, a.tr(op), pal)
-		if a.busy.Get() {
-			b.Disabled(true)
-		}
-		if b.Clicked() {
+		b := actionBtn("key-"+op, a.tr(op), pal).Disabled(a.busy)
+		b.OnClick(func() {
 			act(op)
-		}
+		})
 	}
 }

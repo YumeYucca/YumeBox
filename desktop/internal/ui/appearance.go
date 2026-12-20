@@ -3,9 +3,8 @@
 package ui
 
 import (
-	"context"
-	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 
 	"github.com/YumeYucca/YumeBox/internal/model"
@@ -36,155 +35,128 @@ func uiFonts(current string) []string {
 }
 
 type appearanceDraft struct {
-	theme, language, blend, quote, author                  string
-	lightTheme, darkTheme, font                            string
-	flat, still, classic, noLens                           bool
-	blur, noise, brightness, contrast, saturation, clarity float64
+	theme, language, quote, author string
+	font                           string
+	fontWeight, fontSize           int
 }
 
 func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
 	if current.Language == "" {
 		current.Language = "System"
 	}
+	fontWeight := current.FontWeight
+	if fontWeight < 100 || fontWeight > 900 {
+		fontWeight = 400
+	}
+	fontSize := current.FontSize
+	if fontSize < model.MinFontSize || fontSize > model.MaxFontSize {
+		fontSize = model.DefaultFontSize
+	}
 	return &appearanceDraft{
-		theme: current.Theme, language: current.Language, blend: current.Blend,
-		lightTheme: themeFor(current.LightTheme, false).id, darkTheme: themeFor(current.DarkTheme, true).id,
-		font: current.Font, quote: current.Quote, author: current.Author,
-		flat: current.Flat, still: current.Still, classic: current.Classic, noLens: current.NoLens,
-		blur: current.Blur, noise: current.Noise, brightness: current.Brightness,
-		contrast: current.Contrast, saturation: current.Saturation, clarity: current.Clarity,
+		theme: current.Theme, language: current.Language,
+		font: current.Font, fontWeight: fontWeight, fontSize: fontSize,
+		quote: current.Quote, author: current.Author,
 	}
 }
 
-func (d *appearanceDraft) apply(cfg model.Settings) model.Settings {
-	cfg.Appearance = model.Appearance{
-		Language: d.language, Blend: d.blend, Classic: d.classic, Still: d.still, NoLens: d.noLens,
-		Blur: d.blur, Noise: d.noise, Brightness: d.brightness, Contrast: d.contrast,
-		Saturation: d.saturation, Clarity: d.clarity,
-	}
-	cfg.Theme, cfg.Quote, cfg.Author, cfg.Flat = d.theme, d.quote, d.author, d.flat
-	cfg.LightTheme, cfg.DarkTheme = d.lightTheme, d.darkTheme
-	cfg.Font = d.font
-	return cfg
-}
-
-func (a *workspace) appearancePage(c *ui.Context, pal *palette) {
+func (a *workspace) syncAppearance() *appearanceDraft {
 	d := a.settings.appearance
 	if d == nil {
 		d = a.appearanceDraft(a.cfg.Peek())
 		a.settings.appearance = d
 	}
-	save := func() {
-		previous := a.cfg.Peek()
-		next := d.apply(a.preferences())
-		login := a.openAtLogin
-		a.run("保存设置", func(ctx context.Context) (completion, error) {
-			if err := a.settingsSvc.Save(ctx, next, login, login); err != nil {
-				return nil, err
-			}
-			return func() {
-				languageChanged := previous.Language != next.Language
-				a.cfg.Set(next)
-				a.theme(next)
-				a.settings.toast = "设置已保存"
-				a.invalidate()
-				if languageChanged && a.setWin != nil {
+	cfg := a.cfg.Peek()
+	if d.theme != cfg.Theme || d.language != cfg.Appearance.Language || d.quote != cfg.Quote ||
+		d.author != cfg.Author || d.font != cfg.Font || d.fontWeight != cfg.FontWeight || d.fontSize != cfg.FontSize {
+		next := cfg
+		next.Theme, next.Quote, next.Author = d.theme, d.quote, d.author
+		next.Appearance.Language = d.language
+		next.Font, next.FontWeight, next.FontSize = d.font, d.fontWeight, d.fontSize
+		languageChanged := next.Appearance.Language != cfg.Appearance.Language
+		a.cfg.Set(next)
+		if next.Theme != cfg.Theme || next.Font != cfg.Font || next.FontWeight != cfg.FontWeight || next.FontSize != cfg.FontSize {
+			a.theme(next)
+		}
+		a.scheduleSettingsSave()
+		if languageChanged {
+			a.after(0, func() {
+				if a.setWin != nil {
 					w := a.setWin
 					a.setWin = nil
 					w.Close()
-					a.openSettings("主题与首页")
+					a.openSettings("外观")
 				}
-			}, nil
-		})
-	}
-	sliderRow := func(label, key string, v *float64, lo, hi, step float64) {
-		settingRow(c, pal, a.tr(label), "", func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				slider(c, key, v, lo, hi, 240, pal)
-				ui.Text(c, fmt.Sprintf("%.4g", *v)).FontSize(12).TextColor(pal.textMuted).Width(42)
 			})
-		})
+		}
 	}
+	return d
+}
 
-	settingsGroup(c, pal, "", "", func() {
-		settingRow(c, pal, a.tr("保存更改"), a.tr("保存后立即应用主题与外观设置"), func() {
-			saveBtn := buttonElement(c, "save-appearance", a.tr("保存设置"), "", true, 30, 8, false, pal).Disabled(a.busy.Get())
-			if saveBtn.Clicked() {
-				save()
-			}
-		})
-	})
-
-	settingsGroup(c, pal, "", "", func() {
-		settingRow(c, pal, a.tr("颜色模式"), "", func() {
-			segmented(c, "theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
+func (a *workspace) appearancePage(pal *palette) {
+	d := a.syncAppearance()
+	settingsGroup(pal, "", "", func() {
+		settingRow(pal, a.tr("主题"), "", func() {
+			segmented("theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
 				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})
 		})
-		settingRow(c, pal, a.tr("语言"), "", func() {
-			popup(c, "language", &d.language, []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
+		settingRow(pal, a.tr("语言"), "", func() {
+			popup("language", &d.language, []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
 				return map[string]string{"System": a.tr("跟随系统"), "Zh": "简体中文", "ZhHant": "繁體中文", "En": "English", "Ja": "日本語", "Ru": "Русский"}[v]
 			}, 160, pal)
 		})
 	})
+}
 
-	settingsGroup(c, pal, a.tr("浅色主题"), "", func() {
-		a.themeGrid(c, pal, &d.lightTheme, false)
-	})
-
-	settingsGroup(c, pal, a.tr("深色主题"), "", func() {
-		a.themeGrid(c, pal, &d.darkTheme, true)
-	})
-
-	settingsGroup(c, pal, a.tr("字体"), "", func() {
-		settingRow(c, pal, a.tr("界面字体"), a.tr("留空使用系统默认字体"), func() {
-			popup(c, "ui-font", &d.font, uiFonts(d.font), func(v string) string {
+func (a *workspace) fontsPage(pal *palette) {
+	d := a.syncAppearance()
+	settingsGroup(pal, "", "", func() {
+		settingRow(pal, a.tr("字体"), "", func() {
+			a.searchPopup("ui-font", &d.font, uiFonts(d.font), func(v string) string {
 				if v == "" {
 					return a.tr("系统默认")
 				}
 				return v
 			}, 220, pal)
 		})
-	})
-
-	settingsGroup(c, pal, "Liquid Glass", "", func() {
-		settingRow(c, pal, a.tr("经典首页"), "", func() {
-			toggle(c.Key("classic"), &d.classic, pal)
-		})
-		settingRow(c, pal, a.tr("减少动效"), "", func() {
-			toggle(c.Key("still"), &d.still, pal)
-		})
-		settingRow(c, pal, a.tr("降低透明度"), "", func() {
-			toggle(c.Key("flat"), &d.flat, pal)
-		})
-		settingRow(c, pal, a.tr("关闭透镜"), "", func() {
-			toggle(c.Key("no-lens"), &d.noLens, pal)
-		})
-		settingRow(c, pal, a.tr("混合模式"), "", func() {
-			popup(c, "blend", &d.blend, model.Blends, func(v string) string { return v }, 180, pal)
-		})
-		sliderRow("清晰度", "clarity", &d.clarity, 0, 1, .01)
-		sliderRow("模糊半径", "blur", &d.blur, 0, 100, 1)
-		sliderRow("噪点", "noise", &d.noise, 0, .1, .0005)
-		sliderRow("亮度", "brightness", &d.brightness, -1, 1, .01)
-		sliderRow("对比度", "contrast", &d.contrast, 0, 3, .01)
-		sliderRow("饱和度", "saturation", &d.saturation, 0, 3, .01)
-		settingRow(c, pal, a.tr("重置"), a.tr("恢复 Liquid Glass 默认参数"), func() {
-			b := actionBtn(c, "glass-reset", a.tr("重置"), pal)
-			if b.Clicked() {
-				defaults := model.MoeDefaults()
-				d.clarity, d.blur, d.noise = defaults.Clarity, defaults.Blur, defaults.Noise
-				d.brightness, d.contrast, d.saturation = defaults.Brightness, defaults.Contrast, defaults.Saturation
-				d.blend = defaults.Blend
+		settingRow(pal, a.tr("字号"), "", func() {
+			sizes := []int{12, 13, 14, 15, 16, 18, 20}
+			if !slices.Contains(sizes, d.fontSize) {
+				sizes = append(sizes, d.fontSize)
+				slices.Sort(sizes)
 			}
+			popup("ui-font-size", &d.fontSize, sizes, func(s int) string { return strconv.Itoa(s) }, 100, pal)
+		})
+		settingRow(pal, a.tr("字重"), "", func() {
+			weights := []int{300, 400, 500, 600}
+			if !slices.Contains(weights, d.fontWeight) {
+				weights = append(weights, d.fontWeight)
+				slices.Sort(weights)
+			}
+			popup("ui-font-weight", &d.fontWeight, weights, func(w int) string {
+				switch w {
+				case 300:
+					return a.tr("细体")
+				case 400:
+					return a.tr("常规")
+				case 500:
+					return a.tr("中等")
+				case 600:
+					return a.tr("半粗")
+				}
+				return strconv.Itoa(w)
+			}, 140, pal)
 		})
 	})
+}
 
-	settingsGroup(c, pal, a.tr("首页文案"), "", func() {
-		settingRow(c, pal, a.tr("首页文案"), "", func() {
-			textField(c, "quote", &d.quote, a.tr("首页文案"), 300, pal)
+func (a *workspace) homeSettingsPage(pal *palette) {
+	d := a.syncAppearance()
+	settingsGroup(pal, "", "", func() {
+		settingRow(pal, a.tr("文案"), "", func() {
+			textField("quote", &d.quote, a.tr("文案"), 300, pal)
 		})
-		settingRow(c, pal, a.tr("作者"), "", func() {
-			textField(c, "author", &d.author, a.tr("作者"), 220, pal)
+		settingRow(pal, a.tr("作者"), "", func() {
+			textField("author", &d.author, a.tr("作者"), 220, pal)
 		})
 	})
 }

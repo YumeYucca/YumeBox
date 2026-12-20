@@ -9,6 +9,7 @@ import (
 	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
 	"github.com/YumeYucca/YumeBox/internal/model"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,27 +24,23 @@ func (a *workspace) kernelLabel() string {
 	return a.kernels.Label(a.cfg.Get().Kernel)
 }
 
-func (a *workspace) kernelPage(c *ui.Context, pal *palette) {
+func (a *workspace) kernelPage(pal *palette) {
 	current := a.cfg.Get().Kernel
-	settingsGroup(c, pal, a.tr("内核管理"), a.kernelLabel(), func() {
+	settingsGroup(pal, "", a.kernelLabel(), func() {
 		for _, branch := range model.KernelBranches() {
 			branch := branch
-			desc := a.tr("系统代理") + "  ·  " + a.tr("仅运行内核") + "  ·  " + a.tr("热重载")
-			if a.tunAvailable(branch) {
-				desc += "  ·  TUN"
-			}
-			settingRow(c, pal, a.kernels.Label(branch), desc, func() {
+			settingRow(pal, a.kernels.Label(branch), "", func() {
 				if branch == current {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, checkIcon).Size(15, 15).TextColor(pal.accent)
-						ui.Text(c, a.tr("当前内核")).FontSize(12.5).TextColor(pal.textMuted)
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Icon(checkIcon).Style(s.Width(15), s.Height(15), s.TextColor(pal.accent))
+						ui.Text(a.tr("当前")).Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
 					})
 					return
 				}
-				b := primaryBtn(c, "kernel-"+branch, a.tr("启用"), pal).Disabled(a.busy.Get() || a.remote.Get())
-				if b.Clicked() {
+				b := primaryBtn("kernel-"+branch, a.tr("启用"), pal).Disabled(func() bool { return a.busy.Get() || a.remote.Get() })
+				b.OnClick(func() {
 					a.switchKernel(branch)
-				}
+				})
 			})
 		}
 	})

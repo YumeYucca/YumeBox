@@ -12,6 +12,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/profile"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -65,74 +66,107 @@ func chromeFor(progress, width float32, bar ui.TitleBar) chrome {
 	return chrome{shown: s, sideW: w, mainPad: pad, headerPad: x - w - pad}
 }
 
-func (a *workspace) mountDashboard(c *ui.Context) {
+func (a *workspace) dashboardView() {
+	a.sideAnim = ui.AnimateTo(func() float32 {
+		if a.collapsed.Get() {
+			return 0
+		}
+		return 1
+	}, sidebarMotion)
+	ui.Effect(func() {
+		cfg := a.cfg.Get()
+		_ = ui.Untrack(func() bool { a.applyTheme(cfg); return true })
+	})
+	ui.Dynamic(func() {
+		_ = a.rev.Get()
+		a.mountDashboard()
+	})
+}
+
+func (a *workspace) mountDashboard() {
+	c := ui.Current()
 	cfg := a.cfg.Peek()
-	a.applyTheme(c, cfg)
-	pal := paletteFor(c)
-	bar := c.TitleBar()
-	row := ui.Row(c).Fill().AlignItems(ui.Stretch)
-	a.backdrop(c, cfg, pal, row)
-	sidebarWidth := a.sidebarWidth
-	if sidebarWidth < model.MinSidebarWidth {
-		sidebarWidth = model.DefaultSidebarWidth
-	}
-	progress := row.AnimateTo("sidebar", b2f(!a.collapsed.Get()), sidebarMotion)
-	ch := chromeFor(progress, sidebarWidth, bar)
+	pal := paletteFor()
+	bar := c.TitleBar().Get()
+	row := ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch))
+	a.backdrop(pal, row)
 	page := a.page.Get()
 	row.Children(func() {
-		side := ui.Row(c).Width(ch.sideW).Shrink(0).AlignItems(ui.Stretch).ClipX()
+		side := ui.Row().Style(
+			style.Width(func() float32 { return a.sidebarChrome(bar).sideW }),
+			style.NoShrink(true), style.Align(style.Stretch), style.Overflow(style.ClipX),
+		)
 		side.Children(func() {
-			ui.Column(c).Width(sidebarWidth).Shrink(0).Background(pal.card).Margin(0, 0, 0, ch.sideW-sidebarWidth).
-				Opacity(0.4 + 0.6*ch.shown).Children(func() {
-				a.sidebar(c, cfg, pal, bar)
+			ui.Column().Style(
+				style.Width(func() float32 { return a.sidebarWidth.Get() }),
+				style.NoShrink(true), style.Background(pal.sidebar),
+				style.MarginLeft(func() float32 { return a.sidebarChrome(bar).sideW - a.sidebarWidth.Get() }),
+				style.Opacity(func() float32 { return 0.4 + 0.6*a.sidebarChrome(bar).shown }),
+			).Children(func() {
+				a.sidebar(cfg, pal, bar)
 			})
 		})
-		main := ui.Column(c).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, ch.mainPad).DragWindow()
+		main := ui.Column().Style(
+			style.Grow(1), style.MinWidth(0),
+			style.Padding(func() style.Edges {
+				return style.Pad(cardGap, cardGap, cardGap, a.sidebarChrome(bar).mainPad)
+			}),
+		)
 		main.Children(func() {
-			if ch.shown > 0.01 {
-				a.resizeSidebarHandle(c)
-			}
-			leftRound := 14 * (1 - ch.shown)
-			card := panedNoLeft(ui.Column(c).Grow(1).MinHeight(0).Radius(leftRound, 14, 14, leftRound).Background(pal.card), pal).Clip()
+			ui.Show(func() bool { return a.sidebarChrome(bar).shown > 0.01 }, func() {
+				a.resizeSidebarHandle()
+			})
+			card := paned(ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Radius(14), style.Background(pal.card)), pal).Style(style.Overflow(style.Clip))
 			card.Children(func() {
-				ui.Row(c).Height(headerH).Shrink(0).AlignItems(ui.Center).Padding(0, 10, 0, ch.headerPad).DragWindow().Children(func() {
-					if ch.shown < 0.5 {
-						ui.Row(c).Absolute().Left(ch.buttonsLeft(bar)).Top(0).Bottom(0).AlignItems(ui.Center).Gap(2).
-							Opacity(1 - 2*ch.shown).Children(func() {
-							iconButton(c, "show-sidebar", sidebarIcon, a.tr("展开侧栏"), pal, func() { a.collapsed.Set(false) })
-							iconButton(c, "new-profile-2", plusIcon, a.tr("添加订阅"), pal, func() { a.edit(profile.New("")) })
+				ui.Row().Style(
+					style.Height(headerH), style.NoShrink(true), style.Align(style.Center),
+					style.Padding(func() style.Edges {
+						return style.Pad(0, 10, 0, a.sidebarChrome(bar).headerPad)
+					}),
+				).DragWindow().Children(func() {
+					ui.Show(func() bool { return a.sidebarChrome(bar).shown < 0.5 }, func() {
+						ui.Row().Style(
+							style.Position(style.Absolute),
+							style.Left(func() float32 { return a.sidebarChrome(bar).buttonsLeft(bar) }),
+							style.Top(0), style.Bottom(0), style.Align(style.Center), style.Gap(2),
+							style.Opacity(func() float32 { return 1 - 2*a.sidebarChrome(bar).shown }),
+						).Children(func() {
+							iconButton("show-sidebar", sidebarIcon, a.tr("展开侧栏"), pal, func() { a.collapsed.Set(false) })
+							iconButton("new-profile-2", plusIcon, a.tr("添加订阅"), pal, func() { a.edit(profile.New("")) })
 						})
-					}
-					ui.Text(c, a.tr(pageTitle(page))).FontSize(14).FontWeight(600).TextColor(pal.text).SingleLine()
-					ui.Spacer(c)
-					a.feedback(c, pal)
-					a.controlsRoom(c, 0)
+					})
+					ui.Text(a.tr(pageTitle(page))).Style(style.FontSize(fontPx(14)), style.FontWeight(600), style.TextColor(pal.text), style.SingleLine(true))
+					ui.Spacer()
+					a.feedback(pal)
+					a.controlsRoom(0)
 				})
-				ui.Column(c).Grow(1).MinHeight(0).Children(func() {
+				ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 					switch page {
 					case "首页":
-						a.home(c, pal, cfg)
+						a.home(pal, cfg)
 					case "配置":
-						ui.Column(c).Grow(1).MinHeight(0).Padding(2, 20, 18, 20).Gap(14).Children(func() { a.profiles(c, pal) })
+						ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(2, 20, 18, 20), style.Gap(14)).Children(func() { a.profiles(pal) })
 					case "代理":
-						ui.Column(c).Grow(1).MinHeight(0).Padding(2, 20, 18, 20).Gap(14).Children(func() { a.proxies(c, pal) })
+						ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(2, 20, 18, 20), style.Gap(14)).Children(func() { a.proxies(pal) })
 					case "连接":
-						ui.Column(c).Grow(1).MinHeight(0).Padding(2, 20, 18, 20).Gap(14).Children(func() { a.connections(c, pal) })
+						ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(2, 20, 18, 20), style.Gap(14)).Children(func() { a.connections(pal) })
 					case "流量统计":
-						ui.Column(c).Grow(1).MinHeight(0).Padding(2, 20, 18, 20).Gap(14).Children(func() { a.traffic(c, pal) })
+						ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(2, 20, 18, 20), style.Gap(14)).Children(func() { a.traffic(pal) })
 					case "扩展资源":
-						ui.Column(c).Grow(1).MinHeight(0).Padding(2, 20, 18, 20).Gap(14).Children(func() { a.resourcesPage(c, pal) })
+						ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(2, 20, 18, 20), style.Gap(14)).Children(func() { a.resourcesPage(pal) })
 					default:
-						a.home(c, pal, cfg)
+						a.home(pal, cfg)
 					}
 				})
 			})
 		})
 	})
-	a.mainControls(c, pal, cardGap)
-	if files := row.DroppedFiles(); len(files) > 0 {
-		a.update(func() { a.importPath(files[0]) })
-	}
+	row.OnFileDrop(func(files []string) {
+		if len(files) > 0 {
+			a.update(func() { a.importPath(files[0]) })
+		}
+	})
+	a.mainControls(pal, cardGap)
 	if notice := a.notice.Get(); notice != "" {
 		if notice != a.shownNotice {
 			a.shownNotice, a.notifyAt = notice, time.Now()
@@ -141,34 +175,47 @@ func (a *workspace) mountDashboard(c *ui.Context) {
 		if left <= 0 {
 			a.update(func() { a.notice.Set("") })
 		} else {
-			c.After(left)
+			c.After(left, func() { a.update(func() { a.notice.Set("") }) })
 		}
 	} else {
 		a.shownNotice = ""
 	}
 	if a.confirm != nil {
-		confirmDialog(c, pal, &a.confirm)
+		confirmDialog(pal, &a.confirm)
 	}
+}
+
+// sidebarChrome reads the sidebar's current width and animation progress.
+func (a *workspace) sidebarChrome(bar ui.TitleBar) chrome {
+	return chromeFor(a.sideAnim.Get(), a.sidebarWidth.Get(), bar)
 }
 
 // resizeSidebarHandle is the sidebar's edge, which a drag moves; a double
 // click puts it back at its default width.
-func (a *workspace) resizeSidebarHandle(c *ui.Context) {
-	h := ui.Box(c.Key("resize-sidebar")).Absolute().Left(-4).Top(0).Bottom(0).Width(9).Cursor(ui.CursorResizeColumn)
-	if dx, _, ok := h.Dragged(); ok {
-		if a.sideDrag == 0 {
-			a.sideDrag = a.sidebarWidth
+func (a *workspace) resizeSidebarHandle() {
+	h := ui.Box().Key("resize-sidebar").Style(style.Position(style.Absolute), style.Left(-4), style.Top(0), style.Bottom(0), style.Width(9), style.Cursor(style.CursorResizeColumn))
+	h.OnPointer(func(ev ui.PointerEvent) {
+		switch ev.Kind {
+		case ui.PointerPress:
+			if ev.Clicks >= 2 {
+				a.sideDragging = false
+				a.setSidebarWidth(model.DefaultSidebarWidth)
+				a.persistSidebarWidth()
+				return
+			}
+			a.sideDragging = true
+			a.sideDrag = ev.Window.X - a.sidebarWidth.Peek()
+		case ui.PointerMove:
+			if a.sideDragging {
+				a.setSidebarWidth(ev.Window.X - a.sideDrag)
+			}
+		case ui.PointerRelease, ui.PointerCancel:
+			if a.sideDragging {
+				a.sideDragging = false
+				a.persistSidebarWidth()
+			}
 		}
-		a.sideDrag += dx
-		a.sidebarWidth = min(max(a.sideDrag, model.MinSidebarWidth), model.MaxSidebarWidth)
-	} else if a.sideDrag != 0 && !h.Pressed() {
-		a.sideDrag = 0
-		a.persistSidebarWidth()
-	}
-	if h.DoubleClicked() {
-		a.sidebarWidth = model.DefaultSidebarWidth
-		a.persistSidebarWidth()
-	}
+	})
 }
 
 func pageTitle(page string) string {
@@ -179,59 +226,50 @@ func pageTitle(page string) string {
 	return "首页"
 }
 
-func (a *workspace) sidebar(c *ui.Context, cfg model.Settings, pal *palette, bar ui.TitleBar) {
-	ui.Column(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
-		ui.Row(c).Height(topBar).Shrink(0).AlignItems(ui.Center).Padding(0, 12, 0, lead(bar)).Gap(2).DragWindow().Children(func() {
+func (a *workspace) sidebar(cfg model.Settings, pal *palette, bar ui.TitleBar) {
+	ui.Column().Style(style.Grow(1), style.Align(style.Stretch)).Children(func() {
+		ui.Row().Style(style.Height(topBar), style.NoShrink(true), style.Align(style.Center), style.Padding(0, 12, 0, lead(bar)), style.Gap(2)).DragWindow().Children(func() {
 			// After the traffic lights on macOS, at the right; elsewhere the
 			// window controls are at the right, and the buttons at the left.
 			if runtime.GOOS == "darwin" {
-				ui.Spacer(c)
+				ui.Spacer()
 			}
-			iconButton(c, "hide-sidebar", sidebarIcon, a.tr("收起侧栏"), pal, func() { a.collapsed.Set(true) })
-			iconButton(c, "new-profile", plusIcon, a.tr("添加订阅"), pal, func() { a.edit(profile.New("")) })
+			iconButton("hide-sidebar", sidebarIcon, a.tr("收起侧栏"), pal, func() { a.collapsed.Set(true) })
+			iconButton("new-profile", plusIcon, a.tr("添加订阅"), pal, func() { a.edit(profile.New("")) })
 		})
-		list := ui.Scroll(c.Key("sidebar-nav")).Grow(1).Padding(0, 10, 16, 10).DragWindow()
+		list := ui.ScrollView().Key("sidebar-nav").Style(style.Grow(1), style.Padding(0, 10, 16, 10)).DragWindow()
 		list.Children(func() {
 			for _, item := range sections {
-				a.sidebarItem(c, pal, item.label, item.icon)
+				a.sidebarItem(pal, item.label, item.icon)
 			}
 		})
-		a.sidebarFooter(c, cfg, pal)
+		a.sidebarFooter(cfg, pal)
 	})
 }
 
-func (a *workspace) sidebarItem(c *ui.Context, pal *palette, label, name string) {
+func (a *workspace) sidebarItem(pal *palette, label, name string) {
 	sel := a.page.Get() == label
-	row := ui.Row(c.Key("nav-"+label)).Height(rowH).Padding(0, 10).Gap(10).AlignItems(ui.Center).Radius(8)
-	if pal.dark {
-		row.Border(1, ui.Transparent) // room for the chosen row's edge
-	}
-	bg := ui.Transparent
-	switch {
-	case sel:
-		bg = pal.rowSelected
-		chosen(row, pal)
-	case row.Hovered():
-		bg = pal.rowHover
-	}
-	row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
-	if (row.Pressed() || row.Clicked()) && !sel {
-		a.navigate(label)
+	row := ui.ButtonBase().Key("nav-"+label).Label(a.tr(label)).Style(
+		style.Height(rowH), style.Padding(0, 10), style.Gap(10), style.Align(style.Center), style.Justify(style.Start),
+		style.Radius(8), style.Background(style.Transparent), style.Hover(style.Background(pal.rowHover)),
+	)
+	if sel {
+		row.Style(style.Background(pal.rowSelectedInactive))
+	} else {
+		row.OnClick(func() { a.navigate(label) })
 	}
 	row.Children(func() {
-		ic := ui.Icon(c, symbols[name]).Size(16, 16).TextColor(pal.textMuted)
-		if sel {
-			ic.TextColor(pal.accent)
-		}
-		ui.Text(c, a.tr(label)).FontSize(13.5).TextColor(pal.text).SingleLine()
+		fg := pal.text
+		ui.Icon(symbols[name]).Style(style.Width(16), style.Height(16), style.TextColor(fg))
+		ui.Text(a.tr(label)).Style(style.FontSize(fontPx(13.5)), style.TextColor(fg), style.SingleLine(true))
 	})
 }
 
-func (a *workspace) sidebarFooter(c *ui.Context, cfg model.Settings, pal *palette) {
-	ui.Row(c).Height(36).Shrink(0).Padding(0, 12, 4, 12).Gap(2).AlignItems(ui.Center).DragWindow().Children(func() {
-		iconButton(c, "open-data", folderIcon, a.tr("打开数据目录"), pal, func() { _ = mygo.Shell.OpenPath(a.root) })
-		iconButton(c, "settings", gearIcon, a.tr("设置"), pal, func() { a.openSettings("") })
-		ui.Spacer(c)
+func (a *workspace) sidebarFooter(cfg model.Settings, pal *palette) {
+	ui.Row().Style(style.Height(36), style.NoShrink(true), style.Padding(0, 12, 4, 12), style.Gap(2), style.Align(style.Center)).DragWindow().Children(func() {
+		iconButton("open-data", folderIcon, a.tr("打开数据目录"), pal, func() { _ = mygo.Shell.OpenPath(a.root) })
+		iconButton("settings", gearIcon, a.tr("设置"), pal, func() { a.openSettings("") })
+		ui.Spacer()
 		dot := pal.textFaint
 		switch {
 		case a.problem.Get() != "":
@@ -239,20 +277,20 @@ func (a *workspace) sidebarFooter(c *ui.Context, cfg model.Settings, pal *palett
 		case a.remote.Get() || a.local.Get().Phase == engine.Running:
 			dot = pal.accent
 		}
-		ui.Row(c).Gap(7).Padding(0, 6).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Background(dot)
+		ui.Row().Style(style.Gap(7), style.Padding(0, 6), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot))
 			label := a.tr(a.status())
 			if a.remote.Get() {
 				label = a.tr("外部控制器")
 			} else {
 				label = a.tr(a.status()) + " · " + a.kernelLabel()
 			}
-			ui.Text(c, label).FontSize(12).TextColor(pal.textFaint).SingleLine().Tooltip(label)
+			ui.Text(label).Style(style.FontSize(fontPx(12)), style.TextColor(pal.textFaint), style.SingleLine(true)).Tooltip(label)
 		})
 	})
 }
 
-func (a *workspace) feedback(c *ui.Context, pal *palette) {
+func (a *workspace) feedback(pal *palette) {
 	problem, task, notice := a.problem.Get(), a.task.Get(), a.notice.Get()
 	if problem == "" && task == "" && notice == "" {
 		return
@@ -264,15 +302,12 @@ func (a *workspace) feedback(c *ui.Context, pal *palette) {
 	} else if task != "" {
 		message, dot = a.tr(task)+"…", pal.accent
 	}
-	raised(ui.Row(c).Height(26).Padding(0, 4, 0, 10).MaxWidth(420).Radius(13).Background(pal.chip).TextColor(pal.text).AlignItems(ui.Center).Gap(6), pal).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-		ui.Text(c, message).FontSize(12).TextColor(pal.textMuted).SingleLine().Ellipsis("…").MinWidth(0).Tooltip(message)
-		closeBtn := ui.ButtonBase(c.Key("feedback-close")).Size(18, 18).Radius(9).Center().Label(a.tr(funcLabel(a.busy.Get()))).TextColor(pal.textMuted)
-		if closeBtn.Hovered() {
-			closeBtn.Background(pal.rowHover)
-		}
-		closeBtn.Children(func() { ui.Icon(c, closeIcon).Size(11, 11) })
-		if closeBtn.Clicked() {
+	raised(ui.Row().Style(style.Height(26), style.Padding(0, 4, 0, 10), style.MaxWidth(420), style.Radius(13), style.Background(pal.chip), style.TextColor(pal.text), style.Align(style.Center), style.Gap(6)), pal).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), style.NoShrink(true))
+		ui.Text(message).Style(style.FontSize(fontPx(12)), style.TextColor(pal.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(message)
+		closeBtn := ui.ButtonBase().Key("feedback-close").Style(style.Width(18), style.Height(18), style.Radius(9), style.Align(style.Center), style.Justify(style.Center), style.TextColor(pal.textMuted), style.Hover(style.Background(pal.rowHover))).Label(a.tr(funcLabel(a.busy.Get())))
+		closeBtn.Children(func() { ui.Icon(closeIcon).Style(style.Width(11), style.Height(11)) })
+		closeBtn.OnClick(func() {
 			if a.busy.Peek() {
 				if a.cancel != nil {
 					a.cancel()
@@ -281,7 +316,7 @@ func (a *workspace) feedback(c *ui.Context, pal *palette) {
 			}
 			a.problem.Set("")
 			a.notice.Set("")
-		}
+		})
 	})
 }
 

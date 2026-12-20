@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/profile"
 	"github.com/google/uuid"
 	"go.yaml.in/yaml/v3"
@@ -117,10 +118,21 @@ func write(w io.Writer, b Bundle) error {
 	body.Profiles.Order = []string{}
 	includes := []string{"profiles", "overrides"}
 	if b.Desktop != nil {
-		if err := validateDesktop(*b.Desktop); err != nil {
+		desktop := *b.Desktop
+		desktop.Profiles = nil
+		for _, p := range library.Profiles {
+			desktop.Profiles = append(desktop.Profiles, model.DesktopProfile{ID: p.ID, UserAgent: p.UserAgent, UpdatedAt: p.UpdatedAt})
+		}
+		if b.Backends != nil {
+			list := slices.Clone(*b.Backends)
+			desktop.Backends = &list
+		} else {
+			desktop.Backends = nil
+		}
+		if err := validateDesktop(desktop); err != nil {
 			return err
 		}
-		raw, err := json.Marshal(b.Desktop)
+		raw, err := json.Marshal(desktop)
 		if err != nil {
 			return err
 		}
@@ -175,7 +187,7 @@ func write(w io.Writer, b Bundle) error {
 			}
 			id := o.ID
 			// An edited clone can share the original's id. Give divergent copies an independent file.
-			if prev, exists := idx.Configs[id]; exists && (written[id] != o.Text || prev.Name != o.Name || prev.Ext != o.Ext) || strings.HasPrefix(id, "builtin-") || slices.Contains(chain.IDs, id) {
+			if prev, exists := idx.Configs[id]; exists && (written[id] != o.Text || prev.Name != o.Name || prev.Ext != o.Ext) || slices.Contains(chain.IDs, id) {
 				id = "cfg-" + uuid.NewString()
 			}
 			if _, exists := idx.Configs[id]; !exists {
@@ -397,6 +409,7 @@ func ReadBundle(path string, builtin Builtins) (Bundle, error) {
 			delete(entries, id)
 		}
 	}
+	lib.UseDesktop()
 	if len(lib.Profiles) == 0 && lib.Appearance == nil && lib.Desktop == nil {
 		return lib, errors.New("备份中没有可恢复的配置")
 	}
