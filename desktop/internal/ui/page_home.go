@@ -189,9 +189,9 @@ func (a *workspace) launchButton(c *ui.Context, pal *palette) {
 		name = "plus"
 	}
 	btn := ui.ButtonBase(c.Key("launch")).Label(a.tr(label)).Height(52).MinWidth(166).Padding(0, 22).Radius(26).Gap(10).AlignItems(ui.Center)
-	btn.Background(pal.accent).TextColor(ui.Hex("#ffffff")).Shadow(0, 5, 15, 0, pal.accent.Alpha(.24))
+	btn.Background(pal.accentFill).TextColor(ui.Hex("#ffffff")).Shadow(0, 5, 15, 0, pal.accent.Alpha(.24))
 	if btn.Hovered() {
-		btn.Background(pal.accent.Mix(ui.Hex("#ffffff"), 0.08))
+		btn.Background(pal.accentFill.Mix(ui.Hex("#ffffff"), 0.08))
 	}
 	btn.Children(func() {
 		symbol(c, name, 20)

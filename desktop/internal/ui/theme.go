@@ -63,12 +63,13 @@ type palette struct {
 	divider       ui.Color
 	chip          ui.Color
 
-	attention ui.Color // needs you
-	attnSoft  ui.Color
-	done      ui.Color // the filled check
-	onDone    ui.Color
-	danger    ui.Color
-	accent    ui.Color
+	attention  ui.Color // needs you
+	attnSoft   ui.Color
+	done       ui.Color // the filled check
+	onDone     ui.Color
+	danger     ui.Color
+	accent     ui.Color
+	accentFill ui.Color // filled blocks and primary buttons
 
 	overlay   ui.Color // behind dialogs
 	popover   ui.Color
@@ -76,102 +77,32 @@ type palette struct {
 	kbdBorder ui.Color
 }
 
-var lightPalette = palette{
-	base:         ui.Hex("#f7f7f8"),
-	sidebar:      ui.Hex("#eceef4"),
-	text:         ui.Hex("#1d1d1f"),
-	textMuted:    ui.Hex("#6e6e78"),
-	textFaint:    ui.Hex("#a3a3ad"),
-	rowHover:     ui.RGBA(0, 0, 0, 0.04),
-	rowSelected:  ui.Hex("#ffffff"),
-	rowSelBorder: ui.RGBA(0, 0, 0, 0.05),
-	rowShadow:    ui.RGBA(20, 20, 50, 0.08),
+// themeSelection is the light and dark theme and UI font the user chose,
+// kept where paletteFor and borderless can reach them while a window draws.
+type themeSelection struct{ light, dark string }
 
-	card:          ui.Hex("#ffffff"),
-	cardBorder:    ui.RGBA(0, 0, 0, 0.07),
-	cardShadow:    ui.RGBA(0, 0, 0, 0.07),
-	cardShadow2:   ui.RGBA(0, 0, 0, 0.035),
-	floatShadow:   ui.RGBA(20, 20, 40, 0.14),
-	cardDim:       ui.RGBA(255, 255, 255, 0.58),
-	veil:          ui.RGBA(250, 248, 252, 0.28),
-	buttonBg:      ui.Hex("#ffffff"),
-	control:       ui.Hex("#ffffff"),
-	controlHover:  ui.Hex("#f7f7f9"),
-	controlShadow: true,
-	divider:       ui.RGBA(0, 0, 0, 0.06),
-	chip:          ui.RGBA(0, 0, 0, 0.045),
+var (
+	themeChoice atomic.Value
+	fontChoice  atomic.Value
+)
 
-	attention: ui.Hex("#c27b0f"),
-	attnSoft:  ui.RGBA(232, 154, 40, 0.13),
-	done:      ui.Hex("#1d1d1f"),
-	onDone:    ui.Hex("#ffffff"),
-	danger:    ui.Hex("#d93a35"),
-	accent:    ui.Hex("#3b6cf6"),
-
-	overlay:   ui.RGBA(10, 10, 30, 0.12),
-	popover:   ui.Hex("#ffffff"),
-	kbd:       ui.RGBA(0, 0, 0, 0.04),
-	kbdBorder: ui.RGBA(0, 0, 0, 0.09),
+// rememberTheme keeps the theme and font choices the settings name.
+func rememberTheme(cfg model.Settings) {
+	themeChoice.Store(themeSelection{light: cfg.LightTheme, dark: cfg.DarkTheme})
+	fontChoice.Store(cfg.Font)
 }
 
-var darkPalette = palette{
-	dark:         true,
-	base:         ui.Hex("#151517"),
-	sidebar:      ui.Hex("#141418"),
-	text:         ui.Hex("#ececf0"),
-	textMuted:    ui.Hex("#a9a9b4"),
-	textFaint:    ui.Hex("#83838f"),
-	rowHover:     ui.RGBA(255, 255, 255, 0.05),
-	rowSelected:  ui.RGBA(255, 255, 255, 0.10),
-	rowSelBorder: ui.RGBA(255, 255, 255, 0.06),
-	rowShadow:    ui.RGBA(0, 0, 0, 0.25),
-
-	card:         ui.Hex("#232328"),
-	cardBorder:   ui.RGBA(255, 255, 255, 0.08),
-	cardShadow:   ui.RGBA(0, 0, 0, 0.35),
-	cardShadow2:  ui.RGBA(0, 0, 0, 0.2),
-	floatShadow:  ui.RGBA(0, 0, 0, 0.45),
-	cardDim:      ui.RGBA(35, 35, 40, 0.5),
-	veil:         ui.RGBA(14, 13, 18, 0.42),
-	edge:         ui.RGBA(255, 255, 255, 0.075),
-	edgeHigh:     ui.RGBA(255, 255, 255, 0.11),
-	buttonBg:     ui.Hex("#404047"),
-	control:      ui.Hex("#404047"),
-	controlHover: ui.Hex("#4a4a52"),
-	controlLight: ui.RGBA(255, 255, 255, 0.09),
-	divider:      ui.RGBA(255, 255, 255, 0.07),
-	chip:         ui.RGBA(255, 255, 255, 0.07),
-
-	attention: ui.Hex("#f0a33a"),
-	attnSoft:  ui.RGBA(240, 163, 58, 0.15),
-	done:      ui.Hex("#ececf0"),
-	onDone:    ui.Hex("#161618"),
-	danger:    ui.Hex("#ff6961"),
-	accent:    ui.Hex("#6b93ff"),
-
-	overlay:   ui.RGBA(0, 0, 0, 0.35),
-	popover:   ui.Hex("#232327"),
-	kbd:       ui.RGBA(255, 255, 255, 0.06),
-	kbdBorder: ui.RGBA(255, 255, 255, 0.1),
-}
-
-var accentHex atomic.Value
-
-// paletteFor is the colors of the window c draws, from its theme.
+// paletteFor is the colors of the window c draws, from its theme: the
+// selected light or dark theme of Winc's set.
 func paletteFor(c *ui.Context) *palette {
-	p := &lightPalette
-	if c.Theme().Dark {
-		p = &darkPalette
+	dark := c.Theme().Dark
+	selection, _ := themeChoice.Load().(themeSelection)
+	id := selection.light
+	if dark {
+		id = selection.dark
 	}
-	cp := *p
-	if v, _ := accentHex.Load().(string); v != "" {
-		a := ui.Hex(v)
-		if c.Theme().Dark {
-			a = a.Mix(ui.Hex("#f5ffff"), .46)
-		}
-		cp.accent = a
-	}
-	return &cp
+	p := themeFor(id, dark).pal
+	return &p
 }
 
 // borderless returns the theme with the app's look: its accent, and no
@@ -184,6 +115,9 @@ func borderless(c *ui.Context, pal *palette) *ui.Theme {
 	t.Surface = pal.control
 	t.SurfaceHover = pal.controlHover
 	t.SurfacePressed = pal.controlHover.Mix(pal.text, 0.06)
+	if family, _ := fontChoice.Load().(string); family != "" {
+		t.Font = family
+	}
 	return &t
 }
 
@@ -191,7 +125,7 @@ func (a *workspace) applyTheme(c *ui.Context, cfg model.Settings) {
 	if c == nil {
 		return
 	}
-	accentHex.Store(cfg.Accent)
+	rememberTheme(cfg)
 	source := mygo.ThemeSystem
 	switch cfg.Theme {
 	case "浅色":
@@ -210,31 +144,14 @@ func (a *workspace) applyTheme(c *ui.Context, cfg model.Settings) {
 // between the cards: the base on the root, a glow from the top right on
 // row, which holds everything else.
 func (a *workspace) backdrop(c *ui.Context, cfg model.Settings, pal *palette, row ui.Element) {
+	bg := pal.base
 	if cfg.Flat {
-		bg := pal.sidebar
-		if c.Vibrancy() {
-			bg = bg.Alpha(0.82)
-		}
-		c.Root().Background(bg)
-		return
+		bg = pal.sidebar
 	}
-	light := []string{"#f6f6f7", "#f7f7f8", "#f8f8f8"}
-	dark := []string{"#141416", "#151517", "#161618"}
-	hexes := light
-	glow := ui.RGBA(255, 255, 255, 0)
-	if pal.dark {
-		hexes, glow = dark, ui.RGBA(90, 120, 200, 0.1)
+	if c.Vibrancy() {
+		bg = bg.Alpha(0.82)
 	}
-	stops := make([]ui.GradientStop, len(hexes))
-	for i, h := range hexes {
-		col := ui.Hex(h)
-		if c.Vibrancy() {
-			col = col.Alpha(0.95)
-		}
-		stops[i] = ui.GradientStop{Color: col, At: float32(i) / float32(len(hexes)-1)}
-	}
-	c.Root().LinearGradient(ui.LinearGradient{Angle: 180, Oklab: true, Stops: stops})
-	row.LinearGradient(ui.LinearGradient{Angle: 225, Oklab: true, Stops: []ui.GradientStop{{Color: glow, At: 0}, {Color: glow.Alpha(0), At: 0.5}}})
+	c.Root().Background(bg)
 }
 
 // raised lifts a surface off what is under it a little: the card, the
@@ -253,6 +170,18 @@ func paned(e ui.Element, pal *palette) ui.Element {
 		return raised(e, pal)
 	}
 	return e.Border(0.5, ui.RGBA(0, 0, 0, 0.106)).InsetShadow(0, 0, 0, 0.5, ui.RGBA(0, 0, 0, 0.063))
+}
+
+// panedNoLeft edges a pane as paned, but leaves its left edge open: beside
+// the sidebar the two surfaces meet on the wash with no line between them.
+func panedNoLeft(e ui.Element, pal *palette) ui.Element {
+	if pal.dark {
+		e = e.BorderLinearGradient(ui.LinearGradient{
+			Angle: 180, From: pal.text.Alpha(0.18), To: pal.text.Alpha(0.06),
+		})
+		return darkShadow(e.BorderWidth(1, 1, 1, 0))
+	}
+	return e.BorderWidth(0.5, 0.5, 0.5, 0).BorderColor(ui.RGBA(0, 0, 0, 0.106))
 }
 
 // chosen lifts the chosen row of a list, the sidebars', a hair.

@@ -72,21 +72,28 @@ func (a *workspace) mountDashboard(c *ui.Context) {
 	bar := c.TitleBar()
 	row := ui.Row(c).Fill().AlignItems(ui.Stretch)
 	a.backdrop(c, cfg, pal, row)
-	const sidebarWidth = float32(268)
+	sidebarWidth := a.sidebarWidth
+	if sidebarWidth < model.MinSidebarWidth {
+		sidebarWidth = model.DefaultSidebarWidth
+	}
 	progress := row.AnimateTo("sidebar", b2f(!a.collapsed.Get()), sidebarMotion)
 	ch := chromeFor(progress, sidebarWidth, bar)
 	page := a.page.Get()
 	row.Children(func() {
 		side := ui.Row(c).Width(ch.sideW).Shrink(0).AlignItems(ui.Stretch).ClipX()
 		side.Children(func() {
-			ui.Column(c).Width(sidebarWidth).Shrink(0).Margin(0, 0, 0, ch.sideW-sidebarWidth).
+			ui.Column(c).Width(sidebarWidth).Shrink(0).Background(pal.card).Margin(0, 0, 0, ch.sideW-sidebarWidth).
 				Opacity(0.4 + 0.6*ch.shown).Children(func() {
 				a.sidebar(c, cfg, pal, bar)
 			})
 		})
 		main := ui.Column(c).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, ch.mainPad).DragWindow()
 		main.Children(func() {
-			card := paned(ui.Column(c).Grow(1).MinHeight(0).Radius(14).Background(pal.card), pal).Clip()
+			if ch.shown > 0.01 {
+				a.resizeSidebarHandle(c)
+			}
+			leftRound := 14 * (1 - ch.shown)
+			card := panedNoLeft(ui.Column(c).Grow(1).MinHeight(0).Radius(leftRound, 14, 14, leftRound).Background(pal.card), pal).Clip()
 			card.Children(func() {
 				ui.Row(c).Height(headerH).Shrink(0).AlignItems(ui.Center).Padding(0, 10, 0, ch.headerPad).DragWindow().Children(func() {
 					if ch.shown < 0.5 {
@@ -141,6 +148,26 @@ func (a *workspace) mountDashboard(c *ui.Context) {
 	}
 	if a.confirm != nil {
 		confirmDialog(c, pal, &a.confirm)
+	}
+}
+
+// resizeSidebarHandle is the sidebar's edge, which a drag moves; a double
+// click puts it back at its default width.
+func (a *workspace) resizeSidebarHandle(c *ui.Context) {
+	h := ui.Box(c.Key("resize-sidebar")).Absolute().Left(-4).Top(0).Bottom(0).Width(9).Cursor(ui.CursorResizeColumn)
+	if dx, _, ok := h.Dragged(); ok {
+		if a.sideDrag == 0 {
+			a.sideDrag = a.sidebarWidth
+		}
+		a.sideDrag += dx
+		a.sidebarWidth = min(max(a.sideDrag, model.MinSidebarWidth), model.MaxSidebarWidth)
+	} else if a.sideDrag != 0 && !h.Pressed() {
+		a.sideDrag = 0
+		a.persistSidebarWidth()
+	}
+	if h.DoubleClicked() {
+		a.sidebarWidth = model.DefaultSidebarWidth
+		a.persistSidebarWidth()
 	}
 }
 

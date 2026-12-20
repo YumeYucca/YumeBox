@@ -24,29 +24,39 @@ func MoeDefaults() Appearance {
 }
 
 type TunnelSettings struct {
-	Name               string
-	IPv6, DNS          bool
-	MTU                int
-	Stack              string
-	AutoRoute          bool
-	StrictRoute        bool
-	AutoRedirect       bool
-	DNSMode            string
-	FakeIPRange        string
-	FakeIPRange6       string
+	Name         string
+	IPv6, DNS    bool
+	MTU          int
+	Stack        string
+	AutoRoute    bool
+	StrictRoute  bool
+	AutoRedirect bool
+	DNSMode      string
+	FakeIPRange  string
+	FakeIPRange6 string
 }
+
+const (
+	DefaultSidebarWidth float32 = 268
+	MinSidebarWidth     float32 = 200
+	MaxSidebarWidth     float32 = 440
+)
 
 type Settings struct {
 	Kernel string
 	Tunnel TunnelSettings
 	Appearance
 	Collapsed        bool
+	SidebarWidth     float32
 	Order, Layout    string
 	Network          string
 	Port             int
 	UserAgent        string
 	Theme            string
 	Accent           string
+	LightTheme       string
+	DarkTheme        string
+	Font             string
 	Quote            string
 	Author           string
 	Flat             bool
@@ -64,13 +74,23 @@ func Defaults() Settings {
 			AutoRoute: true, AutoRedirect: true,
 			DNSMode: "redir-host", FakeIPRange: "198.18.0.1/16", FakeIPRange6: "fc00::/18",
 		},
-		Appearance: MoeDefaults(), Order: "原始顺序", Layout: "卡片", Network: System, Port: 7890, Theme: "跟随系统", Accent: "#007339", Quote: "その指で染めてください", Author: "秽翼的尤斯蒂娅", Kernel: KernelAlpha, Tray: true,
+		Appearance: MoeDefaults(), Order: "原始顺序", Layout: "卡片", Network: System, Port: 7890, Theme: "跟随系统", Accent: "#007339", LightTheme: "cursor-light", DarkTheme: "winc-night", Quote: "その指で染めてください", Author: "秽翼的尤斯蒂娅", Kernel: KernelAlpha, Tray: true, SidebarWidth: DefaultSidebarWidth,
 	}
 }
 
 // Normalize migrates persisted values written by older versions.
 func (s *Settings) Normalize() {
 	s.Kernel = NormalizeKernel(s.Kernel)
+	if s.LightTheme == "" {
+		s.LightTheme = "cursor-light"
+	}
+	if s.DarkTheme == "" {
+		s.DarkTheme = "winc-night"
+	}
+	if s.SidebarWidth == 0 {
+		s.SidebarWidth = DefaultSidebarWidth
+	}
+	s.SidebarWidth = min(max(s.SidebarWidth, MinSidebarWidth), MaxSidebarWidth)
 	if s.Network == "TUN · IPv4（实验）" {
 		s.Network = Tun
 	}

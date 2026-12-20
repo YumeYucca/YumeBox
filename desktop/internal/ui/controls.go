@@ -120,7 +120,7 @@ func menuRow(c *ui.Context, item ui.Element, label string, current, highlighted 
 	item.Height(menuItemH).Padding(0, 12, 0, 6).Gap(5).Radius(7).AlignItems(ui.Center)
 	fg := pal.text
 	if highlighted {
-		item.Background(pal.accent)
+		item.Background(pal.accentFill)
 		fg = ui.Hex("#ffffff")
 	}
 	item.TextColor(fg).Children(func() {
@@ -251,7 +251,7 @@ func toggle(c *ui.Context, on *bool, pal *palette) ui.Element {
 		track = ui.RGBA(255, 255, 255, 0.2)
 	}
 	if *on {
-		track = pal.accent
+		track = pal.accentFill
 	}
 	sw.Background(sw.AnimateColor("track", track, ui.Animation{Duration: 150 * time.Millisecond}))
 	x := sw.AnimateTo("knob", b2f(*on)*16, ui.Animation{Spring: ui.SpringOptions{Duration: 260 * time.Millisecond, Bounce: 0.15}})
@@ -377,7 +377,7 @@ func buttonElement(c *ui.Context, key, label, keys string, primary bool, height,
 	}
 	bg, fg := pal.control, pal.text
 	if primary {
-		bg, fg = pal.accent, ui.Hex("#ffffff")
+		bg, fg = pal.accentFill, ui.Hex("#ffffff")
 	}
 	switch {
 	case b.Pressed():

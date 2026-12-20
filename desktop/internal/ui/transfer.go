@@ -232,6 +232,7 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 			a.order.Set(settings.Order)
 			a.layout.Set(settings.Layout)
 			a.collapsed.Set(settings.Collapsed)
+			a.sidebarWidth = settings.SidebarWidth
 			a.backends.Set(list)
 			a.library.Set(&next)
 			a.settings.backupPending = nil

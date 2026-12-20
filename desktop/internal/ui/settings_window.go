@@ -75,7 +75,7 @@ func (a *workspace) settingsView(c *ui.Context) {
 		if ownControls {
 			top = barMid - (controlH+2)/2
 		}
-		ui.Column(c).Width(212).Shrink(0).Padding(top, 10, 12, 10).Gap(2).DragWindow().Children(func() {
+		ui.Column(c).Width(212).Shrink(0).Background(pal.card).Padding(top, 10, 12, 10).Gap(2).DragWindow().Children(func() {
 			a.settingsSearch(c, pal)
 			shown := 0
 			for _, p := range settingsPages {
@@ -104,7 +104,7 @@ func (a *workspace) settingsView(c *ui.Context) {
 			}
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, 0).Children(func() {
-			card := paned(ui.Column(c).Grow(1).MinHeight(0).Radius(14).Background(pal.card), pal).Clip()
+			card := panedNoLeft(ui.Column(c).Grow(1).MinHeight(0).Radius(0, 14, 14, 0).Background(pal.card), pal).Clip()
 			card.Children(func() {
 				page := a.settingsPage(pageID(a.settings.page))
 				if a.settings.scrolls == nil {

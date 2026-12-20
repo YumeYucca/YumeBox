@@ -5,15 +5,39 @@ package ui
 import (
 	"context"
 	"fmt"
+	"slices"
+	"sync"
 
 	"github.com/YumeYucca/YumeBox/internal/model"
 
 	"github.com/egoist/mygo/ui"
 )
 
+var (
+	fontListOnce sync.Once
+	fontList     []string
+)
+
+// uiFonts lists the families the UI font setting offers, the system
+// default first.
+func uiFonts(current string) []string {
+	fontListOnce.Do(func() {
+		families := ui.FontFamilies()
+		fontList = make([]string, 1, len(families)+2)
+		for _, f := range families {
+			fontList = append(fontList, f.Name)
+		}
+	})
+	options := fontList
+	if current != "" && !slices.Contains(options, current) {
+		options = append([]string{"", current}, options[1:]...)
+	}
+	return options
+}
+
 type appearanceDraft struct {
 	theme, language, blend, quote, author                  string
-	accent                                                 ui.Color
+	lightTheme, darkTheme, font                            string
 	flat, still, classic, noLens                           bool
 	blur, noise, brightness, contrast, saturation, clarity float64
 }
@@ -24,7 +48,8 @@ func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
 	}
 	return &appearanceDraft{
 		theme: current.Theme, language: current.Language, blend: current.Blend,
-		quote: current.Quote, author: current.Author, accent: ui.Hex(current.Accent),
+		lightTheme: themeFor(current.LightTheme, false).id, darkTheme: themeFor(current.DarkTheme, true).id,
+		font: current.Font, quote: current.Quote, author: current.Author,
 		flat: current.Flat, still: current.Still, classic: current.Classic, noLens: current.NoLens,
 		blur: current.Blur, noise: current.Noise, brightness: current.Brightness,
 		contrast: current.Contrast, saturation: current.Saturation, clarity: current.Clarity,
@@ -37,8 +62,9 @@ func (d *appearanceDraft) apply(cfg model.Settings) model.Settings {
 		Blur: d.blur, Noise: d.noise, Brightness: d.brightness, Contrast: d.contrast,
 		Saturation: d.saturation, Clarity: d.clarity,
 	}
-	cfg.Accent = fmt.Sprintf("#%02X%02X%02X", d.accent.R, d.accent.G, d.accent.B)
 	cfg.Theme, cfg.Quote, cfg.Author, cfg.Flat = d.theme, d.quote, d.author, d.flat
+	cfg.LightTheme, cfg.DarkTheme = d.lightTheme, d.darkTheme
+	cfg.Font = d.font
 	return cfg
 }
 
@@ -90,7 +116,7 @@ func (a *workspace) appearancePage(c *ui.Context, pal *palette) {
 	})
 
 	settingsGroup(c, pal, "", "", func() {
-		settingRow(c, pal, a.tr("主题"), "", func() {
+		settingRow(c, pal, a.tr("颜色模式"), "", func() {
 			segmented(c, "theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
 				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})
 		})
@@ -99,24 +125,24 @@ func (a *workspace) appearancePage(c *ui.Context, pal *palette) {
 				return map[string]string{"System": a.tr("跟随系统"), "Zh": "简体中文", "ZhHant": "繁體中文", "En": "English", "Ja": "日本語", "Ru": "Русский"}[v]
 			}, 160, pal)
 		})
-		settingRow(c, pal, a.tr("强调色"), "", func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				for _, color := range []string{"#007339", "#4378BC", "#7855B7", "#BE5378"} {
-					color := color
-					selected := d.accent == ui.Hex(color)
-					b := ui.ButtonBase(c.Key("accent-"+color)).Label(color).Size(22, 22).Padding(0).Radius(11).Background(ui.Hex(color))
-					if selected {
-						b.Border(2, pal.card).Shadow(0, 0, 0, 0, ui.Transparent)
-					}
-					if b.Hovered() || selected {
-						b.Shadow(0, 0, 0, 1.5, pal.accent.Alpha(0.45))
-					}
-					if b.Clicked() {
-						d.accent = ui.Hex(color)
-					}
+	})
+
+	settingsGroup(c, pal, a.tr("浅色主题"), "", func() {
+		a.themeGrid(c, pal, &d.lightTheme, false)
+	})
+
+	settingsGroup(c, pal, a.tr("深色主题"), "", func() {
+		a.themeGrid(c, pal, &d.darkTheme, true)
+	})
+
+	settingsGroup(c, pal, a.tr("字体"), "", func() {
+		settingRow(c, pal, a.tr("界面字体"), a.tr("留空使用系统默认字体"), func() {
+			popup(c, "ui-font", &d.font, uiFonts(d.font), func(v string) string {
+				if v == "" {
+					return a.tr("系统默认")
 				}
-				ui.ColorWell(c, &d.accent).Label(a.tr("强调色"))
-			})
+				return v
+			}, 220, pal)
 		})
 	})
 

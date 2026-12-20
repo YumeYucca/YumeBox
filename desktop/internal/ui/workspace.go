@@ -51,6 +51,8 @@ type workspace struct {
 	metrics            *Signal[*traffic.Metrics]
 	search             *Signal[string]
 	keys               map[string]string
+	sidebarWidth       float32
+	sideDrag           float32
 	resume             *pausedLocal
 	afterCancel        completion
 	changed            uint64
@@ -134,6 +136,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		task:         NewSignal(""),
 		notice:       NewSignal(""),
 		collapsed:    NewSignal(cfg.Collapsed),
+		sidebarWidth: cfg.SidebarWidth,
 		remote:       NewSignal(false),
 		form:         NewSignal[*draft](nil),
 		order:        NewSignal(cfg.Order),
@@ -179,7 +182,7 @@ func (a *workspace) after(d time.Duration, fn func()) {
 }
 
 func (a *workspace) theme(cfg model.Settings) {
-	accentHex.Store(cfg.Accent)
+	rememberTheme(cfg)
 	source := mygo.ThemeSystem
 	switch cfg.Theme {
 	case "浅色":
@@ -193,8 +196,19 @@ func (a *workspace) theme(cfg model.Settings) {
 
 func (a *workspace) preferences() model.Settings {
 	cfg := a.cfg.Peek()
-	cfg.Order, cfg.Layout, cfg.Collapsed = a.order.Peek(), a.layout.Peek(), a.collapsed.Peek()
+	cfg.Order, cfg.Layout, cfg.Collapsed, cfg.SidebarWidth = a.order.Peek(), a.layout.Peek(), a.collapsed.Peek(), a.sidebarWidth
 	return cfg
+}
+
+// persistSidebarWidth saves the sidebar's width and updates the loaded
+// settings so an orderly close does not write an older one over it.
+func (a *workspace) persistSidebarWidth() {
+	cfg := a.preferences()
+	if err := a.db.SaveSettings(cfg); err != nil {
+		a.problem.Set(err.Error())
+		return
+	}
+	a.cfg.Set(cfg)
 }
 
 func (a *workspace) close() {

@@ -20,6 +20,7 @@ type Manager struct{}
 var (
 	versionsMu sync.Mutex
 	versions   = map[string]string{}
+	detecting  = map[string]bool{}
 )
 
 func (Manager) Label(assets, id string) string {
@@ -39,28 +40,37 @@ func (Manager) Label(assets, id string) string {
 	return label + " · " + version
 }
 
+// executableVersion reads the cached version without ever waiting on a
+// subprocess: Label runs while the UI builds a frame. The first call probes
+// in the background; the next frame after it finishes shows the version.
 func executableVersion(executable, branch string) string {
 	versionsMu.Lock()
-	defer versionsMu.Unlock()
-	if version, ok := versions[executable]; ok {
-		return version
+	version, ok := versions[executable]
+	if !ok && !detecting[executable] {
+		detecting[executable] = true
+		go detectVersion(executable, branch)
 	}
+	versionsMu.Unlock()
+	return version
+}
+
+func detectVersion(executable, branch string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	raw, err := Version(ctx, executable)
-	if err != nil {
-		versions[executable] = ""
-		return ""
-	}
 	version := ""
-	for _, field := range strings.Fields(raw) {
-		if value, ok := strings.CutPrefix(field, branch+"-"); ok && value != "" {
-			version = value
-			break
+	if err == nil {
+		for _, field := range strings.Fields(raw) {
+			if value, ok := strings.CutPrefix(field, branch+"-"); ok && value != "" {
+				version = value
+				break
+			}
 		}
 	}
+	versionsMu.Lock()
 	versions[executable] = version
-	return version
+	delete(detecting, executable)
+	versionsMu.Unlock()
 }
 
 func (Manager) Executable(_, assets, id string) (string, error) {
