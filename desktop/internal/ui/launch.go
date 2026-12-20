@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	"github.com/YumeYucca/YumeBox/internal/infra/store"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -17,16 +17,17 @@ import (
 // Launch binds the application lifecycle to the MyGo event loop.
 func Launch() error {
 	app := mygo.App
-	app.SetName("YumeBox Desktop")
+	app.SetName("YumeBox")
 	if !app.RequestSingleInstanceLock() {
 		return nil
 	}
-	root, err := storage.Directory()
+	root, err := store.Directory()
 	if err != nil {
 		return err
 	}
-	db, err := storage.Open(root)
+	db, err := store.Open(root)
 	if err != nil {
+		db.Close()
 		return err
 	}
 	a, err := openWorkspace(db, assetsDir())
@@ -35,24 +36,32 @@ func Launch() error {
 		return err
 	}
 	defer a.close()
-	var win *mygo.Window
+	var openMain func()
 	show := func() {
-		if win != nil {
-			win.Show()
-			win.Focus()
+		if a.win == nil || a.win.IsDestroyed() {
+			openMain()
 		}
+		a.win.Show()
+		a.win.Focus()
 	}
 	open := func(arg string) {
-		if a.window == nil {
+		if a.win == nil {
 			return
 		}
-		a.window.Post(func() {
+		a.win.Update(func() {
 			if strings.Contains(arg, "://") {
 				a.openLink(arg)
 			} else if filepath.IsAbs(arg) {
 				a.importPath(arg)
 			}
 		})
+	}
+	openMain = func() {
+		a.win = mygo.NewWindow(framed(mygo.WindowOptions{
+			Title: "YumeBox", StateKey: "dashboard",
+			Width: 1180, Height: 760, MinWidth: 650, MinHeight: 550,
+			Content: ui.View(a.mountDashboard),
+		}))
 	}
 	app.OnSecondInstance(func(args []string, dir string) {
 		show()
@@ -63,28 +72,27 @@ func Launch() error {
 	app.OnActivate(func(bool) { show() })
 	app.OnOpenURL(open)
 	app.OnOpenFile(open)
+	app.OnWindowAllClosed(func() {
+		if !a.cfg.Peek().Tray || a.tray == nil {
+			app.Quit()
+		}
+	})
+	app.OnWillQuit(func(*mygo.QuitEvent) {
+		if a.tray != nil {
+			a.tray.Destroy()
+		}
+	})
 	app.WhenReady(func() {
 		a.openAtLogin = mygo.App.OpenAtLogin()
-		win = mygo.NewWindow(mygo.WindowOptions{Title: "YumeBox Desktop", StateKey: "dashboard", TitleBarStyle: mygo.TitleBarHiddenInset, TitleBarHeight: 42, Width: 1180, Height: 760, MinWidth: 650, MinHeight: 550, Content: ui.View(a.mountDashboard)})
+		followWindowButtons()
+		openMain()
 		a.showWindow = show
-		tray, err := mygo.NewTray(mygo.TrayOptions{Icon: iconPNG, ToolTip: "YumeBox Desktop", Menu: a.trayMenu()})
-		off := mygo.Power.OnResume(func() {
-			if a.window != nil {
-				a.window.Post(a.resetWatch)
-			}
-		})
-		win.OnClosed(off)
+		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()})
 		if err != nil {
 			log.Print(err)
 		} else {
 			a.tray = tray
 			tray.OnClick(show)
-			win.OnClose(func(e *mygo.CloseEvent) {
-				if !e.Quitting && a.cfg.Peek().Tray && tray.Visible() {
-					e.PreventDefault()
-					win.Hide()
-				}
-			})
 		}
 		if len(os.Args) > 1 {
 			open(os.Args[1])

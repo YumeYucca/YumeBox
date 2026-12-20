@@ -7,18 +7,19 @@ import (
 	"errors"
 	"time"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/controller"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
-func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg storage.Settings, preview bool) (completion, error) {
+func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg model.Settings, preview bool) (completion, error) {
 	state, err := a.core.Start(ctx, p, key, cfg, preview)
 	if state.Phase != engine.Running {
 		return func() { a.bind(nil, nil, state, false) }, err
 	}
-	c, e := controller.New(state.Endpoint, state.Secret)
+	c, e := controller.Open(state.Endpoint, state.Secret)
 	if e != nil {
 		return nil, e
 	}
@@ -37,9 +38,6 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 }
 
 func (a *workspace) start(preview bool) {
-	if !preview {
-		a.watch.monitor.Manual()
-	}
 	a.restartAttempts = 0
 	a.launchCurrent(preview)
 }
@@ -56,11 +54,6 @@ func (a *workspace) launchCurrent(preview bool) {
 	}
 	key := a.keys[p.ID]
 	cfg := a.cfg.Peek()
-	if p.Encrypted() && key == "" {
-		a.edit(p)
-		a.problem.Set("请输入 AGE 密钥并保存后启动")
-		return
-	}
 	title := "启动内核"
 	if preview {
 		title = "预览节点"
@@ -69,21 +62,41 @@ func (a *workspace) launchCurrent(preview bool) {
 	}
 	retry := a.restartAttempts > 0
 	a.run(title, func(ctx context.Context) (completion, error) {
+		if p.Encrypted() && key == "" {
+			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
+				key = stored
+			}
+		}
+		if p.Encrypted() && key == "" {
+			return func() {
+				a.edit(p)
+				a.problem.Set("请输入 AGE 密钥并保存后启动")
+			}, nil
+		}
 		apply, err := a.launch(ctx, p, key, cfg, preview)
 		if retry && err != nil && ctx.Err() == nil {
 			return func() {
+				if p.Encrypted() {
+					a.keys[p.ID] = key
+				}
 				if apply != nil {
 					apply()
 				}
 				a.scheduleRestart()
 			}, err
 		}
-		return apply, err
+		return func() {
+			if p.Encrypted() {
+				a.keys[p.ID] = key
+			}
+			if apply != nil {
+				apply()
+			}
+		}, err
 	})
 }
 
 func (a *workspace) stop() {
-	a.watch.monitor.Manual()
 	a.restartAt = time.Time{}
 	a.restartAttempts = 0
 	if a.busy.Peek() {

@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/traffic"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/traffic"
 )
 
 // RuntimeRemoteSwitch.kt detaches after four consecutive misses.
@@ -17,13 +17,10 @@ func (a *workspace) tick(now time.Time) {
 	if a.background.Err() == nil {
 		a.clock.Set(now.Truncate(time.Second))
 		a.refreshTray()
-		a.followWallpaper(now)
 	}
 	if a.background.Err() != nil || a.busy.Peek() || a.polling {
 		return
 	}
-	a.subRunning.Set(a.sub.Running())
-	a.checkNetwork(now)
 	if !a.restartAt.IsZero() {
 		if !a.cfg.Peek().Restart || a.remote.Peek() {
 			a.restartAt = time.Time{}
@@ -36,7 +33,7 @@ func (a *workspace) tick(now time.Time) {
 		for _, p := range a.library.Peek().Profiles {
 			if p.Due(now) && now.After(a.nextCheck[p.ID]) && (!p.Encrypted() || a.keys[p.ID] != "") {
 				a.nextCheck[p.ID] = now.Add(5 * time.Minute)
-				a.update(p)
+				a.updateProfile(p)
 				return
 			}
 		}
@@ -75,7 +72,7 @@ func (a *workspace) tick(now time.Time) {
 		if a.background.Err() != nil {
 			return
 		}
-		a.window.Post(func() {
+		a.update(func() {
 			a.polling = false
 			if gen != a.changed {
 				return

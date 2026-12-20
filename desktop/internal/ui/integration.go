@@ -5,24 +5,13 @@ package ui
 import (
 	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/platform"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/proxy"
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/YumeYucca/YumeBox/internal/proxy"
 
 	"github.com/egoist/mygo"
 )
-
-// External pages get a new in-memory session, no bridge and no privileges.
-func (a *workspace) openPanel(title, address string) {
-	mygo.NewWindow(mygo.WindowOptions{Title: "YumeBox · " + title, Width: 1060, Height: 720, URL: address, Page: mygo.PageOptions{Untrusted: true, DevTools: mygo.DevToolsDisabled, Session: mygo.NewEphemeralSession()}})
-}
-
-func (a *workspace) externalPage(address string) {
-	if err := mygo.Shell.OpenExternal(address); err != nil {
-		a.problem.Set(err.Error())
-	}
-}
 
 type trayState struct {
 	data                                     *proxy.Snapshot
@@ -44,9 +33,7 @@ func (a *workspace) refreshTray() {
 func (a *workspace) trayMenu() *mygo.Menu {
 	invoke := func(label string, fn func()) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Click: func(*mygo.MenuItem, *mygo.Window) {
-			if a.window != nil {
-				a.window.Post(fn)
-			}
+			a.update(fn)
 		}}
 	}
 	show := func(page string) { a.showWindow(); a.navigate(page) }
@@ -58,9 +45,9 @@ func (a *workspace) trayMenu() *mygo.Menu {
 	})}
 	state := a.local.Peek()
 	if !a.remote.Peek() {
-		modes := []string{platform.System, platform.CoreOnly}
+		modes := []string{model.System, model.CoreOnly}
 		if a.tunAvailable(a.cfg.Peek().Kernel) {
-			modes = append(modes, platform.Tun)
+			modes = append(modes, model.Tun)
 		}
 		var networks []*mygo.MenuItem
 		for _, mode := range modes {
@@ -94,26 +81,24 @@ func (a *workspace) trayMenu() *mygo.Menu {
 		if p, ok := lib.Current(); ok && p.Remote() {
 			items = append(items, invoke(a.tr("更新")+" · "+p.Name, func() {
 				if a.library.Peek() == lib && !a.remote.Peek() {
-					a.update(p)
+					a.updateProfile(p)
 				}
 			}))
 		}
 	}
 	if snap := a.data.Peek(); snap != nil && !state.Preview {
-		if state.AccessMode == "" {
-			var modes []*mygo.MenuItem
-			for _, mode := range []struct{ id, key string }{{"rule", "规则"}, {"global", "全局"}, {"direct", "直连"}} {
-				item := invoke(a.tr(mode.key), func() {
-					if a.data.Peek() == snap {
-						a.mode(mode.id)
-					}
-				})
-				item.Type = mygo.MenuItemCheckbox
-				item.Checked = strings.EqualFold(snap.Mode, mode.id)
-				modes = append(modes, item)
-			}
-			items = append(items, &mygo.MenuItem{Label: a.tr("代理"), Submenu: modes})
+		var modes []*mygo.MenuItem
+		for _, mode := range []struct{ id, key string }{{"rule", "规则"}, {"global", "全局"}, {"direct", "直连"}} {
+			item := invoke(a.tr(mode.key), func() {
+				if a.data.Peek() == snap {
+					a.mode(mode.id)
+				}
+			})
+			item.Type = mygo.MenuItemCheckbox
+			item.Checked = strings.EqualFold(snap.Mode, mode.id)
+			modes = append(modes, item)
 		}
+		items = append(items, &mygo.MenuItem{Label: a.tr("代理"), Submenu: modes})
 		var groups []*mygo.MenuItem
 		for _, name := range snap.Groups {
 			group := snap.Proxies[name]
@@ -150,7 +135,7 @@ func (a *workspace) setTrayNetwork(mode string) {
 		return
 	}
 	cfg.Network = mode
-	if err := a.db.Save("settings", cfg); err != nil {
+	if err := a.db.SaveSettings(cfg); err != nil {
 		a.problem.Set(err.Error())
 		return
 	}

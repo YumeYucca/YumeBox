@@ -2,7 +2,3 @@
 *.png binary
 *.jpg binary
 *.webp binary
-# Preserve the exact bytes verified by the kernel manager.
-/internal/kernel/index.json -text
-/internal/kernel/index.sig -text
-/internal/kernel/index.pub -text

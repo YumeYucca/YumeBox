@@ -5,61 +5,90 @@ package ui
 import (
 	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/connection"
+	"github.com/YumeYucca/YumeBox/internal/connection"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) connections() {
-	kind := ui.NewSignal(0)
-	focus := ui.NewSignal("")
-	confirm := ui.NewSignal(false)
-	ui.Row().Style(row).Children(func() {
-		a.tabBar([]navigationItem{{"活动中", "activity"}, {"已关闭", "clock"}}, kind.Get, func(i int) { kind.Set(i); focus.Set(""); confirm.Set(false) })
-		ui.Row().Style(row, stretch, s.Padding(0, 13), s.Height(40), s.Radius(14), s.Background(sheet)).Children(func() {
-			symbol("search", 16)
-			ui.TextInput(a.search).Placeholder(a.tr("搜索主机、进程或代理链")).Style(stretch, s.BorderWidth(0), s.Background(s.Transparent))
+func (a *workspace) connections(c *ui.Context, pal *palette) {
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+		a.tabBar(c, pal, []navigationItem{{"活动中", "activity"}, {"已关闭", "clock"}}, a.connKind, func(i int) {
+			a.connKind, a.connFocus, a.connConfirm = i, "", false
 		})
-		ui.Show(func() bool { return kind.Get() == 0 && len(a.metrics.Get().Connections) > 0 }, func() {
-			ui.Show(confirm, func() {
-				action(a.tr("取消"), func() { confirm.Set(false) })
-				action(a.tr("确认关闭"), func() { a.closeConnection(""); confirm.Set(false) }).Style(s.TextColor(s.Hex("#cc5062"))).Disabled(a.busy)
-			}, func() { action(a.tr("关闭全部"), func() { confirm.Set(true) }) })
+		ui.Row(c).Grow(1).Gap(8).Padding(0, 13).Height(38).Radius(10).Background(pal.chip).AlignItems(ui.Center).Children(func() {
+			symbol(c, "search", 16)
+			ui.TextInput(c, a.search.Ptr()).Placeholder(a.tr("搜索主机、进程或代理链")).Label(a.tr("搜索主机、进程或代理链")).
+				Grow(1).Border(0, ui.Transparent).Background(ui.Transparent).FontSize(13)
 		})
-	})
-	list := ui.NewMemoFunc(func() []connection.Record {
-		data := a.metrics.Get()
-		rows := data.Connections
-		if kind.Get() == 1 {
-			rows = data.Closed
+		if a.connKind == 0 && len(a.metrics.Get().Connections) > 0 {
+			if a.connConfirm {
+				cancel := actionBtn(c, "conn-cancel-all", a.tr("取消"), pal)
+				if cancel.Clicked() {
+					a.connConfirm = false
+				}
+				ok := primaryBtn(c, "conn-ok-all", a.tr("确认关闭"), pal)
+				if ok.Clicked() {
+					a.connConfirm = false
+					a.closeConnection("")
+				}
+			} else {
+				all := actionBtn(c, "conn-close-all", a.tr("关闭全部"), pal)
+				if all.Clicked() {
+					a.connConfirm = true
+				}
+			}
 		}
-		return connection.Filter(rows, a.search.Get())
-	}, nil)
-	ui.Show(func() bool { return len(list.Get()) == 0 }, func() { a.emptyView("link", a.tr("暂无匹配连接")) })
-	ui.List(list, func(c connection.Record) string { return c.ID }, func(c connection.Record, _ ui.ListRow) {
-		ui.Column().Style(stretch, s.Gap(8), s.Background(sheet), s.Radius(15), s.Margin(0, 0, 7, 0), s.Padding(13, 16)).Children(func() {
-			ui.Row().Style(row).Children(func() {
-				ui.Text(c.Host()).Style(s.FontSize(15), s.FontWeight(s.Semibold), stretch, s.SingleLine(true))
-				ui.Text("↑ "+formatBytes(c.Upload)).Style(muted, s.TextColor(violet))
-				ui.Text("↓ "+formatBytes(c.Download)).Style(muted, s.TextColor(mint))
-				action(a.tr("详情"), func() {
-					if focus.Peek() == c.ID {
-						focus.Set("")
-					} else {
-						focus.Set(c.ID)
+	})
+	data := a.metrics.Get()
+	rows := data.Connections
+	if a.connKind == 1 {
+		rows = data.Closed
+	}
+	list := connection.Filter(rows, a.search.Get())
+	ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
+		if len(list) == 0 {
+			a.emptyView(c, pal, "link", a.tr("暂无匹配连接"))
+			return
+		}
+		for _, conn := range list {
+			conn := conn
+			ui.Column(c).Gap(8).Background(pal.chip).Radius(12).Margin(0, 0, 7, 0).Padding(12, 14).Children(func() {
+				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+					ui.Text(c, conn.Host()).FontSize(15).FontWeight(600).Grow(1).SingleLine()
+					ui.Text(c, "↑ "+formatBytes(conn.Upload)).FontSize(13).TextColor(violet)
+					ui.Text(c, "↓ "+formatBytes(conn.Download)).FontSize(13).TextColor(mint)
+					detail := actionBtn(c, "conn-detail-"+conn.ID, a.tr("详情"), pal)
+					if detail.Clicked() {
+						if a.connFocus == conn.ID {
+							a.connFocus = ""
+						} else {
+							a.connFocus = conn.ID
+						}
+					}
+					if a.connKind == 0 {
+						closeBtn := actionBtn(c, "conn-close-"+conn.ID, a.tr("关闭"), pal)
+						if closeBtn.Clicked() {
+							a.closeConnection(conn.ID)
+						}
 					}
 				})
-				ui.Show(func() bool { return kind.Get() == 0 }, func() { action(a.tr("关闭"), func() { a.closeConnection(c.ID) }) })
+				ui.Text(c, strings.TrimSpace(conn.Metadata.Process+"   "+strings.ToUpper(conn.Metadata.Network)+"   "+strings.Join(conn.Chains, " → "))).
+					FontSize(13).TextColor(pal.textMuted).SingleLine()
+				if a.connFocus == conn.ID {
+					for _, pair := range [][2]string{
+						{a.tr("规则"), conn.Rule + "  " + conn.RulePayload},
+						{a.tr("目的地"), conn.Metadata.DestinationIP + "  " + conn.Metadata.DestinationPort + " · " + conn.Metadata.Network},
+						{a.tr("来源"), conn.Metadata.SourceIP + "  " + conn.Metadata.SourcePort},
+						{a.tr("进程"), conn.Metadata.ProcessPath},
+						{a.tr("开始时间"), conn.Start},
+					} {
+						ui.Row(c).Gap(10).Children(func() {
+							ui.Text(c, pair[0]).FontSize(13).TextColor(pal.textMuted)
+							ui.Text(c, pair[1]).FontSize(13).TextColor(pal.text).Grow(1).SingleLine()
+						})
+					}
+				}
 			})
-			ui.Text(strings.TrimSpace(c.Metadata.Process+"   "+strings.ToUpper(c.Metadata.Network)+"   "+strings.Join(c.Chains, " → "))).Style(muted, s.SingleLine(true))
-			ui.Show(func() bool { return focus.Get() == c.ID }, func() {
-				line(a.tr("规则"), c.Rule+"  "+c.RulePayload)
-				line(a.tr("目的地"), c.Metadata.DestinationIP+"  "+c.Metadata.DestinationPort+" · "+c.Metadata.Network)
-				line(a.tr("来源"), c.Metadata.SourceIP+"  "+c.Metadata.SourcePort)
-				line(a.tr("进程"), c.Metadata.ProcessPath)
-				line(a.tr("开始时间"), c.Start)
-			})
-		})
-	}).Style(stretch)
+		}
+	})
 }

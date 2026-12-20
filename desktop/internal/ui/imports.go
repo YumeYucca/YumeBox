@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
+	"github.com/YumeYucca/YumeBox/internal/profile"
 
 	"github.com/egoist/mygo"
 )

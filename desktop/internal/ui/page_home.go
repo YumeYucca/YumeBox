@@ -7,12 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/proxy"
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/model"
 
 	"github.com/egoist/mygo/plugins/glass"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,173 +27,179 @@ func greeting(now time.Time) string {
 	}
 }
 
-func (a *workspace) home() {
-	ui.DynamicOn(a.cfg.Get, func(cfg storage.Settings) {
-		if !cfg.Classic {
-			a.overview(cfg)
-			return
-		}
-		ui.Column().Style(stretch, s.MinHeight(0), s.Padding(0, 16, 15, 16), pageIn).Children(func() {
-			ui.Column().Style(stretch, s.MinHeight(0), s.Radius(30), s.Background(sheet), s.Overflow(s.Clip), softShadow).Children(func() {
-				ui.Column().Style(stretch, s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
-					a.art(cfg, func() *ui.Bitmap { return a.picture.Get().full })
-					if !cfg.Classic {
-						ui.Box().Style(overlay, ui.GradientFill(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{{At: 0, Color: sheet.Alpha(0)}, {At: .52, Color: sheet.Alpha(0)}, {At: .83, Color: sheet.Alpha(.87)}, {At: .99, Color: sheet}}}))
-					}
-					ui.Row().Style(row, s.Padding(20, 23)).Children(func() { a.stateBadge(); ui.Spacer(); a.heroSettings(cfg) })
-					ui.Spacer()
-					if !cfg.Classic {
-						a.runtimeRow()
-					}
-				})
-				if cfg.Classic {
-					ui.Box().Style(s.Margin(14, 24, 4, 24), s.Padding(8, 0), s.Radius(20), s.Background(wash)).Children(a.runtimeRow)
-				}
-				a.homeCopy(cfg)
+func (a *workspace) home(c *ui.Context, pal *palette, cfg model.Settings) {
+	if !cfg.Classic {
+		a.overview(c, pal, cfg)
+		return
+	}
+	ui.Column(c).Grow(1).MinHeight(0).Padding(0, 16, 15, 16).Children(func() {
+		raised(ui.Column(c).Grow(1).MinHeight(0).Radius(30).Background(pal.card).Clip(), pal).Children(func() {
+			ui.Column(c).Grow(1).MinHeight(0).Children(func() {
+				ui.Row(c).Padding(20, 23).AlignItems(ui.Center).Children(func() { a.stateBadge(c, pal); ui.Spacer(c); a.heroSettings(c, pal, cfg) })
+				ui.Spacer(c)
 			})
+			ui.Box(c).Margin(14, 24, 4, 24).Padding(8, 0).Radius(20).Background(pal.chip).Children(func() { a.runtimeRow(c, pal) })
+			a.homeCopy(c, pal, cfg)
 		})
 	})
 }
 
-func (a *workspace) heroSettings(cfg storage.Settings) {
-	button := ui.Button("").Label(a.tr("管理配置")).Style(s.Padding(0, 15), s.Height(38), s.Gap(9), s.MaxWidth(s.Percent(50)), s.Radius(19), s.BorderWidth(0), s.Background(sheet), touch).OnClick(func() { a.navigate("配置") })
+func (a *workspace) heroSettings(c *ui.Context, pal *palette, cfg model.Settings) {
+	btn := ui.ButtonBase(c.Key("hero-config")).Label(a.tr("管理配置")).Height(38).Padding(0, 15).Gap(9).MaxWidth(320).Radius(19).AlignItems(ui.Center)
+	btn.Background(pal.card)
 	if !cfg.Flat && !cfg.NoLens {
-		button.Material(glass.Glass{Interactive: !cfg.Still})
+		btn.Material(glass.Glass{Style: glass.Clear, Interactive: !cfg.Still, Clarity: float32(cfg.Clarity)})
 	}
-	button.Children(func() {
-		symbol("scroll-text", 17)
-		ui.Text(func() string {
-			if a.remote.Get() {
-				return a.tr("外部控制器")
-			}
-			if p, ok := a.library.Get().Current(); ok {
-				return p.Name
-			}
-			return a.tr("尚未导入")
-		}).Style(s.SingleLine(true), s.FontSize(14), s.FontWeight(s.Semibold))
-		symbol("list", 14)
+	btn.Children(func() {
+		symbol(c, "scroll-text", 17)
+		title := a.tr("尚未导入")
+		if a.remote.Get() {
+			title = a.tr("外部控制器")
+		} else if p, ok := a.library.Get().Current(); ok {
+			title = p.Name
+		}
+		ui.Text(c, title).SingleLine().FontSize(14).FontWeight(600)
+		symbol(c, "list", 14)
 	})
+	if btn.Clicked() {
+		a.navigate("配置")
+	}
 }
 
-func (a *workspace) runtimeRow() {
-	ui.Row().Style(row, s.Padding(10, 34, 8, 34), s.Gap(24), s.TextColor(ink)).Children(func() {
+func (a *workspace) runtimeRow(c *ui.Context, pal *palette) {
+	ui.Row(c).Padding(10, 34, 8, 34).Gap(24).TextColor(pal.text).AlignItems(ui.Center).Children(func() {
 		for _, down := range []bool{true, false} {
-			parts := func() []string {
-				m := a.metrics.Get()
-				n := m.Up
-				if down {
-					n = m.Down
-				}
-				return strings.Fields(formatBytes(n))
+			m := a.metrics.Get()
+			n := m.Up
+			if down {
+				n = m.Down
 			}
+			parts := strings.Fields(formatBytes(n))
 			arrow := "up"
 			if down {
 				arrow = "down"
 			}
-			ui.Row().Style(row, s.Gap(6)).Children(func() {
-				ui.Icon(symbols[arrow]).Style(s.Width(19), s.Height(19), s.TextColor(accent))
-				ui.Text(func() string { return parts()[0] }).Style(s.FontSize(28), s.FontWeight(s.Bold), s.LetterSpacing(-.8))
-				ui.Text(func() string { return parts()[1] + "/s" }).Style(muted)
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, symbols[arrow]).Size(19, 19).TextColor(pal.accent)
+				ui.Text(c, parts[0]).FontSize(28).FontWeight(700).LetterSpacing(-.8)
+				unit := "/s"
+				if len(parts) > 1 {
+					unit = parts[1] + "/s"
+				}
+				ui.Text(c, unit).FontSize(13).TextColor(pal.textMuted)
 			})
 		}
-		ui.Spacer()
-		ui.Column().Style(s.Gap(5), s.Align(s.End), s.MaxWidth(s.Percent(46)), s.Cursor(s.CursorPointer)).OnClick(func() { a.navigate("代理") }).Children(func() {
-			ui.Row().Style(row, s.Gap(7)).Children(func() {
-				symbol("rocket", 16)
-				ui.Text(func() string {
-					if snap := a.data.Get(); snap != nil {
-						if node := snap.Proxies[a.group.Get()].Now; node != "" {
-							return node
-						}
+		ui.Spacer(c)
+		info := ui.Column(c).Gap(5).AlignItems(ui.End).MaxWidth(320).Cursor(ui.CursorPointer)
+		info.Children(func() {
+			ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
+				symbol(c, "rocket", 16)
+				node := a.tr("选择节点")
+				if snap := a.data.Get(); snap != nil {
+					if name := snap.Proxies[a.group.Get()].Now; name != "" {
+						node = name
 					}
-					return a.tr("选择节点")
-				}).Style(s.FontWeight(s.Bold), s.SingleLine(true), s.FontSize(16))
+				}
+				ui.Text(c, node).FontWeight(700).SingleLine().FontSize(16)
 			})
-			ui.Text(func() string {
-				st := a.local.Get()
-				if a.remote.Get() {
-					return a.connected.Get()
-				}
-				if st.Phase == engine.Running && !st.Preview {
-					return time.Since(st.Started).Truncate(time.Second).String() + "  ·  " + fmt.Sprint(len(a.metrics.Get().Connections)) + " " + a.tr("连接")
-				}
-				return a.kernelLabel()
-			}).Style(muted, s.SingleLine(true))
+			detail := a.kernelLabel()
+			if a.remote.Get() {
+				detail = a.connected.Get()
+			} else if st := a.local.Get(); st.Phase == engine.Running && !st.Preview {
+				detail = time.Since(st.Started).Truncate(time.Second).String() + "  ·  " + fmt.Sprint(len(a.metrics.Get().Connections)) + " " + a.tr("连接")
+			}
+			ui.Text(c, detail).FontSize(13).TextColor(pal.textMuted).SingleLine()
 		})
+		if info.Clicked() {
+			a.navigate("代理")
+		}
 	})
 }
 
-func (a *workspace) homeCopy(cfg storage.Settings) {
-	ui.Column().Style(s.NoShrink(true), s.Padding(8, 34, 26, 34), s.Gap(10)).Children(func() {
-		ui.Row().Style(row).Children(func() {
-			ui.Column().Style(stretch, s.Gap(5)).Children(func() {
-				ui.Text(func() string {
-					if cfg.Classic {
-						return "YumeBox"
-					}
-					return greeting(a.clock.Get())
-				}).Style(s.FontSize(32), s.FontWeight(s.Bold), s.LetterSpacing(-.8), s.TextColor(accent))
-				ui.Text(cfg.Quote).Style(s.FontSize(17), s.FontWeight(s.Medium), s.TextColor(ink), s.MaxLines(2))
+func (a *workspace) homeCopy(c *ui.Context, pal *palette, cfg model.Settings) {
+	ui.Column(c).Shrink(0).Padding(8, 34, 26, 34).Gap(10).Children(func() {
+		ui.Row(c).Children(func() {
+			ui.Column(c).Grow(1).Gap(5).Children(func() {
+				title := greeting(a.clock.Get())
+				if cfg.Classic {
+					title = "YumeBox"
+				}
+				ui.Text(c, title).FontSize(32).FontWeight(700).LetterSpacing(-.8).TextColor(pal.accent)
+				ui.Text(c, cfg.Quote).FontSize(17).FontWeight(500).TextColor(pal.text).MaxLines(2)
 				if cfg.Author != "" {
-					ui.Text("—  "+cfg.Author).Style(muted, s.SingleLine(true))
+					ui.Text(c, "—  "+cfg.Author).FontSize(13).TextColor(pal.textMuted).SingleLine()
 				}
 			})
-			ui.Show(func() bool { _, ok := a.library.Get().Current(); return ok && !a.remote.Get() }, func() {
-				ui.Column().Style(s.Align(s.End), s.Gap(6)).Children(func() {
-					ui.Text(func() string {
-						p, _ := a.library.Get().Current()
-						if p.Total > 0 {
-							return a.tr("剩余") + "  " + formatBytes(max(0, p.Total-p.Upload-p.Download))
-						}
-						return a.tr("已用") + "  " + formatBytes(p.Upload+p.Download)
-					}).Style(s.FontWeight(s.Semibold))
-					ui.Text(func() string {
-						p, _ := a.library.Get().Current()
-						if p.Expire > 0 {
-							return time.UnixMilli(p.Expire).Format("2006.01.02") + "  " + a.tr("到期")
-						}
-						return a.kernelLabel()
-					}).Style(muted)
+			if p, ok := a.library.Get().Current(); ok && !a.remote.Get() {
+				ui.Column(c).AlignItems(ui.End).Gap(6).Children(func() {
+					usage := a.tr("已用") + "  " + formatBytes(p.Upload+p.Download)
+					if p.Total > 0 {
+						usage = a.tr("剩余") + "  " + formatBytes(max(0, p.Total-p.Upload-p.Download))
+					}
+					ui.Text(c, usage).FontWeight(600)
+					expire := a.kernelLabel()
+					if p.Expire > 0 {
+						expire = time.UnixMilli(p.Expire).Format("2006.01.02") + "  " + a.tr("到期")
+					}
+					ui.Text(c, expire).FontSize(13).TextColor(pal.textMuted)
 				})
-			})
+			}
 		})
-		ui.Row().Style(row, s.Padding(7, 0, 0, 0)).Children(func() {
-			roundAction("settings-2", a.tr("网络设置"), func() { a.settingsTab.Set("网络与运行"); a.navigate("设置") })
-			ui.DynamicOn(a.data.Get, func(snap *proxy.Snapshot) {
-				if snap != nil && !a.local.Peek().Preview {
-					if a.local.Peek().AccessMode != "" {
-						ui.Text(a.tr("规则")).Style(muted)
-						return
+		ui.Row(c).Padding(7, 0, 0, 0).AlignItems(ui.Center).Gap(8).Children(func() {
+			set := roundAction(c, pal, "home-settings", "settings-2", a.tr("网络设置"))
+			if set.Clicked() {
+				a.openSettings("网络与运行")
+			}
+			if snap := a.data.Get(); snap != nil && !a.local.Get().Preview {
+				for _, mode := range []string{"rule", "global", "direct"} {
+					label := map[string]string{"rule": "规则", "global": "全局", "direct": "直连"}[mode]
+					btn := actionBtn(c, "home-mode-"+mode, a.tr(label), pal)
+					if strings.EqualFold(snap.Mode, mode) {
+						btn.Background(pal.accent.Alpha(.15)).TextColor(pal.accent)
 					}
-					for _, mode := range []string{"rule", "global", "direct"} {
-						label := map[string]string{"rule": "规则", "global": "全局", "direct": "直连"}[mode]
-						btn := action(a.tr(label), func() { a.mode(mode) })
-						if strings.EqualFold(snap.Mode, mode) {
-							btn.Style(s.Background(accent.Alpha(.15)), s.TextColor(accent), s.FontWeight(s.Bold))
-						}
+					if btn.Clicked() {
+						a.mode(mode)
 					}
-				} else {
-					ui.Text(a.tr(cfg.Network)).Style(muted)
 				}
-			})
-			ui.Spacer()
-			ui.Show(func() bool { return a.local.Get().Phase == engine.Running && !a.local.Get().Preview }, func() { roundAction("redo-dot", a.tr("重载"), func() { a.start(false) }).Disabled(a.busy) })
-			a.launchButton()
+			} else {
+				ui.Text(c, a.tr(cfg.Network)).FontSize(13).TextColor(pal.textMuted)
+			}
+			ui.Spacer(c)
+			if st := a.local.Get(); st.Phase == engine.Running && !st.Preview {
+				reload := roundAction(c, pal, "home-reload", "redo-dot", a.tr("重载"))
+				if a.busy.Get() {
+					reload.Disabled(true)
+				}
+				if reload.Clicked() {
+					a.start(false)
+				}
+			}
+			a.launchButton(c, pal)
 		})
 	})
 }
 
-func (a *workspace) launchButton() {
-	ui.DynamicOn(a.launchLabel, func(label string) {
-		name := "play"
-		if label == "停止代理" || label == "断开远端" || label == "取消" {
-			name = "square"
-		}
-		if label == "导入配置" {
-			name = "plus"
-		}
-		ui.PrimaryButton("").Label(a.tr(label)).Style(s.Height(52), s.MinWidth(166), s.Padding(0, 22), s.Radius(26), s.Gap(10), touch, s.Shadow(s.BoxShadow{Y: 5, Blur: 15, Color: accent.Alpha(.24)})).OnClick(a.toggle).Children(func() { symbol(name, 20); ui.Text(a.tr(label)).Style(s.FontWeight(s.Bold), s.FontSize(16)) })
+func (a *workspace) launchButton(c *ui.Context, pal *palette) {
+	label := a.launchLabel()
+	name := "play"
+	if label == "停止代理" || label == "断开远端" || label == "取消" {
+		name = "square"
+	}
+	if label == "导入配置" {
+		name = "plus"
+	}
+	btn := ui.ButtonBase(c.Key("launch")).Label(a.tr(label)).Height(52).MinWidth(166).Padding(0, 22).Radius(26).Gap(10).AlignItems(ui.Center)
+	btn.Background(pal.accent).TextColor(ui.Hex("#ffffff")).Shadow(0, 5, 15, 0, pal.accent.Alpha(.24))
+	if btn.Hovered() {
+		btn.Background(pal.accent.Mix(ui.Hex("#ffffff"), 0.08))
+	}
+	btn.Children(func() {
+		symbol(c, name, 20)
+		ui.Text(c, a.tr(label)).FontWeight(700).FontSize(16)
 	})
+	if btn.Clicked() {
+		a.toggle()
+	}
 }
 
 func (a *workspace) launchLabel() string {

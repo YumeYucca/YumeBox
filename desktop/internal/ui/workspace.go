@@ -6,55 +6,82 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/automation"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/kernel"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/platform"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/substore"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/traffic"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/features/kernels"
+	"github.com/YumeYucca/YumeBox/internal/features/providers"
+	"github.com/YumeYucca/YumeBox/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/internal/features/settings"
+	"github.com/YumeYucca/YumeBox/internal/infra/config"
+	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
+	mygoadapter "github.com/YumeYucca/YumeBox/internal/infra/mygo"
+	"github.com/YumeYucca/YumeBox/internal/infra/platform"
+	"github.com/YumeYucca/YumeBox/internal/infra/process"
+	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/internal/ports"
+	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/YumeYucca/YumeBox/internal/traffic"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 type workspace struct {
-	wallWatch   wallpaperWatch
-	clock       *ui.Signal[time.Time]
-	settingsTab *ui.Signal[string]
-	sub         *substore.Service
-	subConfig   substore.Config
-	subRunning  *ui.Signal[bool]
-	watch       networkWatch
+	clock       *Signal[time.Time]
 	openAtLogin bool
-	wifi        *ui.Signal[*automation.Policy]
-	backends    *ui.Signal[*[]backend]
-	connected   *ui.Signal[string]
+	backends    *Signal[*[]backend]
+	connected   *Signal[string]
 	*session
-	db                 *storage.Store
+	db                 ports.Store
+	root               string
+	secrets            ports.SecretService
+	settingsSvc        *settings.Service
+	providersSvc       *providers.Service
+	kernels            *kernels.Service
+	host               ports.HostNetwork
 	core               *engine.Coordinator
-	cfg                *ui.Signal[storage.Settings]
-	library            *ui.Signal[*profile.Library]
-	local              *ui.Signal[engine.State]
-	page, task, notice *ui.Signal[string]
-	collapsed, remote  *ui.Signal[bool]
-	picture            *ui.Signal[*artwork]
-	form               *ui.Signal[*draft]
-	order, layout      *ui.Signal[string]
-	metrics            *ui.Signal[*traffic.Metrics]
-	search             *ui.Signal[string]
+	cfg                *Signal[model.Settings]
+	library            *Signal[*profile.Library]
+	local              *Signal[engine.State]
+	page, task, notice *Signal[string]
+	collapsed, remote  *Signal[bool]
+	form               *Signal[*draft]
+	order, layout      *Signal[string]
+	metrics            *Signal[*traffic.Metrics]
+	search             *Signal[string]
 	keys               map[string]string
 	resume             *pausedLocal
 	afterCancel        completion
 	changed            uint64
 	background         context.Context
 	shutdown           context.CancelFunc
-	window             *ui.Context
+	win                *mygo.Window
+	setWin             *mygo.Window
+	confirm            *confirmation
+	notifyAt           time.Time
+	shownNotice        string
+	connKind           int
+	connFocus          string
+	connConfirm        bool
+	trafficDays        string
+	trafficDim         string
+	trafficDetail      []model.Breakdown
+	trafficLoaded      bool
+	resourcesTab       int
+	geoRev             int
+	logsLevel          string
+	logsFilter         string
+	logsEntries        []engine.Event
+	logsEntriesLoaded  bool
+	providerKind       string
+	providerItems      []model.Provider
+	providerLoaded     bool
+	backendSelected    string
+	backendName        string
+	editorConfirm      bool
+	attachmentName     string
+	settings           settingsWindowState
 	workers            sync.WaitGroup
 	polling            bool
 	failures           int
@@ -66,30 +93,17 @@ type workspace struct {
 	nextCheck          map[string]time.Time
 }
 
-func openWorkspace(db *storage.Store, assets string) (*workspace, error) {
-	if err := kernel.LoadFeed(db.Root); err != nil {
-		fmt.Fprintln(os.Stderr, "内核索引缓存无效", err)
-	}
-	cfg := storage.Defaults()
-	var library profile.Library
-	if err := db.Load("settings", &cfg); err != nil {
+func openWorkspace(db ports.Store, assets string) (*workspace, error) {
+	cfg, err := db.LoadSettings()
+	if err != nil {
 		return nil, err
 	}
-	if cfg.Network == "TUN · IPv4（实验）" {
-		cfg.Network = platform.Tun
-	}
-	if err := db.Load("profiles", &library); err != nil {
+	library, err := db.LoadProfiles()
+	if err != nil {
 		return nil, err
 	}
-	var policy automation.Policy
-	if err := db.Load("wifi", &policy); err != nil {
-		return nil, err
-	}
-	if err := policy.Validate(); err != nil {
-		return nil, err
-	}
-	var list []backend
-	if err := db.Load("backends", &list); err != nil {
+	list, err := db.LoadBackends()
+	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -98,62 +112,86 @@ func openWorkspace(db *storage.Store, assets string) (*workspace, error) {
 		cancel()
 		return nil, err
 	}
-	subConfig := substore.Defaults()
-	if err := db.Load("substore", &subConfig); err != nil {
-		cancel()
-		return nil, err
-	}
-	if subConfig.Validate() != nil {
-		subConfig = substore.Defaults()
-	}
+	host := platform.Host{Root: db.RootDir()}
 	a := &workspace{
-		clock: ui.NewSignal(time.Now()), settingsTab: ui.NewSignal("网络与运行"),
-		sub:        &substore.Service{Root: filepath.Join(db.Root, "substore")},
-		subConfig:  subConfig,
-		subRunning: ui.NewSignal(false),
-		watch:      networkWatch{status: ui.NewSignal("")},
-		backends:   ui.NewSignal(&list),
-		wifi:       ui.NewSignal(&policy),
-		connected:  ui.NewSignal(""),
-		nextCheck:  make(map[string]time.Time),
-		session:    newSession(),
-		db:         db,
-		core:       engine.New(db.Root, assets),
-		cfg:        ui.NewSignal(cfg),
-		library:    ui.NewSignal(&library),
-		local:      ui.NewSignal(engine.State{Phase: engine.Idle}),
-		page:       ui.NewSignal("首页"),
-		task:       ui.NewSignal(""),
-		notice:     ui.NewSignal(""),
-		collapsed:  ui.NewSignal(cfg.Collapsed),
-		remote:     ui.NewSignal(false),
-		picture:    ui.NewSignal(sky),
-		form:       ui.NewSignal[*draft](nil),
-		order:      ui.NewSignal(cfg.Order),
-		layout:     ui.NewSignal(cfg.Layout),
-		metrics:    ui.NewSignal(&traffic.Metrics{History: history}),
-		search:     ui.NewSignal(""),
-		keys:       make(map[string]string),
-		background: ctx,
-		shutdown:   cancel,
+		clock:        NewSignal(time.Now()),
+		secrets:      secrets.New(mygoadapter.Vault{}),
+		settingsSvc:  settings.New(db, mygoadapter.System{}),
+		providersSvc: providers.New(),
+		kernels:      kernels.New(kernel.Manager{}, assets),
+		host:         host,
+		backends:     NewSignal(&list),
+		connected:    NewSignal(""),
+		nextCheck:    make(map[string]time.Time),
+		session:      newSession(),
+		db:           db,
+		root:         db.RootDir(),
+		core:         engine.New(config.New(db.RootDir(), assets), process.New(db.RootDir()), host, kernel.Manager{}, db.RootDir(), assets),
+		cfg:          NewSignal(cfg),
+		library:      NewSignal(&library),
+		local:        NewSignal(engine.State{Phase: engine.Idle}),
+		page:         NewSignal("首页"),
+		task:         NewSignal(""),
+		notice:       NewSignal(""),
+		collapsed:    NewSignal(cfg.Collapsed),
+		remote:       NewSignal(false),
+		form:         NewSignal[*draft](nil),
+		order:        NewSignal(cfg.Order),
+		layout:       NewSignal(cfg.Layout),
+		metrics:      NewSignal(&traffic.Metrics{History: history}),
+		search:       NewSignal(""),
+		connKind:     0, connFocus: "", trafficDays: "近 7 天", trafficDim: "日期",
+		resourcesTab: 0, logsLevel: "全部", logsFilter: "全部",
+		providerKind: "代理",
+		keys:         make(map[string]string),
+		background:   ctx,
+		shutdown:     cancel,
 	}
-	if cfg.Source == "moe" {
-		a.picture.Set(wallpaper)
-	}
-	if cfg.Wallpaper != "" {
-		if pic, _, err := loadArt(cfg.Wallpaper); err == nil {
-			a.picture.Set(pic)
-		} else {
-			a.problem.Set("无法加载已保存的壁纸")
-		}
-	}
-	if a.core.Proxy.Pending() {
+	requestRefresh = a.invalidate
+	if a.host.ProxyPending() {
 		a.problem.Set("检测到遗留系统代理，请前往设置恢复")
 	}
 	return a, nil
 }
 
-func (a *workspace) preferences() storage.Settings {
+func (a *workspace) update(fn func()) {
+	if a.win != nil {
+		a.win.Update(fn)
+	} else {
+		fn()
+	}
+	if a.setWin != nil {
+		a.setWin.Update(func() {})
+	}
+}
+
+func (a *workspace) invalidate() {
+	if a.win != nil {
+		a.win.Update(func() {})
+	}
+	if a.setWin != nil {
+		a.setWin.Update(func() {})
+	}
+}
+
+func (a *workspace) after(d time.Duration, fn func()) {
+	time.AfterFunc(d, func() { a.update(fn) })
+}
+
+func (a *workspace) theme(cfg model.Settings) {
+	accentHex.Store(cfg.Accent)
+	source := mygo.ThemeSystem
+	switch cfg.Theme {
+	case "浅色":
+		source = mygo.ThemeLight
+	case "深色":
+		source = mygo.ThemeDark
+	}
+	mygo.Theme.SetSource(source)
+	a.invalidate()
+}
+
+func (a *workspace) preferences() model.Settings {
 	cfg := a.cfg.Peek()
 	cfg.Order, cfg.Layout, cfg.Collapsed = a.order.Peek(), a.layout.Peek(), a.collapsed.Peek()
 	return cfg
@@ -162,10 +200,8 @@ func (a *workspace) preferences() storage.Settings {
 func (a *workspace) close() {
 	a.shutdown()
 	a.workers.Wait()
-	a.sub.Stop()
-	saved := storage.Defaults()
-	if a.db.Load("settings", &saved) == nil && saved == a.cfg.Peek() {
-		if err := a.db.Save("settings", a.preferences()); err != nil {
+	if saved, err := a.db.LoadSettings(); err == nil && saved == a.cfg.Peek() {
+		if err := a.db.SaveSettings(a.preferences()); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 	}

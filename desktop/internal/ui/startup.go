@@ -9,7 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
+	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
 func assetsDir() string {
@@ -32,7 +33,7 @@ func (a *workspace) ticks() {
 			case <-a.background.Done():
 				return
 			case now := <-ticker.C:
-				a.window.Post(func() { a.tick(now) })
+				a.update(func() { a.tick(now) })
 			}
 		}
 	}()
@@ -49,33 +50,51 @@ func (a *workspace) scheduleRestart() {
 func (a *workspace) startup() {
 	cfg := a.cfg.Peek()
 	p, ok := a.library.Peek().Current()
-	if !ok || a.core.Proxy.Pending() {
+	if !ok || a.host.ProxyPending() {
 		return
 	}
-	if !cfg.UpdateOnStart || !p.Remote() || p.Encrypted() {
+	if !cfg.UpdateOnStart || !p.Remote() {
 		if cfg.AutoStart {
 			a.launchCurrent(false)
 		}
 		return
 	}
 	lib := a.library.Peek()
+	key := a.keys[p.ID]
 	a.run("更新当前订阅", func(ctx context.Context) (completion, error) {
-		fresh, err := profile.Fetch(ctx, p)
+		if p.Encrypted() && key == "" {
+			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
+				key = stored
+			}
+		}
+		if p.Encrypted() && key == "" {
+			return func() {
+				if cfg.AutoStart {
+					a.launchCurrent(false)
+				}
+			}, nil
+		}
+		fresh, err := profile.Fetch(ctx, p, cfg.UserAgent)
 		if err == nil {
 			_, err = a.prefetch(ctx, fresh, cfg)
 		}
 		if err == nil {
-			_, err = a.core.Verify(ctx, fresh, "", cfg)
+			_, err = a.core.Verify(ctx, fresh, key, cfg)
 		}
 		var updated profile.Library
 		if err == nil {
 			updated = lib.With(fresh)
-			err = updated.Save(a.db)
+			if err = updated.Validate(); err == nil {
+				err = a.db.SaveProfiles(updated)
+			}
 		}
 		if ctx.Err() != nil && err != nil {
 			return nil, ctx.Err()
 		}
 		return func() {
+			if p.Encrypted() && key != "" {
+				a.keys[p.ID] = key
+			}
 			if err == nil {
 				a.library.Set(&updated)
 			}

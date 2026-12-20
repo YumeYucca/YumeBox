@@ -9,21 +9,26 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/profile"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
 
 type draft struct {
 	original                           profile.Profile
 	p                                  profile.Profile
-	name, source, agent, interval, key *ui.Signal[string]
-	tab, section                       *ui.Signal[int]
-	advanced                           *ui.Signal[bool]
+	name, source, agent, interval, key *Signal[string]
+	tab, section                       *Signal[int]
+	advanced                           *Signal[bool]
 	docs                               []*editor.State
-	preview                            *ui.Signal[*engine.Inspection]
+	preview                            *Signal[*engine.Inspection]
+
+	confirmDiscard            bool
+	previewMode               string
+	routeOpen                 bool
+	routeKind, routeCondition string
+	routeTarget               string
 }
 
 func document(text, filename string) *editor.State {
@@ -44,7 +49,7 @@ func (a *workspace) edit(p profile.Profile) {
 func (a *workspace) openDraft(p profile.Profile) {
 	original := p
 	p.Overrides = append([]profile.Override{}, p.Overrides...)
-	d := &draft{original: original, p: p, name: ui.NewSignal(p.Name), source: ui.NewSignal(p.Source), agent: ui.NewSignal(p.UserAgent), interval: ui.NewSignal(strconv.FormatInt(p.Interval/3600000, 10)), key: ui.NewSignal(a.keys[p.ID]), tab: ui.NewSignal(0), section: ui.NewSignal(0), advanced: ui.NewSignal(false), preview: ui.NewSignal[*engine.Inspection](nil)}
+	d := &draft{original: original, p: p, name: NewSignal(p.Name), source: NewSignal(p.Source), agent: NewSignal(p.UserAgent), interval: NewSignal(strconv.FormatInt(p.Interval/3600000, 10)), key: NewSignal(a.keys[p.ID]), tab: NewSignal(0), section: NewSignal(0), advanced: NewSignal(false), preview: NewSignal[*engine.Inspection](nil), previewMode: "最终配置", routeKind: profile.RouteTypes[0], routeTarget: "DIRECT"}
 	if len(p.Content) > 0 && !p.Encrypted() && p.Name != "" {
 		d.section.Set(1)
 	}
@@ -99,7 +104,7 @@ func (a *workspace) submit(d *draft, preview bool) {
 	a.run("处理配置", func(ctx context.Context) (completion, error) {
 		if p.Remote() && (len(p.Content) == 0 || p.Source != previousSource) {
 			var e error
-			p, e = profile.Fetch(ctx, p)
+			p, e = profile.Fetch(ctx, p, cfg.UserAgent)
 			if e != nil {
 				return nil, e
 			}

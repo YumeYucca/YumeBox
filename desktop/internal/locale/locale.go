@@ -3,10 +3,83 @@
 package locale
 
 import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"strings"
 	"time"
 )
+
+// catalogs stores one directory per language. Each directory contains several
+// namespace JSON files so related messages stay grouped together.
+//
+//go:embed catalogs/*/*.json
+var catalogFiles embed.FS
+
+var languageDirs = map[string]string{
+	"Zh":     "zh-Hans",
+	"ZhHant": "zh-Hant",
+	"En":     "en",
+	"Ja":     "ja",
+	"Ru":     "ru",
+}
+
+var catalogs = loadCatalogs()
+
+func loadCatalogs() map[string]map[string]string {
+	out := make(map[string]map[string]string, len(languageDirs))
+	for code, dir := range languageDirs {
+		entries, err := fs.ReadDir(catalogFiles, "catalogs/"+dir)
+		if err != nil {
+			panic(fmt.Sprintf("locale %s: %v", dir, err))
+		}
+		messages := map[string]string{}
+		for _, entry := range entries {
+			if entry.IsDir() || path.Ext(entry.Name()) != ".json" {
+				continue
+			}
+			name := "catalogs/" + dir + "/" + entry.Name()
+			raw, err := catalogFiles.ReadFile(name)
+			if err != nil {
+				panic(fmt.Sprintf("locale %s: %v", name, err))
+			}
+			var file map[string]string
+			if err := json.Unmarshal(raw, &file); err != nil {
+				panic(fmt.Sprintf("locale %s: %v", name, err))
+			}
+			for key, value := range file {
+				if key == "" || value == "" {
+					panic(fmt.Sprintf("locale %s: empty message for key %q", name, key))
+				}
+				if _, exists := messages[key]; exists {
+					panic(fmt.Sprintf("locale %s: duplicate key %q", name, key))
+				}
+				messages[key] = value
+			}
+		}
+		if len(messages) == 0 {
+			panic(fmt.Sprintf("locale %s: empty catalog", dir))
+		}
+		out[code] = messages
+	}
+	base := out["Zh"]
+	for code, messages := range out {
+		for key := range base {
+			if _, ok := messages[key]; !ok {
+				panic(fmt.Sprintf("locale %s: missing key %q", code, key))
+			}
+		}
+		for key := range messages {
+			if _, ok := base[key]; !ok {
+				panic(fmt.Sprintf("locale %s: unknown key %q", code, key))
+			}
+		}
+	}
+	return out
+}
 
 func systemLanguage() string {
 	for _, key := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
@@ -36,23 +109,20 @@ func Resolve(code string) string {
 	if code == "System" || code == "" {
 		return hostLanguage
 	}
-	return code
+	if _, ok := languageDirs[code]; ok {
+		return code
+	}
+	return "Zh"
 }
 
 func Text(language, key string) string {
-	row, ok := translations[key]
-	if !ok {
-		return key
+	if messages, ok := catalogs[language]; ok {
+		if value, ok := messages[key]; ok {
+			return value
+		}
 	}
-	switch language {
-	case "ZhHant":
-		return row[0]
-	case "En":
-		return row[1]
-	case "Ja":
-		return row[2]
-	case "Ru":
-		return row[3]
+	if value, ok := catalogs["Zh"][key]; ok {
+		return value
 	}
 	return key
 }

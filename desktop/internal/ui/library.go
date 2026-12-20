@@ -6,15 +6,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
-func (a *workspace) prefetch(ctx context.Context, p profile.Profile, cfg storage.Settings) (engine.ProviderReport, error) {
+func (a *workspace) prefetch(ctx context.Context, p profile.Profile, cfg model.Settings) (engine.ProviderReport, error) {
+	if strings.TrimSpace(p.UserAgent) == "" {
+		p.UserAgent = profile.ResolveUserAgent(cfg.UserAgent)
+	}
 	return a.core.Prefetch(ctx, p, cfg.DisableOverrides, func(current, total int) {
-		a.window.Post(func() {
+		a.update(func() {
 			if ctx.Err() == nil {
 				a.task.Set(fmt.Sprintf("预取 Provider · %d / %d", current, total))
 			}
@@ -32,9 +37,6 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 	activeKey := a.keys[active.ID]
 	if updated != nil && updated.ID == active.ID {
 		activeKey = key
-	}
-	if previous.Active != l.Active {
-		a.watch.monitor.Manual()
 	}
 	reload := current.Phase == engine.Running && (l.Active != previous.Active || updated != nil && updated.ID == active.ID)
 	a.run("校验并保存配置", func(ctx context.Context) (completion, error) {
@@ -67,7 +69,10 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 		if ctx.Err() != nil && !reload {
 			return nil, ctx.Err()
 		}
-		if err = l.Save(a.db); err != nil {
+		if err = l.Validate(); err == nil {
+			err = a.db.SaveProfiles(l)
+		}
+		if err != nil {
 			if reload {
 				undo, e := a.launch(a.background, old, oldKey, cfg, current.Preview)
 				return undo, errors.Join(err, e)
@@ -101,14 +106,25 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 	})
 }
 
-func (a *workspace) update(p profile.Profile) {
+func (a *workspace) updateProfile(p profile.Profile) {
 	key := a.keys[p.ID]
 	lib := a.library.Peek()
+	userAgent := a.cfg.Peek().UserAgent
 	a.run("更新订阅", func(ctx context.Context) (completion, error) {
-		fresh, err := profile.Fetch(ctx, p)
+		if p.Encrypted() && key == "" {
+			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
+				key = stored
+			}
+		}
+		fresh, err := profile.Fetch(ctx, p, userAgent)
 		if err != nil {
 			return nil, err
 		}
-		return func() { a.changeLibrary(lib.With(fresh), &fresh, key) }, nil
+		return func() {
+			if p.Encrypted() && key != "" {
+				a.keys[p.ID] = key
+			}
+			a.changeLibrary(lib.With(fresh), &fresh, key)
+		}, nil
 	})
 }

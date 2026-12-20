@@ -5,7 +5,7 @@ package main
 import (
 	"log"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/ui"
+	"github.com/YumeYucca/YumeBox/internal/ui"
 )
 
 func main() {

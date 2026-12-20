@@ -1,14 +1,12 @@
-//! `override <preview|compile|raw>` reads a compile request on stdin and writes a result document on
+//! `override <preview|compile>` reads a compile request on stdin and writes a result document on
 //! stdout; `override helper <yaml-parse|yaml-stringify>` is a raw YAML/JSON converter.
 //!
 //! Exit codes: 0 success, 1 usage/helper failure, 2 preview failure, 3 compile failure.
 
 use std::io::{self, Read, Write};
 
-use crate::compiler::{compile_raw_request, compile_request};
-use crate::compiler::result::{
-    compile_error_json, compile_raw_error_json, encode_compile_raw_result, encode_compile_result,
-};
+use crate::compiler::compile_request;
+use crate::compiler::result::{compile_error_json, encode_compile_result};
 use crate::engine::yaml::{parse_yaml_to_json_string, stringify_json_to_yaml_string};
 use crate::model::{CliMode, CompileRequest};
 
@@ -17,15 +15,14 @@ pub fn run_cli() -> i32 {
     let mode = match args.next().as_deref() {
         Some("preview") => CliMode::Preview,
         Some("compile") => CliMode::Compile,
-        Some("raw") => return run_raw(),
         Some("helper") => return run_helper(args.next().as_deref()),
         Some(other) => {
             let _ = writeln!(io::stderr(), "unknown command: {other}");
-            let _ = writeln!(io::stderr(), "usage: YumeOverride <preview|compile|raw>");
+            let _ = writeln!(io::stderr(), "usage: YumeOverride <preview|compile>");
             return 1;
         }
         None => {
-            let _ = writeln!(io::stderr(), "usage: YumeOverride <preview|compile|raw>");
+            let _ = writeln!(io::stderr(), "usage: YumeOverride <preview|compile>");
             return 1;
         }
     };
@@ -56,21 +53,6 @@ pub fn run_cli() -> i32 {
     } else {
         0
     }
-}
-
-// The desktop host consumes the result through a pipe, including for age sources.
-fn run_raw() -> i32 {
-    let result = serde_json::from_reader::<_, CompileRequest>(io::stdin().lock())
-        .map_err(|err| format!("decode override request: {err}"))
-        .and_then(compile_raw_request);
-    let (payload, status) = match result {
-        Ok(output) => (encode_compile_raw_result(output), 0),
-        Err(err) => (compile_raw_error_json(err), 3),
-    };
-    if writeln!(io::stdout(), "{payload}").is_err() {
-        return 3;
-    }
-    status
 }
 
 fn run_helper(helper_name: Option<&str>) -> i32 {

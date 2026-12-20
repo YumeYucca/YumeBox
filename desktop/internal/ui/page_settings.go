@@ -5,199 +5,270 @@ package ui
 import (
 	"context"
 	"strconv"
-	"time"
+	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/backup"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/controller"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/override"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/platform"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/internal/features/settings"
+	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/internal/model"
 
-	"github.com/egoist/mygo"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) settings() {
-	current := a.cfg.Peek()
-	draft := a.appearanceDraft(current)
-	if !a.tunAvailable(current.Kernel) && current.Network == platform.Tun {
-		current.Network = platform.CoreOnly
-	}
-	network := ui.NewSignal(current.Network)
-	ipv6 := ui.NewSignal(current.Tunnel.IPv6)
-	dns := ui.NewSignal(current.Tunnel.DNS)
-	stack := ui.NewSignal(current.Tunnel.Stack)
-	mtu := ui.NewSignal(strconv.Itoa(current.Tunnel.MTU))
-	if current.AccessMode == "" {
-		current.AccessMode = override.AccessAll
-	}
-	accessMode := ui.NewSignal(current.AccessMode)
-	accessList := ui.NewSignal(current.AccessList)
-	port := ui.NewSignal(strconv.Itoa(current.Port))
-	auto := ui.NewSignal(current.AutoStart)
-	updateOnStart := ui.NewSignal(current.UpdateOnStart)
-	notify := ui.NewSignal(current.Notify)
-	restart := ui.NewSignal(current.Restart)
-	login := ui.NewSignal(a.openAtLogin)
+type networkSettingsDraft struct {
+	network, stack, dnsMode, tunName, mtu, port, userAgent string
+	ipv6, dns, autoRoute, strictRoute, autoRedirect        bool
+	auto, updateOnStart, notify, restart, login, tray      bool
+	disabled                                               bool
+}
 
-	tray := ui.NewSignal(current.Tray)
-	disabled := ui.NewSignal(current.DisableOverrides)
-	ui.Row().Style(row).Children(func() {
-		a.settingsNavigation()
-		ui.Show(func() bool { tab := a.settingsTab.Get(); return tab == "网络与运行" || tab == "主题与首页" }, func() {
-			primary(a.tr("保存设置"), func() {
-				n, err := strconv.Atoi(port.Peek())
-				if err != nil || n < 1 || n > 65535 {
-					a.problem.Set("端口范围为 1–65535")
-					return
+func (a *workspace) newNetworkSettings() *networkSettingsDraft {
+	current := a.cfg.Peek()
+	d := &networkSettingsDraft{
+		network: current.Network, ipv6: current.Tunnel.IPv6, dns: current.Tunnel.DNS,
+		stack: current.Tunnel.Stack, mtu: strconv.Itoa(current.Tunnel.MTU),
+		tunName: current.Tunnel.Name, dnsMode: current.Tunnel.DNSMode,
+		autoRoute: current.Tunnel.AutoRoute, strictRoute: current.Tunnel.StrictRoute,
+		autoRedirect: current.Tunnel.AutoRedirect, port: strconv.Itoa(current.Port),
+		userAgent: current.UserAgent, auto: current.AutoStart, updateOnStart: current.UpdateOnStart,
+		notify: current.Notify, restart: current.Restart, login: a.openAtLogin,
+		tray: current.Tray, disabled: current.DisableOverrides,
+	}
+	if !a.tunAvailable(current.Kernel) && current.Network == model.Tun {
+		d.network = model.CoreOnly
+	}
+	return d
+}
+
+func (a *workspace) renderNetwork(c *ui.Context, pal *palette) {
+	d := a.settings.network
+	if d == nil {
+		d = a.newNetworkSettings()
+		a.settings.network = d
+	}
+	cfg := a.cfg.Peek()
+	modes := []string{model.System, model.CoreOnly}
+	if a.tunAvailable(cfg.Kernel) {
+		modes = append(modes, model.Tun)
+	} else if d.network == model.Tun {
+		d.network = model.CoreOnly
+	}
+
+	save := func() {
+		current := a.cfg.Peek()
+		previous := current
+		n, err := settings.ParsePort(d.port)
+		if err != nil {
+			a.problem.Set(err.Error())
+			a.settings.toast = err.Error()
+			a.invalidate()
+			return
+		}
+		if d.network == model.Tun && !a.tunAvailable(a.cfg.Peek().Kernel) {
+			a.problem.Set(a.tr("当前内核不支持 TUN"))
+			a.settings.toast = a.tr("当前内核不支持 TUN")
+			a.invalidate()
+			return
+		}
+		currentLogin := a.openAtLogin
+		openAtLogin := d.login
+		next := a.preferences()
+		next.UpdateOnStart, next.Notify, next.Restart = d.updateOnStart, d.notify, d.restart
+		next.Network, next.Port = d.network, n
+		next.UserAgent = strings.TrimSpace(d.userAgent)
+		if next.Network == model.Tun {
+			size, err := settings.ParseMTU(d.mtu)
+			if err != nil {
+				a.problem.Set(err.Error())
+				a.settings.toast = err.Error()
+				a.invalidate()
+				return
+			}
+			name := strings.TrimSpace(d.tunName)
+			if name == "" {
+				name = "Yume"
+			}
+			next.Tunnel = model.TunnelSettings{
+				Name: name, IPv6: d.ipv6, DNS: d.dns, Stack: d.stack, MTU: size,
+				AutoRoute: d.autoRoute, StrictRoute: d.strictRoute, AutoRedirect: d.autoRedirect,
+				DNSMode: d.dnsMode, FakeIPRange: current.Tunnel.FakeIPRange, FakeIPRange6: current.Tunnel.FakeIPRange6,
+			}
+		}
+		next.Tray, next.AutoStart, next.DisableOverrides = d.tray, d.auto, d.disabled
+		a.run("保存设置", func(ctx context.Context) (completion, error) {
+			if err := a.settingsSvc.Save(ctx, next, currentLogin, openAtLogin); err != nil {
+				return nil, err
+			}
+			return func() {
+				a.openAtLogin = openAtLogin
+				a.cfg.Set(next)
+				a.theme(next)
+				a.settings.toast = "设置已保存"
+				a.invalidate()
+				shouldRestart := a.local.Peek().Phase == engine.Running && !a.local.Peek().Preview &&
+					(previous.Kernel != next.Kernel || previous.Network != next.Network || previous.Port != next.Port ||
+						previous.Tunnel != next.Tunnel || previous.DisableOverrides != next.DisableOverrides)
+				if shouldRestart {
+					a.start(false)
+					a.notice.Set("设置已保存，正在应用")
+				} else {
+					a.notice.Set("设置已保存，网络选项在下次启动或重载时生效")
 				}
-				if network.Peek() == platform.Tun {
-					if !a.tunAvailable(a.cfg.Peek().Kernel) {
-						a.problem.Set(a.tr("当前内核不支持 TUN"))
-						return
-					}
-					if _, err := override.AccessRules(accessMode.Peek(), accessList.Peek()); err != nil {
-						a.problem.Set(err.Error())
-						return
-					}
-				}
-				currentLogin := a.openAtLogin
-				openAtLogin := login.Peek()
-				next := draft.apply(a.preferences())
-				next.AccessMode, next.AccessList = accessMode.Peek(), accessList.Peek()
-				next.UpdateOnStart, next.Notify, next.Restart = updateOnStart.Peek(), notify.Peek(), restart.Peek()
-				next.Network, next.Port = network.Peek(), n
-				if next.Network == platform.Tun {
-					size, err := strconv.Atoi(mtu.Peek())
-					if err != nil || size < 1280 || size > 9000 {
-						a.problem.Set("TUN MTU 范围为 1280–9000")
-						return
-					}
-					next.Tunnel = storage.TunnelSettings{IPv6: ipv6.Peek(), DNS: dns.Peek(), Stack: stack.Peek(), MTU: size}
-				}
-				next.Tray, next.AutoStart, next.DisableOverrides = tray.Peek(), auto.Peek(), disabled.Peek()
-				pic, data := draft.art.Peek(), draft.data
-				a.run("保存设置", func(context.Context) (completion, error) {
-					if len(data) > 0 {
-						path, err := backup.SaveWallpaper(a.db.Root, data)
-						if err != nil {
-							return nil, err
-						}
-						next.Wallpaper = path
-					}
-					previous := currentLogin
-					if previous != openAtLogin {
-						if err := mygo.App.SetOpenAtLogin(openAtLogin); err != nil {
-							return nil, err
-						}
-					}
-					if e := a.db.Save("settings", next); e != nil {
-						if previous != openAtLogin {
-							_ = mygo.App.SetOpenAtLogin(previous)
-						}
-						return nil, e
-					}
-					return func() {
-						a.openAtLogin = openAtLogin
-						a.cfg.Set(next)
-						a.theme(next)
-						if next.Source == "system" {
-							a.wallWatch.stamp = wallpaperStamp{}
-							a.wallWatch.next = time.Time{}
-						}
-						a.picture.Set(pic)
-						a.notice.Set("设置已保存，网络选项在下次启动或重载时生效")
-					}, nil
-				})
-			}).Disabled(a.busy)
+			}, nil
+		})
+	}
+
+	settingsGroup(c, pal, "", "", func() {
+		settingRow(c, pal, a.tr("保存更改"), a.tr("保存后按需重启内核以应用网络设置"), func() {
+			saveBtn := buttonElement(c, "save-network", a.tr("保存设置"), "", true, 30, 8, false, pal).Disabled(a.busy.Get())
+			if saveBtn.Clicked() {
+				save()
+			}
 		})
 	})
-	ui.DynamicOn(a.settingsTab.Get, func(tab string) {
-		ui.ScrollView().Style(stretch, s.Gap(14), pageIn).Children(func() {
-			switch tab {
-			case "网络与运行":
-				ui.Column().Style(card).Children(func() {
 
-					ui.Row().Style(row).Children(func() {
-						ui.Text(a.tr("运行模式"))
-						modes := []string{platform.System, platform.CoreOnly}
-						if a.tunAvailable(a.cfg.Peek().Kernel) {
-							modes = append(modes, platform.Tun)
-						} else if network.Peek() == platform.Tun {
-							network.Set(a.cfg.Peek().Network)
-						}
-						ui.SelectNamed(network, modes, a.tr).Style(stretch, selectStyle)
-						ui.Text(a.tr("混合端口"))
-						ui.TextInput(port).Style(s.Width(85))
-					})
-					ui.Show(func() bool { return network.Get() == platform.Tun }, func() {
-						ui.Row().Style(row).Children(func() {
-							ui.Select(stack, []string{"gvisor", "mixed", "system"}).Style(stretch)
-							ui.Text("MTU")
-							ui.TextInput(mtu).Style(s.Width(80))
-							ui.Switch(ipv6, "IPv6")
-							ui.Switch(dns, "DNS · 53")
-						})
-						ui.Text(a.tr("启动时请求系统授权。仅接管当前用户的流量。DNS 仅处理进入虚拟网卡的 53 端口请求。")).Style(muted)
-						a.accessEditor(accessMode, accessList)
-					})
-					ui.Switch(login, a.tr("登录系统时启动 YumeBox"))
-					ui.Switch(updateOnStart, a.tr("打开应用时更新当前订阅"))
-					ui.Switch(restart, a.tr("内核异常退出后尝试重启（最多 3 次）"))
-					ui.Switch(notify, a.tr("通知本机内核状态变化"))
-					ui.Switch(auto, a.tr("打开应用时自动启动当前配置"))
-					ui.Switch(tray, a.tr("关闭窗口后驻留托盘"))
-					ui.Switch(disabled, a.tr("禁用所有覆写"))
-					if a.core.Proxy.Pending() && a.local.Peek().Endpoint == "" {
-						action(a.tr("恢复系统代理"), func() {
-							a.run("恢复系统代理", func(ctx context.Context) (completion, error) {
-								return func() { a.notice.Set("已完成恢复检查") }, a.core.Proxy.Restore(ctx)
-							})
-						})
+	settingsGroup(c, pal, a.tr("运行模式"), "", func() {
+		settingRow(c, pal, a.tr("运行模式"), "", func() {
+			popup(c, "network-mode", &d.network, modes, a.tr, 180, pal)
+		})
+		settingRow(c, pal, a.tr("混合端口"), "", func() {
+			textField(c, "port", &d.port, "7890", 96, pal)
+		})
+		settingRow(c, pal, a.tr("自定义 User-Agent"), "", func() {
+			textField(c, "ua", &d.userAgent, a.tr("自定义 User-Agent"), 260, pal)
+		})
+	})
+
+	if d.network == model.Tun {
+		settingsGroup(c, pal, "TUN", "", func() {
+			settingRow(c, pal, a.tr("虚拟网卡"), "", func() {
+				textField(c, "tun-name", &d.tunName, "Yume", 150, pal)
+			})
+			settingRow(c, pal, a.tr("栈"), "", func() {
+				popup(c, "tun-stack", &d.stack, []string{"gvisor", "mixed", "system"}, func(v string) string {
+					return map[string]string{"gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
+				}, 130, pal)
+			})
+			settingRow(c, pal, "MTU", "", func() {
+				textField(c, "mtu", &d.mtu, "1500", 80, pal)
+			})
+			settingRow(c, pal, a.tr("DNS 模式"), "", func() {
+				popup(c, "dns-mode", &d.dnsMode, []string{"redir-host", "fake-ip"}, func(v string) string {
+					if v == "fake-ip" {
+						return "FakeIP"
 					}
+					return "RedirHost"
+				}, 130, pal)
+			})
+			settingRow(c, pal, a.tr("TUN 选项"), "", func() {
+				ui.Row(c).Gap(14).Wrap().AlignItems(ui.Center).Children(func() {
+					toggle(c.Key("auto-route"), &d.autoRoute, pal)
+					ui.Text(c, a.tr("自动路由")).FontSize(12.5).TextColor(pal.textMuted)
+					toggle(c.Key("strict-route"), &d.strictRoute, pal)
+					ui.Text(c, a.tr("严格路由")).FontSize(12.5).TextColor(pal.textMuted)
+					toggle(c.Key("auto-redirect"), &d.autoRedirect, pal)
+					ui.Text(c, a.tr("自动重定向")).FontSize(12.5).TextColor(pal.textMuted)
+					toggle(c.Key("tun-ipv6"), &d.ipv6, pal)
+					ui.Text(c, "IPv6").FontSize(12.5).TextColor(pal.textMuted)
+					toggle(c.Key("tun-dns"), &d.dns, pal)
+					ui.Text(c, "DNS · 53").FontSize(12.5).TextColor(pal.textMuted)
 				})
+			})
+		})
+	}
 
-			case "内核管理":
-				a.kernelCard()
-			case "主题与首页":
-				a.appearance(draft)
-			case "外部控制器":
-				ui.Column().Style(card).Children(func() {
-
-					ui.Text(a.tr("连接成功后暂停本机代理，断开时恢复之前的运行模式。")).Style(muted)
-					a.backendList()
-					ui.TextInput(a.address).OnChange(func() { a.secret.Set("") }).Label(a.tr("控制器地址")).Style(input)
-					ui.TextInput(a.secret).Password(true).Placeholder(a.tr("访问密钥")).Style(input)
-					ui.Row().Style(row).Children(func() {
-						a.keyActions(func() string {
-							c, err := controller.New(a.address.Peek(), "")
-							if err != nil {
-								return ""
-							}
-							return controllerKey(c.Endpoint())
-						}, a.secret)
+	settingsGroup(c, pal, a.tr("启动与行为"), "", func() {
+		settingRow(c, pal, a.tr("登录系统时启动 YumeBox"), "", func() {
+			toggle(c.Key("login"), &d.login, pal)
+		})
+		settingRow(c, pal, a.tr("打开应用时自动启动当前配置"), "", func() {
+			toggle(c.Key("auto-start"), &d.auto, pal)
+		})
+		settingRow(c, pal, a.tr("打开应用时更新当前订阅"), "", func() {
+			toggle(c.Key("update-start"), &d.updateOnStart, pal)
+		})
+		settingRow(c, pal, a.tr("内核异常退出后尝试重启（最多 3 次）"), "", func() {
+			toggle(c.Key("restart"), &d.restart, pal)
+		})
+		settingRow(c, pal, a.tr("通知本机内核状态变化"), "", func() {
+			toggle(c.Key("notify"), &d.notify, pal)
+		})
+		settingRow(c, pal, a.tr("关闭窗口后驻留托盘"), "", func() {
+			toggle(c.Key("tray"), &d.tray, pal)
+		})
+		settingRow(c, pal, a.tr("禁用所有覆写"), "", func() {
+			toggle(c.Key("no-overrides"), &d.disabled, pal)
+		})
+		if a.host.ProxyPending() && a.local.Peek().Endpoint == "" {
+			settingRow(c, pal, a.tr("检测到遗留系统代理"), "", func() {
+				b := actionBtn(c, "restore-proxy", a.tr("恢复系统代理"), pal).Disabled(a.busy.Get())
+				if b.Clicked() {
+					a.run("恢复系统代理", func(ctx context.Context) (completion, error) {
+						return func() { a.notice.Set("已完成恢复检查") }, a.host.RestoreProxy(ctx)
 					})
-					ui.Show(a.remote, func() {
-						ui.Text(a.connected).Style(muted)
-						action(a.tr("切换后端"), a.attachRemote).Disabled(a.busy)
-						action(a.tr("断开远端"), a.detach).Disabled(a.busy)
-					}, func() { action(a.tr("连接外部控制器"), a.attachRemote).Disabled(a.busy) })
-				})
+				}
+			})
+		}
+	})
+}
 
-			case "网络自动化":
-				a.wifiCard()
-			case "备份与恢复":
-				a.backupCard()
-			case "关于":
-				ui.Column().Style(card).Children(func() {
-					ui.Text("YumeBox Desktop · 0.1.0").Style(sectionTitle)
-					line(a.tr("内核"), a.kernelLabel())
-					line(a.tr("界面"), "MyGo Native UI · 1.0.0-beta.14")
-					line(a.tr("许可"), "AGPL-3.0-only")
-				})
-
+func (a *workspace) settingsExternalPage(c *ui.Context, pal *palette) {
+	settingsGroup(c, pal, a.tr("外部控制器"), a.tr("连接成功后暂停本机代理，断开时恢复之前的运行模式。"), func() {
+		settingRow(c, pal, a.tr("控制器地址"), "", func() {
+			in := textField(c, "address", a.address.Ptr(), a.tr("控制器地址"), 300, pal)
+			in.OnChange(func() { a.secret.Set("") })
+		})
+		settingRow(c, pal, a.tr("访问密钥"), "", func() {
+			secureField(c, "secret", a.secret.Ptr(), a.tr("访问密钥"), 300, pal)
+		})
+	})
+	a.backendList(c, pal)
+	ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+		a.keyActions(c, pal, func() string {
+			ctl, err := controller.New(a.address.Peek(), "")
+			if err != nil {
+				return ""
 			}
+			return secrets.ControllerKey(ctl.Endpoint())
+		}, a.secret)
+	})
+	if a.remote.Get() {
+		settingsGroup(c, pal, "", "", func() {
+			settingRow(c, pal, a.tr("已连接"), a.connected.Get(), func() {
+				b := primaryBtn(c, "attach-switch", a.tr("切换后端"), pal).Disabled(a.busy.Get())
+				if b.Clicked() {
+					a.attachRemote()
+				}
+				d := actionBtn(c, "detach", a.tr("断开远端"), pal).Disabled(a.busy.Get())
+				if d.Clicked() {
+					a.detach()
+				}
+			})
+		})
+	} else {
+		ui.Row(c).Children(func() {
+			b := primaryBtn(c, "attach", a.tr("连接外部控制器"), pal).Disabled(a.busy.Get())
+			if b.Clicked() {
+				a.attachRemote()
+			}
+		})
+	}
+}
+
+func (a *workspace) settingsAboutPage(c *ui.Context, pal *palette) {
+	settingsGroup(c, pal, "", "", func() {
+		settingRow(c, pal, a.tr("内核"), "", func() {
+			ui.Text(c, a.kernelLabel()).FontSize(13).TextColor(pal.textMuted)
+		})
+		settingRow(c, pal, a.tr("界面"), "", func() {
+			ui.Text(c, "MyGo Native UI · 1.0.0-beta.14").FontSize(13).TextColor(pal.textMuted)
+		})
+		settingRow(c, pal, a.tr("许可"), "", func() {
+			ui.Text(c, "AGPL-3.0-only").FontSize(13).TextColor(pal.textMuted)
+		})
+		settingRow(c, pal, "YumeBox", "", func() {
+			ui.Text(c, "0.1.0").FontSize(13).TextColor(pal.textMuted)
 		})
 	})
 }

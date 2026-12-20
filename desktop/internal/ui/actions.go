@@ -5,7 +5,7 @@ package ui
 import (
 	"context"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/controller"
+	"github.com/YumeYucca/YumeBox/internal/infra/controller"
 )
 
 func (a *workspace) operation(label string, fn func(context.Context, *controller.Client) error) {
@@ -32,10 +32,6 @@ func (a *workspace) operation(label string, fn func(context.Context, *controller
 }
 
 func (a *workspace) mode(mode string) {
-	if a.local.Peek().AccessMode != "" && mode != "rule" {
-		a.problem.Set("TUN 应用分流需要规则模式，请先在网络设置中关闭名单并重载")
-		return
-	}
 	if a.local.Peek().Preview {
 		return
 	}
@@ -45,6 +41,10 @@ func (a *workspace) mode(mode string) {
 }
 
 func (a *workspace) navigate(page string) {
+	if page == "设置" {
+		a.openSettings("")
+		return
+	}
 	a.page.Set(page)
 	a.problem.Set("")
 	a.notice.Set("")

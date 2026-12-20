@@ -2,12 +2,7 @@
 
 package ui
 
-import (
-	"fmt"
-	"strconv"
-
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
-)
+import "fmt"
 
 func formatBytes(n int64) string {
 	value := float64(n)
@@ -19,5 +14,3 @@ func formatBytes(n int64) string {
 	}
 	return "—"
 }
-
-func endpointLabel(st engine.State) string { return "127.0.0.1:" + strconv.Itoa(st.Port) }

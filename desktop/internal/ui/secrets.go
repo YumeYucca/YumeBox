@@ -4,23 +4,12 @@ package ui
 
 import (
 	"context"
-	"crypto/sha256"
-	"errors"
-	"fmt"
 	"strings"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
-// Use a separate key for each controller origin/path. Editing the address must
-// not silently forward a previously retrieved credential to a different host.
-func controllerKey(endpoint string) string {
-	return fmt.Sprintf("controller-%x", sha256.Sum256([]byte(endpoint)))
-}
-
-func (a *workspace) keyActions(key func() string, value *ui.Signal[string]) {
-	vault := mygo.Secrets.Service("com.github.yumeyucca.yumebox.desktop")
+func (a *workspace) keyActions(c *ui.Context, pal *palette, key func() string, value *Signal[string]) {
 	act := func(op string) {
 		id := key()
 		if id == "" {
@@ -32,30 +21,22 @@ func (a *workspace) keyActions(key func() string, value *ui.Signal[string]) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			var err error
 			switch op {
 			case "存入系统密钥环":
-				if data == "" {
-					return nil, errors.New("密钥为空")
+				if err := a.secrets.Set(ctx, id, data); err != nil {
+					return nil, err
 				}
-				err = vault.Set(id, []byte(data))
 			case "读取密钥":
-				var raw []byte
-				raw, err = vault.Get(id)
-				data = string(raw)
-				clear(raw)
+				raw, err := a.secrets.Get(ctx, id)
+				if err != nil {
+					return nil, err
+				}
+				data = raw
 			case "移除密钥":
-				err = vault.Delete(id)
+				if err := a.secrets.Delete(ctx, id); err != nil {
+					return nil, err
+				}
 				data = ""
-			}
-			if errors.Is(err, mygo.ErrSecretNotFound) {
-				return nil, errors.New("密钥环中没有此项")
-			}
-			if err != nil {
-				return nil, errors.New("系统密钥环不可用或已取消，可手动输入供本次会话使用")
-			}
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
 			}
 			return func() {
 				if key() == id {
@@ -66,6 +47,12 @@ func (a *workspace) keyActions(key func() string, value *ui.Signal[string]) {
 		})
 	}
 	for _, op := range []string{"读取密钥", "存入系统密钥环", "移除密钥"} {
-		action(a.tr(op), func() { act(op) }).Disabled(a.busy)
+		b := actionBtn(c, "key-"+op, a.tr(op), pal)
+		if a.busy.Get() {
+			b.Disabled(true)
+		}
+		if b.Clicked() {
+			act(op)
+		}
 	}
 }

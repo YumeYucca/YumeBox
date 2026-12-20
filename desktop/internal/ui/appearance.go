@@ -3,270 +3,162 @@
 package ui
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"image"
-	"os"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/backup"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/platform"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	"github.com/YumeYucca/YumeBox/internal/model"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"golang.org/x/image/draw"
 )
 
-// Only the sidebar samples the reduced copy. Cropping always uses the original.
-type artwork struct {
-	full  *ui.Bitmap
-	thumb *image.RGBA
-}
-
-func decodeArt(data []byte) (*artwork, error) {
-	original, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	size := original.Bounds().Size()
-	scale := float64(320) / float64(max(size.X, size.Y))
-	dst := image.NewRGBA(image.Rect(0, 0, max(1, int(float64(size.X)*scale)), max(1, int(float64(size.Y)*scale))))
-	draw.ApproxBiLinear.Scale(dst, dst.Bounds(), original, original.Bounds(), draw.Src, nil)
-	return &artwork{ui.NewBitmap(original), dst}, nil
-}
-
-func (p *artwork) toned(cfg storage.Appearance) *ui.Bitmap {
-	dst := image.NewRGBA(p.thumb.Bounds())
-	// Saturate around luma, then adjust contrast around middle gray.
-	channel := func(c, grey float64) byte {
-		v := grey + (c-grey)*cfg.Saturation
-		return byte(min(255, max(0, (v-127.5)*cfg.Contrast+127.5+cfg.Brightness*110)))
-	}
-	for i := 0; i < len(dst.Pix); i += 4 {
-		src := p.thumb.Pix[i : i+4]
-		r, g, b := float64(src[0]), float64(src[1]), float64(src[2])
-		grey := .2126*r + .7152*g + .0722*b
-		dst.Pix[i], dst.Pix[i+1], dst.Pix[i+2], dst.Pix[i+3] = channel(r, grey), channel(g, grey), channel(b, grey), src[3]
-	}
-	return ui.NewBitmap(dst)
-}
-
-func grain() *ui.Bitmap {
-	dst := image.NewRGBA(image.Rect(0, 0, 512, 768))
-	state := uint32(42)
-	for i := 0; i < len(dst.Pix); i += 4 {
-		state = state*1664525 + 1013904223
-		c := byte(state >> 24)
-		dst.Pix[i], dst.Pix[i+1], dst.Pix[i+2], dst.Pix[i+3] = c, c, c, 255
-	}
-	return ui.NewBitmap(dst)
-}
-
-var texture = grain()
-
-func loadArt(path string) (*artwork, []byte, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, nil, fmt.Errorf("请选择普通图片文件")
-	}
-	var b backup.Bundle
-	if err := b.LoadWallpaper(path); err != nil {
-		return nil, nil, err
-	}
-	pic, err := decodeArt(b.Wallpaper)
-	return pic, b.Wallpaper, err
-}
-
 type appearanceDraft struct {
-	theme, language, source, blend, quote, author                      *ui.Signal[string]
-	accent                                                             *ui.Signal[s.Color]
-	flat, still, classic, noLens                                       *ui.Signal[bool]
-	zoom, x, y, blur, noise, brightness, contrast, saturation, clarity *ui.Signal[float64]
-	art                                                                *ui.Signal[*artwork]
-	path                                                               string
-	data                                                               []byte
+	theme, language, blend, quote, author                  string
+	accent                                                 ui.Color
+	flat, still, classic, noLens                           bool
+	blur, noise, brightness, contrast, saturation, clarity float64
 }
 
-func (a *workspace) appearanceDraft(current storage.Settings) *appearanceDraft {
+func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
 	if current.Language == "" {
 		current.Language = "System"
 	}
 	return &appearanceDraft{
-		theme: ui.NewSignal(current.Theme), language: ui.NewSignal(current.Language), source: ui.NewSignal(current.Source), blend: ui.NewSignal(current.Blend), quote: ui.NewSignal(current.Quote), author: ui.NewSignal(current.Author), accent: ui.NewSignal(s.Hex(current.Accent)),
-		flat: ui.NewSignal(current.Flat), still: ui.NewSignal(current.Still), classic: ui.NewSignal(current.Classic), noLens: ui.NewSignal(current.NoLens),
-		zoom: ui.NewSignal(current.Zoom), x: ui.NewSignal(current.BiasX), y: ui.NewSignal(current.BiasY), blur: ui.NewSignal(current.Blur), noise: ui.NewSignal(current.Noise), brightness: ui.NewSignal(current.Brightness), contrast: ui.NewSignal(current.Contrast), saturation: ui.NewSignal(current.Saturation), clarity: ui.NewSignal(current.Clarity),
-		art: ui.NewSignal(a.picture.Peek()), path: current.Wallpaper,
+		theme: current.Theme, language: current.Language, blend: current.Blend,
+		quote: current.Quote, author: current.Author, accent: ui.Hex(current.Accent),
+		flat: current.Flat, still: current.Still, classic: current.Classic, noLens: current.NoLens,
+		blur: current.Blur, noise: current.Noise, brightness: current.Brightness,
+		contrast: current.Contrast, saturation: current.Saturation, clarity: current.Clarity,
 	}
 }
 
-func (d *appearanceDraft) apply(cfg storage.Settings) storage.Settings {
-	cfg.Appearance = storage.Appearance{Language: d.language.Get(), Source: d.source.Get(), Blend: d.blend.Get(), Classic: d.classic.Get(), Still: d.still.Get(), NoLens: d.noLens.Get(), Zoom: d.zoom.Get(), BiasX: d.x.Get(), BiasY: d.y.Get(), Blur: d.blur.Get(), Noise: d.noise.Get(), Brightness: d.brightness.Get(), Contrast: d.contrast.Get(), Saturation: d.saturation.Get(), Clarity: d.clarity.Get()}
-	c := d.accent.Get()
-	cfg.Accent = fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B)
-	cfg.Theme, cfg.Quote, cfg.Author, cfg.Flat, cfg.Wallpaper = d.theme.Get(), d.quote.Get(), d.author.Get(), d.flat.Get(), d.path
+func (d *appearanceDraft) apply(cfg model.Settings) model.Settings {
+	cfg.Appearance = model.Appearance{
+		Language: d.language, Blend: d.blend, Classic: d.classic, Still: d.still, NoLens: d.noLens,
+		Blur: d.blur, Noise: d.noise, Brightness: d.brightness, Contrast: d.contrast,
+		Saturation: d.saturation, Clarity: d.clarity,
+	}
+	cfg.Accent = fmt.Sprintf("#%02X%02X%02X", d.accent.R, d.accent.G, d.accent.B)
+	cfg.Theme, cfg.Quote, cfg.Author, cfg.Flat = d.theme, d.quote, d.author, d.flat
 	return cfg
 }
 
-func (d *appearanceDraft) choose(source string, pic *artwork, data []byte) {
-	d.path, d.data = "", data
-	d.source.Set(source)
-	d.art.Set(pic)
-	d.zoom.Set(1)
-	d.x.Set(0)
-	d.y.Set(0)
-	if source == "moe" {
-		d.y.Set(-.58)
+func (a *workspace) appearancePage(c *ui.Context, pal *palette) {
+	d := a.settings.appearance
+	if d == nil {
+		d = a.appearanceDraft(a.cfg.Peek())
+		a.settings.appearance = d
 	}
-}
-
-func (a *workspace) appearance(d *appearanceDraft) {
-	chooseFile := func(path string) {
-		a.run("读取壁纸", func(ctx context.Context) (completion, error) {
-			source := "file"
-			if path == "" {
-				found, err := platform.Wallpaper(ctx)
-				if err != nil {
-					return nil, err
-				}
-				source, path = "system", found
-			}
-			pic, data, err := loadArt(path)
-			if err != nil {
+	save := func() {
+		previous := a.cfg.Peek()
+		next := d.apply(a.preferences())
+		login := a.openAtLogin
+		a.run("保存设置", func(ctx context.Context) (completion, error) {
+			if err := a.settingsSvc.Save(ctx, next, login, login); err != nil {
 				return nil, err
 			}
-			return func() { d.choose(source, pic, data) }, nil
+			return func() {
+				languageChanged := previous.Language != next.Language
+				a.cfg.Set(next)
+				a.theme(next)
+				a.settings.toast = "设置已保存"
+				a.invalidate()
+				if languageChanged && a.setWin != nil {
+					w := a.setWin
+					a.setWin = nil
+					w.Close()
+					a.openSettings("主题与首页")
+				}
+			}, nil
 		})
 	}
-	slider := func(key string, v *ui.Signal[float64], lo, hi, step float64) {
-		ui.Row().Style(row, s.Height(26)).Children(func() {
-			ui.Text(a.tr(key)).Style(s.Width(92), s.SingleLine(true))
-			ui.StepSlider(v, lo, hi, step).Label(a.tr(key)).Style(stretch)
-			ui.Text(func() string { return fmt.Sprintf("%.4g", v.Get()) }).Style(muted, s.Width(46))
+	sliderRow := func(label, key string, v *float64, lo, hi, step float64) {
+		settingRow(c, pal, a.tr(label), "", func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				slider(c, key, v, lo, hi, 240, pal)
+				ui.Text(c, fmt.Sprintf("%.4g", *v)).FontSize(12).TextColor(pal.textMuted).Width(42)
+			})
 		})
 	}
-	ui.Column().Style(card).Children(func() {
-		ui.Row().Style(row).Children(func() {
-			symbol("sparkles", 16)
-			ui.SelectNamed(d.theme, []string{"跟随系统", "浅色", "深色"}, a.tr).Style(stretch)
-			ui.Text(a.tr("语言")).Style(muted)
-			ui.SelectNamed(d.language, []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
-				return map[string]string{"System": a.tr("跟随系统"), "Zh": "简体中文", "ZhHant": "繁體中文", "En": "English", "Ja": "日本語", "Ru": "Русский"}[v]
-			}).Label(a.tr("语言")).Style(stretch)
-		})
-		ui.Row().Style(row).Children(func() {
-			ui.Text(a.tr("强调色")).Style(muted)
-			for _, color := range []string{"#007339", "#4378BC", "#7855B7", "#BE5378"} {
-				ui.Button("").Label(color).Style(touch, s.Width(26), s.Height(26), s.Padding(0), s.BorderWidth(0), s.Radius(13), s.Background(s.Hex(color))).OnClick(func() { d.accent.Set(s.Hex(color)) })
-			}
-			ui.ColorWell(d.accent).Label(a.tr("强调色"))
-		})
-		preview := func() {
-			ui.DynamicOn(func() storage.Settings { return d.apply(storage.Defaults()) }, func(cfg storage.Settings) {
-				size := a.window.Size().Get()
-				// Keep this preview proportional to the visible desktop surface.
-				w, h := float32(size.Width), float32(size.Height)
-				rail := float32(198)
-				if w < 800 {
-					rail = 0
-					h -= 66
-				} else if w < 1100 || a.collapsed.Peek() {
-					rail = 76
-				}
-				scale := min(228/max(1, h), .47)
-				if w >= 1020 {
-					scale = min(scale, 410/w)
-				} else {
-					scale = min(scale, 470/w)
-				}
-				ui.Row().Style(s.Width(w*scale), s.Height(h*scale), s.NoShrink(true), s.Align(s.Stretch), s.Overflow(s.Clip), s.Radius(18), s.Background(sheet), softShadow).Children(func() {
-					if rail > 0 {
-						ui.Box().Style(s.Width(rail*scale), s.Overflow(s.Clip), s.Align(s.Center), s.Padding(12, 0)).Children(func() {
-							a.glassLayer(cfg, d.art.Get())
-							ui.Image(icon).Style(s.Width(18), s.Height(18))
-							if rail > 100 {
-								ui.Text(func() string { return a.clock.Get().Format("15:04") }).Style(s.FontWeight(s.Bold), s.FontSize(14), s.TextColor(white), s.Margin(8, 0))
-							}
-						})
-					}
-					ui.Box().Style(stretch, s.Overflow(s.Clip)).Children(func() {
-						a.art(cfg, func() *ui.Bitmap { return d.art.Get().full })
-						ui.Box().Style(overlay, ui.GradientFill(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{{At: .45, Color: s.Transparent}, {At: 1, Color: s.Hex("#121c37aa")}}}))
-						ui.Text(greeting(a.clock.Peek())).Style(s.Position(s.Absolute), s.Bottom(46), s.Left(13), s.FontSize(19), s.FontWeight(s.Bold), s.TextColor(white))
-						ui.Row().Style(s.Position(s.Absolute), s.Bottom(10), s.Left(10), s.Right(10), s.Radius(9), s.Height(27), s.Background(sheet.Alpha(.87)), s.Padding(0, 8), s.Align(s.Center)).Children(func() {
-							symbol("settings-2", 13)
-							ui.Spacer()
-							ui.Box().Style(s.Width(55), s.Height(16), s.Radius(8), s.Background(s.Hex(cfg.Accent)))
-						})
-					})
-				})
-			})
-		}
-		controls := func() {
-			ui.Row().Style(row).Children(func() {
-				for _, choice := range []struct {
-					id, key string
-					fn      func()
-				}{
-					{"sky", "晴空", func() { d.choose("sky", sky, nil) }}, {"moe", "原版", func() { d.choose("moe", wallpaper, nil) }}, {"system", "系统壁纸", func() { chooseFile("") }}, {"file", "选择图片", func() { a.pick(a.tr("选择图片"), chooseFile) }},
-				} {
-					action(a.tr(choice.key), choice.fn).Style(s.Dynamic(func() s.Attr {
-						if d.source.Get() == choice.id {
-							return s.Of(s.Background(accent.Alpha(.15)), s.TextColor(accent))
-						}
-						return s.Background(wash)
-					})).Disabled(a.busy)
-				}
-				ui.Spacer()
-				action(a.tr("重置"), func() { d.zoom.Set(1); d.x.Set(0); d.y.Set(0) })
-			})
-			slider("缩放", d.zoom, 1, 4, .01)
-			slider("水平偏移", d.x, -1, 1, .01)
-			slider("垂直偏移", d.y, -1, 1, .01)
-		}
-		ui.DynamicOn(func() [2]float32 {
-			size := a.window.Size().Get()
-			return [2]float32{float32(size.Width), float32(size.Height)}
-		}, func(_ [2]float32) {
-			if a.window.Size().Peek().Width >= 1070 && (a.language() == "Zh" || a.language() == "ZhHant") {
-				ui.Row().Style(row, s.Gap(22)).Children(func() { preview(); ui.Column().Style(stretch, s.Gap(17)).Children(controls) })
-			} else {
-				ui.Column().Style(s.Align(s.Center)).Children(preview)
-				controls()
+
+	settingsGroup(c, pal, "", "", func() {
+		settingRow(c, pal, a.tr("保存更改"), a.tr("保存后立即应用主题与外观设置"), func() {
+			saveBtn := buttonElement(c, "save-appearance", a.tr("保存设置"), "", true, 30, 8, false, pal).Disabled(a.busy.Get())
+			if saveBtn.Clicked() {
+				save()
 			}
 		})
 	})
-	ui.Column().Style(card).Children(func() {
-		ui.Row().Style(row).Children(func() {
-			ui.Text("Liquid Glass").Style(sectionTitle, stretch)
-			ui.Switch(d.classic, a.tr("经典首页"))
-			ui.Switch(d.still, a.tr("减少动效"))
+
+	settingsGroup(c, pal, "", "", func() {
+		settingRow(c, pal, a.tr("主题"), "", func() {
+			segmented(c, "theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
+				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})
 		})
-		ui.Row().Style(row).Children(func() {
-			ui.Switch(d.flat, a.tr("降低透明度"))
-			ui.Switch(d.noLens, a.tr("关闭透镜"))
-			ui.Select(d.blend, storage.Blends).Label(a.tr("混合模式")).Style(stretch)
+		settingRow(c, pal, a.tr("语言"), "", func() {
+			popup(c, "language", &d.language, []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
+				return map[string]string{"System": a.tr("跟随系统"), "Zh": "简体中文", "ZhHant": "繁體中文", "En": "English", "Ja": "日本語", "Ru": "Русский"}[v]
+			}, 160, pal)
 		})
-		slider("清晰度", d.clarity, 0, 1, .01)
-		slider("模糊半径", d.blur, 0, 100, 1)
-		slider("噪点", d.noise, 0, .1, .0005)
-		slider("亮度", d.brightness, -1, 1, .01)
-		slider("对比度", d.contrast, 0, 3, .01)
-		slider("饱和度", d.saturation, 0, 3, .01)
-		action(a.tr("重置"), func() {
-			defaults := storage.MoeDefaults()
-			d.clarity.Set(defaults.Clarity)
-			d.blur.Set(defaults.Blur)
-			d.noise.Set(defaults.Noise)
-			d.brightness.Set(defaults.Brightness)
-			d.contrast.Set(defaults.Contrast)
-			d.saturation.Set(defaults.Saturation)
-			d.blend.Set(defaults.Blend)
+		settingRow(c, pal, a.tr("强调色"), "", func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				for _, color := range []string{"#007339", "#4378BC", "#7855B7", "#BE5378"} {
+					color := color
+					selected := d.accent == ui.Hex(color)
+					b := ui.ButtonBase(c.Key("accent-"+color)).Label(color).Size(22, 22).Padding(0).Radius(11).Background(ui.Hex(color))
+					if selected {
+						b.Border(2, pal.card).Shadow(0, 0, 0, 0, ui.Transparent)
+					}
+					if b.Hovered() || selected {
+						b.Shadow(0, 0, 0, 1.5, pal.accent.Alpha(0.45))
+					}
+					if b.Clicked() {
+						d.accent = ui.Hex(color)
+					}
+				}
+				ui.ColorWell(c, &d.accent).Label(a.tr("强调色"))
+			})
 		})
-		ui.TextInput(d.quote).Placeholder(a.tr("首页文案"))
-		ui.TextInput(d.author).Placeholder(a.tr("作者"))
+	})
+
+	settingsGroup(c, pal, "Liquid Glass", "", func() {
+		settingRow(c, pal, a.tr("经典首页"), "", func() {
+			toggle(c.Key("classic"), &d.classic, pal)
+		})
+		settingRow(c, pal, a.tr("减少动效"), "", func() {
+			toggle(c.Key("still"), &d.still, pal)
+		})
+		settingRow(c, pal, a.tr("降低透明度"), "", func() {
+			toggle(c.Key("flat"), &d.flat, pal)
+		})
+		settingRow(c, pal, a.tr("关闭透镜"), "", func() {
+			toggle(c.Key("no-lens"), &d.noLens, pal)
+		})
+		settingRow(c, pal, a.tr("混合模式"), "", func() {
+			popup(c, "blend", &d.blend, model.Blends, func(v string) string { return v }, 180, pal)
+		})
+		sliderRow("清晰度", "clarity", &d.clarity, 0, 1, .01)
+		sliderRow("模糊半径", "blur", &d.blur, 0, 100, 1)
+		sliderRow("噪点", "noise", &d.noise, 0, .1, .0005)
+		sliderRow("亮度", "brightness", &d.brightness, -1, 1, .01)
+		sliderRow("对比度", "contrast", &d.contrast, 0, 3, .01)
+		sliderRow("饱和度", "saturation", &d.saturation, 0, 3, .01)
+		settingRow(c, pal, a.tr("重置"), a.tr("恢复 Liquid Glass 默认参数"), func() {
+			b := actionBtn(c, "glass-reset", a.tr("重置"), pal)
+			if b.Clicked() {
+				defaults := model.MoeDefaults()
+				d.clarity, d.blur, d.noise = defaults.Clarity, defaults.Blur, defaults.Noise
+				d.brightness, d.contrast, d.saturation = defaults.Brightness, defaults.Contrast, defaults.Saturation
+				d.blend = defaults.Blend
+			}
+		})
+	})
+
+	settingsGroup(c, pal, a.tr("首页文案"), "", func() {
+		settingRow(c, pal, a.tr("首页文案"), "", func() {
+			textField(c, "quote", &d.quote, a.tr("首页文案"), 300, pal)
+		})
+		settingRow(c, pal, a.tr("作者"), "", func() {
+			textField(c, "author", &d.author, a.tr("作者"), 220, pal)
+		})
 	})
 }

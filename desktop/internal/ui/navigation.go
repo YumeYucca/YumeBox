@@ -3,101 +3,80 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	"strings"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// Keep the same crop when moving between the overview and a tool. Fade the
-// illustration toward the reading column, leaving the toolbar legible.
-func (a *workspace) pagePaper() {
-	ui.DynamicOn(a.cfg.Get, func(cfg storage.Settings) {
-		if cfg.Flat {
-			return
-		}
-		a.art(cfg, func() *ui.Bitmap { return a.picture.Get().full })
-		ui.Box().Style(overlay, ui.GradientFill(ui.LinearGradient{Angle: 122, Stops: []ui.GradientStop{
-			{At: 0, Color: surface.Alpha(.99)},
-			{At: .38, Color: surface.Alpha(.92)},
-			{At: .72, Color: surface.Alpha(.76)},
-			{At: 1, Color: surface.Alpha(.61)},
-		}}))
-		ui.Box().Style(overlay, ui.GradientFill(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
-			{At: 0, Color: surface.Alpha(.04)},
-			{At: .38, Color: surface.Alpha(.18)},
-			{At: 1, Color: surface.Alpha(.78)},
-		}}))
-	})
-}
-
 type navigationItem struct{ title, icon string }
 
-var settingsPages = []navigationItem{
-	{"网络与运行", "settings-2"}, {"主题与首页", "sparkles"}, {"内核管理", "atom"},
-	{"外部控制器", "link"}, {"网络自动化", "wifi-cog"}, {"备份与恢复", "arrow-down-up"}, {"关于", "house"},
+// settingsPage is a page of the Settings window.
+type settingsPage struct {
+	id       string
+	title    string
+	keywords string
+	icon     *ui.SVG
 }
 
-func (a *workspace) settingsNavigation() {
-	ui.DynamicOn(func() bool {
-		width := a.window.Size().Get().Width
-		if width >= 1100 && !a.collapsed.Get() {
-			width -= 198
-		} else if width >= 800 {
-			width -= 76
+var settingsPages = []settingsPage{
+	{"network", "网络与运行", "network port tun dns proxy 网络 端口 代理 启动 托盘 内核", glyph("f7-gear-alt")},
+	{"appearance", "主题与首页", "appearance theme language accent glass 主题 语言 强调色 外观 首页", glyph("f7-paintbrush")},
+	{"kernels", "内核管理", "kernel alpha meta mihomo 内核", glyph("f7-slider-horizontal-3")},
+	{"controller", "外部控制器", "controller remote backend 控制器 后端 远程", glyph("f7-desktopcomputer")},
+	{"backup", "备份与恢复", "backup restore export import 备份 恢复 导出", glyph("f7-doc-on-doc")},
+	{"about", "关于", "about version license 关于 版本 许可", glyph("f7-list-bullet-indent")},
+}
+
+func (a *workspace) settingsPage(id string) settingsPage {
+	for _, page := range settingsPages {
+		if page.id == id {
+			return page
 		}
-		switch a.language() {
-		case "Zh", "ZhHant":
-			return width >= 906
-		case "Ja":
-			return width >= 1100
-		case "En":
-			return width >= 1190
-		default:
-			return width >= 1320
-		}
-	}, func(expand bool) {
-		if expand {
-			a.tabBar(settingsPages, func() int {
-				for i, item := range settingsPages {
-					if item.title == a.settingsTab.Get() {
-						return i
+	}
+	return settingsPages[0]
+}
+
+func (a *workspace) tabBar(c *ui.Context, pal *palette, items []navigationItem, active int, selectTab func(int)) {
+	track, thumb := ui.RGBA(0, 0, 0, 0.06), ui.Hex("#ffffff")
+	if pal.dark {
+		track, thumb = ui.RGBA(255, 255, 255, 0.07), ui.RGBA(255, 255, 255, 0.2)
+	}
+	ui.Row(c).Shrink(0).Height(32).Padding(2).Radius(8).Background(track).AlignItems(ui.Center).Children(func() {
+		for index, item := range items {
+			index := index
+			label := a.tr(item.title)
+			btn := ui.ButtonBase(c.Key("tab-"+item.title)).Label(label).Height(28).Radius(6).Padding(0, 12).Gap(7).AlignItems(ui.Center)
+			if index == active {
+				btn.Background(thumb)
+				if pal.dark {
+					btn.Shadow(0, 1, 1, 0, ui.RGBA(0, 0, 0, 0.25))
+				} else {
+					btn.Shadow(0, 0.5, 1.5, 0, ui.RGBA(0, 0, 0, 0.16)).Shadow(0, 0, 0, 0.5, ui.RGBA(0, 0, 0, 0.04))
+				}
+				btn.TextColor(pal.text)
+			} else {
+				btn.Background(ui.Transparent).TextColor(pal.textMuted)
+				if btn.Hovered() {
+					btn.TextColor(pal.text)
+				}
+			}
+			btn.Children(func() {
+				if item.icon != "" {
+					if ic, ok := symbols[item.icon]; ok {
+						ui.Icon(c, ic).Size(14, 14)
+					} else {
+						symbol(c, item.icon, 14)
 					}
 				}
-				return 0
-			}, func(i int) { a.settingsTab.Set(settingsPages[i].title) })
-			ui.Spacer()
-			return
+				ui.Text(c, label).FontSize(12.5).FontWeight(500).SingleLine()
+			})
+			if btn.Clicked() && index != active {
+				selectTab(index)
+			}
 		}
-		names := make([]string, len(settingsPages))
-		for i, item := range settingsPages {
-			names[i] = item.title
-		}
-		ui.SelectNamed(a.settingsTab, names, a.tr).Style(stretch, selectStyle)
 	})
 }
 
-var selectStyle = s.Of(s.Height(40), s.Radius(13), s.BorderWidth(1), s.BorderColor(edge), s.Background(sheet.Alpha(.92)), s.TextColor(ink))
-
-func (a *workspace) tabBar(items []navigationItem, active func() int, selectTab func(int)) {
-	ui.Row().Style(row, s.AlignSelf(s.Start), s.NoShrink(true), s.Gap(3), s.Padding(4), s.Height(44), s.Radius(16), s.Background(sheet.Alpha(.85)), s.BorderWidth(1), s.BorderColor(edge), softShadow).Children(func() {
-		for index, item := range items {
-			label := a.tr(item.title)
-			ui.Button("").Label(label).Style(touch, s.Gap(7), s.Height(34), s.Radius(12), s.BorderWidth(0), s.Padding(0, 11), s.Dynamic(func() s.Attr {
-				if index == active() {
-					return s.Of(s.Background(accent.Alpha(.14)), s.TextColor(accent), s.Hover(s.Background(accent.Alpha(.14))))
-				}
-				return s.Of(s.Background(s.Transparent), s.TextColor(ink), s.Hover(s.Background(wash)))
-			})).OnClick(func() {
-				if index != active() {
-					selectTab(index)
-				}
-			}).Children(func() {
-				ui.Row().Style(row, s.Gap(7), s.FontWeight(s.Medium)).Children(func() {
-					ui.Show(func() bool { return a.window.Size().Get().Width >= 760 }, func() { symbol(item.icon, 16) })
-					ui.Text(label).Style(s.FontSize(13), s.SingleLine(true))
-				})
-			})
-		}
-	})
+func containsFold(haystack, needle string) bool {
+	return strings.Contains(strings.ToLower(haystack), strings.ToLower(needle))
 }

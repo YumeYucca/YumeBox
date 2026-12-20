@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/controller"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/proxy"
-	engine "github.com/YumeYucca/YumeBox-Desktop/internal/runtime"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/traffic"
+	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/internal/traffic"
 
 	"github.com/egoist/mygo"
 )
@@ -37,7 +37,7 @@ func (a *workspace) run(title string, work func(context.Context) (completion, er
 			cancel()
 			return
 		}
-		a.window.Post(func() {
+		a.update(func() {
 			defer cancel()
 			if a.background.Err() != nil {
 				return
@@ -55,6 +55,9 @@ func (a *workspace) run(title string, work func(context.Context) (completion, er
 			}
 			if err != nil && !errors.Is(err, context.Canceled) {
 				a.problem.Set(err.Error())
+				if a.setWin != nil {
+					a.settings.toast = err.Error()
+				}
 			}
 		})
 	}()
@@ -63,25 +66,26 @@ func (a *workspace) run(title string, work func(context.Context) (completion, er
 func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engine.State, remote bool) {
 	a.changed++
 	a.failures = 0
+	a.stopLogs()
 	a.client = c
+	if c != nil {
+		a.startLogs(c)
+	}
 	if remote && c != nil {
 		a.connected.Set(c.Endpoint())
 	} else {
 		a.connected.Set("")
 	}
 	if a.tray != nil {
-		a.tray.SetToolTip("YumeBox Desktop")
+		a.tray.SetToolTip("YumeBox")
 	}
 	if a.cfg.Peek().Notify && local.Phase != a.local.Peek().Phase && !local.Preview && !a.local.Peek().Preview {
-		_ = mygo.NewNotification(mygo.NotificationOptions{Title: "YumeBox Desktop", Body: "本机内核 · " + string(local.Phase)}).Show()
+		_ = mygo.NewNotification(mygo.NotificationOptions{Title: "YumeBox", Body: "本机内核 · " + string(local.Phase)}).Show()
 	}
 	a.local.Set(local)
 	m := &traffic.Metrics{}
 	if !remote && !a.remote.Peek() {
 		m.History = a.metrics.Peek().History
-	}
-	if remote != a.remote.Peek() {
-		a.resetWatch()
 	}
 	a.remote.Set(remote)
 	a.metrics.Set(m)

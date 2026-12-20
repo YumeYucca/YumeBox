@@ -1,0 +1,15 @@
+{
+  "仅运行内核": "Core only",
+  "内置": "Bundled",
+  "切换内核": "Switching core",
+  "地理数据": "Geo data",
+  "恢复内置": "Restore default",
+  "打开数据目录": "Open folder",
+  "数据目录": "Data directory",
+  "本地更新": "Updated",
+  "热重载": "Hot reload",
+  "系统代理": "System proxy",
+  "缺失": "Missing",
+  "请先切换到系统代理或仅运行内核": "Select system proxy or core only first",
+  "资源库": "Library"
+}

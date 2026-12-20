@@ -1,10 +1,10 @@
 {
-  "name": "YumeBox Desktop",
-  "slug": "yumebox-desktop",
-  "identifier": "com.github.yumeyucca.yumebox.desktop",
+  "name": "YumeBox",
+  "slug": "yumebox",
+  "identifier": "com.github.yumeyucca.yumebox",
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
-  "resources": ["build/mihomo", "build/yumebox-service", "build/override", "build/geo", "LICENSE"],
-  "resourcesExclude": ["nav", "builtin", "*.png", "*.webp", "*.jpg"],
+  "resources": ["build/mihomo-alpha", "build/mihomo-meta", "build/liboverride.so", "build/geo", "LICENSE"],
+  "resourcesExclude": ["nav", "builtin", "icons", "*.png", "*.webp", "*.jpg"],
   "icon": "resources/icon.png"
 }

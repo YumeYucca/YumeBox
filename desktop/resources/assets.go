@@ -6,7 +6,7 @@ import (
 	"embed"
 )
 
-// Files contains the artwork, navigation icons and bundled override templates.
+// Files contains the icons and bundled override templates.
 //
-//go:embed icon.png wallpaper.jpg sky.webp nav/*.svg builtin/*.yaml builtin/*.js
+//go:embed icon.png nav/*.svg icons/*.svg builtin/*.yaml builtin/*.js
 var Files embed.FS

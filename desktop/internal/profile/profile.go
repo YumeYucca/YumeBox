@@ -4,135 +4,39 @@ package profile
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/storage"
+	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/google/uuid"
 )
 
-const MaxSize = 32 << 20
+const MaxSize = model.MaxSize
 
-type Override struct {
-	ID, Name, Ext, Text string
-	Disabled            bool
-}
-type Profile struct {
-	Files                                                           map[string][]byte `json:",omitempty"`
-	ID                                                              string
-	Name, Source, UserAgent, AndroidType                            string
-	Interval, Upload, Download, Total, Expire, CreatedAt, UpdatedAt int64
-	Content                                                         []byte
-	Overrides                                                       []Override
+const DefaultUserAgent = "ClashMetaForAndroid/2.11.33"
+
+// ResolveUserAgent returns the configured global User-Agent or the shared
+// default recognized by subscription providers.
+func ResolveUserAgent(configured string) string {
+	if agent := strings.TrimSpace(configured); agent != "" {
+		return agent
+	}
+	return DefaultUserAgent
 }
 
-func (p Profile) Encrypted() bool {
-	return bytes.HasPrefix(p.Content, []byte("age-encryption.org/v1")) || bytes.HasPrefix(p.Content, []byte("-----BEGIN AGE ENCRYPTED FILE-----"))
-}
-func (p Profile) Remote() bool {
-	u, err := url.Parse(p.Source)
-	return err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
-}
-func (p Profile) Due(now time.Time) bool {
-	return p.Remote() && p.Interval > 0 && now.UnixMilli()-p.UpdatedAt >= p.Interval
-}
+type Override = model.Override
+type Profile = model.Profile
+type Library = model.Library
+
 func New(name string) Profile {
 	return Profile{ID: uuid.NewString(), Name: strings.TrimSpace(name), CreatedAt: time.Now().UnixMilli()}
-}
-func (p Profile) Clone() Profile {
-	out := p
-	out.ID = uuid.NewString()
-	out.Name += " · 副本"
-	out.CreatedAt = time.Now().UnixMilli()
-	out.Overrides = append([]Override(nil), p.Overrides...)
-	return out
-}
-
-type Library struct {
-	Active   string
-	Profiles []Profile
-}
-
-func (l Library) Find(id string) (Profile, bool) {
-	for _, p := range l.Profiles {
-		if p.ID == id {
-			return p, true
-		}
-	}
-	return Profile{}, false
-}
-func (l Library) Current() (Profile, bool) { return l.Find(l.Active) }
-func (l Library) With(p Profile) Library {
-	l.Profiles = append([]Profile(nil), l.Profiles...)
-	if l.Active == "" {
-		l.Active = p.ID
-	}
-	for i, entry := range l.Profiles {
-		if p.ID == entry.ID {
-			l.Profiles[i] = p
-			return l
-		}
-	}
-	l.Profiles = append(l.Profiles, p)
-	return l
-}
-func (l Library) Remove(id string) Library {
-	out := Library{Active: l.Active}
-	for _, p := range l.Profiles {
-		if p.ID != id {
-			out.Profiles = append(out.Profiles, p)
-		}
-	}
-	if id == l.Active {
-		out.Active = ""
-		if len(out.Profiles) > 0 {
-			out.Active = out.Profiles[0].ID
-		}
-	}
-	return out
-}
-func (l Library) Move(i, j int) Library {
-	if i < 0 || i >= len(l.Profiles) || j < 0 || j >= len(l.Profiles) {
-		return l
-	}
-	l.Profiles = append([]Profile(nil), l.Profiles...)
-	l.Profiles[i], l.Profiles[j] = l.Profiles[j], l.Profiles[i]
-	return l
-}
-
-// The SQLite transaction is the commit point. Files used by a core are staged
-// per generation from this immutable copy, never over a running subscription.
-func (l Library) Save(s *storage.Store) error {
-	if err := l.Validate(); err != nil {
-		return err
-	}
-	return s.Save("profiles", l)
-}
-func (l Library) Validate() error {
-	seen := map[string]bool{}
-	for _, p := range l.Profiles {
-		if uuid.Validate(p.ID) != nil || seen[p.ID] || len(p.Content) == 0 || len(p.Content) > MaxSize || strings.TrimSpace(p.Name) == "" {
-			return errors.New("配置名称、内容或标识无效")
-		}
-		if err := p.CheckFiles(); err != nil {
-			return err
-		}
-		seen[p.ID] = true
-	}
-	if len(seen) > 0 && !seen[l.Active] {
-		return errors.New("当前配置不存在")
-	}
-	return nil
 }
 func Read(r io.Reader) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(r, MaxSize+1))
@@ -156,18 +60,17 @@ func FromFile(path string) (Profile, error) {
 	p.UpdatedAt = time.Now().UnixMilli()
 	return p, err
 }
-func Fetch(ctx context.Context, p Profile) (Profile, error) {
+func Fetch(ctx context.Context, p Profile, fallbackAgent string) (Profile, error) {
 	if !p.Remote() {
 		return p, errors.New("请输入 HTTP(S) 订阅地址")
 	}
-	firstDownload := len(p.Content) == 0
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.Source, nil)
 	if err != nil {
 		return p, errors.New("订阅地址无效")
 	}
-	agent := p.UserAgent
+	agent := strings.TrimSpace(p.UserAgent)
 	if agent == "" {
-		agent = "YumeBox/1.0.0 (Desktop; Mihomo)"
+		agent = ResolveUserAgent(fallbackAgent)
 	}
 	req.Header.Set("User-Agent", agent)
 	response, err := (&http.Client{Timeout: 45 * time.Second}).Do(req)
@@ -187,31 +90,21 @@ func Fetch(ctx context.Context, p Profile) (Profile, error) {
 	}
 	p.Content = body
 	p.UpdatedAt = time.Now().UnixMilli()
+	rawTitle := response.Header.Get("Profile-Title")
+	if rawTitle == "" {
+		rawTitle = response.Header.Get("Subscription-Title")
+	}
+	title := DecodeSubscriptionTitle(rawTitle)
+	filename := ParseContentDispositionFilename(response.Header.Get("Content-Disposition"))
+	if IsAutoGeneratedName(p.Name) {
+		p.Name = ResolveSubscriptionName(p.Name, p.Source, title, filename)
+	}
 	if p.Name == "" {
-		p.Name = response.Header.Get("Profile-Title")
-		if p.Name == "" {
-			p.Name = response.Header.Get("Subscription-Title")
-		}
-		if s, ok := strings.CutPrefix(p.Name, "base64:"); ok {
-			if b, e := base64.StdEncoding.DecodeString(s); e == nil {
-				p.Name = string(b)
-			}
-		} else if title, e := url.PathUnescape(strings.TrimPrefix(p.Name, "UTF-8''")); e == nil {
-			p.Name = title
-		}
-		if p.Name == "" {
-			_, params, _ := mime.ParseMediaType(response.Header.Get("Content-Disposition"))
-			p.Name = params["filename"]
-		}
-		if p.Name == "" {
-			p.Name = req.URL.Hostname()
-		}
+		p.Name = req.URL.Hostname()
 	}
 	for _, key := range []string{"Profile-Update-Interval", "Subscription-Update-Interval"} {
-		if n, e := strconv.ParseInt(response.Header.Get(key), 10, 32); e == nil && n > 0 {
-			if p.Interval == 0 && firstDownload && n <= 8760 {
-				p.Interval = n * 3600000
-			}
+		if n, e := strconv.ParseInt(response.Header.Get(key), 10, 32); e == nil && n > 0 && n <= 8760 {
+			p.Interval = n * 3600000
 			break
 		}
 	}

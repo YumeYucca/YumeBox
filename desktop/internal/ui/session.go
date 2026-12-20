@@ -4,28 +4,31 @@ package ui
 
 import (
 	"context"
+	"slices"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/controller"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/proxy"
-
-	"github.com/egoist/mygo/ui"
+	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/internal/proxy"
 )
 
-// A session belongs to one window. Only the UI thread reads or writes its signals.
+// A session belongs to the workspace window.
 type session struct {
-	address, secret *ui.Signal[string]
-	group, query    *ui.Signal[string]
-	problem         *ui.Signal[string]
-	busy            *ui.Signal[bool]
-	data            *ui.Signal[*proxy.Snapshot]
+	address, secret *Signal[string]
+	group, query    *Signal[string]
+	problem         *Signal[string]
+	busy            *Signal[bool]
+	data            *Signal[*proxy.Snapshot]
+	coreLogs        *Signal[[]model.LogEntry]
 	client          *controller.Client
 	cancel          context.CancelFunc
+	logCancel       context.CancelFunc
 }
 
 func newSession() *session {
 	return &session{
-		address: ui.NewSignal("http://127.0.0.1:9090"), secret: ui.NewSignal(""),
-		group: ui.NewSignal(""), query: ui.NewSignal(""), problem: ui.NewSignal(""),
-		busy: ui.NewSignal(false), data: ui.NewSignal[*proxy.Snapshot](nil),
+		address: NewSignal("http://127.0.0.1:9090"), secret: NewSignal(""),
+		group: NewSignal(""), query: NewSignal(""), problem: NewSignal(""),
+		busy: NewSignal(false), data: NewSignal[*proxy.Snapshot](nil),
+		coreLogs: NewSignalFunc([]model.LogEntry{}, slices.Equal),
 	}
 }

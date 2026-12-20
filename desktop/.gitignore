@@ -4,11 +4,8 @@
 /.mygo/
 /target/
 /native/override/target/
-/YumeBox-Desktop
-/yumebox-desktop
-/yumebox-service
-/service
-/override
+/YumeBox
+/yumebox
 /mihomo
 *.exe
 *.test
@@ -36,8 +33,6 @@ __pycache__/
 /overrides/
 /geo/
 /kernels/
-/substore/
-/wallpapers/
 *.log
 *.db
 *.db-*

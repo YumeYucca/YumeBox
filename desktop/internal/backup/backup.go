@@ -17,8 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/automation"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/profile"
+	"github.com/YumeYucca/YumeBox/internal/profile"
 	"github.com/google/uuid"
 	"go.yaml.in/yaml/v3"
 )
@@ -43,10 +42,9 @@ type imported struct {
 	CreatedAt int64  `json:"createdAt"`
 }
 type payload struct {
-	App      *Appearance        `json:"appSettings,omitempty"`
-	Display  *Display           `json:"proxyDisplaySettings,omitempty"`
-	Remote   *remoteController  `json:"remoteController,omitempty"`
-	Wifi     *automation.Policy `json:"networkSettings,omitempty"`
+	App      *Appearance       `json:"appSettings,omitempty"`
+	Display  *Display          `json:"proxyDisplaySettings,omitempty"`
+	Remote   *remoteController `json:"remoteController,omitempty"`
 	Profiles struct {
 		Imported []imported `json:"imported"`
 		Order    []string   `json:"profileOrder"`
@@ -71,17 +69,14 @@ type index struct {
 }
 type Builtins map[string]profile.Override
 
-// Export stages a private archive on the destination filesystem. The archive
+// ExportBundle stages a private archive on the destination filesystem. The archive
 // never includes AGE keys, sessions, local paths to executables, or traffic.
-func Export(dest string, library profile.Library) error {
-	return ExportBundle(dest, Bundle{Library: library})
-}
 func ExportBundle(dest string, b Bundle) error {
 	library := b.Library
 	if err := library.Validate(); err != nil {
 		return err
 	}
-	if len(library.Profiles) == 0 && b.Appearance == nil && b.Desktop == nil && b.SubData == nil {
+	if len(library.Profiles) == 0 && b.Appearance == nil && b.Desktop == nil {
 		return errors.New("没有可备份的配置")
 	}
 	file, err := os.CreateTemp(filepath.Dir(dest), ".yumebox-*.tmp")
@@ -122,7 +117,7 @@ func write(w io.Writer, b Bundle) error {
 	body.Profiles.Order = []string{}
 	includes := []string{"profiles", "overrides"}
 	if b.Desktop != nil {
-		if err := b.Desktop.validate(); err != nil {
+		if err := validateDesktop(*b.Desktop); err != nil {
 			return err
 		}
 		raw, err := json.Marshal(b.Desktop)
@@ -133,51 +128,16 @@ func write(w io.Writer, b Bundle) error {
 			return err
 		}
 	}
-	if b.SubData != nil {
-		includes = append(includes, "substore_data")
-		if err := put(subMarker, []byte("1")); err != nil {
-			return err
-		}
-		for name, content := range b.SubData {
-			if !validSubPath(name) {
-				return errors.New("无效 Sub-Store 文件名")
-			}
-			if err := put(subDir+name, content); err != nil {
-				return err
-			}
-		}
-	}
 	if body.App != nil {
 		includes = append(includes, "appSettings")
 	}
 	if body.Display != nil {
 		includes = append(includes, "proxyDisplaySettings")
 	}
-	if b.Wifi != nil {
-		policy := *b.Wifi
-		policy.Enabled = false
-		if err := policy.Validate(); err != nil {
-			return err
-		}
-		if policy.Rules == nil {
-			policy.Rules = []automation.Rule{}
-		}
-		body.Wifi = &policy
-		includes = append(includes, "networkSettings")
-	}
-	if len(b.Wallpaper) > 0 {
-		if err := checkImage(b.Wallpaper); err != nil {
-			return err
-		}
-		if err := put(wallpaperFile, b.Wallpaper); err != nil {
-			return err
-		}
-		includes = append(includes, "moeWallpaper")
-	}
 	if b.Backends != nil {
 		body.Remote = &remoteController{Backends: []androidBackend{}}
 		for _, v := range *b.Backends {
-			if item, err := v.android(); err == nil {
+			if item, err := androidOf(v); err == nil {
 				body.Remote.Backends = append(body.Remote.Backends, item)
 			}
 		}
@@ -317,7 +277,7 @@ func ReadBundle(path string, builtin Builtins) (Bundle, error) {
 	if err = json.Unmarshal(data, &body); err != nil {
 		return lib, err
 	}
-	lib.Appearance, lib.Display, lib.Wifi = body.App, body.Display, body.Wifi
+	lib.Appearance, lib.Display = body.App, body.Display
 	if files[desktopFile] != nil {
 		raw, err := read(desktopFile)
 		if err != nil {
@@ -327,49 +287,16 @@ func ReadBundle(path string, builtin Builtins) (Bundle, error) {
 		if err := json.Unmarshal(raw, &desktop); err != nil {
 			return lib, err
 		}
-		if err := desktop.validate(); err != nil {
+		if err := validateDesktop(desktop); err != nil {
 			return lib, err
 		}
 		lib.Desktop = &desktop
-	}
-	if files[subMarker] != nil {
-		lib.SubData = map[string][]byte{}
-	}
-	for name := range files {
-		if !strings.HasPrefix(name, subDir) {
-			continue
-		}
-		rel := strings.TrimPrefix(name, subDir)
-		if !validSubPath(rel) {
-			return lib, errors.New("无效 Sub-Store 文件名")
-		}
-		if lib.SubData == nil {
-			lib.SubData = map[string][]byte{}
-		}
-		if lib.SubData[rel], err = read(name); err != nil {
-			return lib, err
-		}
-	}
-	if lib.Wifi != nil {
-		lib.Wifi.Enabled = false
-		if err := lib.Wifi.Validate(); err != nil {
-			return lib, err
-		}
-	}
-	if files[wallpaperFile] != nil {
-		lib.Wallpaper, err = read(wallpaperFile)
-		if err != nil {
-			return lib, err
-		}
-		if err := checkImage(lib.Wallpaper); err != nil {
-			return lib, err
-		}
 	}
 	if body.Remote != nil {
 		list := []Backend{}
 		ids := map[string]bool{}
 		for _, entry := range body.Remote.Backends {
-			v, err := entry.desktop()
+			v, err := desktopOf(entry)
 			if err != nil {
 				return lib, err
 			}
@@ -470,7 +397,7 @@ func ReadBundle(path string, builtin Builtins) (Bundle, error) {
 			delete(entries, id)
 		}
 	}
-	if len(lib.Profiles) == 0 && lib.Appearance == nil && lib.Desktop == nil && lib.SubData == nil {
+	if len(lib.Profiles) == 0 && lib.Appearance == nil && lib.Desktop == nil {
 		return lib, errors.New("备份中没有可恢复的配置")
 	}
 	lib.Active = body.Service.Active

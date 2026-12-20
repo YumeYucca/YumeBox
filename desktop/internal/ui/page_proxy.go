@@ -7,10 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox-Desktop/internal/controller"
-	"github.com/YumeYucca/YumeBox-Desktop/internal/proxy"
+	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/internal/proxy"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -21,7 +20,7 @@ func (a *workspace) measure(names []proxy.Member) {
 	}
 	a.run("测速", func(ctx context.Context) (completion, error) {
 		results, err := proxy.Measure(ctx, names, client.Probe, func(count, total int) {
-			a.window.Post(func() {
+			a.update(func() {
 				if ctx.Err() == nil {
 					a.task.Set(fmt.Sprintf("测速 %d / %d", count, total))
 				}
@@ -47,144 +46,182 @@ func (a *workspace) measure(names []proxy.Member) {
 	})
 }
 
-func (a *workspace) proxies() {
-	ui.DynamicOn(a.data.Get, func(state *proxy.Snapshot) {
-		if state == nil {
-			ui.Column().Style(card, s.Align(s.Center), s.Padding(38), s.Gap(16)).Children(func() {
-				ui.Icon(symbols["plane-takeoff"]).Style(s.Width(48), s.Height(48), s.TextColor(accent))
-				if a.library.Peek().Active == "" {
-					ui.Text(a.tr("导入第一份配置")).Style(sectionTitle)
-					primary(a.tr("导入配置"), a.toggle).Disabled(a.busy)
-				} else {
-					ui.Text(a.tr("节点预览")).Style(sectionTitle)
-					primary(a.tr("打开预览"), func() { a.start(true) }).Disabled(a.busy)
+func (a *workspace) proxies(c *ui.Context, pal *palette) {
+	state := a.data.Get()
+	if state == nil {
+		ui.Column(c).Grow(1).MinHeight(0).Center().Gap(12).Children(func() {
+			ui.Box(c).Size(44, 44).Radius(12).Background(pal.chip).TextColor(pal.textMuted).Center().Children(func() {
+				ui.Icon(c, symbols["plane-takeoff"]).Size(22, 22)
+			})
+			if a.library.Peek().Active == "" {
+				ui.Text(c, a.tr("导入第一份配置")).FontSize(15).FontWeight(650).TextColor(pal.text)
+				start := primaryBtn(c, "proxy-import", a.tr("导入配置"), pal).Disabled(a.busy.Get())
+				if start.Clicked() {
+					a.toggle()
+				}
+			} else {
+				ui.Text(c, a.tr("节点预览")).FontSize(15).FontWeight(650).TextColor(pal.text)
+				start := primaryBtn(c, "proxy-preview", a.tr("打开预览"), pal).Disabled(a.busy.Get())
+				if start.Clicked() {
+					a.start(true)
+				}
+			}
+		})
+		return
+	}
+	winW, _ := c.Size()
+	wide := winW >= 980
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+		if !wide && len(state.Groups) > 0 {
+			popup(c, "proxy-group-mobile", a.group.Ptr(), state.Groups, func(v string) string { return v }, 180, pal)
+		}
+		textField(c, "proxy-search", a.search.Ptr(), a.tr("搜索节点"), 200, pal)
+		popup(c, "proxy-order", a.order.Ptr(), []string{"原始顺序", "按延迟", "按名称"}, a.tr, 130, pal)
+		popup(c, "proxy-layout", a.layout.Ptr(), []string{"卡片", "列表"}, a.tr, 100, pal)
+		refresh := roundAction(c, pal, "proxy-refresh", "redo-dot", a.tr("刷新")).Disabled(a.busy.Get())
+		if refresh.Clicked() {
+			a.operation("刷新", nil)
+		}
+	})
+	if len(state.Groups) == 0 {
+		ui.Text(c, a.tr("当前配置没有代理组")).FontSize(13).TextColor(pal.textMuted)
+		return
+	}
+	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Gap(14).Children(func() {
+		if wide {
+			ui.Scroll(c.Key("proxy-groups")).Width(190).Shrink(0).Padding(8).Gap(4).Radius(12).Background(pal.chip).Children(func() {
+				ui.Text(c, a.tr("代理组")).FontSize(12).TextColor(pal.textMuted).Padding(6, 4)
+				for _, name := range state.Groups {
+					name := name
+					group := state.Proxies[name]
+					sel := name == a.group.Get()
+					row := ui.Row(c.Key("group-"+name)).Height(rowH).Padding(0, 8).Gap(8).AlignItems(ui.Center).Radius(7).FillWidth()
+					if sel {
+						row.Background(pal.rowSelected)
+						chosen(row, pal)
+					} else if row.Hovered() {
+						row.Background(pal.rowHover)
+					}
+					if row.Clicked() && !sel {
+						a.group.Set(name)
+					}
+					row.Children(func() {
+						icn := symbols["rocket"]
+						if strings.EqualFold(group.Type, "Selector") {
+							icn = symbols["zap"]
+						}
+						ic := ui.Icon(c, icn).Size(15, 15).TextColor(pal.textMuted)
+						if sel {
+							ic.TextColor(pal.accent)
+						}
+						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+							ui.Text(c, name).FontSize(12.5).FontWeight(550).TextColor(pal.text).SingleLine().Ellipsis("…")
+							ui.Text(c, fmt.Sprintf("%s · %d", group.Type, len(group.All))).FontSize(11).TextColor(pal.textFaint).SingleLine()
+						})
+					})
 				}
 			})
-			return
 		}
-		wide := a.window.Size().Peek().Width >= 1100 && !a.collapsed.Peek()
-		ui.Row().Style(row).Children(func() {
-			if !wide && len(state.Groups) > 0 {
-				ui.Select(a.group, state.Groups).Label(a.tr("代理组")).Style(stretch, s.Height(40)).Disabled(a.busy)
-			}
-			ui.Row().Style(row, stretch, s.Height(42), s.Padding(0, 14), s.Radius(14), s.Background(sheet)).Children(func() {
-				symbol("search", 17)
-				ui.TextInput(a.query).Placeholder(a.tr("搜索节点")).Label(a.tr("搜索节点")).Style(stretch, s.Height(36), s.BorderWidth(0), s.Background(s.Transparent))
-			})
-			ui.SelectNamed(a.order, []string{"原始顺序", "按延迟", "按名称"}, a.tr).Style(selectStyle, s.Width(125))
-			ui.SelectNamed(a.layout, []string{"卡片", "列表"}, a.tr).Style(selectStyle, s.Width(105))
-			roundAction("redo-dot", a.tr("刷新"), func() { a.operation("刷新", nil) }).Disabled(a.busy)
-		})
-		if len(state.Groups) == 0 {
-			ui.Text(a.tr("当前配置没有代理组")).Style(muted)
-			return
-		}
-		ui.Row().Style(stretch, s.MinHeight(0), s.Align(s.Stretch), s.Gap(18)).Children(func() {
-			if wide {
-				ui.ScrollView().Style(s.Width(195), s.Padding(10), s.Gap(6), s.Radius(18), s.Background(sheet.Alpha(.9)), softShadow).Children(func() {
-					ui.Text(a.tr("代理组")).Style(muted, s.Margin(10))
-					for _, name := range state.Groups {
-						group := state.Proxies[name]
-						ui.Button("").Label(name).Style(touch, s.Padding(12), s.Height(68), s.Radius(17), s.Gap(9), s.BorderWidth(0), s.Dynamic(func() s.Attr {
-							if name == a.group.Get() {
-								return s.Of(s.Background(accent.Alpha(.14)), s.TextColor(accent))
-							}
-							return s.Of(s.Background(s.Transparent), s.TextColor(ink), s.Hover(s.Background(wash)))
-						})).OnClick(func() { a.group.Set(name) }).Children(func() {
-							icon := "zap"
-							if strings.EqualFold(group.Type, "Selector") {
-								icon = "rocket"
-							}
-							symbol(icon, 18)
-							ui.Column().Style(stretch, s.Gap(5)).Children(func() {
-								ui.Text(name).Style(s.SingleLine(true), s.FontWeight(s.Bold))
-								ui.Text(fmt.Sprintf("%s  ·  %d", group.Type, len(group.All))).Style(muted, s.SingleLine(true))
-							})
-						})
-					}
-				})
-			}
-			ui.Column().Style(stretch, s.Gap(16)).Children(func() {
-				ui.DynamicOn(a.group.Get, func(name string) { a.groupNodes(state, name) })
+		ui.Scroll(c.Key("proxy-nodes")).Grow(1).MinWidth(0).MinHeight(0).Children(func() {
+			ui.Column(c).Gap(12).Children(func() {
+				a.groupNodes(c, pal, state, a.group.Get())
 			})
 		})
 	})
 }
 
-func (a *workspace) groupNodes(state *proxy.Snapshot, name string) {
+func (a *workspace) groupNodes(c *ui.Context, pal *palette, state *proxy.Snapshot, name string) {
 	group := state.Proxies[name]
 	writable := strings.EqualFold(group.Type, "Selector") && !a.local.Peek().Preview
-	ui.Row().Style(row, s.Padding(12, 15), s.Background(sheet.Alpha(.91)), s.Radius(18), pageIn).Children(func() {
-		ui.Box().Style(s.Width(38), s.Height(38), s.Radius(13), s.TextColor(ocean), s.Background(ocean.Alpha(.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() { symbol("plane-takeoff", 19) })
-		ui.Column().Style(stretch, s.Gap(5)).Children(func() {
-			ui.Text(group.Now).Style(sectionTitle, s.SingleLine(true))
+	ui.Row(c).Padding(10, 12).Radius(12).Background(pal.chip).AlignItems(ui.Center).Gap(10).Children(func() {
+		ui.Box(c).Size(36, 36).Radius(10).TextColor(pal.accent).Background(pal.accent.Alpha(.12)).Center().Children(func() {
+			symbol(c, "plane-takeoff", 18)
+		})
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, group.Now).FontSize(14).FontWeight(650).TextColor(pal.text).SingleLine().Ellipsis("…")
 			caption := fmt.Sprintf("%s  ·  %s  ·  %d %s", name, group.Type, len(group.All), a.tr("节点"))
 			if !writable {
 				caption += "  ·  " + a.tr("只读")
 			}
-			ui.Text(caption).Style(muted, s.SingleLine(true))
+			ui.Text(c, caption).FontSize(12).TextColor(pal.textMuted).SingleLine().Ellipsis("…")
 		})
-		action(a.tr("本组测速"), func() { a.measure(group.All) }).Disabled(a.busy)
-		primary(a.tr("全部测速"), func() {
-			var all []proxy.Member
-			for _, key := range state.Groups {
-				all = append(all, state.Proxies[key].All...)
-			}
-			a.measure(all)
-		}).Disabled(a.busy)
-	})
-	nodes := ui.NewMemoFunc(func() []proxy.Member {
-		return state.Members(name, a.query.Get(), a.order.Get())
-	}, nil)
-
-	ui.Show(func() bool { return len(nodes.Get()) == 0 }, func() { ui.Text(a.tr("没有符合条件的节点")).Style(muted) })
-	ui.DynamicOn(a.layout.Get, func(layout string) {
-		width := float32(195)
-		if layout == "列表" {
-			width = 10000
+		measure := actionBtn(c, "measure-group", a.tr("本组测速"), pal).Disabled(a.busy.Get())
+		if measure.Clicked() {
+			a.measure(group.All)
 		}
-		ui.GridView(nodes, func(n proxy.Member) proxy.Member { return n }, func(n proxy.Member, _ ui.ListRow) {
-			a.nodeCard(name, n, state.Proxies[string(n)], group.Now == string(n), writable)
-		}).CellSize(width, 104).Style(stretch, s.Gap(12))
+		all := actionBtn(c, "measure-all", a.tr("全部测速"), pal).Disabled(a.busy.Get())
+		if all.Clicked() {
+			var names []proxy.Member
+			for _, key := range state.Groups {
+				names = append(names, state.Proxies[key].All...)
+			}
+			a.measure(names)
+		}
+	})
+	nodes := state.Members(name, a.query.Get(), a.order.Get())
+	if len(nodes) == 0 {
+		ui.Text(c, a.tr("没有符合条件的节点")).FontSize(13).TextColor(pal.textMuted)
+		return
+	}
+	if a.layout.Get() == "列表" {
+		ui.Column(c).Gap(6).Children(func() {
+			for _, n := range nodes {
+				a.nodeCard(c, pal, name, n, state.Proxies[string(n)], group.Now == string(n), writable, 0)
+			}
+		})
+		return
+	}
+	ui.Row(c).Wrap().Gap(10).AlignItems(ui.Stretch).Children(func() {
+		for _, n := range nodes {
+			a.nodeCard(c, pal, name, n, state.Proxies[string(n)], group.Now == string(n), writable, 190)
+		}
 	})
 }
 
-func (a *workspace) nodeCard(group string, n proxy.Member, p proxy.Node, active, writable bool) {
+func (a *workspace) nodeCard(c *ui.Context, pal *palette, group string, n proxy.Member, p proxy.Node, active, writable bool, width float32) {
 	node := string(n)
-	tile := ui.Box().Style(fill, s.Radius(18), s.Overflow(s.Clip), s.Background(sheet), s.BorderWidth(1), s.BorderColor(edge))
+	tile := ui.Column(c).Padding(11, 12).Gap(6).Radius(12).Background(pal.chip)
+	if width > 0 {
+		tile.Width(width)
+	}
 	if active {
-		tile.Style(s.BorderColor(accent.Alpha(.5)), s.Background(panel))
+		tile.Border(1, pal.accent.Alpha(.45)).Background(pal.card)
+		chosen(tile, pal)
 	}
 	tile.Children(func() {
-		body := func() {
-			ui.Column().Style(fill, s.Padding(15), s.Gap(12)).Children(func() {
-				ui.Row().Style(row).Children(func() {
-					ui.Text(node).Style(stretch, s.FontSize(15), s.FontWeight(s.Bold), s.SingleLine(true))
-					if active {
-						ui.Icon(symbols["circle-check-big"]).Style(s.Width(18), s.Height(18), s.TextColor(accent))
-					}
-				})
-				ui.Text(p.Type).Style(muted, s.SingleLine(true), s.Margin(0, 65, 0, 0))
-			})
-		}
-		if writable && !active {
-			ui.Button("").Label(a.tr("切换到")+" "+node).Tooltip(node).Style(fill, touch, s.Padding(0), s.Background(s.Transparent), s.TextColor(ink), s.BorderWidth(0), s.Hover(s.Background(accent.Alpha(.08)))).Disabled(a.busy).OnClick(func() { a.switchNode(group, node) }).Children(body)
-		} else {
-			body()
-		}
-		label := a.tr("测速")
-		color := ocean
-		if d := p.Delay(); d > 0 {
-			label = fmt.Sprintf("%d ms", d)
-			color = mint
-			if d > 250 {
-				color = s.LightDark(s.Hex("#a36507"), s.Hex("#ffcb74"))
+		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+			ui.Text(c, node).FontSize(13).FontWeight(600).TextColor(pal.text).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+			if active {
+				ui.Icon(c, checkIcon).Size(14, 14).TextColor(pal.accent)
 			}
-		} else if len(p.History) > 0 {
-			label = a.tr("超时")
-			color = s.Hex("#cf5366")
-		}
-		action(label, func() { a.measure([]proxy.Member{n}) }).Style(s.Position(s.Absolute), s.Right(12), s.Bottom(11), s.Height(28), s.Padding(0, 9), s.FontSize(13), s.TextColor(color), s.Background(color.Alpha(.1))).Disabled(a.busy)
+		})
+		ui.Text(c, p.Type).FontSize(11.5).TextColor(pal.textMuted).SingleLine().Ellipsis("…")
+		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+			label := a.tr("测速")
+			color := pal.textMuted
+			if d := p.Delay(); d > 0 {
+				label = fmt.Sprintf("%d ms", d)
+				color = pal.accent
+				if d > 250 {
+					color = pal.attention
+				}
+			} else if len(p.History) > 0 {
+				label = a.tr("超时")
+				color = pal.danger
+			}
+			measure := roundAction(c, pal, "measure-"+group+"-"+node, "zap", a.tr("测速")).Disabled(a.busy.Get())
+			if measure.Clicked() {
+				a.measure([]proxy.Member{n})
+			}
+			ui.Text(c, label).FontSize(12).TextColor(color).SingleLine()
+			ui.Spacer(c)
+			if writable && !active {
+				sw := actionBtn(c, "switch-"+group+"-"+node, a.tr("切换"), pal).Disabled(a.busy.Get())
+				if sw.Clicked() {
+					a.switchNode(group, node)
+				}
+			}
+		})
 	})
 }
 
