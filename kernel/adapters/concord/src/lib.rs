@@ -483,7 +483,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
     core.set_platform_host(Some(android_host.clone()));
 
     let outcome = (|| -> Result<(), String> {
-        let session = Session::open(core.hub())?;
+        let session = Session::open(core.as_ref().hub())?;
         session.call(
             "core.hello",
             serde_json::json!({
@@ -541,7 +541,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
             engine_started = true;
 
             if let Some((address, dns)) = tun_args {
-                let handle = tun_fd.adopt(core.hub());
+                let handle = tun_fd.adopt(core.as_ref().hub());
                 if handle == 0 {
                     return Err("failed to hand TUN descriptor to concord".into());
                 }

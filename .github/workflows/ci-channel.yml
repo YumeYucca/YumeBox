@@ -9,8 +9,8 @@ on:
       - "website/**"
       - ".gitignore"
   schedule:
-    # Daily nightlies at 02:00 Asia/Shanghai; push builds still publish immediately.
-    - cron: "0 18 * * *"
+    # Weekly nightlies at 02:00 Monday Asia/Shanghai; push builds still publish immediately.
+    - cron: "0 18 * * 0"
   workflow_dispatch:
 
 concurrency:
