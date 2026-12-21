@@ -55,7 +55,7 @@ func (a *workspace) startup() {
 	}
 	if !cfg.UpdateOnStart || !p.Remote() {
 		if cfg.AutoStart {
-			a.launchCurrent(false)
+			a.launchCurrent()
 		}
 		return
 	}
@@ -70,7 +70,7 @@ func (a *workspace) startup() {
 		if p.Encrypted() && key == "" {
 			return func() {
 				if cfg.AutoStart {
-					a.launchCurrent(false)
+					a.launchCurrent()
 				}
 			}, nil
 		}
@@ -99,7 +99,7 @@ func (a *workspace) startup() {
 				a.library.Set(&updated)
 			}
 			if cfg.AutoStart {
-				a.launchCurrent(false)
+				a.launchCurrent()
 			}
 		}, err
 	})

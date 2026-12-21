@@ -6,7 +6,7 @@ import (
 	"embed"
 )
 
-// Files contains the icons and bundled override templates.
+// Files contains the app artwork and navigation icons.
 //
-//go:embed icon.png nav/*.svg icons/*.svg builtin/*.yaml builtin/*.js
+//go:embed icon.png home-banner.jpg yumebox-wordmark.png yumebox-wordmark-dark.png nav/*.svg nav/flags/*.svg nav/flags/other/*.svg icons/*.svg
 var Files embed.FS

@@ -1,0 +1,22 @@
+Solar Icons by 480 Design
+Source https://www.figma.com/community/file/1166831539721848736
+Distributed via https://icon-sets.iconify.design/solar/
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+SVG files wrapped from Iconify path data. Preview colors and sizes adjusted for YumeBox.
+使用时请在应用的第三方声明中保留以上署名、来源和许可。若修改图标，请注明改动。
+
+首页    home-smile-angle-bold.svg
+代理    rocket-bold.svg
+配置    folder-with-files-bold.svg
+连接    link-round-bold.svg
+流量    chart-2-bold.svg
+扩展    widget-4-bold.svg
+夜间    moon-linear.svg
+设置    settings-linear.svg
+收起    alt-arrow-left-linear.svg
+首页备选    home-smile-bold.svg
+扩展备选    box-bold.svg
+代理备选    routing-2-bold.svg
+
+首页自绘备选 yume-home.svg 为 YumeBox 单独绘制，不属于 Solar。

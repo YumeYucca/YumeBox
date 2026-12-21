@@ -11,5 +11,6 @@
   "系统代理": "System proxy",
   "缺失": "Missing",
   "请先切换到系统代理或仅运行内核": "Select system proxy or core only first",
-  "资源库": "Library"
+  "外部资源": "External resources",
+  "暂无外部资源": "No external resources"
 }

@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/YumeYucca/YumeBox/internal/infra/store"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 // Launch binds the application lifecycle to the MyGo event loop.
@@ -35,7 +35,12 @@ func Launch() error {
 		db.Close()
 		return err
 	}
-	defer a.close()
+	// Stop the core and close storage on every exit path, including mygo's
+	// forced stop and OS session end, not only after Run returns.
+	var closeOnce sync.Once
+	closeWorkspace := func() { closeOnce.Do(a.close) }
+	app.OnQuit(closeWorkspace)
+	defer closeWorkspace()
 	a.themeSource(a.cfg.Peek().Theme)
 	var openMain func()
 	show := func() {
@@ -58,10 +63,18 @@ func Launch() error {
 		})
 	}
 	openMain = func() {
+		work := mygo.Screen.PrimaryDisplay().WorkArea
+		width, height := 1000, 680
+		if work.Width > 0 {
+			width = min(width, work.Width*9/10)
+		}
+		if work.Height > 0 {
+			height = min(height, work.Height*9/10)
+		}
 		a.win = mygo.NewWindow(framed(mygo.WindowOptions{
-			Title: "YumeBox", StateKey: "dashboard",
-			Width: 1180, Height: 760, MinWidth: 650, MinHeight: 550,
-			Content: ui.View(a.dashboardView),
+			Title: "YumeBox", StateKey: "dashboard-v4",
+			Width: width, Height: height, MinWidth: min(900, width), MinHeight: min(580, height),
+			Content: appView(a.dashboardView),
 		}))
 	}
 	app.OnSecondInstance(func(args []string, dir string) {
@@ -87,6 +100,8 @@ func Launch() error {
 		a.openAtLogin = mygo.App.OpenAtLogin()
 		followWindowButtons()
 		openMain()
+		a.ticks()
+		a.probeService()
 		a.showWindow = show
 		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()})
 		if err != nil {
@@ -98,6 +113,7 @@ func Launch() error {
 		if len(os.Args) > 1 {
 			open(os.Args[1])
 		}
+		a.startup()
 	})
 	return app.Run()
 }

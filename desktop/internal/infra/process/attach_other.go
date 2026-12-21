@@ -6,3 +6,5 @@ package process
 import "os/exec"
 
 func attach(cmd *exec.Cmd) {}
+
+func attachAfterStart(cmd *exec.Cmd) func() { return func() {} }

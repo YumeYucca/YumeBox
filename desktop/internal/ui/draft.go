@@ -17,6 +17,7 @@ import (
 
 type draft struct {
 	original                           profile.Profile
+	originalKey                        string
 	p                                  profile.Profile
 	name, source, agent, interval, key *Signal[string]
 	tab, section                       *Signal[int]
@@ -24,11 +25,9 @@ type draft struct {
 	docs                               []*editor.State
 	preview                            *Signal[*engine.Inspection]
 
-	confirmDiscard            bool
-	previewMode               string
-	routeOpen                 bool
-	routeKind, routeCondition string
-	routeTarget               string
+	adding         bool
+	confirmDiscard *Signal[bool]
+	previewMode    string
 }
 
 func document(text, filename string) *editor.State {
@@ -48,8 +47,16 @@ func (a *workspace) edit(p profile.Profile) {
 
 func (a *workspace) openDraft(p profile.Profile) {
 	original := p
-	p.Overrides = append([]profile.Override{}, p.Overrides...)
-	d := &draft{original: original, p: p, name: NewSignal(p.Name), source: NewSignal(p.Source), agent: NewSignal(p.UserAgent), interval: NewSignal(strconv.FormatInt(p.Interval/3600000, 10)), key: NewSignal(a.keys[p.ID]), tab: NewSignal(0), section: NewSignal(0), advanced: NewSignal(false), preview: NewSignal[*engine.Inspection](nil), previewMode: "最终配置", routeKind: profile.RouteTypes[0], routeTarget: "DIRECT"}
+	key := a.keys[p.ID]
+	_, exists := a.library.Peek().Find(p.ID)
+	d := &draft{
+		original: original, originalKey: key, p: p, adding: !exists,
+		name: NewSignal(p.Name), source: NewSignal(p.Source), agent: NewSignal(p.UserAgent),
+		interval: NewSignal(strconv.FormatInt(p.Interval/3600000, 10)), key: NewSignal(key),
+		tab: NewSignal(0), section: NewSignal(0), advanced: NewSignal(false),
+		preview: NewSignal[*engine.Inspection](nil), confirmDiscard: NewSignal(false),
+		previewMode: "最终配置",
+	}
 	if len(p.Content) > 0 && !p.Encrypted() && p.Name != "" {
 		d.section.Set(1)
 	}
@@ -58,11 +65,17 @@ func (a *workspace) openDraft(p profile.Profile) {
 		text = ""
 	}
 	d.docs = append(d.docs, document(text, "config.yaml"))
-	for _, o := range p.Overrides {
-		d.docs = append(d.docs, document(o.Text, "override."+o.Ext))
-	}
 	a.form.Set(d)
 	a.navigate("配置")
+	a.profileDrawer.Set(d.adding)
+}
+
+func (a *workspace) clearDraft() {
+	d := a.form.Peek()
+	a.form.Set(nil)
+	if d != nil && d.adding {
+		a.profileDrawer.Set(false)
+	}
 }
 
 func (d *draft) collect() (profile.Profile, error) {
@@ -80,10 +93,6 @@ func (d *draft) collect() (profile.Profile, error) {
 	}
 	if !p.Encrypted() {
 		p.Content = []byte(d.docs[0].Buffer.String())
-	}
-	p.Overrides = append([]profile.Override(nil), p.Overrides...)
-	for i := range p.Overrides {
-		p.Overrides[i].Text = d.docs[i+1].Buffer.String()
 	}
 	if p.Name == "" && !p.Remote() {
 		return p, fmt.Errorf("请填写配置名称")

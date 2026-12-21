@@ -32,9 +32,6 @@ func (a *workspace) operation(label string, fn func(context.Context, *controller
 }
 
 func (a *workspace) mode(mode string) {
-	if a.local.Peek().Preview {
-		return
-	}
 	a.operation("切换模式", func(ctx context.Context, c *controller.Client) error {
 		return c.SetMode(ctx, mode)
 	})
@@ -42,13 +39,23 @@ func (a *workspace) mode(mode string) {
 
 func (a *workspace) navigate(page string) {
 	if page == "设置" {
-		a.openSettings("")
+		a.after(0, func() { a.openSettings("") })
 		return
 	}
+	switch page {
+	case "首页", "代理", "配置", "外部资源", "连接", "运行日志":
+	default:
+		page = "首页"
+	}
 	a.page.Set(page)
+	a.emptyAnims = nil
 	a.problem.Set("")
 	a.notice.Set("")
-	if page == "代理" && a.client == nil && a.library.Peek().Active != "" {
-		a.start(true)
+	if page == "外部资源" {
+		a.after(0, func() {
+			if a.page.Peek() == "外部资源" && a.client != nil && !a.busy.Peek() {
+				a.refreshProviders(nil)
+			}
+		})
 	}
 }

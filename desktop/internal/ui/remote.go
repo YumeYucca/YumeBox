@@ -30,7 +30,7 @@ func (a *workspace) attachRemote() {
 	}
 	local := a.local.Peek()
 	resume := a.resume
-	if local.Phase == engine.Running && !local.Preview {
+	if local.Phase == engine.Running {
 		cfg := a.cfg.Peek()
 		cfg.Network, cfg.Port = local.Mode, local.Port
 		resume = &pausedLocal{profileID: local.ProfileID, settings: cfg}
@@ -100,7 +100,7 @@ func (a *workspace) detach() {
 			if p.Encrypted() && key == "" {
 				return nil, errors.New("恢复原本机配置需要 AGE 密钥")
 			}
-			publish, err := a.launch(ctx, p, key, paused.settings, false)
+			publish, err := a.launch(ctx, p, key, paused.settings)
 			if err != nil {
 				return publish, err
 			}

@@ -4,6 +4,10 @@ package ui
 
 import "fmt"
 
+func transferTotals(up, down int64) string {
+	return "↑ " + formatBytes(up) + "    ↓ " + formatBytes(down)
+}
+
 func formatBytes(n int64) string {
 	value := float64(n)
 	for _, unit := range []string{"B", "KiB", "MiB", "GiB", "TiB"} {

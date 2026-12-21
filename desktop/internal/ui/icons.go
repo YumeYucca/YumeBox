@@ -3,37 +3,26 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/resources"
-
-	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/lucide"
 )
 
-// glyph returns one of the Lucide icons bundled with the app.
-func glyph(name string) *ui.SVG {
-	raw, err := resources.Files.ReadFile("icons/" + name + ".svg")
-	if err != nil {
-		panic("ui: no icon " + name)
-	}
-	return ui.MustParseSVG(raw)
-}
-
 var (
-	sidebarIcon      = glyph("lucide-panel-left")
-	sidebarRightIcon = glyph("lucide-panel-right")
-	plusIcon         = glyph("lucide-plus")
-	chevronIcon      = glyph("lucide-chevron-right")
-	chevronLeftIcon  = glyph("lucide-chevron-left")
-	chevronUpIcon    = glyph("lucide-chevron-up")
-	chevronDownIcon  = glyph("lucide-chevron-down")
-	folderIcon       = glyph("lucide-folder")
-	searchIcon       = glyph("lucide-search")
-	gearIcon         = glyph("lucide-settings")
-	closeIcon        = glyph("lucide-x")
-	reloadIcon       = glyph("lucide-rotate-cw")
-	copyIcon         = glyph("lucide-copy")
-	editIcon         = glyph("lucide-pencil")
-	globeIcon        = glyph("lucide-globe")
-	minimizeIcon     = glyph("lucide-minus")
-	maximizeIcon     = glyph("lucide-square")
-	restoreIcon      = glyph("lucide-copy")
+	sidebarIcon      = lucide.PanelLeft()
+	sidebarRightIcon = lucide.PanelRight()
+	plusIcon         = lucide.Plus()
+	chevronIcon      = lucide.ChevronRight()
+	chevronLeftIcon  = lucide.ChevronLeft()
+	chevronUpIcon    = lucide.ChevronUp()
+	chevronDownIcon  = lucide.ChevronDown()
+	folderIcon       = lucide.Folder()
+	searchIcon       = lucide.Search()
+	gearIcon         = lucide.Settings()
+	closeIcon        = lucide.X()
+	reloadIcon       = lucide.RotateCw()
+	copyIcon         = lucide.Copy()
+	editIcon         = lucide.Pencil()
+	globeIcon        = lucide.Globe()
+	minimizeIcon     = lucide.Minus()
+	maximizeIcon     = lucide.Square()
+	restoreIcon      = lucide.Copy()
 )

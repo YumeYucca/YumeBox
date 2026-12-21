@@ -4,6 +4,7 @@ package config
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -13,56 +14,98 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
-// Give each revision its own immutable file so an unsuccessful update cannot
-// overwrite a provider that the previous core still reads.
+// stageProviders prepares immutable local copies and stable paths for every
+// provider before the compiled config is handed to the kernel.
 func stageProviders(home string, p profile.Profile, cfg map[string]any) error {
-	if err := p.CheckFiles(); err != nil {
-		return err
+	return prepareProviders(home, p, cfg, true)
+}
+
+func prepareProviders(home string, p profile.Profile, cfg map[string]any, stage bool) error {
+	if stage {
+		if err := p.CheckFiles(); err != nil {
+			return err
+		}
 	}
 	for _, field := range []string{"proxy-providers", "rule-providers"} {
 		entries, _ := cfg[field].(map[string]any)
 		for name, raw := range entries {
 			item, ok := raw.(map[string]any)
-			if !ok || item["type"] != "file" {
+			if !ok {
+				return fmt.Errorf("%s.%s 格式无效", field, name)
+			}
+			kind, _ := item["type"].(string)
+			if strings.EqualFold(kind, "inline") {
 				continue
 			}
-			path, _ := item["path"].(string)
-			dest, tail, err := providerDest(home, path)
-			if err != nil {
-				return err
+			if strings.EqualFold(kind, "file") {
+				if !stage {
+					continue
+				}
+				path, _ := item["path"].(string)
+				tail := providerTail(path)
+				if tail == "" {
+					return fmt.Errorf("%s.%s 路径无效", field, name)
+				}
+				data, _, found := providerFile(p.Files, tail)
+				if !found {
+					return fmt.Errorf("请在编辑器中为 %s 添加文件 %s", name, tail)
+				}
+				digest := sha256.Sum256(data)
+				rel := filepath.ToSlash(filepath.Join("providers", fmt.Sprintf("local-%x", digest[:16])))
+				dest, err := providerDest(home, rel)
+				if err != nil {
+					return err
+				}
+				if err = os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+					return err
+				}
+				if err = stageFile(dest, data); err != nil {
+					return err
+				}
+				item["path"] = rel
+				continue
 			}
-			data, key, found := providerFile(p.Files, tail)
-			if !found {
-				return fmt.Errorf("请在编辑器中为 %s 添加文件 %s", name, tail)
+			source, _ := item["url"].(string)
+			ext := "yaml"
+			if field == "rule-providers" {
+				if format, _ := item["format"].(string); strings.EqualFold(format, "mrs") {
+					ext = "mrs"
+				}
 			}
-			if err = stageFile(dest, data); err != nil {
-				return err
+			hash := sha256.Sum256([]byte(field + "/" + name + "\x00" + source))
+			rel := filepath.ToSlash(filepath.Join("providers", fmt.Sprintf("http-%x.%s", hash[:16], ext)))
+			if stage {
+				dest, err := providerDest(home, rel)
+				if err != nil {
+					return err
+				}
+				if err = os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+					return err
+				}
 			}
-			_ = key
+			item["path"] = rel
 		}
 	}
 	return nil
 }
 
-func providerDest(home, path string) (string, string, error) {
-	slash := filepath.ToSlash(path)
-	const marker = "/providers/"
-	index := strings.Index(slash, marker)
-	if index < 0 {
-		return "", "", errors.New("Provider 路径无效")
-	}
-	rel := slash[index+1:]
-	parts := strings.SplitN(strings.TrimPrefix(rel, "providers/"), "/", 2)
-	if len(parts) != 2 || parts[1] == "" {
-		return "", "", errors.New("Provider 路径无效")
+func providerTail(path string) string {
+	normalized := strings.TrimPrefix(filepath.ToSlash(path), "./")
+	return trimProviderContainers(normalized)
+}
+
+func providerDest(home, path string) (string, error) {
+	rel := filepath.FromSlash(path)
+	if path == "" || !filepath.IsLocal(rel) {
+		return "", errors.New("Provider 路径无效")
 	}
 	base := filepath.Join(home, "providers")
-	dest := filepath.Join(base, filepath.FromSlash(parts[0]), filepath.FromSlash(parts[1]))
+	dest := filepath.Join(home, rel)
 	check, err := filepath.Rel(base, dest)
 	if err != nil || check == "." || check == ".." || strings.HasPrefix(check, ".."+string(filepath.Separator)) {
-		return "", "", errors.New("Provider 路径无效")
+		return "", errors.New("Provider 路径无效")
 	}
-	return dest, filepath.ToSlash(parts[1]), nil
+	return dest, nil
 }
 
 func trimProviderContainers(path string) string {

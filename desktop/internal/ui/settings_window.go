@@ -8,16 +8,19 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/backup"
 
 	"github.com/egoist/mygo"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/display"
+	"github.com/lobehub/lobe-mygo/pkg/feedback"
+	"github.com/lobehub/lobe-mygo/pkg/field"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 type settingsWindowState struct {
 	page           string
 	query          string
-	querySig       *ui.Signal[string]
+	querySig       *Signal[string]
 	lastQuery      string
-	searchRef      ui.Element
+	searchRef      ui.Ref
 	scrolls        map[string]*ui.ScrollState
 	confirm        *confirmation
 	network        *networkSettingsDraft
@@ -48,11 +51,11 @@ func (a *workspace) openSettings(page string) {
 	a.settings.backupPending = nil
 	a.settings.toast = ""
 	if a.settings.querySig == nil {
-		a.settings.querySig = ui.NewSignal(a.settings.query)
+		a.settings.querySig = NewSignal(a.settings.query)
 	}
 	w := mygo.NewWindow(framed(mygo.WindowOptions{
 		Title: a.tr("设置"), Width: 800, Height: 515, MinWidth: 700, MinHeight: 480,
-		StateKey: "settings-v2", Content: ui.View(a.settingsWindowView),
+		StateKey: "settings-v2", Content: appView(a.settingsWindowView),
 	}))
 	a.setWin = w
 	w.OnClosed(func() {
@@ -68,132 +71,119 @@ func (a *workspace) openSettings(page string) {
 }
 
 func (a *workspace) settingsWindowView() {
-	ui.Effect(func() {
-		cfg := a.cfg.Get()
-		_ = ui.Untrack(func() bool { a.applyTheme(cfg); return true })
-	})
+	a.applyTheme(a.cfg.Get())
 	if a.settings.querySig != nil {
-		ui.Watch(func() string { return a.settings.querySig.Get() }, func(v, _ string) { a.settings.query = v })
+		a.settings.query = a.settings.querySig.Get()
 	}
-	ui.Dynamic(func() {
-		_ = a.rev.Get()
-		a.settingsView()
-	})
+	a.settingsView()
 }
 
-const settingsSearchH = 28
+const (
+	settingsSearchH      = 32
+	settingsSidebarWidth = 200
+)
 
 func (a *workspace) settingsView() {
-	c := ui.Current()
+	c := appCtx
 	pal := paletteFor()
 	if a.settings.toast != "" {
-		c.Toast(a.settings.toast)
+		feedback.ShowToast(c, feedback.ToastProps{Title: a.settings.toast, Type: feedback.ToastSuccess})
 		a.settings.toast = ""
 	}
-	ui.Shortcut(ui.Cmd, ui.KeyF, func() { a.settings.searchRef.Focus() })
-	row := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
-	a.backdrop(pal, row)
+	row := ui.Row(appCtx).FillWidth().FillHeight().AlignItems(ui.Stretch)
+	backdrop(pal)
 	row.Children(func() {
 		top := float32(topBar)
 		if ownControls {
 			top = barMid - settingsSearchH/2
 		}
-		ui.Column().Style(s.Width(200), s.NoShrink(true), s.Background(pal.sidebar), s.Padding(top, 8, 8, 8), s.Gap(5)).DragWindow().Children(func() {
+		ui.Column(appCtx).Width(settingsSidebarWidth).FillHeight().Shrink(0).Padding(top, 8, 8, 8).Gap(8).DragWindow().Children(func() {
 			a.settingsSearch(pal)
-			for _, p := range settingsPages {
-				a.settingsNav(pal, p)
-			}
-			ui.Spacer()
-			link := ui.ButtonBase().Key("open-data").Label(a.tr("打开数据目录")).Tooltip(a.root).Style(
-				s.Padding(6, 10), s.Gap(6), s.Radius(7), s.Align(s.Center), s.TextColor(pal.textMuted),
-				s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-			)
-			link.Children(func() {
-				ui.Icon(folderIcon).Style(s.Width(13), s.Height(13))
-				ui.Text(a.tr("打开数据目录")).Style(s.FontSize(fontPx(12.5)), s.SingleLine(true))
+			ui.Column(appCtx).Grow(1).MinHeight(0).Children(func() {
+				a.settingsNav(pal)
 			})
-			link.OnClick(func() {
-				mygo.Shell.OpenPath(a.root)
-			})
+			a.settingsFooterNav(pal)
 		})
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(cardGap, cardGap, cardGap, 0)).Children(func() {
-			card := paned(ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Radius(14), s.Background(pal.card)), pal).Style(s.Overflow(s.Clip))
+		ui.Column(appCtx).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, 0).Children(func() {
+			card := windowPane(pal)
 			card.Children(func() {
-				ui.Dynamic(func() {
-					query := ""
-					if a.settings.querySig != nil {
-						query = strings.TrimSpace(a.settings.querySig.Get())
+				query := ""
+				if a.settings.querySig != nil {
+					query = strings.TrimSpace(a.settings.querySig.Get())
+				}
+				page := a.settingsPage(pageID(a.settings.page))
+				if a.settings.scrolls == nil {
+					a.settings.scrolls = map[string]*ui.ScrollState{}
+				}
+				scrollKey := page.id
+				if query != "" {
+					scrollKey = "search"
+					if a.settings.lastQuery != query {
+						a.settings.lastQuery = query
+						a.settings.scrolls["search"] = nil
 					}
-					page := a.settingsPage(pageID(a.settings.page))
-					if a.settings.scrolls == nil {
-						a.settings.scrolls = map[string]*ui.ScrollState{}
-					}
-					scrollKey := page.id
-					if query != "" {
-						scrollKey = "search"
-						if a.settings.lastQuery != query {
-							a.settings.lastQuery = query
-							a.settings.scrolls["search"] = nil
-						}
-					} else {
-						a.settings.lastQuery = ""
-					}
-					sc := a.settings.scrolls[scrollKey]
-					if sc == nil {
-						sc = ui.NewScrollState()
-						a.settings.scrolls[scrollKey] = sc
-					}
-					box := ui.Box().Key("page").Style(s.Grow(1), s.MinHeight(0))
-					edgeOn := sc.Y() > 0.5
-					box.Children(func() {
-						ui.ScrollView().Key("page-"+scrollKey).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(headerH+16, 24, 28, 24)).
-							ScrollbarInsets(s.Pad(headerH, 0, 0, 0)).TrackScroll(sc).Children(func() {
-							ui.Column().Style(s.Width(s.Fill), s.Gap(22), s.MaxWidth(620), s.AlignSelf(s.Center)).Children(func() {
+				} else {
+					a.settings.lastQuery = ""
+				}
+				sc := a.settings.scrolls[scrollKey]
+				if sc == nil {
+					sc = &ui.ScrollState{}
+					a.settings.scrolls[scrollKey] = sc
+				}
+				groups := a.settingsSearchResults(query)
+				if query != "" && len(groups) == 0 {
+					ui.Column(appCtx).FillWidth().FillHeight().Padding(headerH, 0, 0, 0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						a.emptyState(pal, pal.card, "settings-search", a.tr("无结果"), a.tr("换个关键词试试"))
+					})
+				} else {
+					scrollArea("page-"+scrollKey, sc, func() {
+						ui.Column(appCtx).FillWidth().Padding(headerH+16, 24, 28, 24).Children(func() {
+							ui.Column(appCtx).FillWidth().Gap(22).MaxWidth(620).AlignSelf(ui.Center).Children(func() {
 								if query != "" {
-									a.settingsSearchResultsBody(pal, query)
+									a.settingsSearchResultsBody(pal, groups)
 									return
 								}
 								switch page.id {
 								case "network":
 									a.settingsNetworkPage(pal)
+								case "sysproxy":
+									a.settingsProxyPage(pal)
+								case "tun":
+									a.settingsTunPage(pal)
+								case "service":
+									a.settingsServicePage(pal)
+								case "controller":
+									a.controllerPage(pal)
 								case "startup":
 									a.settingsStartupPage(pal)
 								case "appearance":
 									a.appearancePage(pal)
 								case "fonts":
 									a.fontsPage(pal)
-								case "home":
-									a.homeSettingsPage(pal)
-								case "kernels":
-									a.kernelPage(pal)
-								case "controller":
-									a.settingsExternalPage(pal)
 								case "backup":
 									a.backupPage(pal)
 								case "about":
 									a.settingsAboutPage(pal)
+								default:
+									a.settingsNetworkPage(pal)
 								}
 							})
 						})
-						edgeOpacity := float32(0)
-						if edgeOn {
-							edgeOpacity = 1
-						}
-						ui.Box().Key("edge").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(headerH), s.Background(pal.card), s.Opacity(edgeOpacity)).PassThrough(true)
-						ui.Row().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(headerH), s.Align(s.Center), s.Padding(0, 10, 0, 24)).DragWindow().Children(func() {
-							title := a.tr(page.title)
-							if query != "" {
-								title = a.tr("搜索结果")
-							}
-							ui.Text(title).Style(s.FontSize(fontPx(15)), s.FontWeight(650), s.TextColor(pal.text))
-							ui.Spacer()
-							a.windowControls(pal, a.setWin)
-						})
-					})
+					}).Grow(1).MinHeight(0)
+				}
+				var edgeOpacity float32
+				if sc.Y > 0.5 {
+					edgeOpacity = 1
+				}
+				ui.Box(appCtx).Key("edge").Absolute().Top(0).Left(0).Right(0).Height(headerH).Background(pal.card).Opacity(edgeOpacity).PassThrough()
+				ui.Row(appCtx).Absolute().Top(0).Left(0).Right(0).Height(headerH).AlignItems(ui.Center).Padding(0, 10, 0, 24).DragWindow().Children(func() {
+					ui.Spacer(appCtx)
+					a.windowControls(pal, a.setWin)
 				})
 			})
 		})
 	})
+	feedback.ToastHost(c, feedback.ToastHostProps{Placement: feedback.ToastBottomRight})
 	if a.settings.confirm != nil {
 		confirmDialog(pal, &a.settings.confirm)
 	}
@@ -211,58 +201,64 @@ func pageID(title string) string {
 func (a *workspace) settingsSearch(pal *palette) {
 	query := a.settings.querySig
 	if query == nil {
-		query = ui.NewSignal(a.settings.query)
+		query = NewSignal(a.settings.query)
 		a.settings.querySig = query
 	}
-	var in ui.Element
-	frame := ui.Row().Key("search").Style(s.Height(settingsSearchH), s.Padding(0, 6), s.Gap(6), s.Radius(6), s.Align(s.Center), s.Cursor(s.CursorText), s.Margin(0, 0, 4, 0))
-	frame.Children(func() {
-		ui.Icon(searchIcon).Style(s.Width(16), s.Height(16), s.TextColor(pal.textFaint), s.NoShrink(true))
-		inp := ui.TextInputBase(query).Placeholder(a.tr("搜索设置")).OnTextKey(func(k ui.TextKey) bool {
+	ui.Column(appCtx).AlignSelf(ui.Stretch).AlignItems(ui.Stretch).Children(func() {
+		appCtx.Key("settings-search")
+		inp := field.SearchBar(appCtx, query.Ptr(), field.SearchBarProps{
+			Placeholder: a.tr("搜索设置"), ShortKey: "mod+f", Size: theme.Middle, Variant: field.InputFilled,
+		})
+		inp.Ref(&a.settings.searchRef)
+		inp.Label(a.tr("搜索设置"))
+		inp.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key == ui.KeyEscape {
 				query.Set("")
 				return true
 			}
 			return false
 		})
-		inp.Key("in")
-		inp.Ref(&a.settings.searchRef)
-		inp.Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.FontSize(fontPx(14)), s.PlaceholderColor(pal.textFaint)).Label(a.tr("搜索设置"))
-		in = inp.Element
-	})
-	field(frame, in.Focused(), pal)
-	frame.Style(
-		s.Height(settingsSearchH), s.Background(pal.search), s.BorderColor(pal.search),
-		s.Hover(s.BorderColor(pal.search)), s.Focused(s.BorderColor(pal.accent)),
-	)
-	frame.OnClick(func() {
-		a.settings.searchRef.Focus()
 	})
 }
 
-func (a *workspace) settingsNav(pal *palette, p settingsPage) {
-	sel := strings.TrimSpace(a.settings.query) == "" && pageID(a.settings.page) == p.id
-	item := ui.ButtonBase().Key(p.id).Label(a.tr(p.title)).Style(
-		s.Height(28), s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Radius(8),
-		s.Background(s.Transparent), s.Hover(s.Background(pal.rowHover)),
-	)
-	if sel {
-		item.Style(s.Background(pal.rowSelectedInactive))
+func (a *workspace) settingsNav(pal *palette) {
+	items := make([]display.ListItem, 0, len(settingsPages))
+	for _, p := range settingsPages {
+		items = append(items, display.ListItem{Key: p.id, Label: a.tr(p.title), Icon: p.icon})
 	}
-	if !sel {
-		item.OnClick(func() {
-			a.settings.page = p.title
-			a.settings.query = ""
-			if a.settings.querySig != nil {
-				a.settings.querySig.Set("")
-			}
-			a.settings.lastQuery = ""
-			a.invalidate()
-		})
+	active := ""
+	if strings.TrimSpace(a.settings.query) == "" {
+		active = pageID(a.settings.page)
 	}
-	item.Children(func() {
-		fg := pal.text
-		ui.Icon(p.icon).Style(s.Width(16), s.Height(16), s.TextColor(fg))
-		ui.Text(a.tr(p.title)).Style(s.FontSize(fontPx(13.5)), s.TextColor(fg), s.SingleLine(true))
+	appCtx.Key("settings-nav")
+	clicked := display.List(appCtx, display.ListProps{
+		Items: items, Active: active, Variant: display.ListBorderless, Compact: true,
 	})
+	if clicked == "" {
+		return
+	}
+	a.settings.page = clicked
+	a.settings.query = ""
+	if a.settings.querySig != nil {
+		a.settings.querySig.Set("")
+	}
+	a.settings.lastQuery = ""
+	a.settings.scrolls["search"] = nil
+	if sc := a.settings.scrolls[clicked]; sc != nil {
+		sc.ScrollTo(0, 0, ui.Smooth)
+	}
+}
+
+func (a *workspace) settingsFooterNav(pal *palette) {
+	ui.Box(appCtx).Height(1).Shrink(0).Margin(2, 8).Background(pal.divider)
+	appCtx.Key("settings-footer")
+	clicked := display.List(appCtx, display.ListProps{
+		Items: []display.ListItem{
+			{Key: "open-data", Label: a.tr("打开数据目录"), Icon: folderIcon},
+		},
+		Variant: display.ListBorderless, Compact: true,
+	})
+	if clicked == "open-data" {
+		a.after(0, func() { mygo.Shell.OpenPath(a.root) })
+	}
 }

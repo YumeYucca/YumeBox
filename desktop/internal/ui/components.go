@@ -3,77 +3,104 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/resources"
-
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/action"
+	"github.com/lobehub/lobe-mygo/pkg/layout"
+	"github.com/lobehub/lobe-mygo/pkg/lucide"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var sections = []struct{ label, icon string }{
-	{"首页", "house"}, {"代理", "rocket"}, {"配置", "scroll-text"}, {"连接", "link"},
-	{"流量统计", "chart-column"}, {"扩展资源", "package-check"},
+var symbols = map[string]*ui.SVG{
+	"house":            lucide.House(),
+	"rocket":           lucide.Rocket(),
+	"scroll-text":      lucide.ScrollText(),
+	"link":             lucide.Link(),
+	"chart-column":     lucide.ChartColumn(),
+	"package-check":    lucide.PackageCheck(),
+	"nav-collapse":     lucide.PanelLeftClose(),
+	"settings-2":       lucide.Settings2(),
+	"play":             lucide.Play(),
+	"pause":            lucide.Pause(),
+	"power":            lucide.Power(),
+	"gamepad":          lucide.Gamepad2(),
+	"shield":           lucide.Shield(),
+	"square":           lucide.Square(),
+	"redo-dot":         lucide.RotateCw(),
+	"zap":              lucide.Zap(),
+	"sparkles":         lucide.Sparkles(),
+	"atom":             lucide.Atom(),
+	"arrow-down-up":    lucide.ArrowUpDown(),
+	"plane-takeoff":    lucide.PlaneTakeoff(),
+	"circle-check-big": lucide.CircleCheckBig(),
+	"bolt":             lucide.Bolt(),
+	"updown":           lucide.ChevronsUpDown(),
+	"check":            lucide.Check(),
+	"right":            lucide.ChevronRight(),
+	"rail":             lucide.PanelLeft(),
+	"activity":         lucide.Activity(),
+	"clock":            lucide.Clock(),
+	"x":                lucide.X(),
+	"folder":           lucide.Folder(),
+	"list":             lucide.List(),
+	"up":               lucide.ArrowUp(),
+	"down":             lucide.ArrowDown(),
+	"plus":             lucide.Plus(),
+	"more":             lucide.Ellipsis(),
+	"edit":             lucide.Pencil(),
+	"delete":           lucide.Trash2(),
+	"copy":             lucide.Copy(),
+	"search":           lucide.Search(),
+	"globe":            lucide.Globe(),
+	"chevron-down":     lucide.ChevronDown(),
+	"chevron-right":    lucide.ChevronRight(),
+	"arrow-up-right":   lucide.ArrowUpRight(),
+	"chevrons-up-down": lucide.ChevronsUpDown(),
+	"qr-code":          lucide.QrCode(),
+	"arrow-up-down":    lucide.ArrowUpDown(),
+	"database":         lucide.Database(),
+	"cpu":              lucide.Cpu(),
+	"files":            lucide.Files(),
+	"info":             lucide.Info(),
+	"paintbrush":       lucide.Paintbrush(),
+	"type":             lucide.Type(),
+	"server-cog":       lucide.ServerCog(),
+	"package":          lucide.Package(),
+	"clipboard-clock":  lucide.ClipboardClock(),
 }
 
-var symbols = map[string]*ui.SVG{}
-
-func init() {
-	for _, name := range []string{"house", "rocket", "scroll-text", "link", "chart-column", "package-check", "settings-2", "play", "square", "redo-dot", "zap", "sparkles", "atom", "arrow-down-up", "plane-takeoff", "circle-check-big", "bolt"} {
-		raw, err := resources.Files.ReadFile("nav/" + name + ".svg")
-		if err != nil {
-			panic(err)
-		}
-		symbols[name] = ui.MustParseSVG(raw)
-	}
-	for name, icon := range map[string]string{
-		"updown": "chevrons-up-down", "check": "check", "right": "chevron-right",
-		"rail": "panel-left", "activity": "activity", "clock": "clock", "x": "x",
-		"folder": "folder", "list": "list", "up": "arrow-up", "down": "arrow-down",
-		"plus": "plus", "edit": "pencil", "delete": "trash-2", "copy": "copy",
-		"search": "search", "globe": "globe",
-	} {
-		symbols[name] = glyph("lucide-" + icon)
-	}
+func scrollArea(key string, state *ui.ScrollState, content func()) ui.Element {
+	appCtx.Key(key)
+	return layout.ScrollArea(appCtx, layout.ScrollAreaProps{State: state}, content)
 }
 
 func symbol(name string, size float32) ui.Element {
-	return ui.Icon(symbols[name]).Style(s.Width(size), s.Height(size), s.NoShrink(true))
+	svg := symbols[name]
+	if svg == nil {
+		svg = symbols["house"]
+	}
+	return ui.Icon(appCtx, svg).FontSize(size).Shrink(0)
 }
 
-func pageSymbol(name string, size float32) ui.Element {
-	return ui.Icon(symbols[name]).Style(s.Width(size), s.Height(size), s.NoShrink(true))
-}
-
-func headerTitle(pal *palette, title, detail string) ui.Element {
-	return ui.Column().Style(s.Gap(2)).Children(func() {
-		ui.Text(title).Style(s.FontSize(fontPx(15)), s.FontWeight(650), s.TextColor(pal.text))
-		if detail != "" {
-			ui.Text(detail).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
-		}
-	})
-}
-
-func sectionCard(pal *palette, el ui.Element) ui.Element {
-	return el.Style(s.Background(pal.chip), s.Radius(12), s.Padding(14, 16), s.Gap(10))
-}
-
-// actionBtn is the secondary button used by pages, as Kero's button.
+// actionBtn is the outlined secondary button used by pages.
 func actionBtn(key, label string, pal *palette) ui.Element {
-	return buttonElement(key, label, "", false, 30, 8, false, pal)
+	appCtx.Key(key)
+	b := action.Button(appCtx, label, action.ButtonProps{Variant: action.Default, Size: theme.Middle})
+	b.Label(label)
+	return b
 }
 
-// primaryBtn is the accent button used by pages, as Kero's.
+// primaryBtn is the filled primary button used by pages.
 func primaryBtn(key, label string, pal *palette) ui.Element {
-	return buttonElement(key, label, "", true, 30, 8, false, pal)
+	appCtx.Key(key)
+	b := action.Button(appCtx, label, action.ButtonProps{Variant: action.Primary, Size: theme.Middle})
+	b.Label(label)
+	return b
 }
 
 // roundAction is a quiet square button with an icon, as in a toolbar.
 func roundAction(pal *palette, key, name, label string) ui.Element {
-	b := ui.ButtonBase().Key(key).Label(label).Tooltip(label).Style(
-		s.Width(30), s.Height(28), s.Radius(7), s.Align(s.Center), s.Justify(s.Center),
-		s.TextColor(pal.textMuted),
-		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
-	)
-	b.Children(func() { symbol(name, 16) })
-	return b
+	appCtx.Key(key)
+	return action.ActionIcon(appCtx, symbols[name], action.ActionIconProps{
+		Size: theme.Small, BlockSize: 28, GlyphSize: 16, Title: label,
+	}).Label(label)
 }

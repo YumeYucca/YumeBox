@@ -12,85 +12,113 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/proxy"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) providerCard(pal *palette) {
-	load := func(names []string) {
-		client := a.client
-		if client == nil {
-			a.problem.Set("请先启动内核、预览节点或连接远程控制器")
-			return
-		}
-		k := providers.Kind(a.providerKind)
-		a.run("读取 Provider", func(ctx context.Context) (completion, error) {
-			list, err := a.providersSvc.Update(ctx, client, k, names, func(done, total int) {
+type providerTarget struct{ kind, name string }
+
+func (a *workspace) refreshProviders(targets []providerTarget) {
+	client := a.client
+	if client == nil {
+		a.problem.Set("请先启动内核、预览节点或连接远程控制器")
+		return
+	}
+	updated := map[string][]string{}
+	for _, target := range targets {
+		updated[target.kind] = append(updated[target.kind], target.name)
+	}
+	a.run("读取 Provider", func(ctx context.Context) (completion, error) {
+		done, total := 0, len(targets)
+		var list []model.Provider
+		var errs error
+		for _, kind := range []string{providers.Proxies, providers.Rules} {
+			names := updated[kind]
+			base := done
+			part, err := a.providersSvc.Update(ctx, client, kind, names, func(cur, _ int) {
 				a.update(func() {
 					if ctx.Err() == nil {
-						a.task.Set(fmt.Sprintf("更新 Provider · %d / %d", done, total))
+						a.task.Set(fmt.Sprintf("更新 Provider · %d / %d", base+cur, total))
 					}
 				})
 			})
-			if list == nil {
-				return nil, err
+			if part != nil {
+				list = append(list, part...)
 			}
-			var snap *proxy.Snapshot
-			var readErr error
-			if len(names) > 0 {
-				snap, readErr = client.Read(ctx)
+			errs = errors.Join(errs, err)
+			done += len(names)
+			if ctx.Err() != nil {
+				return nil, errors.Join(errs, ctx.Err())
 			}
-			return func() {
-				if client == a.client {
-					if snap != nil {
-						a.publish(snap)
-					}
-					a.providerItems, a.providerLoaded = list, true
+		}
+		if len(list) == 0 && errs != nil {
+			return nil, errs
+		}
+		var snap *proxy.Snapshot
+		var readErr error
+		if len(targets) > 0 {
+			snap, readErr = client.Read(ctx)
+		}
+		return func() {
+			if client == a.client {
+				if snap != nil {
+					a.publish(snap)
 				}
-			}, errors.Join(err, readErr)
-		})
+				a.providerItems = list
+			}
+		}, errors.Join(errs, readErr)
+	})
+}
+
+func (a *workspace) providerCard(pal *palette) {
+	if len(a.providerItems) == 0 {
+		return
 	}
-	sectionCard(pal, ui.Column()).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
-			ui.Text("Provider").Style(s.FontSize(fontPx(17)), s.FontWeight(700), s.Grow(1))
-			popup("provider-kind", &a.providerKind, []string{"代理", "规则"}, a.tr, 110, pal)
-			read := actionBtn("provider-read", a.tr("读取列表"), pal).Disabled(a.busy)
-			read.OnClick(func() {
-				load(nil)
-			})
-		})
-		if !a.providerLoaded || a.providerItems == nil {
-			return
-		}
-		if len(a.providerItems) == 0 {
-			a.emptyState(pal, pal.chip, "providers-empty", emptySceneInbox, a.tr("当前没有此类 Provider"), "", nil)
-			return
-		}
-		var all []string
-		for _, item := range a.providerItems {
-			item := item
-			count := len(item.Proxies)
-			if a.providerKind == "规则" {
-				count = item.RuleCount
+	workspaceCard(pal).Children(func() {
+		ui.Row(appCtx).AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
+			workspaceTitle(pal, a.tr("外部资源")).Grow(1)
+			read := primaryBtn("provider-read", a.tr("刷新"), pal).Disabled(a.busy.Get())
+			if read.Clicked() {
+				a.refreshProviders(nil)
 			}
-			ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
-				ui.Text(item.Name).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true))
-				ui.Textf("%s · %d 项", item.VehicleType, count).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
-				if strings.EqualFold(item.VehicleType, "http") {
-					all = append(all, item.Name)
-					update := actionBtn("provider-update-"+item.Name, a.tr("更新"), pal).Disabled(a.busy)
-					update.OnClick(func() {
-						load([]string{item.Name})
-					})
+		})
+		workspaceRule(pal)
+		var all []providerTarget
+		ui.Column(appCtx).Children(func() {
+			withGroupRows(func() {
+				for _, item := range a.providerItems {
+					count := len(item.Proxies)
+					if item.Kind == providers.Rules {
+						count = item.RuleCount
+					}
+					var update func()
+					target := providerTarget{kind: item.Kind, name: item.Name}
+					if strings.EqualFold(item.VehicleType, "http") {
+						all = append(all, target)
+						update = func() {
+							b := actionBtn("provider-update-"+item.Kind+"-"+item.Name, a.tr("更新"), pal).Disabled(a.busy.Get())
+							if b.Clicked() {
+								a.refreshProviders([]providerTarget{target})
+							}
+						}
+					}
+					kindLabel := a.tr("代理")
+					if item.Kind == providers.Rules {
+						kindLabel = a.tr("规则")
+					}
+					groupedRow(pal, "provider-"+item.Kind+"-"+item.Name, func() {
+						ui.Text(appCtx, item.Name).FontSize(fontPx(15)).FontWeight(600).SingleLine().Ellipsis("…").Tooltip(item.Name)
+						ui.Textf(appCtx, "%s · %s · %d", kindLabel, item.VehicleType, count).FontSize(fontPx(13)).TextColor(pal.textMuted).FontFeatures("tnum")
+					}, update)
 				}
 			})
-		}
+		})
 		if len(all) > 0 {
-			allBtn := actionBtn("provider-update-all", a.tr("更新全部在线项"), pal).Disabled(a.busy)
-			allBtn.OnClick(func() {
-				load(all)
+			ui.Row(appCtx).Children(func() {
+				b := actionBtn("provider-update-all", a.tr("更新全部在线项"), pal).Disabled(a.busy.Get())
+				if b.Clicked() {
+					a.refreshProviders(all)
+				}
 			})
 		}
 	})
-	_ = model.Provider{}
 }

@@ -3,6 +3,7 @@
 package process
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,10 +24,64 @@ import (
 // Manager launches official Mihomo processes and owns their live handles.
 type Manager struct {
 	Root string
+
+	mu   sync.Mutex
+	pids map[uint32]bool
 }
 
 func New(root string) *Manager {
-	return &Manager{Root: root}
+	return &Manager{Root: root, pids: map[uint32]bool{}}
+}
+
+// Cleanup terminates kernels left behind by a previous run (crash, forced
+// kill, old binary). Only bundled Mihomo binaries in the assets directory
+// are considered, so unrelated proxy clients are never touched.
+func Cleanup(assets string) {
+	executables := []string{
+		filepath.Join(assets, kernel.BinaryName(model.KernelAlpha)),
+		filepath.Join(assets, kernel.BinaryName(model.KernelMeta)),
+	}
+	for _, exe := range executables {
+		terminateStale(exe, nil)
+	}
+}
+
+func (m *Manager) track(pid int, live bool) {
+	if pid <= 0 {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if live {
+		m.pids[uint32(pid)] = true
+	} else {
+		delete(m.pids, uint32(pid))
+	}
+}
+
+func (m *Manager) livePIDs() map[uint32]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[uint32]bool, len(m.pids))
+	for pid := range m.pids {
+		out[pid] = true
+	}
+	return out
+}
+
+// waitPort waits for a killed stale kernel to release the port.
+func waitPort(port int, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		_, err := model.AvailablePort(port)
+		if err == nil {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 type live struct {
@@ -36,13 +92,42 @@ type live struct {
 	done   chan struct{}
 	config []byte
 	client *controller.Client
+	log    string
+}
+
+func tail(path string) string {
+	file, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	var lines []string
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "===") {
+			continue
+		}
+		lines = append(lines, line)
+		if len(lines) > 6 {
+			lines = lines[len(lines)-6:]
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	text := strings.Join(lines, " | ")
+	if len(text) > 300 {
+		text = text[len(text)-300:]
+	}
+	return " · " + text
 }
 
 func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	if !spec.State.Preview {
-		if _, err := model.AvailablePort(spec.State.Port); err != nil {
-			return nil, fmt.Errorf("端口 %d 已被占用", spec.State.Port)
-		}
+	terminateStale(spec.Executable, m.livePIDs())
+	if err := waitPort(spec.State.Port, 2*time.Second); err != nil {
+		return nil, fmt.Errorf("端口 %d 已被占用", spec.State.Port)
 	}
 	client, err := controller.Open(spec.State.Endpoint, spec.State.Secret)
 	if err != nil {
@@ -52,29 +137,35 @@ func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(p
 	if err = os.MkdirAll(logDir, 0o700); err != nil {
 		return nil, err
 	}
-	logFile, err := os.OpenFile(filepath.Join(logDir, "core.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	logPath := filepath.Join(logDir, "core.log")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return nil, err
 	}
-	_, _ = fmt.Fprintf(logFile, "=== %s kernel=%s mode=%s preview=%t home=%s ===\n", time.Now().Format(time.RFC3339), spec.Kernel, spec.State.Mode, spec.State.Preview, spec.Home)
+	_, _ = fmt.Fprintf(logFile, "=== %s kernel=%s mode=%s home=%s ===\n", time.Now().Format(time.RFC3339), spec.Kernel, spec.State.Mode, spec.Home)
 	cmd := kernel.Command(context.Background(), spec.Executable, spec.Home, spec.Config, false)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
-	p := &live{spec: spec, alive: true, config: spec.Config, client: client}
 	attach(cmd)
 	if err := cmd.Start(); err != nil {
 		_ = logFile.Close()
-		return nil, err
+		return nil, fmt.Errorf("启动内核失败 · %w", err)
 	}
+	releaseProcess := attachAfterStart(cmd)
 	done := make(chan struct{})
-	p.cmd = cmd
-	p.done = done
+	p := &live{spec: spec, alive: true, cmd: cmd, done: done, config: spec.Config, client: client, log: logPath}
+	m.track(cmd.Process.Pid, true)
 	go func() {
 		_ = cmd.Wait()
+		m.track(cmd.Process.Pid, false)
+		releaseProcess()
 		_ = logFile.Close()
 		close(done)
 	}()
 	if err := p.ready(ctx); err != nil {
 		p.terminate()
+		if detail := tail(logPath); detail != "" {
+			return nil, fmt.Errorf("%w%s", err, detail)
+		}
 		return nil, err
 	}
 	go p.observe(func(proc ports.Process) {
@@ -107,7 +198,7 @@ func (p *live) ready(ctx context.Context) error {
 	for {
 		select {
 		case <-p.done:
-			return errors.New("内核提前退出，请检查配置与端口")
+			return errors.New("内核提前退出")
 		case <-ctx.Done():
 			return fmt.Errorf("等待内核就绪 · %w", ctx.Err())
 		case <-ticker.C:
@@ -118,16 +209,14 @@ func (p *live) ready(ctx context.Context) error {
 			if err != nil {
 				continue
 			}
-			if !p.spec.State.Preview && p.spec.State.Mode == model.Tun && !status.Tun.Enable {
+			if p.spec.State.Mode == model.Tun && !status.Tun.Enable {
 				return errors.New("内核未能启用 TUN")
 			}
-			if !p.spec.State.Preview {
-				conn, dialErr := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p.spec.State.Port), time.Second)
-				if dialErr != nil {
-					continue
-				}
-				conn.Close()
+			conn, dialErr := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p.spec.State.Port), time.Second)
+			if dialErr != nil {
+				continue
 			}
+			conn.Close()
 			return nil
 		}
 	}

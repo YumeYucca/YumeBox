@@ -24,22 +24,20 @@ type providerJob struct {
 
 // A provider is optional during import. Prefill only missing caches. Live
 // updates and refresh intervals remain under the control of the running core.
-func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, disabled bool, progress func(int, int)) (model.ProviderReport, error) {
+func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress func(int, int)) (model.ProviderReport, error) {
 	var report model.ProviderReport
-	// The kernel handles encrypted sources directly, including provider credentials.
-	if p.Encrypted() || len(p.Overrides) == 0 && !strings.Contains(string(p.Content), "-providers") {
+	if p.Encrypted() || !strings.Contains(string(p.Content), "-providers") {
 		return report, nil
 	}
 	home, err := c.prepareHome(p.ID)
 	if err != nil {
 		return report, err
 	}
-	runtimeOverride, err := buildRuntimeOverride(model.Settings{}, "", "", true)
+	cfg, err := parseProfileYAML(p.Content)
 	if err != nil {
 		return report, err
 	}
-	cfg, _, err := c.Compiler.Compile(ctx, p, "", home, "vpn", disabled, runtimeOverride)
-	if err != nil {
+	if err = prepareProviders(home, p, cfg, false); err != nil {
 		return report, err
 	}
 	jobs := []providerJob{}
@@ -54,7 +52,7 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, disabled boo
 				continue
 			}
 			path, _ := item["path"].(string)
-			dest, _, err := providerDest(home, path)
+			dest, err := providerDest(home, path)
 			if err != nil {
 				continue
 			}

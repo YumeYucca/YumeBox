@@ -14,8 +14,8 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
-func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg model.Settings, preview bool) (completion, error) {
-	state, err := a.core.Start(ctx, p, key, cfg, preview)
+func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg model.Settings) (completion, error) {
+	state, err := a.core.Start(ctx, p, key, cfg)
 	if state.Phase != engine.Running {
 		return func() { a.bind(nil, nil, state, false) }, err
 	}
@@ -37,12 +37,16 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 	}, err
 }
 
-func (a *workspace) start(preview bool) {
+func (a *workspace) start() {
 	a.restartAttempts = 0
-	a.launchCurrent(preview)
+	a.launchCurrent()
 }
 
-func (a *workspace) launchCurrent(preview bool) {
+func (a *workspace) launchCurrent() {
+	a.launchNetwork(a.cfg.Peek().Network)
+}
+
+func (a *workspace) launchNetwork(mode string) {
 	a.restartAt = time.Time{}
 	if a.busy.Peek() || a.remote.Peek() {
 		return
@@ -54,10 +58,10 @@ func (a *workspace) launchCurrent(preview bool) {
 	}
 	key := a.keys[p.ID]
 	cfg := a.cfg.Peek()
+	previousMode := cfg.Network
+	cfg.Network = mode
 	title := "启动内核"
-	if preview {
-		title = "预览节点"
-	} else if a.local.Peek().Phase == engine.Running {
+	if a.local.Peek().Phase == engine.Running {
 		title = "重新加载配置"
 	}
 	retry := a.restartAttempts > 0
@@ -73,7 +77,12 @@ func (a *workspace) launchCurrent(preview bool) {
 				a.problem.Set("请输入 AGE 密钥并保存后启动")
 			}, nil
 		}
-		apply, err := a.launch(ctx, p, key, cfg, preview)
+		if mode == model.Tun {
+			if err := a.ensureServiceForTun(ctx); err != nil {
+				return nil, err
+			}
+		}
+		apply, err := a.launch(ctx, p, key, cfg)
 		if retry && err != nil && ctx.Err() == nil {
 			return func() {
 				if p.Encrypted() {
@@ -91,6 +100,13 @@ func (a *workspace) launchCurrent(preview bool) {
 			}
 			if apply != nil {
 				apply()
+			}
+			// Keep the last working preference if launch failed or rolled back.
+			if err == nil && mode != previousMode && a.activeNetwork() == mode {
+				next := a.cfg.Peek()
+				next.Network = mode
+				a.cfg.Set(next)
+				a.scheduleSettingsSave()
 			}
 		}, err
 	})
@@ -114,12 +130,4 @@ func (a *workspace) stop() {
 		state := a.core.Snapshot()
 		return func() { a.bind(nil, nil, state, false) }, err
 	})
-}
-
-func (a *workspace) toggle() {
-	if !a.restartAt.IsZero() || a.remote.Peek() || a.busy.Peek() || a.local.Peek().Phase == engine.Running && !a.local.Peek().Preview {
-		a.stop()
-		return
-	}
-	a.start(false)
 }

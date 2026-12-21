@@ -25,8 +25,6 @@ type BackupAppearance struct {
 	Glass    *bool               `json:"liquidGlassEnabled,omitempty"`
 	Theme    string              `json:"themeMode"`
 	Color    int64               `json:"themeAccentColorArgb"`
-	Quote    string              `json:"moeHomeQuote"`
-	Author   string              `json:"moeHomeQuoteAuthor"`
 	Flat     bool                `json:"reduceTransparency"`
 	Expanded bool                `json:"moeSidebarExpanded"`
 }
@@ -108,7 +106,6 @@ func (b Bundle) Settings(local Settings) Settings {
 			local.Theme = "跟随系统"
 		}
 		local.Accent = fmt.Sprintf("#%06X", app.Color&0xffffff)
-		local.Quote, local.Author = app.Quote, app.Author
 		local.Collapsed = !app.Expanded
 		if slices.Contains([]string{"System", "Zh", "ZhHant", "Ja", "En", "Ru"}, app.Language) {
 			local.Language = app.Language

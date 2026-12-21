@@ -26,6 +26,7 @@ func (m *Member) UnmarshalJSON(raw []byte) error {
 
 type Node struct {
 	Type    string
+	Icon    string
 	Now     string
 	All     []Member
 	History []struct{ Delay int }

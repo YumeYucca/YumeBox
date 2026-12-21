@@ -31,7 +31,6 @@ func ResolveUserAgent(configured string) string {
 	return DefaultUserAgent
 }
 
-type Override = model.Override
 type Profile = model.Profile
 type Library = model.Library
 

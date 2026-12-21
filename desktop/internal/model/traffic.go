@@ -7,20 +7,6 @@ import (
 	"time"
 )
 
-// A sample has one authoritative total and two independent breakdowns. Never
-// sum the breakdowns into the total: the same byte belongs to both dimensions.
-type Attribution struct {
-	Process string
-	Node    string
-	Up      int64
-	Down    int64
-}
-type Breakdown struct {
-	Kind string
-	Name string
-	Up   int64
-	Down int64
-}
 type Usage struct {
 	Day      string
 	Up, Down int64
@@ -104,25 +90,4 @@ func (m *Metrics) Compare(old *Metrics) {
 	if len(m.Closed) > 500 {
 		m.Closed = m.Closed[:500]
 	}
-}
-
-func (m *Metrics) Attribution(old *Metrics) []Attribution {
-	previous := make(map[string]Record, len(old.Connections))
-	for _, c := range old.Connections {
-		previous[c.ID] = c
-	}
-	list := make([]Attribution, 0, len(m.Connections))
-	for _, c := range m.Connections {
-		before := previous[c.ID]
-		process := c.Metadata.Process
-		if process == "" {
-			process = c.Metadata.ProcessPath
-		}
-		node := ""
-		if len(c.Chains) > 0 {
-			node = c.Chains[0]
-		}
-		list = append(list, Attribution{Process: process, Node: node, Up: c.Upload - before.Upload, Down: c.Download - before.Download})
-	}
-	return list
 }

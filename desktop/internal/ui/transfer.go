@@ -13,27 +13,9 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/backup"
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/profile"
-	"github.com/YumeYucca/YumeBox/resources"
 
 	"github.com/egoist/mygo"
 )
-
-func builtinOverrides() backup.Builtins {
-	result := backup.Builtins{}
-	files, _ := resources.Files.ReadDir("builtin")
-	for _, file := range files {
-		ext := filepath.Ext(file.Name())
-		name := strings.TrimSuffix(file.Name(), ext)
-		id := "builtin-" + strings.ReplaceAll(name, "_", "-")
-		data, err := resources.Files.ReadFile("builtin/" + file.Name())
-		if err != nil {
-			continue
-		}
-		result[id] = profile.Override{ID: id, Name: name, Ext: strings.TrimPrefix(ext, "."), Text: string(data)}
-	}
-	return result
-}
 
 func (a *workspace) portable() backup.Bundle {
 	return backup.Capture(*a.library.Peek(), a.preferences(), *a.backends.Peek())
@@ -68,24 +50,24 @@ func (a *workspace) exportProfiles(desktop bool) {
 func (a *workspace) backupPage(pal *palette) {
 	settingsGroup(pal, "", a.tr("ZIP 含明文凭据"), func() {
 		settingRow(pal, "Android v1", "", func() {
-			b := actionBtn("export-android", a.tr("导出"), pal).Disabled(a.busy)
-			b.OnClick(func() {
+			b := actionBtn("export-android", a.tr("导出"), pal).Disabled(a.busy.Get())
+			if b.Clicked() {
 				a.exportProfiles(false)
-			})
+			}
 		})
 		settingRow(pal, a.tr("桌面备份"), "", func() {
-			b := actionBtn("export-desktop", a.tr("导出"), pal).Disabled(a.busy)
-			b.OnClick(func() {
+			b := actionBtn("export-desktop", a.tr("导出"), pal).Disabled(a.busy.Get())
+			if b.Clicked() {
 				a.exportProfiles(true)
-			})
+			}
 		})
 		settingRow(pal, a.tr("读取备份"), "", func() {
-			b := actionBtn("read-backup", a.tr("读取"), pal).Disabled(a.busy)
-			b.OnClick(func() {
+			b := actionBtn("read-backup", a.tr("读取"), pal).Disabled(a.busy.Get())
+			if b.Clicked() {
 				a.pick("选择 Android v1 备份", func(path string) {
 					a.settings.backupPending = nil
 					a.run("检查备份", func(ctx context.Context) (completion, error) {
-						lib, err := backup.ReadBundle(path, builtinOverrides())
+						lib, err := backup.ReadBundle(path)
 						if err != nil {
 							return nil, err
 						}
@@ -98,11 +80,11 @@ func (a *workspace) backupPage(pal *palette) {
 						}, nil
 					})
 				})
-			})
+			}
 		})
 		settingRow(pal, a.tr("恢复前快照"), "", func() {
-			b := actionBtn("read-snapshot", a.tr("读取"), pal).Disabled(a.busy)
-			b.OnClick(func() {
+			b := actionBtn("read-snapshot", a.tr("读取"), pal).Disabled(a.busy.Get())
+			if b.Clicked() {
 				a.run("读取快照", func(context.Context) (completion, error) {
 					lib, err := a.db.LoadRestoreSnapshot()
 					if err != nil {
@@ -117,7 +99,7 @@ func (a *workspace) backupPage(pal *palette) {
 						a.invalidate()
 					}, lib.Validate()
 				})
-			})
+			}
 		})
 	})
 
@@ -141,21 +123,21 @@ func (a *workspace) backupPage(pal *palette) {
 			settingRow(pal, a.tr("控制器"), fmt.Sprintf("%d", len(*incoming.Backends)), func() {})
 		}
 		for _, p := range incoming.Profiles[:min(8, len(incoming.Profiles))] {
-			settingRow(pal, p.Name, fmt.Sprintf("%d 条覆写", len(p.Overrides)), func() {})
+			settingRow(pal, p.Name, "", func() {})
 		}
 		settingRow(pal, a.tr("恢复"), "", func() {
-			mergeBtn := primaryBtn("restore-merge", a.tr("合并新增项"), pal).Disabled(a.busy)
-			mergeBtn.OnClick(func() {
+			mergeBtn := primaryBtn("restore-merge", a.tr("合并新增项"), pal).Disabled(a.busy.Get())
+			if mergeBtn.Clicked() {
 				a.restore(*incoming, true)
-			})
-			overwriteBtn := actionBtn("restore-overwrite", a.tr("覆盖恢复"), pal).Disabled(a.busy)
-			overwriteBtn.OnClick(func() {
+			}
+			overwriteBtn := actionBtn("restore-overwrite", a.tr("覆盖恢复"), pal).Disabled(a.busy.Get())
+			if overwriteBtn.Clicked() {
 				a.restore(*incoming, false)
-			})
+			}
 			cancel := actionBtn("restore-cancel", a.tr("取消"), pal)
-			cancel.OnClick(func() {
+			if cancel.Clicked() {
 				a.settings.backupPending = nil
-			})
+			}
 		})
 	})
 }
@@ -215,7 +197,7 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 		}
 		if err := a.db.Commit(ctx, model.RestoreState{Snapshot: previous, Profiles: next, Settings: settings, Backends: list}); err != nil {
 			if state.Phase == engine.Running {
-				undo, e := a.launch(a.background, old, oldKey, cfg, state.Preview)
+				undo, e := a.launch(a.background, old, oldKey, cfg)
 				return undo, errors.Join(err, e)
 			}
 			return nil, err
@@ -232,8 +214,6 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 			a.theme(settings)
 			a.order.Set(settings.Order)
 			a.layout.Set(settings.Layout)
-			a.collapsed.Set(settings.Collapsed)
-			a.setSidebarWidth(settings.SidebarWidth)
 			a.backends.Set(list)
 			a.library.Set(&next)
 			a.settings.backupPending = nil

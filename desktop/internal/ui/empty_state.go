@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -228,16 +227,16 @@ func (f *emptyArt) clipAt(ox, oy float32) *ui.Path {
 }
 
 type emptyColors struct {
-	faintLine, normalLine     s.Color
-	glass, accent, accentSide s.Color
-	hole, right, left, top    s.Color
-	accentLine                s.Color
+	faintLine, normalLine     ui.Color
+	glass, accent, accentSide ui.Color
+	hole, right, left, top    ui.Color
+	accentLine                ui.Color
 }
 
-func emptyColorsFor(pal *palette, bg s.Color) emptyColors {
+func emptyColorsFor(pal *palette, bg ui.Color) emptyColors {
 	fg, accent := pal.text, pal.accent
-	mix := func(t float32) s.Color { return bg.Mix(fg, t) }
-	withAccent := func(t float32) s.Color { return bg.Mix(accent, t) }
+	mix := func(t float32) ui.Color { return bg.Mix(fg, t) }
+	withAccent := func(t float32) ui.Color { return bg.Mix(accent, t) }
 	return emptyColors{
 		faintLine:  mix(0.20),
 		normalLine: mix(0.46),
@@ -260,7 +259,7 @@ func (f *emptyArt) strokeWidth() float32 {
 	return width * emptyScale
 }
 
-func (f *emptyArt) lineColor(c emptyColors) s.Color {
+func (f *emptyArt) lineColor(c emptyColors) ui.Color {
 	switch f.face.stroke {
 	case "accent":
 		return c.accentLine
@@ -270,7 +269,7 @@ func (f *emptyArt) lineColor(c emptyColors) s.Color {
 	return c.normalLine
 }
 
-func (f *emptyArt) fillColor(c emptyColors) s.Color {
+func (f *emptyArt) fillColor(c emptyColors) ui.Color {
 	switch f.face.fill {
 	case "glass":
 		return c.glass
@@ -317,7 +316,6 @@ func emptySceneDuration(scene emptyScene) float32 {
 // the tile draws over 844 ms, then the scene draws after a short delay.
 type emptyAnim struct {
 	started      time.Time
-	last         time.Time
 	scene        emptyScene
 	sceneStarted time.Time
 	tileDone     bool
@@ -328,7 +326,7 @@ func (a *workspace) emptyAnimFor(key string, scene emptyScene, now time.Time) *e
 		a.emptyAnims = map[string]*emptyAnim{}
 	}
 	anim := a.emptyAnims[key]
-	if anim == nil || now.Sub(anim.last) > 500*time.Millisecond {
+	if anim == nil {
 		anim = &emptyAnim{started: now, scene: scene, sceneStarted: now.Add(260 * time.Millisecond)}
 		a.emptyAnims[key] = anim
 	} else if anim.scene != scene {
@@ -339,7 +337,6 @@ func (a *workspace) emptyAnimFor(key string, scene emptyScene, now time.Time) *e
 		anim.scene = scene
 		anim.sceneStarted = now.Add(delay)
 	}
-	anim.last = now
 	return anim
 }
 
@@ -386,43 +383,39 @@ func drawEmptyFaces(p *ui.Painter, list []emptyArt, clock float32, colors emptyC
 	}
 }
 
-// emptyState renders Yumehub's EmptyState: a 168×140 animated isometric
-// illustration, a centred title, optional description and optional action,
-// with 8 dp between them. It fills the available width, padding the sides
-// by 24 dp. Use emptyStateFill for an empty page that should centre itself
-// in the remaining height.
-func (a *workspace) emptyState(pal *palette, bg s.Color, key string, scene emptyScene, title, description string, action func() ui.Element) ui.Element {
-	return ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 24), s.Gap(8)).Children(func() {
-		ui.Box().Key("empty-art-"+key).Style(s.Width(168), s.Height(140), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+// emptyState renders the default Yumehub empty illustration: a 168×140
+// animated isometric box with a title and optional description. It never
+// carries an action button.
+func (a *workspace) emptyState(pal *palette, bg ui.Color, key, title, description string) ui.Element {
+	col := ui.Column(appCtx).FillWidth().AlignItems(ui.Center).Padding(0, 24).Gap(8)
+	col.Children(func() {
+		ui.Box(appCtx).Key("empty-art-" + key).Width(168).Height(140).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
 			now := p.Now()
-			anim := a.emptyAnimFor(key, scene, now)
-			tileClock, sceneClock, done := anim.clocks(now, scene)
-			if p.ReduceMotion() {
-				tileClock, sceneClock, done = 844, emptySceneDuration(scene), true
-			}
+			anim := a.emptyAnimFor(key, emptySceneInbox, now)
+			tileClock, sceneClock, done := anim.clocks(now, emptySceneInbox)
 			if !done {
 				p.AnimationFrame()
 			}
 			colors := emptyColorsFor(pal, bg)
 			drawEmptyFaces(p, emptyTileShapes, tileClock, colors, r.X, r.Y)
-			drawEmptyFaces(p, emptySceneFaces(scene), sceneClock, colors, r.X, r.Y)
+			drawEmptyFaces(p, emptySceneFaces(emptySceneInbox), sceneClock, colors, r.X, r.Y)
 		})
-		ui.Text(title).Style(s.FontSize(fontPx(15)), s.FontWeight(600), s.TextColor(pal.text), s.TextAlign(s.Center))
+		ui.Text(appCtx, title).FontSize(fontPx(15)).FontWeight(600).TextColor(pal.text).TextAlign(ui.Center)
 		if description != "" {
-			ui.Text(description).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.TextAlign(s.Center), s.LineHeight(1.35))
-		}
-		if action != nil {
-			action()
+			ui.Text(appCtx, description).FontSize(fontPx(13)).TextColor(pal.textMuted).TextAlign(ui.Center).LineHeight(1.35)
 		}
 	})
+	return col
 }
 
 // emptyStateFill centres emptyState in the available height, with Yumehub's
 // -0.1 vertical bias (slightly above the middle).
-func (a *workspace) emptyStateFill(pal *palette, bg s.Color, key string, scene emptyScene, title, description string, action func() ui.Element) ui.Element {
-	return ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		ui.Spacer().Style(s.Grow(0.9))
-		a.emptyState(pal, bg, key, scene, title, description, action)
-		ui.Spacer().Style(s.Grow(1.1))
+func (a *workspace) emptyStateFill(pal *palette, bg ui.Color, key, title, description string) ui.Element {
+	col := ui.Column(appCtx).Grow(1).MinHeight(0).FillWidth()
+	col.Children(func() {
+		ui.Spacer(appCtx).Grow(0.9)
+		a.emptyState(pal, bg, key, title, description)
+		ui.Spacer(appCtx).Grow(1.1)
 	})
+	return col
 }

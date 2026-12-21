@@ -140,8 +140,6 @@ def check_package(args):
             path = work / program
             if not path.is_file() or not os.access(path, os.X_OK):
                 raise SystemExit(f'Expected executable {program}')
-        if not (work / 'liboverride.so').is_file():
-            raise SystemExit('Expected library liboverride.so')
         require_same(ROOT / 'LICENSE', work / 'LICENSE')
         for license in sorted((ROOT / 'resources/licenses').glob('*.txt')):
             require_same(license, work / 'licenses' / license.name)

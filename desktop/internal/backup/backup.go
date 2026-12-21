@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -20,15 +19,11 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/profile"
 	"github.com/google/uuid"
-	"go.yaml.in/yaml/v3"
 )
 
 const appID = "com.github.yumeyucca.yumebox"
-const metadataFile = "files/overrides/metadata.yaml"
 const maxTotal = 192 << 20
 const hour = 3600000
-
-var validID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$")
 
 type imported struct {
 	UUID      string `json:"uuid"`
@@ -54,21 +49,6 @@ type payload struct {
 		Active string `json:"activeProfile,omitempty"`
 	} `json:"service"`
 }
-type config struct {
-	ID   string `yaml:"id"`
-	Name string `yaml:"name"`
-	Ext  string `yaml:"contentType"`
-}
-type binding struct {
-	Profile  string   `yaml:"profileId"`
-	IDs      []string `yaml:"overrideIds"`
-	Disabled []string `yaml:"disabledOverrideIds"`
-}
-type index struct {
-	Configs map[string]config  `yaml:"configs"`
-	Chains  map[string]binding `yaml:"profileChains"`
-}
-type Builtins map[string]profile.Override
 
 // ExportBundle stages a private archive on the destination filesystem. The archive
 // never includes AGE keys, sessions, local paths to executables, or traffic.
@@ -116,7 +96,7 @@ func write(w io.Writer, b Bundle) error {
 	body := payload{App: b.Appearance, Display: b.Display}
 	body.Profiles.Imported = []imported{}
 	body.Profiles.Order = []string{}
-	includes := []string{"profiles", "overrides"}
+	includes := []string{"profiles"}
 	if b.Desktop != nil {
 		desktop := *b.Desktop
 		desktop.Profiles = nil
@@ -160,8 +140,6 @@ func write(w io.Writer, b Bundle) error {
 		return err
 	}
 	body.Service.Active = library.Active
-	idx := index{Configs: map[string]config{}, Chains: map[string]binding{}}
-	written := map[string]string{}
 	for _, p := range library.Profiles {
 		kind := "File"
 		if p.Remote() {
@@ -180,40 +158,8 @@ func write(w io.Writer, b Bundle) error {
 				return err
 			}
 		}
-		chain := binding{Profile: p.ID}
-		for _, o := range p.Overrides {
-			if !validID.MatchString(o.ID) || (o.Ext != "yaml" && o.Ext != "js") {
-				return errors.New("覆写标识或格式无效")
-			}
-			id := o.ID
-			// An edited clone can share the original's id. Give divergent copies an independent file.
-			if prev, exists := idx.Configs[id]; exists && (written[id] != o.Text || prev.Name != o.Name || prev.Ext != o.Ext) || slices.Contains(chain.IDs, id) {
-				id = "cfg-" + uuid.NewString()
-			}
-			if _, exists := idx.Configs[id]; !exists {
-				idx.Configs[id] = config{id, o.Name, o.Ext}
-				written[id] = o.Text
-				if err := put("files/overrides/configs/"+id+"."+o.Ext, []byte(o.Text)); err != nil {
-					return err
-				}
-			}
-			chain.IDs = append(chain.IDs, id)
-			if o.Disabled {
-				chain.Disabled = append(chain.Disabled, id)
-			}
-		}
-		if len(chain.IDs) > 0 {
-			idx.Chains[p.ID] = chain
-		}
 	}
-	data, err := yaml.Marshal(idx)
-	if err != nil {
-		return err
-	}
-	if err = put(metadataFile, data); err != nil {
-		return err
-	}
-	data, err = json.Marshal(body)
+	data, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}
@@ -224,11 +170,11 @@ func write(w io.Writer, b Bundle) error {
 }
 
 // Read validates names and expanded sizes, and never extracts arbitrary files.
-func Read(path string, builtin Builtins) (profile.Library, error) {
-	bundle, err := ReadBundle(path, builtin)
+func Read(path string) (profile.Library, error) {
+	bundle, err := ReadBundle(path)
 	return bundle.Library, err
 }
-func ReadBundle(path string, builtin Builtins) (Bundle, error) {
+func ReadBundle(path string) (Bundle, error) {
 	var lib Bundle
 	z, err := zip.OpenReader(path)
 	if err != nil {
@@ -320,16 +266,6 @@ func ReadBundle(path string, builtin Builtins) (Bundle, error) {
 		}
 		lib.Backends = &list
 	}
-	var idx index
-	if files[metadataFile] != nil {
-		data, err = read(metadataFile)
-		if err != nil {
-			return lib, err
-		}
-		if err = yaml.Unmarshal(data, &idx); err != nil {
-			return lib, errors.New("覆写索引格式错误")
-		}
-	}
 	entries := map[string]profile.Profile{}
 	order := slices.Clone(body.Profiles.Order)
 	for _, item := range body.Profiles.Imported {
@@ -369,36 +305,6 @@ func ReadBundle(path string, builtin Builtins) (Bundle, error) {
 		}
 		if err = p.CheckFiles(); err != nil {
 			return lib, err
-		}
-		chain := idx.Chains[p.ID]
-		if len(chain.IDs) > 512 {
-			return lib, errors.New("覆写数量过多")
-		}
-		for _, id := range chain.IDs {
-			if !validID.MatchString(id) {
-				return lib, errors.New("非法覆写标识")
-			}
-			o, ok := builtin[id]
-			if !ok {
-				meta := idx.Configs[id]
-				if meta.Ext == "" {
-					meta.Ext = "yaml"
-				}
-				if meta.Ext != "yaml" && meta.Ext != "js" {
-					return lib, errors.New("不支持的覆写类型")
-				}
-				name := "files/overrides/configs/" + id + "." + meta.Ext
-				if meta.Ext == "yaml" && files[name] == nil && files[strings.TrimSuffix(name, "yaml")+"yml"] != nil {
-					name = strings.TrimSuffix(name, "yaml") + "yml"
-				}
-				data, err = read(name)
-				if err != nil {
-					return lib, err
-				}
-				o = profile.Override{ID: id, Name: meta.Name, Ext: meta.Ext, Text: string(data)}
-			}
-			o.Disabled = slices.Contains(chain.Disabled, id)
-			p.Overrides = append(p.Overrides, o)
 		}
 		entries[p.ID] = p
 		order = append(order, p.ID)

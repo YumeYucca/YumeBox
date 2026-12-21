@@ -1,5 +1,4 @@
 {
-  "作者": "Author",
   "语言": "Language",
   "跟随系统": "System",
   "字体": "Font",
@@ -16,6 +15,5 @@
   "半粗": "Semibold",
   "搜索字体": "Search fonts",
   "关闭菜单": "Close menu",
-  "无结果": "No results",
-  "首页文案": "Quote"
+  "无结果": "No results"
 }

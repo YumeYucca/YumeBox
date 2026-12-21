@@ -11,16 +11,14 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/ports"
 )
 
+const (
+	Proxies = "proxies"
+	Rules   = "rules"
+)
+
 type Service struct{}
 
 func New() *Service { return &Service{} }
-
-func Kind(label string) string {
-	if label == "规则" {
-		return "rules"
-	}
-	return "proxies"
-}
 
 // Update refreshes the named providers and returns the refreshed list. A nil
 // list means listing failed; the returned error joins update and listing errors.
@@ -43,6 +41,9 @@ func (s *Service) Update(ctx context.Context, c ports.ProviderController, kind s
 	}
 	if list == nil {
 		list = []model.Provider{}
+	}
+	for i := range list {
+		list[i].Kind = kind
 	}
 	return list, failed
 }

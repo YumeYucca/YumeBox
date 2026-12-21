@@ -103,7 +103,32 @@ func (c *Client) Endpoint() string { return c.endpoint }
 // StreamLogs follows the kernel's line-delimited /logs stream until ctx is
 // canceled or the stream closes.
 func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.LogEntry)) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/logs?level="+url.QueryEscape(level), nil)
+	return c.stream(ctx, "/logs?level="+url.QueryEscape(level), func(line []byte) {
+		var raw struct {
+			Type    string `json:"type"`
+			Payload string `json:"payload"`
+		}
+		if json.Unmarshal(line, &raw) == nil {
+			emit(model.LogEntry{Level: raw.Type, Message: raw.Payload})
+		}
+	})
+}
+
+// Mihomo updates RSS while /memory is subscribed and sends a synthetic
+// zero first. The memory field in /connections alone can stay stale.
+func (c *Client) StreamMemory(ctx context.Context, emit func(int64)) error {
+	return c.stream(ctx, "/memory", func(line []byte) {
+		var sample struct {
+			Inuse int64 `json:"inuse"`
+		}
+		if json.Unmarshal(line, &sample) == nil && sample.Inuse > 0 {
+			emit(sample.Inuse)
+		}
+	})
+}
+
+func (c *Client) stream(ctx context.Context, path string, emit func([]byte)) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {
 		return errors.New("控制器地址无效")
 	}
@@ -116,7 +141,7 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return errors.New("无法连接日志流")
+		return errors.New("无法连接控制器数据流")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
@@ -132,14 +157,7 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 		if len(line) == 0 {
 			continue
 		}
-		var raw struct {
-			Type    string `json:"type"`
-			Payload string `json:"payload"`
-		}
-		if json.Unmarshal(line, &raw) != nil {
-			continue
-		}
-		emit(model.LogEntry{Level: raw.Type, Message: raw.Payload})
+		emit(line)
 	}
 	if err := scanner.Err(); err != nil {
 		if ctx.Err() != nil {
@@ -150,7 +168,7 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	return errors.New("日志流已断开")
+	return errors.New("控制器数据流已断开")
 }
 
 func (c *Client) Configs(ctx context.Context, out any) error {

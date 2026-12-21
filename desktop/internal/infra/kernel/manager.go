@@ -29,11 +29,10 @@ func (Manager) Label(assets, id string) string {
 	if branch == model.KernelMeta {
 		label = "Mihomo Meta"
 	}
-	executable, err := (Manager{}).Executable("", assets, id)
-	if err != nil {
+	if id != "" && id != branch {
 		return label
 	}
-	version := executableVersion(executable, branch)
+	version := executableVersion(filepath.Join(assets, BinaryName(branch)), branch)
 	if version == "" {
 		return label
 	}
@@ -57,7 +56,11 @@ func executableVersion(executable, branch string) string {
 func detectVersion(executable, branch string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	raw, err := Version(ctx, executable)
+	err := checkExecutable(executable)
+	var raw string
+	if err == nil {
+		raw, err = Version(ctx, executable)
+	}
 	version := ""
 	if err == nil {
 		for _, field := range strings.Fields(raw) {
@@ -78,17 +81,24 @@ func (Manager) Executable(_, assets, id string) (string, error) {
 		return "", errors.New("不支持所选内核")
 	}
 	path := filepath.Join(assets, BinaryName(id))
+	if err := checkExecutable(path); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func checkExecutable(path string) error {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return "", err
+			return err
 		}
-		return "", errors.New("找不到所选内核程序，请使用完整桌面安装包")
+		return errors.New("找不到所选内核程序，请使用完整桌面安装包")
 	}
 	if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
-		return "", errors.New("所选内核程序不可执行")
+		return errors.New("所选内核程序不可执行")
 	}
-	return path, nil
+	return nil
 }
 
 func BinaryName(id string) string {

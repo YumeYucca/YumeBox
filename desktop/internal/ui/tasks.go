@@ -66,10 +66,21 @@ func (a *workspace) run(title string, work func(context.Context) (completion, er
 func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engine.State, remote bool) {
 	a.changed++
 	a.failures = 0
-	a.stopLogs()
+	if a.streamCancel != nil {
+		a.streamCancel()
+		a.streamCancel = nil
+	}
+	a.coreMemory.Set(0)
+	previousClient := a.client
 	a.client = c
+	if previousClient != c {
+		a.providerItems = nil
+	}
 	if c != nil {
-		a.startLogs(c)
+		ctx, cancel := context.WithCancel(a.background)
+		a.streamCancel = cancel
+		a.startLogs(ctx, c)
+		a.startMemory(ctx, c)
 	}
 	if remote && c != nil {
 		a.connected.Set(c.Endpoint())
@@ -79,7 +90,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	if a.tray != nil {
 		a.tray.SetToolTip("YumeBox")
 	}
-	if a.cfg.Peek().Notify && local.Phase != a.local.Peek().Phase && !local.Preview && !a.local.Peek().Preview {
+	if a.cfg.Peek().Notify && local.Phase != a.local.Peek().Phase {
 		_ = mygo.NewNotification(mygo.NotificationOptions{Title: "YumeBox", Body: "本机内核 · " + string(local.Phase)}).Show()
 	}
 	a.local.Set(local)
@@ -91,13 +102,20 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	a.metrics.Set(m)
 	a.secret.Set("")
 	a.publish(next)
+	if previousClient != c && c != nil && a.page.Peek() == "外部资源" {
+		a.after(0, func() {
+			if a.client == c && a.page.Peek() == "外部资源" && !a.busy.Peek() {
+				a.refreshProviders(nil)
+			}
+		})
+	}
 }
 
 func (a *workspace) publish(next *proxy.Snapshot) {
+	keepGroup := next != nil && slices.Contains(next.Groups, a.group.Peek())
 	if next == nil {
 		a.group.Set("")
-		a.query.Set("")
-	} else if !slices.Contains(next.Groups, a.group.Peek()) {
+	} else if !keepGroup {
 		chosen := ""
 		if len(next.Groups) > 0 {
 			chosen = next.Groups[0]
@@ -109,7 +127,6 @@ func (a *workspace) publish(next *proxy.Snapshot) {
 			}
 		}
 		a.group.Set(chosen)
-		a.query.Set("")
 	}
 	a.data.Set(next)
 }

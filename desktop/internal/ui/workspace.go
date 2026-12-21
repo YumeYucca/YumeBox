@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"reflect"
 	"sync"
 	"time"
 
@@ -19,13 +20,13 @@ import (
 	mygoadapter "github.com/YumeYucca/YumeBox/internal/infra/mygo"
 	"github.com/YumeYucca/YumeBox/internal/infra/platform"
 	"github.com/YumeYucca/YumeBox/internal/infra/process"
+	"github.com/YumeYucca/YumeBox/internal/infra/service"
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/ports"
 	"github.com/YumeYucca/YumeBox/internal/profile"
 	"github.com/YumeYucca/YumeBox/internal/traffic"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 type workspace struct {
@@ -34,73 +35,83 @@ type workspace struct {
 	backends    *Signal[*[]backend]
 	connected   *Signal[string]
 	*session
-	db                 ports.Store
-	root               string
-	secrets            ports.SecretService
-	settingsSvc        *settings.Service
-	providersSvc       *providers.Service
-	kernels            *kernels.Service
-	host               ports.HostNetwork
-	core               *engine.Coordinator
-	cfg                *Signal[model.Settings]
-	library            *Signal[*profile.Library]
-	local              *Signal[engine.State]
-	page, task, notice *Signal[string]
-	collapsed, remote  *Signal[bool]
-	form               *Signal[*draft]
-	order, layout      *Signal[string]
-	metrics            *Signal[*traffic.Metrics]
-	search             *Signal[string]
-	rev                *Signal[uint64]
-	keys               map[string]string
-	sidebarWidth       *Signal[float32]
-	sideDrag           float32
-	sideDragging       bool
-	sideAnim           *ui.Animated
-	resume             *pausedLocal
-	afterCancel        completion
-	changed            uint64
-	background         context.Context
-	shutdown           context.CancelFunc
-	win                *mygo.Window
-	setWin             *mygo.Window
-	confirm            *confirmation
-	notifyAt           time.Time
-	shownNotice        string
-	connKind           int
-	connFocus          string
-	connConfirm        bool
-	trafficDays        string
-	trafficDim         string
-	trafficDetail      []model.Breakdown
-	trafficLoaded      bool
-	resourcesTab       int
-	geoRev             int
-	logsLevel          string
-	logsFilter         string
-	logsEntries        []engine.Event
-	logsEntriesLoaded  bool
-	providerKind       string
-	providerItems      []model.Provider
-	providerLoaded     bool
-	backendSelected    string
-	backendName        string
-	editorConfirm      bool
-	attachmentName     string
-	settings           settingsWindowState
-	workers            sync.WaitGroup
-	polling            bool
-	failures           int
-	tray               *mygo.Tray
-	showWindow         func()
-	trayState          trayState
-	restartAt          time.Time
-	restartAttempts    int
-	nextCheck          map[string]time.Time
-	emptyAnims         map[string]*emptyAnim
+	db                   ports.Store
+	root                 string
+	secrets              ports.SecretService
+	settingsSvc          *settings.Service
+	providersSvc         *providers.Service
+	kernels              *kernels.Service
+	serviceSvc           ports.ServiceControl
+	serviceStatus        *Signal[model.ServiceStatus]
+	serviceChecked       time.Time
+	serviceProbing       bool
+	host                 ports.HostNetwork
+	core                 *engine.Coordinator
+	cfg                  *Signal[model.Settings]
+	library              *Signal[*profile.Library]
+	local                *Signal[engine.State]
+	page, task, notice   *Signal[string]
+	remote               *Signal[bool]
+	form                 *Signal[*draft]
+	order, layout        *Signal[string]
+	metrics              *Signal[*traffic.Metrics]
+	search               *Signal[string]
+	rev                  *Signal[uint64]
+	keys                 map[string]string
+	resume               *pausedLocal
+	afterCancel          completion
+	changed              uint64
+	background           context.Context
+	shutdown             context.CancelFunc
+	win                  *mygo.Window
+	setWin               *mygo.Window
+	confirm              *confirmation
+	notifyAt             time.Time
+	shownNotice          string
+	connKind             int
+	connKindSeen         int
+	connFocus            string
+	connConfirm          bool
+	emptyAnims           map[string]*emptyAnim
+	geoRev               int
+	logsLevel            string
+	logsFilter           string
+	logsQuery            string
+	logsPaused           bool
+	logsFrozen           []model.LogEntry
+	logsEntries          []engine.Event
+	logsEntriesLoaded    bool
+	providerItems        []model.Provider
+	proxyOpen            map[string]bool
+	profileDrawer        *Signal[bool]
+	profileDrawerWasOpen bool
+	profileURL           *Signal[string]
+	profileAddOpen       bool
+	profileInfo          *profileInfoDraft
+	profileInfoOpen      *Signal[bool]
+	profileFile          *profileFileDraft
+	profileDetailID      string
+	profileDetailOpen    *Signal[bool]
+	sidebarWidth         float32
+	sidebarWidthSeen     float32
+	backendSelected      string
+	backendName          string
+	attachmentName       string
+	settings             settingsWindowState
+	workers              sync.WaitGroup
+	polling              bool
+	failures             int
+	tray                 *mygo.Tray
+	showWindow           func()
+	trayState            trayState
+	restartAt            time.Time
+	restartAttempts      int
+	nextCheck            map[string]time.Time
 }
 
 func openWorkspace(db ports.Store, assets string) (*workspace, error) {
+	// A previous run may have been killed before stopping its kernel.
+	process.Cleanup(assets)
 	cfg, err := db.LoadSettings()
 	if err != nil {
 		return nil, err
@@ -114,49 +125,63 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	history, err := db.History("local", 30)
+	history, err := db.History("local", 365)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
 	host := platform.Host{Root: db.RootDir()}
+	serviceManager := service.NewManager(db.RootDir())
+	serviceClient := service.NewClient(db.RootDir())
+	// A previous GUI crash can leave a privileged kernel running; stop it just
+	// like process.Cleanup stops orphaned local kernels.
+	cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	_ = serviceClient.StopKernel(cleanupCtx)
+	cleanupCancel()
+	coreSupervisor := service.NewSupervisor(process.New(db.RootDir()), serviceClient)
 	a := &workspace{
-		clock:        NewSignal(time.Now()),
-		secrets:      secrets.New(mygoadapter.Vault{}),
-		settingsSvc:  settings.New(db, mygoadapter.System{}),
-		providersSvc: providers.New(),
-		kernels:      kernels.New(kernel.Manager{}, assets),
-		host:         host,
-		backends:     NewSignal(&list),
-		connected:    NewSignal(""),
-		nextCheck:    make(map[string]time.Time),
-		session:      newSession(),
-		db:           db,
-		root:         db.RootDir(),
-		core:         engine.New(config.New(db.RootDir(), assets), process.New(db.RootDir()), host, kernel.Manager{}, db.RootDir(), assets),
-		cfg:          NewSignal(cfg),
-		library:      NewSignal(&library),
-		local:        NewSignal(engine.State{Phase: engine.Idle}),
-		page:         NewSignal("首页"),
-		task:         NewSignal(""),
-		notice:       NewSignal(""),
-		collapsed:    NewSignal(cfg.Collapsed),
-		sidebarWidth: NewSignal(sidebarWidth(cfg.SidebarWidth)),
-		remote:       NewSignal(false),
-		form:         NewSignal[*draft](nil),
-		order:        NewSignal(cfg.Order),
-		layout:       NewSignal(cfg.Layout),
-		metrics:      NewSignal(&traffic.Metrics{History: history}),
-		search:       NewSignal(""),
-		rev:          NewSignal(uint64(0)),
-		connKind:     0, connFocus: "", trafficDays: "近 7 天", trafficDim: "日期",
-		resourcesTab: 0, logsLevel: "全部", logsFilter: "全部",
-		providerKind: "代理",
-		keys:         make(map[string]string),
-		background:   ctx,
-		shutdown:     cancel,
+		clock:             NewSignal(time.Now()),
+		secrets:           secrets.New(mygoadapter.Vault{}),
+		settingsSvc:       settings.New(db, mygoadapter.System{}),
+		providersSvc:      providers.New(),
+		kernels:           kernels.New(kernel.Manager{}, assets),
+		serviceSvc:        serviceManager,
+		serviceStatus:     NewSignal(model.ServiceStatus{Supported: service.Supported()}),
+		host:              host,
+		backends:          NewSignal(&list),
+		connected:         NewSignal(""),
+		nextCheck:         make(map[string]time.Time),
+		session:           newSession(),
+		db:                db,
+		root:              db.RootDir(),
+		core:              engine.New(config.New(db.RootDir(), assets), coreSupervisor, host, kernel.Manager{}, db.RootDir(), assets),
+		cfg:               NewSignal(cfg),
+		library:           NewSignal(&library),
+		local:             NewSignal(engine.State{Phase: engine.Idle}),
+		page:              NewSignal("首页"),
+		task:              NewSignal(""),
+		notice:            NewSignal(""),
+		remote:            NewSignal(false),
+		form:              NewSignal[*draft](nil),
+		order:             NewSignal(cfg.Order),
+		layout:            NewSignal(cfg.Layout),
+		metrics:           NewSignal(&traffic.Metrics{History: history}),
+		search:            NewSignal(""),
+		profileDrawer:     NewSignal(false),
+		profileURL:        NewSignal(""),
+		profileInfoOpen:   NewSignal(false),
+		profileDetailOpen: NewSignal(false),
+		sidebarWidth:      clampSidebarWidth(cfg.SidebarWidth),
+		sidebarWidthSeen:  clampSidebarWidth(cfg.SidebarWidth),
+		rev:               NewSignal(uint64(0)),
+		connKind:          0, connFocus: "",
+		logsLevel:  "全部",
+		logsFilter: "全部",
+		keys:       make(map[string]string),
+		background: ctx,
+		shutdown:   cancel,
 	}
-	requestRefresh = a.invalidate
+
 	if a.host.ProxyPending() {
 		a.problem.Set("检测到遗留系统代理，请前往设置恢复")
 	}
@@ -181,6 +206,9 @@ func (a *workspace) invalidate() {
 	} else {
 		bump()
 	}
+	if a.setWin != nil {
+		a.setWin.Update(func() {})
+	}
 }
 
 func (a *workspace) after(d time.Duration, fn func()) {
@@ -195,7 +223,10 @@ func (a *workspace) themeSource(theme string) {
 	case "深色":
 		source = mygo.ThemeDark
 	}
-	mygo.Theme.SetSource(source)
+	if activeThemeSource.Load() != source {
+		activeThemeSource.Store(source)
+		mygo.Theme.SetSource(source)
+	}
 }
 
 func (a *workspace) theme(cfg model.Settings) {
@@ -206,43 +237,41 @@ func (a *workspace) theme(cfg model.Settings) {
 
 func (a *workspace) preferences() model.Settings {
 	cfg := a.cfg.Peek()
-	cfg.Order, cfg.Layout, cfg.Collapsed, cfg.SidebarWidth = a.order.Peek(), a.layout.Peek(), a.collapsed.Peek(), a.sidebarWidth.Peek()
+	cfg.Order, cfg.Layout = a.order.Peek(), a.layout.Peek()
+	cfg.SidebarWidth = clampSidebarWidth(a.sidebarWidth)
+	cfg.Collapsed = false
 	return cfg
 }
 
-func sidebarWidth(w float32) float32 {
+func clampSidebarWidth(w float32) float32 {
 	if w < model.MinSidebarWidth {
 		return model.DefaultSidebarWidth
 	}
 	return min(w, model.MaxSidebarWidth)
 }
 
-// setSidebarWidth moves the sidebar's live width, clamped to its range.
-func (a *workspace) setSidebarWidth(w float32) {
-	a.sidebarWidth.Set(min(max(w, model.MinSidebarWidth), model.MaxSidebarWidth))
-}
-
-// persistSidebarWidth saves the sidebar's width and updates the loaded
-// settings so an orderly close does not write an older one over it.
-func (a *workspace) persistSidebarWidth() {
-	cfg := a.preferences()
-	if err := a.db.SaveSettings(cfg); err != nil {
-		a.problem.Set(err.Error())
+// syncSidebarPreference saves a resize once the drag settles.
+func (a *workspace) syncSidebarPreference() {
+	width := clampSidebarWidth(a.sidebarWidth)
+	if width == a.sidebarWidthSeen {
 		return
 	}
-	a.cfg.Set(cfg)
+	a.sidebarWidthSeen = width
+	a.scheduleSettingsSave()
 }
 
 func (a *workspace) close() {
 	a.shutdown()
+	// Stop the kernel before waiting on workers: a worker may be talking to
+	// the controller, and the kernel must not outlive the app.
+	if err := a.core.Stop(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
 	a.workers.Wait()
-	if saved, err := a.db.LoadSettings(); err == nil && saved == a.cfg.Peek() {
+	if saved, err := a.db.LoadSettings(); err == nil && reflect.DeepEqual(saved, a.cfg.Peek()) {
 		if err := a.db.SaveSettings(a.preferences()); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
-	}
-	if err := a.core.Stop(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
 	}
 	a.db.Close()
 }

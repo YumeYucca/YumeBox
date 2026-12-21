@@ -4,6 +4,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"strconv"
 	"time"
@@ -22,7 +23,6 @@ const (
 type State struct {
 	Kernel           string
 	Phase            Phase
-	Preview          bool
 	ProfileID        string
 	Generation       uint64
 	Started          time.Time
@@ -42,9 +42,8 @@ type LogEntry struct {
 }
 
 type Inspection struct {
-	Original, Overridden, Final string
-	Warnings                    []string
-	Encrypted                   bool
+	Original, Final string
+	Encrypted       bool
 }
 
 type ProviderReport struct{ Attempted, Failed, Cached int }
@@ -66,6 +65,22 @@ func AvailablePort(port int) (int, error) {
 	}
 	defer socket.Close()
 	return socket.Addr().(*net.TCPAddr).Port, nil
+}
+
+// NextAvailablePort returns the first free loopback port after start.
+func NextAvailablePort(start int) (int, error) {
+	var last error
+	for port := start + 1; port <= start+200 && port <= 65535; port++ {
+		if _, err := AvailablePort(port); err == nil {
+			return port, nil
+		} else {
+			last = err
+		}
+	}
+	if last == nil {
+		last = errors.New("没有可用端口")
+	}
+	return 0, last
 }
 
 // DisplayConfig renders a configuration document without controller

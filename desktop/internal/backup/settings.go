@@ -45,7 +45,7 @@ func Capture(l profile.Library, cfg model.Settings, list []Backend) Bundle {
 	}
 	glass := true
 	app := Appearance{
-		Theme: theme, Color: int64(color) | 0xff000000, Quote: cfg.Quote, Author: cfg.Author,
+		Theme: theme, Color: int64(color) | 0xff000000,
 		Expanded: !cfg.Collapsed, Language: cfg.Language, Glass: &glass,
 		Style: &Sidebar{Blend: "ColoredThick", Blur: 48, Noise: 0.0035, Brightness: -0.3, Contrast: 0.9, Saturation: 1.15},
 	}

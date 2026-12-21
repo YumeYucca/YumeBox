@@ -41,14 +41,15 @@ func (a *workspace) scheduleSettingsSave() {
 					a.problem.Set(err.Error())
 					if a.setWin != nil {
 						a.settings.toast = err.Error()
+						a.invalidate()
 					}
 					return
 				}
 				if currentLogin != openAtLogin && a.openAtLogin == openAtLogin {
 					a.settings.loginPending = false
 				}
-				if restart && a.local.Peek().Phase == engine.Running && !a.local.Peek().Preview {
-					a.start(false)
+				if restart && a.local.Peek().Phase == engine.Running {
+					a.start()
 					a.notice.Set("网络设置已应用，正在重启内核")
 				}
 			})

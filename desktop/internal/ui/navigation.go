@@ -5,11 +5,40 @@ package ui
 import (
 	"strings"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/lucide"
+	"github.com/lobehub/lobe-mygo/pkg/nav"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 type navigationItem struct{ title, icon string }
+
+type sidebarDestination struct {
+	title string
+	icon  *ui.SVG
+}
+
+var (
+	proxyNavIcon       = lucide.ArrowUpDown()
+	profileNavIcon     = lucide.PackageCheck()
+	connectionsNavIcon = lucide.Link()
+	controllerNavIcon  = lucide.ServerCog()
+)
+
+var sidebarGroups = [...][]sidebarDestination{
+	{
+		{"首页", lucide.House()},
+		{"代理", proxyNavIcon},
+		{"配置", profileNavIcon},
+	},
+	{
+		{"外部资源", lucide.Database()},
+	},
+	{
+		{"连接", connectionsNavIcon},
+		{"运行日志", lucide.ClipboardClock()},
+	},
+}
 
 // settingsPage is a page of the Settings window.
 type settingsPage struct {
@@ -20,15 +49,16 @@ type settingsPage struct {
 }
 
 var settingsPages = []settingsPage{
-	{"network", "网络", "network port tun dns proxy 网络 端口 代理 模式", glyph("lucide-globe")},
-	{"startup", "启动", "startup launch tray 启动 开机 托盘", glyph("lucide-clock")},
-	{"appearance", "外观", "appearance theme language 外观 主题 语言", glyph("lucide-paintbrush")},
-	{"fonts", "字体", "font family size weight 字体 字号 字重", glyph("lucide-type")},
-	{"home", "首页", "home quote author 首页 文案 作者", glyph("lucide-house")},
-	{"kernels", "内核", "kernel alpha meta mihomo 内核", glyph("lucide-sliders-horizontal")},
-	{"controller", "控制器", "controller remote backend 控制器 后端 远程", glyph("lucide-monitor")},
-	{"backup", "备份", "backup restore export import 备份 恢复 导出", glyph("lucide-files")},
-	{"about", "关于", "about version license 关于 版本 许可", glyph("lucide-info")},
+	{"network", "网络", "network port ua user-agent 网络 端口 代理 模式", lucide.Globe()},
+	{"sysproxy", "系统代理", "sysproxy system proxy port 系统代理 端口 模式", lucide.Globe()},
+	{"tun", "TUN", "tun virtual nic stack mtu ipv6 虚拟网卡 栈", lucide.Shield()},
+	{"service", "内核", "kernel core branch switch service privilege elevation admin root tun install uninstall 内核 内核服务 切换 核心 服务 提权 管理员 安装 卸载", lucide.Server()},
+	{"controller", "控制器", "controller external remote attach 控制器 外部控制器 连接", controllerNavIcon},
+	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock()},
+	{"appearance", "外观", "appearance theme language 外观 主题 语言", lucide.Paintbrush()},
+	{"fonts", "字体", "font family size weight 字体 字号 字重", lucide.Type()},
+	{"backup", "备份", "backup restore export import 备份 恢复 导出", lucide.Files()},
+	{"about", "关于", "about version license 关于 版本 许可", lucide.Info()},
 }
 
 func (a *workspace) settingsPage(id string) settingsPage {
@@ -40,49 +70,19 @@ func (a *workspace) settingsPage(id string) settingsPage {
 	return settingsPages[0]
 }
 
-func (a *workspace) tabBar(pal *palette, items []navigationItem, active int, selectTab func(int)) {
-	track, thumb := s.RGBA(0, 0, 0, 0.06), s.Hex("#ffffff")
-	if pal.dark {
-		track, thumb = s.RGBA(255, 255, 255, 0.07), s.RGBA(255, 255, 255, 0.2)
+func (a *workspace) tabBar(pal *palette, items []navigationItem, selected *int) {
+	tabItems := make([]nav.TabItem, len(items))
+	for i, item := range items {
+		tabItems[i] = nav.TabItem{Label: a.tr(item.title), Icon: symbols[item.icon]}
 	}
-	ui.Row().Style(s.NoShrink(true), s.Height(32), s.Padding(2), s.Radius(8), s.Background(track), s.Align(s.Center)).Children(func() {
-		for index, item := range items {
-			index := index
-			label := a.tr(item.title)
-			btn := ui.ButtonBase().Key("tab-"+item.title).Label(label).Style(
-				s.Height(28), s.Radius(6), s.Padding(0, 12), s.Gap(7), s.Align(s.Center),
-				s.Hover(s.TextColor(pal.text)),
-			)
-			if index == active {
-				attrs := []s.Attr{s.Background(thumb), s.TextColor(pal.text)}
-				if pal.dark {
-					attrs = append(attrs, s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 1, Color: s.RGBA(0, 0, 0, 0.25)}))
-				} else {
-					attrs = append(attrs, s.Shadow(
-						s.BoxShadow{X: 0, Y: 0.5, Blur: 1.5, Color: s.RGBA(0, 0, 0, 0.16)},
-						s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 0.5, Color: s.RGBA(0, 0, 0, 0.04)},
-					))
-				}
-				btn.Style(attrs...)
-			} else {
-				btn.Style(s.Background(s.Transparent), s.TextColor(pal.textMuted))
-			}
-			btn.Children(func() {
-				if item.icon != "" {
-					if ic, ok := symbols[item.icon]; ok {
-						ui.Icon(ic).Style(s.Width(14), s.Height(14))
-					} else {
-						symbol(item.icon, 14)
-					}
-				}
-				ui.Text(label).Style(s.FontSize(fontPx(12.5)), s.FontWeight(500), s.SingleLine(true))
-			})
-			if index != active {
-				index := index
-				btn.OnClick(func() { selectTab(index) })
-			}
-		}
-	})
+	key := "tabs"
+	if len(items) > 0 {
+		key += "-" + items[0].title
+	}
+	appCtx.Key(key)
+	nav.Tabs(appCtx, selected, nav.TabsProps{
+		Items: tabItems, Variant: nav.TabsRounded, Size: theme.Middle,
+	}, nil)
 }
 
 func containsFold(haystack, needle string) bool {

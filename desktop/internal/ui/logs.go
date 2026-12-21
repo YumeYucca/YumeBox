@@ -15,20 +15,10 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 
 	"github.com/egoist/mygo"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) stopLogs() {
-	if a.logCancel != nil {
-		a.logCancel()
-		a.logCancel = nil
-	}
-}
-
-func (a *workspace) startLogs(c *controller.Client) {
-	ctx, cancel := context.WithCancel(a.background)
-	a.logCancel = cancel
+func (a *workspace) startLogs(ctx context.Context, c *controller.Client) {
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
@@ -66,58 +56,94 @@ func (a *workspace) startLogs(c *controller.Client) {
 	}()
 }
 
+func (a *workspace) logsPage(pal *palette) {
+	if !a.logsEntriesLoaded {
+		a.logsEntries = a.core.Events()
+		a.logsEntriesLoaded = true
+	}
+	if len(a.logsEntries) == 0 && len(a.coreLogs.Peek()) == 0 {
+		contentColumn(880).Grow(1).MinHeight(0).Children(func() {
+			a.emptyStateFill(pal, pal.card, "logs-empty", a.tr("本次会话暂无相关事件"), "")
+		})
+		return
+	}
+	scrollArea("运行日志", nil, func() {
+		contentColumn(880).Gap(workspaceSectionGap).Children(func() {
+			a.eventCard(pal)
+			a.coreLogCard(pal)
+		})
+	}).Grow(1).MinHeight(0)
+}
+
 func (a *workspace) coreLogCard(pal *palette) {
-	sectionCard(pal, ui.Column()).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
-			ui.Text(a.tr("内核日志")).Style(s.FontSize(fontPx(17)), s.FontWeight(700), s.Grow(1))
-			level := popup("core-level", &a.logsLevel, []string{"全部", "debug", "info", "warning", "error"}, func(v string) string {
+	list := a.coreLogs.Get()
+	if a.logsPaused {
+		list = a.logsFrozen
+	}
+	query := strings.ToLower(strings.TrimSpace(a.logsQuery))
+	workspaceCard(pal).Gap(0).Children(func() {
+		ui.Row(appCtx).AlignItems(ui.Center).Gap(8).Wrap().Padding(0, 0, 8, 0).Children(func() {
+			workspaceTitle(pal, a.tr("内核日志")).Grow(1)
+			searchField("core-log-search", &a.logsQuery, a.tr("搜索日志"), 200)
+			popup("core-level", &a.logsLevel, []string{"全部", "debug", "info", "warning", "error"}, func(v string) string {
 				if v == "全部" {
 					return a.tr("全部")
 				}
 				return v
 			}, 120, pal)
-			_ = level
+			pauseLabel := a.tr("暂停")
+			if a.logsPaused {
+				pauseLabel = a.tr("继续")
+			}
+			pause := actionBtn("core-pause", pauseLabel, pal)
+			if pause.Clicked() {
+				if a.logsPaused {
+					a.logsPaused = false
+					a.logsFrozen = nil
+				} else {
+					a.logsPaused = true
+					a.logsFrozen = append([]model.LogEntry(nil), list...)
+				}
+			}
 			clear := actionBtn("core-clear", a.tr("清空"), pal)
-			clear.OnClick(func() {
+			if clear.Clicked() {
+				a.logsPaused = false
+				a.logsFrozen = nil
 				a.coreLogs.Set([]model.LogEntry{})
-			})
+			}
 		})
-		list := a.coreLogs.Get()
 		shown := 0
-		for i := len(list) - 1; i >= 0 && shown < 12; i-- {
+		const maxRows = 300
+		for i := len(list) - 1; i >= 0 && shown < maxRows; i-- {
 			item := list[i]
 			if a.logsLevel != "全部" && !strings.EqualFold(item.Level, a.logsLevel) {
 				continue
 			}
-			ui.Row().Style(s.Gap(10)).Children(func() {
-				ui.Text(item.Level).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
-				ui.Text(item.Message).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
-			})
+			if query != "" && !strings.Contains(strings.ToLower(item.Level), query) && !strings.Contains(strings.ToLower(item.Message), query) {
+				continue
+			}
+			logLine(pal, item.Level, item.Message, 80)
 			shown++
 		}
 		if shown == 0 {
-			a.emptyState(pal, pal.chip, "logs-core-empty", emptySceneInbox, a.tr("本次会话暂无相关事件"), "", nil)
+			a.emptyState(pal, pal.chip, "logs-core-empty", a.tr("本次会话暂无相关事件"), "")
 		}
 	})
 }
 
 func (a *workspace) eventCard(pal *palette) {
-	if !a.logsEntriesLoaded {
-		a.logsEntries = a.core.Events()
-		a.logsEntriesLoaded = true
-	}
-	sectionCard(pal, ui.Column()).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
-			ui.Text(a.tr("运行日志")).Style(s.FontSize(fontPx(17)), s.FontWeight(700), s.Grow(1))
+	workspaceCard(pal).Gap(0).Children(func() {
+		ui.Row(appCtx).AlignItems(ui.Center).Gap(8).Wrap().Padding(0, 0, 8, 0).Children(func() {
+			workspaceTitle(pal, a.tr("运行日志")).Grow(1)
 			popup("event-filter", &a.logsFilter, []string{"全部", "内核", "配置", "异常"}, a.tr, 110, pal)
 			refresh := actionBtn("event-refresh", a.tr("刷新日志"), pal)
-			refresh.OnClick(func() {
+			if refresh.Clicked() {
 				a.logsEntries = a.core.Events()
-			})
-			export := actionBtn("event-export", a.tr("导出日志"), pal).Disabled(a.busy)
-			export.OnClick(func() {
+			}
+			export := actionBtn("event-export", a.tr("导出日志"), pal).Disabled(a.busy.Get())
+			if export.Clicked() {
 				a.exportEvents(a.logsEntries, a.logsFilter)
-			})
+			}
 		})
 		shown := 0
 		for i := len(a.logsEntries) - 1; i >= 0 && shown < 12; i-- {
@@ -125,15 +151,20 @@ func (a *workspace) eventCard(pal *palette) {
 			if a.logsFilter != "全部" && item.Kind != a.logsFilter {
 				continue
 			}
-			ui.Row().Style(s.Gap(10)).Children(func() {
-				ui.Text(item.Time.Format("15:04:05")+" · "+a.tr(item.Kind)).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
-				ui.Text(item.Message).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
-			})
+			logLine(pal, item.Time.Format("15:04:05")+" · "+a.tr(item.Kind), item.Message, 142)
 			shown++
 		}
 		if shown == 0 {
-			a.emptyState(pal, pal.chip, "logs-events-empty", emptySceneInbox, a.tr("本次会话暂无相关事件"), "", nil)
+			a.emptyState(pal, pal.chip, "logs-events-empty", a.tr("本次会话暂无相关事件"), "")
 		}
+	})
+}
+
+func logLine(pal *palette, meta, message string, metaWidth float32) {
+	workspaceRule(pal)
+	ui.Row(appCtx).Gap(12).Padding(8, 0).AlignItems(ui.Center).Children(func() {
+		ui.Text(appCtx, meta).Width(metaWidth).FontSize(fontPx(12)).TextColor(pal.textMuted).FontFeatures("tnum").SingleLine().Ellipsis("…").Tooltip(meta)
+		ui.Text(appCtx, message).FontSize(fontPx(13)).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").Tooltip(message)
 	})
 }
 

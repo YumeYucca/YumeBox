@@ -15,17 +15,12 @@ import (
 
 const MaxSize = 32 << 20
 
-type Override struct {
-	ID, Name, Ext, Text string
-	Disabled            bool
-}
 type Profile struct {
 	Files                                                           map[string][]byte `json:",omitempty"`
 	ID                                                              string
 	Name, Source, UserAgent, AndroidType                            string
 	Interval, Upload, Download, Total, Expire, CreatedAt, UpdatedAt int64
 	Content                                                         []byte
-	Overrides                                                       []Override
 }
 
 func (p Profile) Encrypted() bool {
@@ -43,7 +38,6 @@ func (p Profile) Clone() Profile {
 	out.ID = newID()
 	out.Name += " · 副本"
 	out.CreatedAt = time.Now().UnixMilli()
-	out.Overrides = append([]Override(nil), p.Overrides...)
 	return out
 }
 

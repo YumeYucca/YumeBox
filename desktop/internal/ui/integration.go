@@ -5,8 +5,6 @@ package ui
 import (
 	"strings"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/profile"
 	"github.com/YumeYucca/YumeBox/internal/proxy"
 
@@ -14,16 +12,21 @@ import (
 )
 
 type trayState struct {
-	data                                     *proxy.Snapshot
-	library                                  *profile.Library
-	label, language, network, status, kernel string
+	data                              *proxy.Snapshot
+	library                           *profile.Library
+	language, network, status, kernel string
+	busy, retrying, remote            bool
 }
 
 func (a *workspace) refreshTray() {
 	if a.tray == nil {
 		return
 	}
-	current := trayState{a.data.Peek(), a.library.Peek(), a.launchLabel(), a.language(), a.cfg.Peek().Network, a.status(), a.cfg.Peek().Kernel}
+	current := trayState{
+		data: a.data.Peek(), library: a.library.Peek(), language: a.language(),
+		network: a.activeNetwork(), status: a.status(), kernel: a.cfg.Peek().Kernel,
+		busy: a.busy.Peek(), retrying: !a.restartAt.IsZero(), remote: a.remote.Peek(),
+	}
 	if current != a.trayState {
 		a.trayState = current
 		a.tray.SetMenu(a.trayMenu())
@@ -37,29 +40,44 @@ func (a *workspace) trayMenu() *mygo.Menu {
 		}}
 	}
 	show := func(page string) { a.showWindow(); a.navigate(page) }
-	items := []*mygo.MenuItem{{Label: a.tr(a.status()), Disabled: true}, invoke(a.tr("打开主窗口"), a.showWindow), invoke(a.tr(a.launchLabel()), func() {
-		if a.launchLabel() == "导入配置" {
-			a.showWindow()
-		}
-		a.toggle()
-	})}
-	state := a.local.Peek()
-	if !a.remote.Peek() {
-		modes := []string{model.System, model.CoreOnly}
-		if a.tunAvailable(a.cfg.Peek().Kernel) {
-			modes = append(modes, model.Tun)
-		}
-		var networks []*mygo.MenuItem
-		for _, mode := range modes {
-			item := invoke(a.tr(mode), func() { a.setTrayNetwork(mode) })
-			item.Checked = mode == a.cfg.Peek().Network
+	items := []*mygo.MenuItem{{Label: a.tr(a.status()), Disabled: true}, invoke(a.tr("打开主窗口"), a.showWindow)}
+	if a.busy.Peek() || !a.restartAt.IsZero() {
+		items = append(items, invoke(a.tr("取消"), func() {
+			if a.busy.Peek() || !a.restartAt.IsZero() {
+				a.stop()
+			}
+		}))
+	}
+	if a.remote.Peek() {
+		disconnect := invoke(a.tr("断开远端"), func() {
+			if a.remote.Peek() && !a.busy.Peek() {
+				a.detach()
+			}
+		})
+		disconnect.Disabled = a.busy.Peek()
+		items = append(items, disconnect)
+	} else {
+		active := a.activeNetwork()
+		for _, control := range networkSwitches {
+			item := invoke(a.tr(control.title), func() {
+				if a.networkDisabled(control.mode) || active != a.activeNetwork() {
+					return
+				}
+				a.toggleNetwork(control.mode)
+			})
+			item.Checked = active == control.mode
+			item.Disabled = a.networkDisabled(control.mode)
 			item.Type = mygo.MenuItemCheckbox
-			networks = append(networks, item)
+			items = append(items, item)
 		}
-		items = append(items, &mygo.MenuItem{Label: a.tr("运行模式"), Submenu: networks})
-		if state.Phase == engine.Running && !state.Preview {
-			items = append(items, invoke(a.tr("重载"), func() { a.start(false) }))
+		if active != "" {
+			items = append(items, invoke(a.tr("重载"), func() {
+				if !a.busy.Peek() && active == a.activeNetwork() {
+					a.start()
+				}
+			}))
 		}
+		items = append(items, mygo.Separator())
 		lib := a.library.Peek()
 		var profiles []*mygo.MenuItem
 		for _, p := range lib.Profiles {
@@ -86,9 +104,9 @@ func (a *workspace) trayMenu() *mygo.Menu {
 			}))
 		}
 	}
-	if snap := a.data.Peek(); snap != nil && !state.Preview {
+	if snap := a.data.Peek(); snap != nil {
 		var modes []*mygo.MenuItem
-		for _, mode := range []struct{ id, key string }{{"rule", "规则"}, {"global", "全局"}, {"direct", "直连"}} {
+		for _, mode := range routingModes {
 			item := invoke(a.tr(mode.key), func() {
 				if a.data.Peek() == snap {
 					a.mode(mode.id)
@@ -124,23 +142,4 @@ func (a *workspace) trayMenu() *mygo.Menu {
 	}
 	items = append(items, mygo.Separator(), invoke(a.tr("设置"), func() { show("设置") }), &mygo.MenuItem{Label: a.tr("完全退出"), Role: mygo.RoleQuit})
 	return mygo.NewMenu(items)
-}
-
-func (a *workspace) setTrayNetwork(mode string) {
-	if a.remote.Peek() || a.busy.Peek() {
-		return
-	}
-	cfg := a.preferences()
-	if cfg.Network == mode {
-		return
-	}
-	cfg.Network = mode
-	if err := a.db.SaveSettings(cfg); err != nil {
-		a.problem.Set(err.Error())
-		return
-	}
-	a.cfg.Set(cfg)
-	if a.local.Peek().Phase == engine.Running && !a.local.Peek().Preview {
-		a.start(false)
-	}
 }

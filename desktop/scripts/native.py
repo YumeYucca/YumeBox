@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 import alpha
@@ -49,16 +50,21 @@ def run(*args, cwd=ROOT, env=None):
 def configure_build_env():
     """Keep native builds within the memory of desktop machines.
 
-    A full Mihomo build with gVisor and a release override build with Boa
-    each spawn many compiler processes; on Windows a 24 GiB machine can run
-    out of commit memory before they finish. Serializing the compilers keeps
-    the peak bounded. The environment variables remain overridable.
+    A full Mihomo build with gVisor spawns many compiler processes; on Windows
+    a 24 GiB machine can run out of commit memory before they finish. Packages
+    still build in parallel and only the huge packages run their SSA backend
+    single-threaded (the vendored mygo/ui package alone exhausted the commit
+    limit, VirtualAlloc errno 1455, with the default 4-way backend). The
+    environment variables remain overridable.
     """
-    os.environ.setdefault('CARGO_BUILD_JOBS', '1')
+    jobs = max(1, min(os.cpu_count() or 1, 4))
     flags = os.environ.get('GOFLAGS', '').split()
     if not any(flag == '-p' or flag.startswith('-p=') for flag in flags):
-        flags.append('-p=1')
-        os.environ['GOFLAGS'] = ' '.join(flags)
+        flags.append(f'-p={jobs}')
+    if not any(flag.startswith('-gcflags') for flag in flags):
+        flags.append('-gcflags=github.com/egoist/mygo/...=-c=1')
+        flags.append('-gcflags=modernc.org/...=-c=1')
+    os.environ['GOFLAGS'] = ' '.join(flags)
 
 
 def expand(target):
@@ -99,28 +105,6 @@ def host_problem(system, arch, host):
     return 'Windows targets need a Windows host, or Linux amd64 with MinGW-w64 for amd64'
 
 
-def host_rust_triple():
-    output = subprocess.check_output(['rustc', '-vV'], text=True)
-    for line in output.splitlines():
-        if line.startswith('host: '):
-            return line.split(': ', 1)[1].strip()
-    raise RuntimeError('rustc did not report a host triple')
-
-
-def rust_target(system, arch, host, host_triple):
-    if (system, arch) == host:
-        return host_triple
-    if system == 'darwin':
-        return {'arm64': 'aarch64-apple-darwin', 'amd64': 'x86_64-apple-darwin'}[arch]
-    if system == 'linux':
-        return {'amd64': 'x86_64-unknown-linux-gnu', 'arm64': 'aarch64-unknown-linux-gnu'}[arch]
-    if host[0] == 'windows':
-        return {'amd64': 'x86_64-pc-windows-msvc', 'arm64': 'aarch64-pc-windows-msvc'}[arch]
-    if host == ('linux', 'amd64') and arch == 'amd64':
-        return 'x86_64-pc-windows-gnu'
-    raise ValueError(f'no Rust target for {system}/{arch} on {"".join(host)}')
-
-
 def require_preflight(targets, host):
     problems = preflight(targets, host)
     if problems:
@@ -132,11 +116,6 @@ def require_preflight(targets, host):
 
 def preflight(targets, host):
     problems = []
-    if shutil.which('cargo') is None or shutil.which('rustc') is None:
-        problems.append('Rust toolchain (cargo and rustc) is required for the override library')
-        return problems
-    host_triple = host_rust_triple()
-    sysroot = Path(subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip())
     seen = set()
     for target in targets:
         for system, arch in expand(target):
@@ -146,44 +125,7 @@ def preflight(targets, host):
             problem = host_problem(system, arch, host)
             if problem:
                 problems.append(f'{system}/{arch}: {problem}')
-                continue
-            triple = rust_target(system, arch, host, host_triple)
-            if not (sysroot / 'lib' / 'rustlib' / triple).is_dir():
-                problems.append(f'{system}/{arch}: Rust target {triple} is not installed (rustup target add {triple})')
     return problems
-
-
-def cross_linker_env(system, arch, triple, host):
-    if system != 'linux' or host[0] != 'linux' or host[1] == arch:
-        return {}
-    name = 'CARGO_TARGET_' + triple.upper().replace('-', '_').replace('.', '_') + '_LINKER'
-    if os.environ.get(name):
-        return {}
-    linker = {'arm64': 'aarch64-linux-gnu-gcc', 'amd64': 'x86_64-linux-gnu-gcc'}.get(arch)
-    if linker and shutil.which(linker):
-        return {name: linker}
-    return {}
-
-
-def override_library_name(system):
-    if system == 'windows':
-        return 'override.dll'
-    if system == 'darwin':
-        return 'liboverride.dylib'
-    return 'liboverride.so'
-
-
-def cargo_build(manifest, system, arch, triple, host):
-    target_dir = ROOT / 'build' / f'rust-{system}-{arch}'
-    env = dict(os.environ, **cross_linker_env(system, arch, triple, host))
-    args = ['cargo', 'build', '--manifest-path', str(ROOT / manifest), '--locked',
-            '--release', '--target', triple, '--target-dir', str(target_dir), '--lib']
-    run(*args, env=env)
-    name = override_library_name(system)
-    binary = target_dir / triple / 'release' / name
-    if not binary.is_file():
-        raise FileNotFoundError(f'cargo did not produce {binary}')
-    return binary
 
 
 def build_network_helper(arch):
@@ -197,13 +139,12 @@ def build_network_helper(arch):
 def portable_zip(output, arch, config):
     folder = output / f'windows-{arch}'
     programs = [config['name'] + '.exe'] + [alpha.binary_name('windows', branch) for branch in alpha.BRANCHES]
-    libraries = [override_library_name('windows')]
-    files = programs + libraries + ['LICENSE'] + ['geo/' + name for name in geo.ASSETS]
+    files = programs + ['LICENSE'] + ['geo/' + name for name in geo.ASSETS]
     files.extend('licenses/' + path.name for path in sorted((ROOT / 'resources/licenses').glob('*.txt')))
-    for name in programs + libraries:
+    for name in programs:
         with (folder / name).open('rb') as exe:
             if exe.read(2) != b'MZ':
-                raise ValueError(f'Expected Windows executable or library: {name}')
+                raise ValueError(f'Expected Windows executable: {name}')
             exe.seek(0x3c)
             exe.seek(int.from_bytes(exe.read(4), 'little'))
             if exe.read(6) != b'PE\x00\x00' + PE_MACHINE[arch]:
@@ -235,7 +176,89 @@ def write_linux_checksums():
     (DIST / 'SHA256SUMS').write_text('\n'.join(entries) + '\n', encoding='ascii')
 
 
-def dev_build(host, host_triple):
+def stop_running_dev_binaries(build):
+    """Stop a previous dev app and its kernel whose files live in build/.
+
+    On Windows a running executable cannot be overwritten. A previous
+    YumeBox instance (possibly left in the tray with its Mihomo kernel) would
+    otherwise make --dev fail with WinError 32 when copying build/mihomo-*.exe
+    or build/yumebox.exe. Only processes running those exact build outputs
+    are stopped.
+    """
+    if os.name != 'nt':
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    names = {'yumebox.exe'} | {alpha.binary_name('windows', branch) for branch in alpha.BRANCHES}
+    targets = {os.path.normcase(os.path.realpath(build / name)) for name in names}
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    kernel32.Process32FirstW.restype = wintypes.BOOL
+    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+    kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.TerminateProcess.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ('dwSize', wintypes.DWORD),
+            ('cntUsage', wintypes.DWORD),
+            ('th32ProcessID', wintypes.DWORD),
+            ('th32DefaultHeapID', ctypes.c_void_p),
+            ('th32ModuleID', wintypes.DWORD),
+            ('cntThreads', wintypes.DWORD),
+            ('th32ParentProcessID', wintypes.DWORD),
+            ('pcPriClassBase', wintypes.LONG),
+            ('dwFlags', wintypes.DWORD),
+            ('szExeFile', wintypes.WCHAR * 260),
+        ]
+
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)
+    if snapshot in (None, 0, -1, wintypes.HANDLE(-1).value):
+        return
+    stopped = []
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        ok = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while ok:
+            handle = kernel32.OpenProcess(0x1000 | 0x0001, False, entry.th32ProcessID)
+            if handle:
+                try:
+                    size = wintypes.DWORD(32768)
+                    image = ctypes.create_unicode_buffer(size.value)
+                    if kernel32.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)):
+                        if os.path.normcase(os.path.realpath(image.value)) in targets:
+                            if kernel32.TerminateProcess(handle, 1):
+                                stopped.append(os.path.basename(image.value))
+                finally:
+                    kernel32.CloseHandle(handle)
+            ok = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    if stopped:
+        print('Stopped running dev process:', ', '.join(sorted(set(stopped))))
+    deadline = time.time() + 5
+    for path in [build / name for name in names]:
+        while path.exists():
+            try:
+                with path.open('ab'):
+                    break
+            except PermissionError:
+                if time.time() > deadline:
+                    raise SystemExit(f'{path} is still in use; close YumeBox and its kernel, then retry')
+                time.sleep(0.1)
+
+
+def dev_build(host):
     """Build host binaries in place under build/ for a quick local run."""
     system, arch = host
     target = f'{system}/{arch}'
@@ -244,6 +267,7 @@ def dev_build(host, host_triple):
     require_preflight([target], host)
     build = ROOT / 'build'
     build.mkdir(exist_ok=True)
+    stop_running_dev_binaries(build)
     geo.ensure(build / 'geo')
     cached = build / f'{system}-{arch}'
     alpha.ensure(system, arch, cached, host=host)
@@ -252,12 +276,7 @@ def dev_build(host, host_triple):
         destination = build / name
         shutil.copy2(cached / name, destination)
         destination.chmod(0o755)
-    triple = rust_target(system, arch, host, host_triple)
-    override = cargo_build('native/override/Cargo.toml', system, arch, triple, host)
     ext = '.exe' if system == 'windows' else ''
-    destination = build / override_library_name(system)
-    shutil.copy2(override, destination)
-    destination.chmod(0o755)
     if system == 'darwin':
         build_network_helper(arch)
     executable = build / ('yumebox' + ext)
@@ -284,7 +303,6 @@ def stage_app(stage, builds, config):
         for branch in alpha.BRANCHES:
             name = alpha.binary_name(system, branch)
             shutil.copy2(ROOT / 'build' / f'{system}-{arch}' / name, target / name)
-        shutil.copy2(paths['override'], target / override_library_name(system))
         if system == 'darwin':
             shutil.copy2(paths['network'], target / 'yumebox-network')
 
@@ -314,7 +332,7 @@ def main():
     if args.dev:
         if args.platforms or args.windows_portable:
             parser.error('--dev cannot be combined with --platforms or --windows-portable')
-        dev_build(host, host_rust_triple())
+        dev_build(host)
         return
     if args.windows_portable and args.platforms:
         parser.error('--windows-portable cannot be combined with --platforms')
@@ -329,17 +347,13 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     require_preflight(targets, host)
-    host_triple = host_rust_triple()
     config = json.loads((ROOT / 'mygo.json').read_text(encoding='utf8'))
     arches = list(dict.fromkeys(pair for target in targets for pair in expand(target)))
     geo.ensure(ROOT / 'build/geo')
     builds = {}
     for system, arch in arches:
         alpha.ensure(system, arch, ROOT / 'build' / f'{system}-{arch}', host=host)
-        triple = rust_target(system, arch, host, host_triple)
-        entry = {
-            'override': cargo_build('native/override/Cargo.toml', system, arch, triple, host),
-        }
+        entry = {}
         if system == 'darwin':
             entry['network'] = build_network_helper(arch)
         builds[(system, arch)] = entry

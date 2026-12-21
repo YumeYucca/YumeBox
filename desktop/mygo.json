@@ -4,7 +4,7 @@
   "identifier": "com.github.yumeyucca.yumebox",
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
-  "resources": ["build/mihomo-alpha", "build/mihomo-meta", "build/liboverride.so", "build/geo", "LICENSE"],
-  "resourcesExclude": ["nav", "builtin", "icons", "*.png", "*.webp", "*.jpg"],
+  "resources": ["build/mihomo-alpha", "build/mihomo-meta", "build/geo", "LICENSE"],
+  "resourcesExclude": ["nav", "icons", "*.png", "*.webp", "*.jpg"],
   "icon": "resources/icon.png"
 }

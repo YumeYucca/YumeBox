@@ -18,7 +18,7 @@ func (a *workspace) prefetch(ctx context.Context, p profile.Profile, cfg model.S
 	if strings.TrimSpace(p.UserAgent) == "" {
 		p.UserAgent = profile.ResolveUserAgent(cfg.UserAgent)
 	}
-	return a.core.Prefetch(ctx, p, cfg.DisableOverrides, func(current, total int) {
+	return a.core.Prefetch(ctx, p, func(current, total int) {
 		a.update(func() {
 			if ctx.Err() == nil {
 				a.task.Set(fmt.Sprintf("预取 Provider · %d / %d", current, total))
@@ -60,7 +60,7 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 				state := a.core.Snapshot()
 				publish = func() { a.bind(nil, nil, state, false) }
 			} else {
-				publish, err = a.launch(ctx, active, activeKey, cfg, current.Preview)
+				publish, err = a.launch(ctx, active, activeKey, cfg)
 			}
 			if err != nil {
 				return publish, err
@@ -74,7 +74,7 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 		}
 		if err != nil {
 			if reload {
-				undo, e := a.launch(a.background, old, oldKey, cfg, current.Preview)
+				undo, e := a.launch(a.background, old, oldKey, cfg)
 				return undo, errors.Join(err, e)
 			}
 			return nil, err
@@ -96,7 +96,7 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 					delete(a.keys, id)
 				}
 			}
-			a.form.Set(nil)
+			a.clearDraft()
 			if report.Failed > 0 {
 				a.notice.Set(fmt.Sprintf("配置已保存 · %d 个 Provider 预取失败，可在扩展资源中重试", report.Failed))
 			} else {

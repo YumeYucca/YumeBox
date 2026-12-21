@@ -55,7 +55,6 @@ func Open(root string) (*Store, error) {
 	db.SetMaxOpenConns(1)
 	_, err = db.Exec(`PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS state (id TEXT PRIMARY KEY, value BLOB NOT NULL);
- CREATE TABLE IF NOT EXISTS breakdown (backend TEXT, day TEXT,kind TEXT,name TEXT,up INTEGER,down INTEGER,PRIMARY KEY(backend,day,kind,name));
  CREATE TABLE IF NOT EXISTS traffic (backend TEXT, day TEXT, up INTEGER, down INTEGER, PRIMARY KEY(backend,day));`)
 	if err != nil {
 		db.Close()

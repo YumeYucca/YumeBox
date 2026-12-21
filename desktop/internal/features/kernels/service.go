@@ -30,7 +30,7 @@ func (s *Service) TunAvailable(id string) bool {
 	return validBranch(id)
 }
 
-type LaunchFunc func(ctx context.Context, p model.Profile, key string, settings model.Settings, preview bool) (func(), error)
+type LaunchFunc func(ctx context.Context, p model.Profile, key string, settings model.Settings) (func(), error)
 
 // Switch changes the selected official Mihomo branch. When running it launches
 // or verifies first and rolls back to old when persistence fails.
@@ -46,7 +46,7 @@ func (s *Service) Switch(ctx, background context.Context, root string, store por
 		if !hasProfile || p.ID != state.ProfileID {
 			return nil, next, errors.New("请先停止当前内核")
 		}
-		apply, err = launch(ctx, p, key, next, state.Preview)
+		apply, err = launch(ctx, p, key, next)
 	} else if hasProfile && (key != "" || !p.Encrypted()) {
 		_, err = core.Verify(ctx, p, key, next)
 	} else {
@@ -57,7 +57,7 @@ func (s *Service) Switch(ctx, background context.Context, root string, store por
 	}
 	if err = store.SaveSettings(next); err != nil {
 		if running {
-			undo, recoverErr := launch(background, p, key, old, state.Preview)
+			undo, recoverErr := launch(background, p, key, old)
 			return undo, next, errors.Join(err, recoverErr)
 		}
 		return nil, next, err

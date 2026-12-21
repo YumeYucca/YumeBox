@@ -138,3 +138,27 @@ func Date(language string, t time.Time) string {
 	}
 	return t.Format("01 月 02 日   ") + "周" + string([]rune("日一二三四五六")[t.Weekday()])
 }
+
+func Day(language string, t time.Time) string {
+	switch language {
+	case "En":
+		return t.Format("Jan 2, 2006")
+	case "Ru":
+		return t.Format("02.01.2006")
+	default:
+		return fmt.Sprintf("%d年%d月%d日", t.Year(), t.Month(), t.Day())
+	}
+}
+
+func Month(language string, m time.Month) string {
+	switch language {
+	case "En":
+		return [...]string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}[m-1]
+	case "Ru":
+		return [...]string{"Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"}[m-1]
+	case "Ja":
+		return fmt.Sprintf("%d月", m)
+	default:
+		return [...]string{"一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"}[m-1]
+	}
+}

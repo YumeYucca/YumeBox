@@ -18,8 +18,7 @@ type StateStore interface {
 }
 
 type TrafficStore interface {
-	RecordTraffic(source string, up, down int64, entries []model.Attribution) error
-	Breakdown(source string, days int) ([]model.Breakdown, error)
+	RecordTraffic(source string, up, down int64) error
 	History(source string, days int) ([]model.Usage, error)
 }
 
@@ -88,9 +87,9 @@ type KernelCatalog interface {
 }
 
 type ConfigCompiler interface {
-	Compile(ctx context.Context, p model.Profile, key string, settings model.Settings, preview bool, inspection *model.Inspection) (model.CoreSpec, error)
+	Compile(ctx context.Context, p model.Profile, key string, settings model.Settings, inspection *model.Inspection) (model.CoreSpec, error)
 	Inspect(ctx context.Context, p model.Profile, key string, settings model.Settings) (model.Inspection, error)
-	Prefetch(ctx context.Context, p model.Profile, disabled bool, progress func(int, int)) (model.ProviderReport, error)
+	Prefetch(ctx context.Context, p model.Profile, progress func(int, int)) (model.ProviderReport, error)
 }
 
 type Process interface {
@@ -103,13 +102,24 @@ type Supervisor interface {
 	Launch(ctx context.Context, spec model.CoreSpec, onExit func(Process)) (Process, error)
 }
 
+// ServiceControl manages the optional privileged kernel service. The UI uses
+// it to report installation state and to request the elevation workflow;
+// CoreService launches privileged (TUN) kernels through the same service
+// behind a routing Supervisor.
+type ServiceControl interface {
+	Status() model.ServiceStatus
+	Install(ctx context.Context) error
+	Uninstall(ctx context.Context) error
+	Restart(ctx context.Context) error
+}
+
 // CoreService is the kernel lifecycle surface consumed by the UI and features.
 type CoreService interface {
-	Start(ctx context.Context, p model.Profile, key string, cfg model.Settings, preview bool) (model.State, error)
+	Start(ctx context.Context, p model.Profile, key string, cfg model.Settings) (model.State, error)
 	Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) (string, error)
 	Stop() error
 	Snapshot() model.State
 	Inspect(ctx context.Context, p model.Profile, key string, cfg model.Settings) (model.Inspection, error)
-	Prefetch(ctx context.Context, p model.Profile, disabled bool, progress func(int, int)) (model.ProviderReport, error)
+	Prefetch(ctx context.Context, p model.Profile, progress func(int, int)) (model.ProviderReport, error)
 	Events() []model.Event
 }

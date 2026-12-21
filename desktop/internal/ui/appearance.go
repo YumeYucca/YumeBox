@@ -35,9 +35,9 @@ func uiFonts(current string) []string {
 }
 
 type appearanceDraft struct {
-	theme, language, quote, author string
-	font                           string
-	fontWeight, fontSize           int
+	theme, language      string
+	font                 string
+	fontWeight, fontSize int
 }
 
 func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
@@ -55,7 +55,6 @@ func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
 	return &appearanceDraft{
 		theme: current.Theme, language: current.Language,
 		font: current.Font, fontWeight: fontWeight, fontSize: fontSize,
-		quote: current.Quote, author: current.Author,
 	}
 }
 
@@ -66,10 +65,10 @@ func (a *workspace) syncAppearance() *appearanceDraft {
 		a.settings.appearance = d
 	}
 	cfg := a.cfg.Peek()
-	if d.theme != cfg.Theme || d.language != cfg.Appearance.Language || d.quote != cfg.Quote ||
-		d.author != cfg.Author || d.font != cfg.Font || d.fontWeight != cfg.FontWeight || d.fontSize != cfg.FontSize {
+	if d.theme != cfg.Theme || d.language != cfg.Appearance.Language ||
+		d.font != cfg.Font || d.fontWeight != cfg.FontWeight || d.fontSize != cfg.FontSize {
 		next := cfg
-		next.Theme, next.Quote, next.Author = d.theme, d.quote, d.author
+		next.Theme = d.theme
 		next.Appearance.Language = d.language
 		next.Font, next.FontWeight, next.FontSize = d.font, d.fontWeight, d.fontSize
 		languageChanged := next.Appearance.Language != cfg.Appearance.Language
@@ -111,7 +110,7 @@ func (a *workspace) fontsPage(pal *palette) {
 	d := a.syncAppearance()
 	settingsGroup(pal, "", "", func() {
 		settingRow(pal, a.tr("字体"), "", func() {
-			a.searchPopup("ui-font", &d.font, uiFonts(d.font), func(v string) string {
+			popup("ui-font", &d.font, uiFonts(d.font), func(v string) string {
 				if v == "" {
 					return a.tr("系统默认")
 				}
@@ -145,18 +144,6 @@ func (a *workspace) fontsPage(pal *palette) {
 				}
 				return strconv.Itoa(w)
 			}, 140, pal)
-		})
-	})
-}
-
-func (a *workspace) homeSettingsPage(pal *palette) {
-	d := a.syncAppearance()
-	settingsGroup(pal, "", "", func() {
-		settingRow(pal, a.tr("文案"), "", func() {
-			textField("quote", &d.quote, a.tr("文案"), 300, pal)
-		})
-		settingRow(pal, a.tr("作者"), "", func() {
-			textField("author", &d.author, a.tr("作者"), 220, pal)
 		})
 	})
 }

@@ -7,30 +7,29 @@ import (
 	"os"
 
 	"github.com/YumeYucca/YumeBox/internal/infra/geo"
-
-	"github.com/egoist/mygo"
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) resourcesPage(pal *palette) {
-	a.tabBar(pal, []navigationItem{{"资源库", "globe"}, {"Provider", "package-check"}, {"运行日志", "activity"}}, a.resourcesTab, func(i int) { a.resourcesTab = i })
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Gap(16)).Children(func() {
-		switch a.resourcesTab {
-		case 0:
-			a.catalogPage(pal)
-		case 1:
-			a.providerCard(pal)
-		case 2:
-			a.eventCard(pal)
-			a.coreLogCard(pal)
-		}
-	})
+func (a *workspace) resourcesPage(pal *palette, page string) {
+	switch page {
+	case "连接":
+		contentColumn(920).Grow(1).MinHeight(0).Gap(workspaceCardGap).Children(func() { a.connections(pal) })
+		return
+	case "运行日志":
+		a.logsPage(pal)
+		return
+	}
+	scrollArea(page, nil, func() {
+		contentColumn(880).Gap(workspaceSectionGap).Children(func() {
+			if page == "外部资源" {
+				a.catalogPage(pal)
+				a.providerCard(pal)
+			}
+		})
+	}).Grow(1).MinHeight(0)
 }
 
 func (a *workspace) catalogPage(pal *palette) {
-	sectionCard(pal, ui.Column()).Children(func() {
-		a.sectionHeading(pal, "globe", "地理数据", mint)
+	workspaceRows(pal, a.tr("地理数据"), func() {
 		manager := geo.Manager{Root: a.root, Assets: a.core.Assets}
 		_ = a.geoRev
 		for _, name := range geo.Names {
@@ -57,28 +56,18 @@ func (a *workspace) catalogPage(pal *palette) {
 					return func() { a.geoRev++; a.notice.Set(name + " 已更新，重新启动内核后生效") }, nil
 				})
 			}
-			ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
-				ui.Text(name).Style(s.FontSize(fontPx(13)), s.Grow(1), s.SingleLine(true))
-				ui.Text(a.tr(source)+" · "+a.tr(size)).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
+			settingRow(pal, name, a.tr(source)+" · "+a.tr(size), func() {
 				if local {
-					b := actionBtn("geo-reset-"+name, a.tr("恢复内置"), pal).Disabled(a.busy)
-					b.OnClick(func() {
+					b := actionBtn("geo-reset-"+name, a.tr("恢复内置"), pal).Disabled(a.busy.Get())
+					if b.Clicked() {
 						change(true)
-					})
+					}
 				}
-				b := actionBtn("geo-update-"+name, a.tr("更新"), pal).Disabled(a.busy)
-				b.OnClick(func() {
+				b := actionBtn("geo-update-"+name, a.tr("更新"), pal).Disabled(a.busy.Get())
+				if b.Clicked() {
 					change(false)
-				})
+				}
 			})
 		}
-	})
-	sectionCard(pal, ui.Column()).Children(func() {
-		a.sectionHeading(pal, "folder", "数据目录", violet)
-		ui.Text(a.root).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
-		open := actionBtn("open-data-dir", a.tr("打开数据目录"), pal)
-		open.OnClick(func() {
-			mygo.Shell.OpenPath(a.root)
-		})
 	})
 }

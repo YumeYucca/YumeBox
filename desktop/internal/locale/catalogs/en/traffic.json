@@ -1,13 +1,6 @@
 {
-  "今天": "Today",
-  "实时速率": "Live speed",
-  "当前来源暂无归属记录": "No breakdown for this source",
-  "当前来源暂无流量记录": "No traffic recorded for this source",
-  "日期": "Date",
-  "最近 45 次采样": "Last 45 samples",
-  "流量记录": "History",
+  "上传": "Upload",
+  "下载": "Download",
   "累计上传": "Total upload",
-  "累计下载": "Total download",
-  "近 30 天": "30 days",
-  "近 7 天": "7 days"
+  "累计下载": "Total download"
 }

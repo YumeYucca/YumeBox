@@ -45,9 +45,9 @@ func (a *workspace) keyActions(pal *palette, key func() string, value *Signal[st
 		})
 	}
 	for _, op := range []string{"读取密钥", "存入系统密钥环", "移除密钥"} {
-		b := actionBtn("key-"+op, a.tr(op), pal).Disabled(a.busy)
-		b.OnClick(func() {
+		b := actionBtn("key-"+op, a.tr(op), pal).Disabled(a.busy.Get())
+		if b.Clicked() {
 			act(op)
-		})
+		}
 	}
 }
