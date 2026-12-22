@@ -191,7 +191,7 @@ func (a *workspace) settingsNav(pal *palette, p settingsPage, active func() stri
 	item.OnClick(func() { a.settings.selectPage(p.id) })
 	item.Children(func() {
 		navSelection(pal, func() bool { return active() == p.id })
-		navigationIcon(p.icon, p.color)
+		ui.Icon(p.icon).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(pal.text))
 		ui.Text(a.tr(p.title)).Style(s.FontSize(fontPx(13.5)), s.MinWidth(0), s.Ellipsis("…"), s.TextColor(pal.text), s.SingleLine(true)).TooltipTruncated()
 	})
 }

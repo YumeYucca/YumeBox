@@ -20,16 +20,15 @@ type settingsPage struct {
 	title    string
 	keywords string
 	icon     *ui.SVG
-	color    s.Color
 }
 
 var settingsPages = []settingsPage{
-	{"network", "网络", "network port tun dns service proxy 网络 端口 模式 系统代理 服务", lucide.Globe(), hx(0x0878ef)},
-	{"controller", "控制器", "controller remote backend 控制器 后端 远程 外部", lucide.ServerCog(), hx(0x5555d6)},
-	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock(), hx(0x22ac59)},
-	{"appearance", "外观", "appearance theme language font 外观 主题 语言 字体 字号 字重", lucide.Paintbrush(), hx(0xe7365d)},
-	{"backup", "备份", "backup restore export import 备份 恢复 导出", lucide.Files(), hx(0xef8410)},
-	{"about", "关于", "about version license 关于 版本 许可", lucide.Info(), hx(0x737782)},
+	{"network", "网络", "network port tun dns service proxy 网络 端口 模式 系统代理 服务", lucide.Globe()},
+	{"controller", "控制器", "controller remote backend 控制器 后端 远程 外部", lucide.ServerCog()},
+	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock()},
+	{"appearance", "外观", "appearance theme language font 外观 主题 语言 字体 字号 字重", lucide.Paintbrush()},
+	{"backup", "备份", "backup restore export import 备份 恢复 导出", lucide.Files()},
+	{"about", "关于", "about version license 关于 版本 许可", lucide.Info()},
 }
 
 type tabLayout int
@@ -200,14 +199,4 @@ func navRow(pal *palette) s.Attr {
 		s.Align(s.Center), s.Justify(s.Start), s.Radius(8), s.Background(s.Transparent),
 		s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.text.Alpha(.1))),
 	)
-}
-
-func navigationIcon(icon *ui.SVG, color s.Color) {
-	white := hx(0xffffff)
-	ui.Box().Style(
-		s.Width(22), s.Height(22), s.Radius(6), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
-		ui.GradientFill(ui.LinearGradient{Angle: 180, From: color.Mix(white, .22), To: color}),
-	).Children(func() {
-		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(white))
-	})
 }
