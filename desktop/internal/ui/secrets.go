@@ -8,14 +8,19 @@ import (
 )
 
 func (a *workspace) keyActions(pal *palette, key func() string, value *Signal[string]) {
+	scope := controllerKeyTask
+	if value != a.secret {
+		scope = draftTask
+	}
 	act := func(op string) {
 		id := key()
 		if id == "" {
 			a.problem.Set("请先填写有效的地址")
 			return
 		}
-		data := strings.TrimSpace(value.Peek())
-		a.run(op, func(ctx context.Context) (completion, error) {
+		original := value.Peek()
+		data := strings.TrimSpace(original)
+		a.run(scope, op, func(ctx context.Context) (completion, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
@@ -37,7 +42,7 @@ func (a *workspace) keyActions(pal *palette, key func() string, value *Signal[st
 				data = ""
 			}
 			return func() {
-				if key() == id {
+				if key() == id && value.Peek() == original {
 					value.Set(data)
 					a.notice.Set(op + "成功")
 				}
@@ -45,7 +50,7 @@ func (a *workspace) keyActions(pal *palette, key func() string, value *Signal[st
 		})
 	}
 	for _, op := range []string{"读取密钥", "存入系统密钥环", "移除密钥"} {
-		b := actionBtn("key-"+op, a.tr(op), pal).Disabled(a.busy)
+		b := actionBtn("key-"+op, a.tr(op), pal).Disabled(a.blocked(scope))
 		b.OnClick(func() {
 			act(op)
 		})

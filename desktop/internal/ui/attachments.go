@@ -18,15 +18,15 @@ import (
 func (a *workspace) attachments(pal *palette, d *draft) {
 	ui.Text(a.tr("本地 Provider")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 	fieldBox("attach-name", &a.attachmentName, a.tr("相对路径，如 nodes.yaml"), 260, pal)
-	add := actionBtn("attach-add", a.tr("添加文件"), pal).Disabled(a.busy)
+	add := actionBtn("attach-add", a.tr("添加文件"), pal).Disabled(a.blocked(draftTask | dialogTask))
 	add.OnClick(func() {
 		key := strings.TrimSpace(a.attachmentName)
-		a.pick("选择 Provider 文件", func(path string) {
+		a.pick(draftTask, "选择 Provider 文件", func(path string) {
 			if key == "" {
 				key = filepath.Base(path)
 			}
 			p := d.p
-			a.run("加载 Provider", func(ctx context.Context) (completion, error) {
+			a.run(draftTask, "加载 Provider", func(ctx context.Context) (completion, error) {
 				next, err := profile.Attach(p, key, path)
 				if err != nil {
 					return nil, err
@@ -48,7 +48,7 @@ func (a *workspace) attachments(pal *palette, d *draft) {
 		key := key
 		ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
 			ui.Text(key).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Grow(1))
-			rm := actionBtn("attach-rm-"+key, a.tr("移除文件"), pal).Disabled(a.busy)
+			rm := actionBtn("attach-rm-"+key, a.tr("移除文件"), pal).Disabled(a.blocked(draftTask))
 			rm.OnClick(func() {
 				form := *d
 				form.p.Files = maps.Clone(d.p.Files)

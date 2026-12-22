@@ -3,12 +3,15 @@
 package ui
 
 import (
+	"math"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 const (
 	workspaceCardRadius = 24
+	compactCardRadius   = 12
 	workspaceCardGap    = 12
 	workspaceSectionGap = 24
 	paneGap             = 8
@@ -16,18 +19,96 @@ const (
 	paneInset           = paneGap + paneBorder
 )
 
-func workspaceCard(pal *palette) ui.Element {
-	return ui.Column().Style(
-		s.Background(pal.chip), s.Radius(workspaceCardRadius), s.MinWidth(0),
-		s.Padding(16), s.Gap(workspaceCardGap),
-	)
+// Use the same continuous corners on every platform. Virtualized groups
+// can round just the top or bottom edge of a row.
+type cardSurface struct {
+	selection                    *palette
+	fill, hover, pressed, stroke s.Color
 }
 
-func surfaceCard(pal *palette) ui.Element {
+func (m cardSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
+	fill := m.fill
+	if m.hover.IsSet() && !p.Disabled() {
+		switch {
+		case m.pressed.IsSet() && p.Pressed():
+			fill = m.pressed
+		case p.Hovered():
+			fill = m.hover
+		}
+	}
+	left, top := box.X, box.Y
+	right, bottom := left+box.W, top+box.H
+	// Adjacent virtual rows share an edge, including at fractional DPI.
+	scale := p.Scale()
+	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale)+1e-3)) / scale }
+	top, bottom = snap(top), snap(bottom)
+	if m.stroke.IsSet() {
+		left, top, right, bottom = left+.5, top+.5, right-.5, bottom-.5
+	}
+	upper, lower := min(radii[0], (right-left)/3), min(radii[2], (right-left)/3)
+	if upper == 0 && lower == 0 {
+		p.Fill(ui.Rect{X: left, Y: top, W: box.W, H: bottom - top}, fill, 0)
+		return
+	}
+	// Each corner extends 1.5 radii along each adjoining edge.
+	if span := 1.5 * (upper + lower); span > bottom-top {
+		ratio := (bottom - top) / span
+		upper, lower = upper*ratio, lower*ratio
+	}
+	var path ui.Path
+	// Two mirrored cubics meet on the diagonal. Both controls on each
+	// straight edge give the curve zero curvature where it meets that edge.
+	corner := func(x, y, dx, dy float32) {
+		path.LineTo(x+1.5*dx, y+1.5*dy)
+		if dx == 0 && dy == 0 {
+			return
+		}
+		path.CubeTo(x+dx, y+dy, x+.6*dx, y+.6*dy, x+.3*(dx+dy), y+.3*(dy-dx))
+		path.CubeTo(x+.6*dy, y-.6*dx, x+dy, y-dx, x+1.5*dy, y-1.5*dx)
+	}
+	path.MoveTo(left+1.5*upper, top)
+	corner(right, top, -upper, 0)
+	corner(right, bottom, 0, -lower)
+	corner(left, bottom, lower, 0)
+	corner(left, top, 0, upper)
+	path.Close()
+	if m.selection != nil {
+		p.FillPathGradient(&path, m.selection.selectionGradient())
+	} else {
+		p.FillPath(&path, fill)
+	}
+	if m.stroke.IsSet() {
+		p.StrokePath(&path, 1, m.stroke)
+	}
+}
+
+func workspaceCard(pal *palette) ui.Element {
 	return ui.Column().Style(
-		s.Background(pal.card), s.BorderWidth(1), s.BorderColor(pal.cardBorder),
-		s.Radius(workspaceCardRadius), s.MinWidth(0), s.Padding(16), s.Gap(workspaceCardGap),
-	)
+		s.Radius(workspaceCardRadius), s.MinWidth(0),
+		s.Padding(16), s.Gap(workspaceCardGap),
+	).Material(cardSurface{fill: pal.chip})
+}
+
+func (a *workspace) cardGrid(count int, minWidth float32, render func(int)) {
+	ui.DynamicOn(func() bool {
+		return a.paneWidth()-2*pageInset >= 2*minWidth+workspaceCardGap
+	}, func(wide bool) {
+		cols := 1
+		if wide {
+			cols = 2
+		}
+		for start := 0; start < count; start += cols {
+			ui.Row().Style(s.Gap(workspaceCardGap), s.Align(s.Stretch)).Children(func() {
+				for col := range cols {
+					ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+						if i := start + col; i < count {
+							render(i)
+						}
+					})
+				}
+			})
+		}
+	})
 }
 
 func workspaceTitle(pal *palette, title string) ui.Element {
@@ -37,8 +118,8 @@ func workspaceTitle(pal *palette, title string) ui.Element {
 func workspaceRows(pal *palette, title string, rows func()) {
 	card := func() {
 		ui.Column().Style(
-			s.Background(pal.chip), s.Radius(workspaceCardRadius), s.Padding(4, 16),
-		).Children(func() { withGroupRows(rows) })
+			s.Radius(workspaceCardRadius), s.Padding(4, 16),
+		).Material(cardSurface{fill: pal.chip}).Children(func() { withGroupRows(rows) })
 	}
 	if title == "" {
 		card()
@@ -67,8 +148,8 @@ func groupedRow(pal *palette, key string, text, control func()) {
 	})
 }
 
-func scrollArea(key string, content func()) ui.Element {
-	return ui.ScrollView().Key(key).Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0)).Children(func() {
+func scrollArea(key string, scroll *ui.ScrollState, content func()) {
+	pageScrollView(key, scroll, func() {
 		ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Padding(0, pageInset, pageInset, pageInset)).Children(content)
 	})
 }

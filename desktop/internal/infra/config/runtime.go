@@ -31,7 +31,7 @@ func prepareConfig(cfg map[string]any, settings model.Settings, endpoint, secret
 	if ntp, ok := cfg["ntp"].(map[string]any); ok {
 		ntp["enable"] = false
 	}
-	if settings.Network != model.Tun {
+	if !model.UsesTun(settings.Network) {
 		return nil
 	}
 	tunnel := settings.Tunnel

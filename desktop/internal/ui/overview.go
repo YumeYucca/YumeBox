@@ -29,11 +29,11 @@ func homeSummaryStyle(pal *palette) s.Attr {
 func (a *workspace) overview(pal *palette) {
 	inset := func() float32 {
 		w := a.paneWidth()
-		return max(pageInset, min(48, w*.043), (w-1340)/2)
+		return max(pageInset, min(48, w*.043))
 	}
 	width := func() float32 { return a.paneWidth() - 2*inset() }
 	compact := ui.NewMemo(func() bool { return width() < max(590, fontPx(620)) })
-	ui.ScrollView().Key("home").Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0)).Children(func() {
+	pageScrollView("home", a.scrolls.forPage("home"), func() {
 		ui.Column().Key("dashboard").Style(s.Width(s.Fill), s.MinWidth(0), s.Padding(func() s.Edges {
 			return s.Pad(0, inset(), min(66, ui.Current().Size().Get().Height*.04), inset())
 		})).Children(func() {

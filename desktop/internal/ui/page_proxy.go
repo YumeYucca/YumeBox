@@ -5,9 +5,10 @@ package ui
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
-	"strconv"
 	"strings"
+	"time"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
@@ -17,116 +18,374 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) measure(names []proxy.Member) {
-	client := a.client
-	if client == nil || len(names) == 0 {
-		return
-	}
-	progress := a.tr("测速 %d / %d")
-	a.run("测速", func(ctx context.Context) (completion, error) {
-		results, err := proxy.Measure(ctx, names, client.Probe, func(count, total int) {
-			a.update(func() {
-				if ctx.Err() == nil {
-					a.task.Set(fmt.Sprintf(progress, count, total))
-				}
-			})
-		})
-		if err != nil {
-			return nil, err
-		}
-		snapshot, err := client.Read(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for n, ms := range results {
-			p := snapshot.Proxies[string(n)]
-			p.History = []struct{ Delay int }{{ms}}
-			snapshot.Proxies[string(n)] = p
-		}
-		return func() {
-			if client == a.client {
-				a.publish(snapshot)
-			}
-		}, nil
-	})
+// Empty group means the toolbar, empty member means a batch button.
+type probeSource struct {
+	group  string
+	member proxy.Member
 }
 
-func (a *workspace) proxies(pal *palette, width func() float32) {
-	body := ui.Row().Key("proxy-browser").Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Align(s.Stretch))
-	compact := ui.NewMemo(func() bool { return width() < fontPx(660) })
-	groupWidth := func() float32 { return min(fontPx(315), max(fontPx(234), width()*.297)) }
-	// Snapshot refreshes rebuild the visible cards. Retain the viewport unless
-	// the user changes which set of nodes they are browsing.
-	groupScroll, nodeScroll := ui.NewScrollState(), ui.NewScrollState()
-	ui.Watch(a.search.Get, func(_, _ string) { groupScroll.ScrollTo(0, 0) })
-	ui.Effect(func() {
-		_ = a.search.Get()
-		_ = a.group.Get()
-		_ = a.order.Get()
-		_ = a.layout.Get()
-		nodeScroll.ScrollTo(0, 0)
-	})
-	body.Children(func() {
-		ui.Dynamic(func() {
-			state := a.data.Get()
-			if state == nil || len(state.Groups) == 0 {
-				a.proxyEmpty(pal, state == nil)
-				return
-			}
-			term := strings.TrimSpace(a.search.Get())
-			groups := state.Groups
-			if term != "" {
-				groups = nil
-				for _, name := range state.Groups {
-					if containsFold(name, term) || slices.ContainsFunc(state.Proxies[name].All, func(m proxy.Member) bool { return containsFold(string(m), term) }) {
-						groups = append(groups, name)
+type proxyTests struct {
+	ctx      context.Context
+	queue    proxy.Measurements
+	running  *ui.Set[proxy.Member]
+	sources  *ui.Set[probeSource]
+	pending  map[probeSource]map[proxy.Member]bool
+	ordered  *Signal[*proxy.Snapshot]
+	readings map[proxy.Member]*Signal[*proxy.Measurement]
+}
+
+func (t *proxyTests) reading(name proxy.Member) *Signal[*proxy.Measurement] {
+	if t.readings[name] == nil {
+		t.readings[name] = NewSignal[*proxy.Measurement](nil)
+	}
+	return t.readings[name]
+}
+
+func (t *proxyTests) measuring(source probeSource) bool {
+	if !t.running.Has(source.member) {
+		return false
+	}
+	// A completed member can be tested again while the rest of a batch runs.
+	for _, request := range [...]probeSource{source, {group: source.group}, {}} {
+		if t.sources.Has(request) && t.pending[request][source.member] {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *workspace) measure(source probeSource, names []proxy.Member) {
+	t := a.latencyTests
+	if t == nil || t.ctx.Err() != nil || a.data.Peek() == nil {
+		return
+	}
+	t.queue.Enqueue(names)
+	// The queue shares probes by name, but only the initiating controls animate.
+	waiting := make(map[proxy.Member]bool)
+	for _, name := range names {
+		if t.queue.Pending(name) {
+			waiting[name] = true
+		}
+	}
+	if len(waiting) > 0 {
+		t.pending[source] = waiting
+		t.sources.Add(source)
+	}
+	a.startProbes(t)
+}
+
+func (a *workspace) startProbes(t *proxyTests) {
+	client := a.client
+	for {
+		name, ok := t.queue.Next()
+		if !ok {
+			return
+		}
+		t.running.Add(name)
+		exit := a.data.Peek().ExitNode(string(name))
+		a.workers.Go(func() {
+			result := proxy.Measurement{Exit: exit, Delay: client.Probe(t.ctx, name)}
+			a.update(func() {
+				if t != a.latencyTests || t.ctx.Err() != nil {
+					return
+				}
+				t.running.Delete(name)
+				for source, waiting := range t.pending {
+					delete(waiting, name)
+					if len(waiting) == 0 {
+						delete(t.pending, source)
+						t.sources.Delete(source)
 					}
 				}
-			}
-			if len(groups) == 0 {
-				a.emptyStateFill(pal, pal.card, "proxy-search", emptySceneSearch, a.tr("没有匹配的节点"), "", func() ui.Element {
-					return actionBtn("clear-node-search", a.tr("清空搜索"), pal).OnClick(func() { a.search.Set("") })
-				})
-				return
-			}
-			selected := ui.NewMemo(func() string {
-				if name := a.group.Get(); slices.Contains(groups, name) {
-					return name
+				t.reading(name).Set(&result)
+				if next := t.queue.Finish(name, result, t.ordered.Peek()); next != nil {
+					// Only a delay-sorted list needs to lay out again after a batch.
+					t.ordered.Set(next)
+					return
 				}
-				return groups[0]
+				a.startProbes(t)
 			})
-			narrow := compact.Get()
-			if !narrow {
-				ui.Column().Key("proxy-groups").Style(s.Width(groupWidth), s.MinHeight(0), s.NoShrink(true)).Children(func() {
-					ui.Row().Style(s.Height(max(66, fontPx(54))), s.NoShrink(true), s.Padding(0, pageInset), s.Align(s.Center), s.Gap(8)).Children(func() {
-						ui.Text(a.tr("代理组")).Style(s.FontSize(fontPx(17)), s.FontWeight(600), s.TextColor(pal.text))
-						ui.Text(strconv.Itoa(len(groups))).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
-					})
-					a.groupList(pal, state, groups, selected, nil, groupScroll)
-				})
+		})
+	}
+}
+
+const (
+	proxyGap        = 12
+	proxyMinWidth   = 180
+	proxyMaxWidth   = 244
+	proxyInset      = 16
+	proxyNodeRadius = 16
+)
+
+type proxyGrid struct {
+	columns, limit int
+	list           bool
+}
+
+func (a *workspace) proxyGrid() proxyGrid {
+	if a.layout.Get() == "列表" {
+		return proxyGrid{columns: 1, limit: 2, list: true}
+	}
+	width := a.paneWidth() - 2*(pageInset+proxyInset)
+	n := min(5, max(1, int((width+proxyGap)/(max(proxyMinWidth, fontPx(proxyMinWidth))+proxyGap))))
+	return proxyGrid{columns: n, limit: n}
+}
+
+type proxySection struct {
+	name         string
+	members      []proxy.Member
+	reveal       *ui.Animated
+	animatedRows int
+}
+
+type proxyRow struct {
+	section         *proxySection
+	first           int
+	open            bool
+	last, endOfList bool
+}
+
+func proxyMembers(state *proxy.Snapshot, name, term, order string) []proxy.Member {
+	if term != "" && containsFold(name, term) {
+		term = ""
+	}
+	if term == "" && order == "原始顺序" {
+		return state.Proxies[name].All
+	}
+	return state.Members(name, term, order)
+}
+
+func proxySections(state *proxy.Snapshot, term, order string) []*proxySection {
+	groups := make([]*proxySection, 0, len(state.Groups))
+	for _, name := range state.Groups {
+		members := proxyMembers(state, name, term, order)
+		if len(members) == 0 && term != "" && !containsFold(name, term) {
+			continue
+		}
+		groups = append(groups, &proxySection{name: name, members: members})
+	}
+	return groups
+}
+
+func (a *workspace) proxyChoices(term string) *Signal[map[string]bool] {
+	if term != "" {
+		return a.expandedResults
+	}
+	return a.expandedGroups
+}
+
+func proxyExpanded(choices map[string]bool, name string, searching bool) bool {
+	if open, chosen := choices[name]; chosen {
+		return open
+	}
+	return searching
+}
+
+// Only animate enough rows to cover the window. Mounting every row at
+// zero height would defeat virtualization for large groups.
+func (grid proxyGrid) animate(groups []*proxySection, choices *Signal[map[string]bool], searching bool, height float32) {
+	screenRows := 1 + int(ui.Current().Size().Get().Height/(height+proxyGap))
+	for _, group := range groups {
+		extra := len(group.members) - grid.limit
+		if extra <= 0 {
+			continue
+		}
+		group.animatedRows = min(screenRows, (extra+grid.columns-1)/grid.columns)
+		group.reveal = ui.AnimateTo(func() float32 {
+			if proxyExpanded(choices.Get(), group.name, searching) {
+				return float32(group.animatedRows)
 			}
-			ui.Column().Key("proxy-nodes").Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0)).Children(func() {
-				ui.Dynamic(func() {
-					name := selected.Get()
-					a.nodeHeader(pal, state, name, groups, selected, narrow)
-					query := term
-					if containsFold(name, term) {
-						query = ""
+			return 0
+		}, pageMotion)
+	}
+}
+
+func (grid proxyGrid) rows(groups []*proxySection) []proxyRow {
+	var rows []proxyRow
+	for _, group := range groups {
+		count := len(group.members)
+		if group.reveal != nil {
+			if !group.reveal.Settled() {
+				count = min(count, grid.limit+grid.columns*group.animatedRows)
+			} else if group.reveal.Get() == 0 {
+				count = grid.limit
+			}
+		}
+		open := count > grid.limit
+		for i := 0; i < max(1, count); i += grid.columns {
+			rows = append(rows, proxyRow{section: group, first: i, open: open, last: i+grid.columns >= count})
+		}
+	}
+	rows[len(rows)-1].endOfList = true
+	return rows
+}
+
+func (row proxyRow) surface(pal *palette, grid proxyGrid, height float32) ui.Element {
+	var top, bottom, before, after float32
+	inset := float32(proxyGap)
+	if row.first == 0 {
+		top, before = workspaceCardRadius, pageInset
+	}
+	if row.last {
+		bottom, inset = workspaceCardRadius, proxyInset
+	}
+	if row.endOfList {
+		after = pageInset
+	}
+	slice := ui.Column().Style(
+		s.AlignSelf(s.Stretch), s.MinWidth(0), s.Margin(before, pageInset, after, pageInset),
+		s.Radius(top, top, bottom, bottom),
+	).Material(cardSurface{fill: pal.chip})
+	if row.first >= grid.limit {
+		// Reveal full-size cards from the top, without rescaling their contents.
+		offset := (row.first - grid.limit) / grid.columns
+		slice.Style(s.Padding(0, proxyInset), s.MinHeight(0), s.Overflow(s.Clip), s.Height(func() float32 {
+			if offset >= row.section.animatedRows {
+				return height + inset
+			}
+			return (height + inset) * min(1, max(0, row.section.reveal.Get()-float32(offset)))
+		}))
+	} else if row.open && row.first+grid.columns == grid.limit {
+		slice.Style(s.Padding(func() s.Edges {
+			gap := proxyInset - (proxyInset-proxyGap)*min(1, row.section.reveal.Get())
+			return s.Pad(0, proxyInset, gap, proxyInset)
+		}))
+	} else {
+		slice.Style(s.Padding(0, proxyInset, inset, proxyInset))
+	}
+	return slice
+}
+
+type proxyListData struct {
+	state *proxy.Snapshot
+	tests *proxyTests
+	order string
+}
+
+// Controller reads replace the snapshot even when only a selection changed.
+// Keep the virtual list, scroll position and animated rows alive in that case.
+func sameProxyLayout(a, b proxyListData) bool {
+	if a.tests != b.tests || a.order != b.order {
+		return false
+	}
+	if a.state == b.state {
+		return true
+	}
+	if a.state == nil || b.state == nil || !slices.Equal(a.state.Groups, b.state.Groups) {
+		return false
+	}
+	delayChanged := false
+	if !maps.EqualFunc(a.state.Proxies, b.state.Proxies, func(x, y proxy.Node) bool {
+		delayChanged = delayChanged || x.Delay() != y.Delay()
+		return x.Type == y.Type && x.Icon == y.Icon && slices.Equal(x.All, y.All)
+	}) {
+		return false
+	}
+	if a.order == "按延迟" && delayChanged {
+		for _, group := range a.state.Groups {
+			if !slices.Equal(a.state.Members(group, "", a.order), b.state.Members(group, "", b.order)) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (a *workspace) proxies(pal *palette) {
+	scroll := a.scrolls.forPage("代理")
+	grid := ui.NewMemo(a.proxyGrid)
+	type filters struct{ term, order, layout string }
+	ui.Watch(func() filters {
+		return filters{a.search.Get(), a.order.Get(), a.layout.Get()}
+	}, func(next, prev filters) {
+		if next.term != prev.term {
+			a.expandedResults.Set(map[string]bool{})
+		}
+		if prev != (filters{}) {
+			scroll.ScrollTo(0, 0)
+		}
+	})
+	data := ui.NewMemoFunc(func() proxyListData {
+		state, order := a.data.Get(), a.order.Get()
+		if state != nil && order == "按延迟" {
+			state = a.latencyTests.ordered.Get()
+		}
+		return proxyListData{state, a.latencyTests, order}
+	}, sameProxyLayout)
+	ui.Dynamic(func() {
+		view := data.Get()
+		state := view.state
+		if state == nil || len(state.Groups) == 0 {
+			a.proxyEmpty(pal, state == nil)
+			return
+		}
+		term := strings.TrimSpace(a.search.Get())
+		groups := proxySections(state, term, view.order)
+		if len(groups) == 0 {
+			a.emptyStateFill(pal, pal.card, "proxy-search", emptySceneSearch, a.tr("无结果"), "", func() ui.Element {
+				return actionBtn("clear-node-search", a.tr("清空搜索"), pal).OnClick(func() { a.search.Set("") })
+			})
+			return
+		}
+		choices := a.proxyChoices(term)
+		layout := grid.Get()
+		height := max(66, fontPx(42)+24)
+		if layout.list {
+			height = max(48, fontPx(30)+18)
+		}
+		layout.animate(groups, choices, term != "", height)
+		var scrollAfterOpen *proxySection
+		type rowKey struct {
+			group string
+			first int
+		}
+		scrollViewport(scroll, func() ui.Element {
+			var list *ui.ListElement[proxyRow, rowKey]
+			list = ui.List(func() []proxyRow {
+				return layout.rows(groups)
+			}, func(row proxyRow) rowKey {
+				return rowKey{row.section.name, row.first}
+			}, func(row proxyRow, item ui.ListRow) {
+				group := row.section
+				row.surface(pal, layout, height).Children(func() {
+					if row.first == 0 {
+						if row.open && scrollAfterOpen == group {
+							ui.Watch(group.reveal.Settled, func(done, _ bool) {
+								if done && scrollAfterOpen == group && group.reveal.Peek() > 0 {
+									scrollAfterOpen = nil
+									list.ScrollTo(item.Index()+layout.limit/layout.columns, 0, navMotion)
+								}
+							})
+						}
+						a.proxyGroupHeader(pal, state.Proxies[group.name], row, func() {
+							next := maps.Clone(choices.Peek())
+							next[group.name] = !proxyExpanded(next, group.name, term != "")
+							scrollAfterOpen = nil
+							if next[group.name] {
+								scrollAfterOpen = group
+							}
+							choices.Set(next)
+						})
 					}
-					nodes := state.Members(name, query, a.order.Get())
-					if len(nodes) == 0 {
-						a.emptyStateFill(pal, pal.card, "group-empty", emptySceneInbox, a.tr("暂无节点"), "", nil)
+					if len(group.members) == 0 {
+						ui.Text(a.tr("暂无节点")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 5))
 						return
 					}
-					a.nodeGrid(pal, state, name, nodes, nodeScroll, func() float32 {
-						w := width()
-						if !narrow {
-							w -= groupWidth()
+					ui.Row().Style(s.Width(s.Fill), s.Height(height), s.NoShrink(true), s.Gap(proxyGap), s.Align(s.Stretch), s.Justify(s.Center)).Children(func() {
+						for col := range layout.columns {
+							cell := ui.Box().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+							if !layout.list {
+								cell.Style(s.MaxWidth(max(proxyMaxWidth, fontPx(proxyMaxWidth))))
+							}
+							if i := row.first + col; i < len(group.members) {
+								cell.Children(func() { a.proxyNodeCard(pal, state, group.name, group.members[i], layout.list) })
+							}
 						}
-						return w
 					})
 				})
 			})
+			list.EstimatedRowHeight(height + proxyGap)
+			return list.Element.Key("proxy-browser")
 		})
 	})
 }
@@ -137,7 +396,7 @@ func (a *workspace) proxyEmpty(pal *palette, offline bool) {
 	switch {
 	case !offline:
 		scene, title = emptySceneInbox, "当前配置没有代理组"
-	case a.busy.Get():
+	case ui.NewMemo(a.blocked(runtimeTask | snapshotTask)).Get():
 		title = "正在加载"
 	case a.client != nil:
 		title = "节点刷新失败，请重试"
@@ -152,159 +411,173 @@ func (a *workspace) proxyEmpty(pal *palette, offline bool) {
 	a.emptyStateFill(pal, pal.card, "proxy-empty", scene, a.tr(title), detail, action)
 }
 
-func (a *workspace) groupList(pal *palette, state *proxy.Snapshot, groups []string, selected ui.Reader[string], open *Signal[bool], scroll *ui.ScrollState) {
-	items := ui.NewSignalFunc(groups, slices.Equal)
-	height := max(64, fontPx(54))
-	inset := float32(8)
-	if open != nil {
-		inset = 0
+func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group string, member proxy.Member, listMode bool) {
+	node := string(member)
+	p := state.Proxies[node]
+	parent := state.Proxies[group]
+	active := ui.NewMemo(func() bool {
+		snap := a.data.Get()
+		return snap != nil && snap.Proxies[group].Now == node
+	})
+	var info displayPresentation
+	var detail string
+	if p.All == nil {
+		info = proxyDisplayPresentation(node)
+		detail = nodeTypeDisplayName(p.Type)
+	} else {
+		info.displayName = proxyGroupLabel(node)
+		detail = a.proxyGroupType(p.Type)
 	}
-	list := ui.List(items, func(name string) string { return name }, func(name string, _ ui.ListRow) {
-		group := state.Proxies[name]
-		ui.Box().Style(s.Height(height), s.Width(s.Fill), s.Padding(2, inset)).Children(func() {
-			ui.ButtonBase().Key("proxy-group-"+name).Label(name).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(12), s.Align(s.Center), s.Gap(10), s.Padding(0, 12), s.Dynamic(func() s.Attr {
-				if selected.Get() == name {
-					return s.Background(pal.rowSelectedInactive)
-				}
-				return s.Hover(s.Background(pal.rowHover))
-			})).Children(func() {
-				groupGlyph(pal, name, group.Type)
-				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
-					ui.Text(extractFlaggedName(name).name).Style(s.FontSize(fontPx(14.5)), s.FontWeight(600), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-					route := extractFlaggedName(group.Now).name
-					if route == "" {
-						route = nodeTypeDisplayName(group.Type)
-					}
-					ui.Text(route).Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				})
-				ui.Text(strconv.Itoa(len(group.All))).Style(s.NoShrink(true), s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.FontFeatures("tnum"))
-			}).OnClick(func() {
-				a.group.Set(name)
-				if open != nil {
-					open.Set(false)
-				}
-			})
-		})
-	})
-	list.RowHeight(height).RowLabel(func(name string) string { return name }).TrackScroll(scroll).Style(s.Grow(1), s.MinHeight(0))
-}
-
-func (a *workspace) nodeHeader(pal *palette, state *proxy.Snapshot, name string, groups []string, selected ui.Reader[string], narrow bool) {
-	group := state.Proxies[name]
-	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true), s.Height(max(66, fontPx(54))), s.Padding(0, pageInset)).Children(func() {
-		var lead ui.Element
-		if narrow {
-			open := ui.NewSignal(false)
-			lead = ui.ButtonBase().Key("choose-group").Label(a.tr("切换代理组")).Style(s.Radius(14), s.Hover(s.Background(pal.rowHover))).OnClick(func() { open.Set(!open.Peek()) })
-			ui.PopoverBase(lead, open, func(panel ui.Element) {
-				menuPanel(panel, pal).Style(s.Width(300), s.Height(min(330, float32(len(groups))*max(64, fontPx(54))+18)))
-				a.groupList(pal, state, groups, selected, open, nil)
-			}, popupPlacement(s.Start))
-		} else {
-			lead = ui.Row()
-		}
-		lead.Style(s.Grow(1), s.MinWidth(0), s.Gap(11), s.Align(s.Center)).Children(func() {
-			ui.Box().Style(s.Width(42), s.Height(42), s.NoShrink(true), s.Radius(12), s.Background(pal.chip), s.Align(s.Center), s.Justify(s.Center)).Children(func() { groupGlyph(pal, name, group.Type) })
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
-				ui.Text(extractFlaggedName(name).name).Style(s.FontSize(fontPx(19)), s.FontWeight(650), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				label := a.tr("手动选择")
-				if !strings.EqualFold(group.Type, "Selector") {
-					label = nodeTypeDisplayName(group.Type) + " · " + a.tr("只读")
-				}
-				if group.Now != "" {
-					label += "  ·  " + extractFlaggedName(group.Now).name
-					if next := state.Proxies[group.Now].Now; next != "" && next != group.Now {
-						label += " → " + extractFlaggedName(next).name
-					}
-				}
-				ui.Text(label).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-			})
-			if narrow {
-				symbol("updown", 16).Style(s.TextColor(pal.textMuted))
+	fill := pal.card
+	if pal.dark {
+		fill = pal.chip.Mix(pal.text, .065)
+	}
+	var card ui.Element
+	if listMode {
+		card = ui.Row().Style(s.Align(s.Center))
+	} else {
+		card = ui.Column().Style(s.Justify(s.Center))
+	}
+	card.Key(fmt.Sprintf("node-%q-%q", group, node)).Label(node).Checked(active.Get).Style(
+		s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Gap(5),
+		s.Padding(0, 12), s.Radius(proxyNodeRadius),
+	)
+	surface := cardSurface{fill: fill}
+	if strings.EqualFold(parent.Type, "Selector") {
+		surface.hover = fill.Mix(pal.text, .025)
+		card.Focusable().Role(ui.RoleButton).OnClick(func() {
+			if active.Peek() {
+				return
 			}
+			a.group.Set(group)
+			a.switchNode(group, node)
 		})
-		a.deskAction(pal, "measure-group-"+name, "zap", "本组测速").Style(s.Background(pal.chip)).Disabled(func() bool { return a.busy.Get() || len(group.All) == 0 }).OnClick(func() { a.measure(group.All) })
+	}
+	var chip ui.Element
+	card.Children(func() {
+		top := ui.Row().Style(s.Align(s.Center), s.Gap(8), s.MinWidth(0))
+		if listMode {
+			top.Style(s.Grow(1), s.Basis(0))
+		} else {
+			top.Style(s.Width(s.Fill))
+		}
+		top.Children(func() {
+			if p.All == nil {
+				ui.Image(flagSVG(info.countryCode)).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(pal.textMuted))
+			} else {
+				groupGlyph(pal, node, p, 18)
+			}
+			ui.Text(info.displayName).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(14)), s.FontWeight(600), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+		})
+		bottom := ui.Row().Style(s.Align(s.Center), s.Gap(8), s.MinWidth(0))
+		if listMode {
+			bottom.Style(s.Grow(1), s.Basis(0))
+		} else {
+			bottom.Style(s.Width(s.Fill))
+		}
+		bottom.Children(func() {
+			ui.Text(func() string {
+				if p.All == nil {
+					return detail
+				}
+				snap := a.data.Get()
+				if snap == nil {
+					return detail
+				}
+				if exit := snap.ExitNode(node); exit != "" {
+					return detail + " → " + extractFlaggedName(exit).name
+				}
+				return detail
+			}).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			chip = a.nodeLatencyChip(pal, group, member)
+		})
+	})
+	selected := pal.rowSelected
+	if pal.dark {
+		selected = fill.Mix(pal.text, .15)
+	}
+	// mygo also hovers the button's ancestors. Only the chip should react here.
+	overChip := ui.NewSignal(false)
+	chip.OnHover(overChip.Set)
+	card.MaterialFunc(func() ui.Material {
+		if active.Get() {
+			return cardSurface{fill: selected}
+		}
+		if overChip.Get() {
+			return cardSurface{fill: fill}
+		}
+		return surface
 	})
 }
 
-func (a *workspace) nodeGrid(pal *palette, state *proxy.Snapshot, name string, nodes []proxy.Member, scroll *ui.ScrollState, width func() float32) {
-	group := state.Proxies[name]
-	writable := strings.EqualFold(group.Type, "Selector")
-	host := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0))
-	columns := ui.NewMemo(func() int {
-		if a.layout.Get() == "列表" {
+func latencyGauge(running func() bool, size float32) {
+	rotation := ui.NewAnimated(0, navMotion)
+	ui.Watch(running, func(active, _ bool) {
+		if active {
+			rotation.Play([]ui.Keyframe{{Value: 0}, {At: time.Second, Value: 360, Ease: ui.Linear}}, ui.KeyframeOptions{Repeat: ui.RepeatForever})
+		} else if rotation.Peek() > 180 {
+			rotation.Set(360)
+		} else {
+			rotation.Set(0)
+		}
+	})
+	symbol("circle-gauge", size).Style(ui.LivePose(ui.AnimatedPose{Rotate: rotation}))
+}
+
+// Keep the idle icon or reading in the layout while the gauge fades over it.
+func latencyOverlay(idle ui.Element, running func() bool, size float32) {
+	showGauge := func() float32 {
+		if running() {
 			return 1
 		}
-		return min(4, max(1, int((width()+10)/fontPx(276))))
-	})
-	host.Children(func() {
-		ui.Dynamic(func() {
-			n := columns.Get()
-			rows := make([]int, (len(nodes)+n-1)/n)
-			for i := range rows {
-				rows[i] = i * n
-			}
-			items := ui.NewSignalFunc(rows, slices.Equal)
-			height := max(72, fontPx(59))
-			list := ui.List(items, func(i int) int { return i }, func(first int, _ ui.ListRow) {
-				ui.Row().Style(s.Height(height), s.Width(s.Fill), s.Gap(10), s.Padding(2, pageInset, 7, pageInset), s.Align(s.Stretch)).Children(func() {
-					for i := first; i < first+n; i++ {
-						if i >= len(nodes) {
-							ui.Spacer().Style(s.Grow(1), s.Basis(0))
-							continue
-						}
-						member := nodes[i]
-						a.proxyNodeCard(pal, name, member, state.Proxies[string(member)], group.Now == string(member), writable)
-					}
-				})
-			})
-			list.RowHeight(height).Key("node-list-"+name).TrackScroll(scroll).Style(s.Grow(1), s.MinHeight(0))
-		})
-	})
+		return 0
+	}
+	fade := ui.Animate(&ui.Transition{Opacity: true, Animation: navMotion})
+	idle.Style(s.Opacity(func() float32 { return 1 - showGauge() }), fade)
+	ui.Box().PassThrough(true).Style(
+		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0),
+		s.Align(s.Center), s.Justify(s.Center), s.Opacity(showGauge), fade,
+	).Children(func() { latencyGauge(running, size) })
 }
 
-func (a *workspace) proxyNodeCard(pal *palette, group string, member proxy.Member, p proxy.Node, active, writable bool) {
+func (a *workspace) nodeLatencyChip(pal *palette, group string, member proxy.Member) ui.Element {
 	node := string(member)
-	info := extractFlaggedName(node)
-	bg := pal.chip
-	if active {
-		bg = pal.rowSelected
+	tests := a.latencyTests
+	reading := tests.reading(member)
+	type latency struct {
+		label string
+		tone  latencyTone
 	}
-	ui.Row().Key("node-"+node).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Gap(5), s.Radius(14), s.Padding(0, 10, 0, 12), s.Background(bg), s.Hover(s.Background(bg.Mix(pal.text, .04)))).Children(func() {
-		body := ui.ButtonBase().Key("node-body-"+node).Label(node).Style(s.Grow(1), s.Height(s.Fill), s.MinWidth(0), s.Gap(10), s.Align(s.Center), s.Justify(s.Start))
-		body.Children(func() {
-			ui.Box().Style(s.Width(34), s.Height(34), s.NoShrink(true), s.Radius(11), s.Align(s.Center), s.Justify(s.Center), s.Background(pal.card)).Children(func() {
-				switch {
-				case active:
-					ui.Box().Style(s.Width(34), s.Height(34), s.Radius(11), s.Background(pal.text), s.Align(s.Center), s.Justify(s.Center)).Children(func() { symbol("check", 17).Style(s.TextColor(pal.card)) })
-				case info.code != "":
-					ui.Text(info.code).Style(s.TextColor(pal.text), s.FontSize(fontPx(12)), s.FontWeight(600), s.SingleLine(true))
-				case p.All != nil:
-					groupGlyph(pal, node, p.Type)
-				default:
-					symbol("globe", 16).Style(s.TextColor(pal.textMuted))
-				}
-			})
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
-				ui.Text(info.name).Style(s.FontSize(fontPx(14.5)), s.FontWeight(550), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				ui.Text(nodeTypeDisplayName(p.Type)).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-			})
-		})
-		if writable && !active {
-			body.Disabled(a.busy).OnClick(func() { a.switchNode(group, node) })
+	value := ui.NewMemo(func() latency {
+		state := a.data.Get()
+		if state == nil {
+			return latency{}
 		}
-		latency, tone := nodeLatencyLabel(p)
-		if tone == latencyPing {
-			latency = "测试"
+		label, tone := nodeLatencyLabel(state.Proxies[node])
+		if result := reading.Get(); result != nil && result.Exit == state.ExitNode(node) {
+			label, tone = measuredLatencyLabel(result.Delay)
 		}
-		color := pal.textMuted
-		if tone == latencyTimeout {
-			color = pal.danger
-		}
-		ui.ButtonBase().Key("measure-"+group+"-"+node).Label(a.tr(latency)).Tooltip(a.tr("测试")).Disabled(a.busy).Style(s.Radius(14), s.Height(28), s.Padding(0, 9), s.Align(s.Center), s.NoShrink(true), s.Background(pal.card.Alpha(.8)), s.Hover(s.Background(pal.card))).Children(func() {
-			ui.Text(a.tr(latency)).Style(s.FontSize(fontPx(12)), s.FontFeatures("tnum"), s.FontWeight(500), s.TextColor(color), s.SingleLine(true))
-		}).OnClick(func() { a.measure([]proxy.Member{member}) })
+		return latency{a.tr(label), tone}
 	})
+	source := probeSource{group: group, member: member}
+	running := func() bool { return tests.measuring(source) }
+	h := max(18, fontPx(18))
+	return ui.ButtonBase().Key(fmt.Sprintf("measure-%q-%q", group, member)).
+		Label(func() string { return value.Get().label + " · " + node }).Tooltip(a.tr("测试")+" · "+node).
+		Style(s.Height(h), s.Radius(h/2), s.MinWidth(max(42, fontPx(42))), s.Padding(0, 6), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+			s.Dynamic(func() s.Attr {
+				color := pal.latencyColor(value.Get().tone)
+				if running() {
+					color = pal.accent
+				}
+				return s.Of(s.Background(color.Alpha(.09)), s.Hover(s.Background(color.Alpha(.16))), s.TextColor(color))
+			}), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+		).Children(func() {
+		label := ui.Text(func() string { return value.Get().label }).
+			ContentTransition(ui.ContentTransition{Numeric: true, Animation: navMotion}).Style(
+			s.FontSize(fontPx(10.5)), s.FontWeight(550), s.FontFeatures("tnum"), s.SingleLine(true))
+		latencyOverlay(label, running, max(12, fontPx(12)))
+	}).OnClick(func() { a.measure(source, []proxy.Member{member}) })
 }
 
 func (a *workspace) switchNode(group, node string) {

@@ -4,7 +4,6 @@ package ui
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
@@ -17,16 +16,20 @@ import (
 const serviceProbeInterval = 5 * time.Second
 
 func (a *workspace) probeService() {
-	if a.serviceProbing || a.background.Err() != nil {
+	if a.serviceProbing.Peek() || a.activeJob(serviceTask) != nil || a.background.Err() != nil {
 		return
 	}
-	a.serviceProbing = true
+	a.serviceProbing.Set(true)
+	checked := a.serviceChecked
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
 		status := a.serviceSvc.Status()
 		a.update(func() {
-			a.serviceProbing = false
+			a.serviceProbing.Set(false)
+			if a.serviceChecked != checked || a.activeJob(serviceTask) != nil {
+				return
+			}
 			a.serviceChecked = time.Now()
 			a.serviceStatus.Set(status)
 		})
@@ -37,31 +40,6 @@ func (a *workspace) refreshServiceIfStale() {
 	if time.Since(a.serviceChecked) >= serviceProbeInterval {
 		a.probeService()
 	}
-}
-
-func (a *workspace) ensureServiceForTun(ctx context.Context) error {
-	status := a.serviceSvc.Status()
-	if !status.Supported || status.Ready() {
-		return nil
-	}
-	var err error
-	if status.Installed {
-		err = a.serviceSvc.Restart(ctx)
-	} else {
-		err = a.serviceSvc.Install(ctx)
-	}
-	if err != nil {
-		return err
-	}
-	fresh := a.serviceSvc.Status()
-	if !fresh.Ready() {
-		return errors.New("内核服务启动后未就绪")
-	}
-	a.update(func() {
-		a.serviceStatus.Set(fresh)
-		a.serviceChecked = time.Now()
-	})
-	return nil
 }
 
 func (a *workspace) serviceStatusText(status model.ServiceStatus) string {
@@ -78,7 +56,7 @@ func (a *workspace) serviceStatusText(status model.ServiceStatus) string {
 }
 
 func (a *workspace) runServiceAction(title, toast string, action func(context.Context) error) {
-	a.run(title, func(ctx context.Context) (completion, error) {
+	a.run(runtimeTask|serviceTask, title, func(ctx context.Context) (completion, error) {
 		if err := action(ctx); err != nil {
 			return nil, err
 		}
@@ -87,19 +65,16 @@ func (a *workspace) runServiceAction(title, toast string, action func(context.Co
 			a.serviceStatus.Set(status)
 			a.serviceChecked = time.Now()
 			if toast != "" {
-				a.settings.toast = a.tr(toast)
-			}
-			if a.setWin != nil {
-				a.invalidate()
+				a.settings.toast.Set(a.tr(toast))
 			}
 		}, nil
 	})
 }
 
 func (a *workspace) uninstallService() {
+	local := a.local.Peek()
 	a.runServiceAction(a.tr("正在卸载内核服务"), "内核服务已卸载", func(ctx context.Context) error {
-		local := a.local.Peek()
-		if local.Phase == engine.Running && local.Mode == model.Tun {
+		if local.Phase == engine.Running && model.UsesTun(local.Mode) {
 			if err := a.core.Stop(); err != nil {
 				return err
 			}
@@ -137,7 +112,7 @@ func (a *workspace) settingsServicePage(pal *palette) {
 				continue
 			}
 			settingRow(pal, label, "", func() {
-				b := actionBtn("kernel-"+branch, a.tr("切换"), pal).Disabled(a.busy.Get() || a.remote.Get())
+				b := actionBtn("kernel-"+branch, a.tr("切换"), pal).Disabled(func() bool { return a.running(runtimeChange) || a.remote.Get() })
 				b.OnClick(func() { a.confirmSwitchKernel(branch) })
 			})
 		}
@@ -162,7 +137,7 @@ func (a *workspace) settingsServicePage(pal *palette) {
 				} else {
 					restart = primaryBtn("service-start", a.tr("重启内核服务"), pal)
 				}
-				restart = restart.Disabled(a.busy.Get())
+				restart = restart.Disabled(a.blocked(runtimeTask))
 				restart.OnClick(func() {
 					title := "正在重启内核服务"
 					if !status.Running {
@@ -170,17 +145,17 @@ func (a *workspace) settingsServicePage(pal *palette) {
 					}
 					a.runServiceAction(a.tr(title), "内核服务已重启", a.serviceSvc.Restart)
 				})
-				remove := actionBtn("service-uninstall", a.tr("卸载内核服务"), pal).Disabled(a.busy.Get())
+				remove := actionBtn("service-uninstall", a.tr("卸载内核服务"), pal).Disabled(a.blocked(runtimeTask))
 				remove.OnClick(func() { a.confirmServiceUninstall() })
 				return
 			}
-			install := primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.busy.Get())
+			install := primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.blocked(runtimeTask))
 			install.OnClick(func() {
 				a.runServiceAction(a.tr("正在安装内核服务"), "内核服务已安装", a.serviceSvc.Install)
 			})
 		})
 		settingRow(pal, a.tr("刷新状态"), "", func() {
-			refresh := actionBtn("service-refresh", a.tr("刷新状态"), pal).Disabled(a.busy.Get() || a.serviceProbing)
+			refresh := actionBtn("service-refresh", a.tr("刷新状态"), pal).Disabled(func() bool { return a.running(serviceTask) || a.serviceProbing.Get() })
 			refresh.OnClick(func() { a.probeService() })
 		})
 	})

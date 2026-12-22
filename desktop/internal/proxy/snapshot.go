@@ -4,6 +4,7 @@ package proxy
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -40,6 +41,7 @@ type Snapshot struct {
 
 func NewSnapshot(mode string, nodes map[string]Node) *Snapshot {
 	state := &Snapshot{Mode: mode, Proxies: nodes}
+	remaining := make(map[string]bool)
 	for name, p := range state.Proxies {
 		if p.All == nil || name == "" {
 			continue
@@ -54,9 +56,18 @@ func NewSnapshot(mode string, nodes map[string]Node) *Snapshot {
 		}
 		p.All = unique
 		state.Proxies[name] = p
-		state.Groups = append(state.Groups, name)
+		remaining[name] = true
 	}
-	sort.Strings(state.Groups)
+
+	// YumeBox follows GLOBAL.all, which can also contain individual proxies.
+	for _, member := range nodes["GLOBAL"].All {
+		name := string(member)
+		if remaining[name] {
+			state.Groups = append(state.Groups, name)
+			delete(remaining, name)
+		}
+	}
+	state.Groups = append(state.Groups, slices.Sorted(maps.Keys(remaining))...)
 	return state
 }
 
@@ -67,13 +78,26 @@ func (p Node) Delay() int {
 	return p.History[len(p.History)-1].Delay
 }
 
+// ExitNode follows nested selections. A controller may report a cycle.
+func (s *Snapshot) ExitNode(group string) string {
+	node := s.Proxies[group].Now
+	for range len(s.Groups) {
+		next := s.Proxies[node].Now
+		if next == "" || next == node {
+			break
+		}
+		node = next
+	}
+	return node
+}
+
 // Members returns a filtered copy so sorting never changes the controller order.
 func (s *Snapshot) Members(group, query, order string) []Member {
 	term := strings.ToLower(strings.TrimSpace(query))
 	nodes := s.Proxies[group].All
 	items := make([]Member, 0, len(nodes))
 	for _, n := range nodes {
-		if strings.Contains(strings.ToLower(string(n)), term) {
+		if term == "" || strings.Contains(strings.ToLower(string(n)), term) {
 			items = append(items, n)
 		}
 	}

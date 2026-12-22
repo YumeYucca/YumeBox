@@ -6,14 +6,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/internal/features/providers"
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/proxy"
-
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 )
 
 type providerTarget struct{ kind, name string }
@@ -28,9 +27,14 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 	for _, target := range targets {
 		updated[target.kind] = append(updated[target.kind], target.name)
 	}
-	a.run("读取 Provider", func(ctx context.Context) (completion, error) {
+	scope := providerTask
+	if len(targets) > 0 {
+		scope |= snapshotTask
+	}
+	a.run(scope, "刷新外部资源", func(ctx context.Context) (completion, error) {
 		done, total := 0, len(targets)
-		var list []model.Provider
+		// nil means providers have not been read for this controller yet.
+		list := []model.Provider{}
 		var errs error
 		for _, kind := range []string{providers.Proxies, providers.Rules} {
 			names := updated[kind]
@@ -38,7 +42,7 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 			part, err := a.providersSvc.Update(ctx, client, kind, names, func(cur, _ int) {
 				a.update(func() {
 					if ctx.Err() == nil {
-						a.task.Set(fmt.Sprintf("更新 Provider · %d / %d", base+cur, total))
+						a.progress(ctx, fmt.Sprintf("%s · %d / %d", a.tr("更新"), base+cur, total))
 					}
 				})
 			})
@@ -64,7 +68,7 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 				if snap != nil {
 					a.publish(snap)
 				}
-				a.providerItems = list
+				a.providerItems.Set(list)
 				if len(updated[providers.Rules]) > 0 {
 					a.refreshInspection()
 				}
@@ -73,51 +77,44 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 	})
 }
 
-func (a *workspace) providerCard(pal *palette) {
-	if len(a.providerItems) == 0 {
-		return
+func sameProviderRows(a, b []model.Provider) bool {
+	if (a == nil) != (b == nil) {
+		return false
 	}
-	workspaceCard(pal).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
-			workspaceTitle(pal, a.tr("外部资源")).Style(s.Grow(1))
-			read := primaryBtn("provider-read", a.tr("刷新"), pal).Disabled(a.busy.Get())
-			read.OnClick(func() { a.refreshProviders(nil) })
-		})
-		workspaceRule(pal)
-		var all []providerTarget
-		ui.Column().Children(func() {
-			withGroupRows(func() {
-				for _, item := range a.providerItems {
-					item := item
-					count := len(item.Proxies)
-					if item.Kind == providers.Rules {
-						count = item.RuleCount
-					}
-					var update func()
-					target := providerTarget{kind: item.Kind, name: item.Name}
-					if strings.EqualFold(item.VehicleType, "http") {
-						all = append(all, target)
-						update = func() {
-							b := actionBtn("provider-update-"+item.Kind+"-"+item.Name, a.tr("更新"), pal).Disabled(a.busy.Get())
-							b.OnClick(func() { a.refreshProviders([]providerTarget{target}) })
-						}
-					}
-					kindLabel := a.tr("代理")
-					if item.Kind == providers.Rules {
-						kindLabel = a.tr("规则")
-					}
-					groupedRow(pal, "provider-"+item.Kind+"-"+item.Name, func() {
-						ui.Text(item.Name).Style(s.FontSize(fontPx(15)), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…")).Tooltip(item.Name)
-						ui.Text(fmt.Sprintf("%s · %s · %d", kindLabel, item.VehicleType, count)).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.FontFeatures("tnum"))
-					}, update)
-				}
-			})
-		})
-		if len(all) > 0 {
-			ui.Row().Children(func() {
-				b := actionBtn("provider-update-all", a.tr("更新全部在线项"), pal).Disabled(a.busy.Get())
-				b.OnClick(func() { a.refreshProviders(all) })
-			})
-		}
+	return slices.EqualFunc(a, b, func(x, y model.Provider) bool {
+		return x.Name == y.Name && x.Kind == y.Kind && x.VehicleType == y.VehicleType &&
+			x.Behavior == y.Behavior && x.UpdatedAt == y.UpdatedAt &&
+			x.RuleCount == y.RuleCount && len(x.Proxies) == len(y.Proxies)
 	})
+}
+
+func providerUpdateTarget(item model.Provider) (providerTarget, bool) {
+	return providerTarget{kind: item.Kind, name: item.Name}, strings.EqualFold(item.VehicleType, "http")
+}
+
+func (a *workspace) providerGroups(items []model.Provider) []resourceGroup {
+	proxies := resourceGroup{icon: "server", title: a.tr("代理集合")}
+	rules := resourceGroup{icon: "list", title: a.tr("规则集合")}
+	for _, item := range items {
+		group, count := &proxies, len(item.Proxies)
+		detail := item.VehicleType
+		if item.Kind == providers.Rules {
+			group, count = &rules, item.RuleCount
+			if item.Behavior != "" {
+				detail += " · " + item.Behavior
+			}
+		}
+		if updated := displayTime(item.UpdatedAt); updated != "" {
+			detail += " · " + updated
+		}
+		entry := resourceEntry{
+			scope: providerTask | snapshotTask, key: "provider-" + item.Kind + "-" + item.Name, name: item.Name,
+			badge: strconv.Itoa(count), detail: detail,
+		}
+		if target, ok := providerUpdateTarget(item); ok {
+			entry.update = func() { a.refreshProviders([]providerTarget{target}) }
+		}
+		group.entries = append(group.entries, entry)
+	}
+	return []resourceGroup{proxies, rules}
 }

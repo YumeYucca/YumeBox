@@ -102,6 +102,12 @@ type Supervisor interface {
 	Launch(ctx context.Context, spec model.CoreSpec, onExit func(Process)) (Process, error)
 }
 
+// KernelSupervisor prepares the target host before the current core is stopped.
+type KernelSupervisor interface {
+	Supervisor
+	Prepare(context.Context, model.CoreSpec) error
+}
+
 // ServiceControl manages the optional privileged kernel service. The UI uses
 // it to report installation state and to request the elevation workflow;
 // CoreService launches privileged (TUN) kernels through the same service
@@ -116,6 +122,7 @@ type ServiceControl interface {
 // CoreService is the kernel lifecycle surface consumed by the UI and features.
 type CoreService interface {
 	Start(ctx context.Context, p model.Profile, key string, cfg model.Settings) (model.State, error)
+	SetSystemProxy(ctx context.Context, enabled bool) (model.State, error)
 	Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) (string, error)
 	Stop() error
 	Snapshot() model.State

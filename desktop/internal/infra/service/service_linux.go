@@ -64,6 +64,10 @@ func installOSService(exe string) error {
 	if _, err := exec.LookPath("systemctl"); err != nil {
 		return errors.New("系统中没有 systemctl，无法安装 systemd 服务")
 	}
+	exe, err := stageBinaries(exe)
+	if err != nil {
+		return err
+	}
 	if err := writeFileAtomic(linuxUnitPath(), []byte(linuxUnit(exe)), 0o644); err != nil {
 		return fmt.Errorf("写入 systemd 单元失败 · %w", err)
 	}
@@ -80,26 +84,18 @@ func installOSService(exe string) error {
 	return nil
 }
 
-func restartOSService(exe string) error {
-	if _, err := os.Stat(linuxUnitPath()); err != nil {
-		return installOSService(exe)
-	}
-	return installOSService(exe)
-}
-
 func uninstallOSService() error {
 	ctx := context.Background()
-	if _, err := exec.LookPath("systemctl"); err == nil {
-		_, _ = systemctl(ctx, "disable", "--now", linuxUnitName)
+	if _, err := os.Stat(linuxUnitPath()); errors.Is(err, os.ErrNotExist) {
+		return nil
 	}
-	err := os.Remove(linuxUnitPath())
-	if errors.Is(err, os.ErrNotExist) {
-		err = nil
+	if _, err := systemctl(ctx, "disable", "--now", linuxUnitName); err != nil {
+		return err
 	}
-	if _, lookupErr := exec.LookPath("systemctl"); lookupErr == nil {
-		_, _ = systemctl(ctx, "daemon-reload")
+	if err := os.Remove(linuxUnitPath()); err != nil {
+		return err
 	}
-	_ = os.Remove(socketPath())
+	_, err := systemctl(ctx, "daemon-reload")
 	return err
 }
 

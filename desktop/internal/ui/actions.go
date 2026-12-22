@@ -15,7 +15,7 @@ func (a *workspace) operation(label string, fn func(context.Context, *controller
 	if c == nil {
 		return
 	}
-	a.run(label, func(ctx context.Context) (completion, error) {
+	a.run(snapshotTask, label, func(ctx context.Context) (completion, error) {
 		if fn != nil {
 			if err := fn(ctx, c); err != nil {
 				return nil, err
@@ -44,18 +44,14 @@ func (a *workspace) navigate(page string) {
 		a.after(0, func() { a.openSettings("") })
 		return
 	}
-	switch page {
-	case "首页", "代理", "配置", "外部资源", "规则", "连接", "运行日志":
-	default:
-		page = "首页"
-	}
+	page = mainPages[mainPageIndex(page)].title
 	a.page.Set(page)
 	a.emptyAnims = nil
 	a.problem.Set("")
 	a.notice.Set("")
 	if page == "外部资源" {
 		a.after(0, func() {
-			if a.page.Peek() == "外部资源" && a.client != nil && !a.busy.Peek() {
+			if a.page.Peek() == "外部资源" && a.client != nil && a.activeJob(providerTask) == nil {
 				a.refreshProviders(nil)
 			}
 		})

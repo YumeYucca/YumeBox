@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -21,26 +22,27 @@ type Client struct {
 func NewClient(userRoot string) *Client { return &Client{UserRoot: userRoot} }
 
 func (c *Client) call(ctx context.Context, req request) (response, error) {
-	var resp response
-	token, err := readToken(c.UserRoot)
+	conn, err := dialAuthenticated(ctx, c.UserRoot, &req)
 	if err != nil {
-		return resp, err
-	}
-	req.Token = token
-	conn, err := dialIPC(ctx)
-	if err != nil {
-		return resp, err
+		return response{}, err
 	}
 	defer conn.Close()
-	done := make(chan struct{})
-	defer close(done)
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = conn.Close()
-		case <-done:
-		}
-	}()
+	return exchange(ctx, conn, req)
+}
+
+func dialAuthenticated(ctx context.Context, root string, req *request) (io.ReadWriteCloser, error) {
+	token, err := readToken(root)
+	if err != nil {
+		return nil, err
+	}
+	req.Token = token
+	return dialIPC(ctx)
+}
+
+func exchange(ctx context.Context, conn io.ReadWriteCloser, req request) (response, error) {
+	var resp response
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 	if err := writeMessage(conn, req); err != nil {
 		if ctx.Err() != nil {
 			return resp, ctx.Err()
@@ -65,7 +67,10 @@ func (c *Client) call(ctx context.Context, req request) (response, error) {
 
 // Ping verifies that the service is reachable and authenticates the token.
 func (c *Client) Ping(ctx context.Context) error {
-	_, err := c.call(ctx, request{Command: cmdPing})
+	resp, err := c.call(ctx, request{Command: cmdPing})
+	if err == nil && resp.Protocol != protocolVersion {
+		return errors.New("内核服务需要更新")
+	}
 	return err
 }
 
@@ -89,16 +94,29 @@ func (c *Client) StopKernel(ctx context.Context) error {
 
 // Launch starts a kernel inside the privileged service.
 func (c *Client) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	resp, err := c.call(ctx, request{Command: cmdLaunch, Spec: &spec})
+	// Keep the launch channel open for the lifetime of this kernel. A GUI
+	// crash or cancelled launch releases only the instance it started.
+	spec.Home, spec.Executable = "", ""
+	req := request{Command: cmdLaunch, Spec: &spec}
+	conn, err := dialAuthenticated(ctx, c.UserRoot, &req)
 	if err != nil {
 		return nil, err
 	}
-	if resp.State == nil {
-		return nil, errors.New("内核服务未返回运行状态")
+	resp, err := exchange(ctx, conn, req)
+	if err != nil || resp.State == nil || ctx.Err() != nil {
+		_ = conn.Close()
+		if err == nil {
+			err = ctx.Err()
+		}
+		if err == nil {
+			err = errors.New("内核服务未返回运行状态")
+		}
+		return nil, err
 	}
 	p := &remoteProcess{
 		client: c,
-		state:  *resp.State,
+		lease: conn,
+		started: resp.State.Started,
 		alive:  true,
 		onExit: onExit,
 		stop:   make(chan struct{}),
@@ -114,7 +132,8 @@ type remoteProcess struct {
 	onExit func(ports.Process)
 
 	mu    sync.Mutex
-	state model.State
+	started time.Time
+	lease io.Closer
 	alive bool
 
 	stop chan struct{}
@@ -128,17 +147,12 @@ func (p *remoteProcess) Alive() bool {
 }
 
 func (p *remoteProcess) Reload(ctx context.Context, raw []byte) error {
-	resp, err := p.client.call(ctx, request{Command: cmdReload, Config: raw})
+	_, err := p.client.call(ctx, request{Command: cmdReload, Config: raw, Started: p.started})
 	if err != nil {
 		if errors.Is(err, ErrUnavailable) {
 			p.finish(true)
 		}
 		return err
-	}
-	if resp.State != nil {
-		p.mu.Lock()
-		p.state = *resp.State
-		p.mu.Unlock()
 	}
 	return nil
 }
@@ -147,7 +161,7 @@ func (p *remoteProcess) Stop() error {
 	p.finish(false)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	_, err := p.client.call(ctx, request{Command: cmdStop})
+	_, err := p.client.call(ctx, request{Command: cmdStop, Started: p.started})
 	if errors.Is(err, ErrUnavailable) {
 		return nil
 	}
@@ -161,6 +175,7 @@ func (p *remoteProcess) finish(notify bool) {
 		p.alive = false
 		p.mu.Unlock()
 		close(p.stop)
+		_ = p.lease.Close()
 		if notify && wasAlive && p.onExit != nil {
 			go p.onExit(p)
 		}
@@ -181,46 +196,53 @@ func (p *remoteProcess) monitor() {
 		state, err := p.client.Status(ctx)
 		cancel()
 		if err != nil {
-			if errors.Is(err, ErrUnavailable) {
-				failures++
-				if failures >= 2 {
-					p.finish(true)
-					return
-				}
+			failures++
+			if failures < 3 {
+				continue
 			}
-			continue
 		}
-		failures = 0
-		p.mu.Lock()
-		p.state = state
-		p.mu.Unlock()
-		if state.Phase != model.RunningPhase {
+		if err != nil || state.Phase != model.RunningPhase || !state.Started.Equal(p.started) {
 			p.finish(true)
 			return
 		}
+		failures = 0
 	}
 }
 
-// Supervisor routes privileged TUN launches through the kernel service and
-// falls back to the local process supervisor for unprivileged modes.
+// The desktop stays unprivileged. Only TUN requires the installed service.
 type Supervisor struct {
-	Local  ports.Supervisor
-	Client *Client
+	Local ports.Supervisor
+	manager *Manager
 }
 
-func NewSupervisor(local ports.Supervisor, client *Client) *Supervisor {
-	return &Supervisor{Local: local, Client: client}
+func NewSupervisor(local ports.Supervisor, manager *Manager) *Supervisor {
+	return &Supervisor{Local: local, manager: manager}
+}
+
+func (s *Supervisor) Prepare(ctx context.Context, spec model.CoreSpec) error {
+	if !model.UsesTun(spec.State.Mode) {
+		return nil
+	}
+	status := s.manager.Status()
+	switch {
+	case !status.Supported:
+		return errors.New("当前平台不支持内核服务")
+	case status.Ready():
+		return nil
+	case status.Installed:
+		return s.manager.Restart(ctx)
+	default:
+		return s.manager.Install(ctx)
+	}
 }
 
 func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	if spec.State.Mode == model.Tun && s.Client != nil {
-		proc, err := s.Client.Launch(ctx, spec, onExit)
-		if err == nil {
-			return proc, nil
-		}
-		if !errors.Is(err, ErrUnavailable) {
+	if model.UsesTun(spec.State.Mode) {
+		proc, err := NewClient(s.manager.UserRoot).Launch(ctx, spec, onExit)
+		if err != nil {
 			return nil, fmt.Errorf("内核服务启动失败 · %w", err)
 		}
+		return proc, nil
 	}
 	if s.Local == nil {
 		return nil, errors.New("内核进程管理器不可用")
@@ -229,6 +251,6 @@ func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit fun
 }
 
 var (
-	_ ports.Supervisor = (*Supervisor)(nil)
+	_ ports.KernelSupervisor = (*Supervisor)(nil)
 	_ ports.Process    = (*remoteProcess)(nil)
 )

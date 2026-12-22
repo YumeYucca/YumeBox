@@ -53,28 +53,26 @@ func controlsWanted(getenv func(string) string, buttons mygo.WindowButtons) bool
 // lights on macOS and without its buttons elsewhere (ownControls), which
 // keeps the edges that resize the window.
 func framed(o mygo.WindowOptions) mygo.WindowOptions {
-	// Windows chooses its redirection surface when the window is created;
-	// a material must be present here even when accessibility later disables it.
-	o.Vibrancy = mygo.VibrancySidebar
 	if ownControls {
 		o.TitleBarStyle = mygo.TitleBarHidden
 		o.HideWindowButtons = true
-		// No menu bar over the sidebar and the cards: Alt and F10 show the
-		// menus, whose shortcuts work all the same.
+		// Alt and F10 still show the menus while the menu bar is hidden.
 		o.AutoHideMenuBar = true
 		return o
 	}
 	o.TitleBarStyle = mygo.TitleBarHiddenInset
 	o.TitleBarHeight = topBar
 	// The lights' buttons are 16 tall, and MyGo puts them a DIP above the
-	// position: centered on barMid, as the sidebar's buttons and the
-	// panes' headers are.
+	// position, centered on barMid with the navigation and tools.
 	o.TrafficLightPosition = &mygo.Point{X: 18, Y: barMid - 7}
 	return o
 }
 
-// controlsW is the window controls' width: three buttons, two apart.
-const controlsW = 3*28 + 2*2
+const (
+	windowButtonSize = 30
+	windowButtonGap  = 2
+	controlsW        = 3*windowButtonSize + 2*windowButtonGap
+)
 
 // windowControls are a window's minimize, maximize and close buttons, as
 // drawn at the right of the Settings window's header.
@@ -82,18 +80,22 @@ func (a *workspace) windowControls(pal *palette, w *mygo.Window) {
 	if !showControls || w == nil {
 		return
 	}
-	ui.Row().Key("window-controls").Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Margin(0, 0, 0, 6)).Children(func() {
+	ui.Row().Key("window-controls").Style(s.Gap(windowButtonGap), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		a.controlButtons(pal, w)
 	})
 }
 
-// Stay at the window edge during the sidebar animation.
+// Keep window controls outside the page toolbar's transition.
 func (a *workspace) mainControls(pal *palette) {
-	if !showControls || a.win.Load() == nil {
+	w := mygo.CurrentWindow()
+	if !showControls || w == nil {
 		return
 	}
-	ui.Row().Key("main-controls").Style(s.Position(s.Absolute), s.Right(paneInset+headerRight), s.Top(barMid-13), s.Gap(2), s.Align(s.Center)).DragWindow().Children(func() {
-		a.controlButtons(pal, a.win.Load())
+	ui.Row().Key("main-controls").Style(
+		s.Position(s.Absolute), s.Right(paneInset+headerRight), s.Top(barMid-windowButtonSize/2),
+		s.Gap(windowButtonGap), s.Align(s.Center),
+	).DragWindow().Children(func() {
+		a.controlButtons(pal, w)
 	})
 }
 
@@ -105,36 +107,32 @@ func controlsRoom() float32 {
 	return 10
 }
 
-// controlButtons are the window controls' buttons.
 func (a *workspace) controlButtons(pal *palette, w *mygo.Window) {
-	iconButton("minimize", minimizeIcon, a.tr("最小化"), pal, w.Minimize)
-	// The system's maximize button for the pointer, which brings Windows
-	// 11's snap layouts as it rests there: no tooltip over them.
-	maximized := w.IsMaximized()
-	label, svg := a.tr("最大化"), maximizeIcon
-	if maximized {
-		label, svg = a.tr("还原"), restoreIcon
+	button := func(key string, icon *ui.SVG, label string, click func()) ui.Element {
+		return ui.ButtonBase().Key(key).Label(label).Style(
+			s.Width(windowButtonSize), s.Height(windowButtonSize), s.Radius(windowButtonSize/2),
+			s.TextColor(pal.textMuted), s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
+			s.Pressed(s.Background(pal.rowSelected)), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+		).Children(func() {
+			ui.Icon(icon).Style(s.Width(18), s.Height(18))
+		}).OnClick(click)
 	}
-	m := ui.ButtonBase().Key("maximize").Label(label).MaximizeButton().Style(
-		s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted),
-		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
-	)
-	m.Children(func() { ui.Icon(svg).Style(s.Width(16), s.Height(16)) })
-	m.OnClick(func() {
-		if maximized {
-			w.Unmaximize()
-		} else {
-			w.Maximize()
+	button("minimize", minimizeIcon, a.tr("最小化"), w.Minimize).Tooltip(a.tr("最小化"))
+
+	// The title bar double-click and system shortcuts also change this state.
+	maximized := ui.NewSignal(w.IsMaximized())
+	ui.OnCleanup(w.OnMaximize(func() { w.Update(func() { maximized.Set(true) }) }))
+	ui.OnCleanup(w.OnUnmaximize(func() { w.Update(func() { maximized.Set(false) }) }))
+	ui.DynamicOn(maximized.Get, func(full bool) {
+		label, icon := a.tr("最大化"), maximizeIcon
+		if full {
+			label, icon = a.tr("还原"), restoreIcon
 		}
+		// Leave the hover target to Windows 11's snap layouts.
+		button("maximize", icon, label, w.ToggleMaximize).MaximizeButton()
 	})
-	b := ui.ButtonBase().Key("close-window").Label(a.tr("关闭")).Tooltip(a.tr("关闭")).Style(
-		s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted),
+	button("close-window", closeIcon, a.tr("关闭"), w.Close).Tooltip(a.tr("关闭")).Style(
 		s.Hover(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
 		s.Pressed(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
 	)
-	b.Children(func() { ui.Icon(closeIcon).Style(s.Width(16), s.Height(16)) })
-	b.OnClick(func() {
-		w.Close()
-	})
 }

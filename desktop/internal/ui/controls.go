@@ -182,13 +182,13 @@ func (a *workspace) searchPopup(key string, value *string, options []string, lab
 
 // menuPanel styles a menu: rounded, lifted off the window.
 func menuPanel(panel ui.Element, pal *palette) ui.Element {
-	return menu(panel.Style(s.Padding(menuPad), s.Radius(13)), pal)
+	return menu(panel.Scrollbars(false).Style(s.Padding(menuPad), s.Radius(13)), pal)
 }
 
 func menuRow(item ui.Element, label string, current bool, pal *palette) {
 	item.Label(label).Style(
 		s.Height(menuItemHeight()), s.NoShrink(true), s.Padding(0, 12, 0, 8), s.Gap(7), s.Radius(7), s.Align(s.Center), s.Justify(s.Start),
-		s.TextColor(pal.text), s.Hover(s.Background(pal.rowHover)), s.Focused(pal.selectionFill()), s.Disabled(s.Opacity(.5)),
+		s.TextColor(pal.text), s.Hover(s.Background(pal.rowHover)), s.Focused(pal.selectionFill()),
 	)
 	item.Children(func() {
 		mark := ui.Icon(checkIcon).Style(s.Width(12), s.Height(12), s.NoShrink(true))
@@ -301,23 +301,26 @@ func (m *switchMotion) at(p *ui.Painter, on bool) float32 {
 }
 
 func (a *workspace) switchControl(key string, on bool, label string, change func(bool)) ui.Element {
+	return a.switchSignal(key, NewSignal(on), label, change)
+}
+
+func (a *workspace) switchSignal(key string, sig *Signal[bool], label string, change func(bool)) ui.Element {
 	if a.switches == nil {
 		a.switches = make(map[string]*switchMotion)
 	}
 	m := a.switches[key]
 	if m == nil {
 		m = &switchMotion{}
-		if on {
+		if sig.Peek() {
 			m.position, m.target = 1, 1
 		}
 		a.switches[key] = m
 	}
 	pal := paletteFor()
 	rtl := ui.Current().Direction() == ui.RightToLeft
-	sig := ui.NewSignal(on)
 	sw := ui.SwitchBase(sig).Key(key).Label(label).Style(
 		s.Width(36), s.Height(21), s.NoShrink(true), s.Radius(11),
-		s.Pressed(s.Opacity(.83)), s.Disabled(s.Opacity(.48)),
+		s.Pressed(s.Opacity(.83)),
 	)
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		x := m.at(p, sig.Peek())
@@ -353,7 +356,7 @@ func settingsGroup(pal *palette, title, note string, fn func()) {
 		}
 		if fn != nil {
 			groupRows = 0
-			ui.Column().Style(s.Radius(12), s.Background(pal.chip), s.Padding(4, 20)).Children(fn)
+			ui.Column().Style(s.Radius(compactCardRadius), s.Padding(4, 20)).Material(cardSurface{fill: pal.chip}).Children(fn)
 		}
 		if note != "" {
 			ui.Text(note).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textFaint), s.LineHeight(1.4), s.Padding(0, 4))
@@ -423,17 +426,6 @@ func slicesIndex(list []string, value string) int {
 	return -1
 }
 
-func iconButton(key string, svg *ui.SVG, label string, pal *palette, fn func()) {
-	b := ui.ButtonBase().Key(key).Label(label).Tooltip(label).Style(
-		s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-		s.TextColor(pal.textMuted),
-		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
-	)
-	b.Children(func() { ui.Icon(svg).Style(s.Width(16), s.Height(16)) })
-	b.OnClick(fn)
-}
-
 func buttonElement(key, label, keys string, primary bool, height, radius float32, focus bool, pal *palette) ui.Element {
 	b := ui.ButtonBase().Key(key).Label(label).Style(
 		s.Height(height), s.Padding(0, 14), s.Gap(8), s.Radius(radius), s.Align(s.Center),
@@ -480,7 +472,7 @@ func confirmDialog(pal *palette, pending **confirmation) {
 		}
 		backdrop.Style(s.Padding(24))
 		floating(panel.Style(s.Width(width), s.MaxWidth(s.Fill), s.MaxHeight(s.Fill), s.Padding(22), s.Gap(8), s.Radius(14), s.Background(pal.popover)), pal).Label(cf.title)
-		ui.ScrollView().Style(s.MinHeight(0), s.Gap(8)).Children(func() {
+		ui.ScrollView().Scrollbars(false).Style(s.MinHeight(0), s.Gap(8)).Children(func() {
 			ui.Text(cf.title).Style(s.FontSize(fontPx(15)), s.FontWeight(650), s.TextColor(pal.text), s.BreakAll(true))
 			if cf.detail != "" {
 				ui.Text(cf.detail).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.LineHeight(1.4), s.BreakAll(true))

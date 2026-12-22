@@ -77,21 +77,31 @@ func installOSService(exe string) error {
 		return fmt.Errorf("连接服务管理器失败 · %w", err)
 	}
 	defer m.Disconnect()
-	if existing, openErr := m.OpenService(windowsServiceName); openErr == nil {
-		if info, queryErr := existing.Query(); queryErr == nil && info.State != svc.Stopped {
-			_, _ = existing.Control(svc.Stop)
-			waitServiceStopped(existing, 10*time.Second)
+	service, err := m.OpenService(windowsServiceName)
+	if err != nil && !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+		return err
+	}
+	if service != nil {
+		defer service.Close()
+		if err := stopWindowsService(service); err != nil {
+			return err
 		}
-		_ = existing.Delete()
-		_ = existing.Close()
-		for range 25 {
-			if probe, probeErr := m.OpenService(windowsServiceName); probeErr != nil {
-				break
-			} else {
-				_ = probe.Close()
-				time.Sleep(200 * time.Millisecond)
-			}
+	}
+	exe, err = stageBinaries(exe)
+	if err != nil {
+		return err
+	}
+	if service != nil {
+		current, err := service.Config()
+		if err != nil {
+			return err
 		}
+		current.BinaryPathName = syscall.EscapeArg(exe) + " --service"
+		current.StartType = mgr.StartAutomatic
+		if err := service.UpdateConfig(current); err != nil {
+			return err
+		}
+		return service.Start()
 	}
 	config := mgr.Config{
 		DisplayName:  "YumeBox Kernel Service",
@@ -99,39 +109,11 @@ func installOSService(exe string) error {
 		StartType:    mgr.StartAutomatic,
 		ErrorControl: mgr.ErrorNormal,
 	}
-	service, err := m.CreateService(windowsServiceName, exe, config, "--service")
+	service, err = m.CreateService(windowsServiceName, exe, config, "--service")
 	if err != nil {
 		return fmt.Errorf("创建 Windows 服务失败 · %w", err)
 	}
 	defer service.Close()
-	if err := service.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
-		return fmt.Errorf("启动 Windows 服务失败 · %w", err)
-	}
-	return nil
-}
-
-func restartOSService(exe string) error {
-	m, err := mgr.Connect()
-	if err != nil {
-		return fmt.Errorf("连接服务管理器失败 · %w", err)
-	}
-	defer m.Disconnect()
-	service, err := m.OpenService(windowsServiceName)
-	if err != nil {
-		if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
-			return installOSService(exe)
-		}
-		return err
-	}
-	defer service.Close()
-	if info, queryErr := service.Query(); queryErr == nil && info.State != svc.Stopped {
-		_, _ = service.Control(svc.Stop)
-		waitServiceStopped(service, 10*time.Second)
-	}
-	if current, cfgErr := service.Config(); cfgErr == nil {
-		current.BinaryPathName = syscall.EscapeArg(exe) + " --service"
-		_ = service.UpdateConfig(current)
-	}
 	if err := service.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 		return fmt.Errorf("启动 Windows 服务失败 · %w", err)
 	}
@@ -152,9 +134,8 @@ func uninstallOSService() error {
 		return err
 	}
 	defer service.Close()
-	if info, queryErr := service.Query(); queryErr == nil && info.State != svc.Stopped {
-		_, _ = service.Control(svc.Stop)
-		waitServiceStopped(service, 10*time.Second)
+	if err := stopWindowsService(service); err != nil {
+		return err
 	}
 	if err := service.Delete(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
 		return fmt.Errorf("删除 Windows 服务失败 · %w", err)
@@ -162,15 +143,29 @@ func uninstallOSService() error {
 	return nil
 }
 
-func waitServiceStopped(service *mgr.Service, timeout time.Duration) {
-	deadline := time.Now().Add(timeout)
+func stopWindowsService(service *mgr.Service) error {
+	deadline := time.Now().Add(15*time.Second)
+	sent := false
 	for time.Now().Before(deadline) {
 		info, err := service.Query()
-		if err == nil && info.State == svc.Stopped {
-			return
+		if err != nil {
+			return err
+		}
+		switch info.State {
+		case svc.Stopped:
+			return nil
+		case svc.StartPending, svc.StopPending:
+		default:
+			if !sent {
+				if _, err := service.Control(svc.Stop); err != nil && !errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
+					return err
+				}
+				sent = true
+			}
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
+	return errors.New("等待 Windows 内核服务停止超时")
 }
 
 func probePlatform() platformProbe {
@@ -223,7 +218,7 @@ func reportElevate(root string, err error) int {
 		if err != nil {
 			message = err.Error()
 		}
-		_ = os.WriteFile(filepath.Join(root, "service-elevate.result"), []byte(message), 0o600)
+		_ = writeFileAtomic(filepath.Join(root, "service-elevate.result"), []byte(message), 0o600)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

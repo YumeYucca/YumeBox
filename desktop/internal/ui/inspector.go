@@ -33,18 +33,19 @@ func (a *workspace) withInspector(pal *palette, title string, open func() bool, 
 				s.Dynamic(func() s.Attr {
 					w := a.paneWidth()
 					if inspectorSpace(w) == 0 {
-						return s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.ZIndex(1))
+						slide := s.TranslatePercent(100, 0)
+						return s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.ZIndex(1), s.Enter(slide), s.Exit(slide))
 					}
-					return s.Width(paneWidth)
+					// In a row, collapsing the reserved space already moves the pane.
+					return s.Of(s.Width(paneWidth), s.Enter(s.Collapse(true)), s.Exit(s.Collapse(true)))
 				}),
-				s.Enter(s.X(paneWidth)), s.Exit(s.X(paneWidth)),
-				ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Duration: 210 * time.Millisecond, Ease: ui.EaseOut}}),
+				ui.Animate(&ui.Transition{Pose: true, Animation: pageMotion, ExitDuration: 150 * time.Millisecond}),
 			).Children(func() {
 				ui.Row().Style(s.Padding(10, 10, 8, 16), s.NoShrink(true), s.Align(s.Center), s.Gap(8)).Children(func() {
 					ui.Text(a.tr(title)).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(15)), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.TextColor(pal.text))
 					roundAction(pal, "hide-details", "x", a.tr("关闭")).OnClick(closePane)
 				})
-				ui.ScrollView().Key("inspector-scroll").Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+				pageScrollView("inspector-scroll", ui.NewScrollState(), func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(13), s.Padding(4, 16, 16, 16)).Children(details)
 				})
 			})

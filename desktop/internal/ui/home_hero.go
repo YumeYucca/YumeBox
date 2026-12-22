@@ -32,27 +32,19 @@ func (a *workspace) currentRoute() homeRoute {
 	if route.mode == "global" && snap.Proxies["GLOBAL"].All != nil {
 		route.group = "GLOBAL"
 	}
-	route.node = snap.Proxies[route.group].Now
-	// Follow nested groups to display the actual exit node.
-	for range len(snap.Groups) {
-		next := snap.Proxies[route.node].Now
-		if next == "" || next == route.node {
-			break
-		}
-		route.node = next
-	}
+	route.node = snap.ExitNode(route.group)
 	return route
 }
 
 var newYorkNode = regexp.MustCompile(`(?i)纽约|紐約|ニューヨーク|(^|[^a-z])(new[ _-]*york|nyc?)([^a-z]|$)`)
 
 func homeRegion(node string) string {
-	// The New York illustration overrides the US-wide Golden Gate scene.
-	if newYorkNode.MatchString(node) {
+	code := extractFlaggedName(node).code
+	if code == "US" || newYorkNode.MatchString(node) {
 		return "us-ny"
 	}
-	switch code := extractFlaggedName(node).code; code {
-	case "JP", "HK", "SG", "TW", "KR", "GB", "US", "DE":
+	switch code {
+	case "JP", "HK", "SG", "TW", "KR", "GB", "DE":
 		return strings.ToLower(code)
 	case "UK":
 		return "gb"
@@ -141,10 +133,10 @@ func (a *workspace) heroRoute(pal *palette, route homeRoute, width func() float3
 	profile, configured := a.library.Get().Current()
 	title, subtitle, icon := a.tr("导入第一份配置"), a.tr("拖入 YAML 文件，或添加订阅链接。"), "folder"
 	if configured {
-		title, subtitle, icon = profile.Name, a.tr(a.cfg.Get().Network), "globe"
+		title, subtitle, icon = profile.Name, a.networkLabel(a.cfg.Get().Network), "globe"
 	}
 	group, node := route.group, route.node
-	if snap != nil {
+	if snap != nil && (configured || a.remote.Get()) {
 		switch {
 		case route.mode == "direct":
 			title = a.tr("直连")
@@ -172,23 +164,29 @@ func (a *workspace) heroRoute(pal *palette, route homeRoute, width func() float3
 			return
 		}
 		ui.Box().Style(s.NoShrink(true), s.Width(1), s.Height(20), s.Margin(0, 4), s.Background(pal.cardBorder))
-		ui.Dynamic(func() {
-			ms := a.homeDelay.Get()
-			label, tone := "···", latencyPing
-			if ms != nil {
-				label, tone = measuredLatencyLabel(*ms)
+		running := func() bool { return a.homeDelay.Get() == nil }
+		ui.ButtonBase().Key("home-probe").Label(a.tr("测速")).Tooltip(a.tr("测速")+" · "+node).Style(
+			s.Align(s.Center), s.Gap(6), s.Height(30), s.Radius(8), s.Padding(0, 4), s.NoShrink(true), s.Hover(s.Background(pal.rowHover)),
+			s.TextColor(func() s.Color {
+				if ms := a.homeDelay.Get(); ms != nil {
+					return pal.latencyColor(measuredLatencyTone(*ms))
+				}
+				return pal.accent
+			}), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+		).Children(func() {
+			latencyGauge(running, 16)
+			ui.Text(func() string {
+				if ms := a.homeDelay.Get(); ms != nil {
+					label, _ := measuredLatencyLabel(*ms)
+					return a.tr(label)
+				}
+				return "···"
+			}).ContentTransition(ui.ContentTransition{Numeric: true, Animation: navMotion}).Style(
+				s.FontSize(fontPx(14)), s.FontFeatures("tnum"), s.TextColor(pal.text), s.SingleLine(true))
+		}).OnClick(func() {
+			if a.homeDelay.Peek() != nil {
+				a.nodeRev.Set(a.nodeRev.Peek() + 1)
 			}
-			color := pal.latencyColor(tone)
-			ui.ButtonBase().Key("home-probe").Label(a.tr("测速")).Tooltip(a.tr("测速")+" · "+node).Disabled(ms == nil).Style(
-				s.Align(s.Center), s.Gap(7), s.Height(30), s.Radius(8), s.Padding(0, 4), s.NoShrink(true), s.Hover(s.Background(pal.rowHover)), s.Disabled(s.Opacity(.55)),
-			).Children(func() {
-				ui.Row().Style(s.Align(s.End), s.Gap(2)).Children(func() {
-					for _, h := range []float32{6, 10, 14} {
-						ui.Box().Style(s.Width(3), s.Height(h), s.Radius(1), s.Background(color))
-					}
-				})
-				ui.Text(a.tr(label)).Style(s.FontSize(fontPx(14)), s.FontFeatures("tnum"), s.TextColor(pal.text), s.SingleLine(true))
-			}).OnClick(func() { a.nodeRev.Set(a.nodeRev.Peek() + 1) })
 		})
 	})
 }

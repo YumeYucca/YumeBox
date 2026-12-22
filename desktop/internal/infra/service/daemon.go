@@ -7,8 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
+	"io"
 	"sync"
 	"time"
 
@@ -20,6 +19,8 @@ import (
 // daemon owns the single privileged kernel instance and answers IPC requests.
 type daemon struct {
 	token   string
+	userRoot string
+	closed bool
 	manager *process.Manager
 
 	op sync.Mutex // serializes launch, reload and stop
@@ -41,6 +42,7 @@ func newDaemon() (*daemon, error) {
 	}
 	return &daemon{
 		token:   cfg.Token,
+		userRoot: cfg.UserRoot,
 		manager: process.New(root),
 		state:   model.State{Phase: model.IdlePhase},
 	}, nil
@@ -59,6 +61,7 @@ func (d *daemon) observe(proc ports.Process) {
 		return
 	}
 	d.proc = nil
+	d.spec = model.CoreSpec{}
 	d.state.Phase = model.FailedPhase
 }
 
@@ -68,19 +71,11 @@ func (d *daemon) respond(req request) response {
 	}
 	switch req.Command {
 	case cmdPing:
-		state := d.snapshot()
-		return response{
-			OK:     true,
-			Status: &model.ServiceStatus{Supported: true, Installed: true, Running: true},
-			State:  &state,
-		}
+		return response{OK:true, Protocol: protocolVersion}
 	case cmdStatus:
 		state := d.snapshot()
-		return response{
-			OK:     true,
-			Status: &model.ServiceStatus{Supported: true, Installed: true, Running: true},
-			State:  &state,
-		}
+		state.Secret = ""
+		return response{OK:true, State:&state}
 	case cmdLaunch:
 		state, err := d.launch(req.Spec)
 		if err != nil {
@@ -88,13 +83,13 @@ func (d *daemon) respond(req request) response {
 		}
 		return response{OK: true, State: &state}
 	case cmdReload:
-		state, err := d.reload(req.Config)
+		state, err := d.reload(req.Started, req.Config)
 		if err != nil {
 			return response{Error: err.Error()}
 		}
 		return response{OK: true, State: &state}
 	case cmdStop:
-		state, err := d.stop()
+		state, err := d.stop(req.Started)
 		if err != nil {
 			return response{Error: err.Error()}
 		}
@@ -104,35 +99,18 @@ func (d *daemon) respond(req request) response {
 	}
 }
 
-func validSpec(spec *model.CoreSpec) error {
-	if spec == nil {
-		return errors.New("缺少内核启动参数")
-	}
-	if len(spec.Config) == 0 || len(spec.Config) > 32<<20 {
-		return errors.New("内核配置无效")
-	}
-	if !filepath.IsAbs(spec.Executable) || !filepath.IsAbs(spec.Home) {
-		return errors.New("内核路径无效")
-	}
-	name := strings.ToLower(filepath.Base(spec.Executable))
-	if !strings.HasPrefix(name, "mihomo-alpha") && !strings.HasPrefix(name, "mihomo-meta") {
-		return errors.New("内核服务只允许启动 Mihomo 内核")
-	}
-	switch spec.State.Mode {
-	case model.System, model.CoreOnly, model.Tun:
-	default:
-		return errors.New("内核服务收到无效的网络模式")
-	}
-	return nil
-}
-
 func (d *daemon) launch(spec *model.CoreSpec) (model.State, error) {
-	if err := validSpec(spec); err != nil {
-		return d.snapshot(), err
-	}
 	d.op.Lock()
 	defer d.op.Unlock()
-	_, _ = d.stopLocked()
+	if d.closed || spec == nil {
+		return d.snapshot(), errors.New("内核服务无法接受启动请求")
+	}
+	if err := d.prepare(spec); err != nil {
+		return d.snapshot(), err
+	}
+	if _, err := d.stopLocked(); err != nil {
+		return d.snapshot(), err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
 	defer cancel()
 	proc, err := d.manager.Launch(ctx, *spec, d.observe)
@@ -146,35 +124,40 @@ func (d *daemon) launch(spec *model.CoreSpec) (model.State, error) {
 	state.Phase = model.RunningPhase
 	state.Started = time.Now()
 	d.mu.Lock()
+	if !proc.Alive() {
+		d.mu.Unlock()
+		return d.snapshot(), errors.New("内核提前退出")
+	}
 	d.proc = proc
 	d.spec = *spec
+	d.spec.State = state
 	d.state = state
 	d.mu.Unlock()
 	return state, nil
 }
 
-func (d *daemon) reload(config []byte) (model.State, error) {
-	if len(config) == 0 || len(config) > 32<<20 {
-		return d.snapshot(), errors.New("内核配置无效")
-	}
+func (d *daemon) reload(started time.Time, config []byte) (model.State, error) {
 	d.op.Lock()
 	defer d.op.Unlock()
 	d.mu.Lock()
 	proc := d.proc
 	spec := d.spec
 	d.mu.Unlock()
-	if proc == nil {
+	if proc == nil || !spec.State.Started.Equal(started) {
 		return d.snapshot(), errors.New("内核服务中当前没有运行中的内核")
+	}
+	spec.Config = config
+	if err := d.prepare(&spec); err != nil {
+		return d.snapshot(), err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := proc.Reload(ctx, config); err != nil {
+	if err := proc.Reload(ctx, spec.Config); err != nil {
 		return d.snapshot(), err
 	}
 	d.mu.Lock()
 	if d.proc == proc {
 		d.spec = spec
-		d.spec.Config = config
 		d.state.Generation++
 	}
 	state := d.state
@@ -182,9 +165,16 @@ func (d *daemon) reload(config []byte) (model.State, error) {
 	return state, nil
 }
 
-func (d *daemon) stop() (model.State, error) {
+func (d *daemon) stop(started time.Time) (model.State, error) {
 	d.op.Lock()
 	defer d.op.Unlock()
+	if state := d.snapshot(); !started.IsZero() && !started.Equal(state.Started) {
+		return state, nil
+	}
+	return d.stopLocked()
+}
+
+func (d *daemon) stopLocked() (model.State, error) {
 	d.mu.Lock()
 	proc := d.proc
 	d.proc = nil
@@ -197,38 +187,27 @@ func (d *daemon) stop() (model.State, error) {
 	return d.snapshot(), proc.Stop()
 }
 
-func (d *daemon) stopLocked() (model.State, error) {
-	d.mu.Lock()
-	proc := d.proc
-	d.proc = nil
-	d.state = model.State{Phase: model.IdlePhase, Generation: d.state.Generation}
-	d.mu.Unlock()
-	if proc == nil {
-		return d.snapshot(), nil
-	}
-	return d.snapshot(), proc.Stop()
-}
-
 // shutdown releases the kernel when the service process stops.
 func (d *daemon) shutdown() {
 	d.op.Lock()
 	defer d.op.Unlock()
+	d.closed = true
 	_, _ = d.stopLocked()
 }
 
-func serveConn(d *daemon, conn interface {
-	Read([]byte) (int, error)
-	Write([]byte) (int, error)
-	Close() error
-}) {
-	for {
-		var req request
-		if err := readMessage(conn, &req); err != nil {
-			return
+func serveConn(d *daemon, conn io.ReadWriteCloser) {
+	var req request
+	if err := readMessage(conn, &req); err != nil {
+		return
+	}
+	resp := d.respond(req)
+	err := writeMessage(conn, resp)
+	if req.Command == cmdLaunch && resp.OK {
+		started := resp.State.Started
+		if err == nil {
+			var end [1]byte
+			_, _ = conn.Read(end[:])
 		}
-		resp := d.respond(req)
-		if err := writeMessage(conn, resp); err != nil {
-			return
-		}
+		_, _ = d.stop(started)
 	}
 }

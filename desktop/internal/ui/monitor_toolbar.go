@@ -15,7 +15,10 @@ const (
 	toolbarH   = 32
 	toolbarGap = 12
 	pauseWidth = 38
+	miniTabW   = 29
 )
+
+func miniTabsWidth(count int) float32 { return 4 + miniTabW*float32(count) }
 
 var routingModes = [...]struct{ id, key, icon string }{
 	{"rule", "规则", "list"}, {"global", "全局", "globe"}, {"direct", "直连", "arrow-up-right"},
@@ -65,7 +68,7 @@ func (a *workspace) routingControl(pal *palette, available func() float32) {
 	ui.Watch(confirmed, func(i, _ int) { selected.Set(i) })
 	ui.Dynamic(func() {
 		bar := a.tabBar(pal, "运行模式", items[:], selected, layout.Get())
-		bar.Disabled(func() bool { return a.data.Get() == nil || a.busy.Get() })
+		bar.Disabled(func() bool { return a.data.Get() == nil || a.running(snapshotTask) })
 		bar.Tooltip(func() string {
 			if a.data.Get() == nil {
 				return a.tr("请先启动内核、预览节点或连接远程控制器")
@@ -82,17 +85,24 @@ func (a *workspace) routingControl(pal *palette, available func() float32) {
 	})
 }
 
-func (a *workspace) monitorToolbar(pal *palette, page string, width func() float32) {
+func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reader[dashboardLayout]) {
 	var items []navigationItem
 	var active *Signal[int]
 	var query *Signal[string]
 	var hint string
 	switch page {
 	case "首页":
-		a.homeToolbar(pal, width)
+		a.homeToolbar(pal, dashboard)
 		return
 	case "代理":
-		a.proxyToolbar(pal, width)
+		a.proxyToolbar(pal, dashboard)
+		return
+	case "配置":
+		ui.Spacer()
+		ui.Dynamic(func() { a.importButton(pal, dashboard) })
+		return
+	case "外部资源":
+		a.resourceToolbar(pal, dashboard)
 		return
 	case "规则":
 		items, active = ruleTabs, a.ruleKind
@@ -104,13 +114,12 @@ func (a *workspace) monitorToolbar(pal *palette, page string, width func() float
 		items, active = logTabs, a.logsSource
 		query, hint = a.logsQuery, a.tr("搜索日志")
 	}
-	// Reserve the controls first. When translated titles are long, only
-	// the page title may truncate, even at the minimum window width.
+	width := func() float32 { return dashboard.Get().tools }
 	fixed := float32(pauseWidth + toolbarGap)
 	if page == "连接" || page == "运行日志" {
 		fixed += toolbarH + toolbarGap
 	}
-	minimum := fixed + 4 + toolbarH + toolbarGap + 29*float32(len(items))
+	minimum := fixed + toolbarH + toolbarGap + miniTabsWidth(len(items))
 	widths := a.measureToolbarTabs(items)
 	// Search has priority over full-size filters. Keep its input mounted while
 	// the window resizes; only crossing the compact breakpoint changes focus.
@@ -129,7 +138,7 @@ func (a *workspace) monitorToolbar(pal *palette, page string, width func() float
 	layout := ui.NewMemo(func() tabLayout {
 		return widths.layout(max(minimum, width()) - fixed - toolbarH - toolbarGap)
 	})
-	slot := ui.Row().Key("monitor-toolbar").Style(s.Grow(1), s.Basis(0), s.MinWidth(minimum), s.Height(toolbarH), s.Align(s.Center), s.Justify(s.End), s.Gap(toolbarGap), s.MarginLeft(toolbarGap))
+	slot := ui.Row().Key("monitor-toolbar").Style(s.Grow(1), s.Basis(0), s.MinWidth(minimum), s.Height(toolbarH), s.Align(s.Center), s.Justify(s.End), s.Gap(toolbarGap))
 	slot.Children(func() {
 		ui.Dynamic(func() {
 			if expanded.Get() {
@@ -145,13 +154,24 @@ func (a *workspace) monitorToolbar(pal *palette, page string, width func() float
 			toolbarAction(pal, "refresh-rules", "redo-dot", a.tr("刷新")).Style(s.Width(pauseWidth)).OnClick(a.refreshInspection)
 		case "连接":
 			toolbarAction(pal, "conn-close-all", "x", a.tr("关闭全部")).Disabled(func() bool {
-				return a.connKind.Get() != 0 || a.busy.Get() || a.connFrozen.Get() != nil || len(a.metrics.Get().Connections) == 0
+				return a.connKind.Get() != 0 || a.running(connectionTask) || a.connFrozen.Get() != nil || len(a.metrics.Get().Connections) == 0
 			}).OnClick(a.confirmCloseAll)
 			ui.Dynamic(func() { a.pauseMetrics(pal, a.connFrozen) })
 		case "运行日志":
 			ui.Dynamic(func() { a.logFilters(pal, wideFilters.Get()) })
 			ui.Dynamic(func() { a.pauseLogs(pal) })
 		}
+	})
+}
+
+func (a *workspace) toolbarSearch(pal *palette, key string, query *Signal[string], hint string, width func() float32) {
+	ui.DynamicOn(func() bool { return width() < 120 }, func(compact bool) {
+		if compact {
+			a.searchPopover(pal, query, hint)
+			return
+		}
+		field := a.searchInput(pal, key, query, hint, width, toolbarH, nil)
+		ui.Shortcut(ui.Cmd, ui.KeyF, func() { field.Focus() })
 	})
 }
 

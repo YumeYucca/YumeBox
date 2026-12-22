@@ -126,7 +126,7 @@ func (a *workspace) logFilters(pal *palette, wide bool) {
 		}
 	case 2:
 		key, icon, title = "event-export", "up", a.tr("导出日志")
-		disabled = a.busy.Get
+		disabled = a.blocked(dialogTask)
 		run = func() { a.exportEvents(a.logRows()) }
 	}
 	if wide {
@@ -234,11 +234,13 @@ func (a *workspace) logsPage(pal *palette) {
 	rows := ui.NewMemoFunc(a.logRows, slices.Equal)
 	selected := ui.NewSignal(logRow{})
 	scroll := ui.NewScrollState()
-	ui.Effect(func() {
-		_ = a.logsSource.Get()
-		_ = a.logsFilter.Get()
-		_ = a.logsLevel.Get()
-		_ = a.logsQuery.Get()
+	type filters struct {
+		source             int
+		kind, level, query string
+	}
+	ui.Watch(func() filters {
+		return filters{a.logsSource.Get(), a.logsFilter.Get(), a.logsLevel.Get(), a.logsQuery.Get()}
+	}, func(_, _ filters) {
 		selected.Set(logRow{})
 		scroll.ScrollTo(0, 0)
 	})
@@ -247,9 +249,11 @@ func (a *workspace) logsPage(pal *palette) {
 			a.emptyStateFill(pal, pal.card, "logs-empty", emptySceneInbox, a.tr("本次会话暂无相关事件"), "", nil)
 		})
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
-			list := ui.List(rows, func(item logRow) logRow { return item }, func(item logRow, r ui.ListRow) { logCard(pal, item, r) })
-			list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).KeepOffset(func() bool { return scroll.Y() < 1 }).EstimatedRowHeight(fontPx(84)).RowLabel(func(item logRow) string { return item.level + " " + item.message })
-			list.Key("log-list").TrackScroll(scroll).Style(s.Grow(1), s.MinHeight(0))
+			scrollViewport(scroll, func() ui.Element {
+				list := ui.List(rows, func(item logRow) logRow { return item }, func(item logRow, r ui.ListRow) { logCard(pal, item, r) })
+				list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).KeepOffset(func() bool { return scroll.Y() < 1 }).EstimatedRowHeight(fontPx(84)).RowLabel(func(item logRow) string { return item.level + " " + item.message })
+				return list.Element.Key("log-list")
+			})
 		})
 	}, func() {
 		ui.Dynamic(func() {
@@ -279,12 +283,12 @@ func logCard(pal *palette, item logRow, r ui.ListRow) {
 		color = pal.danger
 	}
 	ui.Column().Style(s.Padding(0, pageInset, 8, pageInset)).Children(func() {
-		ui.Column().Style(s.Gap(7), s.Padding(12, 16), s.Radius(15), s.Dynamic(func() s.Attr {
+		ui.Column().Style(s.Gap(7), s.Padding(12, 16), s.Radius(compactCardRadius)).MaterialFunc(func() ui.Material {
 			if r.Selected() {
-				return pal.selectionFill()
+				return cardSurface{selection: pal}
 			}
-			return s.Of(s.Background(pal.chip), s.Hover(s.Background(pal.rowHover)))
-		})).Children(func() {
+			return cardSurface{fill: pal.chip, hover: pal.rowHover}
+		}).Children(func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
 				ui.Text(strings.ToUpper(item.level)).Style(s.FontSize(fontPx(11)), s.FontWeight(650), s.TextColor(color), s.Background(color.Alpha(.11)), s.Radius(6), s.Padding(3, 7), s.NoShrink(true))
 				ui.Text(item.source).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
@@ -297,7 +301,7 @@ func logCard(pal *palette, item logRow, r ui.ListRow) {
 
 func (a *workspace) exportEvents(list []logRow) {
 	title := a.tr("导出本次会话事件")
-	a.run("导出日志", func(ctx context.Context) (completion, error) {
+	a.run(dialogTask, "导出日志", func(ctx context.Context) (completion, error) {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: title, DefaultPath: "YumeBox.log"})
 		if err != nil || path == "" {
 			return nil, err
@@ -315,6 +319,9 @@ func (a *workspace) exportEvents(list []logRow) {
 		defer os.Remove(f.Name())
 		defer f.Close()
 		for _, item := range slices.Backward(list) {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			if _, err = fmt.Fprintln(f, item.time.Format(time.DateTime), item.source, item.level, item.message); err != nil {
 				return nil, err
 			}

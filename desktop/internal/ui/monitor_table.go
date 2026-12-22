@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Keep the scrollbar at the pane edge. Inset rows and headers equally.
+// Inset rows and headers equally.
 const tableInset = pageInset - 10
 
 func tableRowStyle(pal *palette, r ui.ListRow) s.Attr {

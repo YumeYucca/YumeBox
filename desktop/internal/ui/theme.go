@@ -39,9 +39,7 @@ func mustDecodeBitmap(data []byte) *ui.Bitmap {
 // palette is the app's colors, for the light and the dark appearance, as
 // Kero draws them.
 type palette struct {
-	dark    bool
-	base    s.Color
-	sidebar s.Color
+	dark bool
 
 	text                s.Color
 	textMuted           s.Color // project headers, times
@@ -148,7 +146,8 @@ func borderless(pal *palette) *ui.Theme {
 		base = ui.DarkTheme()
 	}
 	t := *base
-	t.Background = pal.base
+	t.DisableAutoDimming = true
+	t.Background = pal.chip
 	t.Surface = pal.control
 	t.SurfaceHover = pal.controlHover
 	t.SurfacePressed = pal.controlHover.Mix(pal.text, 0.06)
@@ -166,7 +165,7 @@ func borderless(pal *palette) *ui.Theme {
 	t.Success = pal.success
 	t.Selection = pal.text.Alpha(0.18)
 	t.Focus = pal.accent
-	t.Scrollbar = pal.textFaint
+	t.Scrollbar = s.Transparent
 	t.Inverse = pal.text
 	t.InverseText = pal.card
 	t.Radius = 7
@@ -200,10 +199,8 @@ func (a *workspace) applyTheme(cfg model.Settings) {
 	c.Root().Style(s.FontWeight(s.Weight(w)))
 }
 
-// applyWindowMaterial keeps the native window material active on platforms
-// that provide one. Windows needs the window created with a material before
-// it can be enabled later, so framed windows always reserve that capability.
-func (a *workspace) applyWindowMaterial(w *mygo.Window) {
+func (a *workspace) applySettingsMaterial() {
+	w := a.setWin
 	if w == nil || w.IsDestroyed() {
 		return
 	}
@@ -216,22 +213,17 @@ func (a *workspace) applyWindowMaterial(w *mygo.Window) {
 	w.SetVibrancy(material)
 }
 
-func (a *workspace) applyWindowMaterials() {
-	a.applyWindowMaterial(a.win.Load())
-	a.applyWindowMaterial(a.setWin)
-}
-
-// sidebarMaterial uses the platform material when available and a native UI
-// shader surface otherwise. The shader samples what the window drew beneath
-// the sidebar, so it works on Linux and on systems with reduced transparency.
-func sidebarMaterial(el ui.Element, vibrant ui.Reader[bool], mode string, pal *palette) ui.Element {
-	el.Style(s.Dynamic(func() s.Attr {
+// Only the exposed settings frame shows the material.
+func settingsFrameMaterial(frame ui.Element, mode string, pal *palette) {
+	c := ui.Current()
+	vibrant := c.Vibrancy()
+	c.Root().Style(s.Dynamic(func() s.Attr {
 		if vibrant.Get() {
 			return s.Background(s.Transparent)
 		}
-		return s.Background(pal.sidebar)
+		return s.Background(pal.card)
 	}))
-	return el.MaterialFunc(func() ui.Material {
+	frame.MaterialFunc(func() ui.Material {
 		switch mode {
 		case "none":
 			return nil
@@ -244,17 +236,8 @@ func sidebarMaterial(el ui.Element, vibrant ui.Reader[bool], mode string, pal *p
 	})
 }
 
-// The frame around the pane shares the sidebar's window background.
-func windowBackground(pal *palette) {
-	c := ui.Current()
+func windowDragStrip() {
 	ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(paneGap)).DragWindow()
-	vibrant := c.Vibrancy()
-	c.Root().Style(s.Dynamic(func() s.Attr {
-		if vibrant.Get() {
-			return s.Background(s.Transparent)
-		}
-		return s.Background(pal.base)
-	}))
 }
 
 // raised lifts a surface off what is under it a little: the card, the
@@ -270,12 +253,12 @@ func raised(e ui.Element, pal *palette) ui.Element {
 }
 
 // Opaque stops keep a focused list's native accent from showing through.
+func (pal *palette) selectionGradient() ui.LinearGradient {
+	return ui.LinearGradient{Angle: 105, From: pal.rowSelected, To: pal.rowSelectedInactive}
+}
+
 func (pal *palette) selectionFill() s.Attr {
-	return ui.GradientFill(ui.LinearGradient{
-		Angle: 105,
-		From:  pal.rowSelected,
-		To:    pal.rowSelectedInactive,
-	})
+	return ui.GradientFill(pal.selectionGradient())
 }
 
 // menu lifts a menu as macOS 27 does.

@@ -36,6 +36,7 @@ func Launch() error {
 		return err
 	}
 	defer a.close()
+	configureRemoteIcons()
 	a.themeSource(a.cfg.Peek().Theme)
 	var openMain func() *mygo.Window
 	show := func() {
@@ -66,7 +67,6 @@ func Launch() error {
 			Content: ui.View(a.dashboardView),
 		}))
 		a.win.Store(w)
-		a.applyWindowMaterial(w)
 		return w
 	}
 	app.OnSecondInstance(func(args []string, dir string) {
@@ -92,9 +92,10 @@ func Launch() error {
 		a.openAtLogin = mygo.App.OpenAtLogin()
 		followWindowButtons()
 		openMain()
-		mygo.Theme.OnUpdated(a.applyWindowMaterials)
+		mygo.Theme.OnUpdated(a.applySettingsMaterial)
 		a.showWindow = show
 		a.ticks()
+		a.startup()
 		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()})
 		if err != nil {
 			log.Print(err)

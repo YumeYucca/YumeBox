@@ -18,20 +18,18 @@ func glyph(name string) *ui.SVG {
 }
 
 var (
-	sidebarIcon      = glyph("lucide-panel-left")
 	sidebarRightIcon = glyph("lucide-panel-right")
 	chevronLeftIcon  = glyph("lucide-chevron-left")
 	chevronUpIcon    = glyph("lucide-chevron-up")
 	chevronDownIcon  = glyph("lucide-chevron-down")
 	folderIcon       = glyph("lucide-folder")
 	searchIcon       = glyph("lucide-search")
-	gearIcon         = glyph("lucide-settings")
 	closeIcon        = glyph("lucide-x")
 	reloadIcon       = glyph("lucide-rotate-cw")
 	copyIcon         = glyph("lucide-copy")
 	editIcon         = glyph("lucide-pencil")
 	globeIcon        = glyph("lucide-globe")
 	minimizeIcon     = glyph("lucide-minus")
-	maximizeIcon     = glyph("lucide-square")
-	restoreIcon      = glyph("lucide-copy")
+	maximizeIcon     = glyph("lucide-maximize")
+	restoreIcon      = glyph("lucide-minimize")
 )

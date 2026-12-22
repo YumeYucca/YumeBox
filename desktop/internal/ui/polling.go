@@ -22,18 +22,18 @@ func (a *workspace) tick(now time.Time) {
 		a.refreshTray()
 		a.refreshServiceIfStale()
 	}
-	if a.background.Err() != nil || a.busy.Peek() || a.polling {
+	if a.background.Err() != nil || a.activeJob(runtimeTask) != nil || a.polling {
 		return
 	}
 	if !a.restartAt.IsZero() {
 		if !a.cfg.Peek().Restart || a.remote.Peek() {
 			a.restartAt = time.Time{}
-		} else if now.After(a.restartAt) {
+		} else if now.After(a.restartAt) && a.activeJob(libraryTask) == nil {
 			a.launchCurrent()
 			return
 		}
 	}
-	if a.form.Peek() == nil && !a.remote.Peek() {
+	if a.activeJob(libraryTask) == nil && a.form.Peek() == nil && !a.profileDrawer.Peek() && !a.remote.Peek() {
 		for _, p := range a.library.Peek().Profiles {
 			if p.Due(now) && now.After(a.nextCheck[p.ID]) && (!p.Encrypted() || a.keys[p.ID] != "") {
 				a.nextCheck[p.ID] = now.Add(5 * time.Minute)
@@ -78,7 +78,7 @@ func (a *workspace) tick(now time.Time) {
 		}
 		a.update(func() {
 			a.polling = false
-			if gen != a.changed {
+			if gen != a.changed || a.activeJob(runtimeTask) != nil {
 				return
 			}
 			if !remote && state.Phase == engine.Failed {
@@ -102,7 +102,7 @@ func (a *workspace) tick(now time.Time) {
 				return
 			}
 			a.failures++
-			if remote && !a.busy.Peek() && a.failures >= detachAfterMisses {
+			if remote && a.activeJob(runtimeChange) == nil && a.failures >= detachAfterMisses {
 				a.detach()
 				a.problem.Set("远端连续失联，已退出远程控制")
 			}
@@ -112,10 +112,10 @@ func (a *workspace) tick(now time.Time) {
 
 func (a *workspace) closeConnection(id string) {
 	c := a.client
-	if c == nil {
+	if c == nil || a.connFrozen.Peek() != nil || a.connKind.Peek() != 0 {
 		return
 	}
-	a.run("关闭连接", func(ctx context.Context) (completion, error) {
+	a.run(connectionTask, "关闭连接", func(ctx context.Context) (completion, error) {
 		return nil, c.CloseConnection(ctx, id)
 	})
 }

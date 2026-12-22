@@ -61,7 +61,7 @@ func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
 		}
 	}
 	if !reflect.DeepEqual(next, cfg) {
-		if next.Port != cfg.Port || (a.activeNetwork() == model.Tun && next.Tunnel != cfg.Tunnel) {
+		if next.Port != cfg.Port || (model.UsesTun(a.activeNetwork()) && next.Tunnel != cfg.Tunnel) {
 			a.settings.networkRestart = true
 		}
 		a.cfg.Set(next)
@@ -77,16 +77,12 @@ func (a *workspace) saveNetworkDraft() {
 func (a *workspace) settingsNetworkPage(pal *palette) {
 	d := a.syncNetworkDraft()
 	cfg := a.cfg.Peek()
-	settingsGroup(pal, a.tr("运行模式"), a.tr("配置持久化保存，切换模式会自动重启内核"), func() {
+	settingsGroup(pal, a.tr("运行模式"), a.tr("系统代理和 TUN 可同时开启。关闭两者后，内核继续运行。"), func() {
 		for _, item := range networkSwitches {
 			item := item
 			label := a.tr(item.title)
 			settingRow(pal, label, "", func() {
-				ui.Dynamic(func() {
-					_ = a.busy.Get()
-					_ = a.local.Get()
-					a.networkSwitch(item.mode, label)
-				})
+				a.networkSwitch(item.mode, label)
 			})
 		}
 	})
@@ -170,13 +166,13 @@ func (a *workspace) controllerPage(pal *palette) {
 		if a.remote.Get() {
 			label := a.tr("已连接") + " · " + a.connected.Get()
 			ui.Text(label).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Tooltip(label)
-			sw := primaryBtn("attach-switch", a.tr("切换后端"), pal).Disabled(a.busy.Get())
+			sw := primaryBtn("attach-switch", a.tr("切换后端"), pal).Disabled(a.blocked(runtimeChange))
 			sw.OnClick(func() { a.attachRemote() })
-			detach := actionBtn("detach", a.tr("断开远端"), pal).Disabled(a.busy.Get())
+			detach := actionBtn("detach", a.tr("断开远端"), pal).Disabled(a.blocked(runtimeChange))
 			detach.OnClick(func() { a.detach() })
 			return
 		}
-		attach := primaryBtn("attach", a.tr("连接外部控制器"), pal).Disabled(a.busy.Get())
+		attach := primaryBtn("attach", a.tr("连接外部控制器"), pal).Disabled(a.blocked(runtimeChange))
 		attach.OnClick(func() { a.attachRemote() })
 	})
 	a.backendList(pal)

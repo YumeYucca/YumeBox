@@ -82,9 +82,8 @@ func elevateRun(ctx context.Context, exe string, args []string) (string, error) 
 		lpParameters: parameters,
 		nShow:        windows.SW_HIDE,
 	}
-	ok, _, _ := shellExecuteExW.Call(uintptr(unsafe.Pointer(&info)))
+	ok, _, errno := shellExecuteExW.Call(uintptr(unsafe.Pointer(&info)))
 	if ok == 0 {
-		errno := windows.GetLastError()
 		if errors.Is(errno, windows.ERROR_CANCELLED) {
 			return "", errors.New("已取消管理员授权")
 		}

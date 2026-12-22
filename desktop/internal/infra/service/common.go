@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/model"
 )
@@ -26,9 +27,10 @@ const (
 	// maxMessage bounds one IPC payload; profiles are at most 32 MiB.
 	maxMessage = 64 << 20
 
+	protocolVersion = 2
 	cmdPing   = "ping"
 	cmdStatus = "status"
-	cmdLaunch = "launch"
+	cmdLaunch = "launch-v2"
 	cmdReload = "reload"
 	cmdStop   = "stop"
 )
@@ -38,6 +40,7 @@ const (
 var ErrUnavailable = errors.New("内核服务未运行")
 
 type request struct {
+	Started time.Time `json:"started,omitzero"`
 	Token   string          `json:"token"`
 	Command string          `json:"command"`
 	Spec    *model.CoreSpec `json:"spec,omitempty"`
@@ -45,6 +48,7 @@ type request struct {
 }
 
 type response struct {
+	Protocol int `json:"protocol,omitempty"`
 	OK     bool                 `json:"ok"`
 	Error  string               `json:"error,omitempty"`
 	Status *model.ServiceStatus `json:"status,omitempty"`
@@ -56,6 +60,7 @@ type response struct {
 // (mode 0600) and presents it on every RPC.
 type installConfig struct {
 	Token string `json:"token"`
+	UserRoot string `json:"userRoot"`
 }
 
 func readMessage(r io.Reader, out any) error {
@@ -137,7 +142,7 @@ func loadInstallConfig() (installConfig, error) {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return cfg, errors.New("内核服务配置损坏")
 	}
-	if len(cfg.Token) < 32 {
+	if len(cfg.Token) < 32 || !filepath.IsAbs(cfg.UserRoot) {
 		return cfg, errors.New("内核服务配置缺少有效令牌")
 	}
 	return cfg, nil
@@ -189,14 +194,7 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(name, path); err != nil {
-		// Windows cannot rename over an existing file.
-		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-			return errors.Join(err, removeErr)
-		}
-		return os.Rename(name, path)
-	}
-	return nil
+	return os.Rename(name, path)
 }
 
 func authorize(want, got string) bool {

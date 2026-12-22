@@ -43,7 +43,7 @@ func (s *Service) Switch(ctx, background context.Context, root string, store por
 	var apply func()
 	var err error
 	if running {
-		if !hasProfile || p.ID != state.ProfileID {
+		if p.ID != state.ProfileID {
 			return nil, next, errors.New("请先停止当前内核")
 		}
 		apply, err = launch(ctx, p, key, next)

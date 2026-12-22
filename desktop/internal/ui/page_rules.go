@@ -224,13 +224,15 @@ func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool) {
 				})
 			})
 			ui.Show(func() bool { return len(rows.Get()) != 0 }, func() {
-				list := ui.List(rows, func(row *ruleRow) *ruleRow { return row }, func(row *ruleRow, state ui.ListRow) {
-					ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, state)).Children(func() {
-						ui.Dynamic(func() { row.cells(pal, visible.Get(), height) })
+				scrollViewport(scroll, func() ui.Element {
+					list := ui.List(rows, func(row *ruleRow) *ruleRow { return row }, func(row *ruleRow, state ui.ListRow) {
+						ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, state)).Children(func() {
+							ui.Dynamic(func() { row.cells(pal, visible.Get(), height) })
+						})
 					})
+					list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowHeight(height).RowStyle(s.Padding(0, tableInset)).RowLabel(func(row *ruleRow) string { return row.content })
+					return list.Element.Key("rule-list")
 				})
-				list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowHeight(height).RowStyle(s.Padding(0, tableInset)).RowLabel(func(row *ruleRow) string { return row.content })
-				list.Key("rule-list").TrackScroll(scroll).Style(s.Grow(1), s.MinHeight(0))
 			})
 			ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
 				a.emptyStateFill(pal, pal.card, "rules-empty", emptySceneSearch, a.tr("没有匹配的规则"), "", nil)
@@ -254,7 +256,7 @@ func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool) {
 			a.detail(pal, "格式", p.Format)
 			a.detail(pal, "更新时间", row.updated)
 			if strings.EqualFold(p.VehicleType, "http") {
-				actionBtn("update-rule-provider", a.tr("更新"), pal).Disabled(a.busy).OnClick(func() { a.refreshProviders([]providerTarget{{providers.Rules, p.Name}}) })
+				actionBtn("update-rule-provider", a.tr("更新"), pal).Disabled(a.blocked(providerTask | snapshotTask)).OnClick(func() { a.refreshProviders([]providerTarget{{providers.Rules, p.Name}}) })
 			}
 		})
 	})
@@ -306,12 +308,12 @@ func (a *workspace) ruleDetails(pal *palette, r *controller.Rule) {
 	if extra.Disabled {
 		label = "启用规则"
 	}
-	actionBtn("toggle-rule", a.tr(label), pal).Disabled(a.busy).OnClick(func() {
+	actionBtn("toggle-rule", a.tr(label), pal).Disabled(a.blocked(ruleTask)).OnClick(func() {
 		client := a.client
 		if client == nil {
 			return
 		}
-		a.run(label, func(ctx context.Context) (completion, error) {
+		a.run(ruleTask, label, func(ctx context.Context) (completion, error) {
 			if err := client.SetRuleDisabled(ctx, *r, !extra.Disabled); err != nil {
 				return nil, err
 			}

@@ -22,7 +22,6 @@
   "显示选项": "View options",
   "启动内核后查看代理组和节点": "Start the core to view proxy groups and nodes.",
   "节点刷新失败，请重试": "Couldn’t refresh nodes. Try again.",
-  "测速 %d / %d": "Testing %d / %d",
   "切换模式": "Switching mode",
   "暂无流量数据": "No traffic data yet"
 }

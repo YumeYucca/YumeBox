@@ -3,14 +3,28 @@
 package ui
 
 import (
+	"context"
+
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/profile"
+
+	"github.com/egoist/mygo/ui"
 )
 
 var networkSwitches = [...]struct{ mode, title string }{
 	{model.System, "系统代理"},
 	{model.Tun, "虚拟网卡"},
+}
+
+func networkOn(active, option string) bool {
+	return option == model.System && model.UsesSystemProxy(active) || option == model.Tun && model.UsesTun(active)
+}
+
+func (a *workspace) networkLabel(mode string) string {
+	if mode == model.SystemTun {
+		return a.tr("系统代理") + " + TUN"
+	}
+	return a.tr(mode)
 }
 
 // A saved preference can differ from the running mode after a failed switch.
@@ -23,43 +37,67 @@ func (a *workspace) activeNetwork() string {
 }
 
 func (a *workspace) networkDisabled(mode string) bool {
-	return a.busy.Peek() || a.remote.Peek() ||
-		mode == model.Tun && a.activeNetwork() != mode && !a.tunAvailable(a.cfg.Peek().Kernel)
+	return a.activeJob(runtimeChange) != nil || a.remote.Peek() ||
+		model.UsesTun(mode) && !model.UsesTun(a.activeNetwork()) && !a.tunAvailable(a.cfg.Peek().Kernel)
 }
 
 func (a *workspace) networkSwitch(mode, label string) {
-	on := a.activeNetwork() == mode
-	disabled := a.networkDisabled(mode)
-	sw := a.switchControl("network-"+mode, on, label, func(bool) {
+	selected := NewSignal(networkOn(a.activeNetwork(), mode))
+	sw := a.switchSignal("network-"+mode, selected, label, func(bool) {
+		// SwitchBase toggles first. Wait for the kernel to confirm the new mode.
+		selected.Set(networkOn(a.activeNetwork(), mode))
 		a.toggleNetwork(mode)
 	})
-	if disabled {
-		sw = sw.Disabled(true)
-	}
-	if a.remote.Get() {
-		sw.Tooltip(a.tr("外部控制器"))
-	} else if mode == model.Tun && !on && !a.tunAvailable(a.cfg.Get().Kernel) {
-		sw.Tooltip(a.tr("当前内核不支持 TUN"))
-	}
+	ui.Watch(func() bool {
+		st := a.local.Get()
+		return !a.remote.Get() && st.Phase == engine.Running && networkOn(st.Mode, mode)
+	}, func(on, _ bool) {
+		selected.Set(on)
+		sw.Repaint()
+	})
+	sw.Disabled(func() bool {
+		return a.running(runtimeChange) || a.remote.Get() ||
+			mode == model.Tun && !selected.Get() && !a.tunAvailable(a.cfg.Get().Kernel)
+	})
+	sw.Tooltip(func() string {
+		if a.remote.Get() {
+			return a.tr("外部控制器")
+		}
+		if mode == model.Tun && !selected.Get() && !a.tunAvailable(a.cfg.Get().Kernel) {
+			return a.tr("当前内核不支持 TUN")
+		}
+		return ""
+	})
 }
 
 func (a *workspace) toggleNetwork(mode string) {
 	if a.networkDisabled(mode) {
 		return
 	}
-	if a.activeNetwork() == mode {
-		a.stop()
-		return
-	}
 	if _, ok := a.library.Peek().Current(); !ok {
 		a.after(0, func() {
 			a.showWindow()
-			a.edit(profile.New(""))
-			// No launch will publish a new state to reset the settings switch.
-			a.invalidate()
+			a.showProfileImport()
+		})
+		return
+	}
+	active := a.activeNetwork()
+	if mode == model.System && active != "" {
+		a.run(runtimeTask, "系统代理", func(ctx context.Context) (completion, error) {
+			state, err := a.core.SetSystemProxy(ctx, !model.UsesSystemProxy(active))
+			if err != nil {
+				return nil, err
+			}
+			return func() {
+				a.local.Set(state)
+				a.saveNetworkMode(state.Mode)
+			}, nil
 		})
 		return
 	}
 	a.restartAttempts = 0
-	a.launchNetwork(mode)
+	if mode == model.Tun {
+		mode = model.NetworkMode(model.UsesSystemProxy(active), !model.UsesTun(active))
+	}
+	a.launchNetwork(mode, false)
 }

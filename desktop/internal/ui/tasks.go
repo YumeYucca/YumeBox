@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
@@ -14,21 +15,122 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/traffic"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 // Jobs receive captured values. Only the returned closure can publish to the UI.
 type completion func()
 
-func (a *workspace) run(title string, work func(context.Context) (completion, error)) {
-	if a.busy.Peek() || a.background.Err() != nil {
+// Only jobs that write the same resource need to exclude one another.
+type taskScope uint32
+
+const (
+	runtimeTask taskScope = 1 << iota
+	libraryTask
+	switchTask
+	stopTask
+	draftTask
+	dialogTask
+	backupTask
+	backendTask
+	checkTask
+	controllerKeyTask
+	snapshotTask
+	providerTask
+	ruleTask
+	connectionTask
+	serviceTask
+	geoTask // One bit per entry in geo.Names, starting here.
+)
+
+const (
+	runtimeChange   = runtimeTask | libraryTask
+	restoreTask     = runtimeChange | backupTask | backendTask | draftTask
+	controllerTasks = snapshotTask | providerTask | ruleTask | connectionTask
+)
+
+type job struct {
+	scope                  taskScope
+	ctx                    context.Context
+	cancel                 context.CancelFunc
+	title                  string
+	progress               *Signal[string]
+	profileID, nextProfile string
+	failure                string
+}
+
+func findJob(jobs []*job, scope taskScope) *job {
+	for _, j := range jobs {
+		if j.scope&scope != 0 && j.failure == "" {
+			return j
+		}
+	}
+	return nil
+}
+
+func (a *workspace) activeJob(scope taskScope) *job {
+	return findJob(a.jobs.Peek(), scope)
+}
+
+func (a *workspace) running(scope taskScope) bool {
+	return findJob(a.jobs.Get(), scope) != nil
+}
+
+func (a *workspace) blocked(scope taskScope) func() bool {
+	return func() bool { return a.running(scope) }
+}
+
+func (a *workspace) conflict(scope taskScope) bool {
+	j := a.activeJob(scope)
+	if j == nil {
+		return false
+	}
+	a.problem.Set(a.tr("操作进行中") + " · " + a.tr(j.title))
+	return true
+}
+
+func (a *workspace) cancelJob(j *job) {
+	if !slices.Contains(a.jobs.Peek(), j) || j.failure != "" {
+		return
+	}
+	j.nextProfile = ""
+	j.cancel()
+}
+
+func (a *workspace) progress(ctx context.Context, message string) {
+	for _, j := range a.jobs.Peek() {
+		if j.ctx == ctx && ctx.Err() == nil {
+			j.progress.Set(message)
+			return
+		}
+	}
+}
+
+func (a *workspace) removeJob(j *job) {
+	a.jobs.Set(slices.DeleteFunc(slices.Clone(a.jobs.Peek()), func(other *job) bool { return other == j }))
+}
+
+func (a *workspace) run(scope taskScope, title string, work func(context.Context) (completion, error)) {
+	a.runJob(&job{scope: scope, title: title}, work)
+}
+
+func (a *workspace) runJob(j *job, work func(context.Context) (completion, error)) {
+	scope, title := j.scope, j.title
+	if a.background.Err() != nil {
+		return
+	}
+	if a.conflict(scope) {
 		return
 	}
 	ctx, cancel := context.WithCancel(a.background)
-	a.cancel = cancel
-	a.busy.Set(true)
-	a.task.Set(title)
-	a.problem.Set("")
-	a.notice.Set("")
+	j.ctx, j.cancel, j.progress = ctx, cancel, NewSignal("")
+	a.jobs.Set(append(slices.Clone(a.jobs.Peek()), j))
+	// Short controller round trips should not flash a progress message.
+	a.after(180*time.Millisecond, func() {
+		if ctx.Err() == nil && j.progress.Peek() == "" {
+			j.progress.Set(title)
+		}
+	})
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
@@ -42,22 +144,27 @@ func (a *workspace) run(title string, work func(context.Context) (completion, er
 			if a.background.Err() != nil {
 				return
 			}
-			a.cancel = nil
-			a.busy.Set(false)
-			a.task.Set("")
-			if resume := a.afterCancel; resume != nil {
-				a.afterCancel = nil
-				resume()
-				return
+			if scope&controllerTasks != 0 && !slices.Contains(a.jobs.Peek(), j) {
+				return // The client owning these results has been replaced.
 			}
+			a.removeJob(j)
+			// Publish committed writes and recovery even when cancellation raced completion.
 			if apply != nil {
 				apply()
 			}
-			if err != nil && !errors.Is(err, context.Canceled) {
-				a.problem.Set(err.Error())
+			if err != nil && (ctx.Err() == nil || !errors.Is(err, context.Canceled)) {
+				failed := &job{scope: scope, title: title, failure: err.Error()}
+				jobs := slices.DeleteFunc(slices.Clone(a.jobs.Peek()), func(old *job) bool {
+					return old.failure != "" && old.scope == scope && old.title == title
+				})
+				a.jobs.Set(append(jobs, failed))
 				if a.setWin != nil {
-					a.settings.toast = err.Error()
+					a.settings.toast.Set(err.Error())
 				}
+			}
+			if scope&runtimeTask != 0 && a.stopPending {
+				a.stopPending = false
+				a.stop()
 			}
 		})
 	}()
@@ -65,6 +172,12 @@ func (a *workspace) run(title string, work func(context.Context) (completion, er
 
 func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engine.State, remote bool) {
 	a.changed++
+	for _, j := range a.jobs.Peek() {
+		if j.scope&controllerTasks != 0 && j.failure == "" {
+			a.cancelJob(j)
+			a.removeJob(j)
+		}
+	}
 	a.failures = 0
 	if a.streamCancel != nil {
 		a.streamCancel()
@@ -82,13 +195,21 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	}
 	previousClient := a.client
 	a.client = c
+	a.latencyTests = nil
 	a.refreshInspection()
 	if previousClient != c {
-		a.providerItems = nil
+		a.providerItems.Set(nil)
+		a.expandedGroups.Set(map[string]bool{})
+		a.expandedResults.Set(map[string]bool{})
 	}
 	if c != nil {
 		ctx, cancel := context.WithCancel(a.background)
 		a.streamCancel = cancel
+		a.latencyTests = &proxyTests{
+			ctx: ctx, running: ui.NewSet[proxy.Member](),
+			sources: ui.NewSet[probeSource](), pending: make(map[probeSource]map[proxy.Member]bool),
+			ordered: NewSignal[*proxy.Snapshot](nil), readings: make(map[proxy.Member]*Signal[*proxy.Measurement]),
+		}
 		a.startLogs(ctx, c)
 	}
 	if remote && c != nil {
@@ -109,11 +230,10 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	}
 	a.remote.Set(remote)
 	a.metrics.Set(m)
-	a.secret.Set("")
 	a.publish(next)
 	if previousClient != c && c != nil && a.page.Peek() == "外部资源" {
 		a.after(0, func() {
-			if a.client == c && a.page.Peek() == "外部资源" && !a.busy.Peek() {
+			if a.client == c && a.page.Peek() == "外部资源" && a.activeJob(providerTask) == nil {
 				a.refreshProviders(nil)
 			}
 		})
@@ -136,6 +256,15 @@ func (a *workspace) publish(next *proxy.Snapshot) {
 			}
 		}
 		a.group.Set(chosen)
+	}
+	if t := a.latencyTests; t != nil {
+		t.ordered.Set(next)
+		if t.running.PeekLen() == 0 {
+			// Mounted chips keep their signal across controller reads.
+			for _, reading := range t.readings {
+				reading.Set(nil)
+			}
+		}
 	}
 	a.data.Set(next)
 }

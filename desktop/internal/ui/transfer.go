@@ -26,7 +26,7 @@ func (a *workspace) exportProfiles(desktop bool) {
 	if desktop {
 		data.WithDesktop(a.preferences())
 	}
-	a.run("导出配置", func(ctx context.Context) (completion, error) {
+	a.run(dialogTask, "导出配置", func(ctx context.Context) (completion, error) {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: "导出明文备份", DefaultPath: "YumeBox-" + time.Now().Format(time.DateOnly) + ".zip", Filters: []mygo.FileFilter{{Name: "ZIP", Extensions: []string{"zip"}}}})
 		if err != nil || path == "" {
 			return nil, err
@@ -41,8 +41,7 @@ func (a *workspace) exportProfiles(desktop bool) {
 			return nil, err
 		}
 		return func() {
-			a.settings.toast = "已导出 " + filepath.Base(path)
-			a.invalidate()
+			a.settings.toast.Set("已导出 " + filepath.Base(path))
 		}, nil
 	})
 }
@@ -50,19 +49,19 @@ func (a *workspace) exportProfiles(desktop bool) {
 func (a *workspace) backupPage(pal *palette) {
 	settingsGroup(pal, "", a.tr("ZIP 含明文凭据"), func() {
 		settingRow(pal, "Android v1", "", func() {
-			b := actionBtn("export-android", a.tr("导出"), pal).Disabled(a.busy.Get())
+			b := actionBtn("export-android", a.tr("导出"), pal).Disabled(a.blocked(dialogTask))
 			b.OnClick(func() { a.exportProfiles(false) })
 		})
 		settingRow(pal, a.tr("桌面备份"), "", func() {
-			b := actionBtn("export-desktop", a.tr("导出"), pal).Disabled(a.busy.Get())
+			b := actionBtn("export-desktop", a.tr("导出"), pal).Disabled(a.blocked(dialogTask))
 			b.OnClick(func() { a.exportProfiles(true) })
 		})
 		settingRow(pal, a.tr("读取备份"), "", func() {
-			b := actionBtn("read-backup", a.tr("读取"), pal).Disabled(a.busy.Get())
+			b := actionBtn("read-backup", a.tr("读取"), pal).Disabled(a.blocked(dialogTask | backupTask))
 			b.OnClick(func() {
-				a.pick("选择 Android v1 备份", func(path string) {
-					a.settings.backupPending = nil
-					a.run("检查备份", func(ctx context.Context) (completion, error) {
+				a.pick(backupTask, "选择 Android v1 备份", func(path string) {
+					a.settings.backupPending.Set(nil)
+					a.run(backupTask, "检查备份", func(ctx context.Context) (completion, error) {
 						lib, err := backup.ReadBundle(path)
 						if err != nil {
 							return nil, err
@@ -71,17 +70,16 @@ func (a *workspace) backupPage(pal *palette) {
 							return nil, ctx.Err()
 						}
 						return func() {
-							a.settings.backupPending = &lib
-							a.invalidate()
+							a.settings.backupPending.Set(&lib)
 						}, nil
 					})
 				})
 			})
 		})
 		settingRow(pal, a.tr("恢复前快照"), "", func() {
-			b := actionBtn("read-snapshot", a.tr("读取"), pal).Disabled(a.busy.Get())
+			b := actionBtn("read-snapshot", a.tr("读取"), pal).Disabled(a.blocked(backupTask))
 			b.OnClick(func() {
-				a.run("读取快照", func(context.Context) (completion, error) {
+				a.run(backupTask, "读取快照", func(context.Context) (completion, error) {
 					lib, err := a.db.LoadRestoreSnapshot()
 					if err != nil {
 						return nil, err
@@ -91,15 +89,14 @@ func (a *workspace) backupPage(pal *palette) {
 					}
 					lib.UseDesktop()
 					return func() {
-						a.settings.backupPending = &lib
-						a.invalidate()
+						a.settings.backupPending.Set(&lib)
 					}, lib.Validate()
 				})
 			})
 		})
 	})
 
-	incoming := a.settings.backupPending
+	incoming := a.settings.backupPending.Get()
 	if incoming == nil {
 		return
 	}
@@ -122,12 +119,12 @@ func (a *workspace) backupPage(pal *palette) {
 			settingRow(pal, p.Name, "", func() {})
 		}
 		settingRow(pal, a.tr("恢复"), "", func() {
-			mergeBtn := primaryBtn("restore-merge", a.tr("合并新增项"), pal).Disabled(a.busy.Get())
+			mergeBtn := primaryBtn("restore-merge", a.tr("合并新增项"), pal).Disabled(a.blocked(restoreTask))
 			mergeBtn.OnClick(func() { a.restore(*incoming, true) })
-			overwriteBtn := actionBtn("restore-overwrite", a.tr("覆盖恢复"), pal).Disabled(a.busy.Get())
+			overwriteBtn := actionBtn("restore-overwrite", a.tr("覆盖恢复"), pal).Disabled(a.blocked(restoreTask))
 			overwriteBtn.OnClick(func() { a.restore(*incoming, false) })
-			cancel := actionBtn("restore-cancel", a.tr("取消"), pal)
-			cancel.OnClick(func() { a.settings.backupPending = nil })
+			cancel := actionBtn("restore-cancel", a.tr("取消"), pal).Disabled(a.blocked(backupTask))
+			cancel.OnClick(func() { a.settings.backupPending.Set(nil) })
 		})
 	})
 }
@@ -148,7 +145,7 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 	state := a.local.Peek()
 	old, _ := prev.Current()
 	oldKey := a.keys[old.ID]
-	a.run("校验并恢复配置库", func(ctx context.Context) (completion, error) {
+	a.run(restoreTask, "校验并恢复配置库", func(ctx context.Context) (completion, error) {
 		incoming.UseDesktop()
 		if merge {
 			incoming = incoming.MergeWith(previous)
@@ -157,9 +154,9 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 		settings := incoming.Settings(cfg)
 		settings.Normalize()
 		fallback := ""
-		if settings.Network == model.Tun && !a.tunAvailable(settings.Kernel) {
-			settings.Network = model.CoreOnly
-			fallback += " · 当前环境改用仅运行内核"
+		if model.UsesTun(settings.Network) && !a.tunAvailable(settings.Kernel) {
+			settings.Network = model.NetworkMode(model.UsesSystemProxy(settings.Network), false)
+			fallback = " · 当前环境不支持 TUN，已改用" + settings.Network
 		}
 		list := previous.Backends
 		if incoming.Backends != nil {
@@ -206,8 +203,8 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 			a.layout.Set(settings.Layout)
 			a.backends.Set(list)
 			a.library.Set(&next)
-			a.settings.backupPending = nil
-			a.settings.toast = "配置库已恢复"
+			a.settings.backupPending.Set(nil)
+			a.settings.toast.Set("配置库已恢复")
 			a.settings.network = a.newNetworkSettings()
 			a.settings.appearance = a.appearanceDraft(settings)
 			a.navigate("配置")

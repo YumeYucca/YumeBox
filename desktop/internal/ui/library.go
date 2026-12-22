@@ -21,13 +21,51 @@ func (a *workspace) prefetch(ctx context.Context, p profile.Profile, cfg model.S
 	return a.core.Prefetch(ctx, p, func(current, total int) {
 		a.update(func() {
 			if ctx.Err() == nil {
-				a.task.Set(fmt.Sprintf("预取 Provider · %d / %d", current, total))
+				a.progress(ctx, fmt.Sprintf("预取 Provider · %d / %d", current, total))
 			}
 		})
 	})
 }
 
-func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, key string) {
+// Cards and tray entries may outlive the library snapshot that rendered them.
+func (a *workspace) selectProfile(id string) {
+	if a.remote.Peek() {
+		a.problem.Set("请先断开远程控制器")
+		return
+	}
+	if a.background.Err() != nil {
+		return
+	}
+	if j := a.activeJob(switchTask); j != nil {
+		// A click on the currently active profile also supersedes any queued choice.
+		if j.ctx.Err() == nil {
+			j.nextProfile = id
+			if id == j.profileID {
+				j.nextProfile = ""
+			}
+		}
+		return
+	}
+	l := *a.library.Peek()
+	if _, ok := l.Find(id); !ok {
+		a.problem.Set("配置不存在")
+		return
+	}
+	if l.Active == id {
+		return
+	}
+	l.Active = id
+	a.changeLibrary(l, libraryChange{scope: switchTask})
+}
+
+type libraryChange struct {
+	scope          taskScope
+	updated        *profile.Profile
+	key, removedID string
+}
+
+func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
+	scope, updated, key := change.scope, change.updated, change.key
 	current := a.local.Peek()
 	cfg := a.cfg.Peek()
 	previous := a.library.Peek()
@@ -39,7 +77,29 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 		activeKey = key
 	}
 	reload := current.Phase == engine.Running && (l.Active != previous.Active || updated != nil && updated.ID == active.ID)
-	a.run("校验并保存配置", func(ctx context.Context) (completion, error) {
+	scope |= libraryTask
+	if reload || scope&switchTask != 0 {
+		scope |= runtimeTask
+	}
+	j := &job{scope: scope, title: "校验并保存配置", profileID: change.removedID}
+	if updated != nil {
+		j.profileID = updated.ID
+	} else if scope&switchTask != 0 {
+		j.profileID = l.Active
+		j.title = a.tr("切换配置") + " · " + active.Name
+	}
+	continueSelection := func() {
+		if j.nextProfile != "" && j.ctx.Err() == nil && !a.stopPending {
+			if reload {
+				state := a.local.Peek()
+				if state.Phase != engine.Running || state.ProfileID != a.library.Peek().Active || a.client == nil {
+					return
+				}
+			}
+			a.selectProfile(j.nextProfile)
+		}
+	}
+	a.runJob(j, func(ctx context.Context) (completion, error) {
 		var publish completion
 		var err error
 		var report engine.ProviderReport
@@ -55,14 +115,23 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 			}
 		}
 		if reload {
-			if l.Active == "" {
-				err = a.core.Stop()
-				state := a.core.Snapshot()
-				publish = func() { a.bind(nil, nil, state, false) }
-			} else {
-				publish, err = a.launch(ctx, active, activeKey, cfg)
-			}
+			publish, err = a.launch(ctx, active, activeKey, cfg)
 			if err != nil {
+				// Start may leave the old process running or recover it. Only those
+				// outcomes still agree with the saved library. A save failure below
+				// must end the chain even when its compensating launch succeeds.
+				if scope&switchTask != 0 && publish != nil && ctx.Err() == nil {
+					state := a.core.Snapshot()
+					if old.ID != "" && current.ProfileID == old.ID && state.Phase == engine.Running && state.ProfileID == old.ID {
+						return func() {
+							// Compilation can fail before touching the current process.
+							if state.Generation != current.Generation || a.client == nil {
+								publish()
+							}
+							continueSelection()
+						}, err
+					}
+				}
 				return publish, err
 			}
 		}
@@ -91,12 +160,16 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 					delete(a.keys, updated.ID)
 				}
 			}
-			for id := range a.keys {
-				if _, exists := l.Find(id); !exists {
-					delete(a.keys, id)
-				}
+			if change.removedID != "" {
+				delete(a.keys, change.removedID)
 			}
-			a.clearDraft()
+			if scope&switchTask != 0 {
+				continueSelection()
+				return
+			}
+			if d := a.form.Peek(); scope&draftTask != 0 && d != nil && updated != nil && updated.ID == d.p.ID {
+				a.clearDraft()
+			}
 			if report.Failed > 0 {
 				a.notice.Set(fmt.Sprintf("配置已保存 · %d 个 Provider 预取失败，可在扩展资源中重试", report.Failed))
 			} else {
@@ -107,10 +180,16 @@ func (a *workspace) changeLibrary(l profile.Library, updated *profile.Profile, k
 }
 
 func (a *workspace) updateProfile(p profile.Profile) {
+	// The tray can also request a refresh while this profile is being edited.
+	if d := a.form.Peek(); d != nil && d.p.ID == p.ID {
+		a.focusEditor()
+		a.problem.Set("请先保存或放弃当前编辑")
+		return
+	}
 	key := a.keys[p.ID]
 	lib := a.library.Peek()
 	userAgent := a.cfg.Peek().UserAgent
-	a.run("更新订阅", func(ctx context.Context) (completion, error) {
+	a.runJob(&job{scope: libraryTask, title: "更新订阅", profileID: p.ID}, func(ctx context.Context) (completion, error) {
 		if p.Encrypted() && key == "" {
 			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
 				key = stored
@@ -121,10 +200,9 @@ func (a *workspace) updateProfile(p profile.Profile) {
 			return nil, err
 		}
 		return func() {
-			if p.Encrypted() && key != "" {
-				a.keys[p.ID] = key
+			if ctx.Err() == nil {
+				a.changeLibrary(lib.With(fresh), libraryChange{updated: &fresh, key: key})
 			}
-			a.changeLibrary(lib.With(fresh), &fresh, key)
 		}, nil
 	})
 }

@@ -7,8 +7,8 @@ import (
 )
 
 // Cursor Light and Cursor Night are the app's two themes: light and dark
-// are all the user switches. The light tokens come from Winc's user theme
-// file (based on sky); the night tokens come from the Cursor Night Ghostty
+// are all the user switches. Light uses Winc's vscode-cursor-light.json
+// (including git.added for success). Night uses the Cursor Night Ghostty
 // theme (github.com/realzhangshen/ghostty-cursor-theme). Each keeps its
 // base tokens, and palette derives the app's colors the way Winc derives
 // its own palette.
@@ -45,8 +45,8 @@ func tokens(dark bool, frame, card, popup, text, muted, dim, accent, fill, selec
 
 var (
 	cursorLightPalette = tokens(false,
-		0xF3F4F6, 0xFFFFFF, 0xFCFCFC, 0x111114, 0x63636A, 0x9C9CA3,
-		0x005CC5, 0x006DE0, 0xEDEDED, 0xD9480F, 0xC14C00, 0x1A9E6F,
+		0xEDEDED, 0xFFFFFF, 0xFCFCFC, 0x1C1C1C, 0x575757, 0xADADAD,
+		0x085AB2, 0x1680F3, 0xEDEDED, 0xAD1F2A, 0xC14C00, 0x00723E,
 	).palette()
 	cursorNightPalette = tokens(true,
 		0x17171A, 0x202024, 0x2C2C30, 0xF3F3F5, 0xBCBCC4, 0x9C9CA6,
@@ -79,10 +79,7 @@ func (t wincTokens) palette() palette {
 		}
 		return lightValue
 	}
-	group := t.card.Mix(ink, pick(0.06, 0.035))
-	if !dark {
-		group = hx(0xF4F4F6)
-	}
+	group := t.card.Mix(ink, pick(0.06, 0.03))
 	selected := t.card.Mix(ink, pick(0.16, 0.105))
 	control := t.card
 	if dark {
@@ -94,8 +91,6 @@ func (t wincTokens) palette() palette {
 	}
 	return palette{
 		dark:                dark,
-		base:                t.frame,
-		sidebar:             t.frame,
 		text:                t.text,
 		textMuted:           t.textMuted,
 		textFaint:           t.textDim,

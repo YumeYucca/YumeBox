@@ -5,17 +5,18 @@
 package service
 
 import (
-	"os"
+	"golang.org/x/sys/windows"
 	"path/filepath"
 )
 
 const windowsServiceName = "YumeBoxService"
 
 func serviceRoot() string {
-	if dir := os.Getenv("ProgramData"); dir != "" {
-		return filepath.Join(dir, "YumeBox")
+	dir, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
+	if err != nil {
+		return ""
 	}
-	return `C:\ProgramData\YumeBox`
+	return filepath.Join(dir, "YumeBoxService")
 }
 
 func serviceConfigPath() string { return filepath.Join(serviceRoot(), "service.json") }

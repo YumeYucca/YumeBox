@@ -60,6 +60,18 @@ func isNameSeparator(r rune) bool {
 
 func isRegionalIndicator(r rune) bool { return r >= 0x1F1E6 && r <= 0x1F1FF }
 
+// Subscriptions often prefix a group name with a flag or emoji. Keep the
+// original identifier for selection, and for names made entirely of symbols.
+func proxyGroupLabel(name string) string {
+	label := strings.TrimLeftFunc(strings.TrimSpace(name), func(r rune) bool {
+		return unicode.Is(unicode.So, r) || r == '\ufe0f' || r == '\u200d' || unicode.IsSpace(r)
+	})
+	if label == "" {
+		return name
+	}
+	return label
+}
+
 // extractFlaggedName pulls a flag emoji or a country name/code out of a
 // node name, returning the ISO code and the remaining display name.
 func extractFlaggedName(raw string) flaggedName {
@@ -210,9 +222,6 @@ const (
 	latencyTimeout
 )
 
-// nodeLatencyLabel follows YumeBox's buckets: Ping when never measured,
-// fast up to 300 ms, moderate to 1000 ms, slow above, Timeout for a failed
-// probe.
 func nodeLatencyLabel(p proxy.Node) (string, latencyTone) {
 	if len(p.History) == 0 {
 		return "Ping", latencyPing

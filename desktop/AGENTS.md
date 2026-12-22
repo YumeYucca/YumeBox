@@ -51,6 +51,9 @@ Entry point: `main.go` → `internal/ui.Launch()`.
 
 See [the desktop layout notes](internal/ui/DESIGN.md) for page-specific decisions and the visual regression checklist.
 
+- Never disable or dim unrelated controls while a task runs. Use the same
+  resource scopes in the UI and task handler. Keep cancellation tied to the
+  displayed job and route profile selections through `selectProfile`.
 - Main and settings windows share a flat, opaque `windowPane` in the current theme's `pal.card`.
   Always preserve its continuous four-sided 1 DIP `pal.cardBorder` outline and 24 DIP
   corners around the title bar and body, including when the sidebar is hidden. Keep

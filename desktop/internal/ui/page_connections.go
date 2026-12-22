@@ -113,23 +113,25 @@ func (a *workspace) connections(pal *palette) {
 				ui.Dynamic(func() { a.connectionHeader(pal, cols, header) })
 				ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 					height := max(32, fontPx(28))
-					list := ui.List(rows, func(c *connection.Record) string { return c.ID }, func(c *connection.Record, r ui.ListRow) {
-						ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, r)).Children(func() {
-							for _, f := range cols {
-								value := f.value(c)
-								if value == "" {
-									value = "—"
+					scrollViewport(scroll, func() ui.Element {
+						list := ui.List(rows, func(c *connection.Record) string { return c.ID }, func(c *connection.Record, r ui.ListRow) {
+							ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, r)).Children(func() {
+								for _, f := range cols {
+									value := f.value(c)
+									if value == "" {
+										value = "—"
+									}
+									align := s.Start
+									if f.numeric() {
+										align = s.End
+									}
+									ui.Text(value).Style(s.Basis(0), s.Grow(f.weight), s.MinWidth(0), s.Padding(0, 8), s.FontSize(fontPx(13)), s.TextAlign(align), s.FontFeatures("tnum"), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 								}
-								align := s.Start
-								if f.numeric() {
-									align = s.End
-								}
-								ui.Text(value).Style(s.Basis(0), s.Grow(f.weight), s.MinWidth(0), s.Padding(0, 8), s.FontSize(fontPx(13)), s.TextAlign(align), s.FontFeatures("tnum"), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-							}
+							})
 						})
+						list.KeepOffset(true).RowHeight(height).Select(a.connFocus).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowLabel(func(c *connection.Record) string { return c.Host() }).RowStyle(s.Padding(0, tableInset))
+						return list.Element.Key("connection-list")
 					})
-					list.KeepOffset(true).RowHeight(height).Select(a.connFocus).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowLabel(func(c *connection.Record) string { return c.Host() }).RowStyle(s.Padding(0, tableInset))
-					list.Key("connection-list").TrackScroll(scroll).Style(s.Grow(1), s.MinHeight(0))
 				})
 				ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
 					ui.Dynamic(func() {
@@ -207,7 +209,7 @@ func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
 	a.detail(pal, "ASN", m.DestinationIPASN)
 	a.detail(pal, "进程路径", m.ProcessPath)
 	if a.connKind.Get() == 0 {
-		actionBtn("conn-close", a.tr("打断连接"), pal).Disabled(func() bool { return a.busy.Get() || a.connFrozen.Get() != nil }).OnClick(func() { a.closeConnection(c.ID) })
+		actionBtn("conn-close", a.tr("打断连接"), pal).Disabled(func() bool { return a.running(connectionTask) || a.connFrozen.Get() != nil }).OnClick(func() { a.closeConnection(c.ID) })
 	}
 }
 

@@ -65,32 +65,28 @@ func installOSService(exe string) error {
 	if _, err := exec.LookPath("launchctl"); err != nil {
 		return errors.New("系统中没有 launchctl，无法安装 LaunchDaemon")
 	}
+	exe, err := stageBinaries(exe)
+	if err != nil {
+		return err
+	}
 	if err := writeFileAtomic(darwinPlistPath(), []byte(darwinPlist(exe)), 0o644); err != nil {
 		return fmt.Errorf("写入 LaunchDaemon 配置失败 · %w", err)
 	}
 	ctx := context.Background()
 	_, _ = launchctl(ctx, "bootout", "system/"+darwinLabel)
-	if _, err := launchctl(ctx, "bootstrap", "system", darwinPlistPath()); err != nil {
+	if _, err := launchctl(ctx, "enable", "system/"+darwinLabel); err != nil {
 		return err
 	}
-	_, _ = launchctl(ctx, "enable", "system/"+darwinLabel)
-	if _, err := launchctl(ctx, "kickstart", "-k", "system/"+darwinLabel); err != nil {
-		return err
-	}
-	return nil
-}
-
-func restartOSService(exe string) error {
-	if _, err := os.Stat(darwinPlistPath()); err != nil {
-		return installOSService(exe)
-	}
-	return installOSService(exe)
+	_, err = launchctl(ctx, "bootstrap", "system", darwinPlistPath())
+	return err
 }
 
 func uninstallOSService() error {
 	ctx := context.Background()
-	if _, err := exec.LookPath("launchctl"); err == nil {
-		_, _ = launchctl(ctx, "bootout", "system/"+darwinLabel)
+	if _, err := launchctl(ctx, "bootout", "system/"+darwinLabel); err != nil {
+		if _, check := launchctl(ctx, "print", "system/"+darwinLabel); check == nil || errors.Is(err, exec.ErrNotFound) {
+			return err
+		}
 	}
 	err := os.Remove(darwinPlistPath())
 	if errors.Is(err, os.ErrNotExist) {

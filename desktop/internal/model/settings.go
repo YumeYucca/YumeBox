@@ -5,10 +5,31 @@
 package model
 
 const (
-	System   = "系统代理"
-	CoreOnly = "仅运行内核"
-	Tun      = "TUN（实验）"
+	System    = "系统代理"
+	CoreOnly  = "仅运行内核"
+	Tun       = "TUN（实验）"
+	SystemTun = "系统代理 + TUN"
 )
+
+func ValidNetwork(mode string) bool {
+	return mode == CoreOnly || mode == System || mode == Tun || mode == SystemTun
+}
+
+func UsesTun(mode string) bool         { return mode == Tun || mode == SystemTun }
+func UsesSystemProxy(mode string) bool { return mode == System || mode == SystemTun }
+
+func NetworkMode(system, tun bool) string {
+	switch {
+	case system && tun:
+		return SystemTun
+	case system:
+		return System
+	case tun:
+		return Tun
+	default:
+		return CoreOnly
+	}
+}
 
 type Appearance struct {
 	Language string

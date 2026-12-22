@@ -20,7 +20,7 @@ func validateDesktop(d Desktop) error {
 	if d.Version != 1 || c.Port < 1 || c.Port > 65535 || !accentPattern.MatchString(c.Accent) {
 		return errors.New("桌面设置版本或参数无效")
 	}
-	if c.SidebarWidth < 0 || c.SidebarWidth > model.MaxSidebarWidth || c.Network != model.System && c.Network != model.CoreOnly && c.Network != model.Tun || c.Order != "原始顺序" && c.Order != "按名称" && c.Order != "按延迟" || c.Layout != "卡片" && c.Layout != "列表" || c.Theme != "跟随系统" && c.Theme != "浅色" && c.Theme != "深色" || strings.ContainsAny(c.UserAgent, "\r\n") {
+	if c.SidebarWidth < 0 || c.SidebarWidth > model.MaxSidebarWidth || !model.ValidNetwork(c.Network) || c.Order != "原始顺序" && c.Order != "按名称" && c.Order != "按延迟" || c.Layout != "卡片" && c.Layout != "列表" || c.Theme != "跟随系统" && c.Theme != "浅色" && c.Theme != "深色" || strings.ContainsAny(c.UserAgent, "\r\n") {
 		return errors.New("桌面设置版本或参数无效")
 	}
 	seenProfiles := map[string]bool{}

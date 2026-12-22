@@ -22,13 +22,12 @@ func (a *workspace) kernelLabel() string {
 }
 
 func (a *workspace) confirmSwitchKernel(id string) {
-	if a.busy.Peek() || a.remote.Peek() {
+	if a.conflict(runtimeChange) || a.remote.Peek() {
 		return
 	}
 	old := a.preferences()
-	if old.Network == model.Tun && !a.tunAvailable(id) {
-		a.settings.toast = a.tr("请先切换到系统代理或仅运行内核")
-		a.invalidate()
+	if model.UsesTun(old.Network) && !a.tunAvailable(id) {
+		a.settings.toast.Set(a.tr("请先切换到系统代理或仅运行内核"))
 		return
 	}
 	detail := a.kernelLabel() + " → " + a.kernels.Label(id)
@@ -46,18 +45,18 @@ func (a *workspace) confirmSwitchKernel(id string) {
 }
 
 func (a *workspace) switchKernel(id string) {
-	if a.busy.Peek() || a.remote.Peek() {
+	if a.conflict(runtimeChange) || a.remote.Peek() {
 		return
 	}
 	old := a.preferences()
-	if old.Network == model.Tun && !a.tunAvailable(id) {
+	if model.UsesTun(old.Network) && !a.tunAvailable(id) {
 		a.problem.Set(a.tr("请先切换到系统代理或仅运行内核"))
 		return
 	}
 	state := a.local.Peek()
 	p, ok := a.library.Peek().Current()
 	key := a.keys[p.ID]
-	a.run("切换内核", func(ctx context.Context) (completion, error) {
+	a.run(runtimeChange, "切换内核", func(ctx context.Context) (completion, error) {
 		if ok && p.Encrypted() && key == "" {
 			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
 				key = stored
@@ -76,9 +75,13 @@ func (a *workspace) switchKernel(id string) {
 			if apply != nil {
 				apply()
 			}
-			a.cfg.Set(next)
+			current := a.preferences()
+			current.Kernel = next.Kernel
+			a.cfg.Set(current)
+			if current != next {
+				a.scheduleSettingsSave()
+			}
 			a.notice.Set(a.kernels.Label(id))
-			a.invalidate()
 		}, nil
 	})
 }

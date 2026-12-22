@@ -9,27 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-type sidebarNavItem struct {
-	label, icon string
-	color       s.Color
-}
-
-var sidebarGroups = [][]sidebarNavItem{
-	{
-		{label: "首页", icon: "house", color: hx(0x0878ef)},
-		{label: "代理", icon: "rocket", color: hx(0x22ac59)},
-		{label: "配置", icon: "scroll-text", color: hx(0x8654db)},
-	},
-	{
-		{label: "规则", icon: "list", color: hx(0xef8410)},
-		{label: "外部资源", icon: "database", color: hx(0x089fab)},
-	},
-	{
-		{label: "连接", icon: "link", color: hx(0x5555d6)},
-		{label: "运行日志", icon: "clipboard-clock", color: hx(0xe7365d)},
-	},
-}
-
 var symbols = map[string]*ui.SVG{}
 
 func init() {
@@ -55,7 +34,9 @@ func init() {
 		"bolt":             lucide.Bolt(),
 		"activity":         lucide.Activity(),
 		"clock":            lucide.Clock(),
+		"circle-gauge":     lucide.CircleGauge(),
 		"right":            lucide.ChevronRight(),
+		"downup":           lucide.ChevronsDownUp(),
 		"updown":           lucide.ChevronsUpDown(),
 		"check":            lucide.Check(),
 		"rail":             lucide.PanelLeft(),
@@ -64,6 +45,8 @@ func init() {
 		"list":             lucide.List(),
 		"up":               lucide.ArrowUp(),
 		"down":             lucide.ArrowDown(),
+		"download":         lucide.Download(),
+		"rotate-ccw":       lucide.RotateCcw(),
 		"plus":             lucide.Plus(),
 		"edit":             lucide.Pencil(),
 		"delete":           lucide.Trash2(),
@@ -114,7 +97,7 @@ func headerTitle(pal *palette, title, detail string) ui.Element {
 }
 
 func sectionCard(pal *palette, el ui.Element) ui.Element {
-	return el.Style(s.Background(pal.chip), s.Radius(12), s.Padding(14, 16), s.Gap(10))
+	return el.Style(s.Radius(compactCardRadius), s.Padding(14, 16), s.Gap(10)).Material(cardSurface{fill: pal.chip})
 }
 
 // actionBtn is the secondary button used by pages.
@@ -129,12 +112,14 @@ func primaryBtn(key, label string, pal *palette) ui.Element {
 
 // roundAction is a quiet square button with an icon, as in a toolbar.
 func roundAction(pal *palette, key, name, label string) ui.Element {
-	b := ui.ButtonBase().Key(key).Label(label).Tooltip(label).Style(
+	return roundButton(pal, key, label).Children(func() { symbol(name, 16) })
+}
+
+func roundButton(pal *palette, key, label string) ui.Element {
+	return ui.ButtonBase().Key(key).Label(label).Tooltip(label).Style(
 		s.Width(30), s.Height(28), s.Radius(7), s.Align(s.Center), s.Justify(s.Center),
 		s.TextColor(pal.textMuted),
 		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
 		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
 	)
-	b.Children(func() { symbol(name, 16) })
-	return b
 }

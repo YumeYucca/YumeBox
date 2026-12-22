@@ -68,12 +68,20 @@ func ChevronsUpDown() *ui.SVG {
 	return load("chevrons-up-down", `<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>`)
 }
 
+func ChevronsDownUp() *ui.SVG {
+	return load("chevrons-down-up", `<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>`)
+}
+
 func CircleCheckBig() *ui.SVG {
 	return load("circle-check-big", `<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>`)
 }
 
 func ClipboardClock() *ui.SVG {
 	return load("clipboard-clock", `<path d="M16 14v2.2l1.6 1"/><path d="M16 4h2a2 2 0 0 1 2 2v.832"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h2"/><circle cx="16" cy="16" r="6"/><rect x="8" y="2" width="8" height="4" rx="1"/>`)
+}
+
+func CircleGauge() *ui.SVG {
+	return load("circle-gauge", `<path d="M15.6 2.7a10 10 0 1 0 5.7 5.7"/><circle cx="12" cy="12" r="2"/><path d="m13.4 10.6 5.6-5.6"/>`)
 }
 
 func Clock() *ui.SVG { return load("clock", `<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>`) }
@@ -88,6 +96,10 @@ func Cpu() *ui.SVG {
 
 func Database() *ui.SVG {
 	return load("database", `<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>`)
+}
+
+func Download() *ui.SVG {
+	return load("download", `<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>`)
 }
 
 func Ellipsis() *ui.SVG {
@@ -192,6 +204,10 @@ func QrCode() *ui.SVG {
 
 func Rocket() *ui.SVG {
 	return load("rocket", `<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"/><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"/>`)
+}
+
+func RotateCcw() *ui.SVG {
+	return load("rotate-ccw", `<path d="M3 12a9 9 0 1 0 9-9C9.48 3 7.07 4 5.26 5.74L3 8"/><path d="M3 3v5h5"/>`)
 }
 
 func RotateCw() *ui.SVG {

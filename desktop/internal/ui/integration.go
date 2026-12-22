@@ -15,7 +15,10 @@ type trayState struct {
 	data                              *proxy.Snapshot
 	library                           *profile.Library
 	language, network, status, kernel string
-	busy, retrying, remote            bool
+	runtime                           *job
+	libraryJob                        *job
+	snapshot                          *job
+	retrying, remote                  bool
 }
 
 func (a *workspace) refreshTray() {
@@ -25,7 +28,8 @@ func (a *workspace) refreshTray() {
 	current := trayState{
 		data: a.data.Peek(), library: a.library.Peek(), language: a.language(),
 		network: a.activeNetwork(), status: a.status(), kernel: a.cfg.Peek().Kernel,
-		busy: a.busy.Peek(), retrying: !a.restartAt.IsZero(), remote: a.remote.Peek(),
+		runtime: a.activeJob(runtimeTask), libraryJob: a.activeJob(libraryTask), snapshot: a.activeJob(snapshotTask),
+		retrying: !a.restartAt.IsZero(), remote: a.remote.Peek(),
 	}
 	if current != a.trayState {
 		a.trayState = current
@@ -41,20 +45,18 @@ func (a *workspace) trayMenu() *mygo.Menu {
 	}
 	show := func(page string) { a.showWindow(); a.navigate(page) }
 	items := []*mygo.MenuItem{{Label: a.tr(a.status()), Disabled: true}, invoke(a.tr("打开主窗口"), a.showWindow)}
-	if a.busy.Peek() || !a.restartAt.IsZero() {
+	if j := a.activeJob(runtimeTask); j != nil && j.scope&stopTask == 0 {
+		items = append(items, invoke(a.tr("取消")+" · "+a.tr(j.title), func() { a.cancelJob(j) }))
+	} else if retry := a.restartAt; !retry.IsZero() {
 		items = append(items, invoke(a.tr("取消"), func() {
-			if a.busy.Peek() || !a.restartAt.IsZero() {
+			if retry == a.restartAt {
 				a.stop()
 			}
 		}))
 	}
 	if a.remote.Peek() {
-		disconnect := invoke(a.tr("断开远端"), func() {
-			if a.remote.Peek() && !a.busy.Peek() {
-				a.detach()
-			}
-		})
-		disconnect.Disabled = a.busy.Peek()
+		disconnect := invoke(a.tr("断开远端"), a.detach)
+		disconnect.Disabled = a.activeJob(runtimeChange) != nil
 		items = append(items, disconnect)
 	} else {
 		active := a.activeNetwork()
@@ -65,30 +67,26 @@ func (a *workspace) trayMenu() *mygo.Menu {
 				}
 				a.toggleNetwork(control.mode)
 			})
-			item.Checked = active == control.mode
+			item.Checked = networkOn(active, control.mode)
 			item.Disabled = a.networkDisabled(control.mode)
 			item.Type = mygo.MenuItemCheckbox
 			items = append(items, item)
 		}
 		if active != "" {
-			items = append(items, invoke(a.tr("重载"), func() {
-				if !a.busy.Peek() && active == a.activeNetwork() {
+			reload := invoke(a.tr("重载"), func() {
+				if !a.remote.Peek() && active == a.activeNetwork() {
 					a.start()
 				}
-			}))
+			})
+			reload.Disabled = a.activeJob(runtimeChange) != nil
+			items = append(items, reload)
 		}
 		items = append(items, mygo.Separator())
 		lib := a.library.Peek()
 		var profiles []*mygo.MenuItem
 		for _, p := range lib.Profiles {
-			item := invoke(p.Name, func() {
-				if a.library.Peek() != lib || a.remote.Peek() || a.busy.Peek() {
-					return
-				}
-				next := *lib
-				next.Active = p.ID
-				a.changeLibrary(next, nil, "")
-			})
+			item := invoke(p.Name, func() { a.selectProfile(p.ID) })
+			item.Disabled = a.activeJob(runtimeChange) != nil && a.activeJob(switchTask) == nil
 			item.Checked = p.ID == lib.Active
 			item.Type = mygo.MenuItemCheckbox
 			profiles = append(profiles, item)
@@ -97,11 +95,13 @@ func (a *workspace) trayMenu() *mygo.Menu {
 			items = append(items, &mygo.MenuItem{Label: a.tr("配置"), Submenu: profiles})
 		}
 		if p, ok := lib.Current(); ok && p.Remote() {
-			items = append(items, invoke(a.tr("更新")+" · "+p.Name, func() {
+			refresh := invoke(a.tr("更新")+" · "+p.Name, func() {
 				if a.library.Peek() == lib && !a.remote.Peek() {
 					a.updateProfile(p)
 				}
-			}))
+			})
+			refresh.Disabled = a.activeJob(libraryTask) != nil
+			items = append(items, refresh)
 		}
 	}
 	if snap := a.data.Peek(); snap != nil {
@@ -113,6 +113,7 @@ func (a *workspace) trayMenu() *mygo.Menu {
 				}
 			})
 			item.Type = mygo.MenuItemCheckbox
+			item.Disabled = a.activeJob(snapshotTask) != nil
 			item.Checked = strings.EqualFold(snap.Mode, mode.id)
 			modes = append(modes, item)
 		}
@@ -130,6 +131,7 @@ func (a *workspace) trayMenu() *mygo.Menu {
 						a.switchNode(name, string(node))
 					}
 				})
+				item.Disabled = a.activeJob(snapshotTask) != nil
 				item.Checked = string(node) == group.Now
 				item.Type = mygo.MenuItemCheckbox
 				nodes = append(nodes, item)

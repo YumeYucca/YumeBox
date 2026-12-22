@@ -10,7 +10,15 @@ import "golang.org/x/sys/windows"
 // and Administrators so the authentication token is never readable by other
 // local users.
 func secureSystemFile(path string) error {
-	sd, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;SY)(A;;FA;;;BA)")
+	return securePath(path, "D:P(A;;FA;;;SY)(A;;FA;;;BA)")
+}
+
+func secureServiceRoot(path string) error {
+	return securePath(path, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+}
+
+func securePath(path, acl string) error {
+	sd, err := windows.SecurityDescriptorFromString(acl)
 	if err != nil {
 		return err
 	}

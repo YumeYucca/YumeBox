@@ -149,7 +149,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if branch != model.KernelAlpha && branch != model.KernelMeta {
 		return model.CoreSpec{}, errors.New("不支持所选内核")
 	}
-	if settings.Network != model.System && settings.Network != model.CoreOnly && settings.Network != model.Tun {
+	if !model.ValidNetwork(settings.Network) {
 		return model.CoreSpec{}, errors.New("当前平台缺少所选网络模式的支持")
 	}
 	if settings.Port < 1 || settings.Port > 65535 {
@@ -158,7 +158,15 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if err := ctx.Err(); err != nil {
 		return model.CoreSpec{}, err
 	}
-	home, err := c.prepareHome(p.ID)
+	var home string
+	var err error
+	if p.ID == "" && len(p.Content) == 0 && settings.Network == model.CoreOnly {
+		home = filepath.Join(c.Root, "standby")
+		err = os.MkdirAll(home, 0o700)
+		p.Content = []byte("mode: direct\n")
+	} else {
+		home, err = c.prepareHome(p.ID)
+	}
 	if err != nil {
 		return model.CoreSpec{}, err
 	}

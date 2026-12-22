@@ -15,6 +15,10 @@ import (
 )
 
 func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg model.Settings) (completion, error) {
+	if p.ID == "" {
+		// The empty library has a loopback controller, never a host proxy or tunnel.
+		cfg.Network = model.CoreOnly
+	}
 	state, err := a.core.Start(ctx, p, key, cfg)
 	if state.Phase != engine.Running {
 		return func() { a.bind(nil, nil, state, false) }, err
@@ -43,19 +47,15 @@ func (a *workspace) start() {
 }
 
 func (a *workspace) launchCurrent() {
-	a.launchNetwork(a.cfg.Peek().Network)
+	a.launchNetwork(a.cfg.Peek().Network, false)
 }
 
-func (a *workspace) launchNetwork(mode string) {
+func (a *workspace) launchNetwork(mode string, update bool) {
 	a.restartAt = time.Time{}
-	if a.busy.Peek() || a.remote.Peek() {
+	if a.activeJob(runtimeChange) != nil || a.remote.Peek() {
 		return
 	}
-	p, ok := a.library.Peek().Current()
-	if !ok {
-		a.edit(profile.New(""))
-		return
-	}
+	p, _ := a.library.Peek().Current()
 	key := a.keys[p.ID]
 	cfg := a.cfg.Peek()
 	previousMode := cfg.Network
@@ -65,7 +65,7 @@ func (a *workspace) launchNetwork(mode string) {
 		title = "重新加载配置"
 	}
 	retry := a.restartAttempts > 0
-	a.run(title, func(ctx context.Context) (completion, error) {
+	a.run(runtimeChange, title, func(ctx context.Context) (completion, error) {
 		if p.Encrypted() && key == "" {
 			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
 				key = stored
@@ -76,11 +76,6 @@ func (a *workspace) launchNetwork(mode string) {
 				a.edit(p)
 				a.problem.Set("请输入 AGE 密钥并保存后启动")
 			}, nil
-		}
-		if mode == model.Tun {
-			if err := a.ensureServiceForTun(ctx); err != nil {
-				return nil, err
-			}
 		}
 		apply, err := a.launch(ctx, p, key, cfg)
 		if retry && err != nil && ctx.Err() == nil {
@@ -102,22 +97,30 @@ func (a *workspace) launchNetwork(mode string) {
 				apply()
 			}
 			// Keep the last working preference if launch failed or rolled back.
-			if err == nil && mode != previousMode && a.activeNetwork() == mode {
-				next := a.cfg.Peek()
-				next.Network = mode
-				a.cfg.Set(next)
-				a.scheduleSettingsSave()
+			if err == nil && p.ID != "" && mode != previousMode && a.activeNetwork() == mode {
+				a.saveNetworkMode(mode)
+			}
+			if update && ctx.Err() == nil && !a.stopPending {
+				a.updateProfile(p)
 			}
 		}, err
 	})
 }
 
+func (a *workspace) saveNetworkMode(mode string) {
+	next := a.cfg.Peek()
+	next.Network = mode
+	a.cfg.Set(next)
+	a.scheduleSettingsSave()
+}
+
 func (a *workspace) stop() {
 	a.restartAt = time.Time{}
 	a.restartAttempts = 0
-	if a.busy.Peek() {
-		if a.cancel != nil {
-			a.cancel()
+	if j := a.activeJob(runtimeTask); j != nil {
+		if j.scope&stopTask == 0 {
+			a.stopPending = true
+			a.cancelJob(j)
 		}
 		return
 	}
@@ -125,7 +128,7 @@ func (a *workspace) stop() {
 		a.detach()
 		return
 	}
-	a.run("正在停止", func(ctx context.Context) (completion, error) {
+	a.run(runtimeTask|stopTask, "正在停止", func(ctx context.Context) (completion, error) {
 		err := a.core.Stop()
 		state := a.core.Snapshot()
 		return func() { a.bind(nil, nil, state, false) }, err

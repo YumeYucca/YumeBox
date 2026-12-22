@@ -3,57 +3,142 @@
 package ui
 
 import (
+	"maps"
+	"slices"
+	"strings"
+
 	"github.com/YumeYucca/YumeBox/internal/proxy"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) proxyToolbar(pal *palette, width func() float32) {
-	ui.Spacer()
+func (a *workspace) proxyToolbar(pal *palette, layout ui.Reader[dashboardLayout]) {
 	offline := ui.NewMemo(func() bool { return a.data.Get() == nil && !a.remote.Get() })
-	ui.Show(offline.Get, func() { ui.Dynamic(func() { a.powerButton(pal) }) })
+	ui.Show(offline.Get, func() {
+		ui.Spacer()
+		ui.Dynamic(func() { a.powerButton(pal, layout, false) })
+	})
 	ui.Show(func() bool { return !offline.Get() }, func() {
-		a.proxyControls(pal, width)
+		a.proxyControls(pal, func() float32 { return layout.Get().tools })
 	})
 }
 
 func (a *workspace) proxyControls(pal *palette, width func() float32) {
-	ui.Row().Key("proxy-toolbar").Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		compact := ui.NewMemo(func() bool { return width() < 286 })
-		ui.Dynamic(func() {
-			if compact.Get() {
-				a.searchPopover(pal, a.search, a.tr("搜索节点"))
-				return
-			}
-			field := a.searchInput(pal, "proxy-search", a.search, a.tr("搜索节点"), func() float32 { return min(280, width()-146) }, deskButton, nil)
-			ui.Shortcut(ui.Cmd, ui.KeyF, func() { field.Focus() })
+	const gap = 8
+	hint := a.tr("搜索代理组或节点")
+	ui.Spacer()
+	ui.Row().Key("proxy-toolbar").Style(s.NoShrink(true), s.Gap(gap), s.Align(s.Center)).Children(func() {
+		a.toolbarSearch(pal, "proxy-search", a.search, hint, func() float32 {
+			return min(280, width()-3*(toolbarH+gap))
 		})
-		options := a.deskAction(pal, "proxy-options", "settings-2", "显示选项")
-		actionMenu(options, pal, s.End, 205, func(m *ui.MenuParts) {
-			for i, part := range []struct {
-				value  *Signal[string]
-				labels []string
-			}{
-				{a.order, []string{"原始顺序", "按名称", "按延迟"}},
-				{a.layout, []string{"卡片", "列表"}},
-			} {
-				if i > 0 {
-					workspaceRule(pal)
-				}
-				for _, option := range part.labels {
-					b := m.RadioItem(part.value, option).Key("proxy-opt-" + option)
-					menuRow(b, a.tr(option), part.value.Peek() == option, pal)
+		grid := ui.NewMemo(a.proxyGrid)
+		large := ui.NewMemoFunc(func() []string {
+			state := a.data.Get()
+			if state == nil {
+				return nil
+			}
+			term, limit := strings.TrimSpace(a.search.Get()), grid.Get().limit
+			var groups []string
+			for _, name := range state.Groups {
+				if len(proxyMembers(state, name, term, "原始顺序")) > limit {
+					groups = append(groups, name)
 				}
 			}
-		})
-		a.deskAction(pal, "test-all", "zap", "全部测速").Disabled(func() bool { snap := a.data.Get(); return snap == nil || len(snap.Groups) == 0 || a.busy.Get() }).OnClick(func() {
+			return groups
+		}, slices.Equal)
+		ui.Dynamic(func() { a.proxyExpandAction(pal, large.Get()) })
+		a.proxyDisplayOptions(pal)
+		toolbarControl(pal, "test-all", a.tr("全部测速")).Children(func() {
+			latencyOverlay(symbol("zap", 16), func() bool {
+				return a.data.Get() != nil && a.latencyTests.sources.Has(probeSource{})
+			}, 16)
+		}).Disabled(func() bool { snap := a.data.Get(); return snap == nil || len(snap.Groups) == 0 }).OnClick(func() {
 			if snap := a.data.Peek(); snap != nil {
 				a.measureAll(snap)
 			}
 		})
-		a.deskAction(pal, "group-refresh", "redo-dot", "刷新").Disabled(func() bool { _ = a.inspectionRev.Get(); return a.client == nil || a.busy.Get() }).OnClick(func() { a.operation("刷新", nil) })
 	})
+}
+
+func (a *workspace) proxyExpandAction(pal *palette, large []string) {
+	if len(large) == 0 {
+		return
+	}
+	term := strings.TrimSpace(a.search.Get())
+	choices := a.proxyChoices(term)
+	current := choices.Get()
+	anyExpanded := slices.ContainsFunc(large, func(name string) bool {
+		return proxyExpanded(current, name, term != "")
+	})
+	icon, label := "updown", "全部展开"
+	if anyExpanded {
+		icon, label = "downup", "全部精简"
+	}
+	toolbarAction(pal, "proxy-expand", icon, a.tr(label)).OnClick(func() {
+		next := maps.Clone(choices.Peek())
+		for _, name := range large {
+			next[name] = !anyExpanded
+		}
+		choices.Set(next)
+		a.scrolls.forPage("代理").ScrollTo(0, 0, pageMotion)
+	})
+}
+
+func (a *workspace) proxyDisplayOptions(pal *palette) {
+	options := toolbarAction(pal, "proxy-options", "settings-2", a.tr("显示选项"))
+	actionMenu(options, pal, s.End, 205, func(m *ui.MenuParts) {
+		for i, part := range []struct {
+			value  *Signal[string]
+			labels []string
+		}{
+			{a.order, []string{"原始顺序", "按名称", "按延迟"}},
+			{a.layout, []string{"卡片", "列表"}},
+		} {
+			if i > 0 {
+				workspaceRule(pal)
+			}
+			for _, option := range part.labels {
+				b := m.RadioItem(part.value, option).Key("proxy-opt-" + option)
+				menuRow(b, a.tr(option), part.value.Peek() == option, pal)
+			}
+		}
+	})
+}
+
+func (a *workspace) proxyGroupHeader(pal *palette, group proxy.Node, row proxyRow, toggle func()) {
+	name := row.section.name
+	title := proxyGroupLabel(name)
+
+	ui.Row().Style(s.Width(s.Fill), s.Height(max(56, fontPx(42))), s.Align(s.Center), s.Gap(4)).Children(func() {
+		header := ui.Row().Style(
+			s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 8, 0, 5), s.Align(s.Center), s.Gap(10), s.TextColor(pal.text),
+		)
+		if row.section.reveal != nil {
+			header.Key("proxy-group-" + name).Label(title).Focusable().Role(ui.RoleButton).Expanded(row.open).
+				Style(s.Hover(s.TextColor(pal.accent))).OnClick(toggle)
+		}
+		header.Children(func() {
+			groupGlyph(pal, name, group, 22)
+			ui.Text(title).Style(s.FontSize(fontPx(15.5)), s.FontWeight(600), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+		})
+		tests := a.latencyTests
+		source := probeSource{group: name}
+		roundButton(pal, "measure-group-"+name, a.tr("本组测速")).Style(s.Width(32), s.Height(32), s.Radius(16), s.NoShrink(true)).
+			Disabled(len(group.All) == 0).Children(func() {
+			latencyOverlay(symbol("zap", 16), func() bool { return tests.sources.Has(source) }, 16)
+		}).OnClick(func() { a.measure(source, group.All) })
+	})
+}
+
+func (a *workspace) proxyGroupType(kind string) string {
+	switch strings.ToLower(kind) {
+	case "selector":
+		return a.tr("选择组")
+	case "urltest", "url-test":
+		return a.tr("自动组")
+	}
+	return nodeTypeDisplayName(kind)
 }
 
 func (a *workspace) measureAll(state *proxy.Snapshot) {
@@ -61,32 +146,5 @@ func (a *workspace) measureAll(state *proxy.Snapshot) {
 	for _, key := range state.Groups {
 		names = append(names, state.Proxies[key].All...)
 	}
-	a.measure(names)
-}
-
-func groupGlyph(pal *palette, name, kind string) {
-	path := matchGroupIconPath(name)
-	if path == "" {
-		path = fallbackGroupIconPath(kind)
-	}
-	glyph := "arrow-down-up"
-	switch path {
-	case "ChatGPT.svg", "Gemini.svg", "AI.svg", "Claude.svg", "DeepSeek.svg":
-		glyph = "sparkles"
-	case "Telegram.svg", "Airport.svg":
-		glyph = "plane-takeoff"
-	case "YouTube.svg", "Netflix.svg", "Streaming.svg", "ForeignMedia.svg", "DomesticMedia.svg", "Disney.svg":
-		glyph = "play"
-	case "Speedtest.svg", "Auto.svg", "Available.svg":
-		glyph = "activity"
-	case "Game.svg", "Steam.svg", "Xbox.svg":
-		glyph = "gamepad"
-	case "AdBlock.svg", "Reject.svg":
-		glyph = "shield"
-	case "Google.svg", "Direct.svg":
-		glyph = "globe"
-	case "Server.svg", "Microsoft.svg":
-		glyph = "server-cog"
-	}
-	symbol(glyph, 17).Style(s.TextColor(pal.text))
+	a.measure(probeSource{}, names)
 }

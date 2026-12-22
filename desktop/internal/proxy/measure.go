@@ -3,50 +3,82 @@
 package proxy
 
 import (
-	"context"
+	"maps"
+	"slices"
 )
 
-// Measure probes each distinct member once. Progress runs on the caller's goroutine.
-func Measure(ctx context.Context, names []Member, probe func(context.Context, Member) int, progress func(int, int)) (map[Member]int, error) {
-	seen := map[Member]bool{}
-	unique := []Member{}
-	for _, n := range names {
-		if n != "" && !seen[n] {
-			seen[n] = true
-			unique = append(unique, n)
+// Measurements is owned by the session. Only the probes run on worker
+// goroutines. All requests share the same concurrency limit and queue.
+type Measurements struct {
+	waiting []Member
+	active  int
+	results map[Member]Measurement
+}
+
+type Measurement struct {
+	Exit    string
+	Delay   int
+	Pending bool
+}
+
+func (m *Measurements) Enqueue(names []Member) {
+	if m.results == nil {
+		m.results = make(map[Member]Measurement)
+	}
+	for _, name := range names {
+		if name == "" {
+			continue
+		}
+		if old, ok := m.results[name]; ok && (old.Pending || len(names) > 1) {
+			continue
+		}
+		m.results[name] = Measurement{Pending: true}
+		m.waiting = append(m.waiting, name)
+	}
+	// A direct click takes the next slot even if a bulk test already
+	// queued this member. Leave the other members in their original order.
+	if len(names) == 1 {
+		if i := slices.Index(m.waiting, names[0]); i > 0 {
+			copy(m.waiting[1:i+1], m.waiting[:i])
+			m.waiting[0] = names[0]
 		}
 	}
-	type measurement struct {
-		name  Member
-		delay int
+}
+
+func (m *Measurements) Pending(name Member) bool {
+	return m.results[name].Pending
+}
+
+func (m *Measurements) Next() (Member, bool) {
+	if m.active >= 6 || len(m.waiting) == 0 {
+		return "", false
 	}
-	jobs := make(chan Member, len(unique))
-	answers := make(chan measurement, len(unique))
-	for _, n := range unique {
-		jobs <- n
+	name := m.waiting[0]
+	m.waiting = m.waiting[1:]
+	m.active++
+	return name, true
+}
+
+// Finish merges a completed batch into the latest snapshot so a concurrent
+// selection is preserved. A group delay belongs to the route that was probed.
+func (m *Measurements) Finish(name Member, result Measurement, latest *Snapshot) *Snapshot {
+	m.active--
+	m.results[name] = result
+	if m.active > 0 || len(m.waiting) > 0 {
+		return nil
 	}
-	close(jobs)
-	for range min(len(unique), 6) {
-		go func() {
-			for n := range jobs {
-				if ctx.Err() != nil {
-					return
-				}
-				answers <- measurement{n, probe(ctx, n)}
-			}
-		}()
-	}
-	results := map[Member]int{}
-	for i := range unique {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case v := <-answers:
-			results[v.name] = v.delay
+	results := m.results
+	*m = Measurements{}
+	next := *latest
+	next.Proxies = maps.Clone(latest.Proxies)
+	for member, value := range results {
+		key := string(member)
+		node, ok := latest.Proxies[key]
+		if !ok || latest.ExitNode(key) != value.Exit {
+			continue
 		}
-		if progress != nil {
-			progress(i+1, len(unique))
-		}
+		node.History = []struct{ Delay int }{{value.Delay}}
+		next.Proxies[key] = node
 	}
-	return results, ctx.Err()
+	return &next
 }

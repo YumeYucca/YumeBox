@@ -35,7 +35,7 @@ func (a *workspace) attachRemote() {
 		cfg.Network, cfg.Port = local.Mode, local.Port
 		resume = &pausedLocal{profileID: local.ProfileID, settings: cfg}
 	}
-	a.run("正在验证后端", func(ctx context.Context) (completion, error) {
+	a.run(runtimeChange, "正在验证后端", func(ctx context.Context) (completion, error) {
 		secret := provided
 		if secret == "" {
 			if stored, e := a.secrets.Get(ctx, secretsvc.ControllerKey(c.Endpoint())); e == nil {
@@ -63,8 +63,12 @@ func (a *workspace) attachRemote() {
 		}
 		state := a.core.Snapshot()
 		return func() {
-			if secret != provided {
-				a.secret.Set(secret)
+			if a.stopPending {
+				a.bind(nil, nil, state, false)
+				return
+			}
+			if a.address.Peek() == address && a.secret.Peek() == provided {
+				a.secret.Set("")
 			}
 			a.bind(client, next, state, true)
 			a.resume = resume
@@ -74,8 +78,8 @@ func (a *workspace) attachRemote() {
 }
 
 func (a *workspace) detach() {
-	if a.cancel != nil {
-		a.cancel()
+	if !a.remote.Peek() || a.activeJob(runtimeChange) != nil {
+		return
 	}
 	a.bind(nil, nil, a.local.Peek(), false)
 	paused := a.resume
@@ -85,48 +89,46 @@ func (a *workspace) detach() {
 	}
 	lib := *a.library.Peek()
 	p, ok := lib.Find(paused.profileID)
-	if !ok {
+	if paused.profileID == "" {
+		p, ok = lib.Current()
+		if ok {
+			paused.settings = a.cfg.Peek()
+		}
+	} else if !ok {
 		a.problem.Set("原本机配置已删除，请选择配置后启动")
 		return
 	}
 	key := a.keys[p.ID]
-	restore := func() {
-		a.run("恢复暂停的本机配置", func(ctx context.Context) (completion, error) {
-			if p.Encrypted() && key == "" {
-				if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
-					key = stored
-				}
+	a.run(runtimeChange, "恢复暂停的本机配置", func(ctx context.Context) (completion, error) {
+		if p.Encrypted() && key == "" {
+			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
+				key = stored
 			}
-			if p.Encrypted() && key == "" {
-				return nil, errors.New("恢复原本机配置需要 AGE 密钥")
+		}
+		if p.Encrypted() && key == "" {
+			return nil, errors.New("恢复原本机配置需要 AGE 密钥")
+		}
+		publish, err := a.launch(ctx, p, key, paused.settings)
+		if err != nil {
+			return publish, err
+		}
+		if ok && lib.Active != p.ID {
+			lib.Active = p.ID
+			if err = lib.Validate(); err == nil {
+				err = a.db.SaveProfiles(lib)
 			}
-			publish, err := a.launch(ctx, p, key, paused.settings)
 			if err != nil {
-				return publish, err
+				stopErr := a.core.Stop()
+				state := a.core.Snapshot()
+				return func() { a.bind(nil, nil, state, false) }, errors.Join(err, stopErr)
 			}
-			if lib.Active != p.ID {
-				lib.Active = p.ID
-				if err = lib.Validate(); err == nil {
-					err = a.db.SaveProfiles(lib)
-				}
-				if err != nil {
-					stopErr := a.core.Stop()
-					state := a.core.Snapshot()
-					return func() { a.bind(nil, nil, state, false) }, errors.Join(err, stopErr)
-				}
+		}
+		return func() {
+			if p.Encrypted() && key != "" {
+				a.keys[p.ID] = key
 			}
-			return func() {
-				if p.Encrypted() && key != "" {
-					a.keys[p.ID] = key
-				}
-				publish()
-				a.library.Set(&lib)
-			}, nil
-		})
-	}
-	if a.busy.Peek() {
-		a.afterCancel = restore
-		return
-	}
-	restore()
+			publish()
+			a.library.Set(&lib)
+		}, nil
+	})
 }

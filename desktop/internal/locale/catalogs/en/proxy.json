@@ -1,7 +1,9 @@
 {
   "代理": "Proxies",
   "代理组": "Groups",
-  "切换代理组": "Switch group",
+  "本组测速": "Test group",
+  "全部展开": "Expand all groups",
+  "全部精简": "Compact all groups",
   "全局": "Global",
   "全部测速": "Test all",
   "切换到": "Switch to",
@@ -9,7 +11,6 @@
   "列表": "List",
   "卡片": "Cards",
   "原始顺序": "Default",
-  "只读": "Read only",
   "完全退出": "Quit",
   "导入配置": "Import profile",
   "当前没有此类 Provider": "No providers of this type",
@@ -19,9 +20,11 @@
   "按名称": "Name",
   "按延迟": "Latency",
   "搜索节点": "Search nodes",
+  "搜索代理组或节点": "Search groups or nodes",
+  "选择组": "Selector",
+  "自动组": "Auto",
   "更新": "Update",
   "更新全部在线项": "Update online providers",
-  "本组测速": "Test group",
   "没有符合条件的节点": "No matching nodes",
   "测速": "Test",
   "直连": "Direct",
@@ -44,6 +47,5 @@
   "按名称排序": "Sort by name",
   "按延迟排序": "Sort by latency",
   "暂无节点": "No nodes",
-  "没有匹配的节点": "No matching nodes",
-  "手动选择": "Manual selection"
+  "没有匹配的节点": "No matching nodes"
 }

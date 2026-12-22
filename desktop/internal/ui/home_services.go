@@ -75,7 +75,7 @@ func (a *workspace) serviceRoute() serviceRoute {
 		return serviceRoute{homeRoute: route, session: a.changed, remote: true}
 	}
 	st := a.local.Get()
-	if st.Phase != engine.Running || st.Port <= 0 {
+	if st.Phase != engine.Running || st.ProfileID == "" || st.Port <= 0 {
 		return serviceRoute{}
 	}
 	return serviceRoute{homeRoute: route, session: a.changed, port: st.Port}
@@ -270,7 +270,7 @@ func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Re
 						label := a.tr("重新检测") + " · " + entry.name
 						// Extend the hit area into the gutters without shifting the content.
 						ui.ButtonBase().Key("check-"+connectivity.Services[i].Name).Label(label).Tooltip(label).
-							Disabled(func() bool { return !online.Get() || delay.Get().count < connectivity.SampleCount }).DimDisabled(false).
+							Disabled(func() bool { return !online.Get() || delay.Get().count < connectivity.SampleCount }).
 							Style(s.Direction(s.Vertical), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(8), s.Align(s.Stretch),
 								s.Padding(padY, padX), s.Margin(-padY, -padX), s.Radius(8), s.Hover(s.Background(pal.rowHover))).
 							OnClick(func() {

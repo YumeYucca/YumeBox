@@ -34,6 +34,7 @@ type instance struct {
 	state        model.State
 	proc         ports.Process
 	proxyApplied bool
+	preferredPort int
 }
 
 // Coordinator owns the kernel lifecycle state machine: compile, launch,
@@ -42,7 +43,7 @@ type Coordinator struct {
 	log          journal
 	mu           sync.Mutex
 	compiler     ports.ConfigCompiler
-	supervisor   ports.Supervisor
+	supervisor   ports.KernelSupervisor
 	host         ports.HostNetwork
 	catalog      ports.KernelCatalog
 	Root, Assets string
@@ -50,7 +51,7 @@ type Coordinator struct {
 	generation   uint64
 }
 
-func New(compiler ports.ConfigCompiler, supervisor ports.Supervisor, host ports.HostNetwork, catalog ports.KernelCatalog, root, assets string) *Coordinator {
+func New(compiler ports.ConfigCompiler, supervisor ports.KernelSupervisor, host ports.HostNetwork, catalog ports.KernelCatalog, root, assets string) *Coordinator {
 	return &Coordinator{
 		log:      journal{file: openJournal(root)},
 		compiler: compiler, supervisor: supervisor, host: host, catalog: catalog,
@@ -80,16 +81,15 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	defer r.mu.Unlock()
 	old := r.current
 	preferred := cfg.Port
-	switch {
-	case old != nil && old.state.Phase == Running && old.state.Port == preferred:
-	case old != nil && old.state.Phase == Running && old.state.Port != preferred:
-		// Keep the fallback port chosen by the live process stable.
+	if old != nil && old.state.Phase == Running && old.preferredPort == preferred {
 		cfg.Port = old.state.Port
-	default:
-		if _, e := model.AvailablePort(preferred); e != nil {
-			if next, e := model.NextAvailablePort(preferred); e == nil {
-				cfg.Port = next
+	} else if old == nil || old.state.Phase != Running || old.state.Port != preferred {
+		if _, err := model.AvailablePort(preferred); err != nil {
+			next, err := model.NextAvailablePort(preferred)
+			if err != nil {
+				return r.state(), err
 			}
+			cfg.Port = next
 		}
 	}
 	spec, err := r.compiler.Compile(ctx, p, key, cfg, nil)
@@ -100,8 +100,9 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	if ctx.Err() != nil {
 		return r.state(), ctx.Err()
 	}
-	if old != nil && old.state.Phase == Running && old.state.ProfileID == p.ID && old.state.Kernel == cfg.Kernel && old.state.Mode == cfg.Network && old.state.Port == cfg.Port && (old.state.Mode != model.Tun || old.spec.Tunnel == cfg.Tunnel) {
+	if old != nil && old.state.Phase == Running && old.state.ProfileID == p.ID && old.state.Kernel == cfg.Kernel && old.state.Mode == cfg.Network && old.state.Port == cfg.Port && (!model.UsesTun(old.state.Mode) || old.spec.Tunnel == cfg.Tunnel) {
 		err = r.reload(ctx, old, spec)
+		if err == nil { old.preferredPort = preferred }
 		if err != nil {
 			r.log.record("异常", "热重载失败 · "+err.Error())
 		} else {
@@ -109,27 +110,33 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 		}
 		return r.state(), err
 	}
-	if old != nil && old.state.Port != cfg.Port {
-		if _, e := model.AvailablePort(cfg.Port); e != nil {
-			return r.state(), fmt.Errorf("端口 %d 已被占用", cfg.Port)
-		}
+	if err := r.supervisor.Prepare(ctx, spec); err != nil {
+		r.log.record("异常", "内核服务准备失败 · "+err.Error())
+		return r.state(), err
+	}
+	if ctx.Err() != nil {
+		return r.state(), ctx.Err()
 	}
 	recoverOld := old != nil && old.state.Phase == Running
+	keepProxy := recoverOld && old.proxyApplied && model.UsesSystemProxy(spec.State.Mode) && old.state.Port == cfg.Port
 	if old != nil {
-		if err = r.stop(); err != nil {
+		if err = r.stop(keepProxy); err != nil {
 			r.log.record("异常", "停止旧内核失败 · "+err.Error())
 			return r.state(), err
 		}
 	}
-	if err = r.launch(ctx, spec); err != nil {
+	if err = r.launch(ctx, spec, preferred, keepProxy); err != nil {
 		r.log.record("异常", "启动内核或应用网络设置失败 · "+err.Error())
 		if recoverOld && ctx.Err() == nil {
 			restore, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			if recovery := r.launch(restore, old.spec); recovery != nil {
+			if recovery := r.launch(restore, old.spec, old.preferredPort, keepProxy); recovery != nil {
 				r.log.record("异常", "恢复旧内核失败 · "+recovery.Error())
-				return r.state(), errors.Join(err, fmt.Errorf("恢复失败 · %w", recovery))
+				err = errors.Join(err, fmt.Errorf("恢复失败 · %w", recovery))
 			}
+		}
+		if keepProxy && r.current == nil {
+			err = errors.Join(err, r.releaseProxy(old))
 		}
 		return r.state(), err
 	}
@@ -139,18 +146,22 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	return r.state(), nil
 }
 
-func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec) error {
-	proc, err := r.supervisor.Launch(ctx, spec, func(p ports.Process) {
+func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, preferred int, applied bool) error {
+	// Only the desktop owns the host proxy. The privileged service and
+	// process readiness check need the kernel's TUN mode alone.
+	processSpec := spec
+	if spec.State.Mode == model.SystemTun {
+		processSpec.State.Mode = model.Tun
+	}
+	proc, err := r.supervisor.Launch(ctx, processSpec, func(p ports.Process) {
 		r.observed(p)
 	})
 	if err != nil {
 		return err
 	}
-	applied := false
-	if spec.State.Mode == model.System {
+	if !applied && model.UsesSystemProxy(spec.State.Mode) {
 		if err := r.host.ApplyProxy(ctx, spec.State.Port); err != nil {
-			_ = proc.Stop()
-			return fmt.Errorf("应用系统代理失败 · %w", err)
+			return errors.Join(fmt.Errorf("应用系统代理失败 · %w", err), proc.Stop())
 		}
 		applied = true
 	}
@@ -159,7 +170,7 @@ func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec) error {
 	state.Generation = r.generation
 	state.Started = time.Now()
 	state.Phase = Running
-	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied}
+	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied, preferredPort: preferred}
 	r.log.record("内核", r.catalog.Label(r.Assets, state.Kernel)+" 已启动 · "+state.Mode)
 	return nil
 }
@@ -190,13 +201,42 @@ func (r *Coordinator) reload(ctx context.Context, old *instance, next model.Core
 	return nil
 }
 
-// releaseProxy restores the system proxy only when this instance applied it.
-func (r *Coordinator) releaseProxy(p *instance) {
+// SetSystemProxy changes the host proxy without interrupting the live tunnel.
+func (r *Coordinator) SetSystemProxy(ctx context.Context, enabled bool) (State, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.current
+	if p == nil || p.state.Phase != Running {
+		return r.state(), errors.New("内核未运行")
+	}
+	if p.proxyApplied == enabled {
+		return p.state, nil
+	}
+	var err error
+	if enabled {
+		err = r.host.ApplyProxy(ctx, p.state.Port)
+	} else {
+		err = r.host.RestoreProxy(ctx)
+	}
+	if err != nil {
+		return p.state, err
+	}
+	p.proxyApplied = enabled
+	p.state.Mode = model.NetworkMode(enabled, model.UsesTun(p.state.Mode))
+	p.spec.State.Mode = p.state.Mode
+	return p.state, nil
+}
+
+func (r *Coordinator) releaseProxy(p *instance) error {
 	if !p.proxyApplied {
-		return
+		return nil
+	}
+	if err := r.host.RestoreProxy(context.Background()); err != nil {
+		r.log.record("异常", "系统代理恢复失败 · "+err.Error())
+		return err
 	}
 	p.proxyApplied = false
-	_ = r.host.RestoreProxy(context.Background())
+	return nil
 }
 
 func (r *Coordinator) abandon(old *instance) {
@@ -209,7 +249,7 @@ func (r *Coordinator) abandon(old *instance) {
 	r.releaseProxy(old)
 }
 
-func (r *Coordinator) stop() error {
+func (r *Coordinator) stop(keepProxy bool) error {
 	p := r.current
 	if p == nil {
 		return nil
@@ -217,18 +257,17 @@ func (r *Coordinator) stop() error {
 	r.current = nil
 	r.log.record("内核", "停止运行")
 	r.generation++
-	if err := p.proc.Stop(); err != nil {
-		r.releaseProxy(p)
-		return err
+	err := p.proc.Stop()
+	if err != nil || !keepProxy {
+		return errors.Join(err, r.releaseProxy(p))
 	}
-	r.releaseProxy(p)
 	return nil
 }
 
 func (r *Coordinator) Stop() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.stop()
+	return r.stop(false)
 }
 
 func (r *Coordinator) state() State {

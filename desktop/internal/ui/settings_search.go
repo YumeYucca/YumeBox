@@ -101,15 +101,7 @@ func (a *workspace) settingsSearchResultsBody(pal *palette, query string) {
 					})
 					ui.Icon(symbols["right"]).Style(s.FontSize(14), s.TextColor(pal.textFaint))
 				})
-				row.OnClick(func() {
-					a.settings.page = group.page.id
-					a.settings.query = ""
-					if a.settings.querySig != nil {
-						a.settings.querySig.Set("")
-					}
-					a.settings.lastQuery = ""
-					a.invalidate()
-				})
+				row.OnClick(func() { a.settings.selectPage(group.page.id) })
 			}
 		})
 	}

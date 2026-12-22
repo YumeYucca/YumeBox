@@ -3,17 +3,27 @@
 package ui
 
 import (
+	"errors"
+	"net"
+	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 	"unicode"
 
+	"github.com/YumeYucca/YumeBox/internal/features/connectivity"
 	"github.com/YumeYucca/YumeBox/internal/lucide"
+	"github.com/YumeYucca/YumeBox/internal/proxy"
 	"github.com/YumeYucca/YumeBox/resources"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/netimage"
 )
 
 const qureBaseURL = "https://cdn.jsdelivr.net/gh/appshubcc/Qure_Style_SVG@main/icon/svg/"
@@ -51,16 +61,87 @@ func normalizeIconURI(raw string) string {
 	return normalized
 }
 
-// resolveGroupIconURL picks a group's icon: the profile's explicit icon,
-// else a matching Qure_Style_SVG catalog entry, else the type fallback.
-func resolveGroupIconURL(groupName, groupType, explicitIcon string) string {
+// Validate the resolved address at dial time, including after redirects.
+func configureRemoteIcons() {
+	shared := netip.MustParsePrefix("100.64.0.0/10")
+	dialer := net.Dialer{Control: func(_, address string, _ syscall.RawConn) error {
+		endpoint, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return err
+		}
+		ip := endpoint.Addr().Unmap()
+		if !ip.IsGlobalUnicast() || ip.IsPrivate() || shared.Contains(ip) {
+			return errors.New("non-public icon address")
+		}
+		return nil
+	}}
+	netimage.SetClient(&http.Client{
+		Timeout:   10 * time.Second,
+		Transport: &http.Transport{DialContext: dialer.DialContext, IdleConnTimeout: 30 * time.Second},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 4 || req.URL.Scheme != "https" || req.URL.User != nil {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
+	})
+}
+
+func resolveGroupIconURL(path, explicitIcon string) string {
 	if icon := strings.TrimSpace(explicitIcon); icon != "" {
-		return normalizeIconURI(icon)
+		uri := normalizeIconURI(icon)
+		if u, err := url.Parse(uri); err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil {
+			return uri
+		}
 	}
-	if path := matchGroupIconPath(groupName); path != "" {
-		return qureIconURL(path)
+	return qureIconURL(path)
+}
+
+func groupGlyph(pal *palette, name string, group proxy.Node, size float32) {
+	path := matchGroupIconPath(name)
+	if path == "" {
+		path = fallbackGroupIconPath(group.Type)
 	}
-	return qureIconURL(fallbackGroupIconPath(groupType))
+	src := netimage.Load(resolveGroupIconURL(path, group.Icon), netimage.Options{MaxSide: 72})
+	placeholder := localGroupIcon(name, path)
+	ui.Image(func() ui.ImageSource {
+		if image := src.Get(); image != nil {
+			return image
+		}
+		return placeholder
+	}).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(pal.text))
+}
+
+func localGroupIcon(name, path string) *ui.SVG {
+	if path == "Proxy.svg" || strings.HasPrefix(path, "flag/") {
+		if code := extractFlaggedName(name).code; code != "" {
+			return flagSVG(code)
+		}
+	}
+	for i, service := range connectivity.Services {
+		if strings.EqualFold(path, service.Name+".svg") {
+			return serviceIcons[i]
+		}
+	}
+	switch path {
+	case "ChatGPT.svg", "Gemini.svg", "AI.svg", "Claude.svg", "DeepSeek.svg":
+		return symbols["sparkles"]
+	case "Telegram.svg", "Airport.svg":
+		return symbols["plane-takeoff"]
+	case "YouTube.svg", "Netflix.svg", "Streaming.svg", "ForeignMedia.svg", "DomesticMedia.svg", "Disney.svg":
+		return symbols["play"]
+	case "Speedtest.svg", "Auto.svg", "Available.svg":
+		return symbols["activity"]
+	case "Game.svg", "Steam.svg", "Xbox.svg":
+		return symbols["gamepad"]
+	case "AdBlock.svg", "Reject.svg":
+		return symbols["shield"]
+	case "Direct.svg":
+		return symbols["globe"]
+	case "Server.svg", "Microsoft.svg":
+		return symbols["server-cog"]
+	}
+	return symbols["arrow-down-up"]
 }
 
 func qureIconURL(relativePath string) string {
