@@ -75,7 +75,13 @@ class HomeViewModel(
             flowOf(null)
         } else {
             proxyFacade.proxyDelayFlow(node.name).map { liveDelay ->
-                (liveDelay ?: node.delay).takeIf { it > 0 }
+                val delay =
+                    if (node.isGroup) {
+                        liveDelay?.takeIf { it > 0 } ?: node.delay
+                    } else {
+                        liveDelay ?: node.delay
+                    }
+                delay.takeIf { it > 0 }
             }
         }
     }

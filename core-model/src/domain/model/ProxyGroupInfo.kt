@@ -64,7 +64,7 @@ fun ProxyGroup.toInfo(): ProxyGroupInfo =
 fun List<ProxyGroupInfo>.resolvePrimaryNode(): Proxy? {
     val group = firstOrNull { it.name.equals(PRIMARY_GROUP_NAME, ignoreCase = true) } ?: firstOrNull() ?: return null
     val selected = group.now.trim()
-    return if (selected.isEmpty()) null else resolveTerminalProxy(selected) ?: displayGroupProxy(this, group)
+    return resolveTerminalProxy(selected) ?: displayGroupProxy(this, group)
 }
 
 /**
@@ -226,7 +226,7 @@ class ProxyGroupDelayIndex(groups: List<ProxyGroupInfo>) {
     }
 
     /** Fastest measured leaf delay under [groupName], used when a dynamic group has no fixed selection. */
-    fun representativeDelay(groupName: String): Int = measuredLeafDelay(groupName) ?: 0
+    fun representativeDelay(groupName: String): Int = measuredLeafDelay(groupName)?.takeIf { it > 0 } ?: 0
 
     /** Fastest positive leaf under [groupName], or -1 when every measured leaf timed out. */
     private fun measuredLeafDelay(groupName: String): Int? {
@@ -295,7 +295,7 @@ fun List<ProxyGroupInfo>.resolveTerminalProxy(entryName: String): Proxy? {
         val nestedGroup = findGroup(proxy.name)
         if (proxy.isProxyGroup || nestedGroup != null) {
             nestedGroup?.let { group ->
-                return resolve(group.now, visited) ?: proxy
+                return resolve(group.now, visited) ?: displayGroupProxy(groups, group)
             }
         }
         return proxy
