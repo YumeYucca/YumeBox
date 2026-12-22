@@ -64,7 +64,7 @@ fun ProxyGroup.toInfo(): ProxyGroupInfo =
 fun List<ProxyGroupInfo>.resolvePrimaryNode(): Proxy? {
     val group = firstOrNull { it.name.equals(PRIMARY_GROUP_NAME, ignoreCase = true) } ?: firstOrNull() ?: return null
     val selected = group.now.trim()
-    return if (selected.isEmpty()) null else resolveTerminalProxy(selected)
+    return if (selected.isEmpty()) null else resolveTerminalProxy(selected) ?: displayGroupProxy(this, group)
 }
 
 /**
@@ -225,6 +225,9 @@ class ProxyGroupDelayIndex(groups: List<ProxyGroupInfo>) {
         return exactGroups[trimmed] ?: foldedGroups[trimmed.lowercase()]
     }
 
+    /** Fastest measured leaf delay under [groupName], used when a dynamic group has no fixed selection. */
+    fun representativeDelay(groupName: String): Int = measuredLeafDelay(groupName) ?: 0
+
     /** Fastest positive leaf under [groupName], or -1 when every measured leaf timed out. */
     private fun measuredLeafDelay(groupName: String): Int? {
         if (measuredDelayCache.containsKey(groupName)) return measuredDelayCache[groupName]
@@ -264,21 +267,28 @@ private fun preferDelay(current: Int?, next: Int): Int {
     return current
 }
 
-/** Resolves a selected proxy-group entry to the terminal (non-group) proxy. */
+/**
+ * Resolves a selected proxy-group entry to its terminal proxy. A dynamic group without a single selected node (for
+ * example Smart's `"Smart - Select"` placeholder or LoadBalance) resolves to a stand-in for the group itself.
+ */
 fun List<ProxyGroupInfo>.resolveTerminalProxy(entryName: String): Proxy? {
+    val groups = this
+
     fun findGroup(name: String): ProxyGroupInfo? =
-        firstOrNull { it.name == name } ?: firstOrNull { it.name.equals(name, ignoreCase = true) }
+        groups.firstOrNull { it.name == name } ?: groups.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     fun findProxy(name: String): Proxy? =
-        asSequence().flatMap { it.proxies.asSequence() }.firstOrNull { it.name == name }
-            ?: asSequence().flatMap { it.proxies.asSequence() }.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        groups.asSequence().flatMap { it.proxies.asSequence() }.firstOrNull { it.name == name }
+            ?: groups.asSequence().flatMap { it.proxies.asSequence() }.firstOrNull {
+                it.name.equals(name, ignoreCase = true)
+            }
 
     fun resolve(name: String, visited: MutableSet<String>): Proxy? {
         val normalized = name.trim()
         if (normalized.isEmpty() || !visited.add(normalized.lowercase())) return null
 
         findGroup(normalized)?.let { group ->
-            return resolve(group.now, visited)
+            return resolve(group.now, visited) ?: displayGroupProxy(groups, group)
         }
 
         val proxy = findProxy(normalized) ?: return null
@@ -293,3 +303,16 @@ fun List<ProxyGroupInfo>.resolveTerminalProxy(entryName: String): Proxy? {
 
     return resolve(entryName, linkedSetOf())
 }
+
+/** Stands in for a dynamic group whose selection has no single fixed node (e.g. Smart's "Smart - Select"). */
+private fun displayGroupProxy(
+    groups: List<ProxyGroupInfo>,
+    group: ProxyGroupInfo,
+): Proxy =
+    Proxy(
+        name = group.name,
+        title = group.name,
+        subtitle = "",
+        type = group.type,
+        delay = ProxyGroupDelayIndex(groups).representativeDelay(group.name),
+    )
