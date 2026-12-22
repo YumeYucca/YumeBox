@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/YumeYucca/YumeBox/internal/infra/store"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 // Launch binds the application lifecycle to the MyGo event loop.
@@ -35,26 +35,23 @@ func Launch() error {
 		db.Close()
 		return err
 	}
-	// Stop the core and close storage on every exit path, including mygo's
-	// forced stop and OS session end, not only after Run returns.
-	var closeOnce sync.Once
-	closeWorkspace := func() { closeOnce.Do(a.close) }
-	app.OnQuit(closeWorkspace)
-	defer closeWorkspace()
+	defer a.close()
 	a.themeSource(a.cfg.Peek().Theme)
-	var openMain func()
+	var openMain func() *mygo.Window
 	show := func() {
-		if a.win == nil || a.win.IsDestroyed() {
-			openMain()
+		w := a.win.Load()
+		if w == nil || w.IsDestroyed() {
+			w = openMain()
 		}
-		a.win.Show()
-		a.win.Focus()
+		w.Show()
+		w.Focus()
 	}
 	open := func(arg string) {
-		if a.win == nil {
+		w := a.win.Load()
+		if w == nil {
 			return
 		}
-		a.win.Update(func() {
+		w.Update(func() {
 			if strings.Contains(arg, "://") {
 				a.openLink(arg)
 			} else if filepath.IsAbs(arg) {
@@ -62,20 +59,15 @@ func Launch() error {
 			}
 		})
 	}
-	openMain = func() {
-		work := mygo.Screen.PrimaryDisplay().WorkArea
-		width, height := 1000, 680
-		if work.Width > 0 {
-			width = min(width, work.Width*9/10)
-		}
-		if work.Height > 0 {
-			height = min(height, work.Height*9/10)
-		}
-		a.win = mygo.NewWindow(framed(mygo.WindowOptions{
-			Title: "YumeBox", StateKey: "dashboard-v4",
-			Width: width, Height: height, MinWidth: min(900, width), MinHeight: min(580, height),
-			Content: appView(a.dashboardView),
+	openMain = func() *mygo.Window {
+		w := mygo.NewWindow(framed(mygo.WindowOptions{
+			Title: "YumeBox", StateKey: "dashboard",
+			Width: 1180, Height: 760, MinWidth: 650, MinHeight: 550,
+			Content: ui.View(a.dashboardView),
 		}))
+		a.win.Store(w)
+		a.applyWindowMaterial(w)
+		return w
 	}
 	app.OnSecondInstance(func(args []string, dir string) {
 		show()
@@ -100,9 +92,9 @@ func Launch() error {
 		a.openAtLogin = mygo.App.OpenAtLogin()
 		followWindowButtons()
 		openMain()
-		a.ticks()
-		a.probeService()
+		mygo.Theme.OnUpdated(a.applyWindowMaterials)
 		a.showWindow = show
+		a.ticks()
 		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()})
 		if err != nil {
 			log.Print(err)
@@ -113,7 +105,6 @@ func Launch() error {
 		if len(os.Args) > 1 {
 			open(os.Args[1])
 		}
-		a.startup()
 	})
 	return app.Run()
 }

@@ -5,12 +5,12 @@ go 1.27.5
 tool github.com/egoist/mygo/cmd/mygo
 
 require (
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.14
 	github.com/google/uuid v1.6.0
-	github.com/lobehub/lobe-mygo v0.0.0-20261204063053-301314e86855
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/metacubex/age v0.0.0-20260603010618-28d156b4ea78
 	go.yaml.in/yaml/v3 v3.0.6
+	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.64.0
 )
@@ -31,7 +31,6 @@ require (
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	go.digitalxero.dev/rpm v0.3.4 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
-	golang.org/x/image v0.46.0 // indirect
 	golang.org/x/net v0.59.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 // indirect

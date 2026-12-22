@@ -46,6 +46,8 @@ func (a *workspace) edit(p profile.Profile) {
 }
 
 func (a *workspace) openDraft(p profile.Profile) {
+	delete(a.switches, "advanced")
+	delete(a.sliders, "配置")
 	original := p
 	key := a.keys[p.ID]
 	_, exists := a.library.Peek().Find(p.ID)

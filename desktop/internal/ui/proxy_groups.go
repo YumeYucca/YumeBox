@@ -3,105 +3,90 @@
 package ui
 
 import (
-	"strings"
-
 	"github.com/YumeYucca/YumeBox/internal/proxy"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/lobehub/lobe-mygo/pkg/action"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var routingModes = [...]struct{ id, key string }{
-	{"rule", "规则"},
-	{"global", "全局"},
-	{"direct", "直连"},
-}
-
-func (a *workspace) routingControl(key, title string) {
-	state := a.data.Get()
-	if state == nil {
-		return
-	}
-	for i, mode := range routingModes {
-		if !strings.EqualFold(mode.id, state.Mode) {
-			continue
-		}
-		selected := i
-		labels := make([]string, len(routingModes))
-		for j, option := range routingModes {
-			labels[j] = a.tr(option.key)
-		}
-		control := action.Segmented(appCtx.Key(key), &selected, labels, action.SegmentedProps{Size: theme.Small})
-		control.Label(a.tr(title)).Disabled(a.busy.Get()).Shrink(0)
-		if selected != i && !a.busy.Get() {
-			a.mode(routingModes[selected].id)
-		}
-		break
-	}
-}
-
-func (a *workspace) proxyToolbar(pal *palette) {
-	state := a.data.Get()
-	if state == nil {
-		return
-	}
-	a.routingControl("proxy-routing", "运行模式")
-	if len(state.Groups) == 0 {
-		return
-	}
-	if roundAction(pal, "test-all", "zap", a.tr("全部测速")).Disabled(a.busy.Get()).Clicked() {
-		a.measureAll(state)
-	}
-	if roundAction(pal, "group-refresh", "redo-dot", a.tr("刷新")).Disabled(a.busy.Get()).Clicked() {
-		a.operation("刷新", nil)
-	}
-}
-
-func groupGlyph(card ui.Element, name, kind string) {
-	// Resolve names once per card. Rendering a group must not fetch remote icons.
-	icon := ui.Local(card, struct{ name, kind string }{name, kind}, func() string {
-		path := matchGroupIconPath(name)
-		if path == "" {
-			path = fallbackGroupIconPath(kind)
-		}
-		return path
+func (a *workspace) proxyToolbar(pal *palette, width func() float32) {
+	ui.Spacer()
+	offline := ui.NewMemo(func() bool { return a.data.Get() == nil && !a.remote.Get() })
+	ui.Show(offline.Get, func() { ui.Dynamic(func() { a.powerButton(pal) }) })
+	ui.Show(func() bool { return !offline.Get() }, func() {
+		a.proxyControls(pal, width)
 	})
-	tk := theme.TokensOf(appCtx)
-	glyph, color := "arrow-down-up", tk.Info
-	switch *icon {
+}
+
+func (a *workspace) proxyControls(pal *palette, width func() float32) {
+	ui.Row().Key("proxy-toolbar").Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		compact := ui.NewMemo(func() bool { return width() < 286 })
+		ui.Dynamic(func() {
+			if compact.Get() {
+				a.searchPopover(pal, a.search, a.tr("搜索节点"))
+				return
+			}
+			field := a.searchInput(pal, "proxy-search", a.search, a.tr("搜索节点"), func() float32 { return min(280, width()-146) }, deskButton, nil)
+			ui.Shortcut(ui.Cmd, ui.KeyF, func() { field.Focus() })
+		})
+		options := a.deskAction(pal, "proxy-options", "settings-2", "显示选项")
+		actionMenu(options, pal, s.End, 205, func(m *ui.MenuParts) {
+			for i, part := range []struct {
+				value  *Signal[string]
+				labels []string
+			}{
+				{a.order, []string{"原始顺序", "按名称", "按延迟"}},
+				{a.layout, []string{"卡片", "列表"}},
+			} {
+				if i > 0 {
+					workspaceRule(pal)
+				}
+				for _, option := range part.labels {
+					b := m.RadioItem(part.value, option).Key("proxy-opt-" + option)
+					menuRow(b, a.tr(option), part.value.Peek() == option, pal)
+				}
+			}
+		})
+		a.deskAction(pal, "test-all", "zap", "全部测速").Disabled(func() bool { snap := a.data.Get(); return snap == nil || len(snap.Groups) == 0 || a.busy.Get() }).OnClick(func() {
+			if snap := a.data.Peek(); snap != nil {
+				a.measureAll(snap)
+			}
+		})
+		a.deskAction(pal, "group-refresh", "redo-dot", "刷新").Disabled(func() bool { _ = a.inspectionRev.Get(); return a.client == nil || a.busy.Get() }).OnClick(func() { a.operation("刷新", nil) })
+	})
+}
+
+func (a *workspace) measureAll(state *proxy.Snapshot) {
+	var names []proxy.Member
+	for _, key := range state.Groups {
+		names = append(names, state.Proxies[key].All...)
+	}
+	a.measure(names)
+}
+
+func groupGlyph(pal *palette, name, kind string) {
+	path := matchGroupIconPath(name)
+	if path == "" {
+		path = fallbackGroupIconPath(kind)
+	}
+	glyph := "arrow-down-up"
+	switch path {
 	case "ChatGPT.svg", "Gemini.svg", "AI.svg", "Claude.svg", "DeepSeek.svg":
-		glyph, color = "sparkles", tk.Success
+		glyph = "sparkles"
 	case "Telegram.svg", "Airport.svg":
 		glyph = "plane-takeoff"
 	case "YouTube.svg", "Netflix.svg", "Streaming.svg", "ForeignMedia.svg", "DomesticMedia.svg", "Disney.svg":
-		glyph, color = "play", tk.Error
+		glyph = "play"
 	case "Speedtest.svg", "Auto.svg", "Available.svg":
-		glyph, color = "activity", tk.Success
+		glyph = "activity"
 	case "Game.svg", "Steam.svg", "Xbox.svg":
-		glyph, color = "gamepad", tk.Purple
+		glyph = "gamepad"
 	case "AdBlock.svg", "Reject.svg":
-		glyph, color = "shield", tk.Warning
+		glyph = "shield"
 	case "Google.svg", "Direct.svg":
 		glyph = "globe"
 	case "Server.svg", "Microsoft.svg":
-		glyph, color = "server-cog", tk.Purple
-	default:
-		flag := ui.Local(card, name, func() string { return extractFlaggedName(name).code })
-		if *flag != "" {
-			ui.Image(appCtx, flagSVG(*flag)).Width(28).Height(28).Shrink(0)
-			return
-		}
+		glyph = "server-cog"
 	}
-	symbol(glyph, 27).TextColor(color)
-}
-
-func (a *workspace) delayBadge(pal *palette, node proxy.Node) {
-	label, tone := nodeLatencyLabel(node)
-	if tone == latencyPing {
-		label = "—"
-	}
-	color := latencyColor(pal, tone)
-	ui.Text(appCtx, a.tr(label)).FontSize(fontPx(12)).FontWeight(600).FontFeatures("tnum").SingleLine().
-		Shrink(0).Padding(2, 6).Radius(5).TextColor(color).Background(color.Alpha(.14))
+	symbol(glyph, 17).Style(s.TextColor(pal.text))
 }

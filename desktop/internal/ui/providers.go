@@ -12,6 +12,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/proxy"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -64,6 +65,9 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 					a.publish(snap)
 				}
 				a.providerItems = list
+				if len(updated[providers.Rules]) > 0 {
+					a.refreshInspection()
+				}
 			}
 		}, errors.Join(errs, readErr)
 	})
@@ -74,18 +78,17 @@ func (a *workspace) providerCard(pal *palette) {
 		return
 	}
 	workspaceCard(pal).Children(func() {
-		ui.Row(appCtx).AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
-			workspaceTitle(pal, a.tr("外部资源")).Grow(1)
+		ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
+			workspaceTitle(pal, a.tr("外部资源")).Style(s.Grow(1))
 			read := primaryBtn("provider-read", a.tr("刷新"), pal).Disabled(a.busy.Get())
-			if read.Clicked() {
-				a.refreshProviders(nil)
-			}
+			read.OnClick(func() { a.refreshProviders(nil) })
 		})
 		workspaceRule(pal)
 		var all []providerTarget
-		ui.Column(appCtx).Children(func() {
+		ui.Column().Children(func() {
 			withGroupRows(func() {
 				for _, item := range a.providerItems {
+					item := item
 					count := len(item.Proxies)
 					if item.Kind == providers.Rules {
 						count = item.RuleCount
@@ -96,9 +99,7 @@ func (a *workspace) providerCard(pal *palette) {
 						all = append(all, target)
 						update = func() {
 							b := actionBtn("provider-update-"+item.Kind+"-"+item.Name, a.tr("更新"), pal).Disabled(a.busy.Get())
-							if b.Clicked() {
-								a.refreshProviders([]providerTarget{target})
-							}
+							b.OnClick(func() { a.refreshProviders([]providerTarget{target}) })
 						}
 					}
 					kindLabel := a.tr("代理")
@@ -106,18 +107,16 @@ func (a *workspace) providerCard(pal *palette) {
 						kindLabel = a.tr("规则")
 					}
 					groupedRow(pal, "provider-"+item.Kind+"-"+item.Name, func() {
-						ui.Text(appCtx, item.Name).FontSize(fontPx(15)).FontWeight(600).SingleLine().Ellipsis("…").Tooltip(item.Name)
-						ui.Textf(appCtx, "%s · %s · %d", kindLabel, item.VehicleType, count).FontSize(fontPx(13)).TextColor(pal.textMuted).FontFeatures("tnum")
+						ui.Text(item.Name).Style(s.FontSize(fontPx(15)), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…")).Tooltip(item.Name)
+						ui.Text(fmt.Sprintf("%s · %s · %d", kindLabel, item.VehicleType, count)).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.FontFeatures("tnum"))
 					}, update)
 				}
 			})
 		})
 		if len(all) > 0 {
-			ui.Row(appCtx).Children(func() {
+			ui.Row().Children(func() {
 				b := actionBtn("provider-update-all", a.tr("更新全部在线项"), pal).Disabled(a.busy.Get())
-				if b.Clicked() {
-					a.refreshProviders(all)
-				}
+				b.OnClick(func() { a.refreshProviders(all) })
 			})
 		}
 	})

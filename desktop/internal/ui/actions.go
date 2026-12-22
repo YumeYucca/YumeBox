@@ -8,6 +8,8 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
 )
 
+const switchModeTask = "切换模式"
+
 func (a *workspace) operation(label string, fn func(context.Context, *controller.Client) error) {
 	c := a.client
 	if c == nil {
@@ -32,7 +34,7 @@ func (a *workspace) operation(label string, fn func(context.Context, *controller
 }
 
 func (a *workspace) mode(mode string) {
-	a.operation("切换模式", func(ctx context.Context, c *controller.Client) error {
+	a.operation(switchModeTask, func(ctx context.Context, c *controller.Client) error {
 		return c.SetMode(ctx, mode)
 	})
 }
@@ -43,7 +45,7 @@ func (a *workspace) navigate(page string) {
 		return
 	}
 	switch page {
-	case "首页", "代理", "配置", "外部资源", "连接", "运行日志":
+	case "首页", "代理", "配置", "外部资源", "规则", "连接", "运行日志":
 	default:
 		page = "首页"
 	}

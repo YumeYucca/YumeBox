@@ -10,10 +10,10 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/YumeYucca/YumeBox/internal/lucide"
 	"github.com/YumeYucca/YumeBox/resources"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/lobehub/lobe-mygo/pkg/lucide"
 )
 
 const qureBaseURL = "https://cdn.jsdelivr.net/gh/appshubcc/Qure_Style_SVG@main/icon/svg/"

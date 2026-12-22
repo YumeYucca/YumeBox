@@ -33,7 +33,11 @@ func (a *workspace) ticks() {
 			case <-a.background.Done():
 				return
 			case now := <-ticker.C:
-				a.update(func() { a.tick(now) })
+				events := a.core.Events()
+				a.update(func() {
+					a.events.Set(events)
+					a.tick(now)
+				})
 			}
 		}
 	}()

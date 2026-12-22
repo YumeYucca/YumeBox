@@ -8,11 +8,12 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// ownControls is true on platforms where the app draws the window buttons.
-// macOS keeps its native traffic lights.
+// Windows and Linux draw the window controls in the shared title bar.
+// macOS keeps the native traffic lights.
 var ownControls = runtime.GOOS != "darwin"
 
 // showControls tells that the window controls show (ownControls): where
@@ -52,6 +53,9 @@ func controlsWanted(getenv func(string) string, buttons mygo.WindowButtons) bool
 // lights on macOS and without its buttons elsewhere (ownControls), which
 // keeps the edges that resize the window.
 func framed(o mygo.WindowOptions) mygo.WindowOptions {
+	// Windows chooses its redirection surface when the window is created;
+	// a material must be present here even when accessibility later disables it.
+	o.Vibrancy = mygo.VibrancySidebar
 	if ownControls {
 		o.TitleBarStyle = mygo.TitleBarHidden
 		o.HideWindowButtons = true
@@ -69,14 +73,36 @@ func framed(o mygo.WindowOptions) mygo.WindowOptions {
 	return o
 }
 
-// windowControls are a window's minimize, maximize and close buttons.
+// controlsW is the window controls' width: three buttons, two apart.
+const controlsW = 3*28 + 2*2
+
+// windowControls are a window's minimize, maximize and close buttons, as
+// drawn at the right of the Settings window's header.
 func (a *workspace) windowControls(pal *palette, w *mygo.Window) {
 	if !showControls || w == nil {
 		return
 	}
-	ui.Row(appCtx).Key("window-controls").Gap(2).AlignItems(ui.Center).Shrink(0).Margin(0, 0, 0, 6).Children(func() {
+	ui.Row().Key("window-controls").Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Margin(0, 0, 0, 6)).Children(func() {
 		a.controlButtons(pal, w)
 	})
+}
+
+// Stay at the window edge during the sidebar animation.
+func (a *workspace) mainControls(pal *palette) {
+	if !showControls || a.win.Load() == nil {
+		return
+	}
+	ui.Row().Key("main-controls").Style(s.Position(s.Absolute), s.Right(paneInset+headerRight), s.Top(barMid-13), s.Gap(2), s.Align(s.Center)).DragWindow().Children(func() {
+		a.controlButtons(pal, a.win.Load())
+	})
+}
+
+// Reserve the same space on the first frame, before NewWindow returns.
+func controlsRoom() float32 {
+	if showControls {
+		return controlsW + 16
+	}
+	return 10
 }
 
 // controlButtons are the window controls' buttons.
@@ -89,34 +115,26 @@ func (a *workspace) controlButtons(pal *palette, w *mygo.Window) {
 	if maximized {
 		label, svg = a.tr("还原"), restoreIcon
 	}
-	appCtx.Key("maximize")
-	m := ui.ButtonBase(appCtx).Label(label).MaximizeButton().
-		Width(28).Height(26).Radius(6).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).TextColor(pal.textMuted)
-	if m.Hovered() {
-		m = m.Background(pal.rowHover).TextColor(pal.text)
-	}
-	if m.Pressed() {
-		m = m.Background(pal.rowHover.Alpha(0.12))
-	}
-	m.Children(func() { ui.Icon(appCtx, svg).FontSize(16) })
-	if m.Clicked() {
+	m := ui.ButtonBase().Key("maximize").Label(label).MaximizeButton().Style(
+		s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted),
+		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
+		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
+	)
+	m.Children(func() { ui.Icon(svg).Style(s.Width(16), s.Height(16)) })
+	m.OnClick(func() {
 		if maximized {
 			w.Unmaximize()
 		} else {
 			w.Maximize()
 		}
-	}
-	appCtx.Key("close-window")
-	b := ui.ButtonBase(appCtx).Label(a.tr("关闭")).Tooltip(a.tr("关闭")).
-		Width(28).Height(26).Radius(6).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).TextColor(pal.textMuted)
-	if b.Hovered() {
-		b = b.Background(pal.danger).TextColor(ui.RGB(255, 255, 255))
-	}
-	if b.Pressed() {
-		b = b.Background(pal.danger).TextColor(ui.RGB(255, 255, 255))
-	}
-	b.Children(func() { ui.Icon(appCtx, closeIcon).FontSize(16) })
-	if b.Clicked() {
+	})
+	b := ui.ButtonBase().Key("close-window").Label(a.tr("关闭")).Tooltip(a.tr("关闭")).Style(
+		s.Width(28), s.Height(26), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.textMuted),
+		s.Hover(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
+		s.Pressed(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
+	)
+	b.Children(func() { ui.Icon(closeIcon).Style(s.Width(16), s.Height(16)) })
+	b.OnClick(func() {
 		w.Close()
-	}
+	})
 }

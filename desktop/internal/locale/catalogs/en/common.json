@@ -3,7 +3,7 @@
   "启动": "Startup",
   "启动服务": "Start",
   "停止服务": "Stop",
-  "启动时间": "Uptime",
+  "运行时长": "Uptime",
   "服务已就绪": "Service ready",
   "外观": "Appearance",
   "控制器": "Controller",
@@ -20,7 +20,6 @@
   "地址": "Address",
   "密钥": "Key",
   "当前": "Active",
-  "遗留系统代理": "System proxy left on",
   "主题": "Theme",
   "ZIP 含明文凭据": "ZIP contains plaintext credentials",
   "桌面备份": "Desktop backup",
@@ -61,6 +60,8 @@
   "浅色": "Light",
   "深色": "Dark",
   "添加订阅": "Add subscription",
+  "搜索": "Search",
+  "清空搜索": "Clear search",
   "清空": "Clear",
   "网络与运行": "Network & startup",
   "节点": "nodes",
@@ -117,5 +118,8 @@
   "本地": "Local",
   "远程": "Remote",
   "编辑信息": "Edit info",
-  "编辑文件": "Edit file"
+  "编辑文件": "Edit file",
+  "显示密码": "Show password",
+  "隐藏密码": "Hide password",
+  "系统代理恢复失败": "Failed to restore the system proxy"
 }

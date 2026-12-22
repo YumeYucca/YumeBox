@@ -35,9 +35,9 @@ func uiFonts(current string) []string {
 }
 
 type appearanceDraft struct {
-	theme, language      string
-	font                 string
-	fontWeight, fontSize int
+	theme, language, material string
+	font                      string
+	fontWeight, fontSize      int
 }
 
 func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
@@ -53,7 +53,7 @@ func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
 		fontSize = model.DefaultFontSize
 	}
 	return &appearanceDraft{
-		theme: current.Theme, language: current.Language,
+		theme: current.Theme, language: current.Language, material: current.Material,
 		font: current.Font, fontWeight: fontWeight, fontSize: fontSize,
 	}
 }
@@ -65,16 +65,20 @@ func (a *workspace) syncAppearance() *appearanceDraft {
 		a.settings.appearance = d
 	}
 	cfg := a.cfg.Peek()
-	if d.theme != cfg.Theme || d.language != cfg.Appearance.Language ||
+	if d.theme != cfg.Theme || d.language != cfg.Appearance.Language || d.material != cfg.Material ||
 		d.font != cfg.Font || d.fontWeight != cfg.FontWeight || d.fontSize != cfg.FontSize {
 		next := cfg
-		next.Theme = d.theme
+		next.Theme, next.Material = d.theme, d.material
 		next.Appearance.Language = d.language
 		next.Font, next.FontWeight, next.FontSize = d.font, d.fontWeight, d.fontSize
 		languageChanged := next.Appearance.Language != cfg.Appearance.Language
 		a.cfg.Set(next)
 		if next.Theme != cfg.Theme || next.Font != cfg.Font || next.FontWeight != cfg.FontWeight || next.FontSize != cfg.FontSize {
 			a.theme(next)
+		}
+		if next.Material != cfg.Material {
+			a.applyWindowMaterials()
+			a.invalidate()
 		}
 		a.scheduleSettingsSave()
 		if languageChanged {
@@ -83,7 +87,7 @@ func (a *workspace) syncAppearance() *appearanceDraft {
 					w := a.setWin
 					a.setWin = nil
 					w.Close()
-					a.openSettings("外观")
+					a.openSettings("appearance")
 				}
 			})
 		}
@@ -95,22 +99,21 @@ func (a *workspace) appearancePage(pal *palette) {
 	d := a.syncAppearance()
 	settingsGroup(pal, "", "", func() {
 		settingRow(pal, a.tr("主题"), "", func() {
-			segmented("theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
+			a.segmented("theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
 				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})
+		})
+		settingRow(pal, a.tr("窗口材质"), a.tr("系统材质不可用时可使用跨平台玻璃效果"), func() {
+			popup("window-material", &d.material, []string{"system", "glass", "none"}, func(v string) string {
+				return map[string]string{"system": a.tr("系统材质"), "glass": a.tr("跨平台玻璃"), "none": a.tr("关闭")}[v]
+			}, 180, pal)
 		})
 		settingRow(pal, a.tr("语言"), "", func() {
 			popup("language", &d.language, []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
 				return map[string]string{"System": a.tr("跟随系统"), "Zh": "简体中文", "ZhHant": "繁體中文", "En": "English", "Ja": "日本語", "Ru": "Русский"}[v]
 			}, 160, pal)
 		})
-	})
-}
-
-func (a *workspace) fontsPage(pal *palette) {
-	d := a.syncAppearance()
-	settingsGroup(pal, "", "", func() {
-		settingRow(pal, a.tr("字体"), "", func() {
-			popup("ui-font", &d.font, uiFonts(d.font), func(v string) string {
+		settingRow(pal, a.tr("界面字体"), "", func() {
+			a.searchPopup("ui-font", &d.font, uiFonts(d.font), func(v string) string {
 				if v == "" {
 					return a.tr("系统默认")
 				}

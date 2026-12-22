@@ -44,5 +44,6 @@
   "按名称排序": "Sort by name",
   "按延迟排序": "Sort by latency",
   "暂无节点": "No nodes",
-  "没有匹配的节点": "No matching nodes"
+  "没有匹配的节点": "No matching nodes",
+  "手动选择": "Manual selection"
 }

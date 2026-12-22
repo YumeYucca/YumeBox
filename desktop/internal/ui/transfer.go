@@ -51,19 +51,15 @@ func (a *workspace) backupPage(pal *palette) {
 	settingsGroup(pal, "", a.tr("ZIP 含明文凭据"), func() {
 		settingRow(pal, "Android v1", "", func() {
 			b := actionBtn("export-android", a.tr("导出"), pal).Disabled(a.busy.Get())
-			if b.Clicked() {
-				a.exportProfiles(false)
-			}
+			b.OnClick(func() { a.exportProfiles(false) })
 		})
 		settingRow(pal, a.tr("桌面备份"), "", func() {
 			b := actionBtn("export-desktop", a.tr("导出"), pal).Disabled(a.busy.Get())
-			if b.Clicked() {
-				a.exportProfiles(true)
-			}
+			b.OnClick(func() { a.exportProfiles(true) })
 		})
 		settingRow(pal, a.tr("读取备份"), "", func() {
 			b := actionBtn("read-backup", a.tr("读取"), pal).Disabled(a.busy.Get())
-			if b.Clicked() {
+			b.OnClick(func() {
 				a.pick("选择 Android v1 备份", func(path string) {
 					a.settings.backupPending = nil
 					a.run("检查备份", func(ctx context.Context) (completion, error) {
@@ -80,11 +76,11 @@ func (a *workspace) backupPage(pal *palette) {
 						}, nil
 					})
 				})
-			}
+			})
 		})
 		settingRow(pal, a.tr("恢复前快照"), "", func() {
 			b := actionBtn("read-snapshot", a.tr("读取"), pal).Disabled(a.busy.Get())
-			if b.Clicked() {
+			b.OnClick(func() {
 				a.run("读取快照", func(context.Context) (completion, error) {
 					lib, err := a.db.LoadRestoreSnapshot()
 					if err != nil {
@@ -99,7 +95,7 @@ func (a *workspace) backupPage(pal *palette) {
 						a.invalidate()
 					}, lib.Validate()
 				})
-			}
+			})
 		})
 	})
 
@@ -127,17 +123,11 @@ func (a *workspace) backupPage(pal *palette) {
 		}
 		settingRow(pal, a.tr("恢复"), "", func() {
 			mergeBtn := primaryBtn("restore-merge", a.tr("合并新增项"), pal).Disabled(a.busy.Get())
-			if mergeBtn.Clicked() {
-				a.restore(*incoming, true)
-			}
+			mergeBtn.OnClick(func() { a.restore(*incoming, true) })
 			overwriteBtn := actionBtn("restore-overwrite", a.tr("覆盖恢复"), pal).Disabled(a.busy.Get())
-			if overwriteBtn.Clicked() {
-				a.restore(*incoming, false)
-			}
+			overwriteBtn.OnClick(func() { a.restore(*incoming, false) })
 			cancel := actionBtn("restore-cancel", a.tr("取消"), pal)
-			if cancel.Clicked() {
-				a.settings.backupPending = nil
-			}
+			cancel.OnClick(func() { a.settings.backupPending = nil })
 		})
 	})
 }

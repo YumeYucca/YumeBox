@@ -2,6 +2,9 @@
 /build/
 /dist/
 /.mygo/
+/resources/windows-*/
+/resources/linux-*/
+/resources/darwin-*/
 /target/
 /native/override/target/
 /YumeBox
@@ -60,3 +63,4 @@ Thumbs.db
 *.[mM][dD]
 !/README.md
 !/AGENTS.md
+!/internal/ui/DESIGN.md

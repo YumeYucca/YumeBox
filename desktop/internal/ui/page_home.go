@@ -5,13 +5,12 @@ package ui
 import (
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	"github.com/YumeYucca/YumeBox/internal/model"
-
-	"github.com/lobehub/lobe-mygo/pkg/theme"
+	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
-var networkSwitches = [...]struct{ mode, title, icon string }{
-	{model.System, "系统代理", "globe"},
-	{model.Tun, "虚拟网卡", "shield"},
+var networkSwitches = [...]struct{ mode, title string }{
+	{model.System, "系统代理"},
+	{model.Tun, "虚拟网卡"},
 }
 
 // A saved preference can differ from the running mode after a failed switch.
@@ -28,10 +27,12 @@ func (a *workspace) networkDisabled(mode string) bool {
 		mode == model.Tun && a.activeNetwork() != mode && !a.tunAvailable(a.cfg.Peek().Kernel)
 }
 
-func (a *workspace) networkSwitch(mode, label string, size theme.Size) {
+func (a *workspace) networkSwitch(mode, label string) {
 	on := a.activeNetwork() == mode
 	disabled := a.networkDisabled(mode)
-	sw := switchControl("network-"+mode, &on, label, size)
+	sw := a.switchControl("network-"+mode, on, label, func(bool) {
+		a.toggleNetwork(mode)
+	})
 	if disabled {
 		sw = sw.Disabled(true)
 	}
@@ -39,9 +40,6 @@ func (a *workspace) networkSwitch(mode, label string, size theme.Size) {
 		sw.Tooltip(a.tr("外部控制器"))
 	} else if mode == model.Tun && !on && !a.tunAvailable(a.cfg.Get().Kernel) {
 		sw.Tooltip(a.tr("当前内核不支持 TUN"))
-	}
-	if sw.Changed() && !disabled {
-		a.toggleNetwork(mode)
 	}
 }
 
@@ -56,8 +54,9 @@ func (a *workspace) toggleNetwork(mode string) {
 	if _, ok := a.library.Peek().Current(); !ok {
 		a.after(0, func() {
 			a.showWindow()
-			a.navigate("配置")
-			a.profileDrawer.Set(true)
+			a.edit(profile.New(""))
+			// No launch will publish a new state to reset the settings switch.
+			a.invalidate()
 		})
 		return
 	}

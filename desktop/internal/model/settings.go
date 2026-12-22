@@ -43,6 +43,7 @@ type Settings struct {
 	Port            int
 	UserAgent       string
 	Theme           string
+	Material        string
 	Accent          string
 	Font            string
 	FontWeight      int
@@ -57,7 +58,7 @@ type Settings struct {
 func Defaults() Settings {
 	return Settings{
 		Tunnel:     TunnelSettings{MTU: 1500, Stack: "gvisor"},
-		Appearance: Appearance{Language: "System"}, Order: "原始顺序", Layout: "卡片", Network: System, Port: 7890, Theme: "跟随系统", Accent: "#007339", FontWeight: 400, FontSize: DefaultFontSize, Kernel: KernelAlpha, Tray: true, AutoStart: true, SidebarWidth: DefaultSidebarWidth,
+		Appearance: Appearance{Language: "System"}, Order: "原始顺序", Layout: "卡片", Network: System, Port: 7890, Theme: "跟随系统", Material: "system", Accent: "#006DE0", FontWeight: 400, FontSize: DefaultFontSize, Kernel: KernelAlpha, Tray: true, AutoStart: true, SidebarWidth: DefaultSidebarWidth,
 	}
 }
 
@@ -68,6 +69,9 @@ func (s *Settings) Normalize() {
 	if s.Schema < 1 {
 		s.AutoStart = true
 		s.Schema = 1
+	}
+	if s.Material != "system" && s.Material != "glass" && s.Material != "none" {
+		s.Material = "system"
 	}
 	s.Kernel = NormalizeKernel(s.Kernel)
 	if s.FontWeight < 100 || s.FontWeight > 900 {

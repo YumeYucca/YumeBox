@@ -1,6 +1,10 @@
 {
   "语言": "Language",
   "跟随系统": "System",
+  "窗口材质": "Window material",
+  "系统材质": "System",
+  "跨平台玻璃": "Cross-platform glass",
+  "系统材质不可用时可使用跨平台玻璃效果": "Uses the in-app glass effect when the system material is unavailable",
   "字体": "Font",
   "界面字体": "Interface font",
   "字重": "Weight",

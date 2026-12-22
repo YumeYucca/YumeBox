@@ -28,5 +28,8 @@
   "外部控制器当前没有活动连接。": "The external controller has no active connections.",
   "启动内核后，活动连接会显示在这里。": "Start the core to see active connections here.",
   "关闭连接后，记录会显示在这里。": "Closed connections will appear here.",
-  "尝试更换主机、进程或代理链关键词。": "Try a different host, process, or proxy chain keyword."
+  "尝试更换主机、进程或代理链关键词。": "Try a different host, process, or proxy chain keyword.",
+  "主机": "Host",
+  "协议": "Protocol",
+  "关闭所有活动连接，包括未显示的连接？": "Close all active connections, including those hidden by filters?"
 }

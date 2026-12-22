@@ -70,9 +70,19 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 		a.streamCancel()
 		a.streamCancel = nil
 	}
-	a.coreMemory.Set(0)
+	a.connFrozen.Set(nil)
+	a.connFocus.Set("")
+	if a.pendingLogs != nil {
+		a.coreLogs.Set(a.pendingLogs.drain(a.coreLogs.Peek()))
+	}
+	a.pendingLogs = nil
+	if c != nil {
+		a.logsFrozen.Set(nil)
+		a.coreLogs.Set(nil)
+	}
 	previousClient := a.client
 	a.client = c
+	a.refreshInspection()
 	if previousClient != c {
 		a.providerItems = nil
 	}
@@ -80,7 +90,6 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 		ctx, cancel := context.WithCancel(a.background)
 		a.streamCancel = cancel
 		a.startLogs(ctx, c)
-		a.startMemory(ctx, c)
 	}
 	if remote && c != nil {
 		a.connected.Set(c.Endpoint())

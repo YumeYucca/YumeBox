@@ -22,7 +22,6 @@ type session struct {
 	client          *controller.Client
 	cancel          context.CancelFunc
 	streamCancel    context.CancelFunc
-	coreMemory      *Signal[int64]
 }
 
 func newSession() *session {
@@ -30,7 +29,6 @@ func newSession() *session {
 		address: NewSignal("http://127.0.0.1:9090"), secret: NewSignal(""),
 		group: NewSignal(""), query: NewSignal(""), problem: NewSignal(""),
 		busy: NewSignal(false), data: NewSignal[*proxy.Snapshot](nil),
-		coreLogs:   NewSignalFunc([]model.LogEntry{}, slices.Equal),
-		coreMemory: NewSignal[int64](0),
+		coreLogs: NewSignalFunc([]model.LogEntry{}, slices.Equal),
 	}
 }

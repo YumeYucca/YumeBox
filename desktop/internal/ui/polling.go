@@ -7,47 +7,18 @@ import (
 	"time"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/internal/traffic"
 )
 
 // RuntimeRemoteSwitch.kt detaches after four consecutive misses.
 const detachAfterMisses = 4
 
-func (a *workspace) startMemory(ctx context.Context, c *controller.Client) {
-	publish := func(bytes int64) {
-		a.update(func() {
-			if ctx.Err() == nil {
-				a.coreMemory.Set(bytes)
-			}
-		})
-	}
-	a.workers.Add(1)
-	go func() {
-		defer a.workers.Done()
-		for ctx.Err() == nil {
-			received := false
-			_ = c.StreamMemory(ctx, func(bytes int64) {
-				received = true
-				publish(bytes)
-			})
-			// An optional endpoint may be absent on remote controllers.
-			if ctx.Err() != nil || !received {
-				return
-			}
-			publish(0)
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(2 * time.Second):
-			}
-		}
-	}()
-}
-
 func (a *workspace) tick(now time.Time) {
 	if a.background.Err() == nil {
 		a.clock.Set(now.Truncate(time.Second))
+		if a.pendingLogs != nil {
+			a.coreLogs.Set(a.pendingLogs.drain(a.coreLogs.Peek()))
+		}
 		a.refreshTray()
 		a.refreshServiceIfStale()
 	}
@@ -96,11 +67,11 @@ func (a *workspace) tick(now time.Time) {
 			reachable = c.Reachable(ctx)
 		}
 		if err == nil {
-			next.Compare(previous)
+			next.Compare(previous, time.Now())
 			if !previous.Sampled.IsZero() {
 				_ = a.db.RecordTraffic(source, max(0, next.UploadTotal-previous.UploadTotal), max(0, next.DownloadTotal-previous.DownloadTotal))
 			}
-			next.History, _ = a.db.History(source, 365)
+			next.History, _ = a.db.History(source, 1)
 		}
 		if a.background.Err() != nil {
 			return

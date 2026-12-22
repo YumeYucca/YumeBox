@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/YumeYucca/YumeBox/internal/proxy"
+	s "github.com/egoist/mygo/style"
 )
 
 // This file ports YumeBox's node presentation helpers: flag/region
@@ -102,8 +103,8 @@ func countryCodeFromName(name string) string {
 	return countryNameToCode[strings.ToLower(match)]
 }
 
-// countryCodeAbbreviation finds a standalone two-letter code such as
-// "HK 01" or "US-02"; "russia" contains no standalone "us".
+// Node numbers may follow the code directly ("HK01", "US-02"), but
+// letters inside a word such as "russia" must not match "US".
 func countryCodeAbbreviation(name string) string {
 	runes := []rune(name)
 	isAlnum := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
@@ -114,7 +115,7 @@ func countryCodeAbbreviation(name string) string {
 		if i > 0 && isAlnum(runes[i-1]) {
 			continue
 		}
-		if i+2 < len(runes) && isAlnum(runes[i+2]) {
+		if i+2 < len(runes) && unicode.IsLetter(runes[i+2]) {
 			continue
 		}
 		code := strings.ToUpper(string(runes[i : i+2]))
@@ -213,22 +214,35 @@ const (
 // fast up to 300 ms, moderate to 1000 ms, slow above, Timeout for a failed
 // probe.
 func nodeLatencyLabel(p proxy.Node) (string, latencyTone) {
-	tone := nodeLatencyTone(p)
+	if len(p.History) == 0 {
+		return "Ping", latencyPing
+	}
+	return measuredLatencyLabel(p.Delay())
+}
+
+func measuredLatencyLabel(d int) (string, latencyTone) {
+	tone := measuredLatencyTone(d)
+	if tone == latencyTimeout {
+		return "超时", tone
+	}
+	return fmt.Sprintf("%d ms", d), tone
+}
+
+func (pal *palette) latencyColor(tone latencyTone) s.Color {
 	switch tone {
 	case latencyPing:
-		return "Ping", tone
-	case latencyTimeout:
-		return "超时", tone
+		return pal.textMuted
+	case latencyFast:
+		return pal.success
+	case latencyModerate:
+		return pal.attention
 	default:
-		return fmt.Sprintf("%d ms", p.Delay()), tone
+		return pal.danger
 	}
 }
 
-func nodeLatencyTone(p proxy.Node) latencyTone {
-	d := p.Delay()
+func measuredLatencyTone(d int) latencyTone {
 	switch {
-	case len(p.History) == 0:
-		return latencyPing
 	case d <= 0:
 		return latencyTimeout
 	case d <= 300:

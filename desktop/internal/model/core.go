@@ -37,6 +37,7 @@ type Event struct {
 }
 
 type LogEntry struct {
+	Time    time.Time
 	Level   string
 	Message string
 }

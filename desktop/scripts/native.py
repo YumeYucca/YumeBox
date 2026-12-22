@@ -176,6 +176,70 @@ def write_linux_checksums():
     (DIST / 'SHA256SUMS').write_text('\n'.join(entries) + '\n', encoding='ascii')
 
 
+WINDOWS_SERVICE = 'YumeBoxService'
+
+
+def windows_service_binary(service):
+    """Return the executable path of an installed Windows service, if any."""
+    try:
+        qc = subprocess.run(['sc.exe', 'qc', service], capture_output=True, text=True,
+                            encoding='mbcs', errors='replace')
+    except OSError:
+        return ''
+    if qc.returncode != 0:
+        return ''
+    for line in qc.stdout.splitlines():
+        key, sep, value = line.partition(':')
+        if sep and key.strip() == 'BINARY_PATH_NAME':
+            value = value.strip()
+            if value.startswith('"'):
+                return value[1:].partition('"')[0]
+            return value.split(' ', 1)[0]
+    return ''
+
+
+def windows_service_running(service):
+    try:
+        query = subprocess.run(['sc.exe', 'query', service], capture_output=True, text=True,
+                               encoding='mbcs', errors='replace')
+    except OSError:
+        return False
+    return query.returncode == 0 and 'RUNNING' in query.stdout
+
+
+def stop_dev_windows_service(build):
+    """Stop the kernel service when it runs the dev build's yumebox.exe.
+
+    The service runs as LocalSystem in session 0, so it cannot be opened or
+    terminated as a normal process and its image path is not matched by the
+    snapshot below. Because its binary is the same build/yumebox.exe, leaving
+    it running locks the file during the copy.
+    """
+    exe = os.path.normcase(os.path.realpath(build / 'yumebox.exe'))
+    binary = windows_service_binary(WINDOWS_SERVICE)
+    if not binary or os.path.normcase(os.path.realpath(binary)) != exe:
+        return
+    if not windows_service_running(WINDOWS_SERVICE):
+        return
+    stop = subprocess.run(['sc.exe', 'stop', WINDOWS_SERVICE], capture_output=True, text=True,
+                          encoding='mbcs', errors='replace')
+    if stop.returncode != 0:
+        detail = (stop.stderr or stop.stdout).strip().splitlines()
+        detail = detail[-1] if detail else ''
+        message = (
+            f'{WINDOWS_SERVICE} (Windows service) is running {binary}; '
+            f'open an elevated terminal and run `sc stop {WINDOWS_SERVICE}` '
+            '(or uninstall the kernel service in Settings), then retry --dev'
+        )
+        if detail:
+            message += f' [{detail}]'
+        raise SystemExit(message)
+    deadline = time.time() + 10
+    while windows_service_running(WINDOWS_SERVICE) and time.time() < deadline:
+        time.sleep(0.2)
+    print(f'Stopped Windows service: {WINDOWS_SERVICE}')
+
+
 def stop_running_dev_binaries(build):
     """Stop a previous dev app and its kernel whose files live in build/.
 
@@ -187,6 +251,7 @@ def stop_running_dev_binaries(build):
     """
     if os.name != 'nt':
         return
+    stop_dev_windows_service(build)
     import ctypes
     from ctypes import wintypes
 
@@ -254,31 +319,39 @@ def stop_running_dev_binaries(build):
                     break
             except PermissionError:
                 if time.time() > deadline:
-                    raise SystemExit(f'{path} is still in use; close YumeBox and its kernel, then retry')
+                    raise SystemExit(f'{path} is still in use; close YumeBox and its kernel (or stop the {WINDOWS_SERVICE} Windows service), then retry')
                 time.sleep(0.1)
 
 
-def dev_build(host):
-    """Build host binaries in place under build/ for a quick local run."""
+def dev_build(host, watch):
+    """Prepare host resources for a local build or MyGo live reload."""
     system, arch = host
     target = f'{system}/{arch}'
     if target not in TARGETS:
-        raise SystemExit(f'--dev does not support host {target}')
+        raise SystemExit(f'Unsupported development host {target}')
     require_preflight([target], host)
     build = ROOT / 'build'
     build.mkdir(exist_ok=True)
-    stop_running_dev_binaries(build)
+    if not watch:
+        stop_running_dev_binaries(build)
     geo.ensure(build / 'geo')
     cached = build / f'{system}-{arch}'
     alpha.ensure(system, arch, cached, host=host)
+    output = ROOT / 'resources' / cached.name if watch else build
+    output.mkdir(exist_ok=True)
     for branch in alpha.BRANCHES:
         name = alpha.binary_name(system, branch)
-        destination = build / name
+        destination = output / name
         shutil.copy2(cached / name, destination)
         destination.chmod(0o755)
-    ext = '.exe' if system == 'windows' else ''
     if system == 'darwin':
-        build_network_helper(arch)
+        helper = build_network_helper(arch)
+        if watch:
+            shutil.copy2(helper, output / helper.name)
+    if watch:
+        run('go', 'tool', 'mygo', 'dev', '-background')
+        return
+    ext = '.exe' if system == 'windows' else ''
     executable = build / ('yumebox' + ext)
     run('go', 'build', '-trimpath', '-o', str(executable), cwd=ROOT)
     print('Built:', executable)
@@ -286,8 +359,12 @@ def dev_build(host):
 
 def stage_app(stage, builds, config):
     # Keep Linux helpers out of native bundles and generated files out of the source tree.
-    for name in ('internal', 'resources'):
-        shutil.copytree(ROOT / name, stage / name)
+    shutil.copytree(ROOT / 'internal', stage / 'internal')
+    # Release staging supplies its own pinned platform binaries.
+    resources = ROOT / 'resources'
+    platforms = {f'{system}-{arch}' for system, arches in ARCHES.items() for arch in arches}
+    shutil.copytree(resources, stage / 'resources',
+                    ignore=lambda path, names: platforms if Path(path) == resources else ())
     for name in ('main.go', 'go.mod', 'go.sum'):
         shutil.copy2(ROOT / name, stage / name)
     staged = json.loads(json.dumps(config))
@@ -315,8 +392,11 @@ def main():
     parser.add_argument('--windows-portable', action='store_true',
                         help='build the windows/amd64 portable ZIP on a Linux amd64 host')
     parser.add_argument('--list', action='store_true', help='show every target and whether this host can build it')
-    parser.add_argument('--dev', action='store_true',
-                        help='build the host binaries in place under build/ without packaging')
+    dev = parser.add_mutually_exclusive_group()
+    dev.add_argument('--dev', action='store_true',
+                     help='build the host binaries in place under build/ without packaging')
+    dev.add_argument('--watch', action='store_true',
+                     help='prepare host resources and start MyGo live reload in the background')
     args = parser.parse_args()
     os.environ.update(GOWORK='off')
     values = json.loads(subprocess.check_output(['go', 'env', '-json', 'GOVERSION', 'GOHOSTOS', 'GOHOSTARCH']))
@@ -329,10 +409,10 @@ def main():
         return
     if values['GOVERSION'] != 'go1.27.5':
         parser.error('Requires Go 1.27.5')
-    if args.dev:
+    if args.dev or args.watch:
         if args.platforms or args.windows_portable:
-            parser.error('--dev cannot be combined with --platforms or --windows-portable')
-        dev_build(host)
+            parser.error('development modes cannot be combined with --platforms or --windows-portable')
+        dev_build(host, args.watch)
         return
     if args.windows_portable and args.platforms:
         parser.error('--windows-portable cannot be combined with --platforms')

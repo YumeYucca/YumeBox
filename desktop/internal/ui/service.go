@@ -10,13 +10,12 @@ import (
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	"github.com/YumeYucca/YumeBox/internal/model"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/lobehub/lobe-mygo/pkg/display"
 )
 
 const serviceProbeInterval = 5 * time.Second
 
-// probeService refreshes the cached service status off the UI thread.
 func (a *workspace) probeService() {
 	if a.serviceProbing || a.background.Err() != nil {
 		return
@@ -40,9 +39,6 @@ func (a *workspace) refreshServiceIfStale() {
 	}
 }
 
-// ensureServiceForTun installs or restarts the privileged service through the
-// platform elevation prompt before a TUN launch. Non-TUN modes keep running as
-// the current user and never trigger elevation.
 func (a *workspace) ensureServiceForTun(ctx context.Context) error {
 	status := a.serviceSvc.Status()
 	if !status.Supported || status.Ready() {
@@ -133,25 +129,22 @@ func (a *workspace) settingsServicePage(pal *palette) {
 			label := a.kernels.Label(branch)
 			if branch == current {
 				settingRow(pal, label, "", func() {
-					ui.Row(appCtx).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Icon(appCtx, symbols["check"]).FontSize(15).TextColor(pal.accent)
-						ui.Text(appCtx, a.tr("当前")).FontSize(fontPx(12.5)).TextColor(pal.textMuted)
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Icon(symbols["check"]).Style(s.FontSize(15), s.TextColor(pal.accent))
+						ui.Text(a.tr("当前")).Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
 					})
 				})
 				continue
 			}
 			settingRow(pal, label, "", func() {
 				b := actionBtn("kernel-"+branch, a.tr("切换"), pal).Disabled(a.busy.Get() || a.remote.Get())
-				if b.Clicked() {
-					a.confirmSwitchKernel(branch)
-				}
+				b.OnClick(func() { a.confirmSwitchKernel(branch) })
 			})
 		}
 	})
-	ui.Column(appCtx).Gap(8).Children(func() {
-		display.Text(appCtx, a.tr("切换内核时会校验当前配置，运行中会自动重启内核。远程控制器连接时无法切换本地内核。"), display.TextProps{
-			Type: display.TextSecondary, FontSize: fontPx(12.5),
-		})
+	ui.Column().Style(s.Gap(8)).Children(func() {
+		ui.Text(a.tr("切换内核时会校验当前配置，运行中会自动重启内核。远程控制器连接时无法切换本地内核。")).
+			Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
 	})
 	settingsGroup(pal, a.tr("内核服务"), "", func() {
 		detail := status.Detail
@@ -170,37 +163,31 @@ func (a *workspace) settingsServicePage(pal *palette) {
 					restart = primaryBtn("service-start", a.tr("重启内核服务"), pal)
 				}
 				restart = restart.Disabled(a.busy.Get())
-				if restart.Clicked() {
+				restart.OnClick(func() {
 					title := "正在重启内核服务"
 					if !status.Running {
 						title = "正在启动内核服务"
 					}
 					a.runServiceAction(a.tr(title), "内核服务已重启", a.serviceSvc.Restart)
-				}
+				})
 				remove := actionBtn("service-uninstall", a.tr("卸载内核服务"), pal).Disabled(a.busy.Get())
-				if remove.Clicked() {
-					a.confirmServiceUninstall()
-				}
+				remove.OnClick(func() { a.confirmServiceUninstall() })
 				return
 			}
 			install := primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.busy.Get())
-			if install.Clicked() {
+			install.OnClick(func() {
 				a.runServiceAction(a.tr("正在安装内核服务"), "内核服务已安装", a.serviceSvc.Install)
-			}
+			})
 		})
 		settingRow(pal, a.tr("刷新状态"), "", func() {
 			refresh := actionBtn("service-refresh", a.tr("刷新状态"), pal).Disabled(a.busy.Get() || a.serviceProbing)
-			if refresh.Clicked() {
-				a.probeService()
-			}
+			refresh.OnClick(func() { a.probeService() })
 		})
 	})
-	ui.Column(appCtx).Gap(8).Children(func() {
-		display.Text(appCtx, a.tr("通过系统服务以管理员权限托管内核。TUN 模式自动通过内核服务运行，其他模式仍使用当前用户进程。"), display.TextProps{
-			Type: display.TextSecondary, FontSize: fontPx(12.5),
-		})
-		display.Text(appCtx, a.tr("安装、重启和卸载时会请求系统管理员授权。"), display.TextProps{
-			Type: display.TextSecondary, FontSize: fontPx(12.5),
-		})
+	ui.Column().Style(s.Gap(8)).Children(func() {
+		ui.Text(a.tr("通过系统服务以管理员权限托管内核。TUN 模式自动通过内核服务运行，其他模式仍使用当前用户进程。")).
+			Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
+		ui.Text(a.tr("安装、重启和卸载时会请求系统管理员授权。")).
+			Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
 	})
 }

@@ -5,7 +5,7 @@ package model
 import "encoding/json"
 
 type Provider struct {
-	Name, Kind, VehicleType, UpdatedAt string
-	Proxies                            []json.RawMessage
-	RuleCount                          int
+	Name, Kind, VehicleType, UpdatedAt, Behavior, Format string
+	Proxies                                              []json.RawMessage
+	RuleCount                                            int
 }

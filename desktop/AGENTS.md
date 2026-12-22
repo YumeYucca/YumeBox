@@ -47,28 +47,23 @@ Entry point: `main.go` → `internal/ui.Launch()`.
 - Keep `internal/ui/theme.go` palette fields in sync: `accent` is for text/icons,
   `accentFill` for solid fills and primary buttons.
 
-## UI surface rules (learned the hard way)
+## UI surface rules
 
-The app look follows the Lobe MyGo design language (Lobe UI tokens): layout
-(`pal.base`, `#f8f8f8` light / `#000` dark) → sidebar → content pane as one
-12px card (`pal.card`, the container color) with a 1px `pal.cardBorder` hairline
-(`paned()`). No shadows on cards; elevation is reserved for popups and dialogs.
+See [the desktop layout notes](internal/ui/DESIGN.md) for page-specific decisions and the visual regression checklist.
 
-- Both the main window sidebar and the settings window's nav column sit directly on
-  the layout background (no background of their own, so both are `pal.base`). Do
-  **not** give either sidebar `pal.card`: the two sidebars must read as the same
-  surface.
-- Keep the card structure consistent between the main shell (`internal/ui/shell.go`,
-  `mountDashboard`) and settings window (`internal/ui/settings_window.go`, `settingsView`):
-  same radius, border and padding.
-- Themes live in `internal/ui/lobe_themes.go` (Lobe Light / Lobe Dark tokens);
-  `paletteFor` picks by appearance. UI font/weight are stored in `Settings` and
-  published via `rememberTheme` for `borderless`.
-- Round all four corners of the content card; the sidebar stays flush with the window edge.
-- Selected navigation items, in settings nav (`settingsNav`) and header tabs (`topTab`),
-  use the Lobe selected fill (`pal.rowSelectedInactive`) and primary text; hover uses
-  `pal.rowHover` (FillTertiary) and secondary text. Data selections such as draft tabs
-  and proxy tiles use `pal.rowSelected` (FillSecondary).
+- Main and settings windows share a flat, opaque `windowPane` in the current theme's `pal.card`.
+  Always preserve its continuous four-sided 1 DIP `pal.cardBorder` outline and 24 DIP
+  corners around the title bar and body, including when the sidebar is hidden. Keep
+  8 DIP between the pane and exposed native window edges. Never replace this frame
+  with a sidebar divider. Keep the title bar fixed and content padding inside the
+  scroll view or list rows. Keep the scrollbar inside the right border and let the
+  last row scroll into full view.
+- Both sidebars use the same layout background or native sidebar material. Keep
+  the settings icon and label at the bottom of the main sidebar.
+- Keep page backgrounds plain. Reserve shadows for floating controls, popups and dialogs.
+  Use `emptyStateFill` for page-level empty states.
+- Themes live in `internal/ui/winc_themes.go`. The palette follows the current appearance.
+  Use neutral selection fills and keep selected text legible in both themes.
 - Text sizes in `internal/ui` are written as `FontSize(fontPx(n))` so the
   interface font size setting (`Settings.FontSize`, default 14) scales them;
   `model.DefaultFontSize` is the design base. Never add a raw `FontSize(n)`.

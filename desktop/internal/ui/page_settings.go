@@ -3,8 +3,6 @@
 package ui
 
 import (
-	"context"
-	"fmt"
 	"reflect"
 	"strconv"
 	"strings"
@@ -14,10 +12,8 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/internal/model"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/lobehub/lobe-mygo/pkg/display"
-	lobefield "github.com/lobehub/lobe-mygo/pkg/field"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 type networkSettingsDraft struct {
@@ -74,95 +70,79 @@ func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
 	return d
 }
 
-func (a *workspace) settingsToggle(value *bool) {
-	toggleSwitch(fmt.Sprintf("switch-%p", value), value, "")
+func (a *workspace) saveNetworkDraft() {
+	a.syncNetworkDraft()
 }
 
 func (a *workspace) settingsNetworkPage(pal *palette) {
 	d := a.syncNetworkDraft()
-	settingsGroup(pal, "", "", func() {
-		settingRow(pal, "User-Agent", "", func() {
-			textField("ua", &d.userAgent, "User-Agent", 260, pal)
-		})
-	})
-}
-
-func (a *workspace) settingsProxyPage(pal *palette) {
-	d := a.syncNetworkDraft()
-	settingsGroup(pal, a.tr("出站网络"), "", func() {
+	cfg := a.cfg.Peek()
+	settingsGroup(pal, a.tr("运行模式"), a.tr("配置持久化保存，切换模式会自动重启内核"), func() {
 		for _, item := range networkSwitches {
+			item := item
 			label := a.tr(item.title)
-			settingRow(pal, label, "", func() { a.networkSwitch(item.mode, label, theme.Small) })
-		}
-		settingRow(pal, a.tr("端口"), "", func() {
-			textField("port", &d.port, "7890", 96, pal)
-		})
-		if a.host.ProxyPending() && a.local.Peek().Endpoint == "" {
-			settingRow(pal, a.tr("遗留系统代理"), "", func() {
-				b := actionBtn("restore-proxy", a.tr("恢复系统代理"), pal).Disabled(a.busy.Get())
-				if b.Clicked() {
-					a.run("恢复系统代理", func(ctx context.Context) (completion, error) {
-						return func() { a.notice.Set("已完成恢复检查") }, a.host.RestoreProxy(ctx)
-					})
-				}
+			settingRow(pal, label, "", func() {
+				ui.Dynamic(func() {
+					_ = a.busy.Get()
+					_ = a.local.Get()
+					a.networkSwitch(item.mode, label)
+				})
 			})
 		}
 	})
-}
-
-func (a *workspace) settingsTunPage(pal *palette) {
-	d := a.syncNetworkDraft()
-	cfg := a.cfg.Peek()
-	if !a.tunAvailable(cfg.Kernel) {
-		settingsGroup(pal, "", "", func() {
-			settingRow(pal, a.tr("当前内核不支持 TUN"), "", nil)
+	settingsGroup(pal, a.tr("端口与标识"), "", func() {
+		settingRow(pal, a.tr("监听端口"), a.tr("系统代理、混合端口等统一使用此端口"), func() {
+			textField("port", &d.port, "7890", 120, pal, a.saveNetworkDraft)
 		})
-		return
-	}
-	settingsGroup(pal, "", "", func() {
-		settingRow(pal, a.tr("栈"), "", func() {
-			popup("tun-stack", &d.stack, []string{"gvisor", "mixed", "system"}, func(v string) string {
-				return map[string]string{"gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
-			}, 130, pal)
-		})
-		settingRow(pal, "MTU", "", func() {
-			textField("mtu", &d.mtu, "1500", 80, pal)
-		})
-		settingRow(pal, "IPv6", "", func() {
-			switchOption(pal, "tun-ipv6", "IPv6", &d.ipv6)
+		settingRow(pal, "User-Agent", a.tr("拉取订阅时使用的标识"), func() {
+			textField("ua", &d.userAgent, "mihomo/v1.0", 240, pal, a.saveNetworkDraft)
 		})
 	})
+	if a.tunAvailable(cfg.Kernel) {
+		settingsGroup(pal, a.tr("虚拟网卡"), a.tr("TUN 模式需要管理员权限或内核服务"), func() {
+			settingRow(pal, a.tr("栈"), "", func() {
+				popup("tun-stack", &d.stack, []string{"gvisor", "mixed", "system"}, func(v string) string {
+					return map[string]string{"gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
+				}, 130, pal)
+			})
+			settingRow(pal, "MTU", "", func() {
+				textField("mtu", &d.mtu, "1500", 90, pal, a.saveNetworkDraft)
+			})
+			settingRow(pal, "IPv6", "", func() {
+				a.switchControl("tun-ipv6", d.ipv6, "IPv6", func(on bool) { d.ipv6 = on; a.saveNetworkDraft() })
+			})
+		})
+	} else {
+		settingsGroup(pal, a.tr("虚拟网卡"), "", func() {
+			settingRow(pal, a.tr("当前内核不支持 TUN"), "", nil)
+		})
+	}
+	a.settingsServicePage(pal)
 }
 
 func (a *workspace) settingsStartupPage(pal *palette) {
 	d := a.syncNetworkDraft()
 	settingsGroup(pal, "", "", func() {
-		settingRow(pal, a.tr("开机启动"), "", func() {
-			a.settingsToggle(&d.login)
-		})
-		settingRow(pal, a.tr("启动时连接"), "", func() {
-			a.settingsToggle(&d.auto)
-		})
-		settingRow(pal, a.tr("启动时更新订阅"), "", func() {
-			a.settingsToggle(&d.updateOnStart)
-		})
-		settingRow(pal, a.tr("崩溃后重启"), "", func() {
-			a.settingsToggle(&d.restart)
-		})
-		settingRow(pal, a.tr("状态通知"), "", func() {
-			a.settingsToggle(&d.notify)
-		})
-		settingRow(pal, a.tr("关闭后驻留托盘"), "", func() {
-			a.settingsToggle(&d.tray)
-		})
-		if a.host.ProxyPending() && a.local.Peek().Endpoint == "" {
-			settingRow(pal, a.tr("遗留系统代理"), "", func() {
-				b := actionBtn("restore-proxy", a.tr("恢复系统代理"), pal).Disabled(a.busy.Get())
-				if b.Clicked() {
-					a.run("恢复系统代理", func(ctx context.Context) (completion, error) {
-						return func() { a.notice.Set("已完成恢复检查") }, a.host.RestoreProxy(ctx)
-					})
-				}
+		type row struct {
+			title, detail string
+			value         *bool
+			key           string
+		}
+		rows := []row{
+			{a.tr("开机启动"), a.tr("登录系统时启动 YumeBox"), &d.login, "login"},
+			{a.tr("启动时连接"), a.tr("启动后自动启动内核"), &d.auto, "auto"},
+			{a.tr("启动时更新订阅"), a.tr("启动时检查订阅更新"), &d.updateOnStart, "update"},
+			{a.tr("崩溃后重启"), a.tr("内核异常退出时自动重启"), &d.restart, "restart"},
+			{a.tr("状态通知"), a.tr("显示状态变化通知"), &d.notify, "notify"},
+			{a.tr("关闭后驻留托盘"), a.tr("关闭窗口时保留托盘图标"), &d.tray, "tray"},
+		}
+		for _, item := range rows {
+			item := item
+			settingRow(pal, item.title, item.detail, func() {
+				a.switchControl("startup-"+item.key, *item.value, item.title, func(on bool) {
+					*item.value = on
+					a.saveNetworkDraft()
+				})
 			})
 		}
 	})
@@ -171,21 +151,13 @@ func (a *workspace) settingsStartupPage(pal *palette) {
 func (a *workspace) controllerPage(pal *palette) {
 	settingsGroup(pal, a.tr("外部控制器"), "", func() {
 		settingRow(pal, a.tr("地址"), "", func() {
-			appCtx.Key("address")
-			wrap := ui.Column(appCtx).Width(300).AlignItems(ui.Stretch)
-			wrap.Children(func() {
-				in := lobefield.Input(appCtx, a.address.Ptr(), lobefield.InputProps{
-					Placeholder: a.tr("地址"), Size: theme.Middle,
-				})
-				in.Label(a.tr("地址"))
-				in.OnChange(func() { a.secret.Set("") })
-			})
+			textField("address", a.address, a.tr("地址"), 300, pal, func() { a.secret.Set("") })
 		})
 		settingRow(pal, a.tr("密钥"), "", func() {
 			secureField("secret", a.secret, a.tr("密钥"), 300, pal)
 		})
 	})
-	ui.Row(appCtx).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+	ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
 		a.keyActions(pal, func() string {
 			ctl, err := controller.New(a.address.Peek(), "")
 			if err != nil {
@@ -194,26 +166,18 @@ func (a *workspace) controllerPage(pal *palette) {
 			return secrets.ControllerKey(ctl.Endpoint())
 		}, a.secret)
 	})
-	ui.Row(appCtx).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+	ui.Row().Style(s.Gap(12), s.Wrap(true), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 		if a.remote.Get() {
 			label := a.tr("已连接") + " · " + a.connected.Get()
-			display.Text(appCtx, label, display.TextProps{
-				Type: display.TextSecondary, FontSize: fontPx(13), Rows: 1,
-			}).Grow(1).MinWidth(0).Tooltip(label)
+			ui.Text(label).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Tooltip(label)
 			sw := primaryBtn("attach-switch", a.tr("切换后端"), pal).Disabled(a.busy.Get())
-			if sw.Clicked() {
-				a.attachRemote()
-			}
+			sw.OnClick(func() { a.attachRemote() })
 			detach := actionBtn("detach", a.tr("断开远端"), pal).Disabled(a.busy.Get())
-			if detach.Clicked() {
-				a.detach()
-			}
+			detach.OnClick(func() { a.detach() })
 			return
 		}
 		attach := primaryBtn("attach", a.tr("连接外部控制器"), pal).Disabled(a.busy.Get())
-		if attach.Clicked() {
-			a.attachRemote()
-		}
+		attach.OnClick(func() { a.attachRemote() })
 	})
 	a.backendList(pal)
 }
@@ -221,18 +185,16 @@ func (a *workspace) controllerPage(pal *palette) {
 func (a *workspace) settingsAboutPage(pal *palette) {
 	settingsGroup(pal, "", "", func() {
 		settingRow(pal, a.tr("内核"), "", func() {
-			ui.Text(appCtx, a.kernelLabel()).FontSize(fontPx(13)).TextColor(pal.textMuted)
+			ui.Text(a.kernelLabel()).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 		})
 		settingRow(pal, a.tr("界面"), "", func() {
-			display.Text(appCtx, "MyGo · Lobe MyGo", display.TextProps{
-				Type: display.TextSecondary, FontSize: fontPx(13),
-			})
+			ui.Text("MyGo · Lobe MyGo").Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 		})
 		settingRow(pal, a.tr("许可"), "", func() {
-			ui.Text(appCtx, "AGPL-3.0-only").FontSize(fontPx(13)).TextColor(pal.textMuted)
+			ui.Text("AGPL-3.0-only").Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 		})
 		settingRow(pal, "YumeBox", "", func() {
-			ui.Text(appCtx, "0.1.0").FontSize(fontPx(13)).TextColor(pal.textMuted)
+			ui.Text("0.1.0").Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 		})
 	})
 }

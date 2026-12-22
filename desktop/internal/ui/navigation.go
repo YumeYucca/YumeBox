@@ -4,41 +4,15 @@ package ui
 
 import (
 	"strings"
+	"time"
 
+	"github.com/YumeYucca/YumeBox/internal/lucide"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/lobehub/lobe-mygo/pkg/lucide"
-	"github.com/lobehub/lobe-mygo/pkg/nav"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 type navigationItem struct{ title, icon string }
-
-type sidebarDestination struct {
-	title string
-	icon  *ui.SVG
-}
-
-var (
-	proxyNavIcon       = lucide.ArrowUpDown()
-	profileNavIcon     = lucide.PackageCheck()
-	connectionsNavIcon = lucide.Link()
-	controllerNavIcon  = lucide.ServerCog()
-)
-
-var sidebarGroups = [...][]sidebarDestination{
-	{
-		{"首页", lucide.House()},
-		{"代理", proxyNavIcon},
-		{"配置", profileNavIcon},
-	},
-	{
-		{"外部资源", lucide.Database()},
-	},
-	{
-		{"连接", connectionsNavIcon},
-		{"运行日志", lucide.ClipboardClock()},
-	},
-}
 
 // settingsPage is a page of the Settings window.
 type settingsPage struct {
@@ -46,19 +20,16 @@ type settingsPage struct {
 	title    string
 	keywords string
 	icon     *ui.SVG
+	color    s.Color
 }
 
 var settingsPages = []settingsPage{
-	{"network", "网络", "network port ua user-agent 网络 端口 代理 模式", lucide.Globe()},
-	{"sysproxy", "系统代理", "sysproxy system proxy port 系统代理 端口 模式", lucide.Globe()},
-	{"tun", "TUN", "tun virtual nic stack mtu ipv6 虚拟网卡 栈", lucide.Shield()},
-	{"service", "内核", "kernel core branch switch service privilege elevation admin root tun install uninstall 内核 内核服务 切换 核心 服务 提权 管理员 安装 卸载", lucide.Server()},
-	{"controller", "控制器", "controller external remote attach 控制器 外部控制器 连接", controllerNavIcon},
-	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock()},
-	{"appearance", "外观", "appearance theme language 外观 主题 语言", lucide.Paintbrush()},
-	{"fonts", "字体", "font family size weight 字体 字号 字重", lucide.Type()},
-	{"backup", "备份", "backup restore export import 备份 恢复 导出", lucide.Files()},
-	{"about", "关于", "about version license 关于 版本 许可", lucide.Info()},
+	{"network", "网络", "network port tun dns service proxy 网络 端口 模式 系统代理 服务", lucide.Globe(), hx(0x0878ef)},
+	{"controller", "控制器", "controller remote backend 控制器 后端 远程 外部", lucide.ServerCog(), hx(0x5555d6)},
+	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock(), hx(0x22ac59)},
+	{"appearance", "外观", "appearance theme language font 外观 主题 语言 字体 字号 字重", lucide.Paintbrush(), hx(0xe7365d)},
+	{"backup", "备份", "backup restore export import 备份 恢复 导出", lucide.Files(), hx(0xef8410)},
+	{"about", "关于", "about version license 关于 版本 许可", lucide.Info(), hx(0x737782)},
 }
 
 func (a *workspace) settingsPage(id string) settingsPage {
@@ -70,21 +41,120 @@ func (a *workspace) settingsPage(id string) settingsPage {
 	return settingsPages[0]
 }
 
-func (a *workspace) tabBar(pal *palette, items []navigationItem, selected *int) {
-	tabItems := make([]nav.TabItem, len(items))
-	for i, item := range items {
-		tabItems[i] = nav.TabItem{Label: a.tr(item.title), Icon: symbols[item.icon]}
+type tabLayout int
+
+const (
+	tabFull tabLayout = iota
+	tabEqual
+	tabTight
+	tabMini
+)
+
+// Positions are fractions of the track so resizing the sidebar during a
+// slide doesn't leave the thumb pointing at an old screen coordinate.
+type tabSpan struct{ x, width float32 }
+type tabMotion struct {
+	selected    int
+	from, shown tabSpan
+	start       time.Time
+}
+
+func (a *workspace) slidingThumb(key string, thumb s.Color, bar ui.Element, buttons []ui.Element, selected func() int, radius float32) {
+	if a.sliders == nil {
+		a.sliders = make(map[string]*tabMotion)
 	}
-	key := "tabs"
-	if len(items) > 0 {
-		key += "-" + items[0].title
+	m := a.sliders[key]
+	if m == nil {
+		m = &tabMotion{}
+		a.sliders[key] = m
 	}
-	appCtx.Key(key)
-	nav.Tabs(appCtx, selected, nav.TabsProps{
-		Items: tabItems, Variant: nav.TabsRounded, Size: theme.Middle,
-	}, nil)
+	ui.Effect(func() { _ = selected(); bar.Repaint() })
+	bar.Draw(func(p *ui.Painter, r ui.Rect) {
+		i := selected()
+		if i < 0 || i >= len(buttons) || r.W <= 0 {
+			return
+		}
+		b := buttons[i].LayoutBounds()
+		parent := bar.LayoutBounds()
+		target := tabSpan{(b.X - parent.X) / r.W, b.W / r.W}
+		if m.selected != i {
+			m.selected, m.from, m.start = i, m.shown, p.Now()
+		}
+		m.shown = target
+		t := float32(p.Now().Sub(m.start)) / float32(220*time.Millisecond)
+		if m.from.width > 0 && t >= 0 && t < 1 && !p.ReduceMotion() {
+			t = ui.EaseOut(t)
+			m.shown.x = m.from.x + (target.x-m.from.x)*t
+			m.shown.width = m.from.width + (target.width-m.from.width)*t
+			p.AnimationFrame()
+		}
+		box := ui.Rect{X: r.X + m.shown.x*r.W, Y: r.Y + b.Y - parent.Y, W: m.shown.width * r.W, H: b.H}
+		p.Fill(box, thumb, radius)
+	})
+}
+
+func (a *workspace) tabBar(pal *palette, key string, items []navigationItem, active *Signal[int], layout tabLayout) ui.Element {
+	padding := float32(12)
+	if layout == tabTight {
+		padding = 6
+	}
+	if layout == tabMini {
+		padding = 4
+	}
+	tabs := ui.TabsBase(active)
+	bar := tabs.List.Key("tabs").Label(a.tr(key)).Style(s.NoShrink(true), s.Height(toolbarH), s.Padding(2), s.Radius(toolbarH/2), s.Background(pal.text.Alpha(.065)), s.Align(s.Center))
+	if layout == tabEqual {
+		bar.Style(s.Width(s.Fill))
+	}
+	buttons := make([]ui.Element, len(items))
+	bar.Children(func() {
+		for index, item := range items {
+			label := a.tr(item.title)
+			btn := tabs.Tab().Key("tab-"+item.title).Label(label).Style(
+				s.Height(28), s.Radius(14), s.Padding(0, padding), s.Gap(7), s.Align(s.Center), s.Justify(s.Center),
+				s.TextColor(pal.textMuted), s.Hover(s.TextColor(pal.text)), s.Checked(s.TextColor(pal.card)),
+			)
+			buttons[index] = btn
+			if layout == tabMini {
+				btn.Tooltip(label).Style(s.MinWidth(29))
+			}
+			if layout == tabEqual {
+				btn.Tooltip(label).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(0, 6))
+			}
+			btn.Children(func() {
+				if layout == tabMini {
+					symbol(item.icon, 15)
+					return
+				}
+				if layout == tabEqual && item.icon != "" {
+					symbol(item.icon, 14)
+				}
+				ui.Text(label).Style(s.FontSize(fontPx(12.5)), s.FontWeight(500), s.MinWidth(0), s.Ellipsis("…"), s.SingleLine(true))
+			})
+		}
+	})
+	a.slidingThumb(key, pal.text.Alpha(.94), bar, buttons, active.Get, 14)
+	return bar
 }
 
 func containsFold(haystack, needle string) bool {
 	return strings.Contains(strings.ToLower(haystack), strings.ToLower(needle))
+}
+
+func navRow(pal *palette) s.Attr {
+	return s.Of(
+		s.Height(max(rowH, fontPx(26))), s.NoShrink(true), s.Padding(0, 10, 0, 9), s.Gap(7),
+		s.Align(s.Center), s.Justify(s.Start), s.Radius(8), s.Background(s.Transparent),
+		s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.text.Alpha(.1))),
+	)
+}
+
+func navigationIcon(icon *ui.SVG, color s.Color) {
+	white := hx(0xffffff)
+	ui.Box().Style(
+		s.Width(22), s.Height(22), s.Radius(6), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+		ui.GradientFill(ui.LinearGradient{Angle: 180, From: color.Mix(white, .22), To: color}),
+	).Children(func() {
+		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(white))
+	})
 }

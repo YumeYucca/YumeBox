@@ -1,5 +1,9 @@
 {
   "搜索日志": "Search logs",
   "暂停": "Pause",
-  "继续": "Resume"
+  "继续": "Resume",
+  "会话事件": "Events",
+  "全部级别": "All levels",
+  "日志已导出": "Logs exported",
+  "导出本次会话事件": "Export session events"
 }

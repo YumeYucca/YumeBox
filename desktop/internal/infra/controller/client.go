@@ -103,31 +103,7 @@ func (c *Client) Endpoint() string { return c.endpoint }
 // StreamLogs follows the kernel's line-delimited /logs stream until ctx is
 // canceled or the stream closes.
 func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.LogEntry)) error {
-	return c.stream(ctx, "/logs?level="+url.QueryEscape(level), func(line []byte) {
-		var raw struct {
-			Type    string `json:"type"`
-			Payload string `json:"payload"`
-		}
-		if json.Unmarshal(line, &raw) == nil {
-			emit(model.LogEntry{Level: raw.Type, Message: raw.Payload})
-		}
-	})
-}
-
-// Mihomo updates RSS while /memory is subscribed and sends a synthetic
-// zero first. The memory field in /connections alone can stay stale.
-func (c *Client) StreamMemory(ctx context.Context, emit func(int64)) error {
-	return c.stream(ctx, "/memory", func(line []byte) {
-		var sample struct {
-			Inuse int64 `json:"inuse"`
-		}
-		if json.Unmarshal(line, &sample) == nil && sample.Inuse > 0 {
-			emit(sample.Inuse)
-		}
-	})
-}
-
-func (c *Client) stream(ctx context.Context, path string, emit func([]byte)) error {
+	path := "/logs?level=" + url.QueryEscape(level)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {
 		return errors.New("控制器地址无效")
@@ -157,7 +133,13 @@ func (c *Client) stream(ctx context.Context, path string, emit func([]byte)) err
 		if len(line) == 0 {
 			continue
 		}
-		emit(line)
+		var raw struct {
+			Type    string `json:"type"`
+			Payload string `json:"payload"`
+		}
+		if json.Unmarshal(line, &raw) == nil {
+			emit(model.LogEntry{Time: time.Now(), Level: strings.ToLower(raw.Type), Message: raw.Payload})
+		}
 	}
 	if err := scanner.Err(); err != nil {
 		if ctx.Err() != nil {
@@ -197,7 +179,23 @@ func (c *Client) SetMode(ctx context.Context, mode string) error {
 }
 
 func (c *Client) Connections(ctx context.Context, out *traffic.Metrics) error {
-	return c.request(ctx, http.MethodGet, "/connections", nil, out)
+	if err := c.request(ctx, http.MethodGet, "/connections", nil, out); err != nil {
+		return err
+	}
+	// The list uses IDs as keys. An empty ID would also mean close all.
+	seen := make(map[string]bool, len(out.Connections))
+	for i := range out.Connections {
+		id := out.Connections[i].ID
+		if id == "" || seen[id] {
+			return errors.New("控制器返回的连接 ID 无效")
+		}
+		seen[id] = true
+		// Mihomo may leave plain TCP implicit.
+		if out.Connections[i].Metadata.Network == "" {
+			out.Connections[i].Metadata.Network = "tcp"
+		}
+	}
+	return nil
 }
 
 func (c *Client) CloseConnection(ctx context.Context, id string) error {

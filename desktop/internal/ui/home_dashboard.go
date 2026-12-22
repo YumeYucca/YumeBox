@@ -3,204 +3,150 @@
 package ui
 
 import (
-	"fmt"
-	"math"
 	"time"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	"github.com/YumeYucca/YumeBox/internal/traffic"
-
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/chart"
-	"github.com/lobehub/lobe-mygo/pkg/layout"
-	"github.com/lobehub/lobe-mygo/pkg/lucide"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-// MyGo clips to circular arcs. Paint the remaining corner cutouts against
-// the opaque content pane after the artwork or sparkline has been drawn.
-func homeSurface(e ui.Element, pal *palette) ui.Element {
-	return e.Radius(workspaceCardRadius).Clip().DrawOver(func(p *ui.Painter, r ui.Rect) {
-		span := min(24, r.W/2, r.H/2)
-		if span <= 0 {
-			return
-		}
-		var path ui.Path
-		corner := func(x, y, dx, dy float32) {
-			// Collinear controls give zero curvature at each straight edge.
-			// The mirrored halves meet with a common 45-degree tangent.
-			path.Reset().MoveTo(x, y).LineTo(x+dx, y).
-				CubeTo(x+.66*dx, y, x+.38*dx, y, x+.19*dx, y+.19*dy).
-				CubeTo(x, y+.38*dy, x, y+.66*dy, x, y+dy).Close()
-			p.FillPath(&path, pal.card)
-		}
-		corner(r.X, r.Y, span, span)
-		corner(r.X+r.W, r.Y, -span, span)
-		corner(r.X+r.W, r.Y+r.H, -span, -span)
-		corner(r.X, r.Y+r.H, span, -span)
+func (a *workspace) homeDashboard(pal *palette, width func() float32) {
+	ui.Column().Key("traffic").Style(s.MinWidth(0), s.Gap(homeSectionGap), s.Padding(homeSectionPadding, 0, 0, 0)).Children(func() {
+		a.trafficStats(pal)
+		a.trafficPlot(pal, width)
 	})
 }
 
-func (a *workspace) homeDashboard(pal *palette, metrics *traffic.Metrics, height float32) {
-	bannerHeight := height * 2 / 3
-	homeSurface(ui.Box(appCtx.Key("home-banner")), pal).FillWidth().Height(bannerHeight).Shrink(0).Children(func() {
-		ui.Image(appCtx, homeArtwork).Absolute().Left(0).Top(0).Fill().
-			Fit(ui.Cover).ObjectPosition(.64, .43).PassThrough()
-	})
-
-	tk := theme.TokensOf(appCtx)
-	column := max(164, fontPx(138)+26)
-	ui.Row(appCtx).FillWidth().Wrap().AlignContent(ui.Stretch).AlignItems(ui.Stretch).Gap(workspaceCardGap).
-		MinHeight(max(0, height-bannerHeight-workspaceCardGap)).Children(func() {
-		a.homeRate(pal, metrics, true, tk.Info, column)
-		a.homeRate(pal, metrics, false, tk.Purple, column)
-		ui.Column(appCtx).Grow(1).Basis(column).MinWidth(0).Gap(workspaceCardGap).Children(func() {
-			a.homeLaunchControls(pal)
-			a.homeMemory(pal)
-		})
-	})
-}
-
-func (a *workspace) homeRate(pal *palette, m *traffic.Metrics, download bool, color ui.Color, width float32) {
-	title, icon, rate, total := "上传", "up", m.Up, m.UploadTotal
-	if download {
-		title, icon, rate, total = "下载", "down", m.Down, m.DownloadTotal
-	}
-	speed, sum := formatBytes(rate)+"/s", a.tr("累计"+title)+" "+formatBytes(total)
-	card := layout.Block(appCtx.Key("home-"+icon), layout.BlockProps{Variant: layout.BlockFilled})
-	homeSurface(card, pal).Grow(1).Basis(width).Shrink(1).MinWidth(0).MinHeight(116).
-		Padding(12, 14).Justify(ui.SpaceBetween).Gap(6).Label(a.tr(title) + " · " + speed + " · " + sum).Tooltip(a.tr("流量统计"))
-	card.Children(func() {
-		plot := ui.Box(appCtx).Absolute().Left(0).Top(0).Fill().PassThrough()
-		homeSparkline(plot, m, download, color)
-		ui.Row(appCtx).AlignItems(ui.Center).Gap(6).Children(func() {
-			symbol(icon, fontPx(15)).TextColor(color)
-			ui.Text(appCtx, a.tr(title)).FontSize(fontPx(13)).FontWeight(500).TextColor(pal.text).SingleLine()
-		})
-		ui.Text(appCtx, speed).FontSize(fontPx(21)).FontWeight(650).FontFeatures("tnum").TextColor(pal.text).SingleLine().Tooltip(speed)
-		ui.Text(appCtx, sum).FontSize(fontPx(12)).FontFeatures("tnum").TextColor(pal.textMuted).SingleLine().Tooltip(sum)
-	})
-}
-
-type homeTrend struct {
-	sampled time.Time
-	points  [traffic.SampleCount + 1]int64
-	scale   float32
-}
-
-func directionRate(sample traffic.Rate, download bool) int64 {
-	if download {
-		return sample.Down
-	}
-	return sample.Up
-}
-
-func homeSparkline(plot ui.Element, m *traffic.Metrics, download bool, color ui.Color) {
-	trend := ui.Local(plot, "trend", func() homeTrend { return homeTrend{} })
-	if trend.sampled != m.Sampled {
-		// Keep one outgoing sample so the left edge can slide out of view.
-		shift := !trend.sampled.IsZero() && m.Sampled.After(trend.sampled)
-		trend.sampled = m.Sampled
-		trend.points[0] = trend.points[1]
-		var peak, sum, squares float64
-		for i, rate := range m.Rates {
-			v := directionRate(rate, download)
-			if i+2 < len(trend.points) && trend.points[i+2] != v {
-				shift = false
+func (a *workspace) trafficStats(pal *palette) {
+	number := homeMetricStyle(pal)
+	homeStatsRow().Children(func() {
+		for _, down := range []bool{true, false} {
+			icon, total, tone := "up", "累计上传", pal.textMuted
+			if down {
+				icon, total, tone = "down", "累计下载", pal.success
 			}
-			trend.points[i+1] = v
-			f := float64(v)
-			peak = max(peak, f)
-			sum += f
-			squares += f * f
-		}
-		trend.scale = 0
-		if peak > 0 {
-			// Stable rates occupy the lower third. Bursts use 65% of the card.
-			const n = traffic.SampleCount
-			mean := sum / n
-			std := math.Sqrt(max(0, (squares-sum*mean)/(n-1)))
-			band := .65
-			if std < .15*mean {
-				band = 1.0 / 3
-			}
-			trend.scale = float32(band / peak)
-			if shift && std > 0 {
-				plot.Jump("slide", 0)
-			} else {
-				plot.Jump("slide", 1)
-			}
-		}
-	}
-	if trend.scale == 0 {
-		return
-	}
-	offset := plot.AnimateTo("slide", 1, ui.Animation{Duration: 360 * time.Millisecond, Ease: ui.Linear})
-	plot.Draw(func(p *ui.Painter, r ui.Rect) {
-		var xs, ys [traffic.SampleCount + 1]float32
-		for i, v := range trend.points {
-			xs[i] = (float32(i) - offset) / (traffic.SampleCount - 1)
-			ys[i] = min(.65, float32(v)*trend.scale)
-		}
-		p.FillPath(chart.Area(r, xs[:], nil, ys[:], chart.CurveMonotone), color.Alpha(.10))
-		p.StrokePath(chart.Line(r, xs[:], ys[:], chart.CurveMonotone), 2, color)
-	})
-}
-
-func (a *workspace) homeMemory(pal *palette) {
-	value := "—"
-	if bytes := a.coreMemory.Get(); bytes > 0 {
-		value = formatBytes(bytes)
-	}
-	homeSurface(workspaceCard(pal), pal).Grow(1).MinHeight(max(56, fontPx(40)+16)).Padding(8, 14).Gap(3).Justify(ui.Center).Children(func() {
-		ui.Row(appCtx).AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Icon(appCtx, lucide.MemoryStick()).FontSize(fontPx(15)).TextColor(pal.textMuted).Shrink(0)
-			ui.Text(appCtx, a.tr("内核内存")).MinWidth(0).FontSize(fontPx(12)).TextColor(pal.textMuted).SingleLine()
-		})
-		ui.Text(appCtx, value).FontSize(fontPx(15)).FontWeight(600).FontFeatures("tnum").TextColor(pal.text).SingleLine()
-	})
-}
-
-func (a *workspace) homeLaunchControls(pal *palette) {
-	appCtx.Key("home-launch")
-	homeSurface(workspaceCard(pal), pal).Row().Grow(1).MinHeight(max(56, fontPx(40)+16)).Padding(8, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-		remote := a.remote.Get()
-		mode := a.activeNetwork()
-		on := mode != ""
-		title, value, label := mode, a.tr(a.status()), "启动服务"
-		dot := pal.textFaint
-		switch {
-		case remote:
-			title, value, dot = "外部控制器", a.connected.Get(), pal.success
-		case on:
-			elapsed := max(0, int(a.clock.Get().Sub(a.local.Get().Started).Seconds()))
-			value = fmt.Sprintf("%02d:%02d:%02d", elapsed/3600, elapsed/60%60, elapsed%60)
-			label, dot = "停止服务", pal.success
-		default:
-			mode = a.cfg.Get().Network
-			title = mode
-			if a.local.Get().Phase == engine.Failed {
-				dot = pal.danger
-			}
-			if _, ok := a.library.Get().Current(); !ok {
-				value, label = a.tr("添加配置"), "添加配置"
-			}
-		}
-		ui.Column(appCtx).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Row(appCtx).AlignItems(ui.Center).Gap(6).Children(func() {
-				ui.Box(appCtx).Size(7, 7).Radius(4).Shrink(0).Background(dot)
-				ui.Text(appCtx, a.tr(title)).MinWidth(0).FontSize(fontPx(12)).TextColor(pal.textMuted).SingleLine().Tooltip(a.tr(title))
+			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Tooltip(func() string {
+				m := a.metrics.Get()
+				value := m.UploadTotal
+				if down {
+					value = m.DownloadTotal
+				}
+				return a.tr(total) + "  " + formatBytes(value)
+			}).Children(func() {
+				symbol(icon, 18).Style(s.TextColor(tone))
+				ui.Text(func() string {
+					m := a.metrics.Get()
+					if down {
+						return formatBytes(m.Down) + "/s"
+					}
+					return formatBytes(m.Up) + "/s"
+				}).Style(number)
 			})
-			ui.Text(appCtx, value).FontSize(fontPx(15)).FontWeight(600).FontFeatures("tnum").TextColor(pal.text).SingleLine().Tooltip(value)
+		}
+		today := ui.NewMemo(func() [2]int64 {
+			history := a.metrics.Get().History
+			if len(history) == 0 || history[0].Day != a.clock.Get().Format(time.DateOnly) {
+				return [2]int64{}
+			}
+			return [2]int64{history[0].Down, history[0].Up}
 		})
-		if remote {
+		ui.Text(func() string {
+			v := today.Get()
+			return a.tr("今日") + "  " + formatBytes(v[0]+v[1])
+		}).Style(homeSummaryStyle(pal), s.MarginLeft(s.AutoMargin)).Tooltip(func() string {
+			v := today.Get()
+			return a.tr("下载") + " " + formatBytes(v[0]) + " · " + a.tr("上传") + " " + formatBytes(v[1])
+		})
+	})
+}
+
+func (a *workspace) trafficPlot(pal *palette, width func() float32) {
+	hover := ui.NewSignal(-1)
+	// Hover only repaints the highlight, keeping the sampled columns.
+	type plot struct {
+		values []traffic.Column
+		peak   int64
+	}
+	dots := ui.NewMemo(func() *plot {
+		v := a.metrics.Get().Columns(traffic.PlotSpan, max(2, int(width()/homeDotPitch+.5)))
+		d := &plot{values: v, peak: 1}
+		for _, b := range v {
+			d.peak = max(d.peak, b.Down+b.Up)
+		}
+		return d
+	})
+	grid := ui.Box().Key("traffic-grid").Label(a.tr("实时流量")).Focusable().Style(s.Width(s.Fill), s.Height(func() float32 {
+		return min(175, max(84, ui.Current().Size().Get().Height*.15))
+	}))
+	reset := func(in bool) {
+		if !in {
+			hover.Set(-1)
+		}
+	}
+	grid.OnHover(reset).OnFocus(reset).OnPointerMove(func(x, y float32) {
+		last := len(dots.Get().values) - 1
+		hover.Set(min(last, max(0, int(x/width()*float32(last)+.5))))
+	}).OnKey(func(k ui.KeyEvent) bool {
+		last, i := len(dots.Get().values)-1, hover.Peek()
+		switch k.Key {
+		case ui.KeyEscape:
+			hover.Set(-1)
+		case ui.KeyLeft, ui.KeyRight:
+			if i < 0 {
+				i = last
+			} else if k.Key == ui.KeyLeft {
+				i--
+			} else {
+				i++
+			}
+			hover.Set(min(last, max(0, i)))
+		default:
+			return false
+		}
+		return true
+	})
+	ui.Effect(func() {
+		_ = dots.Get()
+		_ = hover.Get()
+		grid.Repaint()
+	})
+	grid.Draw(func(p *ui.Painter, r ui.Rect) {
+		d := dots.Get()
+		if r.W < 8 || r.H < 8 {
 			return
 		}
-		disabled := a.networkDisabled(mode)
-		sw := switchControl("home-network-"+label, &on, a.tr(label), theme.Middle).
-			Tooltip(a.tr(label) + " · " + a.tr(mode)).Disabled(disabled)
-		if sw.Changed() && !disabled {
-			a.toggleNetwork(mode)
+		rows := max(2, int(r.H/homeDotPitch+.5))
+		dx, dy := (r.W-6)/float32(len(d.values)-1), (r.H-6)/float32(rows-1)
+		size := float32(homeDotDiameter)
+		active := hover.Get()
+		for x, b := range d.values {
+			level := float32(b.Down+b.Up) * float32(rows) / (float32(d.peak) * 1.1)
+			for y := range rows {
+				fill := min(1, max(0, level-float32(y)))
+				tone := pal.text.Alpha(.09 + fill*(.74-.25*float32(y)/float32(rows)))
+				if x == active {
+					tone = pal.success.Alpha(.24 + .76*fill)
+				}
+				p.Fill(ui.Rect{X: r.X + 3 + float32(x)*dx - size/2, Y: r.Y + r.H - 3 - float32(y)*dy - size/2, W: size, H: size}, tone, size/2)
+			}
 		}
+	})
+	grid.Children(func() {
+		ui.Dynamic(func() {
+			i, d := hover.Get(), dots.Get()
+			if i < 0 || i >= len(d.values) {
+				return
+			}
+			v := d.values[i]
+			label := a.tr("暂无流量数据")
+			if v.Sampled {
+				when := a.metrics.Get().Sampled.Add(-traffic.PlotSpan * time.Duration(len(d.values)-1-i) / time.Duration(len(d.values)))
+				label = when.Format("15:04:05") + "   ↓ " + formatBytes(v.Down) + "/s   ↑ " + formatBytes(v.Up) + "/s"
+			}
+			font := s.Of(s.FontSize(fontPx(12)), s.FontFeatures("tnum"))
+			w := min(width(), ui.Current().ShapeText(label, font, 0).Width+22)
+			left := min(width()-w, max(0, width()*float32(i)/float32(len(d.values)-1)-w/2))
+			ui.Text(label).Style(font, s.Position(s.Absolute), s.Top(0), s.Left(left), s.Width(w), s.Padding(6, 10), s.Background(pal.text), s.TextColor(pal.card), s.Radius(8), s.SingleLine(true), s.Ellipsis("…"))
+		})
 	})
 }

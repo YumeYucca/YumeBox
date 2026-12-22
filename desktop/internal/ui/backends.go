@@ -11,6 +11,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/backup"
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/google/uuid"
 )
@@ -51,7 +52,7 @@ func (a *workspace) saveBackend(id, name string, remove bool) {
 		}
 		return func() {
 			a.backends.Set(&list)
-			a.notice.Set("后端列表已保存")
+			a.settings.toast = "后端列表已保存"
 			a.invalidate()
 		}, nil
 	})
@@ -59,61 +60,60 @@ func (a *workspace) saveBackend(id, name string, remove bool) {
 
 func (a *workspace) backendList(pal *palette) {
 	list := *a.backends.Get()
-	workspaceRows(pal, a.tr("后端"), func() {
+	settingsGroup(pal, a.tr("后端"), "", func() {
 		if len(list) == 0 {
-			settingRow(pal, a.tr("暂无已保存后端"), "", nil)
+			settingRow(pal, a.tr("暂无已保存后端"), "", func() {})
 		}
 		for _, entry := range list {
 			entry := entry
 			settingRow(pal, entry.Name, entry.Endpoint, func() {
-				load := actionBtn("backend-load-"+entry.ID, a.tr("载入"), pal).Disabled(a.busy.Get())
-				if load.Clicked() {
+				load := actionBtn("backend-load-"+entry.ID, a.tr("载入"), pal).Disabled(a.busy)
+				load.OnClick(func() {
 					a.backendSelected, a.backendName = entry.ID, entry.Name
 					a.address.Set(entry.Endpoint)
 					a.secret.Set("")
-				}
-				del := actionBtn("backend-del-"+entry.ID, a.tr("删除"), pal).Disabled(a.busy.Get())
-				if del.Clicked() {
+				})
+				del := actionBtn("backend-del-"+entry.ID, a.tr("删除"), pal).Disabled(a.busy)
+				del.OnClick(func() {
 					a.saveBackend(entry.ID, "", true)
 					if a.backendSelected == entry.ID {
 						a.backendSelected, a.backendName = "", ""
 					}
-				}
+				})
 			})
 		}
-		workspaceRule(pal)
-		ui.Row(appCtx).Padding(12, 0).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
-			textField("backend-name", &a.backendName, a.tr("名称"), 180, pal)
-			ui.Row(appCtx).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
-				add := actionBtn("backend-add", a.tr("新增"), pal).Disabled(a.busy.Get())
-				if add.Clicked() {
-					a.saveBackend("", a.backendName, false)
+		settingRow(pal, a.tr("名称"), "", func() {
+			textField("backend-name", &a.backendName, a.tr("名称"), 260, pal)
+		})
+		ui.Row().Style(s.Gap(8), s.Padding(0, 0, 10, 0), s.Wrap(true), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+			add := actionBtn("backend-add", a.tr("新增"), pal).Disabled(a.busy)
+			add.OnClick(func() {
+				a.saveBackend("", a.backendName, false)
+			})
+			save := actionBtn("backend-save", a.tr("保存修改"), pal).Disabled(a.busy)
+			save.OnClick(func() {
+				if a.backendSelected == "" {
+					a.problem.Set("请先载入后端")
+				} else {
+					a.saveBackend(a.backendSelected, a.backendName, false)
 				}
-				save := actionBtn("backend-save", a.tr("保存修改"), pal).Disabled(a.busy.Get())
-				if save.Clicked() {
-					if a.backendSelected == "" {
-						a.problem.Set("请先载入后端")
-					} else {
-						a.saveBackend(a.backendSelected, a.backendName, false)
-					}
-				}
-				check := actionBtn("backend-check", a.tr("检查连接"), pal).Disabled(a.busy.Get())
-				if check.Clicked() {
-					client, err := controller.New(a.address.Peek(), a.secret.Peek())
-					if err != nil {
-						a.problem.Set(err.Error())
-					} else {
-						a.run("检查后端", func(ctx context.Context) (completion, error) {
-							_, err := client.Read(ctx)
-							if err != nil {
-								return nil, errors.Join(errors.New("检查失败"), err)
-							}
-							return func() {
-								a.notice.Set("后端认证成功")
-								a.invalidate()
-							}, nil
-						})
-					}
+			})
+			check := actionBtn("backend-check", a.tr("检查连接"), pal).Disabled(a.busy)
+			check.OnClick(func() {
+				client, err := controller.New(a.address.Peek(), a.secret.Peek())
+				if err != nil {
+					a.problem.Set(err.Error())
+				} else {
+					a.run("检查后端", func(ctx context.Context) (completion, error) {
+						_, err := client.Read(ctx)
+						if err != nil {
+							return nil, errors.Join(errors.New("检查失败"), err)
+						}
+						return func() {
+							a.settings.toast = "后端认证成功"
+							a.invalidate()
+						}, nil
+					})
 				}
 			})
 		})
