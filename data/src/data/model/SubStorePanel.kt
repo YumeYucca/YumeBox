@@ -32,7 +32,7 @@ enum class SubStorePanel(
     val displayName: String,
     private val host: String,
 ) {
-    Zashboard("Zashboard", "board.zash.run.place"),
+    Zashboard("Zashboard", "zephyruso.github.io/zashboard"),
     MetaCubeX("MetaCubeXD", "metacubex.github.io/metacubexd"),
     Yacd("Yacd", "yacd.haishan.me");
 
