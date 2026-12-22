@@ -32,12 +32,13 @@ func (c *Client) Rules(ctx context.Context) ([]Rule, error) {
 	return result.Rules, nil
 }
 
+var ErrRuleChanged = errors.New("规则已变化，请重新选择")
+
 func (c *Client) SetRuleDisabled(ctx context.Context, rule Rule, disabled bool) error {
 	// The endpoint identifies a rule only by position. Don't apply a stale
 	// selection after a profile reload has changed the order.
-	stale := errors.New("规则已变化，请刷新后重试")
 	if rule.Index == nil || *rule.Index < 0 || rule.Extra == nil {
-		return stale
+		return ErrRuleChanged
 	}
 	current, err := c.Rules(ctx)
 	if err != nil {
@@ -45,11 +46,11 @@ func (c *Client) SetRuleDisabled(ctx context.Context, rule Rule, disabled bool) 
 	}
 	i := *rule.Index
 	if i >= len(current) {
-		return stale
+		return ErrRuleChanged
 	}
 	r := current[i]
 	if r.Index == nil || *r.Index != i || r.Extra == nil || r.Type != rule.Type || r.Payload != rule.Payload || r.Proxy != rule.Proxy {
-		return stale
+		return ErrRuleChanged
 	}
 	if r.Extra.Disabled == disabled {
 		return nil

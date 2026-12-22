@@ -7,15 +7,26 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-const pipeSecurity = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)"
+// CreateFileW also requires FILE_READ_ATTRIBUTES when opening the pipe.
+// GENERIC_WRITE would grant FILE_CREATE_PIPE_INSTANCE to interactive users.
+const pipeClientAccess = windows.FILE_READ_DATA | windows.FILE_WRITE_DATA |
+	windows.FILE_READ_ATTRIBUTES | windows.READ_CONTROL | windows.SYNCHRONIZE
 
-type pipeConn struct{ handle windows.Handle }
+var pipeSecurity = fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x%x;;;IU)", pipeClientAccess)
+
+type pipeConn struct {
+	handle windows.Handle
+	once   sync.Once
+}
 
 func (c *pipeConn) Read(p []byte) (int, error) {
 	var n uint32
@@ -45,7 +56,14 @@ func (c *pipeConn) Write(p []byte) (int, error) {
 	return written, nil
 }
 
-func (c *pipeConn) Close() error { return windows.CloseHandle(c.handle) }
+func (c *pipeConn) Close() error {
+	var err error
+	c.once.Do(func() {
+		_ = windows.CancelIoEx(c.handle, nil)
+		err = windows.CloseHandle(c.handle)
+	})
+	return err
+}
 
 func dialIPC(ctx context.Context) (io.ReadWriteCloser, error) {
 	if err := ctx.Err(); err != nil {
@@ -55,19 +73,36 @@ func dialIPC(ctx context.Context) (io.ReadWriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	handle, err := windows.CreateFile(
-		name,
-		windows.GENERIC_READ|windows.GENERIC_WRITE,
-		0,
-		nil,
-		windows.OPEN_EXISTING,
-		0,
-		0,
-	)
-	if err != nil {
-		return nil, errors.Join(ErrUnavailable, err)
+	for attempt := 0; ; attempt++ {
+		handle, err := windows.CreateFile(name, pipeClientAccess,
+			0, nil, windows.OPEN_EXISTING, windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IDENTIFICATION, 0)
+		if errors.Is(err, windows.ERROR_PIPE_BUSY) && attempt < 10 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(20 * time.Millisecond):
+				continue
+			}
+		}
+		if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+			return nil, fmt.Errorf("当前用户无权连接内核服务 · %w", err)
+		}
+		if err != nil {
+			return nil, errors.Join(ErrUnavailable, err)
+		}
+		// Authenticate the server before disclosing the user's token.
+		sd, err := windows.GetSecurityInfo(handle, windows.SE_KERNEL_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+		if err != nil {
+			windows.CloseHandle(handle)
+			return nil, err
+		}
+		owner, _, err := sd.Owner()
+		if err != nil || owner == nil || !owner.IsWellKnown(windows.WinLocalSystemSid) {
+			windows.CloseHandle(handle)
+			return nil, errors.New("内核服务身份验证失败")
+		}
+		return &pipeConn{handle: handle}, nil
 	}
-	return &pipeConn{handle: handle}, nil
 }
 
 func listenPipe() (windows.Handle, error) {
@@ -75,17 +110,18 @@ func listenPipe() (windows.Handle, error) {
 	if err != nil {
 		return 0, err
 	}
-	var attrs *windows.SecurityAttributes
-	if sd, sdErr := windows.SecurityDescriptorFromString(pipeSecurity); sdErr == nil {
-		attrs = &windows.SecurityAttributes{
-			Length:             uint32(unsafe.Sizeof(windows.SecurityAttributes{})),
-			SecurityDescriptor: sd,
-		}
+	sd, err := windows.SecurityDescriptorFromString(pipeSecurity)
+	if err != nil {
+		return 0, err
+	}
+	attrs := &windows.SecurityAttributes{
+		Length:             uint32(unsafe.Sizeof(windows.SecurityAttributes{})),
+		SecurityDescriptor: sd,
 	}
 	return windows.CreateNamedPipe(
 		name,
 		windows.PIPE_ACCESS_DUPLEX,
-		windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT,
+		windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT|windows.PIPE_REJECT_REMOTE_CLIENTS,
 		windows.PIPE_UNLIMITED_INSTANCES,
 		64*1024,
 		64*1024,

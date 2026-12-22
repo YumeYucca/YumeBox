@@ -61,10 +61,10 @@ func (a *workspace) connectionData() *traffic.Metrics {
 	return a.metrics.Get()
 }
 
-func (a *workspace) connections(pal *palette) {
+func (a *workspace) connections(pal *palette, tab int) {
 	records := func() []connection.Record {
 		m := a.connectionData()
-		if a.connKind.Get() == 1 {
+		if tab == 1 {
 			return m.Closed
 		}
 		return m.Connections
@@ -81,8 +81,8 @@ func (a *workspace) connections(pal *palette) {
 		}
 		return nil
 	})
-	ui.Watch(func() bool { return selected.Get() != nil }, func(visible, wasVisible bool) {
-		if wasVisible && !visible {
+	ui.Watch(func() bool { return selected.Get() != nil }, func(visible, _ bool) {
+		if !visible && a.connFocus.Peek() != "" {
 			a.connFocus.Set("")
 		}
 	})
@@ -103,7 +103,6 @@ func (a *workspace) connections(pal *palette) {
 		ui.Effect(func() {
 			_ = a.connOrder.Get()
 			_ = a.connQuery.Get()
-			_ = a.connKind.Get()
 			scroll.ScrollTo(0, 0)
 		})
 		table.Children(func() {
@@ -139,7 +138,7 @@ func (a *workspace) connections(pal *palette) {
 						switch {
 						case strings.TrimSpace(a.connQuery.Get()) != "":
 							title, detail, scene = "没有匹配的连接", "尝试更换主机、进程或代理链关键词。", emptySceneSearch
-						case a.connKind.Get() == 1:
+						case tab == 1:
 							title, detail, scene = "暂无已关闭连接", "关闭连接后，记录会显示在这里。", emptySceneDone
 						case a.remote.Get():
 							detail = "外部控制器当前没有活动连接。"
@@ -154,7 +153,7 @@ func (a *workspace) connections(pal *palette) {
 	}, func() {
 		ui.Dynamic(func() {
 			if c := selected.Get(); c != nil {
-				a.connectionDetails(pal, c)
+				a.connectionDetails(pal, c, tab == 0)
 			}
 		})
 	})
@@ -176,7 +175,7 @@ func (a *workspace) connectionHeader(pal *palette, cols []connectionField, heigh
 	})
 }
 
-func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
+func (a *workspace) connectionDetails(pal *palette, c *connection.Record, active bool) {
 	m := c.Metadata
 	endpoint := func(host, port string) string {
 		if host != "" && port != "" {
@@ -190,7 +189,7 @@ func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
 	a.detail(pal, "规则", strings.TrimSpace(c.Rule+"  "+c.RulePayload))
 	amount := func(total, rate int64) string {
 		value := formatBytes(total)
-		if a.connKind.Get() == 0 {
+		if active {
 			value += "    " + formatBytes(rate) + "/s"
 		}
 		return value
@@ -208,7 +207,7 @@ func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
 	a.detail(pal, "目标地区", strings.Join(m.DestinationGeoIP, ", "))
 	a.detail(pal, "ASN", m.DestinationIPASN)
 	a.detail(pal, "进程路径", m.ProcessPath)
-	if a.connKind.Get() == 0 {
+	if active {
 		actionBtn("conn-close", a.tr("打断连接"), pal).Disabled(func() bool { return a.running(connectionTask) || a.connFrozen.Get() != nil }).OnClick(func() { a.closeConnection(c.ID) })
 	}
 }

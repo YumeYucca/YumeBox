@@ -11,6 +11,7 @@ import (
 
 const (
 	workspaceCardRadius = 24
+	listCardRadius      = 16
 	compactCardRadius   = 12
 	workspaceCardGap    = 12
 	workspaceSectionGap = 24

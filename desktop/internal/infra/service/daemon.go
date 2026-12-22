@@ -6,8 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"io"
+	"os"
 	"sync"
 	"time"
 
@@ -18,10 +18,11 @@ import (
 
 // daemon owns the single privileged kernel instance and answers IPC requests.
 type daemon struct {
-	token   string
+	bundle   string
+	token    string
 	userRoot string
-	closed bool
-	manager *process.Manager
+	closed   bool
+	manager  *process.Manager
 
 	op sync.Mutex // serializes launch, reload and stop
 
@@ -40,11 +41,14 @@ func newDaemon() (*daemon, error) {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, err
 	}
+	manager := process.New(root)
+	manager.Cleanup(root)
 	return &daemon{
-		token:   cfg.Token,
+		bundle:   cfg.Bundle,
+		token:    cfg.Token,
 		userRoot: cfg.UserRoot,
-		manager: process.New(root),
-		state:   model.State{Phase: model.IdlePhase},
+		manager:  manager,
+		state:    model.State{Phase: model.IdlePhase},
 	}, nil
 }
 
@@ -69,34 +73,27 @@ func (d *daemon) respond(req request) response {
 	if !authorize(d.token, req.Token) {
 		return response{Error: "内核服务鉴权失败"}
 	}
+	var state model.State
+	var err error
 	switch req.Command {
 	case cmdPing:
-		return response{OK:true, Protocol: protocolVersion}
+		return response{OK: true, Protocol: protocolVersion, Bundle: d.bundle}
 	case cmdStatus:
-		state := d.snapshot()
-		state.Secret = ""
-		return response{OK:true, State:&state}
+		state = d.snapshot()
 	case cmdLaunch:
-		state, err := d.launch(req.Spec)
-		if err != nil {
-			return response{Error: err.Error()}
-		}
-		return response{OK: true, State: &state}
+		state, err = d.launch(req.Spec)
 	case cmdReload:
-		state, err := d.reload(req.Started, req.Config)
-		if err != nil {
-			return response{Error: err.Error()}
-		}
-		return response{OK: true, State: &state}
+		state, err = d.reload(req.Started, req.Config)
 	case cmdStop:
-		state, err := d.stop(req.Started)
-		if err != nil {
-			return response{Error: err.Error()}
-		}
-		return response{OK: true, State: &state}
+		state, err = d.stop(req.Started)
 	default:
 		return response{Error: "未知的内核服务指令"}
 	}
+	if err != nil {
+		return response{Error: err.Error()}
+	}
+	state.Secret = ""
+	return response{OK: true, State: &state}
 }
 
 func (d *daemon) launch(spec *model.CoreSpec) (model.State, error) {
@@ -201,13 +198,14 @@ func serveConn(d *daemon, conn io.ReadWriteCloser) {
 		return
 	}
 	resp := d.respond(req)
-	err := writeMessage(conn, resp)
+	// Wait until the client has consumed the reply before closing the pipe.
+	// The launch client holds this connection open until it releases the core.
+	if err := writeMessage(conn, resp); err == nil {
+		var end [1]byte
+		_, _ = conn.Read(end[:])
+	}
 	if req.Command == cmdLaunch && resp.OK {
 		started := resp.State.Started
-		if err == nil {
-			var end [1]byte
-			_, _ = conn.Read(end[:])
-		}
 		_, _ = d.stop(started)
 	}
 }

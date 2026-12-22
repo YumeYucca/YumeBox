@@ -24,7 +24,6 @@ func init() {
 		"square":           lucide.Square(),
 		"play-filled":      glyph("home-play"),
 		"square-filled":    glyph("home-stop"),
-		"redo-dot":         lucide.RotateCw(),
 		"zap":              lucide.Zap(),
 		"sparkles":         lucide.Sparkles(),
 		"atom":             lucide.Atom(),

@@ -28,19 +28,25 @@ const (
 	maxMessage = 64 << 20
 
 	protocolVersion = 2
-	cmdPing   = "ping"
-	cmdStatus = "status"
-	cmdLaunch = "launch-v2"
-	cmdReload = "reload"
-	cmdStop   = "stop"
+	cmdPing         = "ping"
+	cmdStatus       = "status"
+	cmdLaunch       = "launch-v2"
+	cmdReload       = "reload"
+	cmdStop         = "stop"
 )
 
 // ErrUnavailable reports that the service IPC endpoint is absent or refused
 // the connection, meaning no privileged service is running for this user.
 var ErrUnavailable = errors.New("内核服务未运行")
 
+// A background kernel retry must respect the user's authorization decision.
+var (
+	ErrElevationCanceled = errors.New("已取消管理员授权")
+	ErrElevationDenied   = errors.New("管理员授权被拒绝")
+)
+
 type request struct {
-	Started time.Time `json:"started,omitzero"`
+	Started time.Time       `json:"started,omitzero"`
 	Token   string          `json:"token"`
 	Command string          `json:"command"`
 	Spec    *model.CoreSpec `json:"spec,omitempty"`
@@ -48,18 +54,19 @@ type request struct {
 }
 
 type response struct {
-	Protocol int `json:"protocol,omitempty"`
-	OK     bool                 `json:"ok"`
-	Error  string               `json:"error,omitempty"`
-	Status *model.ServiceStatus `json:"status,omitempty"`
-	State  *model.State         `json:"state,omitempty"`
+	Bundle   string       `json:"bundle,omitempty"`
+	Protocol int          `json:"protocol,omitempty"`
+	OK       bool         `json:"ok"`
+	Error    string       `json:"error,omitempty"`
+	State    *model.State `json:"state,omitempty"`
 }
 
 // installConfig is the root-only service configuration written by the
 // elevated installer. The GUI keeps the same token in its user data directory
 // (mode 0600) and presents it on every RPC.
 type installConfig struct {
-	Token string `json:"token"`
+	Bundle   string `json:"bundle"`
+	Token    string `json:"token"`
 	UserRoot string `json:"userRoot"`
 }
 

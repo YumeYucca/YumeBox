@@ -27,7 +27,6 @@ func Launch() error {
 	}
 	db, err := store.Open(root)
 	if err != nil {
-		db.Close()
 		return err
 	}
 	a, err := openWorkspace(db, assetsDir())

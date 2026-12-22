@@ -150,36 +150,35 @@ var (
 	navMotion  = ui.Animation{Duration: 135 * time.Millisecond, Ease: ui.EaseOut}
 )
 
-// Keep a single live page. Only navigation restarts the entrance, even when
-// the contents update mid-flight (live traffic, search results, form edits).
-func pageEntrance[T comparable](location func() T) s.Attr {
-	return pageSlide(location, func(_, _ T) (float32, float32) { return 0, 7 })
-}
-
-func pageSlide[T comparable](location func() T, offset func(T, T) (float32, float32)) s.Attr {
-	x := ui.NewAnimated(0, pageMotion)
-	y := ui.NewAnimated(0, pageMotion)
-	opacity := ui.NewAnimated(1, pageMotion)
+func pageBody[T comparable](maxWidth float32, location func() T, backward func(next, prev T) bool, content func(T)) {
+	var prev T
+	var shift float32
 	initial := true
-	ui.Watch(location, func(next, prev T) {
-		if initial {
-			initial = false
-			return
-		}
-		dx, dy := offset(next, prev)
-		x.Jump(dx)
-		x.Set(0)
-		y.Jump(dy)
-		y.Set(0)
-		opacity.Jump(.32)
-		opacity.Set(1)
+	slide := ui.Animate(&ui.Transition{
+		Pose: true, Opacity: true,
+		Animation: ui.Animation{Spring: ui.SpringOptions{Duration: 350 * time.Millisecond, Bounce: .1}},
 	})
-	return s.Of(ui.LivePose(ui.AnimatedPose{X: x, Y: y}), ui.LiveOpacity(opacity))
-}
-
-func pageBody(maxWidth float32, entrance s.Attr, content func()) {
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.MaxWidth(maxWidth), s.AlignSelf(s.Center), s.Gap(12), entrance).
-		Children(func() { ui.Dynamic(content) })
+	// The outgoing page leaves in the direction of this navigation, even
+	// when the user reverses direction before its entrance has settled.
+	ui.Column().Style(
+		s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.MaxWidth(maxWidth), s.AlignSelf(s.Center), s.Overflow(s.Clip),
+	).ChildExit(s.Dynamic(func() s.Attr {
+		return s.Of(s.TranslatePercent(-shift, 0), s.Opacity(0))
+	})).Children(func() {
+		ui.DynamicOn(location, func(next T) {
+			page := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Gap(12), s.Exit(s.Opacity(0)), slide)
+			if !initial {
+				shift = 30
+				if backward(next, prev) {
+					shift = -shift
+				}
+				page.Style(s.Enter(s.TranslatePercent(shift, 0), s.Opacity(0)))
+			}
+			prev, initial = next, false
+			// Data changes may rebuild content without restarting the slide.
+			page.Children(func() { ui.Dynamic(func() { content(next) }) })
+		})
+	})
 }
 
 func navSelection(pal *palette, selected func() bool) {

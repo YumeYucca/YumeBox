@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -41,19 +40,29 @@ func systemLease(ctx context.Context, port int) (Lease, error) {
 	if service == "" {
 		return Lease{}, errors.New("找不到活动的网络服务")
 	}
-	lease := Lease{Backend: "systemconfiguration"}
+	// Apply all schemes and suspend PAC/discovery in a single authorized commit.
+	values := map[string]any{"ProxyAutoConfigEnable": 0, "ProxyAutoDiscoveryEnable": 0}
 	for _, scheme := range []string{"HTTP", "HTTPS", "SOCKS"} {
-		for _, field := range []struct{ suffix, value string }{{"Proxy", strconv.Quote("127.0.0.1")}, {"Port", strconv.Itoa(port)}, {"Enable", "1"}} {
-			lease.Changes = append(lease.Changes, Setting{Group: service, Key: scheme + field.suffix, Applied: field.value})
-		}
+		values[scheme+"Proxy"] = "127.0.0.1"
+		values[scheme+"Port"] = port
+		values[scheme+"Enable"] = 1
 	}
-	return lease, nil
+	data, err := json.Marshal(values)
+	return Lease{Backend: "systemconfiguration", Changes: []Setting{{Group: service, Key: "all", Applied: string(data)}}}, err
 }
 func (l Lease) read(ctx context.Context, c Setting) (string, error) {
 	if l.Backend != "systemconfiguration" {
 		return "", errors.New("无效的 macOS 代理记录")
 	}
 	value, err := macNetwork(ctx, "get", c.Group, c.Key)
+	if err == nil && c.Key == "all" {
+		var values map[string]any
+		if err := json.Unmarshal([]byte(value), &values); err != nil {
+			return "", err
+		}
+		data, err := json.Marshal(values)
+		return string(data), err
+	}
 	if err == nil && !json.Valid([]byte(value)) {
 		return "", errors.New("无法读取代理设置")
 	}

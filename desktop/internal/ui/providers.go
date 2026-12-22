@@ -17,6 +17,11 @@ import (
 
 type providerTarget struct{ kind, name string }
 
+type providerList struct {
+	items                      []model.Provider
+	proxiesFailed, rulesFailed bool
+}
+
 func (a *workspace) refreshProviders(targets []providerTarget) {
 	client := a.client
 	if client == nil {
@@ -34,7 +39,7 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 	a.run(scope, "刷新外部资源", func(ctx context.Context) (completion, error) {
 		done, total := 0, len(targets)
 		// nil means providers have not been read for this controller yet.
-		list := []model.Provider{}
+		list := providerList{items: []model.Provider{}}
 		var errs error
 		for _, kind := range []string{providers.Proxies, providers.Rules} {
 			names := updated[kind]
@@ -46,17 +51,18 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 					}
 				})
 			})
-			if part != nil {
-				list = append(list, part...)
+			// An update can fail even though the subsequent listing succeeded.
+			if kind == providers.Proxies {
+				list.proxiesFailed = part == nil
+			} else {
+				list.rulesFailed = part == nil
 			}
+			list.items = append(list.items, part...)
 			errs = errors.Join(errs, err)
 			done += len(names)
 			if ctx.Err() != nil {
 				return nil, errors.Join(errs, ctx.Err())
 			}
-		}
-		if len(list) == 0 && errs != nil {
-			return nil, errs
 		}
 		var snap *proxy.Snapshot
 		var readErr error
@@ -77,13 +83,13 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 	})
 }
 
-func sameProviderRows(a, b []model.Provider) bool {
-	if (a == nil) != (b == nil) {
+func sameProviderRows(a, b providerList) bool {
+	if (a.items == nil) != (b.items == nil) || a.proxiesFailed != b.proxiesFailed || a.rulesFailed != b.rulesFailed {
 		return false
 	}
-	return slices.EqualFunc(a, b, func(x, y model.Provider) bool {
+	return slices.EqualFunc(a.items, b.items, func(x, y model.Provider) bool {
 		return x.Name == y.Name && x.Kind == y.Kind && x.VehicleType == y.VehicleType &&
-			x.Behavior == y.Behavior && x.UpdatedAt == y.UpdatedAt &&
+			x.Behavior == y.Behavior && x.Format == y.Format && x.UpdatedAt == y.UpdatedAt &&
 			x.RuleCount == y.RuleCount && len(x.Proxies) == len(y.Proxies)
 	})
 }
@@ -92,24 +98,34 @@ func providerUpdateTarget(item model.Provider) (providerTarget, bool) {
 	return providerTarget{kind: item.Kind, name: item.Name}, strings.EqualFold(item.VehicleType, "http")
 }
 
-func (a *workspace) providerGroups(items []model.Provider) []resourceGroup {
-	proxies := resourceGroup{icon: "server", title: a.tr("代理集合")}
-	rules := resourceGroup{icon: "list", title: a.tr("规则集合")}
-	for _, item := range items {
-		group, count := &proxies, len(item.Proxies)
-		detail := item.VehicleType
-		if item.Kind == providers.Rules {
-			group, count = &rules, item.RuleCount
-			if item.Behavior != "" {
-				detail += " · " + item.Behavior
-			}
+func (a *workspace) providerGroups(list providerList) []resourceGroup {
+	proxies := resourceGroup{icon: "server", title: a.tr("代理集合"), failed: list.proxiesFailed}
+	rules := resourceGroup{icon: "list", title: a.tr("规则集合"), failed: list.rulesFailed}
+	for _, item := range list.items {
+		group, count, label := &proxies, len(item.Proxies), a.tr("节点数量")
+		var details []string
+		switch strings.ToLower(item.VehicleType) {
+		case "file":
+			details = append(details, a.tr("本地文件"))
+		case "inline":
+			details = append(details, a.tr("内联"))
+		case "":
+		default:
+			details = append(details, item.VehicleType)
 		}
-		if updated := displayTime(item.UpdatedAt); updated != "" {
-			detail += " · " + updated
+		if item.Kind == providers.Rules {
+			group, count, label = &rules, item.RuleCount, a.tr("规则数量")
+			if item.Behavior != "" {
+				details = append(details, item.Behavior)
+			}
+			if item.Format != "" {
+				details = append(details, strings.ToUpper(item.Format))
+			}
 		}
 		entry := resourceEntry{
 			scope: providerTask | snapshotTask, key: "provider-" + item.Kind + "-" + item.Name, name: item.Name,
-			badge: strconv.Itoa(count), detail: detail,
+			vehicle: item.VehicleType, value: label + "  " + strconv.Itoa(count),
+			detail: strings.Join(details, " · "), note: displayTime(item.UpdatedAt),
 		}
 		if target, ok := providerUpdateTarget(item); ok {
 			entry.update = func() { a.refreshProviders([]providerTarget{target}) }

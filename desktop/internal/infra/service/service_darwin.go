@@ -61,11 +61,11 @@ func launchctl(ctx context.Context, args ...string) (string, error) {
 	return text, nil
 }
 
-func installOSService(exe string) error {
+func installOSService(exe string, cfg installConfig) error {
 	if _, err := exec.LookPath("launchctl"); err != nil {
 		return errors.New("系统中没有 launchctl，无法安装 LaunchDaemon")
 	}
-	exe, err := stageBinaries(exe)
+	exe, err := stageBinaries(exe, cfg)
 	if err != nil {
 		return err
 	}

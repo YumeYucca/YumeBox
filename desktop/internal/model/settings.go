@@ -18,6 +18,13 @@ func ValidNetwork(mode string) bool {
 func UsesTun(mode string) bool         { return mode == Tun || mode == SystemTun }
 func UsesSystemProxy(mode string) bool { return mode == System || mode == SystemTun }
 
+func WithoutTun(mode string) string {
+	if !UsesTun(mode) {
+		return mode
+	}
+	return NetworkMode(UsesSystemProxy(mode), false)
+}
+
 func NetworkMode(system, tun bool) string {
 	switch {
 	case system && tun:
@@ -79,7 +86,7 @@ type Settings struct {
 func Defaults() Settings {
 	return Settings{
 		Tunnel:     TunnelSettings{MTU: 1500, Stack: "gvisor"},
-		Appearance: Appearance{Language: "System"}, Order: "原始顺序", Layout: "卡片", Network: System, Port: 7890, Theme: "跟随系统", Material: "system", Accent: "#006DE0", FontWeight: 400, FontSize: DefaultFontSize, Kernel: KernelAlpha, Tray: true, AutoStart: true, SidebarWidth: DefaultSidebarWidth,
+		Appearance: Appearance{Language: "System"}, Order: "原始顺序", Layout: "卡片", Network: CoreOnly, Port: 7890, Theme: "跟随系统", Material: "system", Accent: "#006DE0", FontWeight: 400, FontSize: DefaultFontSize, Kernel: KernelAlpha, Tray: true, AutoStart: true, SidebarWidth: DefaultSidebarWidth,
 	}
 }
 

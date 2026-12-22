@@ -155,7 +155,7 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 		settings.Normalize()
 		fallback := ""
 		if model.UsesTun(settings.Network) && !a.tunAvailable(settings.Kernel) {
-			settings.Network = model.NetworkMode(model.UsesSystemProxy(settings.Network), false)
+			settings.Network = model.WithoutTun(settings.Network)
 			fallback = " · 当前环境不支持 TUN，已改用" + settings.Network
 		}
 		list := previous.Backends
@@ -182,7 +182,8 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 			st := a.core.Snapshot()
 			return func() { a.bind(nil, nil, st, false) }, err
 		}
-		if err := a.db.Commit(ctx, model.RestoreState{Snapshot: previous, Profiles: next, Settings: settings, Backends: list}); err != nil {
+		version, err := a.settingsSvc.Restore(ctx, model.RestoreState{Snapshot: previous, Profiles: next, Settings: settings, Backends: list})
+		if err != nil {
 			if state.Phase == engine.Running {
 				undo, e := a.launch(a.background, old, oldKey, cfg)
 				return undo, errors.Join(err, e)
@@ -197,6 +198,9 @@ func (a *workspace) restore(incoming backup.Bundle, merge bool) {
 			}
 			a.restartAt = time.Time{}
 			clear(a.nextCheck)
+			a.settingsVersion = version
+			a.settings.saveGen++
+			a.settings.networkRestart = false
 			a.cfg.Set(settings)
 			a.theme(settings)
 			a.order.Set(settings.Order)

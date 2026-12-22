@@ -14,9 +14,10 @@ func (a *workspace) scheduleSettingsSave() {
 	a.settings.saveGen++
 	gen := a.settings.saveGen
 	a.after(200*time.Millisecond, func() {
-		if a.settings.saveGen != gen {
+		if a.settings.saveGen != gen || a.background.Err() != nil {
 			return
 		}
+		version := a.settingsVersion
 		next := a.preferences()
 		currentLogin := a.openAtLogin
 		if a.settings.loginPending {
@@ -28,8 +29,11 @@ func (a *workspace) scheduleSettingsSave() {
 		a.workers.Add(1)
 		go func() {
 			defer a.workers.Done()
-			err := a.settingsSvc.Save(a.background, next, currentLogin, openAtLogin)
+			err := a.settingsSvc.Save(a.background, version, next, currentLogin, openAtLogin)
 			a.update(func() {
+				if version != a.settingsVersion {
+					return
+				}
 				if err != nil {
 					if currentLogin != openAtLogin && a.openAtLogin == openAtLogin {
 						a.openAtLogin = currentLogin

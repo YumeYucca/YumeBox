@@ -5,6 +5,7 @@ package process
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -24,49 +25,60 @@ import (
 // Manager launches official Mihomo processes and owns their live handles.
 type Manager struct {
 	Root string
-
-	mu   sync.Mutex
-	pids map[uint32]bool
 }
 
-func New(root string) *Manager {
-	return &Manager{Root: root, pids: map[uint32]bool{}}
+// A data directory owns one kernel. PID reuse must never turn a stale record
+// into permission to stop another copy of Mihomo.
+type childRecord struct {
+	Owner   int
+	PID     int
+	Started int64
+	Kernel  string
 }
 
-// Cleanup terminates kernels left behind by a previous run (crash, forced
-// kill, old binary). Only bundled Mihomo binaries in the assets directory
-// are considered, so unrelated proxy clients are never touched.
-func Cleanup(assets string) {
-	executables := []string{
-		filepath.Join(assets, kernel.BinaryName(model.KernelAlpha)),
-		filepath.Join(assets, kernel.BinaryName(model.KernelMeta)),
-	}
-	for _, exe := range executables {
-		terminateStale(exe, nil)
-	}
-}
+func New(root string) *Manager { return &Manager{Root: root} }
 
-func (m *Manager) track(pid int, live bool) {
-	if pid <= 0 {
+func (m *Manager) Cleanup(assets string) {
+	data, err := os.ReadFile(m.recordPath())
+	if err != nil {
 		return
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if live {
-		m.pids[uint32(pid)] = true
-	} else {
-		delete(m.pids, uint32(pid))
+	var child childRecord
+	if json.Unmarshal(data, &child) != nil || child.PID <= 0 || child.Started <= 0 || child.Owner <= 0 ||
+		(child.Kernel != model.KernelAlpha && child.Kernel != model.KernelMeta) {
+		return
 	}
+	if ownerStart := processStart(child.Owner); ownerStart != 0 && ownerStart <= child.Started {
+		return
+	}
+	terminateStale(filepath.Join(assets, kernel.BinaryName(child.Kernel)), child)
 }
 
-func (m *Manager) livePIDs() map[uint32]bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make(map[uint32]bool, len(m.pids))
-	for pid := range m.pids {
-		out[pid] = true
+func (m *Manager) recordPath() string {
+	return filepath.Join(m.Root, "logs", "managed-core.json")
+}
+
+// Crash recovery is a fallback for the OS parent-death signal or job object.
+// If the OS cannot identify this child, never guess from its name.
+func (m *Manager) track(pid int, branch string) func() {
+	started := processStart(pid)
+	if started == 0 {
+		return func() {}
 	}
-	return out
+	path := m.recordPath()
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".managed-core-*")
+	if err != nil {
+		return func() {}
+	}
+	defer os.Remove(tmp.Name())
+	err = json.NewEncoder(tmp).Encode(childRecord{Owner: os.Getpid(), PID: pid, Started: started, Kernel: branch})
+	if closeErr := tmp.Close(); err != nil || closeErr != nil {
+		return func() {}
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return func() {}
+	}
+	return func() { _ = os.Remove(path) }
 }
 
 // waitPort waits for a killed stale kernel to release the port.
@@ -125,7 +137,6 @@ func tail(path string) string {
 }
 
 func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	terminateStale(spec.Executable, m.livePIDs())
 	if err := waitPort(spec.State.Port, 2*time.Second); err != nil {
 		return nil, fmt.Errorf("端口 %d 已被占用", spec.State.Port)
 	}
@@ -153,10 +164,10 @@ func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(p
 	releaseProcess := attachAfterStart(cmd)
 	done := make(chan struct{})
 	p := &live{spec: spec, alive: true, cmd: cmd, done: done, config: spec.Config, client: client, log: logPath}
-	m.track(cmd.Process.Pid, true)
+	untrack := m.track(cmd.Process.Pid, spec.Kernel)
 	go func() {
 		_ = cmd.Wait()
-		m.track(cmd.Process.Pid, false)
+		untrack()
 		releaseProcess()
 		_ = logFile.Close()
 		close(done)
@@ -195,22 +206,34 @@ func (p *live) ready(ctx context.Context) error {
 	defer cancel()
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
+	waitingForTun := false
 	for {
 		select {
 		case <-p.done:
 			return errors.New("内核提前退出")
 		case <-ctx.Done():
+			if waitingForTun && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return fmt.Errorf("内核未能启用 TUN · %w", ctx.Err())
+			}
 			return fmt.Errorf("等待内核就绪 · %w", ctx.Err())
 		case <-ticker.C:
 			attempt, attemptCancel := context.WithTimeout(ctx, time.Second)
-			var status struct{ Tun struct{ Enable bool } }
+			var status struct {
+				MixedPort int `json:"mixed-port"`
+				Tun       struct{ Enable bool }
+			}
 			err := p.client.Configs(attempt, &status)
 			attemptCancel()
 			if err != nil {
 				continue
 			}
-			if p.spec.State.Mode == model.Tun && !status.Tun.Enable {
-				return errors.New("内核未能启用 TUN")
+			if status.MixedPort != p.spec.State.Port {
+				continue
+			}
+			// Mihomo opens the mixed listener before creating the TUN adapter.
+			waitingForTun = model.UsesTun(p.spec.State.Mode) && !status.Tun.Enable
+			if waitingForTun {
+				continue
 			}
 			conn, dialErr := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p.spec.State.Port), time.Second)
 			if dialErr != nil {

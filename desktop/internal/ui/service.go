@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/features/kernels"
 	"github.com/YumeYucca/YumeBox/internal/model"
 
 	s "github.com/egoist/mygo/style"
@@ -24,7 +24,7 @@ func (a *workspace) probeService() {
 	a.workers.Add(1)
 	go func() {
 		defer a.workers.Done()
-		status := a.serviceSvc.Status()
+		status := a.kernels.Status()
 		a.update(func() {
 			a.serviceProbing.Set(false)
 			if a.serviceChecked != checked || a.activeJob(serviceTask) != nil {
@@ -46,7 +46,9 @@ func (a *workspace) serviceStatusText(status model.ServiceStatus) string {
 	switch {
 	case !status.Supported:
 		return "当前平台不支持内核服务"
-	case status.Running:
+	case status.NeedsRepair:
+		return "内核服务需要修复"
+	case status.Ready():
 		return "运行中"
 	case status.Installed:
 		return "已停止"
@@ -55,39 +57,54 @@ func (a *workspace) serviceStatusText(status model.ServiceStatus) string {
 	}
 }
 
-func (a *workspace) runServiceAction(title, toast string, action func(context.Context) error) {
-	a.run(runtimeTask|serviceTask, title, func(ctx context.Context) (completion, error) {
-		if err := action(ctx); err != nil {
-			return nil, err
-		}
-		status := a.serviceSvc.Status()
+func serviceScope(action kernels.ServiceAction, local model.State) taskScope {
+	scope := runtimeTask | serviceTask
+	if action != kernels.Uninstall && kernels.Managed(local) {
+		scope |= libraryTask // relaunch reads the selected profile
+	}
+	return scope
+}
+
+func (a *workspace) serviceBlocked(action kernels.ServiceAction) func() bool {
+	return func() bool { return a.running(serviceScope(action, a.local.Get())) }
+}
+
+func (a *workspace) runServiceAction(title, toast string, action kernels.ServiceAction) {
+	local := a.local.Peek()
+	a.run(serviceScope(action, local), title, func(ctx context.Context) (completion, error) {
+		result, err := a.kernels.ChangeService(ctx, action, local)
 		return func() {
-			a.serviceStatus.Set(status)
+			a.serviceStatus.Set(result.Status)
 			a.serviceChecked = time.Now()
-			if toast != "" {
+			if result.Stopped != nil {
+				a.bind(nil, nil, *result.Stopped, false)
+			}
+			if result.Uninstalled {
+				mode := a.cfg.Peek().Network
+				if model.UsesTun(mode) {
+					a.restartAt = time.Time{}
+					a.setNetworkMode(model.WithoutTun(mode))
+				}
+				if a.resume != nil && model.UsesTun(a.resume.settings.Network) {
+					a.resume = nil
+				}
+			} else if result.Stopped != nil && err == nil && !a.stopPending && ctx.Err() == nil {
+				a.launchCurrent()
+			}
+			if err == nil {
 				a.settings.toast.Set(a.tr(toast))
 			}
-		}, nil
+		}, err
 	})
 }
 
 func (a *workspace) uninstallService() {
-	local := a.local.Peek()
-	a.runServiceAction(a.tr("正在卸载内核服务"), "内核服务已卸载", func(ctx context.Context) error {
-		if local.Phase == engine.Running && model.UsesTun(local.Mode) {
-			if err := a.core.Stop(); err != nil {
-				return err
-			}
-			state := a.core.Snapshot()
-			a.update(func() { a.bind(nil, nil, state, false) })
-		}
-		return a.serviceSvc.Uninstall(ctx)
-	})
+	a.runServiceAction(a.tr("正在卸载内核服务"), "内核服务已卸载", kernels.Uninstall)
 }
 
 func (a *workspace) confirmServiceUninstall() {
 	a.settings.confirm = &confirmation{
-		open: true, title: a.tr("卸载内核服务？"), detail: a.tr("卸载后 TUN 模式将无法通过系统服务运行。"),
+		open: true, title: a.tr("卸载内核服务？"), detail: a.tr("卸载会停止服务托管的内核，并关闭 TUN。"),
 		action: a.tr("卸载"),
 		run:    a.uninstallService,
 	}
@@ -105,7 +122,7 @@ func (a *workspace) settingsServicePage(pal *palette) {
 			if branch == current {
 				settingRow(pal, label, "", func() {
 					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-						ui.Icon(symbols["check"]).Style(s.FontSize(15), s.TextColor(pal.accent))
+						ui.Icon(symbols["check"]).Style(s.FontSize(fontPx(15)), s.TextColor(pal.accent))
 						ui.Text(a.tr("当前")).Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
 					})
 				})
@@ -123,6 +140,9 @@ func (a *workspace) settingsServicePage(pal *palette) {
 	})
 	settingsGroup(pal, a.tr("内核服务"), "", func() {
 		detail := status.Detail
+		if detail == a.serviceStatusText(status) {
+			detail = ""
+		}
 		if detail != "" {
 			detail = a.tr(detail)
 		}
@@ -131,38 +151,35 @@ func (a *workspace) settingsServicePage(pal *palette) {
 				return
 			}
 			if status.Installed {
-				var restart ui.Element
-				if status.Running {
-					restart = actionBtn("service-restart", a.tr("重启内核服务"), pal)
-				} else {
-					restart = primaryBtn("service-start", a.tr("重启内核服务"), pal)
+				var button ui.Element
+				title, toast, action := "正在重启内核服务", "内核服务已重启", kernels.Restart
+				switch {
+				case status.NeedsRepair:
+					button = primaryBtn("service-repair", a.tr("修复内核服务"), pal)
+					title, toast, action = "正在请求管理员权限以修复内核服务", "内核服务已修复", kernels.Install
+				case status.Ready():
+					button = actionBtn("service-restart", a.tr("重启内核服务"), pal)
+				default:
+					button = primaryBtn("service-start", a.tr("启动内核服务"), pal)
+					title = "正在启动内核服务"
 				}
-				restart = restart.Disabled(a.blocked(runtimeTask))
-				restart.OnClick(func() {
-					title := "正在重启内核服务"
-					if !status.Running {
-						title = "正在启动内核服务"
-					}
-					a.runServiceAction(a.tr(title), "内核服务已重启", a.serviceSvc.Restart)
+				button.Disabled(a.serviceBlocked(action)).OnClick(func() {
+					a.runServiceAction(a.tr(title), toast, action)
 				})
-				remove := actionBtn("service-uninstall", a.tr("卸载内核服务"), pal).Disabled(a.blocked(runtimeTask))
+				remove := actionBtn("service-uninstall", a.tr("卸载内核服务"), pal).Disabled(a.serviceBlocked(kernels.Uninstall))
 				remove.OnClick(func() { a.confirmServiceUninstall() })
 				return
 			}
-			install := primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.blocked(runtimeTask))
+			install := primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.serviceBlocked(kernels.Install))
 			install.OnClick(func() {
-				a.runServiceAction(a.tr("正在安装内核服务"), "内核服务已安装", a.serviceSvc.Install)
+				a.runServiceAction(a.tr("正在安装内核服务"), "内核服务已安装", kernels.Install)
 			})
-		})
-		settingRow(pal, a.tr("刷新状态"), "", func() {
-			refresh := actionBtn("service-refresh", a.tr("刷新状态"), pal).Disabled(func() bool { return a.running(serviceTask) || a.serviceProbing.Get() })
-			refresh.OnClick(func() { a.probeService() })
 		})
 	})
 	ui.Column().Style(s.Gap(8)).Children(func() {
 		ui.Text(a.tr("通过系统服务以管理员权限托管内核。TUN 模式自动通过内核服务运行，其他模式仍使用当前用户进程。")).
 			Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
-		ui.Text(a.tr("安装、重启和卸载时会请求系统管理员授权。")).
+		ui.Text(a.tr("首次开启 TUN 时会自动请求管理员授权，安装或修复内核服务。服务可用后无需再次授权。")).
 			Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
 	})
 }

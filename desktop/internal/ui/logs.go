@@ -127,7 +127,7 @@ func (a *workspace) logFilters(pal *palette, wide bool) {
 	case 2:
 		key, icon, title = "event-export", "up", a.tr("导出日志")
 		disabled = a.blocked(dialogTask)
-		run = func() { a.exportEvents(a.logRows()) }
+		run = func() { a.exportEvents(a.logRows(source)) }
 	}
 	if wide {
 		width := logFilterWidth()
@@ -180,9 +180,8 @@ type logRow struct {
 	ordinal int
 }
 
-func (a *workspace) logRows() []logRow {
+func (a *workspace) logRows(source int) []logRow {
 	snapshot := a.logData()
-	source := a.logsSource.Get()
 	level, kind := a.logsLevel.Get(), a.logsFilter.Get()
 	query := strings.TrimSpace(a.logsQuery.Get())
 	rows := make([]logRow, 0, len(snapshot.core)+len(snapshot.events))
@@ -230,16 +229,15 @@ func (a *workspace) logRows() []logRow {
 	return rows
 }
 
-func (a *workspace) logsPage(pal *palette) {
-	rows := ui.NewMemoFunc(a.logRows, slices.Equal)
+func (a *workspace) logsPage(pal *palette, source int) {
+	rows := ui.NewMemoFunc(func() []logRow { return a.logRows(source) }, slices.Equal)
 	selected := ui.NewSignal(logRow{})
 	scroll := ui.NewScrollState()
 	type filters struct {
-		source             int
 		kind, level, query string
 	}
 	ui.Watch(func() filters {
-		return filters{a.logsSource.Get(), a.logsFilter.Get(), a.logsLevel.Get(), a.logsQuery.Get()}
+		return filters{a.logsFilter.Get(), a.logsLevel.Get(), a.logsQuery.Get()}
 	}, func(_, _ filters) {
 		selected.Set(logRow{})
 		scroll.ScrollTo(0, 0)
@@ -251,7 +249,11 @@ func (a *workspace) logsPage(pal *palette) {
 		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 			scrollViewport(scroll, func() ui.Element {
 				list := ui.List(rows, func(item logRow) logRow { return item }, func(item logRow, r ui.ListRow) { logCard(pal, item, r) })
-				list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).KeepOffset(func() bool { return scroll.Y() < 1 }).EstimatedRowHeight(fontPx(84)).RowLabel(func(item logRow) string { return item.level + " " + item.message })
+				list.Style(s.Padding(pageInset), s.Gap(workspaceCardGap)).
+					Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).
+					KeepOffset(func() bool { return scroll.Y() < 1 }).
+					EstimatedRowHeight(36 + fontPx(40)).
+					RowLabel(func(item logRow) string { return item.level + " " + item.message })
 				return list.Element.Key("log-list")
 			})
 		})
@@ -282,20 +284,22 @@ func logCard(pal *palette, item logRow, r ui.ListRow) {
 	case "error":
 		color = pal.danger
 	}
-	ui.Column().Style(s.Padding(0, pageInset, 8, pageInset)).Children(func() {
-		ui.Column().Style(s.Gap(7), s.Padding(12, 16), s.Radius(compactCardRadius)).MaterialFunc(func() ui.Material {
-			if r.Selected() {
-				return cardSurface{selection: pal}
-			}
-			return cardSurface{fill: pal.chip, hover: pal.rowHover}
-		}).Children(func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(10)).Children(func() {
-				ui.Text(strings.ToUpper(item.level)).Style(s.FontSize(fontPx(11)), s.FontWeight(650), s.TextColor(color), s.Background(color.Alpha(.11)), s.Radius(6), s.Padding(3, 7), s.NoShrink(true))
-				ui.Text(item.source).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…"))
-				ui.Text(item.time.Format("15:04:05.000")).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.FontFeatures("tnum"), s.NoShrink(true)).Tooltip(item.time.Format(time.DateTime))
-			})
-			ui.Text(item.message).Style(s.FontSize(fontPx(13.5)), s.TextColor(pal.text), s.LineHeight(1.4), s.BreakAll(true), s.MinWidth(0))
+	ui.Column().Style(s.MinWidth(0), s.Gap(8), s.Padding(14, 16), s.Radius(listCardRadius)).MaterialFunc(func() ui.Material {
+		if r.Selected() {
+			return cardSurface{selection: pal}
+		}
+		return cardSurface{fill: pal.chip, hover: pal.chip.Mix(pal.text, .025)}
+	}).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(10), s.MinWidth(0)).Children(func() {
+			ui.Text(strings.ToUpper(item.level)).Style(
+				s.FontSize(fontPx(11)), s.FontWeight(650), s.TextColor(color), s.Radius(6), s.Padding(3, 7), s.NoShrink(true),
+			).Material(cardSurface{fill: color.Alpha(.11)})
+			ui.Text(item.source).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.MinWidth(0),
+				s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			ui.Text(item.time.Format("15:04:05.000")).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
+				s.FontFeatures("tnum"), s.NoShrink(true)).Tooltip(item.time.Format(time.DateTime))
 		})
+		ui.Text(item.message).Style(s.FontSize(fontPx(13.5)), s.TextColor(pal.text), s.LineHeight(1.4), s.BreakAll(true), s.MinWidth(0))
 	})
 }
 

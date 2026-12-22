@@ -346,8 +346,7 @@ def dev_build(host, watch):
         destination.chmod(0o755)
     if system == 'darwin':
         helper = build_network_helper(arch)
-        if watch:
-            shutil.copy2(helper, output / helper.name)
+        shutil.copy2(helper, output / helper.name)
     if watch:
         run('go', 'tool', 'mygo', 'dev', '-background')
         return

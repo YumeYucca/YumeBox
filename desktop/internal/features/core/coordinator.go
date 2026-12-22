@@ -30,32 +30,32 @@ type Inspection = model.Inspection
 type ProviderReport = model.ProviderReport
 
 type instance struct {
-	spec         model.CoreSpec
-	state        model.State
-	proc         ports.Process
-	proxyApplied bool
+	spec          model.CoreSpec
+	state         model.State
+	proc          ports.Process
+	proxyApplied  bool
 	preferredPort int
 }
 
 // Coordinator owns the kernel lifecycle state machine: compile, launch,
 // hot reload, rollback, crash observation and proxy lease restoration.
 type Coordinator struct {
-	log          journal
-	mu           sync.Mutex
-	compiler     ports.ConfigCompiler
-	supervisor   ports.KernelSupervisor
-	host         ports.HostNetwork
-	catalog      ports.KernelCatalog
-	Root, Assets string
-	current      *instance
-	generation   uint64
+	log        journal
+	mu         sync.Mutex
+	compiler   ports.ConfigCompiler
+	supervisor ports.KernelSupervisor
+	host       ports.HostNetwork
+	catalog    ports.KernelCatalog
+	assets     string
+	current    *instance
+	generation uint64
 }
 
 func New(compiler ports.ConfigCompiler, supervisor ports.KernelSupervisor, host ports.HostNetwork, catalog ports.KernelCatalog, root, assets string) *Coordinator {
 	return &Coordinator{
 		log:      journal{file: openJournal(root)},
 		compiler: compiler, supervisor: supervisor, host: host, catalog: catalog,
-		Root: root, Assets: assets,
+		assets: assets,
 	}
 }
 
@@ -102,10 +102,10 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	}
 	if old != nil && old.state.Phase == Running && old.state.ProfileID == p.ID && old.state.Kernel == cfg.Kernel && old.state.Mode == cfg.Network && old.state.Port == cfg.Port && (!model.UsesTun(old.state.Mode) || old.spec.Tunnel == cfg.Tunnel) {
 		err = r.reload(ctx, old, spec)
-		if err == nil { old.preferredPort = preferred }
 		if err != nil {
 			r.log.record("异常", "热重载失败 · "+err.Error())
 		} else {
+			old.preferredPort = preferred
 			r.log.record("配置", "热重载完成")
 		}
 		return r.state(), err
@@ -171,7 +171,7 @@ func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, preferred
 	state.Started = time.Now()
 	state.Phase = Running
 	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied, preferredPort: preferred}
-	r.log.record("内核", r.catalog.Label(r.Assets, state.Kernel)+" 已启动 · "+state.Mode)
+	r.log.record("内核", r.catalog.Label(r.assets, state.Kernel)+" 已启动 · "+state.Mode)
 	return nil
 }
 

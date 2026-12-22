@@ -62,8 +62,8 @@ func (a *workspace) mountDashboard() {
 				// Progress and notices must not move the rows under the pointer.
 				ui.Row().Style(style.Position(style.Absolute), style.Bottom(18), style.Left(18), style.Right(18), style.Justify(style.Center), style.ZIndex(2)).Children(func() { a.feedback(pal, message, danger, label, dismiss) })
 			})
-			pageBody(pageMaxWidth, pageSlide(a.dashboardLocation, dashboardOffset), func() {
-				switch a.page.Get() {
+			pageBody(pageMaxWidth, a.dashboardLocation, dashboardBackward, func(loc dashboardLocation) {
+				switch loc.page {
 				case "配置":
 					a.profiles(pal)
 				case "代理":
@@ -71,11 +71,11 @@ func (a *workspace) mountDashboard() {
 				case "外部资源":
 					a.resourcesPage(pal)
 				case "规则":
-					a.rulesPage(pal)
+					a.rulesPage(pal, loc.tab)
 				case "连接":
-					a.connections(pal)
+					a.connections(pal, loc.tab)
 				case "运行日志":
-					a.logsPage(pal)
+					a.logsPage(pal, loc.tab)
 				default:
 					a.overview(pal)
 				}
@@ -104,16 +104,13 @@ type dashboardLocation struct {
 	tab  int
 }
 
-func dashboardOffset(next, prev dashboardLocation) (float32, float32) {
+func dashboardBackward(next, prev dashboardLocation) bool {
 	if next.page == prev.page {
-		return 0, 7
+		return next.tab < prev.tab
 	}
 	// Preserve the arrow's direction when stepping across the ends of the list.
 	delta := mainPageIndex(next.page) - mainPageIndex(prev.page)
-	if delta == len(mainPages)-1 || (delta < 0 && delta != 1-len(mainPages)) {
-		return -24, 0
-	}
-	return 24, 0
+	return delta == len(mainPages)-1 || (delta < 0 && delta != 1-len(mainPages))
 }
 
 func (a *workspace) dashboardLocation() dashboardLocation {

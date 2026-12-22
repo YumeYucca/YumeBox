@@ -5,8 +5,9 @@
 package service
 
 import (
-	"golang.org/x/sys/windows"
 	"path/filepath"
+
+	"golang.org/x/sys/windows"
 )
 
 const windowsServiceName = "YumeBoxService"

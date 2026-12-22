@@ -85,7 +85,10 @@ func elevateRun(ctx context.Context, exe string, args []string) (string, error) 
 	ok, _, errno := shellExecuteExW.Call(uintptr(unsafe.Pointer(&info)))
 	if ok == 0 {
 		if errors.Is(errno, windows.ERROR_CANCELLED) {
-			return "", errors.New("已取消管理员授权")
+			return "", ErrElevationCanceled
+		}
+		if errors.Is(errno, windows.ERROR_ACCESS_DENIED) {
+			return "", ErrElevationDenied
 		}
 		if errno != nil {
 			return "", fmt.Errorf("请求管理员权限失败 · %w", errno)

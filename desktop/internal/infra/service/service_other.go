@@ -15,9 +15,11 @@ func runPlatformService(*daemon) error {
 	return errors.New("当前平台不支持内核服务")
 }
 
-func installOSService(string) error { return errors.New("当前平台不支持内核服务") }
-func uninstallOSService() error     { return errors.New("当前平台不支持内核服务") }
-func probePlatform() platformProbe  { return platformProbe{Detail: "不支持"} }
+func installOSService(string, installConfig) error {
+	return errors.New("当前平台不支持内核服务")
+}
+func uninstallOSService() error    { return errors.New("当前平台不支持内核服务") }
+func probePlatform() platformProbe { return platformProbe{Detail: "不支持"} }
 func reportElevate(_ string, err error) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

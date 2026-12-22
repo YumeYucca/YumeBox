@@ -102,7 +102,7 @@ func (a *workspace) appearancePage(pal *palette) {
 			a.segmented("theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
 				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})
 		})
-		settingRow(pal, a.tr("窗口材质"), a.tr("仅用于设置窗口外沿"), func() {
+		settingRow(pal, a.tr("窗口材质"), a.tr("用于设置窗口的侧栏和外沿"), func() {
 			popup("window-material", &d.material, []string{"system", "glass", "none"}, func(v string) string {
 				return map[string]string{"system": a.tr("系统材质"), "glass": a.tr("跨平台玻璃"), "none": a.tr("关闭")}[v]
 			}, 180, pal)

@@ -22,10 +22,11 @@ func run(_ args: [String]) throws {
     let writing = args.count == 4 && args.first == "set"
     guard writing || (args.count == 3 && args.first == "get") else { throw NetworkError.invalidRequest }
     let key = args[2]
-    let allowed = ["HTTP", "HTTPS", "SOCKS"].flatMap { scheme in
+    let manual = ["HTTP", "HTTPS", "SOCKS"].flatMap { scheme in
         ["Proxy", "Port", "Enable"].map { scheme + $0 }
     }
-    guard allowed.contains(key) else { throw NetworkError.invalidRequest }
+    let allowed = manual + ["ProxyAutoConfigEnable", "ProxyAutoDiscoveryEnable"]
+    guard key == "all" || allowed.contains(key) else { throw NetworkError.invalidRequest }
     var authorization: AuthorizationRef?
     defer { if let auth = authorization { AuthorizationFree(auth, []) } }
     let preferences: SCPreferences?
@@ -45,16 +46,28 @@ func run(_ args: [String]) throws {
     }
     var config = SCNetworkProtocolGetConfiguration(proto) as? [String: Any] ?? [:]
     if !writing {
-        let data = try JSONSerialization.data(withJSONObject: config[key] ?? NSNull(), options: [.fragmentsAllowed])
+        let snapshot = config.filter { allowed.contains($0.key) }
+        let value: Any = key == "all" ? snapshot : (config[key] ?? NSNull())
+        let data = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
         FileHandle.standardOutput.write(data)
         return
     }
     let value = try JSONSerialization.jsonObject(with: Data(args[3].utf8), options: [.fragmentsAllowed])
-    if value is NSNull {
-        config.removeValue(forKey: key)
-    } else if (key.hasSuffix("Proxy") && value is String) || (!key.hasSuffix("Proxy") && value is NSNumber) {
-        config[key] = value
-    } else { throw NetworkError.invalidRequest }
+    func set(_ key: String, _ value: Any) throws {
+        if value is NSNull {
+            config.removeValue(forKey: key)
+        } else if (key.hasSuffix("Proxy") && value is String) || (!key.hasSuffix("Proxy") && value is NSNumber) {
+            config[key] = value
+        } else { throw NetworkError.invalidRequest }
+    }
+    if key == "all" {
+        guard let changes = value as? [String: Any] else { throw NetworkError.invalidRequest }
+        for name in allowed {
+            try set(name, changes[name] ?? NSNull())
+        }
+    } else {
+        try set(key, value)
+    }
     guard SCNetworkProtocolSetConfiguration(proto, config as CFDictionary),
           SCPreferencesCommitChanges(prefs), SCPreferencesApplyChanges(prefs) else { throw NetworkError.failed }
 }

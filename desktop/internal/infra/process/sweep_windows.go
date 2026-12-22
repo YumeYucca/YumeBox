@@ -1,51 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 //go:build windows
 
-// SPDX-License-Identifier: AGPL-3.0-only
 package process
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-// terminateStale terminates other processes started from the same directory
-// as executable and with a bundled Mihomo binary name. Orphan kernels left by
-// a crashed or force-closed YumeBox would otherwise keep holding the listener
-// port and make the next launch fail.
-func terminateStale(executable string, keep map[uint32]bool) {
-	dir := filepath.Clean(filepath.Dir(executable))
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+func creationTime(handle windows.Handle) int64 {
+	var created, exited, kernel, user windows.Filetime
+	if windows.GetProcessTimes(handle, &created, &exited, &kernel, &user) != nil {
+		return 0
+	}
+	return created.Nanoseconds()
+}
+
+func processStart(pid int) int64 {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil {
+		return 0
+	}
+	defer windows.CloseHandle(handle)
+	return creationTime(handle)
+}
+
+func terminateStale(executable string, child childRecord) {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE, false, uint32(child.PID))
 	if err != nil {
 		return
 	}
-	defer windows.CloseHandle(snapshot)
-	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	self := uint32(os.Getpid())
-	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		pid := entry.ProcessID
-		if pid == 0 || pid == self || keep[pid] {
-			continue
-		}
-		name := strings.ToLower(windows.UTF16ToString(entry.ExeFile[:]))
-		if !strings.HasPrefix(name, "mihomo-") {
-			continue
-		}
-		handle, e := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE, false, pid)
-		if e != nil {
-			continue
-		}
-		buffer := make([]uint16, windows.MAX_PATH)
-		size := uint32(len(buffer))
-		if windows.QueryFullProcessImageName(handle, 0, &buffer[0], &size) == nil {
-			path := filepath.Clean(windows.UTF16ToString(buffer[:size]))
-			if strings.EqualFold(filepath.Dir(path), dir) {
-				_ = windows.TerminateProcess(handle, 1)
-			}
-		}
-		windows.CloseHandle(handle)
+	defer windows.CloseHandle(handle)
+	if creationTime(handle) != child.Started {
+		return
+	}
+	buffer := make([]uint16, 32768)
+	size := uint32(len(buffer))
+	if windows.QueryFullProcessImageName(handle, 0, &buffer[0], &size) != nil {
+		return
+	}
+	if strings.EqualFold(filepath.Clean(windows.UTF16ToString(buffer[:size])), filepath.Clean(executable)) {
+		_ = windows.TerminateProcess(handle, 1)
 	}
 }

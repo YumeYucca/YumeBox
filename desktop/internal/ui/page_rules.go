@@ -5,6 +5,7 @@ package ui
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,14 +29,14 @@ type ruleRow struct {
 	provider                    *model.Provider
 }
 
-func (a *workspace) rulesPage(pal *palette) {
+func (a *workspace) rulesPage(pal *palette, tab int) {
 	ui.Dynamic(func() {
 		_ = a.inspectionRev.Get()
 		if a.client == nil {
 			a.emptyStateFill(pal, pal.card, "rules-offline", emptySceneOffline, a.tr("请先启动内核、预览节点或连接远程控制器"), "", nil)
 			return
 		}
-		if a.ruleKind.Get() == 0 {
+		if tab == 0 {
 			inspectController(a, pal, func(ctx context.Context, c *controller.Client) ([]*ruleRow, error) {
 				rules, err := c.Rules(ctx)
 				if err != nil {
@@ -314,14 +315,16 @@ func (a *workspace) ruleDetails(pal *palette, r *controller.Rule) {
 			return
 		}
 		a.run(ruleTask, label, func(ctx context.Context) (completion, error) {
-			if err := client.SetRuleDisabled(ctx, *r, !extra.Disabled); err != nil {
+			err := client.SetRuleDisabled(ctx, *r, !extra.Disabled)
+			if err != nil && !errors.Is(err, controller.ErrRuleChanged) {
 				return nil, err
 			}
+			// Reload stale rows without replaying a write against a new rule index.
 			return func() {
 				if a.client == client {
 					a.refreshInspection()
 				}
-			}, nil
+			}, err
 		})
 	})
 }

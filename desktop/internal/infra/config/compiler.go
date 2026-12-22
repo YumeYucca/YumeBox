@@ -188,7 +188,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 			return model.CoreSpec{}, err
 		}
 	}
-	if err = prepareConfig(cfg, settings, endpoint, secret); err != nil {
+	if err = PrepareConfig(cfg, settings, endpoint, secret); err != nil {
 		return model.CoreSpec{}, err
 	}
 	if err = stageProviders(home, p, cfg); err != nil {

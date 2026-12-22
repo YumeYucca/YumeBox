@@ -31,9 +31,9 @@ func elevateRun(ctx context.Context, exe string, args []string) (string, error) 
 	if errors.As(err, &exitErr) {
 		switch exitErr.ExitCode() {
 		case 126:
-			return text, errors.New("已取消管理员授权")
+			return "", ErrElevationCanceled
 		case 127:
-			return text, errors.New("管理员授权被拒绝")
+			return "", ErrElevationDenied
 		}
 	}
 	if text != "" {

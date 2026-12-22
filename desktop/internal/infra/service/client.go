@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sync"
 	"time"
 
@@ -65,13 +66,26 @@ func exchange(ctx context.Context, conn io.ReadWriteCloser, req request) (respon
 	return resp, nil
 }
 
+var errOutdated = errors.New("内核服务需要更新")
+
 // Ping verifies that the service is reachable and authenticates the token.
 func (c *Client) Ping(ctx context.Context) error {
 	resp, err := c.call(ctx, request{Command: cmdPing})
-	if err == nil && resp.Protocol != protocolVersion {
-		return errors.New("内核服务需要更新")
+	if err != nil {
+		return err
 	}
-	return err
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	stamp, err := bundleStamp(exe)
+	if err != nil {
+		return err
+	}
+	if resp.Protocol != protocolVersion || resp.Bundle != stamp {
+		return errOutdated
+	}
+	return nil
 }
 
 // Status queries the service and returns the kernel state it currently owns.
@@ -103,23 +117,23 @@ func (c *Client) Launch(ctx context.Context, spec model.CoreSpec, onExit func(po
 		return nil, err
 	}
 	resp, err := exchange(ctx, conn, req)
-	if err != nil || resp.State == nil || ctx.Err() != nil {
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err == nil && (resp.State == nil || resp.State.Phase != model.RunningPhase || resp.State.Started.IsZero()) {
+		err = errors.New("内核服务未返回运行状态")
+	}
+	if err != nil {
 		_ = conn.Close()
-		if err == nil {
-			err = ctx.Err()
-		}
-		if err == nil {
-			err = errors.New("内核服务未返回运行状态")
-		}
 		return nil, err
 	}
 	p := &remoteProcess{
-		client: c,
-		lease: conn,
+		client:  c,
+		lease:   conn,
 		started: resp.State.Started,
-		alive:  true,
-		onExit: onExit,
-		stop:   make(chan struct{}),
+		alive:   true,
+		onExit:  onExit,
+		stop:    make(chan struct{}),
 	}
 	if onExit != nil {
 		go p.monitor()
@@ -131,10 +145,10 @@ type remoteProcess struct {
 	client *Client
 	onExit func(ports.Process)
 
-	mu    sync.Mutex
+	mu      sync.Mutex
 	started time.Time
-	lease io.Closer
-	alive bool
+	lease   io.Closer
+	alive   bool
 
 	stop chan struct{}
 	once sync.Once
@@ -211,7 +225,7 @@ func (p *remoteProcess) monitor() {
 
 // The desktop stays unprivileged. Only TUN requires the installed service.
 type Supervisor struct {
-	Local ports.Supervisor
+	Local   ports.Supervisor
 	manager *Manager
 }
 
@@ -223,17 +237,7 @@ func (s *Supervisor) Prepare(ctx context.Context, spec model.CoreSpec) error {
 	if !model.UsesTun(spec.State.Mode) {
 		return nil
 	}
-	status := s.manager.Status()
-	switch {
-	case !status.Supported:
-		return errors.New("当前平台不支持内核服务")
-	case status.Ready():
-		return nil
-	case status.Installed:
-		return s.manager.Restart(ctx)
-	default:
-		return s.manager.Install(ctx)
-	}
+	return s.manager.ensureReady(ctx)
 }
 
 func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
@@ -252,5 +256,5 @@ func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit fun
 
 var (
 	_ ports.KernelSupervisor = (*Supervisor)(nil)
-	_ ports.Process    = (*remoteProcess)(nil)
+	_ ports.Process          = (*remoteProcess)(nil)
 )

@@ -30,6 +30,6 @@ var (
 	editIcon         = glyph("lucide-pencil")
 	globeIcon        = glyph("lucide-globe")
 	minimizeIcon     = glyph("lucide-minus")
-	maximizeIcon     = glyph("lucide-maximize")
-	restoreIcon      = glyph("lucide-minimize")
+	maximizeIcon     = glyph("lucide-square")
+	restoreIcon      = copyIcon
 )

@@ -45,6 +45,12 @@ func (a *workspace) homeToolbar(pal *palette, layout ui.Reader[dashboardLayout])
 			if a.remote.Get() {
 				return
 			}
+			// The standby core cannot enable either network mode without a profile.
+			if _, ok := a.library.Get().Current(); !ok && a.local.Get().Phase == engine.Running {
+				toolbarAction(pal, "standby-stop", "square-filled", a.tr("停止代理")).
+					Disabled(a.blocked(stopTask)).OnClick(a.stop)
+				return
+			}
 			a.networkControls(pal, switches, font, compact.Get())
 		})
 		ui.Dynamic(func() { a.powerButton(pal, layout, true) })
@@ -103,11 +109,12 @@ func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout],
 	}
 	st := a.local.Get()
 	mode, icon, title := a.cfg.Get().Network, "play-filled", a.tr("启动代理")
-	if st.Phase == engine.Running {
-		mode, icon, title = st.Mode, "square-filled", a.tr("停止代理")
-	} else if _, ok := a.library.Get().Current(); !ok {
+	if _, ok := a.library.Get().Current(); !ok {
 		a.importButton(pal, layout)
 		return
+	}
+	if st.Phase == engine.Running {
+		mode, icon, title = st.Mode, "square-filled", a.tr("停止代理")
 	} else if !showStart {
 		return
 	}

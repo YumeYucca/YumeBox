@@ -32,5 +32,16 @@
   "已连接": "Connected",
   "暂无已保存后端": "No saved backends",
   "栈": "Stack",
-  "桌面设置": "Desktop settings"
+  "桌面设置": "Desktop settings",
+  "端口与标识": "Port and user agent",
+  "监听端口": "Listening port",
+  "系统代理、混合端口等统一使用此端口": "The system proxy and mixed listener share this port.",
+  "拉取订阅时使用的标识": "User agent sent with subscription requests",
+  "TUN 模式需要管理员权限或内核服务": "TUN mode requires administrator privileges or the kernel service.",
+  "启动后自动启动内核": "Start the core when YumeBox opens",
+  "启动时检查订阅更新": "Check for subscription updates on launch",
+  "内核异常退出时自动重启": "Restart the core automatically after a crash",
+  "显示状态变化通知": "Show notifications when the status changes",
+  "关闭窗口时保留托盘图标": "Keep the tray icon when the window closes",
+  "未找到匹配的设置": "No matching settings"
 }

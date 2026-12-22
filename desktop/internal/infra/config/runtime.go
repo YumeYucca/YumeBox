@@ -8,9 +8,9 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
-// prepareConfig applies the app-owned runtime fields directly to the compiled
+// PrepareConfig applies the app-owned runtime fields directly to the compiled
 // profile.
-func prepareConfig(cfg map[string]any, settings model.Settings, endpoint, secret string) error {
+func PrepareConfig(cfg map[string]any, settings model.Settings, endpoint, secret string) error {
 	for _, key := range []string{
 		"port", "socks-port", "redir-port", "tproxy-port", "ss-config", "vmess-config",
 		"tcptun-config", "udptun-config", "tuic-server", "listeners", "tunnels",

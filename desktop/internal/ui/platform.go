@@ -69,9 +69,10 @@ func framed(o mygo.WindowOptions) mygo.WindowOptions {
 }
 
 const (
-	windowButtonSize = 30
-	windowButtonGap  = 2
-	controlsW        = 3*windowButtonSize + 2*windowButtonGap
+	windowButtonWidth  = 28
+	windowButtonHeight = 26
+	windowButtonGap    = 2
+	controlsW          = 3*windowButtonWidth + 2*windowButtonGap
 )
 
 // windowControls are a window's minimize, maximize and close buttons, as
@@ -92,7 +93,7 @@ func (a *workspace) mainControls(pal *palette) {
 		return
 	}
 	ui.Row().Key("main-controls").Style(
-		s.Position(s.Absolute), s.Right(paneInset+headerRight), s.Top(barMid-windowButtonSize/2),
+		s.Position(s.Absolute), s.Right(paneInset+headerRight), s.Top(barMid-windowButtonHeight/2),
 		s.Gap(windowButtonGap), s.Align(s.Center),
 	).DragWindow().Children(func() {
 		a.controlButtons(pal, w)
@@ -110,11 +111,11 @@ func controlsRoom() float32 {
 func (a *workspace) controlButtons(pal *palette, w *mygo.Window) {
 	button := func(key string, icon *ui.SVG, label string, click func()) ui.Element {
 		return ui.ButtonBase().Key(key).Label(label).Style(
-			s.Width(windowButtonSize), s.Height(windowButtonSize), s.Radius(windowButtonSize/2),
+			s.Width(windowButtonWidth), s.Height(windowButtonHeight), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
 			s.TextColor(pal.textMuted), s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-			s.Pressed(s.Background(pal.rowSelected)), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+			s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
 		).Children(func() {
-			ui.Icon(icon).Style(s.Width(18), s.Height(18))
+			ui.Icon(icon).Style(s.Width(16), s.Height(16))
 		}).OnClick(click)
 	}
 	button("minimize", minimizeIcon, a.tr("最小化"), w.Minimize).Tooltip(a.tr("最小化"))

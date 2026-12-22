@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/internal/backup"
@@ -103,7 +104,7 @@ func (a *workspace) settingsView() {
 		if ownControls {
 			top = barMid - settingsSearchH/2
 		}
-		ui.Column().Style(s.Width(200), s.NoShrink(true), s.Padding(top, 10, 8, 10), s.Gap(5), s.Background(pal.chip)).Children(func() {
+		ui.Column().Style(s.Width(200), s.NoShrink(true), s.Padding(top, 10, 8, 10), s.Gap(5)).Children(func() {
 			if !ownControls {
 				ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(barMid), s.Padding(0, 0, 0, 0)).DragWindow().PassThrough(true)
 			}
@@ -130,8 +131,7 @@ func (a *workspace) settingsView() {
 				ui.Spacer()
 				a.windowControls(pal, a.setWin)
 			})
-			pageBody(settingsMaxWidth, pageEntrance(active.Get), func() {
-				id := active.Get()
+			pageBody(settingsMaxWidth, active.Get, settingsBackward, func(id string) {
 				sc := a.settings.scrolls.forPage(id)
 				scrollArea("page-"+id, sc, func() {
 					ui.Column().Style(s.Gap(22)).Children(func() {
@@ -162,6 +162,14 @@ func (a *workspace) settingsView() {
 	if a.settings.confirm != nil {
 		confirmDialog(pal, &a.settings.confirm)
 	}
+}
+
+func settingsBackward(next, prev string) bool {
+	// Search sits above the page list, at index -1.
+	index := func(id string) int {
+		return slices.IndexFunc(settingsPages, func(p settingsPage) bool { return p.id == id })
+	}
+	return index(next) < index(prev)
 }
 
 func pageID(title string) string {

@@ -42,11 +42,35 @@ func (m Manager) Source(name string) (string, bool) {
 	}
 	return filepath.Join(m.Assets, "geo", name), false
 }
-func (m Manager) Reset(name string) error {
+
+func (m Manager) CanReset(name string) bool { return m.checkReset(name) == nil }
+
+func (m Manager) checkReset(name string) error {
 	if !slices.Contains(Names, name) {
 		return errors.New("未知 Geo 数据")
 	}
-	err := os.Remove(m.local(name))
+	local, err := os.Lstat(m.local(name))
+	if err != nil {
+		return err
+	}
+	bundled, err := os.Open(filepath.Join(m.Assets, "geo", name))
+	if err != nil {
+		return errors.New("无法读取内置 Geo 数据，已保留本地文件")
+	}
+	defer bundled.Close()
+	st, err := bundled.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() == 0 || !local.Mode().IsRegular() || os.SameFile(st, local) {
+		return errors.New("无法恢复内置 Geo 数据，已保留本地文件")
+	}
+	return nil
+}
+
+func (m Manager) Reset(name string) error {
+	// The bundled file may have disappeared since the page was loaded.
+	err := m.checkReset(name)
+	if err == nil {
+		err = os.Remove(m.local(name))
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

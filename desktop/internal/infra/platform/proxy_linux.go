@@ -6,16 +6,31 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 )
 
 func systemLease(_ context.Context, port int) (Lease, error) {
-	return makeLease(strings.ToLower(os.Getenv("XDG_CURRENT_DESKTOP")), port)
+	desktop := os.Getenv("XDG_CURRENT_DESKTOP")
+	if desktop == "" {
+		desktop = os.Getenv("DESKTOP_SESSION")
+	}
+	return makeLease(strings.ToLower(desktop), port)
 }
+func kdeTool(name string) string {
+	if os.Getenv("KDE_SESSION_VERSION") == "5" {
+		return name + "5"
+	}
+	if _, err := exec.LookPath(name + "6"); err == nil {
+		return name + "6"
+	}
+	return name + "5"
+}
+
 func (l Lease) read(ctx context.Context, c Setting) (string, error) {
 	if l.Backend == "kde" {
-		return command(ctx, "kreadconfig6", "--file", "kioslaverc", "--group", "Proxy Settings", "--key", c.Key, "--default", missing)
+		return command(ctx, kdeTool("kreadconfig"), "--file", "kioslaverc", "--group", "Proxy Settings", "--key", c.Key, "--default", missing)
 	}
 	if l.Backend != "gnome" {
 		return "", errors.New("代理记录与当前平台不匹配")
@@ -30,7 +45,7 @@ func (l Lease) write(ctx context.Context, c Setting, v string) error {
 		} else {
 			args = append(args, "--", v)
 		}
-		_, err := command(ctx, "kwriteconfig6", args...)
+		_, err := command(ctx, kdeTool("kwriteconfig"), args...)
 		return err
 	}
 	_, err := command(ctx, "gsettings", "set", c.Group, c.Key, v)
@@ -56,7 +71,7 @@ func makeLease(desktop string, port int) (Lease, error) {
 			l.Changes = append(l.Changes, Setting{Key: scheme + "Proxy", Applied: fmt.Sprintf("%s://127.0.0.1 %d", proto, port)})
 		}
 		l.Changes = append(l.Changes, Setting{Key: "ProxyType", Applied: "1"})
-	case strings.Contains(desktop, "gnome"):
+	case strings.Contains(desktop, "gnome"), strings.Contains(desktop, "unity"), strings.Contains(desktop, "cinnamon"):
 		l.Backend = "gnome"
 		for _, scheme := range []string{"http", "https", "socks"} {
 			group := "org.gnome.system.proxy." + scheme

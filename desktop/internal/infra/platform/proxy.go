@@ -38,6 +38,11 @@ func (p Proxy) Apply(ctx context.Context, port int) error {
 	if port < 1 || port > 65535 {
 		return errors.New("无效的混合端口")
 	}
+	if p.Pending() {
+		if err := p.Restore(ctx); err != nil {
+			return fmt.Errorf("系统代理恢复失败 · %w", err)
+		}
+	}
 	l, err := systemLease(ctx, port)
 	if err != nil {
 		return err
@@ -54,7 +59,7 @@ func (p Proxy) Apply(ctx context.Context, port int) error {
 	}
 	f, err := os.OpenFile(p.path(), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
-		return errors.New("请先恢复上次的系统代理设置")
+		return fmt.Errorf("保存系统代理设置失败 · %w", err)
 	}
 	_, err = f.Write(data)
 	if err == nil {
@@ -97,6 +102,143 @@ func (p Proxy) Apply(ctx context.Context, port int) error {
 	}
 	return nil
 }
+
+// Recheck the setting before undoing it. A different endpoint belongs to
+// the user or another client, including when both clients use manual mode.
+func (l Lease) restore(ctx context.Context) error {
+	actual := make([]string, len(l.Changes))
+	for i, c := range l.Changes {
+		value, err := l.read(ctx, c)
+		if err != nil {
+			return err
+		}
+		actual[i] = value
+	}
+	var failure error
+	for i := len(l.Changes) - 1; i >= 0; i-- {
+		c := l.Changes[i]
+		if actual[i] == c.Old || c.Old == c.Applied || l.replaced(c, actual) {
+			continue
+		}
+		want, err := l.restoreValue(c, actual[i])
+		if err != nil {
+			return errors.Join(failure, err)
+		}
+		if want == actual[i] {
+			continue
+		}
+		err = l.write(ctx, c, want)
+		if err == nil {
+			var value string
+			value, err = l.read(ctx, c)
+			if err == nil && value != want {
+				err = errors.New("系统代理恢复校验失败")
+			}
+		}
+		failure = errors.Join(failure, err)
+	}
+	return errors.Join(failure, l.notify(ctx))
+}
+
+// WinINet and SystemConfiguration commit a snapshot in one operation, but
+// another application can take ownership of just part of that snapshot.
+func (l Lease) restoreValue(c Setting, actual string) (string, error) {
+	if actual == c.Applied {
+		return c.Old, nil
+	}
+	switch {
+	case l.Backend == "wininet" && c.Key == "LAN":
+		return mergeSnapshot(c, actual, restoreLAN)
+	case l.Backend == "systemconfiguration" && c.Key == "all":
+		return mergeSnapshot(c, actual, restoreMacProxies)
+	default:
+		return actual, nil
+	}
+}
+
+func mergeSnapshot[T any](c Setting, actual string, merge func(old, applied, current T) T) (string, error) {
+	var old, applied, current T
+	if err := json.Unmarshal([]byte(c.Old), &old); err != nil {
+		return "", err
+	}
+	if err := json.Unmarshal([]byte(c.Applied), &applied); err != nil {
+		return "", err
+	}
+	if err := json.Unmarshal([]byte(actual), &current); err != nil {
+		return "", err
+	}
+	data, err := json.Marshal(merge(old, applied, current))
+	return string(data), err
+}
+
+type lanProxy struct {
+	Flags          uint32
+	Server, Bypass string
+}
+
+func restoreLAN(old, applied, current lanProxy) lanProxy {
+	if current.Server != applied.Server {
+		return current
+	}
+	current.Server = old.Server
+	// Keep independently changed PAC and discovery bits.
+	changed := current.Flags ^ applied.Flags
+	current.Flags = current.Flags&changed | old.Flags&^changed
+	if current.Bypass == applied.Bypass {
+		current.Bypass = old.Bypass
+	}
+	return current
+}
+
+func restoreMacProxies(old, applied, current map[string]json.RawMessage) map[string]json.RawMessage {
+	matches := func(key string) bool {
+		return string(current[key]) == string(applied[key])
+	}
+	restore := func(key string) {
+		if !matches(key) {
+			return
+		}
+		if value, present := old[key]; present {
+			current[key] = value
+		} else {
+			delete(current, key)
+		}
+	}
+	for _, scheme := range []string{"HTTP", "HTTPS", "SOCKS"} {
+		if matches(scheme+"Proxy") && matches(scheme+"Port") {
+			restore(scheme + "Proxy")
+			restore(scheme + "Port")
+			restore(scheme + "Enable")
+		}
+	}
+	restore("ProxyAutoConfigEnable")
+	restore("ProxyAutoDiscoveryEnable")
+	return current
+}
+
+func (l Lease) replaced(c Setting, actual []string) bool {
+	for i, other := range l.Changes {
+		if actual[i] == other.Applied || actual[i] == other.Old {
+			continue
+		}
+		switch l.Backend {
+		case "gnome":
+			if c.Group == other.Group || c.Key == "mode" {
+				return true
+			}
+		case "kde":
+			if c.Key == "ProxyType" {
+				return true
+			}
+		case "wininet":
+			if other.Key == "ProxyServer" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (p Proxy) Restore(ctx context.Context) error {
 	data, err := os.ReadFile(p.path())
 	if errors.Is(err, os.ErrNotExist) {
@@ -109,24 +251,8 @@ func (p Proxy) Restore(ctx context.Context) error {
 	if err = json.Unmarshal(data, &l); err != nil {
 		return err
 	}
-	var failure error
-	for i := len(l.Changes) - 1; i >= 0; i-- {
-		c := l.Changes[i]
-		actual, e := l.read(ctx, c)
-		if e == nil && actual == c.Applied && actual != c.Old {
-			e = l.write(ctx, c, c.Old)
-			if e == nil {
-				actual, e = l.read(ctx, c)
-				if e == nil && actual != c.Old {
-					e = errors.New("系统代理恢复校验失败")
-				}
-			}
-		}
-		failure = errors.Join(failure, e)
-	}
-	failure = errors.Join(failure, l.notify(ctx))
-	if failure != nil {
-		return failure
+	if err := l.restore(ctx); err != nil {
+		return err
 	}
 	return os.Remove(p.path())
 }

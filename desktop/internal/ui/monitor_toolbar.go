@@ -115,9 +115,9 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 		query, hint = a.logsQuery, a.tr("搜索日志")
 	}
 	width := func() float32 { return dashboard.Get().tools }
-	fixed := float32(pauseWidth + toolbarGap)
+	var fixed float32
 	if page == "连接" || page == "运行日志" {
-		fixed += toolbarH + toolbarGap
+		fixed = pauseWidth + toolbarH + 2*toolbarGap
 	}
 	minimum := fixed + toolbarH + toolbarGap + miniTabsWidth(len(items))
 	widths := a.measureToolbarTabs(items)
@@ -150,8 +150,6 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 		})
 		ui.Dynamic(func() { a.tabBar(pal, page, items, active, layout.Get()) })
 		switch page {
-		case "规则":
-			toolbarAction(pal, "refresh-rules", "redo-dot", a.tr("刷新")).Style(s.Width(pauseWidth)).OnClick(a.refreshInspection)
 		case "连接":
 			toolbarAction(pal, "conn-close-all", "x", a.tr("关闭全部")).Disabled(func() bool {
 				return a.connKind.Get() != 0 || a.running(connectionTask) || a.connFrozen.Get() != nil || len(a.metrics.Get().Connections) == 0

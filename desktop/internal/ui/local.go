@@ -10,6 +10,7 @@ import (
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/internal/infra/service"
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/profile"
 )
@@ -20,6 +21,12 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 		cfg.Network = model.CoreOnly
 	}
 	state, err := a.core.Start(ctx, p, key, cfg)
+	if model.UsesTun(cfg.Network) {
+		a.update(func() {
+			a.serviceChecked = time.Time{}
+			a.probeService()
+		})
+	}
 	if state.Phase != engine.Running {
 		return func() { a.bind(nil, nil, state, false) }, err
 	}
@@ -78,7 +85,7 @@ func (a *workspace) launchNetwork(mode string, update bool) {
 			}, nil
 		}
 		apply, err := a.launch(ctx, p, key, cfg)
-		if retry && err != nil && ctx.Err() == nil {
+		if retry && err != nil && ctx.Err() == nil && !errors.Is(err, service.ErrElevationCanceled) && !errors.Is(err, service.ErrElevationDenied) {
 			return func() {
 				if p.Encrypted() {
 					a.keys[p.ID] = key
@@ -89,6 +96,11 @@ func (a *workspace) launchNetwork(mode string, update bool) {
 				a.scheduleRestart()
 			}, err
 		}
+		// Only persist a confirmed transition, never a failed launch or rollback.
+		changed := err == nil && p.ID != "" && mode != previousMode
+		if changed {
+			err = a.settingsSvc.SaveNetwork(mode)
+		}
 		return func() {
 			if p.Encrypted() {
 				a.keys[p.ID] = key
@@ -96,9 +108,8 @@ func (a *workspace) launchNetwork(mode string, update bool) {
 			if apply != nil {
 				apply()
 			}
-			// Keep the last working preference if launch failed or rolled back.
-			if err == nil && p.ID != "" && mode != previousMode && a.activeNetwork() == mode {
-				a.saveNetworkMode(mode)
+			if changed {
+				a.setNetworkMode(mode)
 			}
 			if update && ctx.Err() == nil && !a.stopPending {
 				a.updateProfile(p)
@@ -107,11 +118,10 @@ func (a *workspace) launchNetwork(mode string, update bool) {
 	})
 }
 
-func (a *workspace) saveNetworkMode(mode string) {
+func (a *workspace) setNetworkMode(mode string) {
 	next := a.cfg.Peek()
 	next.Network = mode
 	a.cfg.Set(next)
-	a.scheduleSettingsSave()
 }
 
 func (a *workspace) stop() {

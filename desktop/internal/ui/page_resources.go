@@ -4,7 +4,10 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/internal/infra/geo"
@@ -14,46 +17,54 @@ import (
 )
 
 func (a *workspace) resourceToolbar(pal *palette, layout ui.Reader[dashboardLayout]) {
+	targets := ui.NewMemoFunc(func() []providerTarget {
+		list := a.providerItems.Get()
+		if list.proxiesFailed || list.rulesFailed {
+			return nil
+		}
+		var all []providerTarget
+		for _, item := range list.items {
+			if target, ok := providerUpdateTarget(item); ok {
+				all = append(all, target)
+			}
+		}
+		return all
+	}, slices.Equal)
+	canUpdate := func() bool { return len(targets.Get()) > 0 }
 	ui.Spacer()
 	ui.Row().Key("resource-toolbar").Style(s.NoShrink(true), s.Gap(toolbarGap), s.Align(s.Center)).Children(func() {
 		a.toolbarSearch(pal, "resource-search", a.resourceQuery, a.tr("搜索外部资源"), func() float32 {
-			return min(280, layout.Get().tools-2*(toolbarH+toolbarGap))
+			width := layout.Get().tools
+			if canUpdate() {
+				width -= toolbarH + toolbarGap
+			}
+			return min(280, width)
 		})
-		toolbarAction(pal, "resource-read", "rotate", a.tr("刷新")).OnClick(func() {
-			a.geoRev.Update(func(i int) int { return i + 1 })
-			if a.client != nil && a.activeJob(providerTask) == nil {
-				a.refreshProviders(nil)
-			}
-		})
-		ui.Dynamic(func() {
-			var all []providerTarget
-			for _, item := range a.providerItems.Get() {
-				if target, ok := providerUpdateTarget(item); ok {
-					all = append(all, target)
-				}
-			}
-			if len(all) > 0 {
-				toolbarAction(pal, "provider-update-all", "download", a.tr("更新全部在线项")).Disabled(a.blocked(providerTask | snapshotTask)).OnClick(func() {
-					a.refreshProviders(all)
-				})
-			}
+		ui.Show(canUpdate, func() {
+			toolbarAction(pal, "provider-update-all", "download", a.tr("更新全部在线集合")).Disabled(a.blocked(providerTask | snapshotTask)).OnClick(func() {
+				a.refreshProviders(targets.Peek())
+			})
 		})
 	})
 }
 
 type resourceEntry struct {
-	scope                    taskScope
-	key, name, badge, detail string
-	update, reset            func()
+	scope             taskScope
+	key, name, detail string
+	vehicle           string
+	value, note       string
+	warning           bool
+	update, reset     func()
 }
 
 type resourceGroup struct {
-	icon, title string
-	entries     []resourceEntry
+	icon, title  string
+	grid, failed bool
+	entries      []resourceEntry
 }
 
 func (a *workspace) resourcesPage(pal *palette) {
-	manager := geo.Manager{Root: a.root, Assets: a.core.Assets}
+	manager := a.geo
 	files := ui.NewAsync(a.geoRev.Get, func(ctx context.Context, _ int) ([]geoFile, error) {
 		var files []geoFile
 		for _, name := range geo.Names {
@@ -62,27 +73,37 @@ func (a *workspace) resourcesPage(pal *palette) {
 			}
 			path, local := manager.Source(name)
 			file := geoFile{name: name, local: local}
-			if info, err := os.Stat(path); err == nil {
+			info, err := os.Stat(path)
+			switch {
+			case errors.Is(err, os.ErrNotExist):
+				file.problem = "缺失"
+			case err != nil || !info.Mode().IsRegular() || info.Size() == 0:
+				file.problem = "不可用"
+			default:
 				file.size = formatBytes(info.Size())
 			}
+			file.canReset = local && manager.CanReset(name)
 			files = append(files, file)
 		}
 		return files, nil
 	})
 
 	scroll := a.scrolls.forPage("外部资源")
-	ui.Watch(a.resourceQuery.Get, func(query, prev string) {
-		if query != prev {
+	query := ui.NewMemo(func() string { return strings.TrimSpace(a.resourceQuery.Get()) })
+	initial := true
+	ui.Watch(query.Get, func(_, _ string) {
+		if !initial {
 			scroll.ScrollTo(0, 0)
 		}
+		initial = false
 	})
 	ui.Dynamic(func() {
 		groups := []resourceGroup{a.geoGroup(manager, files.Get())}
-		if items := a.providerItems.Get(); items != nil {
-			groups = append(groups, a.providerGroups(items)...)
+		if list := a.providerItems.Get(); list.items != nil {
+			groups = append(groups, a.providerGroups(list)...)
 		}
-		ui.DynamicOn(a.resourceQuery.Get, func(query string) {
-			visible := filterResources(groups, strings.TrimSpace(query))
+		ui.DynamicOn(query.Get, func(term string) {
+			visible := filterResources(groups, term)
 			if len(visible) == 0 {
 				a.emptyStateFill(pal, pal.card, "resources-empty", emptySceneSearch, a.tr("无结果"), "", func() ui.Element {
 					return actionBtn("clear-resource-search", a.tr("清空搜索"), pal).OnClick(func() { a.resourceQuery.Set("") })
@@ -90,9 +111,9 @@ func (a *workspace) resourcesPage(pal *palette) {
 				return
 			}
 			scrollArea("外部资源", scroll, func() {
-				ui.Column().Style(s.Padding(pageInset, 0, 0, 0), s.Gap(pageInset)).Children(func() {
+				ui.Column().Style(s.Padding(pageInset, 0, 0, 0), s.Gap(workspaceSectionGap)).Children(func() {
 					for _, group := range visible {
-						a.resourceCard(pal, group)
+						a.resourceSection(pal, group)
 					}
 				})
 			})
@@ -106,13 +127,16 @@ func filterResources(groups []resourceGroup, term string) []resourceGroup {
 	}
 	var matches []resourceGroup
 	for _, group := range groups {
-		if !containsFold(group.title, term) {
-			entries := group.entries
-			group.entries = nil
-			for _, entry := range entries {
-				if containsFold(entry.name, term) || containsFold(entry.detail, term) {
-					group.entries = append(group.entries, entry)
-				}
+		if containsFold(group.title, term) {
+			matches = append(matches, group)
+			continue
+		}
+		entries := group.entries
+		group.entries = nil
+		for _, entry := range entries {
+			if containsFold(entry.name, term) || containsFold(entry.detail, term) || containsFold(entry.vehicle, term) ||
+				containsFold(entry.value, term) || containsFold(entry.note, term) {
+				group.entries = append(group.entries, entry)
 			}
 		}
 		if len(group.entries) > 0 {
@@ -122,47 +146,92 @@ func filterResources(groups []resourceGroup, term string) []resourceGroup {
 	return matches
 }
 
-func (a *workspace) resourceCard(pal *palette, group resourceGroup) {
-	workspaceCard(pal).Key("resources-"+group.icon).Style(s.Padding(0, 16, 4, 16), s.Gap(0)).Children(func() {
-		ui.Row().Style(s.MinHeight(max(54, fontPx(42))), s.Padding(0, 4), s.Align(s.Center), s.Gap(10), s.TextColor(pal.text)).Children(func() {
-			symbol(group.icon, 20)
-			ui.Text(group.title).Style(s.FontSize(fontPx(15.5)), s.FontWeight(600))
-			if len(group.entries) == 0 {
-				ui.Spacer()
-				ui.Text(a.tr("暂无数据")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
+func (a *workspace) resourceSection(pal *palette, group resourceGroup) {
+	ui.Column().Key("resources-" + group.icon).Style(s.Gap(workspaceCardGap)).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(9), s.Padding(0, 4), s.TextColor(pal.text)).Children(func() {
+			symbol(group.icon, 19)
+			ui.Text(group.title).Style(s.FontSize(fontPx(16)), s.FontWeight(650))
+			if len(group.entries) > 0 {
+				ui.Text(strconv.Itoa(len(group.entries))).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.FontFeatures("tnum"))
 			}
 		})
-		// Each column needs half the group padding and room for both Geo actions.
-		a.cardGrid(len(group.entries), 16+80+fontPx(248), func(i int) {
-			workspaceRule(pal)
-			a.resourceRow(pal, group.entries[i])
+		if group.grid {
+			a.cardGrid(len(group.entries), 116+fontPx(302), func(i int) {
+				workspaceCard(pal).Style(s.Padding(0, 18)).Children(func() {
+					a.resourceRow(pal, group.entries[i])
+				})
+			})
+			return
+		}
+		workspaceCard(pal).Style(s.Padding(0, 20), s.Gap(0)).Children(func() {
+			if len(group.entries) == 0 {
+				ui.Row().Style(s.Padding(18, 0), s.Align(s.Center), s.Gap(12)).Children(func() {
+					if !group.failed {
+						ui.Text(a.tr("暂无数据")).Style(s.FontSize(fontPx(14)), s.TextColor(pal.textMuted))
+						return
+					}
+					ui.Text(a.tr("读取失败")).Style(s.FontSize(fontPx(14)), s.TextColor(pal.danger))
+					actionBtn("retry-"+group.icon, a.tr("重试"), pal).Disabled(a.blocked(providerTask)).
+						OnClick(func() { a.refreshProviders(nil) })
+				})
+			}
+			for i, entry := range group.entries {
+				if i > 0 {
+					workspaceRule(pal)
+				}
+				a.resourceRow(pal, entry)
+			}
 		})
 	})
 }
 
 func (a *workspace) resourceRow(pal *palette, entry resourceEntry) {
-	ui.Row().Key(entry.key).Style(s.MinWidth(0), s.Padding(12, 0, 12, 4), s.Gap(8), s.Align(s.Center)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
-			ui.Row().Style(s.MinWidth(0), s.Align(s.Center), s.Gap(8)).Children(func() {
-				ui.Text(entry.name).Style(s.MinWidth(0), s.FontSize(fontPx(14)), s.FontWeight(600), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				ui.Text(entry.badge).Style(s.NoShrink(true), s.Padding(2, 7), s.Radius(10), s.Background(pal.control),
-					s.FontSize(fontPx(11)), s.FontFeatures("tnum"), s.TextColor(pal.text))
-			})
-			ui.Text(entry.detail).Style(s.MinWidth(0), s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
-				s.FontFeatures("tnum"), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+	ui.Row().Key(entry.key).Style(s.MinWidth(0), s.Padding(18, 0), s.Gap(16), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(6)).Children(func() {
+			ui.Text(entry.name).Style(s.MinWidth(0), s.FontSize(fontPx(15)), s.FontWeight(600),
+				s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			if entry.detail != "" {
+				ui.Text(entry.detail).Style(s.MinWidth(0), s.FontSize(fontPx(13)), s.TextColor(pal.textMuted),
+					s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			}
 		})
-		if entry.reset != nil {
-			roundAction(pal, "reset-"+entry.key, "rotate-ccw", a.tr("恢复内置")+" · "+entry.name).Disabled(a.blocked(entry.scope)).OnClick(entry.reset)
-		}
-		if entry.update != nil {
-			roundAction(pal, "update-"+entry.key, "download", a.tr("更新")+" · "+entry.name).Disabled(a.blocked(entry.scope)).OnClick(entry.update)
-		}
+		ui.Column().Style(s.NoShrink(true), s.MaxWidth(s.Percent(45)), s.Gap(6), s.Align(s.End), s.FontFeatures("tnum")).Children(func() {
+			color := pal.text
+			if entry.warning {
+				color = pal.danger
+			}
+			ui.Text(entry.value).Style(s.FontSize(fontPx(14)), s.FontWeight(550), s.TextColor(color))
+			if entry.note != "" {
+				note := ui.Row().Style(s.Align(s.Center), s.Gap(5), s.MinWidth(0), s.TextColor(pal.textMuted))
+				note.Children(func() {
+					if entry.vehicle != "" {
+						symbol("clock", 13)
+						note.Tooltip(a.tr("更新时间") + " · " + entry.note)
+					}
+					ui.Text(entry.note).Style(s.FontSize(fontPx(12.5)), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+				})
+			}
+		})
+		// Reserve the update slot for file and inline providers too.
+		ui.Row().Style(s.NoShrink(true), s.MinWidth(34), s.Gap(8)).Children(func() {
+			action := func(key, icon, label string, run func()) {
+				roundAction(pal, key+entry.key, icon, a.tr(label)+" · "+entry.name).
+					Style(s.Width(34), s.Height(34), s.Radius(17), s.Background(pal.card)).
+					Disabled(a.blocked(entry.scope)).OnClick(run)
+			}
+			if entry.reset != nil {
+				action("reset-", "rotate-ccw", "恢复内置", entry.reset)
+			}
+			if entry.update != nil {
+				action("update-", "download", "更新", entry.update)
+			}
+		})
 	})
 }
 
 type geoFile struct {
-	name, size string
-	local      bool
+	name, size, problem string
+	local, canReset     bool
 }
 
 func (a *workspace) geoLabel(name string) string {
@@ -180,22 +249,23 @@ func (a *workspace) geoLabel(name string) string {
 }
 
 func (a *workspace) geoGroup(manager geo.Manager, files []geoFile) resourceGroup {
-	group := resourceGroup{icon: "globe", title: a.tr("地理数据")}
+	group := resourceGroup{icon: "globe", title: a.tr("地理数据"), grid: true}
 	for i, file := range files {
 		scope := geoTask << i
-		source := a.tr("内置")
 		entry := resourceEntry{
-			scope: scope, key: "geo-" + file.name, name: a.geoLabel(file.name), badge: file.size,
+			scope: scope, key: "geo-" + file.name, name: a.geoLabel(file.name), detail: file.name,
+			value: file.size, note: a.tr("内置"),
 			update: func() { a.changeGeo(scope, manager, file.name, false) },
 		}
 		if file.local {
-			source = a.tr("本地更新")
+			entry.note = a.tr("本地更新")
+		}
+		if file.canReset {
 			entry.reset = func() { a.changeGeo(scope, manager, file.name, true) }
 		}
-		if file.size == "" {
-			entry.badge = a.tr("缺失")
+		if file.problem != "" {
+			entry.value, entry.note, entry.warning = a.tr(file.problem), "", true
 		}
-		entry.detail = file.name + " · " + source
 		group.entries = append(group.entries, entry)
 	}
 	return group

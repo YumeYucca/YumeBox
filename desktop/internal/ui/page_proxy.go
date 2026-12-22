@@ -110,11 +110,10 @@ func (a *workspace) startProbes(t *proxyTests) {
 }
 
 const (
-	proxyGap        = 12
-	proxyMinWidth   = 180
-	proxyMaxWidth   = 244
-	proxyInset      = 16
-	proxyNodeRadius = 16
+	proxyGap      = workspaceCardGap
+	proxyMinWidth = 180
+	proxyMaxWidth = 244
+	proxyInset    = 16
 )
 
 type proxyGrid struct {
@@ -440,7 +439,7 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 	}
 	card.Key(fmt.Sprintf("node-%q-%q", group, node)).Label(node).Checked(active.Get).Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Gap(5),
-		s.Padding(0, 12), s.Radius(proxyNodeRadius),
+		s.Padding(0, 12), s.Radius(listCardRadius),
 	)
 	surface := cardSurface{fill: fill}
 	if strings.EqualFold(parent.Type, "Selector") {

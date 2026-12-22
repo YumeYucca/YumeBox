@@ -62,9 +62,9 @@ func (a *workspace) switchKernel(id string) {
 				key = stored
 			}
 		}
-		apply, next, err := a.kernels.Switch(ctx, a.background, a.root, a.db, a.core, func(ctx context.Context, p model.Profile, key string, settings model.Settings) (func(), error) {
+		apply, next, err := a.kernels.Switch(ctx, a.background, a.root, func(ctx context.Context, p model.Profile, key string, settings model.Settings) (func(), error) {
 			return a.launch(ctx, p, key, settings)
-		}, old, id, p, ok, key, state, state.Phase == engine.Running)
+		}, old, id, p, ok, key, state)
 		if err != nil {
 			return apply, err
 		}

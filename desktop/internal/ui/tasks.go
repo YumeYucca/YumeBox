@@ -198,7 +198,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	a.latencyTests = nil
 	a.refreshInspection()
 	if previousClient != c {
-		a.providerItems.Set(nil)
+		a.providerItems.Set(providerList{})
 		a.expandedGroups.Set(map[string]bool{})
 		a.expandedResults.Set(map[string]bool{})
 	}

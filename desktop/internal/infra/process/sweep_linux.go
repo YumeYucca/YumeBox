@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 //go:build linux
 
-// SPDX-License-Identifier: AGPL-3.0-only
 package process
 
 import (
@@ -8,31 +8,41 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
-func terminateStale(executable string, keep map[uint32]bool) {
-	dir := filepath.Clean(filepath.Dir(executable))
-	entries, err := os.ReadDir("/proc")
+func processStart(pid int) int64 {
+	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return 0
+	}
+	// Field 2 (comm) can contain spaces and parentheses. Field 22 is starttime.
+	stat := string(data)
+	end := strings.LastIndexByte(stat, ')')
+	if end < 0 {
+		return 0
+	}
+	fields := strings.Fields(stat[end+1:])
+	if len(fields) < 20 {
+		return 0
+	}
+	start, _ := strconv.ParseInt(fields[19], 10, 64)
+	return start
+}
+
+func terminateStale(executable string, child childRecord) {
+	// Pin the process before checking it, including during PID reuse.
+	fd, err := unix.PidfdOpen(child.PID, 0)
 	if err != nil {
 		return
 	}
-	self := os.Getpid()
-	for _, entry := range entries {
-		pid, err := strconv.Atoi(entry.Name())
-		if err != nil || pid <= 0 || pid == self || keep[uint32(pid)] {
-			continue
-		}
-		link, err := os.Readlink(filepath.Join("/proc", entry.Name(), "exe"))
-		if err != nil {
-			continue
-		}
-		path := filepath.Clean(strings.TrimSuffix(link, " (deleted)"))
-		if !strings.HasPrefix(strings.ToLower(filepath.Base(path)), "mihomo-") {
-			continue
-		}
-		if filepath.Clean(filepath.Dir(path)) == dir {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
-		}
+	defer unix.Close(fd)
+	link, err := os.Readlink("/proc/" + strconv.Itoa(child.PID) + "/exe")
+	if err != nil || strings.TrimSuffix(link, " (deleted)") != filepath.Clean(executable) {
+		return
+	}
+	if processStart(child.PID) == child.Started {
+		_ = unix.PidfdSendSignal(fd, unix.SIGKILL, nil, 0)
 	}
 }

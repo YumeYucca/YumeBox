@@ -213,7 +213,7 @@ func (a *workspace) applySettingsMaterial() {
 	w.SetVibrancy(material)
 }
 
-// Only the exposed settings frame shows the material.
+// The settings sidebar and exposed edges share one surface behind the opaque pane.
 func settingsFrameMaterial(frame ui.Element, mode string, pal *palette) {
 	c := ui.Current()
 	vibrant := c.Vibrancy()
@@ -221,7 +221,7 @@ func settingsFrameMaterial(frame ui.Element, mode string, pal *palette) {
 		if vibrant.Get() {
 			return s.Background(s.Transparent)
 		}
-		return s.Background(pal.card)
+		return s.Background(pal.chip)
 	}))
 	frame.MaterialFunc(func() ui.Material {
 		switch mode {

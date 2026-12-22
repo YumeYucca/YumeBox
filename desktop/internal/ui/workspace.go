@@ -18,6 +18,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/features/secrets"
 	"github.com/YumeYucca/YumeBox/internal/features/settings"
 	"github.com/YumeYucca/YumeBox/internal/infra/config"
+	"github.com/YumeYucca/YumeBox/internal/infra/geo"
 	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
 	mygoadapter "github.com/YumeYucca/YumeBox/internal/infra/mygo"
 	"github.com/YumeYucca/YumeBox/internal/infra/platform"
@@ -37,45 +38,45 @@ type workspace struct {
 	backends    *Signal[*[]backend]
 	connected   *Signal[string]
 	*session
-	db             ports.Store
-	root           string
-	secrets        ports.SecretService
-	settingsSvc    *settings.Service
-	providersSvc   *providers.Service
-	kernels        *kernels.Service
-	serviceSvc     ports.ServiceControl
-	serviceStatus  *Signal[model.ServiceStatus]
-	serviceChecked time.Time
-	serviceProbing *Signal[bool]
-	host           ports.HostNetwork
-	core           *engine.Coordinator
-	cfg            *Signal[model.Settings]
-	library        *Signal[*profile.Library]
-	local          *Signal[engine.State]
-	page, notice   *Signal[string]
-	remote         *Signal[bool]
-	form           *Signal[*draft]
-	order, layout  *Signal[string]
-	metrics        *Signal[*traffic.Metrics]
-	search         *Signal[string]
-	rev            *Signal[uint64]
-	keys           map[string]string
-	switches       map[string]*switchMotion
-	sliders        map[string]*tabMotion
-	resume         *pausedLocal
-	stopPending    bool
-	changed        uint64
-	background     context.Context
-	shutdown       context.CancelFunc
-	win            atomic.Pointer[mygo.Window]
-	setWin         *mygo.Window
-	editWin        *mygo.Window
-	previewWin     *mygo.Window
-	confirm        *confirmation
+	db              ports.Store
+	root            string
+	secrets         ports.SecretService
+	settingsSvc     *settings.Service
+	providersSvc    *providers.Service
+	kernels         *kernels.Service
+	geo             geo.Manager
+	serviceStatus   *Signal[model.ServiceStatus]
+	serviceChecked  time.Time
+	serviceProbing  *Signal[bool]
+	core            ports.CoreService
+	cfg             *Signal[model.Settings]
+	library         *Signal[*profile.Library]
+	local           *Signal[engine.State]
+	page, notice    *Signal[string]
+	remote          *Signal[bool]
+	form            *Signal[*draft]
+	order, layout   *Signal[string]
+	metrics         *Signal[*traffic.Metrics]
+	search          *Signal[string]
+	rev             *Signal[uint64]
+	keys            map[string]string
+	switches        map[string]*switchMotion
+	sliders         map[string]*tabMotion
+	resume          *pausedLocal
+	stopPending     bool
+	settingsVersion uint64
+	changed         uint64
+	background      context.Context
+	shutdown        context.CancelFunc
+	win             atomic.Pointer[mygo.Window]
+	setWin          *mygo.Window
+	editWin         *mygo.Window
+	previewWin      *mygo.Window
+	confirm         *confirmation
 	*monitor
 	geoRev          *Signal[int]
 	resourceQuery   *Signal[string]
-	providerItems   *Signal[[]model.Provider]
+	providerItems   *Signal[providerList]
 	profileDrawer   *Signal[bool]
 	backendSelected string
 	backendName     string
@@ -139,8 +140,6 @@ func newMonitor() *monitor {
 }
 
 func openWorkspace(db ports.Store, assets string) (*workspace, error) {
-	// A previous run may have been killed before stopping its kernel.
-	process.Cleanup(assets)
 	cfg, err := db.LoadSettings()
 	if err != nil {
 		return nil, err
@@ -162,8 +161,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	host := platform.Host{Root: db.RootDir()}
 	serviceManager := service.NewManager(db.RootDir())
 	serviceClient := service.NewClient(db.RootDir())
-	// A previous GUI crash can leave a privileged kernel running; stop it just
-	// like process.Cleanup stops orphaned local kernels.
+	// A previous GUI crash can leave a privileged kernel running.
 	cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 	_ = serviceClient.StopKernel(cleanupCtx)
 	cleanupCancel()
@@ -174,24 +172,27 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		_ = host.RestoreProxy(restoreCtx)
 		restoreCancel()
 	}
-	coreSupervisor := service.NewSupervisor(process.New(db.RootDir()), serviceManager)
+	local := process.New(db.RootDir())
+	local.Cleanup(assets)
+	coreSupervisor := service.NewSupervisor(local, serviceManager)
+	core := engine.New(config.New(db.RootDir(), assets), coreSupervisor, host, kernel.Manager{}, db.RootDir(), assets)
+	preferences := settings.New(db, mygoadapter.System{})
 	a := &workspace{
 		clock:          NewSignal(time.Now()),
 		secrets:        secrets.New(mygoadapter.Vault{}),
-		settingsSvc:    settings.New(db, mygoadapter.System{}),
+		settingsSvc:    preferences,
 		providersSvc:   providers.New(),
-		kernels:        kernels.New(kernel.Manager{}, assets),
-		serviceSvc:     serviceManager,
+		kernels:        kernels.New(kernel.Manager{}, assets, core, serviceManager, preferences),
+		geo:            geo.Manager{Root: db.RootDir(), Assets: assets},
 		serviceProbing: NewSignal(false),
 		serviceStatus:  NewSignal(model.ServiceStatus{Supported: service.Supported()}),
-		host:           host,
 		backends:       NewSignal(&list),
 		connected:      NewSignal(""),
 		nextCheck:      make(map[string]time.Time),
 		session:        newSession(),
 		db:             db,
 		root:           db.RootDir(),
-		core:           engine.New(config.New(db.RootDir(), assets), coreSupervisor, host, kernel.Manager{}, db.RootDir(), assets),
+		core:           core,
 		cfg:            NewSignal(cfg),
 		library:        NewSignal(&library),
 		local:          NewSignal(engine.State{Phase: engine.Idle}),
@@ -208,13 +209,16 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		monitor:        newMonitor(),
 		geoRev:         NewSignal(0),
 		resourceQuery:  NewSignal(""),
-		providerItems:  NewSignalFunc[[]model.Provider](nil, sameProviderRows),
+		providerItems:  NewSignalFunc(providerList{}, sameProviderRows),
 		keys:           make(map[string]string),
 		background:     ctx,
 		shutdown:       cancel,
 	}
+	serviceManager.OnProgress = func(ctx context.Context, message string) {
+		a.update(func() { a.progress(ctx, message) })
+	}
 	requestRefresh = a.invalidate
-	if a.host.ProxyPending() {
+	if host.ProxyPending() {
 		a.problem.Set("系统代理恢复失败")
 	}
 	return a, nil
@@ -270,10 +274,8 @@ func (a *workspace) preferences() model.Settings {
 func (a *workspace) close() {
 	a.shutdown()
 	a.workers.Wait()
-	if saved, err := a.db.LoadSettings(); err == nil && saved == a.cfg.Peek() {
-		if err := a.db.SaveSettings(a.preferences()); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-		}
+	if err := a.settingsSvc.Save(context.Background(), a.settingsVersion, a.preferences(), a.openAtLogin, a.openAtLogin); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 	}
 	if err := a.core.Stop(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

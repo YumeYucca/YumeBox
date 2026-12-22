@@ -88,10 +88,11 @@ func (a *workspace) toggleNetwork(mode string) {
 			if err != nil {
 				return nil, err
 			}
+			err = a.settingsSvc.SaveNetwork(state.Mode)
 			return func() {
 				a.local.Set(state)
-				a.saveNetworkMode(state.Mode)
-			}, nil
+				a.setNetworkMode(state.Mode)
+			}, err
 		})
 		return
 	}

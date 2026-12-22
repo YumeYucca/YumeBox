@@ -6,7 +6,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -39,7 +38,7 @@ func elevateRun(ctx context.Context, exe string, args []string) (string, error) 
 		return text, ctx.Err()
 	}
 	if strings.Contains(text, "-128") || strings.Contains(strings.ToLower(text), "user canceled") {
-		return text, errors.New("已取消管理员授权")
+		return "", ErrElevationCanceled
 	}
 	if text != "" {
 		return text, fmt.Errorf("请求管理员授权失败 · %w · %s", err, text)

@@ -71,7 +71,7 @@ func (h *windowsHandler) Execute(_ []string, requests <-chan svc.ChangeRequest, 
 	}
 }
 
-func installOSService(exe string) error {
+func installOSService(exe string, cfg installConfig) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return fmt.Errorf("连接服务管理器失败 · %w", err)
@@ -87,7 +87,7 @@ func installOSService(exe string) error {
 			return err
 		}
 	}
-	exe, err = stageBinaries(exe)
+	exe, err = stageBinaries(exe, cfg)
 	if err != nil {
 		return err
 	}
@@ -144,7 +144,7 @@ func uninstallOSService() error {
 }
 
 func stopWindowsService(service *mgr.Service) error {
-	deadline := time.Now().Add(15*time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	sent := false
 	for time.Now().Before(deadline) {
 		info, err := service.Query()

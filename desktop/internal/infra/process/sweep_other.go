@@ -1,6 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 //go:build !windows && !linux
 
-// SPDX-License-Identifier: AGPL-3.0-only
 package process
 
-func terminateStale(string, map[uint32]bool) {}
+func processStart(int) int64             { return 0 }
+func terminateStale(string, childRecord) {}

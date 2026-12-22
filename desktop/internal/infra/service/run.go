@@ -9,8 +9,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"time"
 	"runtime"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
 	"github.com/YumeYucca/YumeBox/internal/model"
@@ -77,16 +77,11 @@ func elevateAction(action, dataRoot string) error {
 		if resolved, resolveErr := filepath.EvalSymlinks(exe); resolveErr == nil {
 			exe = resolved
 		}
-		if err := writeInstallConfig(installConfig{Token: token, UserRoot: dataRoot}); err != nil {
+		stamp, err := bundleStamp(exe)
+		if err != nil {
 			return err
 		}
-		if err := installOSService(exe); err != nil {
-			return err
-		}
-		if err := waitService(dataRoot, 12*time.Second); err != nil {
-			return fmt.Errorf("内核服务已安装但未能启动 · %w", err)
-		}
-		return nil
+		return installOSService(exe, installConfig{Token: token, UserRoot: dataRoot, Bundle: stamp})
 	case "uninstall":
 		if err := uninstallOSService(); err != nil {
 			return err
@@ -103,22 +98,22 @@ func elevateAction(action, dataRoot string) error {
 	}
 }
 
-func waitService(userRoot string, timeout time.Duration) error {
+func waitService(ctx context.Context, userRoot string, timeout time.Duration) error {
 	client := NewClient(userRoot)
-	deadline := time.Now().Add(timeout)
-	var last error
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
-		err := client.Ping(ctx)
-		cancel()
-		if err == nil {
-			return nil
+		attempt, done := context.WithTimeout(ctx, 600*time.Millisecond)
+		err := client.Ping(attempt)
+		done()
+		if err == nil || errors.Is(err, os.ErrPermission) || (!errors.Is(err, ErrUnavailable) && !errors.Is(err, context.DeadlineExceeded)) {
+			return err
 		}
-		last = err
-		if time.Now().After(deadline) {
-			return last
+		select {
+		case <-ctx.Done():
+			return errors.Join(ctx.Err(), err)
+		case <-time.After(250 * time.Millisecond):
 		}
-		time.Sleep(250 * time.Millisecond)
 	}
 }
 
@@ -130,26 +125,41 @@ func serviceBinaries() []string {
 	return []string{name, kernel.BinaryName(model.KernelAlpha), kernel.BinaryName(model.KernelMeta)}
 }
 
-// A service must keep working after a portable app is moved or its mount
-// disappears. Only the elevated installer can replace these three files.
-func stageBinaries(exe string) (string, error) {
+func bundleFiles(exe string) []string {
 	assets := filepath.Dir(exe)
 	if runtime.GOOS == "darwin" && filepath.Base(assets) == "MacOS" {
 		assets = filepath.Join(filepath.Dir(assets), "Resources")
 	}
-	names := serviceBinaries()
-	for i, name := range names {
-		src := exe
-		if i != 0 {
-			src = filepath.Join(assets, name)
-		}
+	files := serviceBinaries()
+	files[0] = exe
+	for i := 1; i < len(files); i++ {
+		files[i] = filepath.Join(assets, files[i])
+	}
+	return files
+}
+
+// This is a freshness check for updates, independent of IPC authentication.
+func bundleStamp(exe string) (string, error) {
+	stamp := ""
+	for _, src := range bundleFiles(exe) {
 		info, err := os.Lstat(src)
 		if err != nil {
 			return "", err
 		}
 		if !info.Mode().IsRegular() || info.Size() == 0 {
-			return "", fmt.Errorf("无效的程序文件 · %s", name)
+			return "", fmt.Errorf("无效的程序文件 · %s", filepath.Base(src))
 		}
+		stamp += fmt.Sprintf("%d-%d/", info.Size(), info.ModTime().UnixNano())
+	}
+	return stamp, nil
+}
+
+// A service must keep working after a portable app is moved or its mount
+// disappears. Only the elevated installer can replace these three files.
+func stageBinaries(exe string, cfg installConfig) (string, error) {
+	names := serviceBinaries()
+	for i, src := range bundleFiles(exe) {
+		name := names[i]
 		data, err := os.ReadFile(src)
 		if err != nil {
 			return "", err
@@ -157,6 +167,10 @@ func stageBinaries(exe string) (string, error) {
 		if err := writeFileAtomic(filepath.Join(serviceRoot(), name), data, 0o700); err != nil {
 			return "", fmt.Errorf("安装 %s 失败 · %w", name, err)
 		}
+	}
+	// Ping trusts this stamp. Publish it only once all three replacements succeeded.
+	if err := writeInstallConfig(cfg); err != nil {
+		return "", err
 	}
 	return filepath.Join(serviceRoot(), names[0]), nil
 }

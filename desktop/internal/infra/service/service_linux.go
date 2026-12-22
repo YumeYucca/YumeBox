@@ -60,11 +60,11 @@ func systemctl(ctx context.Context, args ...string) (string, error) {
 	return text, nil
 }
 
-func installOSService(exe string) error {
+func installOSService(exe string, cfg installConfig) error {
 	if _, err := exec.LookPath("systemctl"); err != nil {
 		return errors.New("系统中没有 systemctl，无法安装 systemd 服务")
 	}
-	exe, err := stageBinaries(exe)
+	exe, err := stageBinaries(exe, cfg)
 	if err != nil {
 		return err
 	}

@@ -24,7 +24,8 @@ type platformProbe struct {
 // Manager owns installation, elevation and status probing of the platform
 // privileged service for one user data directory.
 type Manager struct {
-	UserRoot string
+	UserRoot   string
+	OnProgress func(context.Context, string)
 }
 
 func NewManager(userRoot string) *Manager { return &Manager{UserRoot: userRoot} }
@@ -42,23 +43,53 @@ func (m *Manager) Status() model.ServiceStatus {
 	if !status.Installed {
 		return status
 	}
-	if _, err := readToken(m.UserRoot); err != nil {
-		status.Running = false
-		status.Detail = "等待安装"
-		return status
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	if err := NewClient(m.UserRoot).Ping(ctx); err == nil {
+	err := NewClient(m.UserRoot).Ping(ctx)
+	switch {
+	case err == nil:
 		status.Running = true
-		if status.Detail == "" || status.Detail == "未响应" {
+		if status.Detail == "运行中" {
 			status.Detail = ""
 		}
-	} else {
-		status.Running = false
+	case errors.Is(err, errOutdated):
+		status.NeedsRepair = true
+		status.Detail = errOutdated.Error()
+	case errors.Is(err, os.ErrPermission):
+		status.NeedsRepair = true
+		status.Detail = "当前用户无权连接内核服务"
+	case probe.Running || !errors.Is(err, ErrUnavailable):
+		status.NeedsRepair = true
 		status.Detail = "未响应"
 	}
 	return status
+}
+
+func (m *Manager) progress(ctx context.Context, message string) {
+	if m.OnProgress != nil {
+		m.OnProgress(ctx, message)
+	}
+}
+
+// Only an explicit kernel launch may request elevation. Background probes
+// report a broken installation without prompting the user.
+func (m *Manager) ensureReady(ctx context.Context) error {
+	status := m.Status()
+	switch {
+	case !status.Supported:
+		return errors.New("当前平台不支持内核服务")
+	case status.Ready():
+		return nil
+	case !status.Installed:
+		m.progress(ctx, "正在请求管理员权限以安装内核服务")
+		return m.Install(ctx)
+	case status.NeedsRepair:
+		m.progress(ctx, "正在请求管理员权限以修复内核服务")
+		return m.Install(ctx)
+	default:
+		m.progress(ctx, "正在启动内核服务")
+		return m.Restart(ctx)
+	}
 }
 
 func (m *Manager) Install(ctx context.Context) error {
@@ -87,8 +118,10 @@ func (m *Manager) runElevated(ctx context.Context, action string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := ensureToken(m.UserRoot); err != nil {
-		return fmt.Errorf("创建服务令牌失败 · %w", err)
+	if action != "uninstall" {
+		if _, err := ensureToken(m.UserRoot); err != nil {
+			return fmt.Errorf("创建服务令牌失败 · %w", err)
+		}
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -106,6 +139,14 @@ func (m *Manager) runElevated(ctx context.Context, action string) error {
 			return fmt.Errorf("%w · %s", err, text)
 		}
 		return err
+	}
+	// An administrator can reach a pipe that denies the desktop user.
+	// Confirm readiness from the same session that will launch the kernel.
+	if action != "uninstall" {
+		m.progress(ctx, "正在验证内核服务")
+		if err := waitService(ctx, m.UserRoot, 12*time.Second); err != nil {
+			return fmt.Errorf("内核服务已注册，但桌面端连接失败 · %w", err)
+		}
 	}
 	return nil
 }
