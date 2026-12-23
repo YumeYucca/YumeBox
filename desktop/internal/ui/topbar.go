@@ -5,6 +5,7 @@ package ui
 import (
 	"math"
 	"strconv"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -28,6 +29,7 @@ const (
 	pageArrowW = 30
 	pageGap    = 4
 	dragGap    = 24
+	tabChrome  = 2*8 + 16 + 5 // padding, icon and gap
 )
 
 type dashboardLayout struct {
@@ -57,7 +59,6 @@ func headerAction(pal *palette, layout ui.Reader[dashboardLayout], key, icon, ti
 // Keep both arrows under the pointer when stepping through different page names.
 func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
 	const arrows = 2 * (pageArrowW + pageGap)
-	const tabChrome = 2*8 + 16 + 13 + 2*5 // padding, icon, chevron and gaps
 	var widest float32
 	font := pageTabFont()
 	for _, item := range mainPages {
@@ -78,18 +79,39 @@ func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
 	})
 }
 
+const headerFadeWidth = 24
+
+// Keep the clip edge opaque, narrowing the fade to zero as the last button settles.
+func headerFade(pal *palette, edge s.Attr, angle float32, travel func() float32) {
+	ui.Box().PassThrough(true).Style(
+		s.Position(s.Absolute), edge, s.Top(0), s.Bottom(0), s.ZIndex(1),
+		s.Width(func() float32 { return min(headerFadeWidth, travel()) }),
+		ui.GradientFill(ui.LinearGradient{Angle: angle, From: pal.card, To: pal.card.Alpha(0)}),
+	)
+}
+
 func (a *workspace) mainHeader(pal *palette, layout ui.Reader[dashboardLayout]) {
+	open := ui.NewSignal(false)
+	reveal := ui.AnimateTo(func() float32 {
+		if open.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.CubicBezier(.3, 0, .15, 1)})
 	ui.Row().Key("main-header").Style(
 		s.Height(headerH), s.NoShrink(true), s.Align(s.Center), s.ZIndex(1),
 		s.Padding(func() s.Edges { d := layout.Get(); return s.Pad(0, d.right, 0, d.left) }),
 	).DragWindow().Children(func() {
-		a.pageSwitcher(pal, layout)
-		ui.DynamicOn(a.page.Get, func(page string) {
-			ui.Row().Style(
-				s.Grow(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center),
-				s.Enter(s.Opacity(.32)), ui.Animate(&ui.Transition{Opacity: true, Animation: navMotion}),
-			).Children(func() {
-				a.monitorToolbar(pal, page, layout)
+		// Clip at the window controls, not at the moving edge of the navigation.
+		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(headerH), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
+			a.pageSwitcher(pal, layout, open, reveal)
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(headerH), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
+				ui.Row().Style(s.Width(func() float32 { return layout.Get().tools }), s.NoShrink(true), s.Align(s.Center)).Children(func() {
+					ui.DynamicOn(a.page.Get, func(page string) { a.monitorToolbar(pal, page, layout) })
+				})
+				headerFade(pal, s.Right(0), 270, func() float32 {
+					return pageStripMinWidth * reveal.Get()
+				})
 			})
 		})
 	})
@@ -112,8 +134,12 @@ func adjacentPage(page string, step int) string {
 	return mainPages[(mainPageIndex(page)+step+len(mainPages))%len(mainPages)].title
 }
 
-func (a *workspace) pageSwitcher(pal *palette, layout ui.Reader[dashboardLayout]) {
-	move := func(step int) { a.navigate(adjacentPage(a.page.Peek(), step)) }
+func (a *workspace) pageSwitcher(pal *palette, layout ui.Reader[dashboardLayout], open *ui.Signal[bool], reveal *ui.Animated) {
+	closeTabs := func() { open.Set(false) }
+	move := func(step int) {
+		closeTabs()
+		a.navigate(adjacentPage(a.page.Peek(), step))
+	}
 	arrow := func(key string, icon *ui.SVG, step int) {
 		target := func() string { return adjacentPage(a.page.Get(), step) }
 		ui.ButtonBase().Key(key).Label(func() string { return a.tr(target()) }).
@@ -128,8 +154,15 @@ func (a *workspace) pageSwitcher(pal *palette, layout ui.Reader[dashboardLayout]
 	ui.Row().Key("page-switcher").Style(
 		s.NoShrink(true), s.MarginRight(dragGap),
 		s.Gap(pageGap), s.Align(s.Center),
-	).OnKey(func(k ui.KeyEvent) bool {
+	).OnPressOutside(closeTabs).OnFocusLeave(closeTabs).OnKey(func(k ui.KeyEvent) bool {
 		if k.Mods != 0 {
+			return false
+		}
+		if open.Peek() {
+			if k.Key == ui.KeyEscape {
+				closeTabs()
+				return true
+			}
 			return false
 		}
 		switch k.Key {
@@ -143,45 +176,9 @@ func (a *workspace) pageSwitcher(pal *palette, layout ui.Reader[dashboardLayout]
 		return true
 	}).Children(func() {
 		arrow("previous-page", chevronLeftIcon, -1)
-		a.pageMenu(pal, layout)
-		arrow("next-page", symbols["right"], 1)
-	})
-}
-
-func (a *workspace) pageMenu(pal *palette, layout ui.Reader[dashboardLayout]) {
-	trigger := headerPill(pal, layout).Key("page-menu").Label(func() string { return a.tr(a.page.Get()) }).
-		Tooltip(func() string { return a.pageHint(a.page.Get()) })
-	trigger.Children(func() {
-		ui.DynamicOn(a.page.Get, func(page string) {
-			symbol(mainPages[mainPageIndex(page)].icon, 16)
+		ui.Row().FocusGroup(ui.Horizontal).Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
+			a.pageMenu(pal, layout, open, reveal)
 		})
-		ui.Text(func() string { return a.tr(a.page.Get()) }).ContentTransition(ui.ContentTransition{Animation: navMotion}).
-			Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
-		ui.Icon(chevronDownIcon).Style(s.Width(13), s.Height(13), s.NoShrink(true), s.TextColor(pal.textMuted))
-	})
-	actionMenu(trigger, pal, s.Start, max(220, fontPx(188)), func(m *ui.MenuParts) {
-		add := func(item navigationItem, shortcut string) {
-			label := a.tr(item.title)
-			row := m.Item().Key("nav-"+item.title).Label(label).Style(navRow(pal), s.Focused(s.Background(pal.rowHover)))
-			row.Children(func() {
-				symbol(item.icon, 16)
-				ui.Text(label).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(13)), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				if shortcut != "" {
-					ui.Text(shortcut).Style(s.NoShrink(true), s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
-				} else if a.page.Peek() == item.title {
-					symbol("check", 15)
-				}
-			})
-			row.OnClick(func() {
-				if a.page.Peek() != item.title {
-					a.navigate(item.title)
-				}
-			})
-		}
-		for _, item := range mainPages {
-			add(item, "")
-		}
-		workspaceRule(pal).Style(s.Margin(3, 8))
-		add(navigationItem{"设置", "settings"}, ui.ShortcutText(ui.Cmd, ui.KeyComma))
+		arrow("next-page", symbols["right"], 1)
 	})
 }
