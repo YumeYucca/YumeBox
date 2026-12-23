@@ -6,6 +6,7 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/features/connectivity"
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
@@ -33,6 +34,10 @@ func (a *workspace) currentRoute() homeRoute {
 		route.group = "GLOBAL"
 	}
 	route.node = snap.ExitNode(route.group)
+	if snap.Proxies[route.node].All != nil {
+		// A cycle or a group without a selection is not an exit node.
+		route.node = ""
+	}
 	return route
 }
 
@@ -54,23 +59,33 @@ func homeRegion(node string) string {
 }
 
 func canProbeNode(node string) bool {
-	return node != "" && !strings.EqualFold(node, "DIRECT") && !strings.EqualFold(node, "REJECT")
+	return node != "" && !strings.EqualFold(node, "REJECT")
 }
 
-func (a *workspace) checkHomeNode(route serviceRoute) {
+func (a *workspace) checkHomeNode(route serviceRoute, live bool) {
 	client := a.client
 	a.homeDelay.Set(nil)
 	ctx, cancel := context.WithCancel(a.background)
 	ui.OnCleanup(cancel)
 	a.workers.Go(func() {
-		probe, stop := context.WithTimeout(ctx, connectivity.CheckTimeout)
-		defer stop()
-		ms := client.Probe(probe, proxy.Member(route.node))
-		a.update(func() {
-			if ctx.Err() == nil && route == a.serviceRoute() {
-				a.homeDelay.Set(&ms)
+		for ctx.Err() == nil {
+			probe, stop := context.WithTimeout(ctx, connectivity.CheckTimeout)
+			ms := client.Probe(probe, proxy.Member(route.node))
+			stop()
+			a.update(func() {
+				if ctx.Err() == nil && route == a.serviceRoute() {
+					a.homeDelay.Set(&ms)
+				}
+			})
+			if !live {
+				return
 			}
-		})
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(15 * time.Second):
+			}
+		}
 	})
 }
 
@@ -94,11 +109,11 @@ func (a *workspace) homeHero(pal *palette, width func() float32, compact ui.Read
 			return s.Of(s.MinHeight(min(410, max(190, h*.375))), s.Padding(16, 0, 22, 0))
 		}),
 	).Children(func() {
-		ui.Column().Style(s.MinWidth(0), s.Align(s.Start), s.Gap(11), s.Width(func() float32 {
+		ui.Column().Style(s.MinWidth(0), s.Align(s.Start), s.Width(func() float32 {
 			if compact.Get() {
 				return width()
 			}
-			return max(width()*.37, fontPx(246))
+			return max(width()*.42, fontPx(300))
 		})).Children(func() {
 			ui.Dynamic(func() { a.heroRoute(pal, route.Get(), width) })
 		})
@@ -106,7 +121,7 @@ func (a *workspace) homeHero(pal *palette, width func() float32, compact ui.Read
 			if compact.Get() {
 				return min(width(), 440)
 			}
-			return min(width()*.63, width()-fontPx(246))
+			return min(width()*.58, width()-fontPx(300))
 		}
 		ui.Box().Style(s.Width(sceneWidth), s.Height(func() float32 { return sceneWidth() / 3 }),
 			s.AlignSelf(func() s.Alignment {
@@ -131,42 +146,73 @@ func (a *workspace) homeHero(pal *palette, width func() float32, compact ui.Read
 func (a *workspace) heroRoute(pal *palette, route homeRoute, width func() float32) {
 	snap := a.data.Get()
 	profile, configured := a.library.Get().Current()
-	title, subtitle, icon := a.tr("导入第一份配置"), a.tr("拖入 YAML 文件，或添加订阅链接。"), "folder"
-	if configured {
-		title, subtitle, icon = profile.Name, a.networkLabel(a.cfg.Get().Network), "globe"
+	remote := a.remote.Get()
+	title := a.tr("导入第一份配置")
+	if configured || remote {
+		title = a.tr("未连接")
 	}
 	group, node := route.group, route.node
-	if snap != nil && (configured || a.remote.Get()) {
+	var flag *ui.SVG
+	var path []string
+	if snap != nil && (configured || remote) {
+		path = homePolicyPath(snap, route)
 		switch {
 		case route.mode == "direct":
 			title = a.tr("直连")
 		case node != "":
-			title = extractFlaggedName(node).name
+			name := extractFlaggedName(node)
+			title = name.name
+			if canProbeNode(node) && !strings.EqualFold(node, "DIRECT") {
+				flag = flagSVG(name.code)
+			}
 		case group != "":
 			title = extractFlaggedName(group).name
 		default:
 			title = a.tr("暂无节点")
 		}
-		if a.remote.Get() {
-			subtitle, icon = a.connected.Get(), "server"
-		} else if configured {
-			subtitle, icon = profile.Name, "folder"
-		}
 	}
-	titleStyle := s.Of(s.Dynamic(func() s.Attr {
-		return s.FontSize(fontPx(min(54, max(30, width()*.046))))
-	}), s.FontWeight(680), s.TextColor(pal.text), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
-	ui.Text(title).Style(titleStyle, s.MaxWidth(s.Fill)).TooltipTruncated()
-	ui.Row().Style(s.MaxWidth(s.Fill), s.MinHeight(30), s.Align(s.Center), s.Gap(8)).Children(func() {
-		symbol(icon, 17).Style(s.TextColor(pal.textMuted))
-		ui.Text(subtitle).Style(s.FontSize(fontPx(14)), s.FontWeight(500), s.TextColor(pal.text), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-		if !canProbeNode(node) {
+	titleSize := func() float32 { return fontPx(min(54, max(30, width()*.046))) }
+	ui.Row().Style(s.Width(s.Fill), s.TextColor(pal.text), s.Height(func() float32 { return titleSize() * 1.35 }),
+		s.Align(s.Center), s.Gap(func() float32 { return titleSize() * .25 })).Children(func() {
+		if flag != nil {
+			ui.Image(flag).Style(s.Width(titleSize), s.Height(titleSize), s.NoShrink(true), s.TextColor(pal.textMuted))
+		}
+		ui.Text(title).Style(s.FontSize(titleSize), s.LineHeight(1.35), s.FontWeight(680),
+			s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+	})
+	metaHeight := max(32, fontPx(22)+8)
+	if remote {
+		homeBreadcrumbs(pal, "server", a.connected.Get(), path, metaHeight)
+	} else if configured {
+		homeBreadcrumbs(pal, "folder", profile.Name, path, metaHeight)
+	} else {
+		ui.Row().Style(s.Width(s.Fill), s.MarginTop(20), s.Height(metaHeight), s.Align(s.Center)).Children(func() {
+			heroLabel(a.tr("拖入 YAML 文件，或添加订阅链接。"), pal.textMuted)
+		})
+	}
+	ui.Row().Style(s.Width(s.Fill), s.MarginTop(14), s.Height(metaHeight), s.Align(s.Center), s.Gap(8)).Children(func() {
+		if !remote {
+			symbol("globe", 17).Style(s.TextColor(pal.textMuted))
+			ui.Text(func() string {
+				h := a.lastChecks.Get()
+				if h.exitPending {
+					return "···"
+				}
+				if h.operator == "" {
+					return a.tr("未知运营商")
+				}
+				return h.operator
+			}).Style(s.MinWidth(0), s.FontSize(fontPx(15)), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+		}
+		if !canProbeNode(node) || (!remote && a.local.Get().Phase != engine.Running) {
 			return
 		}
-		ui.Box().Style(s.NoShrink(true), s.Width(1), s.Height(20), s.Margin(0, 4), s.Background(pal.cardBorder))
+		if !remote {
+			ui.Box().Style(s.NoShrink(true), s.Width(1), s.Height(18), s.Margin(0, 4), s.Background(pal.cardBorder))
+		}
 		running := func() bool { return a.homeDelay.Get() == nil }
 		ui.ButtonBase().Key("home-probe").Label(a.tr("测速")).Tooltip(a.tr("测速")+" · "+node).Style(
-			s.Align(s.Center), s.Gap(6), s.Height(30), s.Radius(8), s.Padding(0, 4), s.NoShrink(true), s.Hover(s.Background(pal.rowHover)),
+			s.Align(s.Center), s.Gap(6), s.Height(metaHeight), s.Radius(8), s.Padding(0, 4), s.NoShrink(true), s.Hover(s.Background(pal.rowHover)),
 			s.TextColor(func() s.Color {
 				if ms := a.homeDelay.Get(); ms != nil {
 					return pal.latencyColor(measuredLatencyTone(*ms))
@@ -182,7 +228,7 @@ func (a *workspace) heroRoute(pal *palette, route homeRoute, width func() float3
 				}
 				return "···"
 			}).ContentTransition(ui.ContentTransition{Numeric: true, Animation: navMotion}).Style(
-				s.FontSize(fontPx(14)), s.FontFeatures("tnum"), s.TextColor(pal.text), s.SingleLine(true))
+				s.FontSize(fontPx(15)), s.FontFeatures("tnum"), s.TextColor(pal.text), s.SingleLine(true))
 		}).OnClick(func() {
 			if a.homeDelay.Peek() != nil {
 				a.nodeRev.Set(a.nodeRev.Peek() + 1)

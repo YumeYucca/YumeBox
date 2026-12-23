@@ -9,6 +9,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/metacubex/age v0.0.0-20260603010618-28d156b4ea78
+	github.com/oschwald/maxminddb-golang v1.13.1
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.46.0
 	golang.org/x/sys v0.50.0

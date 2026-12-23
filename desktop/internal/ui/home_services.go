@@ -38,6 +38,7 @@ type serviceRevisions [len(connectivity.Services)]int
 type serviceHistory struct {
 	route       serviceRoute
 	exit        string
+	operator    string
 	exitPending bool
 	delays      [len(connectivity.Services)]delayHistory
 }
@@ -107,7 +108,7 @@ func (a *workspace) watchServiceChecks() {
 			})
 		}
 		if canProbeNode(q.route.node) {
-			ui.Watch(a.nodeRev.Get, func(_, _ int) { a.checkHomeNode(q.route) })
+			ui.Watch(a.nodeRev.Get, func(_, _ int) { a.checkHomeNode(q.route, q.home) })
 		}
 	})
 }
@@ -115,14 +116,16 @@ func (a *workspace) watchServiceChecks() {
 func (a *workspace) checkExitAddress(route serviceRoute) {
 	ctx, cancel := context.WithCancel(a.background)
 	ui.OnCleanup(cancel)
+	manager := a.geo
 	a.workers.Go(func() {
 		ip := connectivity.ExitAddress(ctx, route.port)
+		operator := manager.ExitOperator(ip)
 		a.update(func() {
 			if ctx.Err() != nil || route != a.serviceRoute() {
 				return
 			}
 			h := a.lastChecks.Peek()
-			h.exit, h.exitPending = ip, false
+			h.exit, h.operator, h.exitPending = ip, operator, false
 			a.lastChecks.Set(h)
 		})
 	})
@@ -154,24 +157,24 @@ func (a *workspace) checkService(route serviceRoute, i int) {
 func (a *workspace) homeServices(pal *palette, width func() float32, compact ui.Reader[bool]) {
 	history := a.lastChecks
 	online := ui.NewMemo(func() bool { return history.Get().route != (serviceRoute{}) })
-	summary := homeSummaryStyle(pal)
+	summary := s.Of(homeSummaryStyle(pal), s.LineHeight(1.4))
 	ui.Column().Key("home-services").Style(s.MinWidth(0), s.Padding(homeSectionPadding, 0), s.Gap(homeSectionGap)).Children(func() {
-		homeStatsRow().Children(func() {
-			ui.Text(a.tr("服务检测")).Style(summary, s.TextColor(pal.text))
+		// The address and privacy button arrive independently of the samples.
+		ui.Row().Style(s.Width(s.Fill), s.Height(max(28, fontPx(20))), s.NoShrink(true), s.Align(s.Center), s.Gap(20)).Children(func() {
+			ui.Text(a.tr("服务检测")).Style(summary, s.NoShrink(true), s.TextColor(pal.text))
 			ui.Show(func() bool { return !online.Get() }, func() {
 				ui.Text(a.tr("未连接")).Style(summary, s.MarginLeft(s.AutoMargin))
 			})
 			ui.Show(func() bool { return online.Get() && !history.Get().route.remote }, func() {
-				a.homeExitAddress(pal, compact)
+				a.homeExitAddress(pal, compact, summary)
 			})
 		})
 		a.serviceGrid(pal, width, online)
 	})
 }
 
-func (a *workspace) homeExitAddress(pal *palette, compact ui.Reader[bool]) {
+func (a *workspace) homeExitAddress(pal *palette, compact ui.Reader[bool], summary s.Attr) {
 	history := a.lastChecks
-	summary := homeSummaryStyle(pal)
 	address := func() string {
 		h := history.Get()
 		switch {
@@ -195,7 +198,7 @@ func (a *workspace) homeExitAddress(pal *palette, compact ui.Reader[bool]) {
 				if a.hideExit.Get() {
 					icon, label = exitHidden, a.tr("显示地址")
 				}
-				ui.ButtonBase().Key("exit-privacy").Label(label).Tooltip(label).Style(s.Width(28), s.Height(28), s.Radius(8), s.Hover(s.Background(pal.rowHover))).Children(func() {
+				ui.ButtonBase().Key("exit-privacy").Label(label).Tooltip(label).Style(s.Width(28), s.Height(28), s.NoShrink(true), s.Radius(8), s.Hover(s.Background(pal.rowHover))).Children(func() {
 					ui.Icon(icon).Style(s.Width(17), s.Height(17), s.TextColor(pal.textMuted))
 				}).OnClick(func() { a.hideExit.Set(!a.hideExit.Peek()) })
 			})
@@ -285,7 +288,7 @@ func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Re
 									s.Background(entry.tint.Alpha(.09)),
 									s.TextColor(entry.tint.Mix(pal.text, .32)))
 							})
-							ui.Dynamic(func() { serviceReading(pal, delay.Get(), online.Get()) })
+							serviceReading(pal, delay, online)
 						})
 					}
 				})
@@ -294,33 +297,46 @@ func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Re
 	})
 }
 
-func serviceReading(pal *palette, d delayHistory, online bool) {
-	values := d.values[:d.count]
-	ms := d.average()
-	label, tone := "—", pal.textMuted
-	if ms > 0 {
-		label, tone = strconv.Itoa(ms), pal.latencyColor(measuredLatencyTone(ms))
-	} else if d.count > 0 {
-		label, tone = "×", pal.danger
-	} else if online {
-		label = "···"
+func serviceReading(pal *palette, delay ui.Reader[delayHistory], online ui.Reader[bool]) {
+	// Keep the same line box for placeholders, failures and measured values.
+	type reading struct {
+		label string
+		tone  s.Color
+		unit  bool
 	}
-	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinWidth(0)).Children(func() {
-		ui.Row().Style(s.MinWidth(fontPx(48)), s.Gap(3), s.Align(s.Center), s.NoShrink(true), s.TextColor(tone.Mix(pal.text, .16))).Children(func() {
-			ui.Text(label).Style(s.FontSize(fontPx(16)), s.FontWeight(650), s.FontFeatures("tnum"), s.SingleLine(true))
-			if ms > 0 {
-				ui.Text("ms").Style(s.FontSize(fontPx(12)), s.FontWeight(550))
-			}
+	value := ui.NewMemo(func() reading {
+		d := delay.Get()
+		if ms := d.average(); ms > 0 {
+			return reading{strconv.Itoa(ms), pal.latencyColor(measuredLatencyTone(ms)), true}
+		}
+		if d.count > 0 {
+			return reading{"×", pal.danger, false}
+		}
+		if online.Get() {
+			return reading{"···", pal.textMuted, false}
+		}
+		return reading{"—", pal.textMuted, false}
+	})
+	tone := func() s.Color { return value.Get().tone.Mix(pal.text, .16) }
+	ui.Row().Style(s.Height(fontPx(22)), s.NoShrink(true), s.Gap(8), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+		ui.Row().Style(s.MinWidth(fontPx(48)), s.Gap(3), s.Align(s.Center), s.NoShrink(true), s.TextColor(tone)).Children(func() {
+			ui.Text(func() string { return value.Get().label }).Style(s.FontSize(fontPx(16)), s.LineHeight(1.375), s.FontWeight(650), s.FontFeatures("tnum"), s.SingleLine(true))
+			ui.Show(func() bool { return value.Get().unit }, func() {
+				ui.Text("ms").Style(s.FontSize(fontPx(12)), s.FontWeight(550), s.SingleLine(true))
+			})
 		})
 		const slots = connectivity.SampleCount
 		const stripWidth = (slots-1)*homeDotPitch + homeDotDiameter
-		ui.Box().Style(s.MarginLeft(s.AutoMargin), s.Width(stripWidth), s.MinWidth(0), s.Height(homeDotDiameter)).Draw(func(p *ui.Painter, r ui.Rect) {
+		strip := ui.Box().Style(s.MarginLeft(s.AutoMargin), s.Width(stripWidth), s.MinWidth(0), s.Height(homeDotDiameter))
+		ui.Effect(func() { _ = delay.Get(); strip.Repaint() })
+		strip.Draw(func(p *ui.Painter, r ui.Rect) {
+			d := delay.Get()
 			size := min(float32(homeDotDiameter), r.W/float32(slots)*.75)
 			step := (r.W - size) / float32(slots-1)
 			for slot := range slots {
 				color := pal.text.Alpha(.09)
-				if slot < len(values) {
-					color = pal.latencyColor(measuredLatencyTone(values[slot]))
+				if slot < d.count {
+					color = pal.latencyColor(measuredLatencyTone(d.values[slot]))
 				}
 				p.Fill(ui.Rect{X: r.X + float32(slot)*step, Y: r.Y + (r.H-size)/2, W: size, H: size}, color, size/2)
 			}
