@@ -1,0 +1,66 @@
+diff --git a/crates/controller/src/lib.rs b/crates/controller/src/lib.rs
+index 1f18ed2..68f92ee 100644
+--- a/crates/controller/src/lib.rs
++++ b/crates/controller/src/lib.rs
+@@ -108,4 +108,37 @@ async fn run(
+         }
+     }
++    serve_connections(control, || listener.accept(), (settings, in_force), sessions).await
++}
++
++/// The embedding host owns this private socket, independently of the TCP address.
++#[cfg(unix)]
++pub async fn serve_unix(control: Arc<Control>, listener: tokio::net::UnixListener) {
++    let mut settings = control.external_controller();
++    loop {
++        let current = Arc::new(settings.borrow_and_update().clone());
++        let tracker = TaskTracker::new();
++        let ended = CancellationToken::new();
++        let sessions = Tasks::current(tracker.clone(), ended.clone());
++        let bound = (current, settings.clone());
++        tokio::select! {
++            never = serve_connections(control.clone(), || listener.accept(), bound, sessions) => match never {},
++            changed = settings.changed() => if changed.is_err() { return; },
++        }
++        ended.cancel();
++        tracker.close();
++        tracker.wait().await;
++    }
++}
++
++async fn serve_connections<S, A, F>(
++    control: Arc<Control>,
++    accept: impl Fn() -> F,
++    (settings, in_force): (Arc<ControllerSettings>, watch::Receiver<ControllerSettings>),
++    sessions: Tasks,
++) -> Infallible
++where
++    F: std::future::Future<Output = io::Result<(S, A)>> + Send,
++    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
++{
+     let routes = Arc::new(Routes {
+         ui: settings
+@@ -122,5 +155,5 @@ async fn run(
+             unreachable!("the semaphore is never closed");
+         };
+-        let (socket, _) = match listener.accept().await {
++        let (socket, _) = match accept().await {
+             Ok(accepted) => accepted,
+             Err(err) if connection_error(&err) => continue,
+diff --git a/crates/embed/src/lib.rs b/crates/embed/src/lib.rs
+index 4581ee2..d25787a 100644
+--- a/crates/embed/src/lib.rs
++++ b/crates/embed/src/lib.rs
+@@ -98,4 +98,12 @@ impl Core {
+     }
+
++    #[cfg(unix)]
++    pub fn listen_unix(&self, path: &str) -> io::Result<()> {
++        let _entered = self._runtime.enter();
++        let listener = tokio::net::UnixListener::bind(path)?;
++        self._runtime.spawn(concord_controller::serve_unix(self.control.clone(), listener));
++        Ok(())
++    }
++
+     pub fn hub(&self) -> &Arc<Hub> {
+         &self.hub

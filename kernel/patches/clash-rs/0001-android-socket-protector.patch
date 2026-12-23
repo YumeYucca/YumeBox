@@ -95,7 +95,6 @@ index 2cb9162..087d2c3 100644
      }
  
 diff --git a/clash-lib/src/proxy/utils/socket_helpers.rs b/clash-lib/src/proxy/utils/socket_helpers.rs
-index 742dd0c..10fce19 100644
 --- a/clash-lib/src/proxy/utils/socket_helpers.rs
 +++ b/clash-lib/src/proxy/utils/socket_helpers.rs
 @@ -137,6 +137,7 @@ pub async fn new_tcp_stream(
@@ -106,19 +105,11 @@ index 742dd0c..10fce19 100644
      socket.set_tcp_nodelay(true)?;
      socket.set_nonblocking(true)?;
  
-@@ -352,6 +353,7 @@ pub fn new_udp_socket_blocking(
-         ),
+@@ -277,6 +278,7 @@ pub fn new_udp_socket_blocking(
+         },
      };
      debug!("created udp socket");
 +    crate::protect_socket(&socket)?;
  
-     let bind_iface =
-         binding_for(iface, family_hint, socket2::Protocol::UDP, so_mark);
-@@ -464,6 +466,7 @@ pub fn new_dual_stack_udp_socket(
-             ),
-         };
- 
-+    crate::protect_socket(&socket)?;
-     if let Some(iface) = iface {
-         let family = socket2::Domain::for_address(bind_addr);
-         must_bind_socket_on_interface(&socket, iface, family).inspect_err(|x| {
+     if let Some(iface) = bind_iface {
+         must_bind_socket_on_interface(&socket, iface, family).inspect_err(

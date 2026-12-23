@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 concord = { package = "concord-android", path = "../../sources/concord/bins/android" }
 concord-config = { path = "../../sources/concord/crates/config" }
 concord-ffi = { path = "../../sources/concord/crates/ffi" }
+concord-proto = { path = "../../sources/concord/crates/proto" }
 kernel-abi = { path = "../kernel-abi" }
 serde_json = "1"
 

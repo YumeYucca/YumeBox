@@ -105,7 +105,8 @@ fn prepare_yaml(
     }
     if let Some(socket) = controller_sock.filter(|value| !value.is_empty()) {
         mapping.insert(yaml_string("external-controller-unix"), yaml_string(socket));
-    } else if let Some(addr) = controller_http.filter(|value| !value.is_empty()) {
+    }
+    if let Some(addr) = controller_http.filter(|value| !value.is_empty()) {
         mapping.insert(yaml_string("external-controller"), yaml_string(addr));
         if let Some(secret) = controller_secret.filter(|value| !value.is_empty()) {
             mapping.insert(yaml_string("secret"), yaml_string(secret));
@@ -234,7 +235,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
         return Err("empty config".into());
     }
     let controller_sock = host.controller_sock();
-    let controller_http = if controller_sock.is_some() { None } else { host.controller_http() };
+    let controller_http = host.controller_http();
     let controller_secret = host.controller_secret();
     if mode != "test" && controller_sock.is_none() && controller_http.is_none() {
         return Err(format!("{mode} mode requires a controller socket or HTTP address"));
@@ -267,15 +268,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
         fd_guard.disarm();
     }
 
-    meow_embed::embed_run(
-        &home,
-        controller_http.as_deref(),
-        controller_sock.as_deref(),
-        controller_secret.as_deref(),
-        &mode,
-        payload,
-        has_protect,
-    )
+    meow_embed::embed_run(&home, &mode, payload, has_protect)
 }
 
 #[no_mangle]

@@ -11,13 +11,12 @@ index b8a6538..2682215 100644
      meow_common::traffic_ledger::uninstall();
      drop(controller_file);
 diff --git a/crates/meow-common/src/lib.rs b/crates/meow-common/src/lib.rs
-index 4556ebf..273462f 100644
 --- a/crates/meow-common/src/lib.rs
 +++ b/crates/meow-common/src/lib.rs
 @@ -132,3 +132,18 @@ pub use vless_reality::{
  
  pub mod health_check;
- pub use health_check::HealthCheckSpec;
+ pub use health_check::{HealthCheckSpec, DEFAULT_HEALTH_CHECK_URL};
 +
 +static INHERITED_TUN_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 +

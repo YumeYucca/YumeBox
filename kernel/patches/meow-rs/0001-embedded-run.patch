@@ -110,10 +110,9 @@ index b8a6538..510855e 100644
                  tunnel,
 diff --git a/crates/meow-app/src/embed.rs b/crates/meow-app/src/embed.rs
 new file mode 100644
-index 0000000..73d8022
 --- /dev/null
 +++ b/crates/meow-app/src/embed.rs
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,67 @@
 +//! Minimal in-process embedding entry point for the YumeBox Shell ABI v3.
 +
 +#![allow(dead_code, unused_imports)]
@@ -127,9 +126,6 @@ index 0000000..73d8022
 +
 +pub fn embed_run(
 +    home: &str,
-+    ext_ctl: Option<&str>,
-+    ext_ctl_unix: Option<&str>,
-+    secret: Option<&str>,
 +    mode: &str,
 +    config: &[u8],
 +    enable_bootstrap_dns: bool,
@@ -165,14 +161,15 @@ index 0000000..73d8022
 +        geodata_mode: false,
 +        config_string,
 +        ext_ui: None,
-+        ext_ctl: ext_ctl.map(str::to_owned),
++        // The adapter already put both listeners and the secret in the YAML.
++        ext_ctl: None,
 +        ext_ctl_tls: None,
-+        ext_ctl_unix: ext_ctl_unix.map(str::to_owned),
++        ext_ctl_unix: None,
 +        ext_ctl_pipe: None,
 +        ext_ctl_routing_mark: None,
 +        #[cfg(target_os = "linux")]
 +        pin_routing_mark: false,
-+        secret: secret.map(str::to_owned),
++        secret: None,
 +        secret_file: None,
 +        post_up: None,
 +        post_down: None,

@@ -11,11 +11,12 @@ use std::time::{Duration, Instant};
 
 use concord::core::Core;
 use concord::platform::PlatformHost;
+use concord_proto::types::{ApplySetup, ApplySource, ConfigApplyParams, HostSettings};
 use kernel_abi::{
     close_fd, descriptor, install_stop_signals, is_privileged_listen_addr, normalize_lexical,
     provider_path_escapes, reset_stop, run_entrypoint, safe_provider_relative, split_addresses,
     split_gateway, wait_for_stop, Host, KernelHost, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER,
-    CAP_PREVIEW, CAP_UID_RULES,
+    CAP_PREVIEW, CAP_UID_RULES, CAP_UNIX_CONTROLLER,
 };
 
 const RUNTIME: &CStr = unsafe { CStr::from_bytes_with_nul_unchecked(b"concord\0") };
@@ -29,7 +30,7 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
     RUNTIME,
     VERSION,
-    CAP_PREVIEW | CAP_CONFIG_TEST | CAP_UID_RULES | CAP_HTTP_CONTROLLER,
+    CAP_PREVIEW | CAP_CONFIG_TEST | CAP_UID_RULES | CAP_HTTP_CONTROLLER | CAP_UNIX_CONTROLLER,
 );
 
 #[no_mangle]
@@ -344,7 +345,6 @@ fn prepare_config(
     home_path: &Path,
     raw: &[u8],
     mode: &str,
-    strip_controller: bool,
 ) -> (Vec<u8>, Option<String>) {
     let Ok(text) = std::str::from_utf8(raw) else {
         return (raw.to_vec(), None);
@@ -356,16 +356,13 @@ fn prepare_config(
     let mut modified = false;
     modified |= rehome_providers(host, home_path, &mut doc.root, "proxy-providers", "proxy");
     modified |= rehome_providers(host, home_path, &mut doc.root, "rule-providers", "rule");
-    if strip_controller {
-        for key in [
-            "external-controller",
-            "external-controller-unix",
-            "external-controller-tls",
-        ] {
-            if doc.root.remove(key).is_some() {
-                modified = true;
-            }
-        }
+    for key in [
+        "external-controller",
+        "external-controller-unix",
+        "external-controller-tls",
+        "external-controller-pipe",
+    ] {
+        modified |= doc.root.remove(key).is_some();
     }
     if doc.root.remove("tun").is_some() {
         // VPN supplies the inherited descriptor through tun.start; preview must
@@ -442,10 +439,10 @@ fn run(host: &Host<'_>) -> Result<(), String> {
             "unsupported mode {mode}: concord only runs as a VPN/preview/test core"
         ));
     }
+    let controller_sock = host.controller_sock();
     let controller_http = host.controller_http();
-    let controller_secret = host.controller_secret();
-    if mode != "test" && controller_http.is_none() {
-        return Err("concord requires an HTTP controller address".into());
+    if mode != "test" && controller_sock.is_none() && controller_http.is_none() {
+        return Err(format!("{mode} mode requires a controller socket or HTTP address"));
     }
     let (config_path, config_secret) = if mode == "test" {
         // Validate the caller's file directly so a config test never overwrites the
@@ -455,8 +452,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
             .ok_or_else(|| "test mode requires a config path".to_string())?;
         (PathBuf::from(path), None)
     } else {
-        let (prepared_config, config_secret) =
-            prepare_config(host, &home_path, &config, &mode, controller_http.is_some());
+        let (prepared_config, config_secret) = prepare_config(host, &home_path, &config, &mode);
         let config_path = home_path.join("config.yaml");
         std::fs::write(&config_path, &prepared_config)
             .map_err(|error| format!("write config: {error}"))?;
@@ -527,16 +523,21 @@ fn run(host: &Host<'_>) -> Result<(), String> {
         let mut tun_adopted = false;
         let mut tun_started = false;
         let run_result = (|| -> Result<(), String> {
-            let mut apply = serde_json::Map::new();
-            if let Some(addr) = &controller_http {
-                let mut host_settings = serde_json::Map::new();
-                host_settings.insert("externalController".into(), serde_json::json!(addr));
-                if let Some(secret) = controller_secret.or(config_secret) {
-                    host_settings.insert("secret".into(), serde_json::json!(secret));
-                }
-                apply.insert("host".into(), serde_json::Value::Object(host_settings));
-            }
-            session.call("config.apply", serde_json::Value::Object(apply))?;
+            let apply = ConfigApplyParams {
+                source: ApplySource::Whole {
+                    path: config_path_text,
+                    setup: ApplySetup {
+                        host: Some(HostSettings {
+                            // Absent fields keep the previous apply. IPC-only launches must close TCP.
+                            external_controller: Some(controller_http.unwrap_or_default()),
+                            secret: Some(host.controller_secret().or(config_secret).unwrap_or_default()),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                },
+            };
+            session.call("config.apply", serde_json::json!(apply))?;
             session.call("engine.start", serde_json::json!({}))?;
             engine_started = true;
 
@@ -558,6 +559,11 @@ fn run(host: &Host<'_>) -> Result<(), String> {
                 tun_started = true;
             }
 
+            if let Some(path) = controller_sock {
+                core.as_ref()
+                    .listen_unix(&path)
+                    .map_err(|error| format!("bind controller socket: {error}"))?;
+            }
             wait_for_stop();
             Ok(())
         })();

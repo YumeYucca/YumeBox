@@ -476,7 +476,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
     install_stop_signals();
 
     let controller_sock = host.controller_sock();
-    let controller_http = if controller_sock.is_some() { None } else { host.controller_http() };
+    let controller_http = host.controller_http();
     let controller_secret = host.controller_secret();
     let yaml = prepare_yaml(
         host,
