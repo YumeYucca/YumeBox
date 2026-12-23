@@ -6,11 +6,9 @@ Guidance for coding agents working in this repository.
 
 YumeBox Desktop — a Go desktop client for managing Mihomo proxies, built on the
 [mygo](https://github.com/egoist/mygo) UI toolkit (module `github.com/YumeYucca/YumeBox`).
-License: AGPL-3.0-only. Every Go file starts with:
-
-```go
-// SPDX-License-Identifier: AGPL-3.0-only
-```
+License: AGPL-3.0-only. Every Go file starts with the YumeBox copyright notice
+from `scripts/license-header.tmpl`. Run `go generate .` to add missing headers
+with `addlicense`. Keep build constraints below the notice, separated by a blank line.
 
 Entry point: `main.go` → `internal/ui.Launch()`.
 
