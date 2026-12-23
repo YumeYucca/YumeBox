@@ -14,10 +14,10 @@ import (
 )
 
 func (a *workspace) proxyToolbar(pal *palette, layout ui.Reader[dashboardLayout]) {
-	offline := ui.NewMemo(func() bool { return a.data.Get() == nil && !a.remote.Get() })
-	ui.Show(offline.Get, func() {
+	offline := ui.NewMemo(func() bool { return a.data.Get() == nil })
+	ui.Show(func() bool { return offline.Get() && !a.remote.Get() && !a.running(remoteTask) }, func() {
 		ui.Spacer()
-		ui.Dynamic(func() { a.powerButton(pal, layout, false) })
+		a.powerButton(pal, layout, false)
 	})
 	ui.Show(func() bool { return !offline.Get() }, func() {
 		a.proxyControls(pal, func() float32 { return layout.Get().tools })
@@ -75,7 +75,7 @@ func (a *workspace) proxyExpandAction(pal *palette, large []string) {
 	if anyExpanded {
 		icon, label = "downup", "全部精简"
 	}
-	toolbarAction(pal, "proxy-expand", icon, a.tr(label)).OnClick(func() {
+	toolbarAction(pal, "proxy-expand", icon, a.tr(label)).Style(s.When(anyExpanded, s.TextColor(pal.toolActive))).OnClick(func() {
 		next := maps.Clone(choices.Peek())
 		for _, name := range large {
 			next[name] = !anyExpanded
@@ -106,22 +106,28 @@ func (a *workspace) proxyDisplayOptions(pal *palette) {
 	})
 }
 
+func proxyGroupBar() ui.Element {
+	return ui.Row().Style(s.Width(s.Fill), s.Height(max(56, fontPx(42))), s.NoShrink(true), s.Align(s.Center), s.Gap(4))
+}
+
+func proxyGroupHeading(pal *palette, title string, glyph func()) ui.Element {
+	return ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 8, 0, 5),
+		s.Align(s.Center), s.Gap(10), s.TextColor(pal.text)).Children(func() {
+		glyph()
+		ui.Text(title).Style(s.FontSize(fontPx(15.5)), s.FontWeight(600), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+	})
+}
+
 func (a *workspace) proxyGroupHeader(pal *palette, group proxy.Node, row proxyRow, toggle func()) {
 	name := row.section.name
 	title := proxyGroupLabel(name)
 
-	ui.Row().Style(s.Width(s.Fill), s.Height(max(56, fontPx(42))), s.Align(s.Center), s.Gap(4)).Children(func() {
-		header := ui.Row().Style(
-			s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 8, 0, 5), s.Align(s.Center), s.Gap(10), s.TextColor(pal.text),
-		)
+	proxyGroupBar().Children(func() {
+		header := proxyGroupHeading(pal, title, func() { groupGlyph(pal, name, group, 22) })
 		if row.section.reveal != nil {
 			header.Key("proxy-group-" + name).Label(title).Focusable().Role(ui.RoleButton).Expanded(row.open).
 				Style(s.Hover(s.TextColor(pal.accent))).OnClick(toggle)
 		}
-		header.Children(func() {
-			groupGlyph(pal, name, group, 22)
-			ui.Text(title).Style(s.FontSize(fontPx(15.5)), s.FontWeight(600), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-		})
 		tests := a.latencyTests
 		source := probeSource{group: name}
 		roundButton(pal, "measure-group-"+name, a.tr("本组测速")).Style(s.Width(32), s.Height(32), s.Radius(16), s.NoShrink(true)).

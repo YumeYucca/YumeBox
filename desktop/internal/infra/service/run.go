@@ -87,7 +87,8 @@ func elevateAction(action, dataRoot string) error {
 			return err
 		}
 		err := removeInstallConfig()
-		for _, name := range serviceBinaries() {
+		// Older service installs also staged a Meta executable.
+		for _, name := range append(serviceBinaries(), kernel.BinaryName("meta")) {
 			if e := os.Remove(filepath.Join(serviceRoot(), name)); e != nil && !errors.Is(e, os.ErrNotExist) {
 				err = errors.Join(err, e)
 			}
@@ -122,7 +123,7 @@ func serviceBinaries() []string {
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	return []string{name, kernel.BinaryName(model.KernelAlpha), kernel.BinaryName(model.KernelMeta)}
+	return []string{name, kernel.BinaryName(model.KernelAlpha)}
 }
 
 func bundleFiles(exe string) []string {
@@ -155,7 +156,7 @@ func bundleStamp(exe string) (string, error) {
 }
 
 // A service must keep working after a portable app is moved or its mount
-// disappears. Only the elevated installer can replace these three files.
+// disappears. Only the elevated installer can replace these files.
 func stageBinaries(exe string, cfg installConfig) (string, error) {
 	names := serviceBinaries()
 	for i, src := range bundleFiles(exe) {
@@ -168,7 +169,7 @@ func stageBinaries(exe string, cfg installConfig) (string, error) {
 			return "", fmt.Errorf("安装 %s 失败 · %w", name, err)
 		}
 	}
-	// Ping trusts this stamp. Publish it only once all three replacements succeeded.
+	// Ping trusts this stamp. Publish it only after both replacements succeed.
 	if err := writeInstallConfig(cfg); err != nil {
 		return "", err
 	}

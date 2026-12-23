@@ -71,9 +71,9 @@ func (a *workspace) navigate(page string) {
 	a.emptyAnims = nil
 	a.problem.Set("")
 	a.notice.Set("")
-	if page == "外部资源" {
+	if page == "资源" {
 		a.after(0, func() {
-			if a.page.Peek() == "外部资源" && a.client != nil && a.activeJob(providerTask) == nil {
+			if a.page.Peek() == "资源" && a.client != nil && a.activeJob(providerTask) == nil {
 				a.refreshProviders(nil)
 			}
 		})

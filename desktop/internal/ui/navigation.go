@@ -26,7 +26,7 @@ var settingsPages = []settingsPage{
 	{"system-proxy", "系统代理", "system proxy port 系统代理 端口", lucide.Globe()},
 	{"tun", "虚拟网卡", "tun 虚拟网卡", lucide.Shield()},
 	{"kernel", "内核", "mihomo kernel 内核", lucide.Cpu()},
-	{"controller", "控制器", "controller remote backend 控制器 后端 远程 外部", lucide.ServerCog()},
+	{"controller", "控制器", "controller remote Mihomo 控制器 远程 外部", lucide.ServerCog()},
 	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock()},
 	{"appearance", "外观", "appearance theme language font 外观 主题 语言 字体 字号 字重", lucide.Paintbrush()},
 	{"about", "关于", "about version license 关于 版本 许可", lucide.Info()},
@@ -50,7 +50,28 @@ type tabMotion struct {
 	start       time.Time
 }
 
-func (a *workspace) slidingThumb(key string, thumb s.Color, bar ui.Element, buttons []ui.Element, selected func() int, radius float32) {
+func tabFont() s.Attr {
+	return s.Of(s.FontSize(fontPx(12.5)), s.FontWeight(500), s.SingleLine(true), s.Ellipsis("…"))
+}
+
+func tabContent(pal *palette, button ui.Element, label, icon string, layout tabLayout) ui.Element {
+	return button.Label(label).Style(
+		s.TextColor(pal.trackMuted), s.Hover(s.TextColor(pal.toolIcon)),
+		s.Pressed(s.TextColor(pal.tabText)), s.Checked(s.TextColor(pal.tabText)),
+		s.Disabled(s.TextColor(pal.textFaint)),
+	).Children(func() {
+		if layout == tabMini {
+			symbol(icon, 15)
+			return
+		}
+		if layout == tabEqual && icon != "" {
+			symbol(icon, 14)
+		}
+		ui.Text(label).Style(tabFont(), s.MinWidth(0)).TooltipTruncated()
+	})
+}
+
+func (a *workspace) slidingThumb(key string, pal *palette, bar ui.Element, buttons []ui.Element, selected func() int, radius float32) {
 	if a.sliders == nil {
 		a.sliders = make(map[string]*tabMotion)
 	}
@@ -63,6 +84,7 @@ func (a *workspace) slidingThumb(key string, thumb s.Color, bar ui.Element, butt
 	bar.Draw(func(p *ui.Painter, r ui.Rect) {
 		i := selected()
 		if i < 0 || i >= len(buttons) || r.W <= 0 {
+			*m = tabMotion{selected: -1}
 			return
 		}
 		b := buttons[i].LayoutBounds()
@@ -80,7 +102,8 @@ func (a *workspace) slidingThumb(key string, thumb s.Color, bar ui.Element, butt
 			p.AnimationFrame()
 		}
 		box := ui.Rect{X: r.X + m.shown.x*r.W, Y: r.Y + b.Y - parent.Y, W: m.shown.width * r.W, H: b.H}
-		p.Fill(box, thumb, radius)
+		p.Shadow(box, radius, 0, 1, 2, 0, pal.cardShadow)
+		p.Fill(box, pal.tabFill, radius)
 	})
 }
 
@@ -93,7 +116,7 @@ func (a *workspace) tabBar(pal *palette, key string, items []navigationItem, act
 		padding = 4
 	}
 	tabs := ui.TabsBase(active)
-	bar := tabs.List.Key("tabs").Label(a.tr(key)).Style(s.NoShrink(true), s.Height(toolbarH), s.Padding(2), s.Radius(toolbarH/2), s.Background(pal.text.Alpha(.065)), s.Align(s.Center))
+	bar := tabs.List.Key("tabs").Label(a.tr(key)).Style(s.NoShrink(true), s.Height(toolbarH), s.Padding(2), s.Radius(toolbarH/2), s.Background(pal.track), s.Align(s.Center))
 	if layout == tabEqual {
 		bar.Style(s.Width(s.Fill))
 	}
@@ -101,30 +124,19 @@ func (a *workspace) tabBar(pal *palette, key string, items []navigationItem, act
 	bar.Children(func() {
 		for index, item := range items {
 			label := a.tr(item.title)
-			btn := tabs.Tab().Key("tab-"+item.title).Label(label).Style(
+			btn := tabs.Tab().Key("tab-"+item.title).Style(
 				s.Height(28), s.Radius(14), s.Padding(0, padding), s.Gap(7), s.Align(s.Center), s.Justify(s.Center),
-				s.TextColor(pal.textMuted), s.Hover(s.TextColor(pal.text)), s.Checked(s.TextColor(pal.card)),
 			)
-			buttons[index] = btn
 			if layout == tabMini {
 				btn.Tooltip(label).Style(s.MinWidth(miniTabW))
 			}
 			if layout == tabEqual {
 				btn.Tooltip(label).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(0, 6))
 			}
-			btn.Children(func() {
-				if layout == tabMini {
-					symbol(item.icon, 15)
-					return
-				}
-				if layout == tabEqual && item.icon != "" {
-					symbol(item.icon, 14)
-				}
-				ui.Text(label).Style(s.FontSize(fontPx(12.5)), s.FontWeight(500), s.MinWidth(0), s.Ellipsis("…"), s.SingleLine(true))
-			})
+			buttons[index] = tabContent(pal, btn, label, item.icon, layout)
 		}
 	})
-	a.slidingThumb(key, pal.text.Alpha(.94), bar, buttons, active.Get, 14)
+	a.slidingThumb(key, pal, bar, buttons, active.Get, 14)
 	return bar
 }
 
@@ -198,6 +210,6 @@ func navRow(pal *palette) s.Attr {
 	return s.Of(
 		s.Height(max(rowH, fontPx(26))), s.NoShrink(true), s.Padding(0, 10, 0, 9), s.Gap(7),
 		s.Align(s.Center), s.Justify(s.Start), s.Radius(8), s.Background(s.Transparent),
-		s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.text.Alpha(.1))),
+		s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.rowPressed)),
 	)
 }

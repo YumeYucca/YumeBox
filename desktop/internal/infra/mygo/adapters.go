@@ -29,14 +29,6 @@ func (Vault) Get(key string) ([]byte, error) {
 	return raw, vaultError(err)
 }
 
-func (Vault) Set(key string, value []byte) error {
-	return vaultError(mg.Secrets.Service(vaultService).Set(key, value))
-}
-
-func (Vault) Delete(key string) error {
-	return vaultError(mg.Secrets.Service(vaultService).Delete(key))
-}
-
 type System struct{}
 
 func (System) SetOpenAtLogin(enable bool) error { return mg.App.SetOpenAtLogin(enable) }

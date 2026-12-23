@@ -4,6 +4,7 @@ package ui
 
 import (
 	"math"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -14,7 +15,6 @@ const (
 	listCardRadius      = 16
 	compactCardRadius   = 12
 	workspaceCardGap    = 12
-	workspaceSectionGap = 24
 	paneGap             = 8
 	paneBorder          = 1
 	paneInset           = paneGap + paneBorder
@@ -23,8 +23,16 @@ const (
 // Use the same continuous corners on every platform. Virtualized groups
 // can round just the top or bottom edge of a row.
 type cardSurface struct {
-	selection                    *palette
-	fill, hover, pressed, stroke s.Color
+	fill, hover, pressed, outline s.Color
+	outlinePx                     float32
+}
+
+func (pal *palette) contentCard() cardSurface {
+	return cardSurface{fill: pal.panel}
+}
+
+func (pal *palette) interactiveCard() cardSurface {
+	return cardSurface{fill: pal.panel, hover: pal.panel.Mix(pal.text, .04), pressed: pal.rowSelected}
 }
 
 func (m cardSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
@@ -43,11 +51,8 @@ func (m cardSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32)
 	scale := p.Scale()
 	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale)+1e-3)) / scale }
 	top, bottom = snap(top), snap(bottom)
-	if m.stroke.IsSet() {
-		left, top, right, bottom = left+.5, top+.5, right-.5, bottom-.5
-	}
 	upper, lower := min(radii[0], (right-left)/3), min(radii[2], (right-left)/3)
-	if upper == 0 && lower == 0 {
+	if upper == 0 && lower == 0 && m.outlinePx == 0 {
 		p.Fill(ui.Rect{X: left, Y: top, W: box.W, H: bottom - top}, fill, 0)
 		return
 	}
@@ -55,6 +60,13 @@ func (m cardSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32)
 	if span := 1.5 * (upper + lower); span > bottom-top {
 		ratio := (bottom - top) / span
 		upper, lower = upper*ratio, lower*ratio
+	}
+	// Center each hairline on the first pixel, even for subpixel widths.
+	if m.outlinePx > 0 {
+		inset := float32(.5) / scale
+		left, top = snap(left)+inset, top+inset
+		right, bottom = snap(right)-inset, bottom-inset
+		upper, lower = max(0, upper-inset), max(0, lower-inset)
 	}
 	var path ui.Path
 	// Two mirrored cubics meet on the diagonal. Both controls on each
@@ -73,13 +85,9 @@ func (m cardSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32)
 	corner(left, bottom, lower, 0)
 	corner(left, top, 0, upper)
 	path.Close()
-	if m.selection != nil {
-		p.FillPathGradient(&path, m.selection.selectionGradient())
-	} else {
-		p.FillPath(&path, fill)
-	}
-	if m.stroke.IsSet() {
-		p.StrokePath(&path, 1, m.stroke)
+	p.FillPath(&path, fill)
+	if m.outlinePx > 0 {
+		p.StrokePath(&path, m.outlinePx/scale, m.outline)
 	}
 }
 
@@ -87,7 +95,26 @@ func workspaceCard(pal *palette) ui.Element {
 	return ui.Column().Style(
 		s.Radius(workspaceCardRadius), s.MinWidth(0),
 		s.Padding(16), s.Gap(workspaceCardGap),
-	).Material(cardSurface{fill: pal.chip})
+	).Material(pal.contentCard())
+}
+
+// Reopening a page keeps its offset. Only a new search starts at the first match.
+func cardSearch(input *Signal[string], scroll *ui.ScrollState) ui.Reader[string] {
+	query := ui.NewMemo(func() string { return strings.TrimSpace(input.Get()) })
+	initial := true
+	ui.Watch(query.Get, func(_, _ string) {
+		if !initial {
+			scroll.ScrollTo(0, 0)
+		}
+		initial = false
+	})
+	return query
+}
+
+func (a *workspace) noCardMatches(pal *palette, key string, query *Signal[string]) {
+	a.emptyStateFill(pal, pal.card, key+"-empty", emptySceneSearch, a.tr("无结果"), "", func() ui.Element {
+		return actionBtn("clear-"+key+"-search", a.tr("清空搜索"), pal).OnClick(func() { query.Set("") })
+	})
 }
 
 func (a *workspace) cardGrid(count int, minWidth float32, render func(int)) {
@@ -120,7 +147,7 @@ func workspaceRows(pal *palette, title string, rows func()) {
 	card := func() {
 		ui.Column().Style(
 			s.Radius(workspaceCardRadius), s.Padding(4, 16),
-		).Material(cardSurface{fill: pal.chip}).Children(func() { withGroupRows(rows) })
+		).Material(pal.contentCard()).Children(func() { withGroupRows(rows) })
 	}
 	if title == "" {
 		card()

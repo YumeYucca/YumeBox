@@ -12,7 +12,10 @@ import (
 )
 
 func profileID(p model.Profile) string { return p.ID }
-func backendID(b model.Backend) string { return b.ID }
+
+type legacyBackend struct{ ID, Name, Endpoint string }
+
+func backendID(b legacyBackend) string { return b.ID }
 
 // Split the original JSON collections once. Do not discard either source if
 // decoding or writing any entry fails.
@@ -40,7 +43,7 @@ func migrateCollections(db *sql.DB) error {
 				return err
 			}
 		} else {
-			var list []model.Backend
+			var list []legacyBackend
 			if err := json.Unmarshal(raw, &list); err != nil {
 				return err
 			}
@@ -155,22 +158,6 @@ func (s *Store) SaveProfiles(previous, next model.Library) error {
 	}
 	defer tx.Rollback()
 	if err := writeLibrary(tx, previous, next); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func (s *Store) LoadBackends() ([]model.Backend, error) {
-	return readEntries[model.Backend](s.db, "backends")
-}
-
-func (s *Store) SaveBackends(previous, next []model.Backend) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := writeEntries(tx, "backends", previous, next, backendID); err != nil {
 		return err
 	}
 	return tx.Commit()

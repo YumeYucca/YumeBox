@@ -36,9 +36,8 @@ func (a *workspace) activeNetwork() string {
 	return st.Mode
 }
 
-func (a *workspace) networkDisabled(mode string) bool {
-	return a.activeJob(runtimeChange) != nil || a.remote.Peek() ||
-		model.UsesTun(mode) && !model.UsesTun(a.activeNetwork()) && !a.tunAvailable(a.cfg.Peek().Kernel)
+func (a *workspace) networkDisabled() bool {
+	return a.activeJob(runtimeChange) != nil || a.remote.Peek()
 }
 
 func (a *workspace) networkSwitch(mode, label string) {
@@ -56,22 +55,18 @@ func (a *workspace) networkSwitch(mode, label string) {
 		sw.Repaint()
 	})
 	sw.Disabled(func() bool {
-		return a.running(runtimeChange) || a.remote.Get() ||
-			mode == model.Tun && !selected.Get() && !a.tunAvailable(a.cfg.Get().Kernel)
+		return a.running(runtimeChange) || a.remote.Get()
 	})
 	sw.Tooltip(func() string {
 		if a.remote.Get() {
 			return a.tr("外部控制器")
-		}
-		if mode == model.Tun && !selected.Get() && !a.tunAvailable(a.cfg.Get().Kernel) {
-			return a.tr("当前内核不支持 TUN")
 		}
 		return ""
 	})
 }
 
 func (a *workspace) toggleNetwork(mode string) {
-	if a.networkDisabled(mode) {
+	if a.networkDisabled() {
 		return
 	}
 	if _, ok := a.library.Peek().Current(); !ok {
@@ -83,8 +78,9 @@ func (a *workspace) toggleNetwork(mode string) {
 	}
 	active := a.activeNetwork()
 	if mode == model.System && active != "" {
+		options := a.cfg.Peek().Proxy
 		a.run(runtimeTask, "系统代理", func(ctx context.Context) (completion, error) {
-			state, err := a.core.SetSystemProxy(ctx, !model.UsesSystemProxy(active))
+			state, err := a.core.SetSystemProxy(ctx, !model.UsesSystemProxy(active), options)
 			if err != nil {
 				return nil, err
 			}

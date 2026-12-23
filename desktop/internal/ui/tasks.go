@@ -31,9 +31,7 @@ const (
 	stopTask
 	draftTask
 	dialogTask
-	backendTask
-	checkTask
-	controllerKeyTask
+	remoteTask
 	snapshotTask
 	providerTask
 	ruleTask
@@ -44,7 +42,7 @@ const (
 
 const (
 	runtimeChange   = runtimeTask | libraryTask
-	controllerTasks = snapshotTask | providerTask | ruleTask | connectionTask
+	controllerTasks = snapshotTask | providerTask | ruleTask | connectionTask | remoteTask
 )
 
 type job struct {
@@ -187,7 +185,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 		a.coreLogs.Set(a.pendingLogs.drain(a.coreLogs.Peek()))
 	}
 	a.pendingLogs = nil
-	if c != nil {
+	if c != nil || remote || a.remote.Peek() {
 		a.logsFrozen.Set(nil)
 		a.coreLogs.Set(nil)
 	}
@@ -229,9 +227,9 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	a.remote.Set(remote)
 	a.metrics.Set(m)
 	a.publish(next)
-	if previousClient != c && c != nil && a.page.Peek() == "外部资源" {
+	if previousClient != c && c != nil && a.page.Peek() == "资源" {
 		a.after(0, func() {
-			if a.client == c && a.page.Peek() == "外部资源" && a.activeJob(providerTask) == nil {
+			if a.client == c && a.page.Peek() == "资源" && a.activeJob(providerTask) == nil {
 				a.refreshProviders(nil)
 			}
 		})

@@ -11,8 +11,27 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type heroSource struct {
+	icon, label string
+	configured  bool
+}
+
+func (a *workspace) heroSource() heroSource {
+	if a.remote.Get() {
+		endpoint := a.connected.Get()
+		if endpoint == "" {
+			endpoint = a.tr("外部控制器")
+		}
+		return heroSource{"server", endpoint, true}
+	}
+	if p, ok := a.library.Get().Current(); ok {
+		return heroSource{"folder", p.Name, true}
+	}
+	return heroSource{"folder", a.tr("拖入 YAML 文件，或添加订阅链接。"), false}
+}
+
 func homePolicyPath(snap *proxy.Snapshot, route homeRoute) []string {
-	if route.mode == "direct" {
+	if snap == nil || route.mode == "direct" {
 		return nil
 	}
 	var path []string
@@ -24,32 +43,48 @@ func homePolicyPath(snap *proxy.Snapshot, route homeRoute) []string {
 		path = append(path, name)
 		name = group.Now
 	}
+	for i, group := range path {
+		path[i] = proxyGroupLabel(group)
+	}
 	return path
 }
 
-func heroLabel(label string, color s.Color) {
-	ui.Text(label).Style(s.FontSize(fontPx(15)), s.FontWeight(500), s.TextColor(color), s.MinWidth(0),
-		s.SingleLine(true), s.Ellipsis("…"))
+const (
+	heroMetaIcon = 17
+	heroMetaGap  = 7
+)
+
+func heroText() s.Attr {
+	return s.Of(s.FontSize(fontPx(15)), s.FontWeight(500), s.LineHeight(1.4),
+		s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 }
 
-func homeBreadcrumbs(pal *palette, icon, root string, path []string, height float32) {
+func (a *workspace) heroBreadcrumbs(pal *palette, metaRow s.Attr, source ui.Reader[heroSource], route ui.Reader[homeRoute]) {
+	path := ui.NewMemoFunc(func() []string { return homePolicyPath(a.data.Get(), route.Get()) }, slices.Equal)
+	ui.Dynamic(func() {
+		root := source.Get()
+		row := ui.Row().Style(metaRow, s.MarginTop(20), homeFade)
+		if !root.configured {
+			row.Children(func() {
+				symbol(root.icon, heroMetaIcon).Style(s.TextColor(pal.textMuted))
+				ui.Text(root.label).Style(heroText(), s.TextColor(pal.textMuted)).TooltipTruncated()
+			})
+			return
+		}
+		homeBreadcrumbs(row, pal, root.icon, root.label, path.Get())
+	})
+}
+
+func homeBreadcrumbs(row ui.Element, pal *palette, icon, root string, path []string) {
 	var full strings.Builder
 	full.WriteString(root)
-	for i, group := range path {
-		path[i] = proxyGroupLabel(group)
+	for _, group := range path {
 		full.WriteString(" › ")
-		full.WriteString(path[i])
+		full.WriteString(group)
 	}
-	gap := float32(7)
-	if len(path) >= 4 {
-		gap = 4
-	}
-	ui.Row().Key("home-breadcrumbs").Label(full.String()).Tooltip(full.String()).Style(
-		s.MaxWidth(s.Fill), s.MinWidth(0), s.Height(height), s.MarginTop(20), s.Padding(4, 10),
-		s.Gap(gap), s.Align(s.Center),
-	).Children(func() {
-		symbol(icon, 17).Style(s.TextColor(pal.textMuted))
-		heroLabel(root, pal.textMuted)
+	row.Key("home-breadcrumbs").Label(full.String()).Tooltip(full.String()).Children(func() {
+		symbol(icon, heroMetaIcon).Style(s.TextColor(pal.textMuted))
+		ui.Text(root).Style(heroText(), s.TextColor(pal.textMuted))
 		for i, group := range path {
 			if len(path) > 4 && i >= 2 && i < len(path)-2 {
 				if i == 2 {
@@ -63,7 +98,7 @@ func homeBreadcrumbs(pal *palette, icon, root string, path []string, height floa
 			if i == len(path)-1 {
 				color = pal.text
 			}
-			heroLabel(group, color)
+			ui.Text(group).Style(heroText(), s.TextColor(color))
 		}
 	})
 }

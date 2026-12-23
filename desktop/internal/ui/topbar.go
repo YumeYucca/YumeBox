@@ -12,8 +12,8 @@ import (
 )
 
 var mainPages = [...]navigationItem{
-	{"首页", "house"}, {"代理", "rocket"}, {"配置", "scroll-text"},
-	{"外部资源", "database"}, {"规则", "list"}, {"连接", "link"}, {"运行日志", "clipboard-clock"},
+	{"首页", "house"}, {"代理", "rocket"}, {"配置", "package-check"},
+	{"资源", "database"}, {"规则", "pencil-ruler"}, {"连接", "link-horizontal"}, {"日志", "clipboard-clock"},
 }
 
 func mainPageIndex(page string) int {
@@ -47,17 +47,15 @@ func pageTabWidth(label string) float32 {
 	return 2*tabInset + 16 + tabIconGap + float32(math.Ceil(float64(text.Width)))
 }
 
-func headerPill(pal *palette, layout ui.Reader[dashboardLayout]) ui.Element {
+func headerPill(layout ui.Reader[dashboardLayout]) ui.Element {
 	return ui.ButtonBase().Style(
 		s.Width(func() float32 { return layout.Get().tab }), s.Height(toolbarH), s.Radius(toolbarH/2),
-		s.Gap(5), s.Padding(0, 8), s.Background(pal.chip), s.TextColor(pal.text),
-		s.Hover(s.Background(pal.rowSelected)), s.Pressed(s.Background(pal.text.Alpha(.14))),
-		ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+		s.Gap(5), s.Padding(0, 8),
 	)
 }
 
 func headerAction(pal *palette, layout ui.Reader[dashboardLayout], key, icon, title string) ui.Element {
-	return headerPill(pal, layout).Key(key).Label(title).Tooltip(title).Children(func() {
+	return headerPill(layout).Key(key).Label(title).Tooltip(title).Style(pal.toolButton()).Children(func() {
 		symbol(icon, 16)
 		ui.Text(title).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
 	})
@@ -66,7 +64,8 @@ func headerAction(pal *palette, layout ui.Reader[dashboardLayout], key, icon, ti
 // Keep both arrows under the pointer when stepping through different page names.
 func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
 	const arrows = 2 * (pageArrowW + pageGap)
-	var tabWidth float32
+	// Keep the collapsed pill wide even when every page has a short name.
+	tabWidth := float32(96)
 	var widths [len(mainPages)]float32
 	for i, item := range mainPages {
 		widths[i] = pageTabWidth(a.tr(item.title))
@@ -131,7 +130,7 @@ func (a *workspace) pageHint(page string) string {
 		return label + " · " + strconv.Itoa(len(a.library.Get().Profiles))
 	case "连接":
 		return label + " · " + strconv.Itoa(len(a.metrics.Get().Connections))
-	case "运行日志":
+	case "日志":
 		return label + " · " + strconv.Itoa(len(a.coreLogs.Get())+len(a.events.Get()))
 	}
 	return label
@@ -153,7 +152,7 @@ func (a *workspace) pageSwitcher(pal *palette, layout ui.Reader[dashboardLayout]
 			Tooltip(func() string { return a.pageHint(target()) }).Style(
 			s.Width(pageArrowW), s.Height(pageArrowW), s.Radius(pageArrowW/2), s.NoShrink(true),
 			s.TextColor(pal.textMuted), s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-			s.Pressed(s.Background(pal.rowSelected)), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+			s.Pressed(s.Background(pal.rowPressed)), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
 		).Children(func() {
 			ui.Icon(icon).Style(s.Width(17), s.Height(17))
 		}).OnClick(func() { move(step) })

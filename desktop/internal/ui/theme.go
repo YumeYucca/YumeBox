@@ -35,58 +35,62 @@ func mustDecodeBitmap(data []byte) *ui.Bitmap {
 	return bitmap
 }
 
-// palette is the app's colors, for the light and the dark appearance, as
-// Kero draws them.
+// See PALETTE.md for the light and dark colors of each surface.
 type palette struct {
 	dark bool
 
-	text                s.Color
-	textMuted           s.Color // project headers, times
-	textFaint           s.Color // counts, hints
-	rowHover            s.Color
-	rowSelected         s.Color
-	rowSelectedInactive s.Color // current page in the settings nav, Winc's selected_inactive
-	rowSelBorder        s.Color
-	rowShadow           s.Color
+	frame      s.Color // window edges and settings sidebar
+	card       s.Color // windowPane, including its title bar
+	cardBorder s.Color
+	panel      s.Color // content cards
+	group      s.Color // proxy group behind the node cards
+	stripe     s.Color
+	divider    s.Color
 
-	card        s.Color // cards
-	cardBorder  s.Color
+	node         s.Color
+	nodeHover    s.Color
+	nodePressed  s.Color
+	nodePing     s.Color
+	nodePingText s.Color
+
+	text         s.Color
+	textMuted    s.Color
+	textFaint    s.Color
+	rowHover     s.Color
+	rowPressed   s.Color
+	rowSelected  s.Color
+	selectionEnd s.Color
+
+	control        s.Color
+	controlHover   s.Color
+	controlPressed s.Color
+	borderHover    s.Color
+	switchOff      s.Color
+
+	track        s.Color // toolbar and segmented controls
+	trackHover   s.Color
+	trackPressed s.Color
+	trackMuted   s.Color
+	tabFill      s.Color
+	tabText      s.Color
+	toolIcon     s.Color
+	toolActive   s.Color
+
+	accent        s.Color // text, icons and focus
+	accentFill    s.Color // solid fills and primary buttons
+	accentHover   s.Color
+	accentPressed s.Color
+	onAccent      s.Color // text, icons and knobs on accentFill
+
+	info      s.Color
+	danger    s.Color
+	attention s.Color
+	success   s.Color
+
+	overlay     s.Color
+	popover     s.Color
 	cardShadow  s.Color
-	cardShadow2 s.Color
 	floatShadow s.Color
-	cardDim     s.Color // a pane the user is not in
-	// edge and edgeHigh are the hairlines around surfaces in the dark:
-	// cards and rows, and what floats or takes a click.
-	edge     s.Color
-	edgeHigh s.Color
-	// veil fades a pane the user is not in, its text too.
-	veil     s.Color
-	buttonBg s.Color
-	// Controls' faces: buttons, fields, selects, a segmented control's
-	// choice. Light ones stand on a soft shadow; dark ones on their
-	// lighter fill alone, with a hint of light along their top.
-	control       s.Color
-	controlHover  s.Color
-	controlShadow bool
-	controlLight  s.Color
-	divider       s.Color
-	chip          s.Color
-	search        s.Color // sidebar search field fill
-
-	attention  s.Color // needs you
-	attnSoft   s.Color
-	done       s.Color // the filled check
-	onDone     s.Color
-	danger     s.Color
-	success    s.Color
-	accent     s.Color
-	accentFill s.Color // filled blocks and primary buttons
-	onAccent   s.Color // text and symbols on accentFill
-
-	overlay   s.Color // behind dialogs
-	popover   s.Color
-	kbd       s.Color
-	kbdBorder s.Color
 }
 
 var (
@@ -129,16 +133,27 @@ func fontScale() float32 {
 	return size / model.DefaultFontSize
 }
 
-// paletteFor is the colors of the window c draws: Cursor Light or Cursor
-// Night for the appearance shown.
 func paletteFor() *palette {
-	c := ui.Current()
-	return cursorPalette(c.Theme().Dark)
+	if ui.Current().Theme().Dark {
+		return &darkPalette
+	}
+	return &lightPalette
 }
 
-// borderless builds the complete mygo 1.0 theme for a Cursor appearance:
-// every palette token is filled so built-in controls, menus, tooltips and
-// scroll bars follow the same colors as the app's own elements.
+func (pal *palette) selectionGradient() ui.LinearGradient {
+	return ui.LinearGradient{Angle: 105, From: pal.rowSelected, To: pal.selectionEnd}
+}
+
+func (pal *palette) selectionFill() s.Attr {
+	return ui.GradientFill(pal.selectionGradient())
+}
+
+// An opaque badge keeps the same contrast on a selected row or card.
+func (pal *palette) badgeFill(ink s.Color) s.Color {
+	return pal.panel.Mix(ink, .10)
+}
+
+// Built-in controls, tooltips and text selection follow the same palette.
 func borderless(pal *palette) *ui.Theme {
 	base := ui.LightTheme()
 	if pal.dark {
@@ -146,28 +161,28 @@ func borderless(pal *palette) *ui.Theme {
 	}
 	t := *base
 	t.DisableAutoDimming = true
-	t.Background = pal.chip
+	t.Background = pal.frame
 	t.Surface = pal.control
 	t.SurfaceHover = pal.controlHover
-	t.SurfacePressed = pal.controlHover.Mix(pal.text, 0.06)
+	t.SurfacePressed = pal.controlPressed
 	t.Border = pal.cardBorder
-	t.BorderStrong = pal.cardBorder.Mix(pal.text, 0.18)
+	t.BorderStrong = pal.borderHover
 	t.Text = pal.text
 	t.TextMuted = pal.textMuted
 	t.Accent = pal.accentFill
-	t.AccentHover = pal.accentFill
-	t.AccentPressed = pal.accentFill.Mix(s.Hex("#000000"), 0.14)
+	t.AccentHover = pal.accentHover
+	t.AccentPressed = pal.accentPressed
 	t.AccentText = pal.onAccent
 	t.InactiveAccent = pal.textFaint
 	t.Danger = pal.danger
 	t.Warning = pal.attention
 	t.Success = pal.success
-	t.Selection = pal.text.Alpha(0.18)
+	t.Selection = pal.text.Alpha(.18)
 	t.Focus = pal.accent
 	t.Scrollbar = s.Transparent
 	t.Inverse = pal.text
 	t.InverseText = pal.card
-	t.Radius = 7
+	t.Radius = 8
 	if family, _ := fontChoice.Load().(string); family != "" {
 		t.Font = family
 	} else if runtime.GOOS == "windows" {
@@ -185,11 +200,11 @@ func (a *workspace) applyTheme(cfg model.Settings) {
 	rememberTheme(cfg)
 	switch cfg.Theme {
 	case "浅色":
-		c.SetTheme(borderless(cursorPalette(false)))
+		c.SetTheme(borderless(&lightPalette))
 	case "深色":
-		c.SetTheme(borderless(cursorPalette(true)))
+		c.SetTheme(borderless(&darkPalette))
 	default:
-		c.SetThemes(borderless(cursorPalette(false)), borderless(cursorPalette(true)))
+		c.SetThemes(borderless(&lightPalette), borderless(&darkPalette))
 	}
 	w := int(fontWeightChoice.Load())
 	if w < 100 || w > 900 {
@@ -220,7 +235,7 @@ func settingsFrameMaterial(pal *palette) {
 		if vibrant.Get() {
 			return s.Background(s.Transparent)
 		}
-		return s.Background(pal.chip)
+		return s.Background(pal.frame)
 	}))
 }
 
@@ -228,90 +243,11 @@ func windowDragStrip() {
 	ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(paneGap)).DragWindow()
 }
 
-// raised lifts a surface off what is under it a little: the card, the
-// selected row, buttons.
-func raised(e ui.Element, pal *palette) ui.Element {
-	if pal.dark {
-		return darkShadow(litEdge(e, pal))
-	}
-	return e.Style(
-		s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 2, Spread: 0, Color: pal.cardShadow}),
-		s.Shadow(s.BoxShadow{X: 0, Y: 1, Blur: 6, Spread: 0, Color: pal.cardShadow2}),
-	)
-}
-
-// Opaque stops keep a focused list's native accent from showing through.
-func (pal *palette) selectionGradient() ui.LinearGradient {
-	return ui.LinearGradient{Angle: 105, From: pal.rowSelected, To: pal.rowSelectedInactive}
-}
-
-func (pal *palette) selectionFill() s.Attr {
-	return ui.GradientFill(pal.selectionGradient())
-}
-
-// menu lifts a menu as macOS 27 does.
-func menu(e ui.Element, pal *palette) ui.Element {
-	if pal.dark {
-		return e.Style(
-			s.Background(pal.popover),
-			s.Shadow(
-				s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: s.RGBA(255, 255, 255, 0.12), Inset: true},
-				s.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: s.RGBA(0, 0, 0, 0.25)},
-				s.BoxShadow{X: 0, Y: 4, Blur: 16, Spread: 0, Color: s.RGBA(0, 0, 0, 0.4)},
-			),
-		)
-	}
-	return e.Style(
-		ui.GradientFill(ui.LinearGradient{Angle: 180, From: s.Hex("#fbfbfb"), To: s.Hex("#f4f4f5")}),
-		s.Shadow(
-			s.BoxShadow{X: 0, Y: 1, Blur: 0, Spread: 0, Color: s.RGBA(255, 255, 255, 0.9), Inset: true},
-			s.BoxShadow{X: 0, Y: -1, Blur: 0, Spread: 0, Color: s.RGBA(255, 255, 255, 0.9), Inset: true},
-			s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 0.5, Color: s.RGBA(0, 0, 0, 0.3), Inset: true},
-			s.BoxShadow{X: 0, Y: 5, Blur: 10, Spread: 0, Color: s.RGBA(0, 0, 0, 0.22)},
-		),
-	)
-}
-
-func menuStyle(e ui.Element, pal *palette) ui.Element { return menu(e, pal) }
-
-// floating lifts a surface above the window: dialogs, popovers.
+// Only floating surfaces cast shadows. An inset edge leaves layout unchanged.
 func floating(e ui.Element, pal *palette) ui.Element {
-	if pal.dark {
-		return darkShadow(litEdge(e, pal)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: pal.floatShadow}))
-	}
-	return e.Style(s.Shadow(
-		s.BoxShadow{X: 0, Y: 1, Blur: 3, Spread: 0, Color: pal.cardShadow},
-		s.BoxShadow{X: 0, Y: 16, Blur: 40, Spread: 0, Color: pal.floatShadow},
+	return e.Style(s.Background(pal.popover), s.Shadow(
+		s.BoxShadow{Spread: 1, Color: pal.cardBorder, Inset: true},
+		s.BoxShadow{Y: 1, Blur: 3, Color: pal.cardShadow},
+		s.BoxShadow{Y: 8, Blur: 24, Color: pal.floatShadow},
 	))
-}
-
-// litEdge draws a dark surface's edge as if lit from above.
-func litEdge(e ui.Element, pal *palette) ui.Element {
-	return e.Style(
-		s.BorderWidth(1),
-		s.BorderColor(pal.text.Alpha(0.12)),
-		ui.BorderGradient(ui.LinearGradient{Angle: 180, From: pal.text.Alpha(0.18), To: pal.text.Alpha(0.06)}),
-	)
-}
-
-// darkShadow is the surface shadow in the dark: three tight layers.
-func darkShadow(e ui.Element) ui.Element {
-	return e.Style(s.Shadow(
-		s.BoxShadow{X: 0, Y: 1, Blur: 1, Spread: 0, Color: s.RGBA(0, 0, 0, 0.2)},
-		s.BoxShadow{X: 0, Y: 2, Blur: 2, Spread: -1, Color: s.RGBA(0, 0, 0, 0.2)},
-		s.BoxShadow{X: 0, Y: 4, Blur: 6, Spread: -3, Color: s.RGBA(0, 0, 0, 0.24)},
-	))
-}
-
-// face styles a control's face: see palette.control.
-func face(e ui.Element, pal *palette, bg s.Color) ui.Element {
-	if pal.controlShadow {
-		e.Style(s.Background(bg))
-		return e.Style(s.Shadow(
-			s.BoxShadow{X: 0, Y: 0.5, Blur: 1.5, Spread: 0, Color: s.RGBA(0, 0, 0, 0.13)},
-			s.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 0.5, Color: s.RGBA(0, 0, 0, 0.05)},
-		))
-	}
-	e.Style(s.Background(bg))
-	return darkShadow(litEdge(e, pal))
 }

@@ -240,7 +240,7 @@ func measuredLatencyLabel(d int) (string, latencyTone) {
 func (pal *palette) latencyColor(tone latencyTone) s.Color {
 	switch tone {
 	case latencyPing:
-		return pal.textMuted
+		return pal.nodePingText
 	case latencyFast:
 		return pal.success
 	case latencyModerate:

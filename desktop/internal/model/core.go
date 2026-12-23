@@ -57,6 +57,7 @@ type CoreSpec struct {
 	Home       string
 	State      State
 	Tunnel     TunnelSettings
+	Proxy      SystemProxySettings `json:"-"`
 }
 
 func AvailablePort(port int) (int, error) {

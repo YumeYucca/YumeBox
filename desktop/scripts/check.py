@@ -136,7 +136,7 @@ def check_package(args):
     try:
         with tarfile.open(archives[0]) as archive:
             archive.extractall(work, filter='data')
-        for program in ('yumebox', *(alpha.binary_name('linux', b) for b in alpha.BRANCHES)):
+        for program in ('yumebox', alpha.binary_name('linux')):
             path = work / program
             if not path.is_file() or not os.access(path, os.X_OK):
                 raise SystemExit(f'Expected executable {program}')

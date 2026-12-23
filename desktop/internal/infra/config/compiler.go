@@ -142,13 +142,6 @@ func parseProfileYAML(raw []byte) (map[string]any, error) {
 }
 
 func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, settings model.Settings, inspection *model.Inspection) (model.CoreSpec, error) {
-	branch := settings.Kernel
-	if branch == "" {
-		branch = model.KernelAlpha
-	}
-	if branch != model.KernelAlpha && branch != model.KernelMeta {
-		return model.CoreSpec{}, errors.New("不支持所选内核")
-	}
 	if !model.ValidNetwork(settings.Network) {
 		return model.CoreSpec{}, errors.New("当前平台缺少所选网络模式的支持")
 	}
@@ -201,7 +194,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	}
 	testCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	executable, err := (kernel.Manager{}).Executable(c.Root, c.Assets, branch)
+	executable, err := (kernel.Manager{}).Executable(c.Assets)
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
@@ -215,11 +208,12 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		return model.CoreSpec{}, errors.New("内核校验失败，请检查节点、规则与 Provider")
 	}
 	state := model.State{
-		Kernel: branch, Phase: model.StartingPhase, ProfileID: p.ID,
+		Kernel: model.KernelAlpha, Phase: model.StartingPhase, ProfileID: p.ID,
 		Endpoint: endpoint, Secret: secret, Port: settings.Port, Mode: settings.Network,
 	}
 	return model.CoreSpec{
-		Kernel: branch, Executable: executable, Config: raw, Home: home, State: state, Tunnel: settings.Tunnel,
+		Kernel: model.KernelAlpha, Executable: executable, Config: raw, Home: home, State: state,
+		Tunnel: settings.Tunnel, Proxy: settings.Proxy,
 	}, nil
 }
 

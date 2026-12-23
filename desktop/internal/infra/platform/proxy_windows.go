@@ -6,23 +6,25 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"runtime"
 	"strconv"
+	"strings"
 	"unsafe"
 
+	"github.com/YumeYucca/YumeBox/internal/model"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
 const internetSettings = "Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"
 
-const bypass = "localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;172.20.*;172.21.*;172.22.*;172.23.*;172.24.*;172.25.*;172.26.*;172.27.*;172.28.*;172.29.*;172.30.*;172.31.*;192.168.*;<local>"
-
 const (
 	perConnectionOption = 75
 	connectionFlags     = 1
 	proxyServer         = 2
 	proxyBypass         = 3
+	autoConfigURL       = 4
 	connectionFlagsUI   = 10
 	directAndProxy      = 0x01 | 0x02
 )
@@ -51,7 +53,7 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	opts := [...]connectionOption{{id: connectionFlagsUI}, {id: proxyServer}, {id: proxyBypass}}
+	opts := [...]connectionOption{{id: connectionFlagsUI}, {id: proxyServer}, {id: proxyBypass}, {id: autoConfigURL}}
 	list := optionList{count: uint32(len(opts)), options: &opts[0]}
 	list.size = uint32(unsafe.Sizeof(list))
 	if write {
@@ -63,13 +65,19 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		pac, err := windows.UTF16PtrFromString(p.PAC)
+		if err != nil {
+			return "", err
+		}
 		var pinned runtime.Pinner
 		pinned.Pin(server)
 		pinned.Pin(bypassList)
+		pinned.Pin(pac)
 		defer pinned.Unpin()
 		opts[0] = connectionOption{id: connectionFlags, value: uint64(p.Flags)}
 		opts[1].value = uint64(uintptr(unsafe.Pointer(server)))
 		opts[2].value = uint64(uintptr(unsafe.Pointer(bypassList)))
+		opts[3].value = uint64(uintptr(unsafe.Pointer(pac)))
 		ok, _, err := setOption.Call(0, perConnectionOption, uintptr(unsafe.Pointer(&list)), uintptr(list.size))
 		if ok == 0 {
 			return "", fmt.Errorf("WinINet 写入代理失败 · %w", err)
@@ -82,7 +90,7 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 		return "", fmt.Errorf("WinINet 读取代理失败 · %w", err)
 	}
 	p.Flags = uint32(opts[0].value)
-	for i, target := range []*string{&p.Server, &p.Bypass} {
+	for i, target := range []*string{&p.Server, &p.Bypass, &p.PAC} {
 		ptr := *(**uint16)(unsafe.Pointer(&opts[i+1].value))
 		if ptr != nil {
 			*target = windows.UTF16PtrToString(ptr)
@@ -93,8 +101,12 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 	return string(data), err
 }
 
-func systemLease(_ context.Context, port int) (Lease, error) {
-	data, err := json.Marshal(lanProxy{Flags: directAndProxy, Server: fmt.Sprintf("127.0.0.1:%d", port), Bypass: bypass})
+func systemLease(_ context.Context, port int, options model.SystemProxySettings, pacURL string) (Lease, error) {
+	p := lanProxy{Flags: directAndProxy, Server: net.JoinHostPort(options.Host, strconv.Itoa(port)), Bypass: strings.Join(model.NetworkList(options.Bypass), ";")}
+	if pacURL != "" {
+		p = lanProxy{Flags: 0x01 | 0x04, PAC: pacURL}
+	}
+	data, err := json.Marshal(p)
 	return Lease{Backend: "wininet", Changes: []Setting{{Key: "LAN", Applied: string(data)}}}, err
 }
 

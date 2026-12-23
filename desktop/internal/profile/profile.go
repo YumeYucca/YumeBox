@@ -20,16 +20,8 @@ import (
 
 const MaxSize = model.MaxSize
 
-const DefaultUserAgent = "ClashMetaForAndroid/2.11.33"
-
-// ResolveUserAgent returns the configured global User-Agent or the shared
-// default recognized by subscription providers.
-func ResolveUserAgent(configured string) string {
-	if agent := strings.TrimSpace(configured); agent != "" {
-		return agent
-	}
-	return DefaultUserAgent
-}
+// Mihomo's release builds use "clash.meta/" followed by the release tag.
+const UserAgent = "clash.meta/v1.19.35"
 
 type Profile = model.Profile
 type Library = model.Library
@@ -50,6 +42,9 @@ func Read(r io.Reader) ([]byte, error) {
 func FromFile(path string) (Profile, error) {
 	name := filepath.Base(path)
 	p := New(strings.TrimSuffix(name, filepath.Ext(name)))
+	if p.Name == "" {
+		p.Name = name
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return p, err
@@ -59,7 +54,7 @@ func FromFile(path string) (Profile, error) {
 	p.UpdatedAt = time.Now().UnixMilli()
 	return p, err
 }
-func Fetch(ctx context.Context, p Profile, fallbackAgent string) (Profile, error) {
+func Fetch(ctx context.Context, p Profile) (Profile, error) {
 	if !p.Remote() {
 		return p, errors.New("请输入 HTTP(S) 订阅地址")
 	}
@@ -67,11 +62,7 @@ func Fetch(ctx context.Context, p Profile, fallbackAgent string) (Profile, error
 	if err != nil {
 		return p, errors.New("订阅地址无效")
 	}
-	agent := strings.TrimSpace(p.UserAgent)
-	if agent == "" {
-		agent = ResolveUserAgent(fallbackAgent)
-	}
-	req.Header.Set("User-Agent", agent)
+	req.Header.Set("User-Agent", UserAgent)
 	response, err := (&http.Client{Timeout: 45 * time.Second}).Do(req)
 	if err != nil {
 		return p, errors.New("订阅下载失败，请检查地址和网络")
@@ -101,10 +92,13 @@ func Fetch(ctx context.Context, p Profile, fallbackAgent string) (Profile, error
 	if p.Name == "" {
 		p.Name = req.URL.Hostname()
 	}
-	for _, key := range []string{"Profile-Update-Interval", "Subscription-Update-Interval"} {
-		if n, e := strconv.ParseInt(response.Header.Get(key), 10, 32); e == nil && n > 0 && n <= 8760 {
-			p.Interval = n * 3600000
-			break
+	// A subscription can suggest a cadence only when periodic updates are enabled.
+	if p.Interval > 0 {
+		for _, key := range []string{"Profile-Update-Interval", "Subscription-Update-Interval"} {
+			if n, e := strconv.ParseInt(response.Header.Get(key), 10, 32); e == nil && n > 0 && n <= 8760 {
+				p.Interval = n * 3600000
+				break
+			}
 		}
 	}
 	for _, field := range strings.Split(response.Header.Get("Subscription-Userinfo"), ";") {

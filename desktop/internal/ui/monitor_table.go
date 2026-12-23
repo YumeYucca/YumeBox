@@ -17,9 +17,9 @@ func tableRowStyle(pal *palette, r ui.ListRow) s.Attr {
 		}
 		bg := s.Transparent
 		if r.Index()%2 != 0 {
-			bg = pal.cardDim
+			bg = pal.stripe
 		}
-		return s.Of(s.Background(bg), s.TextColor(pal.text), s.Hover(s.Background(pal.rowHover)))
+		return s.Of(s.Background(bg), s.TextColor(pal.text), s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.rowPressed)))
 	})
 }
 
@@ -32,7 +32,8 @@ func (a *workspace) sortButton(pal *palette, title string, numeric, active, desc
 	if active {
 		color = pal.text
 	}
-	b := ui.ButtonBase().Key("sort-"+title).Label(a.tr(title)).TooltipTruncated().Style(s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 8), s.Gap(3), s.Align(s.Center), s.Justify(align), s.Radius(7), s.TextColor(color), s.Hover(s.Background(pal.rowHover)))
+	b := ui.ButtonBase().Key("sort-"+title).Label(a.tr(title)).TooltipTruncated().Style(s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 8), s.Gap(3), s.Align(s.Center), s.Justify(align), s.Radius(7), s.TextColor(color),
+		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)), s.Pressed(s.Background(pal.rowPressed)))
 	b.Children(func() {
 		arrow := func() {
 			space := ui.Box().Style(s.Width(13), s.Height(13), s.NoShrink(true))

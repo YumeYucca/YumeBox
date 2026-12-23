@@ -19,7 +19,6 @@ type TrafficStore interface {
 type Store interface {
 	SettingsStore
 	ProfileStore
-	BackendStore
 	TrafficStore
 	RootDir() string
 	Close() error
@@ -37,21 +36,12 @@ type ProfileStore interface {
 	SaveSelection(profile string, group, member [32]byte) error
 }
 
-type BackendStore interface {
-	LoadBackends() ([]model.Backend, error)
-	SaveBackends(previous, next []model.Backend) error
-}
-
 type SecretStore interface {
 	Get(key string) ([]byte, error)
-	Set(key string, value []byte) error
-	Delete(key string) error
 }
 
 type SecretService interface {
 	Get(ctx context.Context, key string) (string, error)
-	Set(ctx context.Context, key, value string) error
-	Delete(ctx context.Context, key string) error
 }
 
 type SystemIntegration interface {
@@ -59,7 +49,7 @@ type SystemIntegration interface {
 }
 
 type HostNetwork interface {
-	ApplyProxy(ctx context.Context, port int) error
+	ApplyProxy(ctx context.Context, port int, options model.SystemProxySettings) error
 	RestoreProxy(ctx context.Context) error
 	ProxyPending() bool
 }
@@ -70,8 +60,7 @@ type ProviderController interface {
 }
 
 type KernelCatalog interface {
-	Label(assets, id string) string
-	Executable(root, assets, id string) (string, error)
+	Label(assets string) string
 }
 
 type ConfigCompiler interface {
@@ -103,14 +92,12 @@ type KernelSupervisor interface {
 type ServiceControl interface {
 	Status() model.ServiceStatus
 	Install(ctx context.Context) error
-	Uninstall(ctx context.Context) error
-	Restart(ctx context.Context) error
 }
 
 // CoreService is the kernel lifecycle surface consumed by the UI and features.
 type CoreService interface {
 	Start(ctx context.Context, p model.Profile, key string, cfg model.Settings) (model.State, error)
-	SetSystemProxy(ctx context.Context, enabled bool) (model.State, error)
+	SetSystemProxy(ctx context.Context, enabled bool, options model.SystemProxySettings) (model.State, error)
 	Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) (string, error)
 	Stop() error
 	Snapshot() model.State

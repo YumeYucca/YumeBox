@@ -34,7 +34,6 @@ import (
 
 type workspace struct {
 	clock     *Signal[time.Time]
-	backends  *Signal[*[]backend]
 	connected *Signal[string]
 	*session
 	db             ports.Store
@@ -69,28 +68,26 @@ type workspace struct {
 	win            atomic.Pointer[mygo.Window]
 	setWin         *mygo.Window
 	editWin        *mygo.Window
-	previewWin     *mygo.Window
 	confirm        *confirmation
 	*monitor
-	geoRev          *Signal[int]
-	resourceQuery   *Signal[string]
-	providerItems   *Signal[providerList]
-	profileDrawer   *Signal[bool]
-	backendSelected string
-	backendName     string
-	attachmentName  string
-	scrolls         pageScrolls
-	settings        settingsWindowState
-	workers         sync.WaitGroup
-	polling         bool
-	failures        int
-	tray            *mygo.Tray
-	showWindow      func()
-	trayState       trayState
-	restartAt       time.Time
-	restartAttempts int
-	nextCheck       map[string]time.Time
-	emptyAnims      map[string]*emptyAnim
+	geoRev            *Signal[int]
+	subscriptionURL   *Signal[string]
+	resourceQuery     *Signal[string]
+	providerItems     *Signal[providerList]
+	profileDialogOpen *Signal[bool]
+	controllerGen     uint64
+	scrolls           pageScrolls
+	settings          settingsWindowState
+	workers           sync.WaitGroup
+	polling           bool
+	failures          int
+	tray              *mygo.Tray
+	showWindow        func()
+	trayState         trayState
+	restartAt         time.Time
+	restartAttempts   int
+	nextCheck         map[string]time.Time
+	emptyAnims        map[string]*emptyAnim
 }
 
 type monitor struct {
@@ -105,6 +102,8 @@ type monitor struct {
 	connFrozen                       *Signal[*traffic.Metrics]
 	connKind                         *Signal[int]
 	connOrder                        *Signal[connection.Order]
+	connSelected                     *Signal[*connection.Record]
+	processIcons                     processIconCache
 	connFocus, connQuery             *Signal[string]
 	logsSource                       *Signal[int]
 	logsLevel, logsFilter, logsQuery *Signal[string]
@@ -130,6 +129,7 @@ func newMonitor(cfg model.Settings) *monitor {
 		connFrozen:    NewSignal[*traffic.Metrics](nil),
 		connKind:      NewSignal(min(max(cfg.ConnectionTab, 0), len(connectionTabs)-1)),
 		connOrder:     NewSignal(connection.Order{Column: column, Desc: cfg.ConnectionDesc}),
+		connSelected:  NewSignal[*connection.Record](nil),
 		connFocus:     NewSignal(""),
 		connQuery:     NewSignal(""),
 		logsSource:    NewSignal(min(max(cfg.LogTab, 0), len(logTabs)-1)),
@@ -150,17 +150,17 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	list, err := db.LoadBackends()
-	if err != nil {
-		return nil, err
-	}
 	ctx, cancel := context.WithCancel(context.Background())
-	history, err := db.History("local", 1)
+	source := "local"
+	if cfg.ControllerEnabled {
+		source = cfg.ControllerAddress
+	}
+	history, err := db.History(source, 1)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
-	host := platform.Host{Root: db.RootDir()}
+	host := &platform.Host{Root: db.RootDir()}
 	serviceManager := service.NewManager(db.RootDir())
 	serviceClient := service.NewClient(db.RootDir())
 	// A previous GUI crash can leave a privileged kernel running.
@@ -179,42 +179,45 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	coreSupervisor := service.NewSupervisor(local, serviceManager)
 	core := engine.New(config.New(db.RootDir(), assets), coreSupervisor, host, kernel.Manager{}, db.RootDir(), assets)
 	preferences := settings.New(db, mygoadapter.System{}, cfg)
+	// Keep the remote credential out of the settings passed to the local core.
+	session := newSession(cfg.ControllerAddress, cfg.ControllerSecret)
+	cfg.ControllerSecret = ""
 	a := &workspace{
-		clock:          NewSignal(time.Now()),
-		secrets:        secrets.New(mygoadapter.Vault{}),
-		settingsSvc:    preferences,
-		providersSvc:   providers.New(),
-		kernels:        kernels.New(kernel.Manager{}, assets, core, serviceManager, preferences),
-		geo:            geo.Manager{Root: db.RootDir(), Assets: assets},
-		serviceProbing: NewSignal(false),
-		serviceStatus:  NewSignal(model.ServiceStatus{Supported: service.Supported()}),
-		backends:       NewSignal(&list),
-		connected:      NewSignal(""),
-		nextCheck:      make(map[string]time.Time),
-		session:        newSession(),
-		db:             db,
-		root:           db.RootDir(),
-		core:           core,
-		cfg:            NewSignal(cfg),
-		library:        NewSignal(&library),
-		local:          NewSignal(engine.State{Phase: engine.Idle}),
-		page:           NewSignal("首页"),
-		notice:         NewSignal(""),
-		remote:         NewSignal(false),
-		form:           NewSignal[*draft](nil),
-		order:          NewSignal(cfg.Order),
-		layout:         NewSignal(cfg.Layout),
-		metrics:        NewSignal(&traffic.Metrics{History: history}),
-		search:         NewSignal(""),
-		profileDrawer:  NewSignal(false),
-		rev:            NewSignal(uint64(0)),
-		monitor:        newMonitor(cfg),
-		geoRev:         NewSignal(0),
-		resourceQuery:  NewSignal(""),
-		providerItems:  NewSignalFunc(providerList{}, sameProviderRows),
-		keys:           make(map[string]string),
-		background:     ctx,
-		shutdown:       cancel,
+		clock:             NewSignal(time.Now()),
+		secrets:           secrets.New(mygoadapter.Vault{}),
+		settingsSvc:       preferences,
+		providersSvc:      providers.New(),
+		kernels:           kernels.New(kernel.Manager{}, assets, core, serviceManager),
+		geo:               geo.Manager{Root: db.RootDir(), Assets: assets},
+		serviceProbing:    NewSignal(false),
+		serviceStatus:     NewSignal(model.ServiceStatus{Supported: service.Supported()}),
+		connected:         NewSignal(""),
+		nextCheck:         make(map[string]time.Time),
+		session:           session,
+		db:                db,
+		root:              db.RootDir(),
+		core:              core,
+		cfg:               NewSignal(cfg),
+		library:           NewSignal(&library),
+		local:             NewSignal(engine.State{Phase: engine.Idle}),
+		page:              NewSignal("首页"),
+		notice:            NewSignal(""),
+		remote:            NewSignal(cfg.ControllerEnabled),
+		form:              NewSignal[*draft](nil),
+		order:             NewSignal(cfg.Order),
+		layout:            NewSignal(cfg.Layout),
+		metrics:           NewSignal(&traffic.Metrics{History: history}),
+		search:            NewSignal(""),
+		profileDialogOpen: NewSignal(false),
+		rev:               NewSignal(uint64(0)),
+		monitor:           newMonitor(cfg),
+		geoRev:            NewSignal(0),
+		subscriptionURL:   NewSignal(""),
+		resourceQuery:     NewSignal(""),
+		providerItems:     NewSignalFunc(providerList{}, sameProviderRows),
+		keys:              make(map[string]string),
+		background:        ctx,
+		shutdown:          cancel,
 	}
 	serviceManager.OnProgress = func(ctx context.Context, message string) {
 		a.update(func() { a.progress(ctx, message) })
@@ -269,6 +272,10 @@ func (a *workspace) theme(cfg model.Settings) {
 
 func (a *workspace) preferences() model.Settings {
 	cfg := a.cfg.Peek()
+	cfg.ControllerEnabled = a.remote.Peek() && cfg.ControllerAddress != ""
+	if cfg.ControllerAddress != "" {
+		cfg.ControllerSecret = a.secret.Peek()
+	}
 	cfg.Order, cfg.Layout = a.order.Peek(), a.layout.Peek()
 	cfg.LogLevel, cfg.EventFilter = a.logsLevel.Peek(), a.logsFilter.Peek()
 	cfg.HideExit = a.hideExit.Peek()

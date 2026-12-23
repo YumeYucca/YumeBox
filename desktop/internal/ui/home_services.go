@@ -6,10 +6,10 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/features/connectivity"
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -30,13 +30,14 @@ type serviceRoute struct {
 	homeRoute
 	session uint64
 	port    int
+	network string
 	remote  bool
 }
 
 type serviceRevisions [len(connectivity.Services)]int
 
 type serviceHistory struct {
-	route       serviceRoute
+	remote      bool
 	exit        string
 	operator    string
 	exitPending bool
@@ -68,18 +69,15 @@ func (d delayHistory) average() int {
 }
 
 func (a *workspace) serviceRoute() serviceRoute {
-	route := a.currentRoute()
 	if a.remote.Get() {
-		if route.node == "" || a.client == nil {
-			return serviceRoute{}
-		}
-		return serviceRoute{homeRoute: route, session: a.changed, remote: true}
+		// Service and exit checks stay on this device even when controlling another instance.
+		return serviceRoute{homeRoute: a.currentRoute(), session: a.changed, remote: true}
 	}
 	st := a.local.Get()
-	if st.Phase != engine.Running || st.ProfileID == "" || st.Port <= 0 {
+	if st.Phase != engine.Running {
 		return serviceRoute{}
 	}
-	return serviceRoute{homeRoute: route, session: a.changed, port: st.Port}
+	return serviceRoute{homeRoute: a.currentRoute(), session: a.changed, port: st.Port, network: st.Mode}
 }
 
 // Watch navigation outside the rebuildable dashboard. A theme or title bar
@@ -92,16 +90,14 @@ func (a *workspace) watchServiceChecks() {
 	ui.Watch(func() request {
 		return request{home: a.page.Get() == "首页", route: a.serviceRoute()}
 	}, func(q, prev request) {
-		// A local start also triggers checks from the tray or another page.
-		started := q.route.port > 0 && q.route.session != prev.route.session
-		if q.route == (serviceRoute{}) || (!q.home && !started) {
+		// Also recheck a live route changed from the tray or another page.
+		changed := (q.route.port > 0 || q.route.remote && q.route.node != "") && q.route != prev.route
+		if !q.home && !changed {
 			a.lastChecks.Set(serviceHistory{})
 			return
 		}
-		a.lastChecks.Set(serviceHistory{route: q.route, exitPending: !q.route.remote})
-		if !q.route.remote {
-			a.checkExitAddress(q.route)
-		}
+		a.lastChecks.Set(serviceHistory{remote: q.route.remote, exitPending: true})
+		a.checkExitAddress(q.route)
 		for i := range connectivity.Services {
 			ui.Watch(func() int { return a.checkRev.Get()[i] }, func(_, _ int) {
 				a.checkService(q.route, i)
@@ -137,11 +133,8 @@ func (a *workspace) checkService(route serviceRoute, i int) {
 	a.lastChecks.Set(h)
 	ctx, cancel := context.WithCancel(a.background)
 	ui.OnCleanup(cancel)
-	client := a.client
 	a.workers.Go(func() {
-		connectivity.CheckService(ctx, route.port, connectivity.Services[i].URL, func(ctx context.Context, target string) int {
-			return client.ProbeURL(ctx, proxy.Member(route.node), target)
-		}, func(ms int) {
+		connectivity.CheckService(ctx, route.port, connectivity.Services[i].URL, func(ms int) {
 			a.update(func() {
 				if ctx.Err() != nil || route != a.serviceRoute() {
 					return
@@ -155,21 +148,14 @@ func (a *workspace) checkService(route serviceRoute, i int) {
 }
 
 func (a *workspace) homeServices(pal *palette, width func() float32, compact ui.Reader[bool]) {
-	history := a.lastChecks
-	online := ui.NewMemo(func() bool { return history.Get().route != (serviceRoute{}) })
-	summary := s.Of(homeSummaryStyle(pal), s.LineHeight(1.4))
+	summary := homeSummaryStyle(pal)
 	ui.Column().Key("home-services").Style(s.MinWidth(0), s.Padding(homeSectionPadding, 0), s.Gap(homeSectionGap)).Children(func() {
 		// The address and privacy button arrive independently of the samples.
-		ui.Row().Style(s.Width(s.Fill), s.Height(max(28, fontPx(20))), s.NoShrink(true), s.Align(s.Center), s.Gap(20)).Children(func() {
+		homeSectionHeader().Children(func() {
 			ui.Text(a.tr("服务检测")).Style(summary, s.NoShrink(true), s.TextColor(pal.text))
-			ui.Show(func() bool { return !online.Get() }, func() {
-				ui.Text(a.tr("未连接")).Style(summary, s.MarginLeft(s.AutoMargin))
-			})
-			ui.Show(func() bool { return online.Get() && !history.Get().route.remote }, func() {
-				a.homeExitAddress(pal, compact, summary)
-			})
+			a.homeExitAddress(pal, compact, summary)
 		})
-		a.serviceGrid(pal, width, online)
+		a.serviceGrid(pal, width)
 	})
 }
 
@@ -198,24 +184,38 @@ func (a *workspace) homeExitAddress(pal *palette, compact ui.Reader[bool], summa
 				if a.hideExit.Get() {
 					icon, label = exitHidden, a.tr("显示地址")
 				}
-				ui.ButtonBase().Key("exit-privacy").Label(label).Tooltip(label).Style(s.Width(28), s.Height(28), s.NoShrink(true), s.Radius(8), s.Hover(s.Background(pal.rowHover))).Children(func() {
-					ui.Icon(icon).Style(s.Width(17), s.Height(17), s.TextColor(pal.textMuted))
+				roundButton(pal, "exit-privacy", label).Style(homeFade, s.Width(28), s.NoShrink(true), s.Radius(8)).Children(func() {
+					ui.Icon(icon).Style(s.Width(17), s.Height(17))
 				}).OnClick(func() { a.hideExit.Set(!a.hideExit.Peek()) })
 			})
 		})
-		ui.Show(func() bool { return !compact.Get() }, func() {
-			ui.Text(a.tr("出口 IP")).Style(summary, s.NoShrink(true))
+		ui.Show(func() bool { return !compact.Get() || history.Get().remote }, func() {
+			ui.Text(func() string {
+				if !history.Get().remote {
+					return a.tr("出口 IP")
+				}
+				if compact.Get() {
+					return a.tr("本机")
+				}
+				return a.tr("本机出口 IP")
+			}).Style(summary, s.NoShrink(true))
 		})
-		ui.Text(address).Key("exit-address").Style(summary, s.MinWidth(0), s.Ellipsis("…"), s.MaxWidth(func() float32 {
-			if compact.Get() {
-				return 150
+		// Remount on privacy changes so a revealed address never fades through the mask.
+		ui.DynamicOn(a.hideExit.Get, func(hidden bool) {
+			label := ui.Text(address).Key("exit-address").Style(summary, s.MinWidth(0), s.Ellipsis("…"), s.MaxWidth(func() float32 {
+				if compact.Get() {
+					return 150
+				}
+				return 300
+			}))
+			if hidden {
+				label.ContentTransition(homeContent).Style(s.Overflow(s.Clip), ui.Animate(&ui.Transition{Width: true, Animation: homeMotion}))
 			}
-			return 300
-		}))
+		})
 	})
 }
 
-func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Reader[bool]) {
+func (a *workspace) serviceGrid(pal *palette, width func() float32) {
 	const icon = 18
 	const gap = 4
 	const badgePad = 6
@@ -248,7 +248,7 @@ func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Re
 		}
 		return 1
 	})
-	ui.Column().Style(s.Gap(14)).Children(func() {
+	ui.Column().Style(s.Gap(homeSectionGap)).Children(func() {
 		ui.Dynamic(func() {
 			cols := columns.Get()
 			gutter := func() float32 {
@@ -273,9 +273,10 @@ func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Re
 						label := a.tr("重新检测") + " · " + entry.name
 						// Extend the hit area into the gutters without shifting the content.
 						ui.ButtonBase().Key("check-"+connectivity.Services[i].Name).Label(label).Tooltip(label).
-							Disabled(func() bool { return !online.Get() || delay.Get().count < connectivity.SampleCount }).
-							Style(s.Direction(s.Vertical), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(8), s.Align(s.Stretch),
-								s.Padding(padY, padX), s.Margin(-padY, -padX), s.Radius(8), s.Hover(s.Background(pal.rowHover))).
+							Disabled(func() bool { return delay.Get().count < connectivity.SampleCount }).
+							Style(s.Direction(s.Vertical), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(6), s.Align(s.Stretch),
+								s.Padding(padY, padX), s.Margin(-padY, -padX), s.Radius(8),
+								s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.rowPressed))).
 							OnClick(func() {
 								rev := a.checkRev.Peek()
 								rev[i]++
@@ -288,7 +289,7 @@ func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Re
 									s.Background(entry.tint.Alpha(.09)),
 									s.TextColor(entry.tint.Mix(pal.text, .32)))
 							})
-							serviceReading(pal, delay, online)
+							serviceReading(pal, delay)
 						})
 					}
 				})
@@ -297,7 +298,7 @@ func (a *workspace) serviceGrid(pal *palette, width func() float32, online ui.Re
 	})
 }
 
-func serviceReading(pal *palette, delay ui.Reader[delayHistory], online ui.Reader[bool]) {
+func serviceReading(pal *palette, delay ui.Reader[delayHistory]) {
 	// Keep the same line box for placeholders, failures and measured values.
 	type reading struct {
 		label string
@@ -312,17 +313,19 @@ func serviceReading(pal *palette, delay ui.Reader[delayHistory], online ui.Reade
 		if d.count > 0 {
 			return reading{"×", pal.danger, false}
 		}
-		if online.Get() {
-			return reading{"···", pal.textMuted, false}
-		}
-		return reading{"—", pal.textMuted, false}
+		return reading{"···", pal.textMuted, false}
 	})
 	tone := func() s.Color { return value.Get().tone.Mix(pal.text, .16) }
+	// Successive samples can arrive less than a tenth of a second apart.
+	sampleMotion := ui.Animation{Duration: 90 * time.Millisecond, Ease: ui.EaseOut}
 	ui.Row().Style(s.Height(fontPx(22)), s.NoShrink(true), s.Gap(8), s.Align(s.Center), s.MinWidth(0)).Children(func() {
-		ui.Row().Style(s.MinWidth(fontPx(48)), s.Gap(3), s.Align(s.Center), s.NoShrink(true), s.TextColor(tone)).Children(func() {
-			ui.Text(func() string { return value.Get().label }).Style(s.FontSize(fontPx(16)), s.LineHeight(1.375), s.FontWeight(650), s.FontFeatures("tnum"), s.SingleLine(true))
+		ui.Row().Style(s.MinWidth(fontPx(48)), s.Gap(3), s.Align(s.Center), s.NoShrink(true), s.TextColor(tone),
+			ui.Animate(&ui.Transition{Colors: true, Animation: sampleMotion})).Children(func() {
+			ui.Text(func() string { return value.Get().label }).ContentTransition(ui.ContentTransition{Animation: sampleMotion}).
+				Style(s.FontSize(fontPx(16)), s.LineHeight(1.375), s.FontWeight(650), s.FontFeatures("tnum"), s.SingleLine(true))
 			ui.Show(func() bool { return value.Get().unit }, func() {
-				ui.Text("ms").Style(s.FontSize(fontPx(12)), s.FontWeight(550), s.SingleLine(true))
+				ui.Text("ms").Style(s.FontSize(fontPx(12)), s.FontWeight(550), s.SingleLine(true),
+					s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)), ui.Animate(&ui.Transition{Opacity: true, Position: true, Animation: sampleMotion}))
 			})
 		})
 		const slots = connectivity.SampleCount

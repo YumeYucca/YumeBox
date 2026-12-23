@@ -113,7 +113,7 @@ func (a *workspace) controlButtons(pal *palette, w *mygo.Window) {
 		return ui.ButtonBase().Key(key).Label(label).Style(
 			s.Width(windowButtonWidth), s.Height(windowButtonHeight), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
 			s.TextColor(pal.textMuted), s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-			s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
+			s.Pressed(s.Background(pal.rowPressed)),
 		).Children(func() {
 			ui.Icon(icon).Style(s.Width(16), s.Height(16))
 		}).OnClick(click)
@@ -133,7 +133,7 @@ func (a *workspace) controlButtons(pal *palette, w *mygo.Window) {
 		button("maximize", icon, label, w.ToggleMaximize).MaximizeButton()
 	})
 	button("close-window", closeIcon, a.tr("关闭"), w.Close).Tooltip(a.tr("关闭")).Style(
-		s.Hover(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
-		s.Pressed(s.Background(pal.danger), s.TextColor(s.RGB(255, 255, 255))),
+		s.Hover(s.Background(pal.danger), s.TextColor(pal.onAccent)),
+		s.Pressed(s.Background(pal.danger.Mix(pal.onAccent, .1)), s.TextColor(pal.onAccent)),
 	)
 }

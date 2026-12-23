@@ -129,6 +129,7 @@ func (a *workspace) logFilters(pal *palette, wide bool) {
 		disabled = a.blocked(dialogTask)
 		run = func() { a.exportEvents(a.logRows(source)) }
 	}
+	filtered := s.When(func() bool { return filter.Get() != "全部" }, s.TextColor(pal.toolActive))
 	if wide {
 		width := logFilterWidth()
 		filterKey := "core-level"
@@ -136,7 +137,7 @@ func (a *workspace) logFilters(pal *palette, wide bool) {
 			filterKey = "event-filter"
 		}
 		popup(filterKey, filter, options, label, width, pal).Style(
-			s.Width(width), s.Height(toolbarH), s.Padding(0, 5, 0, 12), s.Radius(16), s.Justify(s.SpaceBetween), s.NoShrink(true), s.Background(pal.chip),
+			s.Width(width), s.Height(toolbarH), s.Padding(0, 5, 0, 12), s.Radius(16), s.Justify(s.SpaceBetween), s.NoShrink(true), filtered,
 		)
 		if run != nil {
 			toolbarAction(pal, key, icon, title).Disabled(disabled).OnClick(run)
@@ -145,12 +146,7 @@ func (a *workspace) logFilters(pal *palette, wide bool) {
 	}
 	trigger := toolbarAction(pal, "log-options", "settings-2", a.tr("显示选项"))
 	trigger.Tooltip(func() string { return a.tr("显示选项") + " · " + label(filter.Get()) })
-	trigger.Style(s.Dynamic(func() s.Attr {
-		if filter.Get() != "全部" {
-			return s.Of(s.Background(pal.rowSelected), s.TextColor(pal.accent))
-		}
-		return s.Background(pal.chip)
-	}))
+	trigger.Style(filtered)
 	actionMenu(trigger, pal, s.End, max(190, logFilterWidth()), func(m *ui.MenuParts) {
 		for _, option := range options {
 			menuRow(m.RadioItem(filter, option), label(option), filter.Peek() == option, pal)
@@ -231,7 +227,6 @@ func (a *workspace) logRows(source int) []logRow {
 
 func (a *workspace) logsPage(pal *palette, source int) {
 	rows := ui.NewMemoFunc(func() []logRow { return a.logRows(source) }, slices.Equal)
-	selected := ui.NewSignal(logRow{})
 	scroll := ui.NewScrollState()
 	type filters struct {
 		kind, level, query string
@@ -239,65 +234,41 @@ func (a *workspace) logsPage(pal *palette, source int) {
 	ui.Watch(func() filters {
 		return filters{a.logsFilter.Get(), a.logsLevel.Get(), a.logsQuery.Get()}
 	}, func(_, _ filters) {
-		selected.Set(logRow{})
 		scroll.ScrollTo(0, 0)
 	})
-	a.withInspector(pal, "日志详情", func() bool { return selected.Get() != (logRow{}) && slices.Contains(rows.Get(), selected.Get()) }, func() { selected.Set(logRow{}) }, func() {
-		ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
-			a.emptyStateFill(pal, pal.card, "logs-empty", emptySceneInbox, a.tr("本次会话暂无相关事件"), "", nil)
-		})
-		ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
-			scrollViewport(scroll, func() ui.Element {
-				list := ui.List(rows, func(item logRow) logRow { return item }, func(item logRow, r ui.ListRow) { logCard(pal, item, r) })
-				list.Style(s.Padding(pageInset), s.Gap(workspaceCardGap)).
-					Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).
-					KeepOffset(func() bool { return scroll.Y() < 1 }).
-					EstimatedRowHeight(36 + fontPx(40)).
-					RowLabel(func(item logRow) string { return item.level + " " + item.message })
-				return list.Element.Key("log-list")
-			})
-		})
+	ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
+		a.emptyStateFill(pal, pal.card, "logs-empty", emptySceneInbox, a.tr("本次会话暂无相关事件"), "", nil)
 	}, func() {
-		ui.Dynamic(func() {
-			entry := selected.Get()
-			if entry == (logRow{}) {
-				return
-			}
-			a.detail(pal, "时间", entry.time.Format("2006-01-02 15:04:05.000"))
-			a.detail(pal, "来源", entry.source)
-			a.detail(pal, "日志级别", strings.ToUpper(entry.level))
-			a.detail(pal, "消息", entry.message)
+		scrollViewport(scroll, func() ui.Element {
+			list := ui.List(rows, func(item logRow) logRow { return item }, func(item logRow, _ ui.ListRow) { logCard(pal, item) })
+			list.Style(s.Padding(pageInset), s.Gap(workspaceCardGap)).
+				KeepOffset(func() bool { return scroll.Y() < 1 }).
+				EstimatedRowHeight(36 + fontPx(40)).
+				RowLabel(func(item logRow) string { return item.level + " " + item.message })
+			return list.Element.Key("log-list")
 		})
 	})
 }
 
-func logCard(pal *palette, item logRow, r ui.ListRow) {
+func logCard(pal *palette, item logRow) {
 	color := pal.textMuted
 	switch item.level {
 	case "info":
-		color = hx(0x0665C9)
-		if pal.dark {
-			color = hx(0x69B2FF)
-		}
+		color = pal.info
 	case "warning":
 		color = pal.attention
 	case "error":
 		color = pal.danger
 	}
-	ui.Column().Style(s.MinWidth(0), s.Gap(8), s.Padding(14, 16), s.Radius(listCardRadius)).MaterialFunc(func() ui.Material {
-		if r.Selected() {
-			return cardSurface{selection: pal}
-		}
-		return cardSurface{fill: pal.chip, hover: pal.chip.Mix(pal.text, .025)}
-	}).Children(func() {
+	ui.Column().Selectable().Style(s.MinWidth(0), s.Gap(8), s.Padding(14, 16), s.Radius(listCardRadius)).Material(pal.contentCard()).Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Gap(10), s.MinWidth(0)).Children(func() {
 			ui.Text(strings.ToUpper(item.level)).Style(
 				s.FontSize(fontPx(11)), s.FontWeight(650), s.TextColor(color), s.Radius(6), s.Padding(3, 7), s.NoShrink(true),
-			).Material(cardSurface{fill: color.Alpha(.11)})
+			).Material(cardSurface{fill: pal.badgeFill(color)})
 			ui.Text(item.source).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.MinWidth(0),
 				s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 			ui.Text(item.time.Format("15:04:05.000")).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
-				s.FontFeatures("tnum"), s.NoShrink(true)).Tooltip(item.time.Format(time.DateTime))
+				s.FontFeatures("tnum"), s.NoShrink(true)).Tooltip(item.time.Format("2006-01-02 15:04:05.000"))
 		})
 		ui.Text(item.message).Style(s.FontSize(fontPx(13.5)), s.TextColor(pal.text), s.LineHeight(1.4), s.BreakAll(true), s.MinWidth(0))
 	})

@@ -5,7 +5,6 @@ package ui
 import (
 	"context"
 	"net/url"
-	"path/filepath"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/internal/profile"
@@ -13,83 +12,98 @@ import (
 	"github.com/egoist/mygo"
 )
 
-func (a *workspace) importQR(path string) {
-	a.run(draftTask, "读取二维码", func(ctx context.Context) (completion, error) {
-		link, err := profile.ReadQR(path)
-		if err != nil {
-			return nil, err
-		}
-		return func() {
-			if ctx.Err() == nil {
-				a.openLink(link)
+func (a *workspace) canImportProfile() bool {
+	if a.form.Peek() != nil {
+		a.focusEditor()
+		a.problem.Set("请先保存或放弃当前编辑")
+		return false
+	}
+	return !a.conflict(draftTask | libraryTask)
+}
+
+func (a *workspace) importProfile() {
+	if !a.canImportProfile() {
+		return
+	}
+	raw := strings.TrimSpace(a.subscriptionURL.Peek())
+	if raw == "" {
+		title := a.tr("打开本地配置")
+		a.run(draftTask|libraryTask|dialogTask, title, func(ctx context.Context) (completion, error) {
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: title})
+			if err != nil || len(paths) == 0 {
+				return nil, err
 			}
-		}, nil
+			return func() {
+				if ctx.Err() == nil {
+					a.importPath(paths[0])
+				}
+			}, nil
+		})
+		return
+	}
+	p, ok := a.subscriptionProfile(raw)
+	if !ok {
+		return
+	}
+	a.subscriptionURL.Set(p.Source)
+	a.loadProfile("处理配置", func(ctx context.Context) (profile.Profile, error) {
+		return profile.Fetch(ctx, p)
 	})
 }
 
 func (a *workspace) importPath(path string) {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".png", ".jpg", ".jpeg":
-		a.importQR(path)
+	if !a.canImportProfile() {
 		return
 	}
-	a.run(draftTask, "读取配置", func(ctx context.Context) (completion, error) {
-		p, err := profile.FromFile(path)
+	a.navigate("配置")
+	a.loadProfile("读取配置", func(context.Context) (profile.Profile, error) {
+		return profile.FromFile(path)
+	})
+}
+
+func (a *workspace) loadProfile(title string, load func(context.Context) (profile.Profile, error)) {
+	a.problem.Set("")
+	a.run(draftTask|libraryTask, title, func(ctx context.Context) (completion, error) {
+		p, err := load(ctx)
 		if err != nil {
 			return nil, err
 		}
 		return func() {
-			if ctx.Err() == nil {
-				a.reviewImport(p)
+			if ctx.Err() != nil {
+				return
 			}
+			if p.Encrypted() {
+				a.beginDraft(p, profileSettings)
+				a.problem.Set("请填写 AGE 密钥")
+				return
+			}
+			a.changeLibrary(a.library.Peek().With(p), libraryChange{scope: draftTask, updated: &p})
 		}, nil
 	})
-}
-
-func (a *workspace) pick(scope taskScope, title string, accept func(string)) {
-	a.run(scope|dialogTask, title, func(ctx context.Context) (completion, error) {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: title})
-		if err != nil || len(paths) == 0 {
-			return nil, err
-		}
-		return func() {
-			if ctx.Err() == nil {
-				accept(paths[0])
-			}
-		}, nil
-	})
-}
-
-func (a *workspace) importClipboard() {
-	raw := strings.TrimSpace(mygo.Clipboard.ReadText())
-	if raw == "" {
-		a.problem.Set("剪贴板中没有文本")
-		return
-	}
-	p := profile.New("")
-	p.Source = raw
-	if !p.Remote() {
-		p.Source = ""
-		p.Name = a.tr("剪贴板")
-		p.Content = []byte(raw)
-	}
-	a.reviewImport(p)
 }
 
 func (a *workspace) openLink(raw string) {
+	// External links need an explicit import before contacting the subscription.
+	if p, ok := a.subscriptionProfile(strings.TrimSpace(raw)); ok {
+		a.navigate("配置")
+		a.subscriptionURL.Set(p.Source)
+	}
+}
+
+func (a *workspace) subscriptionProfile(raw string) (profile.Profile, bool) {
 	u, err := url.Parse(raw)
 	if err != nil {
-		a.problem.Set("订阅链接格式错误")
-		return
+		a.problem.Set("订阅链接无效")
+		return profile.Profile{}, false
 	}
 	if u.Scheme == "clash" || u.Scheme == "clashmeta" || u.Scheme == "yumebox" {
 		raw = u.Query().Get("url")
 	}
 	p := profile.New("")
 	p.Source = raw
-	if p.Remote() {
-		a.reviewImport(p)
-	} else {
-		a.problem.Set("请选择包含 HTTP(S) 订阅的二维码或链接")
+	if !p.Remote() {
+		a.problem.Set("订阅链接无效")
+		return profile.Profile{}, false
 	}
+	return p, true
 }

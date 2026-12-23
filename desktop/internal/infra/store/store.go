@@ -89,4 +89,3 @@ func (s *Store) History(source string, days int) ([]model.Usage, error) {
 var _ ports.Store = (*Store)(nil)
 var _ ports.SettingsStore = (*Store)(nil)
 var _ ports.ProfileStore = (*Store)(nil)
-var _ ports.BackendStore = (*Store)(nil)

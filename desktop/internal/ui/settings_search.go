@@ -21,16 +21,21 @@ type settingsSearchGroup struct {
 
 var settingsSearchEntries = []settingsSearchEntry{
 	{"system-proxy", "系统代理", "系统代理和 TUN 可同时开启。关闭两者后，内核继续运行。", []string{"proxy", "网络"}},
+	{"system-proxy", "代理方式", "自动 PAC", []string{"manual", "手动代理"}},
+	{"system-proxy", "PAC 脚本", "自动 PAC", []string{"FindProxyForURL", "脚本", "mixed-port"}},
+	{"system-proxy", "代理地址", "绕过列表", []string{"host", "bypass", "localhost"}},
 	{"system-proxy", "监听端口", "系统代理、混合端口等统一使用此端口", []string{"port", "mixed-port"}},
-	{"system-proxy", "User-Agent", "拉取订阅时使用的标识", []string{"ua", "订阅"}},
-	{"tun", "虚拟网卡", "TUN 模式需要管理员权限或内核服务", []string{"网络", "管理员"}},
-	{"tun", "栈", "gVisor / Mixed / System", []string{"stack", "协议栈"}},
+	{"tun", "虚拟网卡", "网卡参数", []string{"网络", "tun"}},
+	{"tun", "栈", "MIPS / gVisor / Mixed / System", []string{"stack", "协议栈"}},
 	{"tun", "MTU", "1280–9000", []string{"传输"}},
 	{"tun", "IPv6", "虚拟网卡", nil},
-	{"kernel", "切换内核", "切换内核会重启当前运行中的内核。", []string{"alpha", "meta"}},
-	{"kernel", "内核服务", "管理内核服务", []string{"service", "安装", "重启", "修复", "卸载", "管理员"}},
-	{"controller", "控制器后端", "管理外部 Mihomo 控制器", []string{"controller", "remote", "后端", "远程", "外部"}},
-	{"controller", "添加后端", "新增外部控制器", []string{"add", "添加", "外部控制器", "backend"}},
+	{"tun", "网卡名称", "虚拟网卡", []string{"device", "utun"}},
+	{"tun", "自动路由", "严格路由", []string{"auto-route", "strict-route"}},
+	{"tun", "自动检测出口网卡", "虚拟网卡", []string{"auto-detect-interface"}},
+	{"tun", "DNS 劫持", "排除路由", []string{"dns-hijack", "route-exclude-address", "CIDR"}},
+	{"kernel", "安装内核服务", "内核服务", []string{"service", "install", "管理员"}},
+	{"controller", "控制其他 Mihomo 实例", "通过外部控制器获取和切换节点，查看连接与流量。不会开放本机控制接口。", []string{"controller", "remote", "远程", "外部"}},
+	{"controller", "控制器地址", "访问密钥", []string{"secret", "url", "密钥"}},
 	{"startup", "开机启动", "登录系统时启动 YumeBox", []string{"login", "自启"}},
 	{"startup", "启动时连接", "启动后自动启动内核", []string{"proxy", "代理"}},
 	{"startup", "启动时更新订阅", "启动时检查订阅更新", []string{"update", "更新"}},
@@ -43,8 +48,11 @@ var settingsSearchEntries = []settingsSearchEntry{
 	{"appearance", "界面字体", "系统字体列表", []string{"font", "字体", "family"}},
 	{"appearance", "字号", "界面文字大小", []string{"size", "字号", "大小"}},
 	{"appearance", "字重", "界面文字粗细", []string{"weight", "字重", "粗细"}},
-	{"about", "版本", "应用版本与更新", []string{"version", "update", "版本", "更新"}},
-	{"about", "许可协议", "AGPL-3.0-only", []string{"license", "许可", "协议"}},
+	{"about", "内核", "Mihomo Alpha", []string{"alpha"}},
+	{"about", "版本", "YumeBox", []string{"version", "平台", "架构"}},
+	{"about", "开源协议", "AGPL-3.0-only", []string{"license", "许可", "协议"}},
+	{"about", "源代码", "GitHub", []string{"source", "仓库"}},
+	{"about", "反馈问题", "GitHub Issues", []string{"bug", "feedback"}},
 }
 
 func (a *workspace) settingsSearchResults(query string) []settingsSearchGroup {
@@ -91,10 +99,8 @@ func (a *workspace) settingsSearchResultsBody(pal *palette, query string) {
 			for _, entry := range group.entries {
 				entry := entry
 				row := ui.ButtonBase().Key("search-"+group.page.id+"-"+entry.title).Label(a.tr(entry.title)).Style(
-					s.Padding(10, 0, 10, 0), s.Gap(10), s.Align(s.Center), s.Radius(8),
-					s.Background(pal.control), s.BorderWidth(1), s.BorderColor(pal.cardBorder),
-					s.Hover(s.BorderColor(pal.accent)),
-				)
+					s.Padding(10, 12), s.Gap(10), s.Align(s.Center), s.Radius(8),
+				).Material(pal.interactiveCard())
 				row.Children(func() {
 					ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
 						ui.Text(a.tr(entry.title)).Style(s.FontSize(fontPx(13.5)), s.FontWeight(500), s.TextColor(pal.text))

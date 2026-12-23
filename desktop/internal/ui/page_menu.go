@@ -19,9 +19,10 @@ func (a *workspace) pageMenu(pal *palette, layout ui.Reader[dashboardLayout], op
 		fixed := layout.Get().tab
 		return fixed + (min(fixed, expandedWidth.Get())-fixed)*reveal.Get()
 	}
-	trigger := headerPill(pal, layout).Key("page-menu").Expanded(open).
+	trigger := headerPill(layout).Key("page-menu").Expanded(open).
 		Label(func() string { return a.tr(a.page.Get()) }).Tooltip(func() string { return a.pageHint(a.page.Get()) }).
-		Style(s.Width(triggerWidth), s.Gap(tabIconGap), s.Justify(s.Center), s.NoShrink(true), s.When(open, s.Background(pal.rowSelected))).
+		Style(s.Width(triggerWidth), s.Gap(tabIconGap), s.Justify(s.Center), s.NoShrink(true),
+			pal.toolButton(), s.TextColor(pal.text), s.When(open, s.Background(pal.rowSelected))).
 		OnClick(func() {
 			if !open.Peek() {
 				expandedWidth.Set(layout.Get().pageWidths[mainPageIndex(a.page.Peek())])
@@ -84,8 +85,7 @@ func (a *workspace) pageMenu(pal *palette, layout ui.Reader[dashboardLayout], op
 					pill := ui.ButtonBase().Key("nav-"+item.title).Label(label).Style(
 						s.Width(toolbarH), s.When(showLabel, s.Width(widths[i])), s.NoShrink(true),
 						s.Height(toolbarH), s.Radius(toolbarH/2), s.Gap(tabIconGap), s.Align(s.Center), s.Justify(s.Center),
-						s.Background(pal.chip), s.TextColor(pal.text), s.Hover(s.Background(pal.rowSelected)),
-						s.Pressed(s.Background(pal.text.Alpha(.14))), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+						pal.toolButton(), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
 					).OnClick(func() {
 						open.Set(false)
 						trigger.Focus()

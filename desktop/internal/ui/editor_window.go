@@ -3,31 +3,19 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/internal/profile"
-
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *workspace) openEditor(d *draft, p profile.Profile) {
-	var previous *draft
-	if d.mode != profileCode {
-		previous = d
-		previous.confirmDiscard.Set(false)
-		form := *d
-		form.mode = profileCode
-		form.confirmDiscard = NewSignal(false)
-		d = &form
-	}
-	d.p = p
-	d.doc = document(string(p.Content), "config.yaml")
+func (a *workspace) openEditor(d *draft) {
+	d.doc = document(string(d.p.Content), "config.yaml")
 	a.problem.Set("")
 	a.form.Set(d)
-	a.profileDrawer.Set(false)
+	a.profileDialogOpen.Set(false)
 	w := a.codeWindow(mygo.WindowOptions{
 		Title: a.tr("配置编辑器"), StateKey: "profile-editor", Width: 960, Height: 700,
-	}, func(pal *palette) {
+	}, draftTask, func(pal *palette) {
 		a.editView(pal, d)
 	})
 	a.editWin = w
@@ -45,8 +33,7 @@ func (a *workspace) openEditor(d *draft, p profile.Profile) {
 	w.OnClosed(func() {
 		if a.editWin == w {
 			a.editWin = nil
-			a.form.Set(previous)
-			a.profileDrawer.Set(previous != nil)
+			a.form.Set(nil)
 		}
 	})
 	a.focusEditor()
@@ -54,9 +41,6 @@ func (a *workspace) openEditor(d *draft, p profile.Profile) {
 
 func (a *workspace) focusEditor() {
 	w := a.editWin
-	if w == nil {
-		w = a.previewWin
-	}
 	if w == nil {
 		return
 	}
@@ -67,7 +51,7 @@ func (a *workspace) focusEditor() {
 	w.Focus()
 }
 
-func (a *workspace) codeWindow(opts mygo.WindowOptions, body func(*palette)) *mygo.Window {
+func (a *workspace) codeWindow(opts mygo.WindowOptions, feedbackScope taskScope, body func(*palette)) *mygo.Window {
 	opts.MinWidth, opts.MinHeight = 720, 480
 	opts.Content = ui.View(func() {
 		ui.Effect(func() {
@@ -80,8 +64,11 @@ func (a *workspace) codeWindow(opts mygo.WindowOptions, body func(*palette)) *my
 				windowDragStrip()
 				windowPane(pal).Style(s.MarginLeft(paneGap), s.Gap(10)).Children(func() {
 					body(pal)
+					if feedbackScope == 0 {
+						return
+					}
 					ui.Dynamic(func() {
-						if message, danger, label, dismiss := a.feedbackMessage(draftTask); message != "" {
+						if message, danger, label, dismiss := a.feedbackMessage(feedbackScope); message != "" {
 							ui.Row().Style(s.NoShrink(true), s.Padding(0, pageInset, 10, pageInset)).Children(func() { a.feedback(pal, message, danger, label, dismiss) })
 						}
 					})
@@ -93,10 +80,10 @@ func (a *workspace) codeWindow(opts mygo.WindowOptions, body func(*palette)) *my
 	return mygo.NewWindow(framed(opts))
 }
 
-func (a *workspace) codeHeader(pal *palette, title string, save func()) {
+func (a *workspace) codeHeader(pal *palette, title string, scope taskScope, save func()) {
 	layout := a.dashboardLayout()
 	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
-		if a.activeJob(draftTask|libraryTask) == nil {
+		if a.activeJob(scope) == nil {
 			save()
 		}
 	})
@@ -108,6 +95,6 @@ func (a *workspace) codeHeader(pal *palette, title string, save func()) {
 		}),
 	).DragWindow().Children(func() {
 		ui.Text(title).Style(s.FontSize(fontPx(16)), s.FontWeight(650), s.TextColor(pal.text), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-		headerAction(pal, layout, "editor-save", "check", a.tr("保存")).Disabled(a.blocked(draftTask | libraryTask)).OnClick(save)
+		headerAction(pal, layout, "editor-save", "check", a.tr("保存")).Disabled(a.blocked(scope)).OnClick(save)
 	})
 }

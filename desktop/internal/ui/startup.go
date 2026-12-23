@@ -48,6 +48,10 @@ func (a *workspace) scheduleRestart() {
 }
 
 func (a *workspace) startup() {
+	if a.remote.Peek() {
+		a.attachRemote()
+		return
+	}
 	cfg := a.cfg.Peek()
 	p, ok := a.library.Peek().Current()
 	update := ok && cfg.UpdateOnStart && p.Remote()

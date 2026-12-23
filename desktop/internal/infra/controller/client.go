@@ -190,9 +190,14 @@ func (c *Client) Connections(ctx context.Context, out *traffic.Metrics) error {
 			return errors.New("控制器返回的连接 ID 无效")
 		}
 		seen[id] = true
+		// A remote controller's path separators need not match this desktop.
+		m := &out.Connections[i].Metadata
+		if m.Process == "" && m.ProcessPath != "" {
+			m.Process = m.ProcessPath[strings.LastIndexAny(m.ProcessPath, `/\`)+1:]
+		}
 		// Mihomo may leave plain TCP implicit.
-		if out.Connections[i].Metadata.Network == "" {
-			out.Connections[i].Metadata.Network = "tcp"
+		if m.Network == "" {
+			m.Network = "tcp"
 		}
 	}
 	return nil

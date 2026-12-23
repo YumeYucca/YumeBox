@@ -23,13 +23,6 @@ const (
 
 func (a *workspace) dashboardView() {
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings("") })
-	for i, item := range mainPages {
-		ui.Shortcut(ui.Cmd, ui.Key1+ui.Key(i), func() {
-			if a.page.Peek() != item.title {
-				a.navigate(item.title)
-			}
-		})
-	}
 	a.watchServiceChecks()
 	a.watchDisplaySettings()
 	ui.Watch(a.notice.Get, func(notice, _ string) {
@@ -49,15 +42,17 @@ func (a *workspace) dashboardView() {
 
 func (a *workspace) mountDashboard() {
 	pal := paletteFor()
-	row := ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch))
+	hero := a.newHeroState(pal)
+	selectedRule := ui.NewSignal[*ruleRow](nil)
+	panes := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	windowDragStrip()
-	row.Children(func() {
-		windowPane(pal).Style(style.MarginLeft(paneGap)).Children(func() {
+	panes.Children(func() {
+		windowPane(pal).Style(style.MarginLeft(paneGap), style.Basis(0)).Children(func() {
 			layout := a.dashboardLayout()
 			a.mainHeader(pal, layout)
 			ui.Dynamic(func() {
 				message, danger, label, dismiss := a.feedbackMessage(^taskScope(0))
-				if a.profileDrawer.Get() || message == "" {
+				if a.profileDialogOpen.Get() || message == "" {
 					return
 				}
 				// Progress and notices must not move the rows under the pointer.
@@ -69,27 +64,29 @@ func (a *workspace) mountDashboard() {
 					a.profiles(pal)
 				case "代理":
 					a.proxies(pal)
-				case "外部资源":
+				case "资源":
 					a.resourcesPage(pal)
 				case "规则":
-					a.rulesPage(pal, loc.tab)
+					a.rulesPage(pal, loc.tab, selectedRule)
 				case "连接":
 					a.connections(pal, loc.tab)
-				case "运行日志":
+				case "日志":
 					a.logsPage(pal, loc.tab)
 				default:
-					a.overview(pal)
+					a.overview(pal, hero)
 				}
 			})
 		})
+		a.rulePanel(pal, selectedRule)
+		a.connectionPanel(pal)
 	})
-	row.OnFileDrop(func(files []string) {
+	panes.OnFileDrop(func(files []string) {
 		if len(files) > 0 {
 			a.update(func() { a.importPath(files[0]) })
 		}
 	})
 	a.mainControls(pal)
-	a.profileImportDialog(pal)
+	a.profileEditDialog(pal)
 	if a.confirm != nil {
 		confirmDialog(pal, &a.confirm)
 	}
@@ -121,7 +118,7 @@ func (a *workspace) dashboardLocation() dashboardLocation {
 		loc.tab = a.ruleKind.Get()
 	case "连接":
 		loc.tab = a.connKind.Get()
-	case "运行日志":
+	case "日志":
 		loc.tab = a.logsSource.Get()
 	}
 	return loc
@@ -166,10 +163,10 @@ func (a *workspace) feedback(pal *palette, message string, danger bool, label st
 	if danger {
 		dot = pal.danger
 	}
-	raised(ui.Row().Style(style.Height(26), style.Padding(0, 4, 0, 10), style.MaxWidth(420), style.Radius(13), style.Background(pal.chip), style.TextColor(pal.text), style.Align(style.Center), style.Gap(6)), pal).Children(func() {
+	floating(ui.Row().Style(style.Height(26), style.Padding(0, 4, 0, 10), style.MaxWidth(420), style.Radius(13), style.TextColor(pal.text), style.Align(style.Center), style.Gap(6)), pal).Children(func() {
 		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), style.NoShrink(true))
 		ui.Text(message).Style(style.FontSize(fontPx(12)), style.TextColor(pal.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(message)
-		closeBtn := ui.ButtonBase().Key("feedback-close").Style(style.Width(18), style.Height(18), style.Radius(9), style.Align(style.Center), style.Justify(style.Center), style.TextColor(pal.textMuted), style.Hover(style.Background(pal.rowHover))).Label(a.tr(label))
+		closeBtn := roundButton(pal, "feedback-close", a.tr(label)).Style(style.Width(18), style.Height(18), style.Radius(9))
 		closeBtn.Children(func() { ui.Icon(closeIcon).Style(style.Width(11), style.Height(11)) })
 		closeBtn.OnClick(dismiss)
 	})

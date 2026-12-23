@@ -15,6 +15,7 @@ import (
 // A session belongs to the workspace window.
 type session struct {
 	address, secret *Signal[string]
+	controllerError *Signal[string]
 	group, query    *Signal[string]
 	problem         *Signal[string]
 	jobs            *Signal[[]*job]
@@ -27,9 +28,9 @@ type session struct {
 	streamCancel    context.CancelFunc
 }
 
-func newSession() *session {
+func newSession(address, secret string) *session {
 	return &session{
-		address: NewSignal("http://127.0.0.1:9090"), secret: NewSignal(""),
+		address: NewSignal(address), secret: NewSignal(secret), controllerError: NewSignal(""),
 		group: NewSignal(""), query: NewSignal(""), problem: NewSignal(""),
 		jobs: NewSignalFunc([]*job{}, slices.Equal), data: NewSignal[*proxy.Snapshot](nil),
 		expandedGroups:  NewSignalFunc(map[string]bool{}, maps.Equal),

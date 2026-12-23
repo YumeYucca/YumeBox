@@ -18,13 +18,6 @@ func ValidNetwork(mode string) bool {
 func UsesTun(mode string) bool         { return mode == Tun || mode == SystemTun }
 func UsesSystemProxy(mode string) bool { return mode == System || mode == SystemTun }
 
-func WithoutTun(mode string) string {
-	if !UsesTun(mode) {
-		return mode
-	}
-	return NetworkMode(UsesSystemProxy(mode), false)
-}
-
 func NetworkMode(system, tun bool) string {
 	switch {
 	case system && tun:
@@ -43,9 +36,16 @@ type Appearance struct {
 }
 
 type TunnelSettings struct {
-	IPv6  bool
-	MTU   int
-	Stack string
+	IPv6                bool
+	MTU                 int
+	Stack               string
+	Device              string
+	AutoRoute           bool
+	AutoRedirect        bool
+	AutoDetectInterface bool
+	StrictRoute         bool
+	DNSHijack           string
+	RouteExclude        string
 }
 
 const (
@@ -60,63 +60,66 @@ const (
 	MaxFontSize     = 22
 )
 
-type Backend struct{ ID, Name, Endpoint string }
-
 type Settings struct {
-	Kernel string
 	Tunnel TunnelSettings
+	Proxy  SystemProxySettings
 	Appearance
-	Collapsed       bool
-	SidebarWidth    float32
-	Order, Layout   string
-	LogLevel        string
-	EventFilter     string
-	HideExit        bool
-	RuleTab         int
-	ConnectionTab   int
-	LogTab          int
-	ConnectionSort  int
-	ConnectionDesc  bool
-	Network         string
-	RoutingMode     string
-	Port            int
-	UserAgent       string
-	Theme           string
-	Material        string
-	Accent          string
-	Font            string
-	FontWeight      int
-	FontSize        int
-	Tray            bool
-	OpenAtLogin     bool
-	AutoStart       bool
-	Schema          int
-	Notify, Restart bool
-	UpdateOnStart   bool
+	ControllerAddress string
+	ControllerSecret  string
+	ControllerEnabled bool
+	Collapsed         bool
+	SidebarWidth      float32
+	Order, Layout     string
+	LogLevel          string
+	EventFilter       string
+	HideExit          bool
+	RuleTab           int
+	ConnectionTab     int
+	LogTab            int
+	ConnectionSort    int
+	ConnectionDesc    bool
+	Network           string
+	RoutingMode       string
+	Port              int
+	Theme             string
+	Material          string
+	Accent            string
+	Font              string
+	FontWeight        int
+	FontSize          int
+	Tray              bool
+	OpenAtLogin       bool
+	AutoStart         bool
+	Schema            int
+	Notify, Restart   bool
+	UpdateOnStart     bool
 }
 
 func Defaults() Settings {
 	return Settings{
-		Tunnel:         TunnelSettings{MTU: 1500, Stack: "gvisor"},
-		Appearance:     Appearance{Language: "System"},
-		Order:          "原始顺序",
-		Layout:         "卡片",
-		LogLevel:       "全部",
-		EventFilter:    "全部",
-		HideExit:       true,
-		ConnectionSort: -1,
-		ConnectionDesc: true,
-		Network:        CoreOnly,
-		Port:           7890,
-		Kernel:         KernelAlpha,
-		Theme:          "跟随系统",
-		Material:       "none",
-		Accent:         "#006DE0",
-		FontWeight:     400,
-		FontSize:       DefaultFontSize,
-		Tray:           true,
-		AutoStart:      true,
-		SidebarWidth:   DefaultSidebarWidth,
+		Tunnel:            TunnelSettings{Stack: "mips", AutoRoute: true, AutoDetectInterface: true},
+		Proxy:             SystemProxySettings{Mode: "manual", Host: "127.0.0.1"},
+		Appearance:        Appearance{Language: "System"},
+		ControllerAddress: "http://127.0.0.1:9090",
+		ControllerSecret:  "",
+		ControllerEnabled: false,
+		Order:             "原始顺序",
+		Layout:            "卡片",
+		LogLevel:          "全部",
+		EventFilter:       "全部",
+		HideExit:          true,
+		ConnectionSort:    -1,
+		ConnectionDesc:    true,
+		Network:           CoreOnly,
+		Port:              7890,
+		Theme:             "跟随系统",
+		Material:          "none",
+		Accent:            "#006DE0",
+		FontWeight:        400,
+		FontSize:          DefaultFontSize,
+		Tray:              true,
+		AutoStart:         true,
+		SidebarWidth:      DefaultSidebarWidth,
 	}
 }
 
@@ -128,6 +131,17 @@ func (s *Settings) Normalize() {
 		s.AutoStart = true
 		s.Schema = 1
 	}
+	if s.Schema < 2 {
+		s.ControllerEnabled = false
+		s.Schema = 2
+	}
+	if s.ControllerAddress == "" {
+		s.ControllerSecret = ""
+		s.ControllerEnabled = false
+	}
+	if s.Proxy.Mode == "" {
+		s.Proxy = Defaults().Proxy
+	}
 	if s.Material != "system" {
 		s.Material = "none"
 	}
@@ -136,7 +150,6 @@ func (s *Settings) Normalize() {
 	default:
 		s.RoutingMode = "" // Follow the profile until the first explicit selection.
 	}
-	s.Kernel = NormalizeKernel(s.Kernel)
 	if s.FontWeight < 100 || s.FontWeight > 900 {
 		s.FontWeight = 400
 	}
@@ -161,10 +174,10 @@ func (s *Settings) Normalize() {
 
 func (s *Settings) normalizeTunnel() {
 	t := &s.Tunnel
-	if t.MTU < 1280 || t.MTU > 9000 {
-		t.MTU = 1500
+	if t.MTU != 0 && (t.MTU < 1280 || t.MTU > 9000) {
+		t.MTU = 0
 	}
-	if t.Stack != "gvisor" && t.Stack != "mixed" && t.Stack != "system" {
-		t.Stack = "gvisor"
+	if !t.validStack() {
+		t.Stack = Defaults().Tunnel.Stack
 	}
 }

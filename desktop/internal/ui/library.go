@@ -6,18 +6,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
-	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/profile"
 )
 
-func (a *workspace) prefetch(ctx context.Context, p profile.Profile, cfg model.Settings) (engine.ProviderReport, error) {
-	if strings.TrimSpace(p.UserAgent) == "" {
-		p.UserAgent = profile.ResolveUserAgent(cfg.UserAgent)
-	}
+func (a *workspace) prefetch(ctx context.Context, p profile.Profile) (engine.ProviderReport, error) {
 	return a.core.Prefetch(ctx, p, func(current, total int) {
 		a.update(func() {
 			if ctx.Err() == nil {
@@ -104,7 +99,7 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 		var err error
 		var report engine.ProviderReport
 		if updated != nil {
-			report, err = a.prefetch(ctx, *updated, cfg)
+			report, err = a.prefetch(ctx, *updated)
 			if err != nil {
 				return nil, err
 			}
@@ -164,8 +159,13 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 				continueSelection()
 				return
 			}
-			if d := a.form.Peek(); scope&draftTask != 0 && d != nil && updated != nil && updated.ID == d.p.ID {
-				a.clearDraft()
+			if scope&draftTask != 0 && updated != nil {
+				if updated.Source != "" && a.subscriptionURL.Peek() == updated.Source {
+					a.subscriptionURL.Set("")
+				}
+				if d := a.form.Peek(); d != nil && updated.ID == d.p.ID {
+					a.clearDraft()
+				}
 			}
 			if report.Failed > 0 {
 				a.notice.Set(fmt.Sprintf("配置已保存 · %d 个 Provider 预取失败，可在扩展资源中重试", report.Failed))
@@ -185,14 +185,13 @@ func (a *workspace) updateProfile(p profile.Profile) {
 	}
 	key := a.keys[p.ID]
 	lib := a.library.Peek()
-	userAgent := a.cfg.Peek().UserAgent
 	a.runJob(&job{scope: libraryTask, title: "更新订阅", profileID: p.ID}, func(ctx context.Context) (completion, error) {
 		if p.Encrypted() && key == "" {
 			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
 				key = stored
 			}
 		}
-		fresh, err := profile.Fetch(ctx, p, userAgent)
+		fresh, err := profile.Fetch(ctx, p)
 		if err != nil {
 			return nil, err
 		}

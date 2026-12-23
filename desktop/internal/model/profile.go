@@ -18,7 +18,7 @@ const MaxSize = 32 << 20
 type Profile struct {
 	Files                                                           map[string][]byte `json:",omitempty"`
 	ID                                                              string
-	Name, Source, UserAgent, AndroidType                            string
+	Name, Source, AndroidType                                       string
 	Interval, Upload, Download, Total, Expire, CreatedAt, UpdatedAt int64
 	Content                                                         []byte
 }

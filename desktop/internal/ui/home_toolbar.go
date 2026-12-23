@@ -22,6 +22,7 @@ func (a *workspace) homeToolbar(pal *palette, layout ui.Reader[dashboardLayout])
 		}
 		fullWidth += 2*10 + 16 + 5 + ui.Current().ShapeText(switches[i].title, font, 0).Width + 2
 	}
+	external := ui.NewMemo(func() bool { return a.remote.Get() || a.running(remoteTask) })
 	available := func() float32 {
 		d := layout.Get()
 		return d.tools - d.tab - toolbarGap
@@ -33,33 +34,33 @@ func (a *workspace) homeToolbar(pal *palette, layout ui.Reader[dashboardLayout])
 	ui.Spacer()
 	ui.Row().Key("home-controls").Style(s.NoShrink(true), s.Height(toolbarH), s.Gap(toolbarGap), s.Align(s.Center)).Children(func() {
 		a.routingControl(pal, func() float32 {
-			if a.remote.Get() {
-				return available()
+			if external.Get() {
+				return layout.Get().tools
 			}
 			if compact.Get() {
 				return available() - compactNetworkWidth - toolbarGap
 			}
 			return available() - fullWidth - toolbarGap
 		})
-		ui.Dynamic(func() {
-			if a.remote.Get() {
-				return
-			}
+		ui.Show(func() bool { return !external.Get() }, func() {
 			// The standby core cannot enable either network mode without a profile.
-			if _, ok := a.library.Get().Current(); !ok && a.local.Get().Phase == engine.Running {
-				toolbarAction(pal, "standby-stop", "square-filled", a.tr("停止代理")).
+			ui.Show(func() bool {
+				_, ok := a.library.Get().Current()
+				return !ok && a.local.Get().Phase == engine.Running
+			}, func() {
+				toolbarAction(pal, "standby-stop", "square", a.tr("停止代理")).Style(s.TextColor(pal.danger)).
 					Disabled(a.blocked(stopTask)).OnClick(a.stop)
-				return
-			}
-			a.networkControls(pal, switches, font, compact.Get())
+			}, func() {
+				ui.DynamicOn(compact.Get, func(small bool) { a.networkControls(pal, switches, font, small) })
+			})
+			a.powerButton(pal, layout, true)
 		})
-		ui.Dynamic(func() { a.powerButton(pal, layout, true) })
 	})
 }
 
 func (a *workspace) networkControls(pal *palette, switches [len(networkSwitches)]navigationItem, font s.Attr, compact bool) {
 	ui.Row().Key("network-switches").Role(ui.RoleGroup).Label(a.tr("出站网络")).Style(
-		s.Height(toolbarH), s.Padding(2), s.Radius(toolbarH/2), s.NoShrink(true), s.Align(s.Center), s.Background(pal.chip),
+		s.Height(toolbarH), s.Padding(2), s.Radius(toolbarH/2), s.NoShrink(true), s.Align(s.Center), s.Background(pal.track),
 	).Children(func() {
 		for i, item := range networkSwitches {
 			part := switches[i]
@@ -67,16 +68,10 @@ func (a *workspace) networkControls(pal *palette, switches [len(networkSwitches)
 				st := a.local.Get()
 				return st.Phase == engine.Running && networkOn(st.Mode, item.mode)
 			}
-			hint := func() string {
-				if item.mode == model.Tun && !on() && !a.tunAvailable(a.cfg.Get().Kernel) {
-					return a.tr("当前内核不支持 TUN")
-				}
-				return a.tr(item.title)
-			}
 			btn := ui.ButtonBase().Key("quick-network-"+item.mode).Role(ui.RoleToggleButton).Checked(on).
-				Label(part.title).Tooltip(hint).Style(
+				Label(part.title).Tooltip(part.title).Style(
 				s.Height(toolbarH-4), s.Radius((toolbarH-4)/2), s.Gap(5), s.TextColor(pal.text),
-				s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.rowSelected)),
+				s.Hover(s.Background(pal.trackHover)), s.Pressed(s.Background(pal.trackPressed)),
 				ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
 			)
 			if compact {
@@ -85,43 +80,68 @@ func (a *workspace) networkControls(pal *palette, switches [len(networkSwitches)
 				btn.Style(s.Padding(0, 10))
 			}
 			btn.Children(func() {
-				symbol(part.icon, 16).Style(s.TextColor(func() s.Color {
-					if on() {
-						return pal.success
-					}
-					return pal.textMuted
-				}), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}))
+				symbol(part.icon, 16).Style(
+					s.TextColor(pal.toolIcon), s.When(on, s.TextColor(pal.toolActive)),
+					ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
+				)
 				if !compact {
 					ui.Text(part.title).Style(font)
 				}
 			})
-			btn.Disabled(func() bool {
-				return a.running(runtimeChange) || item.mode == model.Tun && !on() && !a.tunAvailable(a.cfg.Get().Kernel)
-			}).OnClick(func() { a.toggleNetwork(item.mode) })
+			btn.Disabled(a.blocked(runtimeChange)).OnClick(func() { a.toggleNetwork(item.mode) })
 		}
 	})
 }
 
 func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout], showStart bool) {
-	if a.remote.Get() {
-		headerAction(pal, layout, "home-remote", "link", a.tr("断开远端")).Disabled(a.blocked(runtimeChange)).OnClick(a.detach)
-		return
+	configured := ui.NewMemo(func() bool {
+		_, ok := a.library.Get().Current()
+		return ok
+	})
+	type action struct {
+		title string
+		icon  *ui.SVG
+		tone  s.Color
+		scope taskScope
+		run   func()
 	}
-	st := a.local.Get()
-	mode, icon, title := a.cfg.Get().Network, "play-filled", a.tr("启动代理")
-	if _, ok := a.library.Get().Current(); !ok {
-		a.importButton(pal, layout)
-		return
-	}
-	if st.Phase == engine.Running {
-		mode, icon, title = st.Mode, "square-filled", a.tr("停止代理")
-	} else if !showStart {
-		return
-	}
-	power := headerAction(pal, layout, "home-network", icon, title).Tooltip(title + " · " + a.networkLabel(mode))
-	if st.Phase == engine.Running {
-		power.Disabled(a.blocked(stopTask)).OnClick(a.stop)
-	} else {
-		power.Disabled(func() bool { return a.running(runtimeChange) || a.networkDisabled(mode) }).OnClick(a.start)
-	}
+	start := &action{a.tr("启动代理"), symbols["power"], pal.toolActive, runtimeChange, a.start}
+	stop := &action{a.tr("停止代理"), symbols["square"], pal.danger, stopTask, a.stop}
+	current := ui.NewMemo(func() *action {
+		if a.local.Get().Phase == engine.Running {
+			return stop
+		}
+		return start
+	})
+	ui.Dynamic(func() {
+		if !configured.Get() {
+			a.importButton(pal, layout)
+			return
+		}
+		if !showStart && current.Get() == start {
+			return
+		}
+		title := func() string { return current.Get().title }
+		disabled := func() bool { return a.running(current.Get().scope) }
+		headerPill(layout).Key("home-network").Label(title).Tooltip(func() string {
+			mode := a.local.Get().Mode
+			if current.Get() == start {
+				mode = a.cfg.Get().Network
+			}
+			return title() + " · " + a.networkLabel(mode)
+		}).Style(pal.toolButton(), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion})).
+			Disabled(disabled).
+			OnClick(func() { current.Peek().run() }).Children(func() {
+			move := ui.Animate(&ui.Transition{Position: true, Animation: homeMotion})
+			ui.Icon(func() *ui.SVG { return current.Get().icon }).ContentTransition(homeContent).
+				Style(s.Width(16), s.Height(16), s.NoShrink(true), move,
+					s.TextColor(func() s.Color {
+						if disabled() {
+							return pal.textFaint
+						}
+						return current.Get().tone
+					}))
+			ui.Text(title).ContentTransition(homeContent).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"), move)
+		})
+	})
 }

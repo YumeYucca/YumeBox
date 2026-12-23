@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/YumeYucca/YumeBox/internal/model"
@@ -33,6 +34,10 @@ func (s *Service) ObserveLogin(enabled bool) {
 }
 
 func ParsePort(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return model.Defaults().Port, nil
+	}
 	port, err := strconv.Atoi(raw)
 	if err != nil || port < 1 || port > 65535 {
 		return 0, errors.New("端口范围为 1–65535")
@@ -41,6 +46,10 @@ func ParsePort(raw string) (int, error) {
 }
 
 func ParseMTU(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
 	size, err := strconv.Atoi(raw)
 	if err != nil || size < 1280 || size > 9000 {
 		return 0, errors.New("TUN MTU 范围为 1280–9000")
@@ -71,7 +80,7 @@ func (s *Service) Save(ctx context.Context, revision uint64, next model.Settings
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	next.Network, next.Kernel, next.RoutingMode = s.saved.Network, s.saved.Kernel, s.saved.RoutingMode
+	next.Network, next.RoutingMode = s.saved.Network, s.saved.RoutingMode
 	if next.OpenAtLogin == s.login {
 		return s.commit(next)
 	}
@@ -99,14 +108,4 @@ func (s *Service) SaveNetwork(mode string) error {
 
 func (s *Service) SaveRoutingMode(mode string) error {
 	return s.updateRuntime(func(next *model.Settings) { next.RoutingMode = mode })
-}
-
-func (s *Service) DisableTun() error {
-	return s.updateRuntime(func(next *model.Settings) {
-		next.Network = model.WithoutTun(next.Network)
-	})
-}
-
-func (s *Service) SaveKernel(id string) error {
-	return s.updateRuntime(func(next *model.Settings) { next.Kernel = id })
 }

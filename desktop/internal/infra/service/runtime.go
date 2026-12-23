@@ -32,10 +32,10 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 		st.Port < 1 || st.Port > 65535 || st.Port == int(addr.Port()) || len(st.Secret) != 64 {
 		return errors.New("内核监听地址无效")
 	}
-	if spec.Kernel == "" || st.Mode != model.Tun || st.Kernel != spec.Kernel || len(st.ProfileID) != 36 || uuid.Validate(st.ProfileID) != nil {
+	if spec.Kernel != model.KernelAlpha || st.Mode != model.Tun || st.Kernel != spec.Kernel || len(st.ProfileID) != 36 || uuid.Validate(st.ProfileID) != nil {
 		return errors.New("内核服务启动参数无效")
 	}
-	spec.Executable, err = (kernel.Manager{}).Executable("", serviceRoot(), spec.Kernel)
+	spec.Executable, err = (kernel.Manager{}).Executable(serviceRoot())
 	if err != nil {
 		return err
 	}

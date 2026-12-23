@@ -10,8 +10,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/traffic"
 )
 
-// RuntimeRemoteSwitch.kt detaches after four consecutive misses.
-const detachAfterMisses = 4
+const offlineAfterMisses = 4
 
 func (a *workspace) tick(now time.Time) {
 	if a.background.Err() == nil {
@@ -34,7 +33,7 @@ func (a *workspace) tick(now time.Time) {
 			return
 		}
 	}
-	if a.activeJob(libraryTask) == nil && a.form.Peek() == nil && !a.profileDrawer.Peek() && !a.remote.Peek() {
+	if a.activeJob(libraryTask) == nil && a.form.Peek() == nil && !a.profileDialogOpen.Peek() && !a.remote.Peek() {
 		for _, p := range a.library.Peek().Profiles {
 			if p.Due(now) && now.After(a.nextCheck[p.ID]) && (!p.Encrypted() || a.keys[p.ID] != "") {
 				a.nextCheck[p.ID] = now.Add(5 * time.Minute)
@@ -103,9 +102,9 @@ func (a *workspace) tick(now time.Time) {
 				return
 			}
 			a.failures++
-			if remote && a.activeJob(runtimeChange) == nil && a.failures >= detachAfterMisses {
-				a.detach()
-				a.problem.Set("远端连续失联，已退出远程控制")
+			if remote && a.failures >= offlineAfterMisses {
+				a.bind(nil, nil, state, true)
+				a.controllerError.Set("无法连接，请确认控制器已启动并检查地址")
 			}
 		})
 	}()

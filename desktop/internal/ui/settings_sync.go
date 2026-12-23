@@ -3,9 +3,11 @@
 package ui
 
 import (
+	"context"
 	"time"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -69,12 +71,26 @@ func (a *workspace) scheduleSettingsSave() {
 // A profile switch or service installation can outlast the debounce interval.
 // Leave the request queued until the runtime is available again.
 func (a *workspace) applyPendingNetwork() {
-	if !a.settings.networkRestart || a.settings.savedGen != a.settings.saveGen || a.activeJob(runtimeChange) != nil {
+	if !a.settings.networkRestart && !a.settings.proxyPending && !a.settings.tunnelPending {
 		return
 	}
-	a.settings.networkRestart = false
-	if !a.remote.Peek() && a.local.Peek().Phase == engine.Running {
+	if a.settings.savedGen != a.settings.saveGen || a.activeJob(runtimeChange) != nil {
+		return
+	}
+	restart := a.settings.networkRestart || (a.settings.tunnelPending && model.UsesTun(a.activeNetwork()))
+	proxy := a.settings.proxyPending
+	a.settings.networkRestart, a.settings.proxyPending, a.settings.tunnelPending = false, false, false
+	if a.remote.Peek() || a.local.Peek().Phase != engine.Running {
+		return
+	}
+	if restart {
 		a.start()
 		a.notice.Set("网络设置已应用，正在重启内核")
+	} else if proxy && model.UsesSystemProxy(a.local.Peek().Mode) {
+		options := a.cfg.Peek().Proxy
+		a.run(runtimeTask, "系统代理", func(ctx context.Context) (completion, error) {
+			state, err := a.core.SetSystemProxy(ctx, true, options)
+			return func() { a.local.Set(state) }, err
+		})
 	}
 }

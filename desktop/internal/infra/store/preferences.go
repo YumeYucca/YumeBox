@@ -51,7 +51,9 @@ func (s *Store) LoadSettings() (model.Settings, error) {
 		if err := json.Unmarshal(legacy, &cfg); err != nil {
 			return cfg, err
 		}
-		cfg.Normalize()
+		if err := normalizeSettings(tx, &cfg); err != nil {
+			return cfg, err
+		}
 		if err := writePreferences(tx, nil, cfg); err != nil {
 			return cfg, err
 		}
@@ -63,7 +65,9 @@ func (s *Store) LoadSettings() (model.Settings, error) {
 			return cfg, err
 		}
 		before := cfg
-		cfg.Normalize()
+		if err := normalizeSettings(tx, &cfg); err != nil {
+			return cfg, err
+		}
 		if before != cfg {
 			if err := writePreferences(tx, &before, cfg); err != nil {
 				return cfg, err
@@ -73,6 +77,27 @@ func (s *Store) LoadSettings() (model.Settings, error) {
 		return cfg, err
 	}
 	return cfg, tx.Commit()
+}
+
+func normalizeSettings(tx *sql.Tx, cfg *model.Settings) error {
+	// The old list had no persisted selection. Prefill its first address
+	// without connecting or deleting the other saved entries.
+	if cfg.Schema < 2 {
+		var raw []byte
+		err := tx.QueryRow(`SELECT value FROM entries WHERE kind='backends' ORDER BY position LIMIT 1`).Scan(&raw)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err == nil {
+			var first legacyBackend
+			if err := json.Unmarshal(raw, &first); err != nil {
+				return err
+			}
+			cfg.ControllerAddress = first.Endpoint
+		}
+	}
+	cfg.Normalize()
+	return nil
 }
 
 func readPreferences(tx *sql.Tx, cfg *model.Settings) error {

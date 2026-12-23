@@ -20,34 +20,27 @@ func (a *workspace) profiles(pal *palette) {
 	}, func(prev, next []profile.Profile) bool {
 		return len(prev) == len(next) && (len(prev) == 0 || &prev[0] == &next[0])
 	})
+	scroll := a.scrolls.forPage("profiles")
 	ui.Dynamic(func() {
 		profiles := rows.Get()
 		if len(profiles) == 0 {
 			a.emptyStateFill(pal, pal.card, "profiles", emptySceneInbox, a.tr("导入第一份配置"), a.tr("拖入 YAML 文件，或添加订阅链接。"), nil)
 			return
 		}
-		scrollArea("profiles", a.scrolls.forPage("profiles"), func() {
-			ui.Column().Style(s.Padding(pageInset, 0, 0, 0), s.Gap(workspaceCardGap)).Children(func() {
+		scrollArea("profiles", scroll, func() {
+			ui.Column().Style(s.PaddingTop(pageInset), s.Gap(workspaceCardGap)).Children(func() {
 				a.cardGrid(len(profiles), 160+fontPx(240), func(i int) {
-					a.profileCard(pal, profiles[i], i, len(profiles))
+					p := profiles[i]
+					a.profileCard(pal, p)
+					// The menu is a sibling so it never activates the card.
+					a.profileMenu(pal, p)
 				})
 			})
 		})
 	})
 }
 
-func (a *workspace) profileCard(pal *palette, p profile.Profile, i, count int) {
-	active := ui.NewMemo(func() bool { return a.library.Get().Active == p.ID })
-	card := workspaceCard(pal).Key("profile-"+p.ID).Style(
-		s.Grow(1), s.Padding(12, 16, 16, 16), s.Gap(6),
-	).Role(ui.RoleRadio).Label(p.Name).Checked(active.Get).Focusable()
-	card.MaterialFunc(func() ui.Material {
-		if active.Get() {
-			return cardSurface{selection: pal, stroke: pal.rowSelBorder}
-		}
-		return cardSurface{fill: pal.chip, hover: pal.chip.Mix(pal.text, .035)}
-	})
-	card.OnClick(func() { a.selectProfile(p.ID) })
+func (a *workspace) profileSource(p profile.Profile) string {
 	source := a.tr("本地文件")
 	if p.Remote() {
 		source = a.tr("订阅")
@@ -55,31 +48,42 @@ func (a *workspace) profileCard(pal *palette, p profile.Profile, i, count int) {
 	if p.Encrypted() {
 		source += " · AGE"
 	}
+	return source
+}
+
+func (a *workspace) profileCard(pal *palette, p profile.Profile) {
+	active := ui.NewMemo(func() bool { return a.library.Get().Active == p.ID })
+	card := workspaceCard(pal).Key("profile-"+p.ID).Style(
+		s.Grow(1), s.Padding(12, 16, 16, 16), s.Gap(10),
+	).Role(ui.RoleRadio).Label(p.Name).Checked(active.Get).Focusable()
+	card.MaterialFunc(func() ui.Material {
+		surface := pal.interactiveCard()
+		if active.Get() {
+			surface.outline, surface.outlinePx = pal.text, 1
+		}
+		return surface
+	})
+	card.OnClick(func() { a.selectProfile(p.ID) })
+	source := a.profileSource(p)
+	hint := source
 	if p.UpdatedAt > 0 {
-		source += "  ·  " + a.tr("更新时间") + " " + time.UnixMilli(p.UpdatedAt).Format("01/02 15:04")
+		at := time.UnixMilli(p.UpdatedAt)
+		source += "  ·  " + at.Format("01/02 15:04")
+		hint += " · " + a.tr("更新时间") + " " + at.Format(time.DateTime)
 	}
 	card.Children(func() {
-		ui.Row().Style(s.MinHeight(32), s.PaddingRight(36), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text(p.Name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(18)), s.FontWeight(650),
-				s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).Tooltip(p.Name + " · " + source)
-			ui.Show(active.Get, func() {
-				ui.Text(a.tr("当前配置")).Style(s.NoShrink(true), s.FontSize(fontPx(12)), s.FontWeight(550), s.TextColor(pal.textMuted))
-			})
+		ui.Row().Style(s.MinHeight(32), s.PaddingRight(36), s.Align(s.Center)).Children(func() {
+			ui.Text(p.Name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(16)), s.FontWeight(650),
+				s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).Tooltip(p.Name + " · " + hint)
 		})
 		a.profileSummary(pal, p, source)
 	})
-	// The menu is a sibling so its entire hit area stays outside the activation target.
-	a.profileMenu(pal, p, i, count)
 }
 
 func (a *workspace) profileSummary(pal *palette, p profile.Profile, source string) {
-	used := p.Upload + p.Download
 	if p.Total <= 0 {
-		if used > 0 {
-			source = a.tr("已用") + " " + formatBytes(used)
-		}
 		ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text(source).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(14)), s.TextColor(pal.textMuted),
+			ui.Text(source).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(13)), s.TextColor(pal.textMuted),
 				s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 			a.profileExpiry(pal, p.Expire)
 		})
@@ -87,6 +91,7 @@ func (a *workspace) profileSummary(pal *palette, p profile.Profile, source strin
 	}
 
 	// The number is remaining traffic in the quota's unit. The wave tracks consumption.
+	used := p.Upload + p.Download
 	remaining := max(0, p.Total-used)
 	ratio := min(1, max(0, float64(used)/float64(p.Total)))
 	scale, unit := byteScale(p.Total)
@@ -100,23 +105,19 @@ func (a *workspace) profileSummary(pal *palette, p profile.Profile, source strin
 	if ratio >= .8 {
 		valueColor, waveColor = pal.attention, pal.attention
 	}
-	percent := fmt.Sprintf("%.0f%%", 100*ratio)
-	usage := a.tr("已用") + " " + formatBytes(used) + " · " + percent
+	left := a.tr("剩余") + " " + number + " " + unit
 	ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(5), s.Align(s.Baseline)).
-			Tooltip(a.tr("剩余") + " " + number + " " + unit + " · " + usage).Children(func() {
-			ui.Text(number).Style(s.FontSize(fontPx(28)), s.FontWeight(800), s.FontFeatures("tnum"),
-				s.TextColor(valueColor), s.SingleLine(true))
+			Tooltip(left).Children(func() {
+			ui.Text(a.tr("剩余")).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.SingleLine(true))
+			ui.Text(number).Style(s.FontSize(fontPx(22)), s.FontWeight(650), s.FontFeatures("tnum"),
+				s.TextColor(valueColor), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			ui.Text(total).Style(s.MinWidth(0), s.FontSize(fontPx(13)), s.FontFeatures("tnum"),
 				s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 		})
-		if p.Expire > 0 {
-			a.profileExpiry(pal, p.Expire)
-		} else {
-			ui.Text(percent).Style(s.FontSize(fontPx(13)), s.FontFeatures("tnum"), s.TextColor(pal.textMuted)).Tooltip(usage)
-		}
+		a.profileExpiry(pal, p.Expire)
 	})
-	profileWave(pal, waveColor, float32(ratio), usage)
+	profileWave(pal, waveColor, float32(ratio), left)
 }
 
 func (a *workspace) profileExpiry(pal *palette, expire int64) {
@@ -161,16 +162,16 @@ func (a *workspace) profileExpiry(pal *palette, expire int64) {
 	})
 }
 
-func profileWave(pal *palette, color s.Color, ratio float32, usage string) {
+func profileWave(pal *palette, color s.Color, ratio float32, left string) {
 	var points [][2]float32
-	ui.Box().Style(s.Height(12), s.MarginTop(6)).Label(usage).Tooltip(usage).Draw(func(p *ui.Painter, r ui.Rect) {
-		const stroke, gap, wavelength = 4, 8, 20
+	ui.Box().Style(s.Height(12)).Label(left).Tooltip(left).Draw(func(p *ui.Painter, r ui.Rect) {
+		const stroke, gap, wavelength = 3, 7, 22
 		center := r.Y + r.H/2
-		head := (r.W - gap) * ratio
+		head := r.W * ratio
 		start := float32(0)
 		if head > stroke {
 			phase := 0.0
-			if !p.ReduceMotion() {
+			if p.Hovered() && !p.ReduceMotion() {
 				phase = float64(p.Now().UnixMilli()%2000) / 2000
 				p.AnimationFrameRate(30)
 			}
@@ -191,41 +192,33 @@ func profileWave(pal *palette, color s.Color, ratio float32, usage string) {
 	})
 }
 
-func (a *workspace) profileMenu(pal *palette, p profile.Profile, i, count int) {
+func (a *workspace) profileMenu(pal *palette, p profile.Profile) {
 	trigger := roundButton(pal, "profile-more-"+p.ID, a.tr("更多")).Style(
 		s.Position(s.Absolute), s.Top(10), s.Right(10), s.ZIndex(1), s.Width(36), s.Height(36), s.Radius(12),
 	).Children(func() { symbol("ellipsis", 20) })
 	actionMenu(trigger, pal, s.End, max(168, fontPx(156)), func(m *ui.MenuParts) {
-		item := func(icon, title string, disabled bool, scope taskScope, run func()) {
+		item := func(icon, title string) ui.Element {
 			label := a.tr(title)
-			row := m.Item().Label(label).Disabled(func() bool { return disabled || a.running(scope) }).Style(
-				navRow(pal), s.TextColor(pal.text), s.Focused(s.Background(pal.rowHover)),
-			)
-			if disabled {
-				row.Style(s.TextColor(pal.textFaint))
-			} else if icon == "delete" {
-				row.Style(s.TextColor(pal.danger))
-			}
-			row.Children(func() {
+			return m.Item().Label(label).Style(
+				navRow(pal), s.TextColor(pal.text), s.Focused(s.Background(pal.rowHover)), s.Disabled(s.TextColor(pal.textFaint)),
+			).Children(func() {
 				symbol(icon, 16)
-				ui.Text(label).Style(s.FontSize(fontPx(13)), s.SingleLine(true))
-			}).OnClick(run)
+				ui.Text(label).Style(s.FontSize(fontPx(13)), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			})
 		}
 		if !p.Encrypted() {
-			item("edit", "编辑文件", false, draftTask, func() { a.edit(p) })
+			item("edit", "编辑文件").Disabled(a.blocked(draftTask)).OnClick(func() { a.edit(p) })
 		}
-		item("settings", "编辑信息", false, draftTask, func() { a.beginDraft(p, profileSettings) })
-		d := a.editorDraft()
-		editing := d != nil && d.p.ID == p.ID
+		item("settings", "编辑配置").Disabled(a.blocked(draftTask)).OnClick(func() { a.beginDraft(p, profileSettings) })
+		locked := func() bool {
+			d := a.form.Get()
+			return d != nil && d.p.ID == p.ID || a.running(libraryTask)
+		}
 		if p.Remote() {
-			item("rotate", "更新", editing, libraryTask, func() { a.updateProfile(p) })
+			item("rotate", "更新").Disabled(locked).OnClick(func() { a.updateProfile(p) })
 		}
 		workspaceRule(pal)
-		item("copy", "复制", false, draftTask, func() { a.edit(p.Clone()) })
-		item("up", "上移", i == 0, libraryTask, func() { a.changeLibrary(a.library.Peek().Move(i, i-1), libraryChange{}) })
-		item("down", "下移", i == count-1, libraryTask, func() { a.changeLibrary(a.library.Peek().Move(i, i+1), libraryChange{}) })
-		workspaceRule(pal)
-		item("delete", "删除", editing, libraryTask, func() {
+		item("delete", "删除").Style(s.TextColor(pal.danger)).Disabled(locked).OnClick(func() {
 			a.confirm = &confirmation{
 				open: true, title: a.tr("确认删除配置？"), detail: p.Name, action: a.tr("确认删除"),
 				run: func() {

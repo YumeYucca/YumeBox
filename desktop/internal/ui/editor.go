@@ -17,13 +17,13 @@ func document(text, filename string) *editor.State {
 
 func codeView(pal *palette, doc *editor.State) {
 	doc.Font.Size = fontPx(13)
-	doc.Theme = &editor.Theme{Background: pal.card}
+	doc.Theme = &editor.Theme{Background: pal.card, LineNumber: pal.textFaint, Cursor: pal.accent}
 	editor.View(doc).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)).AutoFocus()
 }
 
 func (a *workspace) editView(pal *palette, d *draft) {
-	a.codeHeader(pal, d.p.Name, func() { a.submit(d, saveProfile) })
-	a.discardPrompt(pal, d, mygo.CurrentWindow().Destroy)
+	a.codeHeader(pal, d.p.Name, draftTask|libraryTask, func() { a.saveDraft(d) })
+	a.discardPrompt(pal, d.confirmDiscard, draftTask, mygo.CurrentWindow().Destroy)
 	codeView(pal, d.doc)
 	ui.Watch(a.blocked(draftTask), func(locked, _ bool) {
 		d.doc.ReadOnly = locked
@@ -31,13 +31,13 @@ func (a *workspace) editView(pal *palette, d *draft) {
 	})
 }
 
-func (a *workspace) discardPrompt(pal *palette, d *draft, discard func()) {
-	ui.Show(d.confirmDiscard, func() {
-		ui.Row().Style(s.Margin(0, pageInset), s.Wrap(true), s.Padding(10, 12), s.Radius(compactCardRadius), s.Align(s.Center), s.Gap(10)).Material(cardSurface{fill: pal.chip}).Children(func() {
+func (a *workspace) discardPrompt(pal *palette, open *Signal[bool], scope taskScope, discard func()) {
+	ui.Show(open, func() {
+		ui.Row().Style(s.Margin(0, pageInset), s.Wrap(true), s.Padding(10, 12), s.Radius(compactCardRadius), s.Align(s.Center), s.Gap(10)).Material(pal.contentCard()).Children(func() {
 			ui.Text(a.tr("当前配置有未保存的修改")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.text), s.Grow(1))
 			keep := actionBtn("editor-keep", a.tr("继续编辑"), pal)
-			keep.OnClick(func() { d.confirmDiscard.Set(false) })
-			drop := actionBtn("editor-drop", a.tr("放弃修改"), pal).Disabled(a.blocked(draftTask))
+			keep.OnClick(func() { open.Set(false) })
+			drop := actionBtn("editor-drop", a.tr("放弃修改"), pal).Disabled(a.blocked(scope))
 			drop.OnClick(discard)
 		})
 	})

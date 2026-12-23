@@ -72,9 +72,6 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 			if err != nil {
 				continue
 			}
-			if p.UserAgent != "" {
-				req.Header.Set("User-Agent", p.UserAgent)
-			}
 			headers, _ := item["header"].(map[string]any)
 			for key, val := range headers {
 				switch values := val.(type) {
@@ -89,6 +86,7 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 					}
 				}
 			}
+			req.Header.Set("User-Agent", profile.UserAgent)
 			jobs = append(jobs, providerJob{dest, req})
 		}
 	}

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
 type Setting struct{ Group, Key, Old, Applied string }
@@ -34,7 +36,7 @@ func command(ctx context.Context, program string, args ...string) (string, error
 
 const missing = "__YUMEBOX_ABSENT__"
 
-func (p Proxy) Apply(ctx context.Context, port int) error {
+func (p Proxy) Apply(ctx context.Context, port int, options model.SystemProxySettings, pacURL string) error {
 	if port < 1 || port > 65535 {
 		return errors.New("无效的混合端口")
 	}
@@ -43,7 +45,7 @@ func (p Proxy) Apply(ctx context.Context, port int) error {
 			return fmt.Errorf("系统代理恢复失败 · %w", err)
 		}
 	}
-	l, err := systemLease(ctx, port)
+	l, err := systemLease(ctx, port, options, pacURL)
 	if err != nil {
 		return err
 	}
@@ -174,12 +176,14 @@ func mergeSnapshot[T any](c Setting, actual string, merge func(old, applied, cur
 type lanProxy struct {
 	Flags          uint32
 	Server, Bypass string
+	PAC            string `json:",omitempty"`
 }
 
 func restoreLAN(old, applied, current lanProxy) lanProxy {
-	if current.Server != applied.Server {
+	if current.PAC != applied.PAC || current.Server != applied.Server {
 		return current
 	}
+	current.PAC = old.PAC
 	current.Server = old.Server
 	// Keep independently changed PAC and discovery bits.
 	changed := current.Flags ^ applied.Flags
@@ -211,7 +215,12 @@ func restoreMacProxies(old, applied, current map[string]json.RawMessage) map[str
 			restore(scheme + "Enable")
 		}
 	}
-	restore("ProxyAutoConfigEnable")
+	if matches("ProxyAutoConfigURLString") {
+		restore("ProxyAutoConfigURLString")
+		restore("ProxyAutoConfigEnable")
+	}
+	restore("ExceptionsList")
+	restore("ExcludeSimpleHostnames")
 	restore("ProxyAutoDiscoveryEnable")
 	return current
 }

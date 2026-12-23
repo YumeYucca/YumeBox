@@ -29,25 +29,21 @@ var Services = [...]struct {
 	{"Google", "https://www.google.com/generate_204", false},
 }
 
-// Always use the running kernel's mixed port, never the system proxy or a direct fallback.
+// Port zero means direct access. Never fall back to it after a proxy failure.
 func localClient(port int) *http.Client {
-	endpoint := &url.URL{Scheme: "http", Host: "127.0.0.1:" + strconv.Itoa(port)}
+	transport := &http.Transport{}
+	if port > 0 {
+		endpoint := &url.URL{Scheme: "http", Host: "127.0.0.1:" + strconv.Itoa(port)}
+		transport.Proxy = http.ProxyURL(endpoint)
+	}
 	return &http.Client{
-		Transport:     &http.Transport{Proxy: http.ProxyURL(endpoint)},
+		Transport:     transport,
 		Timeout:       CheckTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
 
-func CheckService(ctx context.Context, port int, target string, remote func(context.Context, string) int, report func(int)) {
-	if port == 0 {
-		sampleDelays(ctx, 0, func() int {
-			attempt, cancel := context.WithTimeout(ctx, CheckTimeout)
-			defer cancel()
-			return remote(attempt, target)
-		}, report)
-		return
-	}
+func CheckService(ctx context.Context, port int, target string, report func(int)) {
 	client := localClient(port)
 	defer client.CloseIdleConnections()
 	sampleDelays(ctx, 2, func() int {

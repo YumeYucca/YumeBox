@@ -26,10 +26,11 @@ type ruleRow struct {
 	count                       int
 	hits, misses                uint64
 	rule                        *controller.Rule
+	enabled                     *Signal[bool]
 	provider                    *model.Provider
 }
 
-func (a *workspace) rulesPage(pal *palette, tab int) {
+func (a *workspace) rulesPage(pal *palette, tab int, selected *ui.Signal[*ruleRow]) {
 	ui.Dynamic(func() {
 		_ = a.inspectionRev.Get()
 		if a.client == nil {
@@ -56,7 +57,7 @@ func (a *workspace) rulesPage(pal *palette, tab int) {
 					rows[i] = row
 				}
 				return rows, nil
-			}, func(rows []*ruleRow) { a.ruleTable(pal, rows, false) })
+			}, func(rows []*ruleRow) { a.ruleTable(pal, rows, false, selected) })
 			return
 		}
 		inspectController(a, pal, func(ctx context.Context, c *controller.Client) ([]*ruleRow, error) {
@@ -70,7 +71,7 @@ func (a *workspace) rulesPage(pal *palette, tab int) {
 				rows[i] = &ruleRow{number: i + 1, kind: p.Behavior, content: p.Name, target: p.VehicleType, count: p.RuleCount, updated: displayTime(p.UpdatedAt), provider: p}
 			}
 			return rows, nil
-		}, func(rows []*ruleRow) { a.ruleTable(pal, rows, true) })
+		}, func(rows []*ruleRow) { a.ruleTable(pal, rows, true, selected) })
 	})
 }
 
@@ -144,7 +145,9 @@ func (order ruleOrder) compare(left, right *ruleRow) int {
 	return strings.Compare(left.value(order.column), right.value(order.column))
 }
 
-func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool) {
+func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool, selected *ui.Signal[*ruleRow]) {
+	// The lower pane lives outside the page, but its selection belongs to this snapshot.
+	ui.OnCleanup(func() { selected.Set(nil) })
 	order := ui.NewSignal(ruleOrder{})
 	rows := ui.NewMemoFunc(func() []*ruleRow {
 		query := strings.TrimSpace(a.ruleQuery.Get())
@@ -163,17 +166,14 @@ func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool) {
 		}
 		return filtered
 	}, slices.Equal)
-	selected := ui.NewSignal[*ruleRow](nil)
 	scroll := ui.NewScrollState()
 	ui.Watch(a.ruleQuery.Get, func(_, _ string) {
 		selected.Set(nil)
 		scroll.ScrollTo(0, 0)
 	})
 	ui.Watch(order.Get, func(_, _ ruleOrder) { scroll.ScrollTo(0, 0) })
-	title := "规则详情"
 	fields := []ruleField{{ruleNumber, "#", 0, 0}}
 	if sets {
-		title = "规则集详情"
 		fields = append(fields,
 			ruleField{ruleContent, "名称", 2.1, 0},
 			ruleField{ruleCount, "规则数量", 1, 0},
@@ -194,8 +194,8 @@ func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool) {
 			fields = append(fields, ruleField{ruleHits, "命中 / 未命中", 1.45, 610})
 		}
 	}
-	a.withInspector(pal, title, func() bool { return selected.Get() != nil }, func() { selected.Set(nil) }, func() {
-		table := ui.Column().Key("rules-table").Style(s.Grow(1), s.MinHeight(0))
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
+		table := ui.Column().Key("rules-table").Style(s.Grow(1), s.Basis(0), s.MinHeight(0))
 		size := table.Size()
 		visible := ui.NewMemoFunc(func() []ruleField {
 			width := size.Get().Width - 2*tableInset
@@ -232,6 +232,7 @@ func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool) {
 						})
 					})
 					list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowHeight(height).RowStyle(s.Padding(0, tableInset)).RowLabel(func(row *ruleRow) string { return row.content })
+					keepSelectionVisible(list, rows, selected, scroll, height)
 					return list.Element.Key("rule-list")
 				})
 			})
@@ -239,32 +240,19 @@ func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool) {
 				a.emptyStateFill(pal, pal.card, "rules-empty", emptySceneSearch, a.tr("没有匹配的规则"), "", nil)
 			})
 		})
-	}, func() {
-		ui.Dynamic(func() {
-			row := selected.Get()
-			if row == nil {
-				return
-			}
-			if r := row.rule; r != nil {
-				a.ruleDetails(pal, r)
-				return
-			}
-			p := row.provider
-			a.detail(pal, "名称", p.Name)
-			a.detail(pal, "规则数量", row.value(ruleCount))
-			a.detail(pal, "行为", p.Behavior)
-			a.detail(pal, "来源", p.VehicleType)
-			a.detail(pal, "格式", p.Format)
-			a.detail(pal, "更新时间", row.updated)
-			if strings.EqualFold(p.VehicleType, "http") {
-				actionBtn("update-rule-provider", a.tr("更新"), pal).Disabled(a.blocked(providerTask | snapshotTask)).OnClick(func() { a.refreshProviders([]providerTarget{{providers.Rules, p.Name}}) })
-			}
-		})
 	})
 }
 
+// Only materialized rows need a live binding between the list and the switch.
+func (row *ruleRow) enabledSignal() *Signal[bool] {
+	if row.enabled == nil {
+		row.enabled = NewSignal(!row.rule.Extra.Disabled)
+	}
+	return row.enabled
+}
+
 func (row *ruleRow) cells(pal *palette, fields []ruleField, height float32) {
-	disabled := row.rule != nil && row.rule.Extra != nil && row.rule.Extra.Disabled
+	disabled := row.rule != nil && row.rule.Extra != nil && !row.enabledSignal().Get()
 	for _, f := range fields {
 		text := row.value(f.column)
 		if text == "" {
@@ -284,47 +272,101 @@ func (row *ruleRow) cells(pal *palette, fields []ruleField, height float32) {
 	}
 }
 
-func (a *workspace) ruleDetails(pal *palette, r *controller.Rule) {
-	a.detail(pal, "类型", r.Type)
-	a.detail(pal, "内容", r.Payload)
-	a.detail(pal, "策略", r.Proxy)
-	if snap := a.data.Get(); snap != nil {
-		a.detail(pal, "当前节点", snap.Proxies[r.Proxy].Now)
+func (a *workspace) rulePanel(pal *palette, selected *ui.Signal[*ruleRow]) {
+	closePanel := func() { selected.Set(nil) }
+	ui.Show(func() bool { return selected.Get() != nil }, func() {
+		title := "规则详情"
+		if selected.Peek().provider != nil {
+			title = "规则集详情"
+		}
+		a.detailPane(pal, "rule", title, 56+fontPx(96), closePanel, func() {
+			ui.DynamicOn(selected.Get, func(row *ruleRow) {
+				if row == nil {
+					return
+				}
+				a.detailHeader(pal, title, closePanel, func() {
+					ui.Text("#"+strconv.Itoa(row.number)).Style(s.NoShrink(true), s.FontSize(fontPx(12)), s.FontFeatures("tnum"), s.TextColor(pal.textMuted))
+				}, func() {
+					a.ruleAction(pal, row)
+				})
+				pageScrollView("rule-details", ui.NewScrollState(), func() {
+					a.ruleDetails(pal, row)
+				})
+			})
+		})
+	})
+}
+
+func (a *workspace) ruleDetails(pal *palette, row *ruleRow) {
+	var metrics func()
+	if row.provider != nil {
+		metrics = func() { a.detailMetric(pal, "规则数量", row.value(ruleCount), row.updated, "更新时间") }
+	} else if extra := row.rule.Extra; extra != nil {
+		metrics = func() {
+			a.detailMetric(pal, "命中次数", strconv.FormatUint(row.hits, 10), displayTime(extra.HitAt), "最近命中")
+			metricDivider(pal)
+			a.detailMetric(pal, "未命中次数", strconv.FormatUint(row.misses, 10), displayTime(extra.MissAt), "最近未命中")
+		}
 	}
-	if r.Size > 0 {
-		a.detail(pal, "规则数量", strconv.Itoa(r.Size))
-	}
-	extra := r.Extra
-	if extra == nil {
+	detailSummary(pal, func() { detailHeading(pal, row.content) }, func() {
+		if p := row.provider; p != nil {
+			a.detail(pal, "行为", p.Behavior)
+			a.detail(pal, "来源", p.VehicleType)
+			a.detail(pal, "格式", p.Format)
+			return
+		}
+		r := row.rule
+		if r.Payload != "" {
+			a.detail(pal, "类型", r.Type)
+		}
+		a.detail(pal, "策略", r.Proxy)
+		ui.DynamicOn(func() string {
+			if snap := a.data.Get(); snap != nil {
+				return snap.Proxies[r.Proxy].Now
+			}
+			return ""
+		}, func(node string) { a.detail(pal, "当前节点", node) })
+		a.detail(pal, "规则数量", row.value(ruleCount))
+	}, metrics)
+}
+
+func (a *workspace) ruleAction(pal *palette, row *ruleRow) {
+	if p := row.provider; p != nil {
+		if strings.EqualFold(p.VehicleType, "http") {
+			actionBtn("update-rule-provider", a.tr("更新"), pal).Disabled(a.blocked(providerTask | snapshotTask)).OnClick(func() { a.refreshProviders([]providerTarget{{providers.Rules, p.Name}}) })
+		}
 		return
 	}
-	a.detail(pal, "命中次数", strconv.FormatUint(extra.HitCount, 10))
-	a.detail(pal, "最近命中", displayTime(extra.HitAt))
-	a.detail(pal, "未命中次数", strconv.FormatUint(extra.MissCount, 10))
-	a.detail(pal, "最近未命中", displayTime(extra.MissAt))
-	if r.Index == nil {
+	r := row.rule
+	if r.Extra == nil || r.Index == nil || *r.Index < 0 {
 		return
 	}
-	label := "禁用规则"
-	if extra.Disabled {
-		label = "启用规则"
-	}
-	actionBtn("toggle-rule", a.tr(label), pal).Disabled(a.blocked(ruleTask)).OnClick(func() {
+	label := a.tr("启用规则")
+	ui.Text(label).Style(s.NoShrink(true), s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
+	enabled := row.enabledSignal()
+	sw := a.switchSignal("toggle-rule", enabled, label, func(on bool) {
+		// SwitchBase toggles first; publish only the controller-confirmed state.
+		enabled.Set(!on)
 		client := a.client
 		if client == nil {
 			return
 		}
-		a.run(ruleTask, label, func(ctx context.Context) (completion, error) {
-			err := client.SetRuleDisabled(ctx, *r, !extra.Disabled)
-			if err != nil && !errors.Is(err, controller.ErrRuleChanged) {
+		action := "禁用规则"
+		if on {
+			action = "启用规则"
+		}
+		a.run(ruleTask, action, func(ctx context.Context) (completion, error) {
+			err := client.SetRuleDisabled(ctx, *r, !on)
+			if errors.Is(err, controller.ErrRuleChanged) {
+				// Never replay a write against a different rule at the same index.
+				return a.refreshInspection, err
+			}
+			if err != nil {
 				return nil, err
 			}
-			// Reload stale rows without replaying a write against a new rule index.
-			return func() {
-				if a.client == client {
-					a.refreshInspection()
-				}
-			}, err
+			return func() { enabled.Set(on) }, nil
 		})
 	})
+	sw.Disabled(a.blocked(ruleTask))
+	ui.Watch(enabled.Get, func(_, _ bool) { sw.Repaint() })
 }

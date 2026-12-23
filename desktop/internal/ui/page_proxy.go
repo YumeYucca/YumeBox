@@ -219,6 +219,32 @@ func (grid proxyGrid) rows(groups []*proxySection) []proxyRow {
 	return rows
 }
 
+func (group *proxySection) revealedHeight(offset int, height float32) float32 {
+	inset := float32(proxyGap)
+	if offset+1 == group.animatedRows {
+		inset = proxyInset
+	}
+	return (height + inset) * min(1, max(0, group.reveal.Get()-float32(offset)))
+}
+
+// A partial row and the row above it share the same bottom curve. Paint
+// enough of the group for the full radius, clipped to each virtual row.
+type proxyRevealSurface struct {
+	cardSurface
+	below float32
+}
+
+func (m proxyRevealSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
+	group := box
+	group.H += m.below
+	if extra := 2*workspaceCardRadius - group.H; extra > 0 {
+		group.Y -= extra
+		group.H += extra
+	}
+	radii[2], radii[3] = workspaceCardRadius, workspaceCardRadius
+	p.Clip(box, 0, func() { m.cardSurface.PaintMaterial(p, group, radii) })
+}
+
 func (row proxyRow) surface(pal *palette, grid proxyGrid, height float32) ui.Element {
 	var top, bottom, before, after float32
 	inset := float32(proxyGap)
@@ -234,25 +260,42 @@ func (row proxyRow) surface(pal *palette, grid proxyGrid, height float32) ui.Ele
 	slice := ui.Column().Style(
 		s.AlignSelf(s.Stretch), s.MinWidth(0), s.Margin(before, pageInset, after, pageInset),
 		s.Radius(top, top, bottom, bottom),
-	).Material(cardSurface{fill: pal.chip})
-	if row.first >= grid.limit {
-		// Reveal full-size cards from the top, without rescaling their contents.
-		offset := (row.first - grid.limit) / grid.columns
-		slice.Style(s.Padding(0, proxyInset), s.MinHeight(0), s.Overflow(s.Clip), s.Height(func() float32 {
-			if offset >= row.section.animatedRows {
-				return height + inset
-			}
-			return (height + inset) * min(1, max(0, row.section.reveal.Get()-float32(offset)))
-		}))
-	} else if row.open && row.first+grid.columns == grid.limit {
-		slice.Style(s.Padding(func() s.Edges {
-			gap := proxyInset - (proxyInset-proxyGap)*min(1, row.section.reveal.Get())
+	)
+	base := cardSurface{fill: pal.group}
+	group := row.section
+	offset := (row.first - grid.limit) / grid.columns
+	if !row.open || offset < -1 || offset >= group.animatedRows {
+		return slice.Material(base).Style(s.Padding(0, proxyInset, inset, proxyInset))
+	}
+	slice.MaterialFunc(func() ui.Material {
+		if group.reveal.Settled() {
+			return base
+		}
+		// Only the next row can be short enough to share a corner.
+		below := group.revealedHeight(offset+1, height)
+		if below >= height {
+			return base
+		}
+		return proxyRevealSurface{cardSurface: base, below: below}
+	})
+	if offset == -1 {
+		return slice.Style(s.Padding(func() s.Edges {
+			gap := proxyInset - (proxyInset-proxyGap)*min(1, group.reveal.Get())
 			return s.Pad(0, proxyInset, gap, proxyInset)
 		}))
-	} else {
-		slice.Style(s.Padding(0, proxyInset, inset, proxyInset))
 	}
-	return slice
+	slice.Style(s.Padding(0, proxyInset), s.MinHeight(0), s.Height(func() float32 {
+		if group.reveal.Settled() {
+			return height + inset
+		}
+		return group.revealedHeight(offset, height)
+	}))
+	// Clip the full-size nodes above the moving bottom edge.
+	var nodes ui.Element
+	slice.Children(func() {
+		nodes = ui.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.MarginBottom(inset), s.Overflow(s.Clip))
+	})
+	return nodes
 }
 
 type proxyListData struct {
@@ -395,12 +438,17 @@ func (a *workspace) proxyEmpty(pal *palette, offline bool) {
 	switch {
 	case !offline:
 		scene, title = emptySceneInbox, "当前配置没有代理组"
-	case ui.NewMemo(a.blocked(runtimeTask | snapshotTask)).Get():
+	case ui.NewMemo(a.blocked(runtimeTask | snapshotTask | remoteTask)).Get():
 		title = "正在加载"
 	case a.client != nil:
 		title = "节点刷新失败，请重试"
 		action = func() ui.Element {
 			return actionBtn("proxy-retry", a.tr("重试"), pal).OnClick(func() { a.operation("刷新", nil, nil) })
+		}
+	case a.remote.Get():
+		title, detail = "未连接", a.tr(a.controllerError.Get())
+		action = func() ui.Element {
+			return actionBtn("proxy-controller", a.tr("控制器"), pal).OnClick(func() { a.openSettings("controller") })
 		}
 	case a.local.Get().Phase == engine.Failed:
 		title = "启动失败"
@@ -427,10 +475,6 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 		info.displayName = proxyGroupLabel(node)
 		detail = a.proxyGroupType(p.Type)
 	}
-	fill := pal.card
-	if pal.dark {
-		fill = pal.chip.Mix(pal.text, .065)
-	}
 	var card ui.Element
 	if listMode {
 		card = ui.Row().Style(s.Align(s.Center))
@@ -441,9 +485,9 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 		s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Gap(5),
 		s.Padding(0, 12), s.Radius(listCardRadius),
 	)
-	surface := cardSurface{fill: fill}
+	surface := cardSurface{fill: pal.node}
 	if strings.EqualFold(parent.Type, "Selector") {
-		surface.hover = fill.Mix(pal.text, .025)
+		surface.hover, surface.pressed = pal.nodeHover, pal.nodePressed
 		card.Focusable().Role(ui.RoleButton).OnClick(func() {
 			if active.Peek() {
 				return
@@ -490,19 +534,15 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 			chip = a.nodeLatencyChip(pal, group, member)
 		})
 	})
-	selected := pal.rowSelected
-	if pal.dark {
-		selected = fill.Mix(pal.text, .15)
-	}
 	// mygo also hovers the button's ancestors. Only the chip should react here.
 	overChip := ui.NewSignal(false)
 	chip.OnHover(overChip.Set)
 	card.MaterialFunc(func() ui.Material {
 		if active.Get() {
-			return cardSurface{fill: selected}
+			return cardSurface{fill: pal.node, outline: pal.text, outlinePx: .75}
 		}
 		if overChip.Get() {
-			return cardSurface{fill: fill}
+			return cardSurface{fill: pal.node}
 		}
 		return surface
 	})
@@ -564,11 +604,21 @@ func (a *workspace) nodeLatencyChip(pal *palette, group string, member proxy.Mem
 		Label(func() string { return value.Get().label + " · " + node }).Tooltip(a.tr("测试")+" · "+node).
 		Style(s.Height(h), s.Radius(h/2), s.MinWidth(max(42, fontPx(42))), s.Padding(0, 6), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
 			s.Dynamic(func() s.Attr {
-				color := pal.latencyColor(value.Get().tone)
-				if running() {
+				tone := value.Get().tone
+				color := pal.latencyColor(tone)
+				measuring := running()
+				if measuring {
 					color = pal.accent
 				}
-				return s.Of(s.Background(color.Alpha(.09)), s.Hover(s.Background(color.Alpha(.16))), s.TextColor(color))
+				fill := pal.badgeFill(color)
+				if !measuring && tone == latencyPing {
+					fill = pal.nodePing
+				}
+				return s.Of(
+					s.TextColor(color), s.Background(fill),
+					s.Hover(s.Background(pal.panel.Mix(color, .16))),
+					s.Pressed(s.Background(pal.panel.Mix(color, .22))),
+				)
 			}), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
 		).Children(func() {
 		label := ui.Text(func() string { return value.Get().label }).

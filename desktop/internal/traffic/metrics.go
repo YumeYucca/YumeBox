@@ -33,6 +33,7 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 		return
 	}
 	elapsed := now.Sub(old.Sampled)
+	valid := elapsed > 0 && elapsed <= 5*time.Second
 	// One writer appends beyond the end of the published slice. A paused
 	// snapshot only reads its existing prefix.
 	history := old.samples
@@ -41,7 +42,7 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 		history = history[1:]
 	}
 	m.samples = history
-	if elapsed > 0 && elapsed <= 5*time.Second && m.UploadTotal >= old.UploadTotal && m.DownloadTotal >= old.DownloadTotal {
+	if valid && m.UploadTotal >= old.UploadTotal && m.DownloadTotal >= old.DownloadTotal {
 		m.Up = int64(float64(m.UploadTotal-old.UploadTotal) / elapsed.Seconds())
 		m.Down = int64(float64(m.DownloadTotal-old.DownloadTotal) / elapsed.Seconds())
 		m.samples = append(history, sample{m.Rate, old.Sampled, now})
@@ -53,7 +54,7 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 	const limit = 500
 	for _, r := range old.Connections {
 		if current := open[r.ID]; current != nil {
-			if elapsed > 0 && elapsed <= 5*time.Second && current.Start == r.Start {
+			if valid && current.Start == r.Start {
 				current.UploadRate = int64(float64(max(0, current.Upload-r.Upload)) / elapsed.Seconds())
 				current.DownloadRate = int64(float64(max(0, current.Download-r.Download)) / elapsed.Seconds())
 			}

@@ -36,7 +36,7 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 	if len(targets) > 0 {
 		scope |= snapshotTask
 	}
-	a.run(scope, "刷新外部资源", func(ctx context.Context) (completion, error) {
+	a.run(scope, "刷新资源", func(ctx context.Context) (completion, error) {
 		done, total := 0, len(targets)
 		// nil means providers have not been read for this controller yet.
 		list := providerList{items: []model.Provider{}}
@@ -99,22 +99,24 @@ func providerUpdateTarget(item model.Provider) (providerTarget, bool) {
 }
 
 func (a *workspace) providerGroups(list providerList) []resourceGroup {
-	proxies := resourceGroup{icon: "server", title: a.tr("代理集合"), failed: list.proxiesFailed}
-	rules := resourceGroup{icon: "list", title: a.tr("规则集合"), failed: list.rulesFailed}
+	proxies := resourceGroup{key: "proxies", title: a.tr("代理集合"), countLabel: a.tr("节点数量"), failed: list.proxiesFailed}
+	rules := resourceGroup{key: "rules", title: a.tr("规则集合"), countLabel: a.tr("规则数量"), failed: list.rulesFailed}
 	for _, item := range list.items {
-		group, count, label := &proxies, len(item.Proxies), a.tr("节点数量")
+		group, count := &proxies, len(item.Proxies)
 		var details []string
 		switch strings.ToLower(item.VehicleType) {
 		case "file":
 			details = append(details, a.tr("本地文件"))
 		case "inline":
 			details = append(details, a.tr("内联"))
+		case "http":
+			details = append(details, "HTTP")
 		case "":
 		default:
 			details = append(details, item.VehicleType)
 		}
 		if item.Kind == providers.Rules {
-			group, count, label = &rules, item.RuleCount, a.tr("规则数量")
+			group, count = &rules, item.RuleCount
 			if item.Behavior != "" {
 				details = append(details, item.Behavior)
 			}
@@ -124,7 +126,7 @@ func (a *workspace) providerGroups(list providerList) []resourceGroup {
 		}
 		entry := resourceEntry{
 			scope: providerTask | snapshotTask, key: "provider-" + item.Kind + "-" + item.Name, name: item.Name,
-			vehicle: item.VehicleType, value: label + "  " + strconv.Itoa(count),
+			vehicle: item.VehicleType, value: strconv.Itoa(count),
 			detail: strings.Join(details, " · "), note: displayTime(item.UpdatedAt),
 		}
 		if target, ok := providerUpdateTarget(item); ok {
@@ -132,5 +134,7 @@ func (a *workspace) providerGroups(list providerList) []resourceGroup {
 		}
 		group.entries = append(group.entries, entry)
 	}
-	return []resourceGroup{proxies, rules}
+	return slices.DeleteFunc([]resourceGroup{proxies, rules}, func(group resourceGroup) bool {
+		return len(group.entries) == 0 && !group.failed
+	})
 }

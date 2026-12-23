@@ -28,7 +28,7 @@ type toolbarTabWidths struct{ full, tight float32 }
 
 func (a *workspace) measureToolbarTabs(items []navigationItem) toolbarTabWidths {
 	text := float32(4)
-	font := s.Of(s.FontSize(fontPx(12.5)), s.FontWeight(500))
+	font := tabFont()
 	for _, item := range items {
 		text += ui.Current().ShapeText(a.tr(item.title), font, 0).Width + 2
 	}
@@ -98,10 +98,9 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 		a.proxyToolbar(pal, dashboard)
 		return
 	case "配置":
-		ui.Spacer()
-		ui.Dynamic(func() { a.importButton(pal, dashboard) })
+		a.profileToolbar(pal, dashboard)
 		return
-	case "外部资源":
+	case "资源":
 		a.resourceToolbar(pal, dashboard)
 		return
 	case "规则":
@@ -110,13 +109,13 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 	case "连接":
 		items, active = connectionTabs, a.connKind
 		query, hint = a.connQuery, a.tr("搜索主机、进程或代理链")
-	case "运行日志":
+	case "日志":
 		items, active = logTabs, a.logsSource
 		query, hint = a.logsQuery, a.tr("搜索日志")
 	}
 	width := func() float32 { return dashboard.Get().tools }
 	var fixed float32
-	if page == "连接" || page == "运行日志" {
+	if page == "连接" || page == "日志" {
 		fixed = pauseWidth + toolbarH + 2*toolbarGap
 	}
 	minimum := fixed + toolbarH + toolbarGap + miniTabsWidth(len(items))
@@ -126,7 +125,7 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 	searchRoom := func() float32 { return width() - fixed - widths.full - toolbarGap }
 	expanded := ui.NewMemo(func() bool { return searchRoom() >= max(128, fontPx(100)) })
 	wideFilters := ui.NewMemo(func() bool {
-		return page == "运行日志" && searchRoom() >= logFilterWidth()+toolbarGap+max(180, fontPx(100))
+		return page == "日志" && searchRoom() >= logFilterWidth()+toolbarGap+max(180, fontPx(100))
 	})
 	searchWidth := func() float32 {
 		w := searchRoom()
@@ -155,7 +154,7 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 				return a.connKind.Get() != 0 || a.running(connectionTask) || a.connFrozen.Get() != nil || len(a.metrics.Get().Connections) == 0
 			}).OnClick(a.confirmCloseAll)
 			ui.Dynamic(func() { a.pauseMetrics(pal, a.connFrozen) })
-		case "运行日志":
+		case "日志":
 			ui.Dynamic(func() { a.logFilters(pal, wideFilters.Get()) })
 			ui.Dynamic(func() { a.pauseLogs(pal) })
 		}
@@ -175,12 +174,9 @@ func (a *workspace) toolbarSearch(pal *palette, key string, query *Signal[string
 
 func (a *workspace) searchPopover(pal *palette, query *Signal[string], hint string) {
 	open := NewSignal(false)
-	anchor := toolbarAction(pal, "show-search", "search", hint).Style(s.Dynamic(func() s.Attr {
-		if query.Get() != "" || open.Get() {
-			return s.Of(s.Background(pal.rowSelected), s.TextColor(pal.text))
-		}
-		return s.Background(pal.chip)
-	}))
+	anchor := toolbarAction(pal, "show-search", "search", hint).Style(
+		s.When(func() bool { return query.Get() != "" || open.Get() }, s.TextColor(pal.toolActive)),
+	)
 	anchor.OnClick(func() { open.Set(!open.Peek()) })
 	ui.Shortcut(ui.Cmd, ui.KeyF, func() { open.Set(true) })
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
@@ -200,37 +196,49 @@ func (a *workspace) pauseMetrics(pal *palette, frozen *Signal[*traffic.Metrics])
 }
 
 func (a *workspace) pauseButton(pal *palette, paused bool, click func()) {
-	icon, title, fg, bg := "pause", "暂停", pal.textMuted, pal.chip
+	icon, title := "pause", "暂停"
 	if paused {
-		icon, title, fg, bg = "play", "继续", pal.text, pal.rowSelected
+		icon, title = "play", "继续"
 	}
-	toolbarAction(pal, "pause", icon, a.tr(title)).Style(s.Width(pauseWidth), s.Background(bg), s.TextColor(fg)).OnClick(click)
+	toolbarAction(pal, "pause", icon, a.tr(title)).Style(s.Width(pauseWidth), s.When(paused, s.TextColor(pal.toolActive))).OnClick(click)
+}
+
+type toolbarInputOptions struct {
+	icon                      *ui.SVG
+	placeholder, short, clear string
+	popover                   *Signal[bool]
+	submit                    func()
 }
 
 func (a *workspace) searchInput(pal *palette, key string, value *Signal[string], placeholder string, width func() float32, height float32, popover *Signal[bool]) ui.Element {
+	return toolbarInput(pal, key, value, width, height, toolbarInputOptions{
+		icon: searchIcon, placeholder: placeholder, short: a.tr("搜索"), clear: a.tr("清空搜索"), popover: popover,
+	})
+}
+
+func toolbarInput(pal *palette, key string, value *Signal[string], width func() float32, height float32, opts toolbarInputOptions) ui.Element {
 	frame := ui.Row().Key(key).Style(s.Height(height), s.Padding(0, 8, 0, 10), s.Gap(6),
 		s.Align(s.Center), s.Radius(height/2), s.Cursor(s.CursorText), s.NoShrink(true))
 	if width != nil {
 		frame.Style(s.Width(width))
 	}
-	fieldFrame(frame, pal, pal.search, pal.textMuted)
+	fieldFrame(frame, pal, s.Of(s.Background(pal.track), s.BorderColor(s.Transparent)))
 	var input ui.Element
 	frame.Children(func() {
-		ui.Icon(searchIcon).Style(s.Width(15), s.Height(15), s.NoShrink(true), fieldFeedback, s.TextColor(func() s.Color {
+		ui.Icon(opts.icon).Style(s.Width(15), s.Height(15), s.NoShrink(true), fieldFeedback, s.TextColor(func() s.Color {
 			if frame.FocusWithin() {
 				return pal.text
 			}
-			return pal.textMuted
+			return pal.trackMuted
 		}))
-		field := ui.TextInputBase(value)
-		textWidth := ui.Current().ShapeText(placeholder, s.FontSize(fontPx(13)), 0).Width
+		field := ui.TextInputBase(value).OnSubmit(opts.submit)
+		textWidth := ui.Current().ShapeText(opts.placeholder, s.FontSize(fontPx(13)), 0).Width
 		size := field.Size()
-		short := a.tr("搜索")
 		field.Placeholder(func() string {
 			if size.Get().Width < textWidth+4 {
-				return short
+				return opts.short
 			}
-			return placeholder
+			return opts.placeholder
 		}).OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEscape {
 				return false
@@ -239,16 +247,16 @@ func (a *workspace) searchInput(pal *palette, key string, value *Signal[string],
 				value.Set("")
 				return true
 			}
-			if popover != nil {
-				popover.Set(false)
+			if opts.popover != nil {
+				opts.popover.Set(false)
 				return true
 			}
 			return false
 		})
-		input = field.Key("in").Label(placeholder).FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.FontSize(fontPx(13)), s.TextColor(pal.text), s.PlaceholderColor(pal.textMuted))
+		input = field.Key("in").Label(opts.placeholder).FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.FontSize(fontPx(13)), s.PlaceholderColor(pal.trackMuted))
 		ui.Box().Style(s.Width(18), s.Height(18), s.NoShrink(true)).Children(func() {
 			ui.Show(func() bool { return value.Get() != "" }, func() {
-				roundAction(pal, "clear-query", "x", a.tr("清空搜索")).Style(s.Width(18), s.Height(18), s.Radius(9)).OnClick(func() { value.Set(""); input.Focus() })
+				roundAction(pal, "clear-query", "x", opts.clear).Style(s.Width(18), s.Height(18), s.Radius(9)).OnClick(func() { value.Set(""); input.Focus() })
 			})
 		})
 	})

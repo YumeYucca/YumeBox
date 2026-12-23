@@ -6,8 +6,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"reflect"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,18 +17,16 @@ import (
 type draftMode int
 
 const (
-	importSettings draftMode = iota
-	profileSettings
+	profileSettings draftMode = iota
 	profileCode
 )
 
 type draft struct {
-	original                           profile.Profile
-	originalKey                        string
-	p                                  profile.Profile
-	name, source, agent, interval, key *Signal[string]
-	advanced                           *Signal[bool]
-	doc                                *editor.State
+	original          profile.Profile
+	originalKey       string
+	p                 profile.Profile
+	name, source, key *Signal[string]
+	doc               *editor.State
 
 	mode           draftMode
 	confirmDiscard *Signal[bool]
@@ -38,18 +34,13 @@ type draft struct {
 
 func (d *draft) dirty() bool {
 	p := d.original
-	return d.name.Peek() != p.Name || d.agent.Peek() != p.UserAgent || d.source.Peek() != p.Source ||
-		d.key.Peek() != d.originalKey || d.interval.Peek() != strconv.FormatInt(p.Interval/3600000, 10) ||
-		!reflect.DeepEqual(d.p.Files, p.Files) || d.doc != nil && d.doc.Buffer.Modified() ||
+	return d.name.Peek() != p.Name || d.source.Peek() != p.Source || d.key.Peek() != d.originalKey ||
+		d.doc != nil && d.doc.Buffer.Modified() ||
 		d.p.Encrypted() && !bytes.Equal(d.p.Content, p.Content)
 }
 
 func (a *workspace) edit(p profile.Profile) {
 	a.beginDraft(p, profileCode)
-}
-
-func (a *workspace) reviewImport(p profile.Profile) {
-	a.beginDraft(p, importSettings)
 }
 
 func (a *workspace) beginDraft(p profile.Profile, mode draftMode) {
@@ -80,24 +71,22 @@ func (a *workspace) beginDraft(p profile.Profile, mode draftMode) {
 }
 
 func (a *workspace) openDraft(p profile.Profile, mode draftMode) *draft {
-	delete(a.switches, "advanced")
 	if mode == profileCode && p.Encrypted() {
 		mode = profileSettings
 	}
 	key := a.keys[p.ID]
 	d := &draft{
 		original: p, originalKey: key, p: p, mode: mode,
-		name: NewSignal(p.Name), source: NewSignal(p.Source), agent: NewSignal(p.UserAgent),
-		interval: NewSignal(strconv.FormatInt(p.Interval/3600000, 10)), key: NewSignal(key),
-		advanced: NewSignal(false), confirmDiscard: NewSignal(false),
+		name: NewSignal(p.Name), source: NewSignal(p.Source), key: NewSignal(key),
+		confirmDiscard: NewSignal(false),
 	}
 	if mode != profileCode {
 		a.form.Set(d)
 		a.navigate("配置")
-		a.profileDrawer.Set(true)
+		a.profileDialogOpen.Set(true)
 		return d
 	}
-	a.openEditor(d, p)
+	a.openEditor(d)
 	return d
 }
 
@@ -111,10 +100,7 @@ func (a *workspace) editorDraft() *draft {
 
 func (a *workspace) clearDraft() {
 	a.form.Set(nil)
-	a.profileDrawer.Set(false)
-	if w := a.previewWin; w != nil {
-		w.Destroy()
-	}
+	a.profileDialogOpen.Set(false)
 	if w := a.editWin; w != nil {
 		a.editWin = nil
 		w.Destroy()
@@ -134,76 +120,38 @@ func (d *draft) collect() (profile.Profile, error) {
 		return p, nil
 	}
 	p.Name = strings.TrimSpace(d.name.Peek())
-	p.Source = strings.TrimSpace(d.source.Peek())
-	p.UserAgent = d.agent.Peek()
-	hours, err := strconv.Atoi(d.interval.Peek())
-	if err != nil || hours < 0 || hours > 8760 {
-		return p, fmt.Errorf("更新间隔请输入 0–8760 小时")
+	if !p.Remote() {
+		if p.Name == "" {
+			return p, fmt.Errorf("请填写配置名称")
+		}
+		return p, nil
 	}
-	p.Interval = int64(hours) * 3600000
-	if p.Source != "" && !p.Remote() && !(p.AndroidType == "File" && p.Source == d.p.Source) {
+	p.Source = strings.TrimSpace(d.source.Peek())
+	if p.Source != d.p.Source && !p.Remote() {
 		return p, fmt.Errorf("订阅链接无效")
 	}
-	if p.Name == "" && !p.Remote() {
-		return p, fmt.Errorf("请填写配置名称")
+	if p.Name == "" && p.Source == d.p.Source {
+		p.Name = d.p.Name
 	}
 	return p, nil
 }
 
-type draftAction int
-
-const (
-	editContent draftAction = iota
-	previewContent
-	saveProfile
-)
-
-func (a *workspace) submit(d *draft, action draftAction) {
+func (a *workspace) saveDraft(d *draft) {
 	p, err := d.collect()
 	if err != nil {
 		a.problem.Set(err.Error())
 		return
 	}
-	key := d.key.Peek()
-	cfg := a.cfg.Peek()
+	key := strings.TrimSpace(d.key.Peek())
 	previousSource := d.p.Source
-	scope := draftTask
-	if action == saveProfile {
-		scope |= libraryTask
-	}
-	a.run(scope, "处理配置", func(ctx context.Context) (completion, error) {
-		if d.doc == nil && p.Remote() && (len(p.Content) == 0 || p.Source != previousSource) {
-			var e error
-			p, e = profile.Fetch(ctx, p, cfg.UserAgent)
-			if e != nil {
-				return nil, e
+	a.problem.Set("")
+	a.run(draftTask|libraryTask, "处理配置", func(ctx context.Context) (completion, error) {
+		if p.Source != previousSource {
+			fresh, err := profile.Fetch(ctx, p)
+			if err != nil {
+				return nil, err
 			}
-		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if p.Encrypted() && (key == "" || action == editContent) {
-			return func() {
-				if ctx.Err() != nil || a.form.Peek() != d {
-					return
-				}
-				if d.mode == profileCode {
-					a.clearDraft()
-				}
-				form := a.openDraft(p, d.mode)
-				form.original, form.originalKey = d.original, d.originalKey
-				form.key.Set(key)
-				if key == "" {
-					a.problem.Set("请填写 AGE 密钥")
-				}
-			}, nil
-		}
-		if action == editContent {
-			return func() {
-				if ctx.Err() == nil && a.form.Peek() == d {
-					a.openEditor(d, p)
-				}
-			}, nil
+			p = fresh
 		}
 		if len(p.Content) == 0 {
 			return nil, fmt.Errorf("请输入订阅链接或 YAML 内容")
@@ -211,30 +159,23 @@ func (a *workspace) submit(d *draft, action draftAction) {
 		if p.Name == "" {
 			return nil, fmt.Errorf("请填写配置名称")
 		}
-		// Save the exact subscription response inspected, against the current library.
-		save := func() {
-			if p.UpdatedAt == 0 {
-				p.UpdatedAt = time.Now().UnixMilli()
-			}
-			if a.form.Peek() == d {
-				a.changeLibrary(a.library.Peek().With(p), libraryChange{scope: draftTask, updated: &p, key: key})
-			}
-		}
-		if action == previewContent {
-			result, err := a.core.Inspect(ctx, p, key, cfg)
-			if err != nil {
-				return nil, err
-			}
-			return func() {
-				if ctx.Err() == nil && a.form.Peek() == d {
-					a.openInspection(result, save)
-				}
-			}, nil
+		if p.UpdatedAt == 0 {
+			p.UpdatedAt = time.Now().UnixMilli()
 		}
 		return func() {
-			if ctx.Err() == nil {
-				save()
+			if ctx.Err() != nil || a.form.Peek() != d {
+				return
 			}
+			if p.Encrypted() && key == "" {
+				if d.mode == profileCode {
+					a.clearDraft()
+				}
+				form := a.openDraft(p, profileSettings)
+				form.original, form.originalKey = d.original, d.originalKey
+				a.problem.Set("请填写 AGE 密钥")
+				return
+			}
+			a.changeLibrary(a.library.Peek().With(p), libraryChange{scope: draftTask, updated: &p, key: key})
 		}, nil
 	})
 }

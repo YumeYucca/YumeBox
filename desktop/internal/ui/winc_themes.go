@@ -2,135 +2,74 @@
 
 package ui
 
-import (
-	s "github.com/egoist/mygo/style"
-)
-
-// Cursor Light and Cursor Night are the app's two themes: light and dark
-// are all the user switches. Light uses Winc's vscode-cursor-light.json
-// (including git.added for success). Night uses the Cursor Night Ghostty
-// theme (github.com/realzhangshen/ghostty-cursor-theme). Each keeps its
-// base tokens, and palette derives the app's colors the way Winc derives
-// its own palette.
-
-// wincTokens are the base colors of a theme.
-type wincTokens struct {
-	dark       bool
-	frame      s.Color
-	card       s.Color
-	popup      s.Color
-	text       s.Color
-	textMuted  s.Color
-	textDim    s.Color
-	accent     s.Color
-	accentFill s.Color
-	selection  s.Color
-	err        s.Color
-	warn       s.Color
-	success    s.Color
-}
-
-func hx(rgb uint32) s.Color {
-	return s.RGBA(uint8(rgb>>16), uint8(rgb>>8), uint8(rgb), 1)
-}
-
-func tokens(dark bool, frame, card, popup, text, muted, dim, accent, fill, selection, err, warn, success uint32) wincTokens {
-	return wincTokens{
-		dark: dark, frame: hx(frame), card: hx(card), popup: hx(popup),
-		text: hx(text), textMuted: hx(muted), textDim: hx(dim),
-		accent: hx(accent), accentFill: hx(fill), selection: hx(selection),
-		err: hx(err), warn: hx(warn), success: hx(success),
-	}
-}
+import s "github.com/egoist/mygo/style"
 
 var (
-	cursorLightPalette = tokens(false,
-		0xEDEDED, 0xFFFFFF, 0xFCFCFC, 0x1C1C1C, 0x575757, 0xADADAD,
-		0x085AB2, 0x1680F3, 0xEDEDED, 0xAD1F2A, 0xC14C00, 0x00723E,
-	).palette()
-	cursorNightPalette = tokens(true,
-		0x17171A, 0x202024, 0x2C2C30, 0xF3F3F5, 0xBCBCC4, 0x9C9CA6,
-		0x80C0FF, 0x096BD5, 0x38383D, 0xFF8079, 0xF5B454, 0x69D4DE,
-	).palette()
+	lightPalette = desktopPalette(false)
+	darkPalette  = desktopPalette(true)
 )
 
-// cursorPalette returns the app palette for the appearance shown.
-func cursorPalette(dark bool) *palette {
-	if dark {
-		return &cursorNightPalette
-	}
-	return &cursorLightPalette
-}
-
-// palette derives the app's palette from a theme's base colors the way
-// Winc derives its own: lightness layers mixed onto the card and
-// neutral hover, selection and hairline edges derived from the text ink.
-func (t wincTokens) palette() palette {
-	dark := t.dark
-	ink := hx(0xFFFFFF)
-	if !dark {
-		ink = hx(0x000000)
-	}
-	black := hx(0x000000)
-	white := hx(0xFFFFFF)
-	pick := func(darkValue, lightValue float32) float32 {
+// Keep each pair together so a new surface or state has both appearances.
+func desktopPalette(dark bool) palette {
+	pair := func(light, night string) s.Color {
 		if dark {
-			return darkValue
+			return s.Hex(night)
 		}
-		return lightValue
-	}
-	group := t.card.Mix(ink, pick(0.06, 0.03))
-	selected := t.card.Mix(ink, pick(0.16, 0.105))
-	control := t.card
-	if dark {
-		control = t.popup
-	}
-	onDone := white
-	if dark {
-		onDone = t.card
+		return s.Hex(light)
 	}
 	return palette{
-		dark:                dark,
-		text:                t.text,
-		textMuted:           t.textMuted,
-		textFaint:           t.textDim,
-		rowHover:            ink.Alpha(pick(0.05, 0.045)),
-		rowSelected:         selected,
-		rowSelectedInactive: t.selection,
-		rowSelBorder:        ink.Alpha(pick(0.07, 0.09)),
-		rowShadow:           black.Alpha(pick(0.25, 0.08)),
+		dark:       dark,
+		frame:      pair("#F7F7F7", "#2D2D31"),
+		card:       pair("#FFFFFF", "#202024"),
+		cardBorder: pair("#E6E6E6", "#3B3B3E"),
+		panel:      pair("#F7F7F7", "#2D2D31"),
+		group:      pair("#F7F7F7", "#2D2D31"),
+		stripe:     pair("#F7F7F7", "#27272B"),
+		divider:    pair("#00000012", "#FFFFFF0F"),
 
-		card:          t.card,
-		cardBorder:    t.card.Mix(ink, pick(0.12, 0.10)),
-		cardShadow:    black.Alpha(pick(0.35, 0.14)),
-		cardShadow2:   black.Alpha(pick(0.2, 0.07)),
-		floatShadow:   black.Alpha(pick(0.45, 0.14)),
-		cardDim:       t.card.Mix(ink, 0.03),
-		edge:          ink.Alpha(pick(0.075, 0.06)),
-		edgeHigh:      ink.Alpha(pick(0.11, 0.1)),
-		veil:          t.frame.Alpha(pick(0.42, 0.28)),
-		buttonBg:      t.accentFill,
-		control:       control,
-		controlHover:  control.Mix(ink, pick(0.06, 0.03)),
-		controlShadow: !dark,
-		controlLight:  ink.Alpha(0.09),
-		divider:       ink.Alpha(pick(0.06, 0.07)),
-		chip:          group,
-		search:        t.card.Mix(ink, pick(0.07, 0.075)),
+		node:         pair("#FFFFFF", "#3A3A3E"),
+		nodeHover:    pair("#E9E9EB", "#3F3F43"),
+		nodePressed:  pair("#E0E1E6", "#565659"),
+		nodePing:     pair("#F0F0F3", "#3B3B40"),
+		nodePingText: pair("#4E535A", "#BCBCC4"),
 
-		attention:  t.warn,
-		attnSoft:   t.warn.Alpha(0.15),
-		done:       t.text,
-		onDone:     onDone,
-		danger:     t.err,
-		success:    t.success,
-		accent:     t.accent,
-		accentFill: t.accentFill,
-		onAccent:   white,
+		text:         pair("#1C1C1C", "#F3F3F5"),
+		textMuted:    pair("#575757", "#BCBCC4"),
+		textFaint:    pair("#ADADAD", "#9C9CA6"),
+		rowHover:     pair("#0000000B", "#FFFFFF0D"),
+		rowPressed:   pair("#1C1C1C1A", "#F3F3F51A"),
+		rowSelected:  pair("#E4E4E4", "#444447"),
+		selectionEnd: pair("#EDEDED", "#38383D"),
 
-		overlay:   black.Alpha(pick(0.4, 0.08)),
-		popover:   t.popup,
-		kbd:       ink.Alpha(pick(0.06, 0.04)),
-		kbdBorder: ink.Alpha(pick(0.1, 0.09)),
+		control:        pair("#FFFFFF", "#2C2C30"),
+		controlHover:   pair("#F7F7F7", "#39393C"),
+		controlPressed: pair("#EAEAEA", "#444447"),
+		borderHover:    pair("#B8B8B8", "#656568"),
+		switchOff:      pair("#8F8F8F", "#727272"),
+
+		track:        pair("#F1F1F1", "#303033"),
+		trackHover:   pair("#EAEAEA", "#39393C"),
+		trackPressed: pair("#E4E4E4", "#444447"),
+		trackMuted:   pair("#86868B", "#ADADB5"),
+		tabFill:      pair("#FFFFFF", "#48484A"),
+		tabText:      pair("#1D1D1F", "#F3F3F5"),
+		toolIcon:     pair("#5C5C5E", "#BCBCC4"),
+		toolActive:   pair("#30811E", "#69D4DE"),
+
+		accent:        pair("#085AB2", "#80C0FF"),
+		accentFill:    pair("#111111", "#F5F5F5"),
+		accentHover:   pair("#2B2B2B", "#E3E3E3"),
+		accentPressed: pair("#3C3C3C", "#D8D8D8"),
+		onAccent:      pair("#FFFFFF", "#111111"),
+
+		info:      pair("#0665C9", "#69B2FF"),
+		danger:    pair("#AD1F2A", "#FF8079"),
+		attention: pair("#C14C00", "#F5B454"),
+		success:   pair("#00723E", "#69D4DE"),
+
+		overlay:     pair("#00000014", "#00000066"),
+		popover:     pair("#FCFCFC", "#2C2C30"),
+		cardShadow:  pair("#00000024", "#00000059"),
+		floatShadow: pair("#00000024", "#00000073"),
 	}
 }

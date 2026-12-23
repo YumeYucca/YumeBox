@@ -15,13 +15,14 @@ type settingsWindowState struct {
 	page, query    *ui.Signal[string]
 	searchRef      ui.Element
 	scrolls        pageScrolls
-	confirm        *confirmation
 	network        *networkSettingsDraft
 	appearance     *appearanceDraft
 	toast          *Signal[string]
 	saveGen        uint64
 	savedGen       uint64
 	networkRestart bool
+	proxyPending   bool
+	tunnelPending  bool
 }
 
 func (w *settingsWindowState) selectPage(id string) {
@@ -57,7 +58,6 @@ func (a *workspace) openSettings(page string) {
 		if a.setWin == w {
 			a.setWin = nil
 		}
-		a.settings.confirm = nil
 	})
 	w.Show()
 	w.Focus()
@@ -113,7 +113,7 @@ func (a *workspace) settingsView() {
 			ui.Box().Style(s.Height(1), s.NoShrink(true), s.Margin(2, 8), s.Background(pal.divider))
 			link := ui.ButtonBase().Key("open-data").Label(a.tr("打开数据目录")).Tooltip(a.root).Style(
 				s.Padding(6, 10), s.Gap(6), s.Radius(7), s.Align(s.Center), s.TextColor(pal.textMuted),
-				s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
+				s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)), s.Pressed(s.Background(pal.rowPressed)),
 			)
 			link.Children(func() {
 				ui.Icon(folderIcon).Style(s.Width(13), s.Height(13))
@@ -158,9 +158,6 @@ func (a *workspace) settingsView() {
 			})
 		})
 	})
-	if a.settings.confirm != nil {
-		confirmDialog(pal, &a.settings.confirm)
-	}
 }
 
 func settingsBackward(next, prev string) bool {
@@ -186,11 +183,11 @@ func (a *workspace) settingsSearch(pal *palette) {
 }
 
 func (a *workspace) settingsNav(pal *palette, p settingsPage, active func() string) {
-	item := ui.ButtonBase().Key(p.id).Label(a.tr(p.title)).Style(navRow(pal), s.NoShrink(true))
+	item := ui.ButtonBase().Key(p.id).Label(a.tr(p.title)).Style(navRow(pal), s.TextColor(pal.text))
 	item.OnClick(func() { a.settings.selectPage(p.id) })
 	item.Children(func() {
 		navSelection(pal, func() bool { return active() == p.id })
-		ui.Icon(p.icon).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(pal.text))
-		ui.Text(a.tr(p.title)).Style(s.FontSize(fontPx(13.5)), s.MinWidth(0), s.Ellipsis("…"), s.TextColor(pal.text), s.SingleLine(true)).TooltipTruncated()
+		ui.Icon(p.icon).Style(s.Width(16), s.Height(16), s.NoShrink(true))
+		ui.Text(a.tr(p.title)).Style(s.FontSize(fontPx(13.5)), s.MinWidth(0), s.Ellipsis("…"), s.SingleLine(true)).TooltipTruncated()
 	})
 }

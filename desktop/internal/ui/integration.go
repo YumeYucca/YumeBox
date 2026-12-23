@@ -12,13 +12,13 @@ import (
 )
 
 type trayState struct {
-	data                              *proxy.Snapshot
-	library                           *profile.Library
-	language, network, status, kernel string
-	runtime                           *job
-	libraryJob                        *job
-	snapshot                          *job
-	retrying, remote                  bool
+	data                      *proxy.Snapshot
+	library                   *profile.Library
+	language, network, status string
+	runtime                   *job
+	libraryJob                *job
+	snapshot                  *job
+	retrying, remote          bool
 }
 
 func (a *workspace) refreshTray() {
@@ -27,7 +27,7 @@ func (a *workspace) refreshTray() {
 	}
 	current := trayState{
 		data: a.data.Peek(), library: a.library.Peek(), language: a.language(),
-		network: a.activeNetwork(), status: a.status(), kernel: a.cfg.Peek().Kernel,
+		network: a.activeNetwork(), status: a.status(),
 		runtime: a.activeJob(runtimeTask), libraryJob: a.activeJob(libraryTask), snapshot: a.activeJob(snapshotTask),
 		retrying: !a.restartAt.IsZero(), remote: a.remote.Peek(),
 	}
@@ -62,13 +62,13 @@ func (a *workspace) trayMenu() *mygo.Menu {
 		active := a.activeNetwork()
 		for _, control := range networkSwitches {
 			item := invoke(a.tr(control.title), func() {
-				if a.networkDisabled(control.mode) || active != a.activeNetwork() {
+				if a.networkDisabled() || active != a.activeNetwork() {
 					return
 				}
 				a.toggleNetwork(control.mode)
 			})
 			item.Checked = networkOn(active, control.mode)
-			item.Disabled = a.networkDisabled(control.mode)
+			item.Disabled = a.networkDisabled()
 			item.Type = mygo.MenuItemCheckbox
 			items = append(items, item)
 		}

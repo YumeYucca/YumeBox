@@ -18,7 +18,7 @@ var (
 )
 
 const (
-	controlH = 24
+	controlH = 32
 	popupH   = 28
 	menuPad  = 5
 )
@@ -72,15 +72,14 @@ func popupPlacement(align s.Alignment) ui.Placement {
 
 func menuItemHeight() float32 { return max(30, fontPx(24)) }
 
-func actionMenu(trigger ui.Element, pal *palette, align s.Alignment, width float32, items func(*ui.MenuParts)) {
+func actionMenuBase(trigger ui.Element, pal *palette) *ui.MenuParts {
 	open := ui.NewSignal(false)
-	trigger.Style(s.Dynamic(func() s.Attr {
-		if open.Get() {
-			return s.Of(s.Background(pal.rowSelected), s.TextColor(pal.text))
-		}
-		return s.Of()
-	}))
-	m := trigger.MenuBase(open)
+	trigger.Style(s.When(open, s.Background(pal.rowSelected)))
+	return trigger.MenuBase(open)
+}
+
+func actionMenu(trigger ui.Element, pal *palette, align s.Alignment, width float32, items func(*ui.MenuParts)) {
+	m := actionMenuBase(trigger, pal)
 	m.Popup(func(panel ui.Element) {
 		menuPanel(panel, pal).Style(s.Width(width), s.Gap(2))
 		items(m)
@@ -93,23 +92,11 @@ func popup[T comparable](key string, value any, options []T, label func(T) strin
 	sig := signalFor[T]("popup-"+key, value)
 	sel := ui.SelectBase(sig)
 	trig := sel.Trigger.Key(key).Label(func() string { return label(sig.Get()) }).Style(s.MaxWidth(width), s.Height(popupH), s.Padding(0, 3, 0, 10), s.Gap(6), s.Radius(popupH/2), s.Align(s.Center), s.Cursor(s.CursorDefault))
-	tint := pal.text.Alpha(0.065)
-	if pal.dark {
-		tint = s.RGBA(255, 255, 255, 0.09)
-	}
-	trig.Style(
-		s.Background(func() s.Color {
-			if sel.Open() {
-				return pal.rowSelected
-			}
-			return s.Transparent
-		}),
-		s.Hover(s.Background(tint)), s.Pressed(s.Background(pal.rowSelected)),
-	)
+	trig.Style(pal.toolButton(), s.TextColor(pal.text), s.When(sel.Open, s.Background(pal.rowSelected)))
 	trig.Children(func() {
-		ui.Text(func() string { return label(sig.Get()) }).Style(s.FontSize(fontPx(13)), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
-		disc := ui.Box().Style(s.Width(22), s.Height(22), s.Radius(11), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(tint))
-		disc.Children(func() { ui.Icon(updownIcon).Style(s.Width(16), s.Height(16), s.TextColor(pal.text.Alpha(0.85))) })
+		ui.Text(func() string { return label(sig.Get()) }).Style(s.FontSize(fontPx(13)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
+		disc := ui.Box().Style(s.Width(22), s.Height(22), s.Radius(11), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(pal.rowHover))
+		disc.Children(func() { ui.Icon(updownIcon).Style(s.Width(16), s.Height(16)) })
 	})
 	sel.Popup(func(panel ui.Element) {
 		menuPanel(panel, pal).Style(s.MinWidth(max(width, 160)), s.MaxHeight(300), s.Overflow(s.Scroll))
@@ -145,12 +132,8 @@ func (a *workspace) searchPopup(key string, value *string, options []string, lab
 	cb := ui.ComboboxBase(display)
 	cb.Input.Key(key).Placeholder(a.tr("搜索字体"))
 	cb.Input.Label(a.tr("界面字体"))
-	cb.Input.Style(
-		s.Width(width), s.Height(controlH+2), s.Padding(0, 8), s.Radius(7), s.FontSize(fontPx(13)),
-		s.Background(pal.control), s.BorderWidth(1), s.BorderColor(pal.cardBorder),
-		s.Focused(s.BorderColor(pal.accent)),
-		s.Hover(s.BorderColor(pal.cardBorder.Mix(pal.text, 0.25))),
-	)
+	cb.Input.FocusRing(false).Style(s.Width(width), s.Padding(0, 8), s.FontSize(fontPx(13)))
+	field(cb.Input.Element, pal)
 	cb.Popup(func(panel ui.Element) {
 		menuPanel(panel, pal).Style(s.Width(width), s.MaxHeight(288), s.Overflow(s.Scroll))
 		matches := func() []string {
@@ -182,13 +165,14 @@ func (a *workspace) searchPopup(key string, value *string, options []string, lab
 
 // menuPanel styles a menu: rounded, lifted off the window.
 func menuPanel(panel ui.Element, pal *palette) ui.Element {
-	return menu(panel.Scrollbars(false).Style(s.Padding(menuPad), s.Radius(13)), pal)
+	return floating(panel.Scrollbars(false).Style(s.Padding(menuPad), s.Radius(13)), pal)
 }
 
 func menuRow(item ui.Element, label string, current bool, pal *palette) {
 	item.Label(label).Style(
 		s.Height(menuItemHeight()), s.NoShrink(true), s.Padding(0, 12, 0, 8), s.Gap(7), s.Radius(7), s.Align(s.Center), s.Justify(s.Start),
 		s.TextColor(pal.text), s.Hover(s.Background(pal.rowHover)), s.Focused(pal.selectionFill()),
+		s.Disabled(s.TextColor(pal.textFaint)),
 	)
 	item.Children(func() {
 		mark := ui.Icon(checkIcon).Style(s.Width(12), s.Height(12), s.NoShrink(true))
@@ -204,21 +188,22 @@ var fieldFeedback = ui.Animate(&ui.Transition{
 	Colors:    true, Shadow: true,
 })
 
-// The editable child owns focus. Keep the same border width in all states
-// so neither the caret nor neighbouring controls move when focus changes.
-func fieldFrame(frame ui.Element, pal *palette, background, focus s.Color) ui.Element {
-	return frame.Style(s.BorderWidth(1), fieldFeedback, s.Dynamic(func() s.Attr {
+// Focus can belong to the field itself or its editable child. Keep the
+// border width fixed so focusing a field never moves its text.
+func fieldFrame(frame ui.Element, pal *palette, resting s.Attr) ui.Element {
+	return frame.Style(s.BorderWidth(1), s.TextColor(pal.text), fieldFeedback, s.Dynamic(func() s.Attr {
 		if frame.FocusWithin() {
-			return s.Of(s.Background(pal.control), s.BorderColor(focus),
-				s.Shadow(s.BoxShadow{Spread: 2, Color: focus.Alpha(.18)}))
+			return s.Of(s.Background(pal.control), s.BorderColor(pal.accent),
+				s.Shadow(s.BoxShadow{Spread: 2, Color: pal.accent.Alpha(.18)}))
 		}
-		return s.Of(s.Background(background), s.BorderColor(pal.cardBorder),
-			s.Hover(s.BorderColor(pal.cardBorder.Mix(pal.text, .23)), s.Background(pal.control)))
+		return resting
 	}))
 }
 
 func field(frame ui.Element, pal *palette) {
-	fieldFrame(frame, pal, pal.control, pal.accent).Style(s.Height(controlH+2), s.Gap(6), s.Radius(7), s.Align(s.Center))
+	fieldFrame(frame, pal, s.Of(
+		s.Background(pal.control), s.BorderColor(pal.cardBorder), s.Hover(s.BorderColor(pal.borderHover)),
+	)).Style(s.Height(controlH), s.Gap(6), s.Radius(8), s.Align(s.Center), s.PlaceholderColor(pal.textFaint))
 }
 
 func textField(key string, value any, placeholder string, width float32, pal *palette, changed ...func()) ui.Element {
@@ -231,7 +216,7 @@ func textField(key string, value any, placeholder string, width float32, pal *pa
 	}
 	frame.Children(func() {
 		t := ui.TextInputBase(sig).Placeholder(placeholder).Key("in")
-		t.Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.Padding(0, 8), s.FontSize(fontPx(13))).Label(placeholder)
+		t.FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.Padding(0, 8), s.FontSize(fontPx(13))).Label(placeholder)
 		if len(changed) > 0 && changed[0] != nil {
 			onTextFieldChanged(t, value, sig, changed[0])
 		}
@@ -253,7 +238,7 @@ func searchField(key string, value any, placeholder string, width float32) ui.El
 	return textField(key, value, placeholder, width, paletteFor())
 }
 
-func secureField(key string, value any, placeholder string, width float32, pal *palette) ui.Element {
+func secureField(key string, value any, placeholder string, width float32, pal *palette, changed ...func()) ui.Element {
 	sig := signalFor[string]("field-"+key, value)
 	frame := ui.Row().Key(key).Style(s.Cursor(s.CursorText), s.Padding(0, 8))
 	if width > 0 {
@@ -263,14 +248,13 @@ func secureField(key string, value any, placeholder string, width float32, pal *
 	}
 	frame.Children(func() {
 		t := ui.TextInputBase(sig).Password(true).Placeholder(placeholder).Key("in")
-		t.Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.Padding(0, 8), s.FontSize(fontPx(13))).Label(placeholder)
+		t.FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.Padding(0, 8), s.FontSize(fontPx(13))).Label(placeholder)
+		if len(changed) > 0 && changed[0] != nil {
+			onTextFieldChanged(t, value, sig, changed[0])
+		}
 	})
 	field(frame, pal)
 	return frame
-}
-
-func fieldBox(key string, value any, placeholder string, width float32, pal *palette) ui.Element {
-	return textField(key, value, placeholder, width, pal)
 }
 
 // The dashboard and settings can rebuild during a toggle. Keep only the
@@ -320,20 +304,25 @@ func (a *workspace) switchSignal(key string, sig *Signal[bool], label string, ch
 	rtl := ui.Current().Direction() == ui.RightToLeft
 	sw := ui.SwitchBase(sig).Key(key).Label(label).Style(
 		s.Width(36), s.Height(21), s.NoShrink(true), s.Radius(11),
-		s.Pressed(s.Opacity(.83)),
 	)
 	sw.Draw(func(p *ui.Painter, r ui.Rect) {
 		x := m.at(p, sig.Peek())
-		off := pal.chip.Mix(pal.text, .19)
-		base := off.Mix(pal.accentFill, x)
-		p.FillGradient(r, ui.LinearGradient{Angle: 180, From: base.Mix(hx(0xffffff), .16), To: base}, r.H/2)
+		off, on := pal.switchOff, pal.accentFill
+		switch {
+		case p.Disabled():
+			on = pal.accentPressed
+		case p.Pressed():
+			off, on = off.Mix(on, .06), pal.accentPressed
+		case p.Hovered():
+			off, on = off.Mix(on, .03), pal.accentHover
+		}
+		p.Fill(r, off.Mix(on, x), r.H/2)
 		if rtl {
 			x = 1 - x
 		}
 		d := r.H - 4
 		thumb := ui.Rect{X: r.X + 2 + x*(r.W-r.H), Y: r.Y + 2, W: d, H: d}
-		p.Shadow(thumb, d/2, 0, 1, 2, 0, s.RGBA(0, 0, 0, .25))
-		p.Fill(thumb, hx(0xffffff), d/2)
+		p.Fill(thumb, pal.onAccent, d/2)
 	})
 	sw.OnChange(func() {
 		sw.Repaint()
@@ -356,7 +345,7 @@ func settingsGroup(pal *palette, title, note string, fn func()) {
 		}
 		if fn != nil {
 			groupRows = 0
-			ui.Column().Style(s.Radius(compactCardRadius), s.Padding(4, 20)).Material(cardSurface{fill: pal.chip}).Children(fn)
+			ui.Column().Style(s.Radius(compactCardRadius), s.Padding(4, 20)).Material(pal.contentCard()).Children(fn)
 		}
 		if note != "" {
 			ui.Text(note).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textFaint), s.LineHeight(1.4), s.Padding(0, 4))
@@ -369,7 +358,7 @@ var groupRows int
 func settingRow(pal *palette, label, detail string, control func()) {
 	groupRows++
 	if groupRows > 1 {
-		ui.Box().Style(s.Height(1), s.NoShrink(true), s.Background(pal.text.Alpha(0.07)))
+		ui.Box().Style(s.Height(1), s.NoShrink(true), s.Background(pal.divider))
 	}
 	ui.Row().Key("row-"+label).Style(s.Padding(11, 0), s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Basis(fontPx(82)), s.MinWidth(0), s.Gap(3)).Children(func() {
@@ -378,7 +367,9 @@ func settingRow(pal *palette, label, detail string, control func()) {
 				ui.Text(detail).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.LineHeight(1.35))
 			}
 		})
-		ui.Row().Style(s.MaxWidth(s.Fill), s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(control)
+		if control != nil {
+			ui.Row().Style(s.MaxWidth(s.Fill), s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(control)
+		}
 	})
 }
 
@@ -398,23 +389,15 @@ func (a *workspace) segmented(key string, value any, ids, labels []string) {
 		}
 	})
 	parts := ui.SegmentedBase(idx)
-	bar := parts.Group.Key(key).Label(key).Style(s.Height(max(26, fontPx(20))), s.Padding(2), s.Radius(8), s.Background(pal.text.Alpha(.065)), s.Align(s.Center))
+	bar := parts.Group.Key(key).Label(key).Style(s.Height(max(26, fontPx(20))), s.Padding(2), s.Radius(8), s.Background(pal.track), s.Align(s.Center))
 	buttons := make([]ui.Element, len(labels))
 	bar.Children(func() {
 		for i, label := range labels {
-			item := parts.Segment().Label(label).Style(s.Padding(0, 12), s.Radius(6), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center))
-			buttons[i] = item
-			item.Children(func() {
-				ui.Text(label).Style(s.FontSize(fontPx(12.5)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.TextColor(func() s.Color {
-					if idx.Get() == i {
-						return pal.card
-					}
-					return pal.text
-				})).TooltipTruncated()
-			})
+			item := parts.Segment().Style(s.Padding(0, 12), s.Radius(6), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center))
+			buttons[i] = tabContent(pal, item, label, "", tabFull)
 		}
 	})
-	a.slidingThumb(key, pal.text.Alpha(.94), bar, buttons, idx.Get, 6)
+	a.slidingThumb(key, pal, bar, buttons, idx.Get, 6)
 }
 
 func slicesIndex(list []string, value string) int {
@@ -426,6 +409,15 @@ func slicesIndex(list []string, value string) int {
 	return -1
 }
 
+func (pal *palette) primaryAction() s.Attr {
+	return s.Of(
+		s.Background(pal.accentFill), s.TextColor(pal.onAccent),
+		s.Hover(s.Background(pal.accentHover), s.TextColor(pal.onAccent)),
+		s.Pressed(s.Background(pal.accentPressed), s.TextColor(pal.onAccent)),
+		s.Disabled(s.Background(pal.track), s.TextColor(pal.textFaint)),
+	)
+}
+
 func buttonElement(key, label, keys string, primary bool, height, radius float32, focus bool, pal *palette) ui.Element {
 	b := ui.ButtonBase().Key(key).Label(label).Style(
 		s.Height(height), s.Padding(0, 14), s.Gap(8), s.Radius(radius), s.Align(s.Center),
@@ -433,20 +425,21 @@ func buttonElement(key, label, keys string, primary bool, height, radius float32
 	if focus {
 		b.AutoFocus()
 	}
-	bg, fg := pal.control, pal.text
 	if primary {
-		bg, fg = pal.accentFill, pal.onAccent
+		b.Style(pal.primaryAction())
+	} else {
+		b.Style(
+			s.Padding(0, 13), s.Background(pal.control), s.TextColor(pal.text),
+			s.BorderWidth(1), s.BorderColor(pal.cardBorder),
+			s.Hover(s.Background(pal.controlHover), s.BorderColor(pal.borderHover)),
+			s.Pressed(s.Background(pal.controlPressed)),
+			s.Disabled(s.Background(pal.track), s.TextColor(pal.textFaint)),
+		)
 	}
-	face(b, pal, bg)
-	b.Style(
-		s.TextColor(fg),
-		s.Hover(s.Background(bg.Mix(pal.text, 0.08))),
-		s.Pressed(s.Background(bg.Mix(s.Hex("#000000"), 0.08))),
-	)
 	b.Children(func() {
 		ui.Text(label).Style(s.FontSize(fontPx(13)), s.FontWeight(500), s.SingleLine(true))
 		if keys != "" {
-			ui.Text(keys).Style(s.FontSize(fontPx(12)), s.TextColor(fg.Alpha(0.55)), s.SingleLine(true))
+			ui.Text(keys).Style(s.FontSize(fontPx(12)), s.Opacity(.8), s.SingleLine(true))
 		}
 	})
 	return b
@@ -471,7 +464,7 @@ func confirmDialog(pal *palette, pending **confirmation) {
 			width = 460
 		}
 		backdrop.Style(s.Padding(24))
-		floating(panel.Style(s.Width(width), s.MaxWidth(s.Fill), s.MaxHeight(s.Fill), s.Padding(22), s.Gap(8), s.Radius(14), s.Background(pal.popover)), pal).Label(cf.title)
+		floating(panel.Style(s.Width(width), s.MaxWidth(s.Fill), s.MaxHeight(s.Fill), s.Padding(22), s.Gap(8), s.Radius(14)), pal).Label(cf.title)
 		ui.ScrollView().Scrollbars(false).Style(s.MinHeight(0), s.Gap(8)).Children(func() {
 			ui.Text(cf.title).Style(s.FontSize(fontPx(15)), s.FontWeight(650), s.TextColor(pal.text), s.BreakAll(true))
 			if cf.detail != "" {

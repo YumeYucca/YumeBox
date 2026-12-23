@@ -18,58 +18,87 @@ type pausedLocal struct {
 	network   string
 }
 
+func (a *workspace) controllerAddressChanged() {
+	cfg := a.cfg.Peek()
+	endpoint := ""
+	if c, err := controller.New(a.address.Peek(), ""); err == nil {
+		endpoint = c.Endpoint()
+	}
+	if cfg.ControllerAddress != endpoint {
+		// Never send the previous controller's key to a new endpoint.
+		a.secret.Set("")
+		cfg.ControllerAddress = endpoint
+		a.cfg.Set(cfg)
+	}
+	a.controllerChanged()
+}
+
+func (a *workspace) controllerChanged() {
+	a.controllerGen++
+	gen := a.controllerGen
+	a.scheduleSettingsSave()
+	// Stop reads and writes to the old target immediately, even while the
+	// replacement address is incomplete or its secret is still being typed.
+	if a.remote.Peek() && (a.client != nil || a.activeJob(remoteTask) != nil) {
+		a.bind(nil, nil, a.local.Peek(), true)
+	}
+	if a.cfg.Peek().ControllerAddress == "" {
+		a.controllerError.Set("请输入完整的 HTTP 或 HTTPS 控制器地址，地址中请勿包含密钥")
+		return
+	}
+	a.controllerError.Set("")
+	if a.remote.Peek() {
+		a.after(400*time.Millisecond, func() {
+			if gen == a.controllerGen && a.remote.Peek() && a.background.Err() == nil {
+				a.attachRemote()
+			}
+		})
+	}
+}
+
 func (a *workspace) attachRemote() {
-	a.restartAt = time.Time{}
-	address := a.address.Peek()
-	provided := a.secret.Peek()
-	c, err := controller.New(address, provided)
+	a.controllerGen++
+	a.controllerError.Set("")
+	client, err := controller.New(a.address.Peek(), a.secret.Peek())
 	if err != nil {
-		a.problem.Set(err.Error())
+		a.controllerError.Set(err.Error())
 		return
 	}
 	local := a.local.Peek()
-	resume := a.resume
-	if local.Phase == engine.Running {
-		resume = &pausedLocal{profileID: local.ProfileID, network: local.Mode}
+	initial := !a.remote.Peek()
+	scope := remoteTask
+	if initial {
+		scope |= runtimeChange
 	}
-	a.run(runtimeChange, "正在验证后端", func(ctx context.Context) (completion, error) {
-		secret := provided
-		if secret == "" {
-			if stored, e := a.secrets.Get(ctx, secretsvc.ControllerKey(c.Endpoint())); e == nil {
-				secret = stored
-			}
-		}
-		client := c
-		if secret != provided {
-			var newErr error
-			client, newErr = controller.New(address, secret)
-			if newErr != nil {
-				return nil, newErr
-			}
-		}
+	a.run(scope, "正在连接外部控制器", func(ctx context.Context) (completion, error) {
 		next, err := client.Read(ctx)
-		if err != nil {
-			return nil, err
-		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if err = a.core.Stop(); err != nil {
-			st := a.core.Snapshot()
-			return func() { a.bind(nil, nil, st, false) }, err
+		if err != nil {
+			return func() { a.controllerError.Set(err.Error()) }, nil
 		}
-		state := a.core.Snapshot()
+		state := local
+		if initial && local.Phase == engine.Running {
+			err = a.core.Stop()
+			state = a.core.Snapshot()
+			if err != nil {
+				return func() { a.bind(nil, nil, state, false) }, err
+			}
+		}
 		return func() {
 			if a.stopPending {
 				a.bind(nil, nil, state, false)
 				return
 			}
-			if a.address.Peek() == address && a.secret.Peek() == provided {
-				a.secret.Set("")
+			if initial && local.Phase == engine.Running {
+				a.resume = &pausedLocal{profileID: local.ProfileID, network: local.Mode}
 			}
+			a.restartAt = time.Time{}
 			a.bind(client, next, state, true)
-			a.resume = resume
-			a.page.Set("代理")
+			if initial {
+				a.scheduleSettingsSave()
+			}
 		}, nil
 	})
 }
@@ -78,7 +107,10 @@ func (a *workspace) detach() {
 	if !a.remote.Peek() || a.activeJob(runtimeChange) != nil {
 		return
 	}
+	a.controllerGen++
+	a.controllerError.Set("")
 	a.bind(nil, nil, a.local.Peek(), false)
+	a.scheduleSettingsSave()
 	paused := a.resume
 	a.resume = nil
 	if paused == nil {

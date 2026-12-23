@@ -14,7 +14,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
-// Manager resolves the two bundled official Mihomo executables.
+// Manager resolves the bundled Mihomo Alpha executable.
 type Manager struct{}
 
 var (
@@ -23,16 +23,9 @@ var (
 	detecting  = map[string]bool{}
 )
 
-func (Manager) Label(assets, id string) string {
-	branch := model.NormalizeKernel(id)
-	label := "Mihomo Alpha"
-	if branch == model.KernelMeta {
-		label = "Mihomo Meta"
-	}
-	if id != "" && id != branch {
-		return label
-	}
-	version := executableVersion(filepath.Join(assets, BinaryName(branch)), branch)
+func (Manager) Label(assets string) string {
+	const label = "Mihomo Alpha"
+	version := executableVersion(filepath.Join(assets, BinaryName(model.KernelAlpha)))
 	if version == "" {
 		return label
 	}
@@ -42,18 +35,18 @@ func (Manager) Label(assets, id string) string {
 // executableVersion reads the cached version without ever waiting on a
 // subprocess: Label runs while the UI builds a frame. The first call probes
 // in the background; the next frame after it finishes shows the version.
-func executableVersion(executable, branch string) string {
+func executableVersion(executable string) string {
 	versionsMu.Lock()
 	version, ok := versions[executable]
 	if !ok && !detecting[executable] {
 		detecting[executable] = true
-		go detectVersion(executable, branch)
+		go detectVersion(executable)
 	}
 	versionsMu.Unlock()
 	return version
 }
 
-func detectVersion(executable, branch string) {
+func detectVersion(executable string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	err := checkExecutable(executable)
@@ -64,7 +57,7 @@ func detectVersion(executable, branch string) {
 	version := ""
 	if err == nil {
 		for _, field := range strings.Fields(raw) {
-			if value, ok := strings.CutPrefix(field, branch+"-"); ok && value != "" {
+			if value, ok := strings.CutPrefix(field, model.KernelAlpha+"-"); ok && value != "" {
 				version = value
 				break
 			}
@@ -76,11 +69,8 @@ func detectVersion(executable, branch string) {
 	versionsMu.Unlock()
 }
 
-func (Manager) Executable(_, assets, id string) (string, error) {
-	if id != "" && id != model.KernelAlpha && id != model.KernelMeta {
-		return "", errors.New("不支持所选内核")
-	}
-	path := filepath.Join(assets, BinaryName(id))
+func (Manager) Executable(assets string) (string, error) {
+	path := filepath.Join(assets, BinaryName(model.KernelAlpha))
 	if err := checkExecutable(path); err != nil {
 		return "", err
 	}
@@ -101,8 +91,7 @@ func checkExecutable(path string) error {
 	return nil
 }
 
-func BinaryName(id string) string {
-	branch := model.NormalizeKernel(id)
+func BinaryName(branch string) string {
 	if runtime.GOOS == "windows" {
 		return "mihomo-" + branch + ".exe"
 	}

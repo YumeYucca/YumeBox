@@ -7,7 +7,6 @@ tool github.com/egoist/mygo/cmd/mygo
 require (
 	github.com/egoist/mygo v1.0.0-beta.14
 	github.com/google/uuid v1.6.0
-	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/metacubex/age v0.0.0-20260603010618-28d156b4ea78
 	github.com/oschwald/maxminddb-golang v1.13.1
 	go.yaml.in/yaml/v3 v3.0.6
@@ -34,7 +33,6 @@ require (
 	golang.org/x/crypto v0.57.0 // indirect
 	golang.org/x/net v0.59.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
-	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect

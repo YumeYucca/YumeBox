@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package model
+
+import (
+	"errors"
+	"net"
+	"net/netip"
+	"runtime"
+	"strconv"
+	"strings"
+)
+
+type SystemProxySettings struct {
+	Mode   string
+	Host   string
+	Bypass string
+	Script string
+}
+
+const DefaultPAC = `function FindProxyForURL(url, host) {
+  if (host === "::1" || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host) ||
+      (host.indexOf(":") === -1 && isPlainHostName(host))) {
+    return "DIRECT";
+  }
+  return "PROXY 127.0.0.1:%mixed-port%; SOCKS5 127.0.0.1:%mixed-port%; DIRECT";
+}`
+
+func DefaultBypass() string {
+	if runtime.GOOS == "windows" {
+		return "localhost, 127.*, 10.*, 172.16.*, 172.17.*, 172.18.*, 172.19.*, 172.20.*, 172.21.*, 172.22.*, 172.23.*, 172.24.*, 172.25.*, 172.26.*, 172.27.*, 172.28.*, 172.29.*, 172.30.*, 172.31.*, 192.168.*, <local>"
+	}
+	return "localhost, 127.0.0.1, ::1, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
+}
+
+func networkSeparator(r rune) bool {
+	return r == ',' || r == ';' || r == '，' || r == ' ' || r == '\n' || r == '\r' || r == '\t'
+}
+
+func NetworkList(raw string) []string {
+	return strings.FieldsFunc(raw, networkSeparator)
+}
+
+func (p SystemProxySettings) Validate() error {
+	if p.Mode == "auto" {
+		if p.Script != "" && (len(p.Script) > 1<<20 || strings.ContainsRune(p.Script, 0) || !strings.Contains(p.Script, "FindProxyForURL")) {
+			return errors.New("PAC 脚本必须包含 FindProxyForURL，且不超过 1 MiB")
+		}
+		return nil
+	}
+	if p.Mode != "manual" || (p.Host != "127.0.0.1" && p.Host != "localhost") {
+		return errors.New("无效的本地代理地址")
+	}
+	for item := range strings.FieldsFuncSeq(p.Bypass, networkSeparator) {
+		if strings.ContainsAny(item, "\x00'\"\\") || strings.HasPrefix(item, "-") || item == "__YUMEBOX_ABSENT__" {
+			return errors.New("无效的代理绕过项")
+		}
+	}
+	return nil
+}
+
+func (t TunnelSettings) validStack() bool {
+	switch t.Stack {
+	case "mips", "gvisor", "mixed", "system":
+		return true
+	}
+	return false
+}
+
+func (t TunnelSettings) Validate() error {
+	if (t.MTU != 0 && (t.MTU < 1280 || t.MTU > 9000)) || !t.validStack() {
+		return errors.New("无效的 TUN 协议栈或 MTU")
+	}
+	if len(t.Device) > 64 || strings.ContainsAny(t.Device, "\x00\n\r/\\:") || t.Device == "." || t.Device == ".." {
+		return errors.New("无效的网卡名称")
+	}
+	if runtime.GOOS == "darwin" && t.Device != "" {
+		if _, err := strconv.ParseUint(strings.TrimPrefix(t.Device, "utun"), 10, 16); err != nil || !strings.HasPrefix(t.Device, "utun") {
+			return errors.New("macOS 网卡名称须为 utun 加数字")
+		}
+	}
+	for addr := range strings.FieldsFuncSeq(t.DNSHijack, networkSeparator) {
+		if rest, ok := strings.CutPrefix(addr, "udp://"); ok {
+			addr = rest
+		} else {
+			addr = strings.TrimPrefix(addr, "tcp://")
+		}
+		host, port, err := net.SplitHostPort(addr)
+		n, portErr := strconv.ParseUint(port, 10, 16)
+		if err != nil || portErr != nil || n == 0 || (host != "any" && net.ParseIP(host) == nil) {
+			return errors.New("DNS 劫持格式示例：any:53, tcp://any:53")
+		}
+	}
+	for cidr := range strings.FieldsFuncSeq(t.RouteExclude, networkSeparator) {
+		if _, err := netip.ParsePrefix(cidr); err != nil {
+			return errors.New("排除地址须为 IPv4 或 IPv6 CIDR")
+		}
+	}
+	return nil
+}

@@ -15,15 +15,14 @@ func init() {
 	for name, icon := range map[string]*ui.SVG{
 		"house":            lucide.House(),
 		"rocket":           lucide.ArrowUpDown(),
-		"scroll-text":      lucide.ScrollText(),
 		"link":             lucide.Link(),
+		"link-horizontal":  lucide.LinkHorizontal(),
 		"package-check":    lucide.PackageCheck(),
+		"pencil-ruler":     lucide.PencilRuler(),
 		"settings-2":       lucide.Settings2(),
 		"settings":         lucide.Settings(),
 		"play":             lucide.Play(),
 		"square":           lucide.Square(),
-		"play-filled":      glyph("home-play"),
-		"square-filled":    glyph("home-stop"),
 		"zap":              lucide.Zap(),
 		"sparkles":         lucide.Sparkles(),
 		"atom":             lucide.Atom(),
@@ -35,6 +34,7 @@ func init() {
 		"clock":            lucide.Clock(),
 		"circle-gauge":     lucide.CircleGauge(),
 		"right":            lucide.ChevronRight(),
+		"chevron-down":     lucide.ChevronDown(),
 		"downup":           lucide.ChevronsDownUp(),
 		"updown":           lucide.ChevronsUpDown(),
 		"check":            lucide.Check(),
@@ -45,11 +45,9 @@ func init() {
 		"up":               lucide.ArrowUp(),
 		"down":             lucide.ArrowDown(),
 		"download":         lucide.Download(),
-		"rotate-ccw":       lucide.RotateCcw(),
 		"plus":             lucide.Plus(),
 		"edit":             lucide.Pencil(),
 		"delete":           lucide.Trash2(),
-		"copy":             lucide.Copy(),
 		"search":           lucide.Search(),
 		"globe":            lucide.Globe(),
 		"shield":           lucide.Shield(),
@@ -61,7 +59,6 @@ func init() {
 		"files":            lucide.Files(),
 		"clipboard-clock":  lucide.ClipboardClock(),
 		"cpu":              lucide.Cpu(),
-		"qr":               lucide.QrCode(),
 		"arrow-up-right":   lucide.ArrowUpRight(),
 		"ellipsis":         lucide.Ellipsis(),
 		"gamepad":          lucide.Gamepad2(),
@@ -96,7 +93,7 @@ func headerTitle(pal *palette, title, detail string) ui.Element {
 }
 
 func sectionCard(pal *palette, el ui.Element) ui.Element {
-	return el.Style(s.Radius(compactCardRadius), s.Padding(14, 16), s.Gap(10)).Material(cardSurface{fill: pal.chip})
+	return el.Style(s.Radius(compactCardRadius), s.Padding(14, 16), s.Gap(10)).Material(pal.contentCard())
 }
 
 // actionBtn is the secondary button used by pages.
@@ -119,6 +116,7 @@ func roundButton(pal *palette, key, label string) ui.Element {
 		s.Width(30), s.Height(28), s.Radius(7), s.Align(s.Center), s.Justify(s.Center),
 		s.TextColor(pal.textMuted),
 		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)),
-		s.Pressed(s.Background(pal.rowHover.Alpha(0.12))),
+		s.Pressed(s.Background(pal.rowPressed)),
+		s.Disabled(s.TextColor(pal.textFaint)),
 	)
 }

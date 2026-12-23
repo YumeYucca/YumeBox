@@ -25,7 +25,8 @@ func run(_ args: [String]) throws {
     let manual = ["HTTP", "HTTPS", "SOCKS"].flatMap { scheme in
         ["Proxy", "Port", "Enable"].map { scheme + $0 }
     }
-    let allowed = manual + ["ProxyAutoConfigEnable", "ProxyAutoDiscoveryEnable"]
+    let allowed = manual + ["ProxyAutoConfigEnable", "ProxyAutoDiscoveryEnable",
+                            "ProxyAutoConfigURLString", "ExceptionsList", "ExcludeSimpleHostnames"]
     guard key == "all" || allowed.contains(key) else { throw NetworkError.invalidRequest }
     var authorization: AuthorizationRef?
     defer { if let auth = authorization { AuthorizationFree(auth, []) } }
@@ -56,7 +57,8 @@ func run(_ args: [String]) throws {
     func set(_ key: String, _ value: Any) throws {
         if value is NSNull {
             config.removeValue(forKey: key)
-        } else if (key.hasSuffix("Proxy") && value is String) || (!key.hasSuffix("Proxy") && value is NSNumber) {
+        } else if key == "ExceptionsList" ? value is [String] :
+                    ((key.hasSuffix("Proxy") || key == "ProxyAutoConfigURLString") ? value is String : value is NSNumber) {
             config[key] = value
         } else { throw NetworkError.invalidRequest }
     }

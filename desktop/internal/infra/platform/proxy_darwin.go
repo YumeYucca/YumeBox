@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
 // Use the signed companion bundled in Contents/Resources. It reads and changes
@@ -32,7 +34,7 @@ func macNetwork(ctx context.Context, args ...string) (string, error) {
 	}
 	return strings.TrimSpace(string(data)), nil
 }
-func systemLease(ctx context.Context, port int) (Lease, error) {
+func systemLease(ctx context.Context, port int, options model.SystemProxySettings, pacURL string) (Lease, error) {
 	service, err := macNetwork(ctx, "primary")
 	if err != nil {
 		return Lease{}, err
@@ -40,12 +42,20 @@ func systemLease(ctx context.Context, port int) (Lease, error) {
 	if service == "" {
 		return Lease{}, errors.New("找不到活动的网络服务")
 	}
-	// Apply all schemes and suspend PAC/discovery in a single authorized commit.
+	// Write the full proxy snapshot in a single authorized commit.
 	values := map[string]any{"ProxyAutoConfigEnable": 0, "ProxyAutoDiscoveryEnable": 0}
-	for _, scheme := range []string{"HTTP", "HTTPS", "SOCKS"} {
-		values[scheme+"Proxy"] = "127.0.0.1"
-		values[scheme+"Port"] = port
-		values[scheme+"Enable"] = 1
+	if pacURL != "" {
+		values["ProxyAutoConfigEnable"] = 1
+		values["ProxyAutoConfigURLString"] = pacURL
+	} else {
+		for _, scheme := range []string{"HTTP", "HTTPS", "SOCKS"} {
+			values[scheme+"Proxy"] = options.Host
+			values[scheme+"Port"] = port
+			values[scheme+"Enable"] = 1
+		}
+		if bypass := model.NetworkList(options.Bypass); len(bypass) > 0 {
+			values["ExceptionsList"] = bypass
+		}
 	}
 	data, err := json.Marshal(values)
 	return Lease{Backend: "systemconfiguration", Changes: []Setting{{Group: service, Key: "all", Applied: string(data)}}}, err

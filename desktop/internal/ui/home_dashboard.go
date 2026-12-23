@@ -19,28 +19,31 @@ func (a *workspace) homeDashboard(pal *palette, width func() float32) {
 
 func (a *workspace) trafficStats(pal *palette) {
 	number := homeMetricStyle(pal)
-	homeStatsRow().Children(func() {
+	reading := ui.ContentTransition{Numeric: true, Animation: navMotion}
+	// Reserve the download rate's widest normal reading so upload stays put.
+	rateWidth := ui.Current().ShapeText("1024.0 MiB/s", number, 0).Width
+	homeSectionHeader().Style(s.Wrap(true)).Children(func() {
 		for _, down := range []bool{true, false} {
-			icon, total, tone := "up", "累计上传", pal.textMuted
-			if down {
-				icon, total, tone = "down", "累计下载", pal.success
-			}
-			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Tooltip(func() string {
+			trafficReading(pal, down, func() string {
+				total := "累计上传"
 				m := a.metrics.Get()
 				value := m.UploadTotal
 				if down {
+					total = "累计下载"
 					value = m.DownloadTotal
 				}
 				return a.tr(total) + "  " + formatBytes(value)
-			}).Children(func() {
-				symbol(icon, 18).Style(s.TextColor(tone))
-				ui.Text(func() string {
+			}, func() {
+				rate := ui.Text(func() string {
 					m := a.metrics.Get()
 					if down {
 						return formatBytes(m.Down) + "/s"
 					}
 					return formatBytes(m.Up) + "/s"
-				}).Style(number)
+				}).ContentTransition(reading).Style(number)
+				if down {
+					rate.Style(s.MinWidth(rateWidth))
+				}
 			})
 		}
 		today := ui.NewMemo(func() [2]int64 {
@@ -53,11 +56,24 @@ func (a *workspace) trafficStats(pal *palette) {
 		ui.Text(func() string {
 			v := today.Get()
 			return a.tr("今日") + "  " + formatBytes(v[0]+v[1])
-		}).Style(homeSummaryStyle(pal), s.MarginLeft(s.AutoMargin)).Tooltip(func() string {
+		}).ContentTransition(reading).Style(homeSummaryStyle(pal), s.MarginLeft(s.AutoMargin)).Tooltip(func() string {
 			v := today.Get()
 			return a.tr("下载") + " " + formatBytes(v[0]) + " · " + a.tr("上传") + " " + formatBytes(v[1])
 		})
 	})
+}
+
+func trafficReading(pal *palette, down bool, hint func() string, content func()) ui.Element {
+	icon, tone := "up", pal.textMuted
+	if down {
+		icon, tone = "down", pal.success
+	}
+	row := ui.Row().Style(s.Gap(4), s.Align(s.Center)).Tooltip(hint)
+	row.Children(func() {
+		symbol(icon, 18).Style(s.TextColor(tone), s.NoShrink(true))
+		content()
+	})
+	return row
 }
 
 func (a *workspace) trafficPlot(pal *palette, width func() float32) {

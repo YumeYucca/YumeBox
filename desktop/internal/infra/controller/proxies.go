@@ -39,13 +39,10 @@ func (c *Client) SelectProxy(ctx context.Context, group, name string) error {
 }
 
 func (c *Client) Probe(ctx context.Context, name proxy.Member) int {
-	return c.ProbeURL(ctx, name, "https://www.gstatic.com/generate_204")
-}
-
-func (c *Client) ProbeURL(ctx context.Context, name proxy.Member, target string) int {
 	if name == "." || name == ".." || name == "" {
 		return 0
 	}
+	const target = "https://www.gstatic.com/generate_204"
 	var out struct{ Delay int }
 	path := "/proxies/" + url.PathEscape(string(name)) + "/delay?timeout=5000&url=" + url.QueryEscape(target)
 	if err := c.request(ctx, http.MethodGet, path, nil, &out); err != nil {

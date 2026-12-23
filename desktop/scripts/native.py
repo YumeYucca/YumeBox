@@ -138,7 +138,7 @@ def build_network_helper(arch):
 
 def portable_zip(output, arch, config):
     folder = output / f'windows-{arch}'
-    programs = [config['name'] + '.exe'] + [alpha.binary_name('windows', branch) for branch in alpha.BRANCHES]
+    programs = [config['name'] + '.exe', alpha.binary_name('windows')]
     files = programs + ['LICENSE'] + ['geo/' + name for name in geo.ASSETS]
     files.extend('licenses/' + path.name for path in sorted((ROOT / 'resources/licenses').glob('*.txt')))
     for name in programs:
@@ -255,7 +255,7 @@ def stop_running_dev_binaries(build):
     import ctypes
     from ctypes import wintypes
 
-    names = {'yumebox.exe'} | {alpha.binary_name('windows', branch) for branch in alpha.BRANCHES}
+    names = {'yumebox.exe', alpha.binary_name('windows')}
     targets = {os.path.normcase(os.path.realpath(build / name)) for name in names}
     kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
     kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
@@ -336,14 +336,12 @@ def dev_build(host, watch):
         stop_running_dev_binaries(build)
     geo.ensure(build / 'geo')
     cached = build / f'{system}-{arch}'
-    alpha.ensure(system, arch, cached, host=host)
+    kernel = alpha.build(system, arch, cached, host=host)
     output = ROOT / 'resources' / cached.name if watch else build
     output.mkdir(exist_ok=True)
-    for branch in alpha.BRANCHES:
-        name = alpha.binary_name(system, branch)
-        destination = output / name
-        shutil.copy2(cached / name, destination)
-        destination.chmod(0o755)
+    destination = output / kernel.name
+    shutil.copy2(kernel, destination)
+    destination.chmod(0o755)
     if system == 'darwin':
         helper = build_network_helper(arch)
         shutil.copy2(helper, output / helper.name)
@@ -376,9 +374,8 @@ def stage_app(stage, builds, config):
         (target / 'geo').mkdir()
         for name in geo.ASSETS:
             shutil.copy2(ROOT / 'build/geo' / name, target / 'geo' / name)
-        for branch in alpha.BRANCHES:
-            name = alpha.binary_name(system, branch)
-            shutil.copy2(ROOT / 'build' / f'{system}-{arch}' / name, target / name)
+        kernel = paths['kernel']
+        shutil.copy2(kernel, target / kernel.name)
         if system == 'darwin':
             shutil.copy2(paths['network'], target / 'yumebox-network')
 
@@ -431,8 +428,7 @@ def main():
     geo.ensure(ROOT / 'build/geo')
     builds = {}
     for system, arch in arches:
-        alpha.ensure(system, arch, ROOT / 'build' / f'{system}-{arch}', host=host)
-        entry = {}
+        entry = {'kernel': alpha.build(system, arch, ROOT / 'build' / f'{system}-{arch}', host=host)}
         if system == 'darwin':
             entry['network'] = build_network_helper(arch)
         builds[(system, arch)] = entry

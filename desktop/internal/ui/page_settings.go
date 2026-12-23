@@ -3,30 +3,34 @@
 package ui
 
 import (
+	"runtime"
 	"strconv"
-	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/features/secrets"
 	"github.com/YumeYucca/YumeBox/internal/features/settings"
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/internal/model"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 type networkSettingsDraft struct {
-	stack, mtu, port, userAgent          string
-	ipv6                                 bool
+	mtu, port                            string
+	tunnel                               model.TunnelSettings
+	proxy                                model.SystemProxySettings
 	auto, updateOnStart, notify, restart bool
 	login, tray                          bool
 }
 
 func (a *workspace) newNetworkSettings() *networkSettingsDraft {
 	current := a.cfg.Peek()
+	var mtu string
+	if current.Tunnel.MTU != 0 {
+		mtu = strconv.Itoa(current.Tunnel.MTU)
+	}
 	return &networkSettingsDraft{
-		stack: current.Tunnel.Stack, mtu: strconv.Itoa(current.Tunnel.MTU), ipv6: current.Tunnel.IPv6,
-		port: strconv.Itoa(current.Port), userAgent: current.UserAgent, auto: current.AutoStart,
+		tunnel: current.Tunnel, proxy: current.Proxy, mtu: mtu,
+		port: strconv.Itoa(current.Port), auto: current.AutoStart,
 		updateOnStart: current.UpdateOnStart, notify: current.Notify, restart: current.Restart,
 		login: current.OpenAtLogin, tray: current.Tray,
 	}
@@ -45,17 +49,20 @@ func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
 	if port, err := settings.ParsePort(d.port); err == nil {
 		next.Port = port
 	}
-	next.UserAgent = strings.TrimSpace(d.userAgent)
-	next.Tray, next.AutoStart = d.tray, d.auto
-	if a.tunAvailable(cfg.Kernel) {
-		next.Tunnel.IPv6, next.Tunnel.Stack = d.ipv6, d.stack
-		if size, err := settings.ParseMTU(d.mtu); err == nil {
-			next.Tunnel.MTU = size
-		}
+	if mtu, err := settings.ParseMTU(d.mtu); err == nil {
+		d.tunnel.MTU = mtu
 	}
+	next.Tunnel, next.Proxy = d.tunnel, d.proxy
+	next.Tray, next.AutoStart = d.tray, d.auto
 	if next != cfg {
-		if next.Port != cfg.Port || (model.UsesTun(a.activeNetwork()) && next.Tunnel != cfg.Tunnel) {
+		if next.Port != cfg.Port {
 			a.settings.networkRestart = true
+		}
+		if next.Proxy != cfg.Proxy {
+			a.settings.proxyPending = true
+		}
+		if next.Tunnel != cfg.Tunnel {
+			a.settings.tunnelPending = true
 		}
 		a.cfg.Set(next)
 		a.scheduleSettingsSave()
@@ -90,49 +97,23 @@ func (a *workspace) systemProxyPage(pal *palette) {
 			a.networkSwitch(model.System, label)
 		})
 	})
-	settingsGroup(pal, a.tr("端口与标识"), "", func() {
+	a.proxyOptions(pal, d)
+	settingsGroup(pal, "", "", func() {
 		settingRow(pal, a.tr("监听端口"), a.tr("系统代理、混合端口等统一使用此端口"), func() {
 			a.networkNumber(pal, "port", &d.port, "7890", settings.ParsePort)
-		})
-		settingRow(pal, "User-Agent", a.tr("拉取订阅时使用的标识"), func() {
-			textField("ua", &d.userAgent, "mihomo/v1.0", 240, pal, a.saveNetworkDraft)
 		})
 	})
 }
 
 func (a *workspace) tunnelPage(pal *palette) {
 	d := a.syncNetworkDraft()
-	cfg := a.cfg.Peek()
 	settingsGroup(pal, "", "", func() {
 		label := a.tr("虚拟网卡")
-		settingRow(pal, label, a.tr("TUN 模式需要管理员权限或内核服务"), func() {
+		settingRow(pal, label, "", func() {
 			a.networkSwitch(model.Tun, label)
 		})
-		settingRow(pal, a.tr("内核服务"), "", func() {
-			actionBtn("manage-service", a.tr("管理内核服务"), pal).OnClick(func() {
-				a.settings.selectPage("kernel")
-			})
-		})
 	})
-	if a.tunAvailable(cfg.Kernel) {
-		settingsGroup(pal, "", "", func() {
-			settingRow(pal, a.tr("栈"), "", func() {
-				popup("tun-stack", &d.stack, []string{"gvisor", "mixed", "system"}, func(v string) string {
-					return map[string]string{"gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
-				}, 130, pal)
-			})
-			settingRow(pal, "MTU", "", func() {
-				a.networkNumber(pal, "mtu", &d.mtu, "1500", settings.ParseMTU)
-			})
-			settingRow(pal, "IPv6", "", func() {
-				a.switchControl("tun-ipv6", d.ipv6, "IPv6", func(on bool) { d.ipv6 = on; a.saveNetworkDraft() })
-			})
-		})
-	} else {
-		settingsGroup(pal, a.tr("虚拟网卡"), "", func() {
-			settingRow(pal, a.tr("当前内核不支持 TUN"), "", nil)
-		})
-	}
+	a.tunnelOptions(pal, d)
 }
 
 func (a *workspace) settingsStartupPage(pal *palette) {
@@ -164,52 +145,99 @@ func (a *workspace) settingsStartupPage(pal *palette) {
 }
 
 func (a *workspace) controllerPage(pal *palette) {
-	settingsGroup(pal, a.tr("外部控制器"), "", func() {
-		settingRow(pal, a.tr("地址"), "", func() {
-			textField("address", a.address, a.tr("地址"), 300, pal, func() { a.secret.Set("") })
-		})
-		settingRow(pal, a.tr("密钥"), "", func() {
-			secureField("secret", a.secret, a.tr("密钥"), 300, pal)
+	label := a.tr("控制其他 Mihomo 实例")
+	connecting := func() bool { return !a.remote.Get() && a.running(remoteTask) }
+	invalid := func() bool { return a.cfg.Get().ControllerAddress == "" }
+	settingsGroup(pal, "", a.tr("连接成功后暂停本机代理，断开时恢复之前的运行模式。"), func() {
+		settingRow(pal, label, a.tr("通过外部控制器获取和切换节点，查看连接与流量。不会开放本机控制接口。"), func() {
+			selected := NewSignal(a.remote.Peek())
+			sw := a.switchSignal("external-controller", selected, label, func(on bool) {
+				selected.Set(a.remote.Peek())
+				if on {
+					a.attachRemote()
+				} else {
+					a.detach()
+				}
+			})
+			ui.Watch(func() bool { return a.remote.Get() || a.running(remoteTask) }, func(on, _ bool) {
+				selected.Set(on)
+				sw.Repaint()
+			})
+			sw.Disabled(func() bool {
+				return a.running(runtimeChange) || (!a.remote.Get() && invalid())
+			})
 		})
 	})
-	ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
-		a.keyActions(pal, func() string {
-			ctl, err := controller.New(a.address.Peek(), "")
-			if err != nil {
-				return ""
-			}
-			return secrets.ControllerKey(ctl.Endpoint())
-		}, a.secret)
+	settingsGroup(pal, "", a.tr("地址和密钥自动保存在本机数据库中。开启后，修改地址或密钥会自动重连。"), func() {
+		settingRow(pal, a.tr("控制器地址"), "", func() {
+			textField("address", a.address, "http://127.0.0.1:9090", 300, pal, a.controllerAddressChanged).Disabled(connecting)
+		})
+		settingRow(pal, a.tr("访问密钥"), "", func() {
+			secureField("secret", a.secret, a.tr("访问密钥"), 300, pal, a.controllerChanged).Disabled(connecting)
+		})
 	})
-	ui.Row().Style(s.Gap(12), s.Wrap(true), s.Align(s.Center), s.Justify(s.End)).Children(func() {
-		if a.remote.Get() {
-			label := a.tr("已连接") + " · " + a.connected.Get()
-			ui.Text(label).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Tooltip(label)
-			sw := primaryBtn("attach-switch", a.tr("切换后端"), pal).Disabled(a.blocked(runtimeChange))
-			sw.OnClick(func() { a.attachRemote() })
-			detach := actionBtn("detach", a.tr("断开远端"), pal).Disabled(a.blocked(runtimeChange))
-			detach.OnClick(func() { a.detach() })
+	ui.Dynamic(func() {
+		message := a.controllerError.Get()
+		color := pal.danger
+		if a.running(remoteTask) {
+			message, color = "正在连接外部控制器", pal.textMuted
+		} else if endpoint := a.connected.Get(); endpoint != "" {
+			message, color = a.tr("已连接")+" · "+endpoint, pal.textMuted
+		} else if message == "" && a.remote.Get() {
+			message, color = "未连接", pal.textMuted
+		} else if message == "" {
 			return
 		}
-		attach := primaryBtn("attach", a.tr("连接外部控制器"), pal).Disabled(a.blocked(runtimeChange))
-		attach.OnClick(func() { a.attachRemote() })
+		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+			ui.Text(a.tr(message)).Style(s.FontSize(fontPx(13)), s.TextColor(color), s.Grow(1), s.MinWidth(0))
+			if a.remote.Get() && a.connected.Get() == "" && !a.running(remoteTask) && !invalid() {
+				actionBtn("controller-retry", a.tr("重试"), pal).OnClick(a.attachRemote)
+			}
+		})
 	})
-	a.backendList(pal)
 }
 
+const projectURL = "https://github.com/YumeYucca/YumeBox-Desktop"
+
 func (a *workspace) settingsAboutPage(pal *palette) {
+	name := mygo.App.Name()
+	version := mygo.App.Version() + " (" + runtime.GOOS + "/" + runtime.GOARCH + ")"
+	open := func(url string) func() {
+		return func() {
+			if err := mygo.Shell.OpenExternal(url); err != nil {
+				a.settings.toast.Set(err.Error())
+			}
+		}
+	}
+	link := s.Of(s.Gap(5), s.Align(s.Center), s.Padding(4, 6), s.Radius(6), s.TextColor(pal.textMuted),
+		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)), s.Pressed(s.Background(pal.rowPressed)))
+	ui.Column().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
+		ui.Image(icon).Fit(ui.Contain).Style(s.Width(84), s.Height(84), s.NoShrink(true))
+		ui.Column().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+			ui.Text(name).Style(s.FontSize(fontPx(22)), s.FontWeight(650), s.TextColor(pal.text))
+			ui.Text(a.tr("版本")+" "+version).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.TextAlign(s.Center))
+		})
+	})
 	settingsGroup(pal, "", "", func() {
 		settingRow(pal, a.tr("内核"), "", func() {
-			ui.Text(a.kernelLabel()).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
+			ui.Text(func() string {
+				// The first call starts the background version probe.
+				_ = a.clock.Get()
+				return a.kernels.Label()
+			}).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 6))
 		})
-		settingRow(pal, a.tr("界面"), "", func() {
-			ui.Text("MyGo · Lobe MyGo").Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
-		})
-		settingRow(pal, a.tr("许可"), "", func() {
-			ui.Text("AGPL-3.0-only").Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
-		})
-		settingRow(pal, "YumeBox", "", func() {
-			ui.Text("0.1.0").Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
-		})
+		for _, item := range []struct{ key, title, value, url string }{
+			{"license", "开源协议", "AGPL-3.0-only", "https://www.gnu.org/licenses/agpl-3.0.html"},
+			{"source", "源代码", "GitHub", projectURL},
+			{"issues", "反馈问题", "GitHub Issues", projectURL + "/issues"},
+		} {
+			title := a.tr(item.title)
+			settingRow(pal, title, "", func() {
+				ui.ButtonBase().Key("about-" + item.key).Label(title + " · " + item.value).Tooltip(item.url).Style(link).Children(func() {
+					ui.Text(item.value).Style(s.FontSize(fontPx(13)), s.FontWeight(500))
+					symbol("arrow-up-right", 14)
+				}).OnClick(open(item.url))
+			})
+		}
 	})
 }
