@@ -3,8 +3,6 @@
 package ui
 
 import (
-	"math"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -15,10 +13,21 @@ const (
 )
 
 func (a *workspace) pageMenu(pal *palette, layout ui.Reader[dashboardLayout], open *ui.Signal[bool], reveal *ui.Animated) {
+	// Keep the opening page's width through dismissal, even after selection changes.
+	expandedWidth := ui.NewSignal(float32(0))
+	triggerWidth := func() float32 {
+		fixed := layout.Get().tab
+		return fixed + (min(fixed, expandedWidth.Get())-fixed)*reveal.Get()
+	}
 	trigger := headerPill(pal, layout).Key("page-menu").Expanded(open).
 		Label(func() string { return a.tr(a.page.Get()) }).Tooltip(func() string { return a.pageHint(a.page.Get()) }).
-		Style(s.NoShrink(true), s.When(open, s.Background(pal.rowSelected))).
-		OnClick(func() { open.Set(!open.Peek()) })
+		Style(s.Width(triggerWidth), s.Gap(tabIconGap), s.Justify(s.Center), s.NoShrink(true), s.When(open, s.Background(pal.rowSelected))).
+		OnClick(func() {
+			if !open.Peek() {
+				expandedWidth.Set(layout.Get().pageWidths[mainPageIndex(a.page.Peek())])
+			}
+			open.Set(!open.Peek())
+		})
 	trigger.Children(func() {
 		ui.DynamicOn(a.page.Get, func(page string) {
 			symbol(mainPages[mainPageIndex(page)].icon, 16)
@@ -31,27 +40,26 @@ func (a *workspace) pageMenu(pal *palette, layout ui.Reader[dashboardLayout], op
 	ui.Show(func() bool { return open.Get() || reveal.Get() > 0 }, func() {
 		current := a.page.Peek()
 		var items [len(mainPages)]navigationItem
+		var widths [len(items)]float32
+		pageWidths := layout.Get().pageWidths
 		n := 0
-		for _, item := range mainPages {
+		for i, item := range mainPages {
 			if item.title != current {
 				items[n] = item
+				widths[n] = pageWidths[i]
 				n++
 			}
 		}
 		items[n] = navigationItem{"设置", "settings"}
 		// Decide which labels fit at rest, never from the animated width.
-		var widths [len(items)]float32
-		for i, item := range items[:n] {
-			text := ui.Current().ShapeText(a.tr(item.title), pageTabFont(), 0)
-			widths[i] = tabChrome + float32(math.Ceil(float64(text.Width))) + 2
-		}
 		type stripLayout struct {
 			width  float32
 			labels int
 		}
 		strip := ui.NewMemo(func() stripLayout {
 			d := stripLayout{width: pageStripMinWidth}
-			room := layout.Get().tools + dragGap
+			bar := layout.Get()
+			room := bar.tools + dragGap + max(0, bar.tab-expandedWidth.Get())
 			for _, width := range widths[:n] {
 				if d.width+width-toolbarH > room {
 					break
@@ -75,7 +83,7 @@ func (a *workspace) pageMenu(pal *palette, layout ui.Reader[dashboardLayout], op
 					showLabel := func() bool { return i < strip.Get().labels }
 					pill := ui.ButtonBase().Key("nav-"+item.title).Label(label).Style(
 						s.Width(toolbarH), s.When(showLabel, s.Width(widths[i])), s.NoShrink(true),
-						s.Height(toolbarH), s.Radius(toolbarH/2), s.Gap(5), s.Align(s.Center), s.Justify(s.Center),
+						s.Height(toolbarH), s.Radius(toolbarH/2), s.Gap(tabIconGap), s.Align(s.Center), s.Justify(s.Center),
 						s.Background(pal.chip), s.TextColor(pal.text), s.Hover(s.Background(pal.rowSelected)),
 						s.Pressed(s.Background(pal.text.Alpha(.14))), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
 					).OnClick(func() {

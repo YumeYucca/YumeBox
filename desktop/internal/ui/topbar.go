@@ -29,15 +29,22 @@ const (
 	pageArrowW = 30
 	pageGap    = 4
 	dragGap    = 24
-	tabChrome  = 2*8 + 16 + 5 // padding, icon and gap
+	tabInset   = 11
+	tabIconGap = 6
 )
 
 type dashboardLayout struct {
 	left, right, tab, tools float32
+	pageWidths              *[len(mainPages)]float32
 }
 
 func pageTabFont() s.Attr {
 	return s.Of(s.FontSize(fontPx(13)), s.FontWeight(550), s.SingleLine(true))
+}
+
+func pageTabWidth(label string) float32 {
+	text := ui.Current().ShapeText(label, pageTabFont(), 0)
+	return 2*tabInset + 16 + tabIconGap + float32(math.Ceil(float64(text.Width)))
 }
 
 func headerPill(pal *palette, layout ui.Reader[dashboardLayout]) ui.Element {
@@ -59,12 +66,12 @@ func headerAction(pal *palette, layout ui.Reader[dashboardLayout], key, icon, ti
 // Keep both arrows under the pointer when stepping through different page names.
 func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
 	const arrows = 2 * (pageArrowW + pageGap)
-	var widest float32
-	font := pageTabFont()
-	for _, item := range mainPages {
-		widest = max(widest, ui.Current().ShapeText(a.tr(item.title), font, 0).Width)
+	var tabWidth float32
+	var widths [len(mainPages)]float32
+	for i, item := range mainPages {
+		widths[i] = pageTabWidth(a.tr(item.title))
+		tabWidth = max(tabWidth, widths[i])
 	}
-	tabWidth := tabChrome + float32(math.Ceil(float64(widest))) + 2
 	// The page and power buttons share the room left by the compact controls.
 	minControls := miniTabsWidth(len(routingModes)) + compactNetworkWidth + 2*toolbarGap
 	return ui.NewMemo(func() dashboardLayout {
@@ -75,7 +82,7 @@ func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
 		room := pane - left - right - dragGap
 		tab := min(tabWidth, (room-arrows-minControls)/2)
 		nav := arrows + tab
-		return dashboardLayout{left: left, right: right, tab: tab, tools: room - nav}
+		return dashboardLayout{left: left, right: right, tab: tab, tools: room - nav, pageWidths: &widths}
 	})
 }
 
