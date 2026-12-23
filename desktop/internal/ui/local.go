@@ -4,7 +4,9 @@ package ui
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"strings"
 	"time"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
@@ -13,6 +15,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/infra/service"
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/YumeYucca/YumeBox/internal/proxy"
 )
 
 func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg model.Settings) (completion, error) {
@@ -35,6 +38,9 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 		return nil, e
 	}
 	snap, e := c.Read(ctx)
+	if e == nil && state.ProfileID != "" {
+		e = a.restoreSelections(ctx, c, state.ProfileID, snap)
+	}
 	if ctx.Err() != nil && err == nil {
 		stopErr := a.core.Stop()
 		state = a.core.Snapshot()
@@ -43,9 +49,44 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 	return func() {
 		a.bind(c, snap, state, false)
 		if e != nil {
-			a.problem.Set("节点刷新失败，请重试")
+			a.problem.Set(a.tr("节点刷新失败，请重试") + " · " + e.Error())
 		}
 	}, err
+}
+
+// Keep names from encrypted subscriptions out of the plaintext preferences database.
+func selectionKey(profileID, name string) [32]byte {
+	return sha256.Sum256([]byte(profileID + "\x00" + name))
+}
+
+func (a *workspace) restoreSelections(ctx context.Context, c *controller.Client, profileID string, snap *proxy.Snapshot) error {
+	choices, err := a.db.LoadSelections(profileID)
+	if err != nil || len(choices) == 0 {
+		return err
+	}
+	for _, name := range snap.Groups {
+		group := snap.Proxies[name]
+		if !strings.EqualFold(group.Type, "Selector") {
+			continue
+		}
+		target, ok := choices[selectionKey(profileID, name)]
+		if !ok || selectionKey(profileID, group.Now) == target {
+			continue
+		}
+		// Subscriptions may have removed a member or converted this group to an automatic one.
+		for _, member := range group.All {
+			if selectionKey(profileID, string(member)) != target {
+				continue
+			}
+			if err := c.SelectProxy(ctx, name, string(member)); err != nil {
+				return err
+			}
+			group.Now = string(member)
+			snap.Proxies[name] = group
+			break
+		}
+	}
+	return nil
 }
 
 func (a *workspace) start() {

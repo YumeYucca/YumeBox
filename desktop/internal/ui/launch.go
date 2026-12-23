@@ -88,7 +88,14 @@ func Launch() error {
 		}
 	})
 	app.WhenReady(func() {
-		a.openAtLogin = mygo.App.OpenAtLogin()
+		cfg := a.cfg.Peek()
+		login := app.OpenAtLogin()
+		a.settingsSvc.ObserveLogin(login)
+		if cfg.OpenAtLogin != login {
+			cfg.OpenAtLogin = login
+			a.cfg.Set(cfg)
+			a.scheduleSettingsSave()
+		}
 		followWindowButtons()
 		openMain()
 		mygo.Theme.OnUpdated(a.applySettingsMaterial)

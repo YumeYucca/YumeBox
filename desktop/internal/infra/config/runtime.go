@@ -28,6 +28,9 @@ func PrepareConfig(cfg map[string]any, settings model.Settings, endpoint, secret
 	cfg["geo-auto-update"] = false
 	cfg["tun"] = map[string]any{"enable": false}
 	cfg["mixed-port"] = settings.Port
+	if settings.RoutingMode != "" {
+		cfg["mode"] = settings.RoutingMode
+	}
 	if ntp, ok := cfg["ntp"].(map[string]any); ok {
 		ntp["enable"] = false
 	}

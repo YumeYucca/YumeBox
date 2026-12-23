@@ -12,20 +12,24 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/ports"
 )
 
-type Repository interface {
-	ports.SettingsStore
-	ports.RestoreStore
-}
-
 type Service struct {
-	mu             sync.Mutex
-	restoreVersion uint64
-	store          Repository
-	system         ports.SystemIntegration
+	mu       sync.Mutex
+	store    ports.SettingsStore
+	system   ports.SystemIntegration
+	saved    model.Settings
+	revision uint64
+	login    bool
 }
 
-func New(store Repository, system ports.SystemIntegration) *Service {
-	return &Service{store: store, system: system}
+func New(store ports.SettingsStore, system ports.SystemIntegration, saved model.Settings) *Service {
+	return &Service{store: store, system: system, saved: saved, login: saved.OpenAtLogin}
+}
+
+// The OS may have changed the login item while the app was closed.
+func (s *Service) ObserveLogin(enabled bool) {
+	s.mu.Lock()
+	s.login = enabled
+	s.mu.Unlock()
 }
 
 func ParsePort(raw string) (int, error) {
@@ -44,56 +48,57 @@ func ParseMTU(raw string) (int, error) {
 	return size, nil
 }
 
-// Network and kernel changes are committed by the worker that confirmed them.
-// A delayed form save must not replay an older copy of either field.
-func (s *Service) Save(ctx context.Context, version uint64, next model.Settings, currentLogin, openAtLogin bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if version != s.restoreVersion {
+func (s *Service) commit(next model.Settings) error {
+	if next == s.saved {
 		return nil
 	}
+	if err := s.store.SaveSettings(s.saved, next); err != nil {
+		return err
+	}
+	s.saved = next
+	return nil
+}
+
+// Form workers may acquire the lock out of order. Runtime selections are
+// committed separately by the worker that confirmed the change.
+func (s *Service) Save(ctx context.Context, revision uint64, next model.Settings) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if revision < s.revision {
+		return nil
+	}
+	s.revision = revision
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	current, err := s.store.LoadSettings()
-	if err != nil {
+	next.Network, next.Kernel, next.RoutingMode = s.saved.Network, s.saved.Kernel, s.saved.RoutingMode
+	if next.OpenAtLogin == s.login {
+		return s.commit(next)
+	}
+	if err := s.system.SetOpenAtLogin(next.OpenAtLogin); err != nil {
 		return err
 	}
-	next.Network, next.Kernel = current.Network, current.Kernel
-	if currentLogin != openAtLogin {
-		if err := s.system.SetOpenAtLogin(openAtLogin); err != nil {
-			return err
-		}
+	if err := s.commit(next); err != nil {
+		return errors.Join(err, s.system.SetOpenAtLogin(s.login))
 	}
-	if next == current {
-		return nil
-	}
-	if err := s.store.SaveSettings(next); err != nil {
-		if currentLogin != openAtLogin {
-			_ = s.system.SetOpenAtLogin(currentLogin)
-		}
-		return err
-	}
+	s.login = next.OpenAtLogin
 	return nil
 }
 
 func (s *Service) updateRuntime(change func(*model.Settings)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	current, err := s.store.LoadSettings()
-	if err != nil {
-		return err
-	}
-	next := current
+	next := s.saved
 	change(&next)
-	if next == current {
-		return nil
-	}
-	return s.store.SaveSettings(next)
+	return s.commit(next)
 }
 
 func (s *Service) SaveNetwork(mode string) error {
 	return s.updateRuntime(func(next *model.Settings) { next.Network = mode })
+}
+
+func (s *Service) SaveRoutingMode(mode string) error {
+	return s.updateRuntime(func(next *model.Settings) { next.RoutingMode = mode })
 }
 
 func (s *Service) DisableTun() error {
@@ -104,16 +109,4 @@ func (s *Service) DisableTun() error {
 
 func (s *Service) SaveKernel(id string) error {
 	return s.updateRuntime(func(next *model.Settings) { next.Kernel = id })
-}
-
-// Invalidate the old form even if the window closes before the UI receives
-// the restored state. Commit also saves the previous library for undo.
-func (s *Service) Restore(ctx context.Context, state model.RestoreState) (uint64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.store.Commit(ctx, state); err != nil {
-		return 0, err
-	}
-	s.restoreVersion++
-	return s.restoreVersion, nil
 }

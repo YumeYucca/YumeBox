@@ -33,46 +33,44 @@ import (
 )
 
 type workspace struct {
-	clock       *Signal[time.Time]
-	openAtLogin bool
-	backends    *Signal[*[]backend]
-	connected   *Signal[string]
+	clock     *Signal[time.Time]
+	backends  *Signal[*[]backend]
+	connected *Signal[string]
 	*session
-	db              ports.Store
-	root            string
-	secrets         ports.SecretService
-	settingsSvc     *settings.Service
-	providersSvc    *providers.Service
-	kernels         *kernels.Service
-	geo             geo.Manager
-	serviceStatus   *Signal[model.ServiceStatus]
-	serviceChecked  time.Time
-	serviceProbing  *Signal[bool]
-	core            ports.CoreService
-	cfg             *Signal[model.Settings]
-	library         *Signal[*profile.Library]
-	local           *Signal[engine.State]
-	page, notice    *Signal[string]
-	remote          *Signal[bool]
-	form            *Signal[*draft]
-	order, layout   *Signal[string]
-	metrics         *Signal[*traffic.Metrics]
-	search          *Signal[string]
-	rev             *Signal[uint64]
-	keys            map[string]string
-	switches        map[string]*switchMotion
-	sliders         map[string]*tabMotion
-	resume          *pausedLocal
-	stopPending     bool
-	settingsVersion uint64
-	changed         uint64
-	background      context.Context
-	shutdown        context.CancelFunc
-	win             atomic.Pointer[mygo.Window]
-	setWin          *mygo.Window
-	editWin         *mygo.Window
-	previewWin      *mygo.Window
-	confirm         *confirmation
+	db             ports.Store
+	root           string
+	secrets        ports.SecretService
+	settingsSvc    *settings.Service
+	providersSvc   *providers.Service
+	kernels        *kernels.Service
+	geo            geo.Manager
+	serviceStatus  *Signal[model.ServiceStatus]
+	serviceChecked time.Time
+	serviceProbing *Signal[bool]
+	core           ports.CoreService
+	cfg            *Signal[model.Settings]
+	library        *Signal[*profile.Library]
+	local          *Signal[engine.State]
+	page, notice   *Signal[string]
+	remote         *Signal[bool]
+	form           *Signal[*draft]
+	order, layout  *Signal[string]
+	metrics        *Signal[*traffic.Metrics]
+	search         *Signal[string]
+	rev            *Signal[uint64]
+	keys           map[string]string
+	switches       map[string]*switchMotion
+	sliders        map[string]*tabMotion
+	resume         *pausedLocal
+	stopPending    bool
+	changed        uint64
+	background     context.Context
+	shutdown       context.CancelFunc
+	win            atomic.Pointer[mygo.Window]
+	setWin         *mygo.Window
+	editWin        *mygo.Window
+	previewWin     *mygo.Window
+	confirm        *confirmation
 	*monitor
 	geoRev          *Signal[int]
 	resourceQuery   *Signal[string]
@@ -115,24 +113,28 @@ type monitor struct {
 	pendingLogs                      *logBuffer
 }
 
-func newMonitor() *monitor {
+func newMonitor(cfg model.Settings) *monitor {
+	column := connection.Column(cfg.ConnectionSort)
+	if column < connection.Host || column > connection.Rule {
+		column = connection.Download
+	}
 	return &monitor{
-		ruleKind:      NewSignal(0),
+		ruleKind:      NewSignal(min(max(cfg.RuleTab, 0), len(ruleTabs)-1)),
 		ruleQuery:     NewSignal(""),
 		inspectionRev: NewSignal(uint64(0)),
-		hideExit:      NewSignal(true),
+		hideExit:      NewSignal(cfg.HideExit),
 		lastChecks:    NewSignal(serviceHistory{}),
 		checkRev:      NewSignal(serviceRevisions{}),
 		nodeRev:       NewSignal(0),
 		homeDelay:     NewSignal[*int](nil),
 		connFrozen:    NewSignal[*traffic.Metrics](nil),
-		connKind:      NewSignal(0),
-		connOrder:     NewSignal(connection.Order{Column: connection.Download, Desc: true}),
+		connKind:      NewSignal(min(max(cfg.ConnectionTab, 0), len(connectionTabs)-1)),
+		connOrder:     NewSignal(connection.Order{Column: column, Desc: cfg.ConnectionDesc}),
 		connFocus:     NewSignal(""),
 		connQuery:     NewSignal(""),
-		logsSource:    NewSignal(0),
-		logsLevel:     NewSignal("全部"),
-		logsFilter:    NewSignal("全部"),
+		logsSource:    NewSignal(min(max(cfg.LogTab, 0), len(logTabs)-1)),
+		logsLevel:     NewSignal(cfg.LogLevel),
+		logsFilter:    NewSignal(cfg.EventFilter),
 		logsQuery:     NewSignal(""),
 		logsFrozen:    NewSignal[*logSnapshot](nil),
 		events:        NewSignalFunc([]engine.Event{}, slices.Equal),
@@ -176,7 +178,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	local.Cleanup(assets)
 	coreSupervisor := service.NewSupervisor(local, serviceManager)
 	core := engine.New(config.New(db.RootDir(), assets), coreSupervisor, host, kernel.Manager{}, db.RootDir(), assets)
-	preferences := settings.New(db, mygoadapter.System{})
+	preferences := settings.New(db, mygoadapter.System{}, cfg)
 	a := &workspace{
 		clock:          NewSignal(time.Now()),
 		secrets:        secrets.New(mygoadapter.Vault{}),
@@ -206,7 +208,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		search:         NewSignal(""),
 		profileDrawer:  NewSignal(false),
 		rev:            NewSignal(uint64(0)),
-		monitor:        newMonitor(),
+		monitor:        newMonitor(cfg),
 		geoRev:         NewSignal(0),
 		resourceQuery:  NewSignal(""),
 		providerItems:  NewSignalFunc(providerList{}, sameProviderRows),
@@ -268,13 +270,18 @@ func (a *workspace) theme(cfg model.Settings) {
 func (a *workspace) preferences() model.Settings {
 	cfg := a.cfg.Peek()
 	cfg.Order, cfg.Layout = a.order.Peek(), a.layout.Peek()
+	cfg.LogLevel, cfg.EventFilter = a.logsLevel.Peek(), a.logsFilter.Peek()
+	cfg.HideExit = a.hideExit.Peek()
+	cfg.RuleTab, cfg.ConnectionTab, cfg.LogTab = a.ruleKind.Peek(), a.connKind.Peek(), a.logsSource.Peek()
+	order := a.connOrder.Peek()
+	cfg.ConnectionSort, cfg.ConnectionDesc = int(order.Column), order.Desc
 	return cfg
 }
 
 func (a *workspace) close() {
 	a.shutdown()
 	a.workers.Wait()
-	if err := a.settingsSvc.Save(context.Background(), a.settingsVersion, a.preferences(), a.openAtLogin, a.openAtLogin); err != nil {
+	if err := a.settingsSvc.Save(context.Background(), a.settings.saveGen+1, a.preferences()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
 	if err := a.core.Stop(); err != nil {

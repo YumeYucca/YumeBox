@@ -60,6 +60,8 @@ const (
 	MaxFontSize     = 22
 )
 
+type Backend struct{ ID, Name, Endpoint string }
+
 type Settings struct {
 	Kernel string
 	Tunnel TunnelSettings
@@ -67,7 +69,16 @@ type Settings struct {
 	Collapsed       bool
 	SidebarWidth    float32
 	Order, Layout   string
+	LogLevel        string
+	EventFilter     string
+	HideExit        bool
+	RuleTab         int
+	ConnectionTab   int
+	LogTab          int
+	ConnectionSort  int
+	ConnectionDesc  bool
 	Network         string
+	RoutingMode     string
 	Port            int
 	UserAgent       string
 	Theme           string
@@ -77,6 +88,7 @@ type Settings struct {
 	FontWeight      int
 	FontSize        int
 	Tray            bool
+	OpenAtLogin     bool
 	AutoStart       bool
 	Schema          int
 	Notify, Restart bool
@@ -85,8 +97,26 @@ type Settings struct {
 
 func Defaults() Settings {
 	return Settings{
-		Tunnel:     TunnelSettings{MTU: 1500, Stack: "gvisor"},
-		Appearance: Appearance{Language: "System"}, Order: "原始顺序", Layout: "卡片", Network: CoreOnly, Port: 7890, Theme: "跟随系统", Material: "system", Accent: "#006DE0", FontWeight: 400, FontSize: DefaultFontSize, Kernel: KernelAlpha, Tray: true, AutoStart: true, SidebarWidth: DefaultSidebarWidth,
+		Tunnel:         TunnelSettings{MTU: 1500, Stack: "gvisor"},
+		Appearance:     Appearance{Language: "System"},
+		Order:          "原始顺序",
+		Layout:         "卡片",
+		LogLevel:       "全部",
+		EventFilter:    "全部",
+		HideExit:       true,
+		ConnectionSort: -1,
+		ConnectionDesc: true,
+		Network:        CoreOnly,
+		Port:           7890,
+		Kernel:         KernelAlpha,
+		Theme:          "跟随系统",
+		Material:       "none",
+		Accent:         "#006DE0",
+		FontWeight:     400,
+		FontSize:       DefaultFontSize,
+		Tray:           true,
+		AutoStart:      true,
+		SidebarWidth:   DefaultSidebarWidth,
 	}
 }
 
@@ -98,8 +128,13 @@ func (s *Settings) Normalize() {
 		s.AutoStart = true
 		s.Schema = 1
 	}
-	if s.Material != "system" && s.Material != "glass" && s.Material != "none" {
-		s.Material = "system"
+	if s.Material != "system" {
+		s.Material = "none"
+	}
+	switch s.RoutingMode {
+	case "rule", "global", "direct":
+	default:
+		s.RoutingMode = "" // Follow the profile until the first explicit selection.
 	}
 	s.Kernel = NormalizeKernel(s.Kernel)
 	if s.FontWeight < 100 || s.FontWeight > 900 {
@@ -115,15 +150,21 @@ func (s *Settings) Normalize() {
 	if s.Network == "TUN · IPv4（实验）" {
 		s.Network = Tun
 	}
+	if !ValidNetwork(s.Network) {
+		s.Network = CoreOnly
+	}
+	if s.Port < 1 || s.Port > 65535 {
+		s.Port = 7890
+	}
 	s.normalizeTunnel()
 }
 
 func (s *Settings) normalizeTunnel() {
 	t := &s.Tunnel
-	if t.MTU == 0 {
+	if t.MTU < 1280 || t.MTU > 9000 {
 		t.MTU = 1500
 	}
-	if t.Stack == "" {
+	if t.Stack != "gvisor" && t.Stack != "mixed" && t.Stack != "system" {
 		t.Stack = "gvisor"
 	}
 }

@@ -3,7 +3,6 @@
 package ui
 
 import (
-	"reflect"
 	"strconv"
 	"strings"
 
@@ -29,7 +28,7 @@ func (a *workspace) newNetworkSettings() *networkSettingsDraft {
 		stack: current.Tunnel.Stack, mtu: strconv.Itoa(current.Tunnel.MTU), ipv6: current.Tunnel.IPv6,
 		port: strconv.Itoa(current.Port), userAgent: current.UserAgent, auto: current.AutoStart,
 		updateOnStart: current.UpdateOnStart, notify: current.Notify, restart: current.Restart,
-		login: a.openAtLogin, tray: current.Tray,
+		login: current.OpenAtLogin, tray: current.Tray,
 	}
 }
 
@@ -40,15 +39,8 @@ func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
 		a.settings.network = d
 	}
 	cfg := a.cfg.Peek()
-	if d.login != a.openAtLogin {
-		if !a.settings.loginPending {
-			a.settings.loginBefore = a.openAtLogin
-			a.settings.loginPending = true
-		}
-		a.openAtLogin = d.login
-		a.scheduleSettingsSave()
-	}
 	next := cfg
+	next.OpenAtLogin = d.login
 	next.UpdateOnStart, next.Notify, next.Restart = d.updateOnStart, d.notify, d.restart
 	if port, err := settings.ParsePort(d.port); err == nil {
 		next.Port = port
@@ -56,11 +48,12 @@ func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
 	next.UserAgent = strings.TrimSpace(d.userAgent)
 	next.Tray, next.AutoStart = d.tray, d.auto
 	if a.tunAvailable(cfg.Kernel) {
+		next.Tunnel.IPv6, next.Tunnel.Stack = d.ipv6, d.stack
 		if size, err := settings.ParseMTU(d.mtu); err == nil {
-			next.Tunnel = model.TunnelSettings{IPv6: d.ipv6, Stack: d.stack, MTU: size}
+			next.Tunnel.MTU = size
 		}
 	}
-	if !reflect.DeepEqual(next, cfg) {
+	if next != cfg {
 		if next.Port != cfg.Port || (model.UsesTun(a.activeNetwork()) && next.Tunnel != cfg.Tunnel) {
 			a.settings.networkRestart = true
 		}
@@ -74,35 +67,62 @@ func (a *workspace) saveNetworkDraft() {
 	a.syncNetworkDraft()
 }
 
-func (a *workspace) settingsNetworkPage(pal *palette) {
+func (a *workspace) networkNumber(pal *palette, key string, draft *string, placeholder string, parse func(string) (int, error)) {
+	value := ui.NewSignal(*draft)
+	ui.Column().Style(s.Gap(4), s.Align(s.End)).Children(func() {
+		textField(key, value, placeholder, 120, pal, func() {
+			*draft = value.Peek()
+			a.saveNetworkDraft()
+		})
+		ui.Dynamic(func() {
+			if _, err := parse(value.Get()); err != nil {
+				ui.Text(a.tr(err.Error())).Style(s.FontSize(fontPx(12)), s.TextColor(pal.danger))
+			}
+		})
+	})
+}
+
+func (a *workspace) systemProxyPage(pal *palette) {
 	d := a.syncNetworkDraft()
-	cfg := a.cfg.Peek()
-	settingsGroup(pal, a.tr("运行模式"), a.tr("系统代理和 TUN 可同时开启。关闭两者后，内核继续运行。"), func() {
-		for _, item := range networkSwitches {
-			item := item
-			label := a.tr(item.title)
-			settingRow(pal, label, "", func() {
-				a.networkSwitch(item.mode, label)
-			})
-		}
+	settingsGroup(pal, "", "", func() {
+		label := a.tr("系统代理")
+		settingRow(pal, label, a.tr("系统代理和 TUN 可同时开启。关闭两者后，内核继续运行。"), func() {
+			a.networkSwitch(model.System, label)
+		})
 	})
 	settingsGroup(pal, a.tr("端口与标识"), "", func() {
 		settingRow(pal, a.tr("监听端口"), a.tr("系统代理、混合端口等统一使用此端口"), func() {
-			textField("port", &d.port, "7890", 120, pal, a.saveNetworkDraft)
+			a.networkNumber(pal, "port", &d.port, "7890", settings.ParsePort)
 		})
 		settingRow(pal, "User-Agent", a.tr("拉取订阅时使用的标识"), func() {
 			textField("ua", &d.userAgent, "mihomo/v1.0", 240, pal, a.saveNetworkDraft)
 		})
 	})
+}
+
+func (a *workspace) tunnelPage(pal *palette) {
+	d := a.syncNetworkDraft()
+	cfg := a.cfg.Peek()
+	settingsGroup(pal, "", "", func() {
+		label := a.tr("虚拟网卡")
+		settingRow(pal, label, a.tr("TUN 模式需要管理员权限或内核服务"), func() {
+			a.networkSwitch(model.Tun, label)
+		})
+		settingRow(pal, a.tr("内核服务"), "", func() {
+			actionBtn("manage-service", a.tr("管理内核服务"), pal).OnClick(func() {
+				a.settings.selectPage("kernel")
+			})
+		})
+	})
 	if a.tunAvailable(cfg.Kernel) {
-		settingsGroup(pal, a.tr("虚拟网卡"), a.tr("TUN 模式需要管理员权限或内核服务"), func() {
+		settingsGroup(pal, "", "", func() {
 			settingRow(pal, a.tr("栈"), "", func() {
 				popup("tun-stack", &d.stack, []string{"gvisor", "mixed", "system"}, func(v string) string {
 					return map[string]string{"gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
 				}, 130, pal)
 			})
 			settingRow(pal, "MTU", "", func() {
-				textField("mtu", &d.mtu, "1500", 90, pal, a.saveNetworkDraft)
+				a.networkNumber(pal, "mtu", &d.mtu, "1500", settings.ParseMTU)
 			})
 			settingRow(pal, "IPv6", "", func() {
 				a.switchControl("tun-ipv6", d.ipv6, "IPv6", func(on bool) { d.ipv6 = on; a.saveNetworkDraft() })
@@ -113,7 +133,6 @@ func (a *workspace) settingsNetworkPage(pal *palette) {
 			settingRow(pal, a.tr("当前内核不支持 TUN"), "", nil)
 		})
 	}
-	a.settingsServicePage(pal)
 }
 
 func (a *workspace) settingsStartupPage(pal *palette) {

@@ -85,7 +85,7 @@ func (a *workspace) runServiceAction(title, toast string, action kernels.Service
 					a.restartAt = time.Time{}
 					a.setNetworkMode(model.WithoutTun(mode))
 				}
-				if a.resume != nil && model.UsesTun(a.resume.settings.Network) {
+				if a.resume != nil && model.UsesTun(a.resume.network) {
 					a.resume = nil
 				}
 			} else if result.Stopped != nil && err == nil && !a.stopPending && ctx.Err() == nil {
@@ -139,6 +139,18 @@ func (a *workspace) settingsServicePage(pal *palette) {
 			Style(s.FontSize(fontPx(12.5)), s.TextColor(pal.textMuted))
 	})
 	settingsGroup(pal, a.tr("内核服务"), "", func() {
+		if job := findJob(a.jobs.Get(), serviceTask); job != nil {
+			message := job.progress.Get()
+			if message == "" {
+				message = job.title
+			}
+			settingRow(pal, a.tr(message), "", nil)
+			return
+		}
+		if a.serviceChecked.IsZero() && a.serviceProbing.Get() {
+			settingRow(pal, a.tr("正在验证内核服务"), "", nil)
+			return
+		}
 		detail := status.Detail
 		if detail == a.serviceStatusText(status) {
 			detail = ""
@@ -161,7 +173,7 @@ func (a *workspace) settingsServicePage(pal *palette) {
 					button = actionBtn("service-restart", a.tr("重启内核服务"), pal)
 				default:
 					button = primaryBtn("service-start", a.tr("启动内核服务"), pal)
-					title = "正在启动内核服务"
+					title, toast = "正在启动内核服务", "运行中"
 				}
 				button.Disabled(a.serviceBlocked(action)).OnClick(func() {
 					a.runServiceAction(a.tr(title), toast, action)
@@ -172,7 +184,7 @@ func (a *workspace) settingsServicePage(pal *palette) {
 			}
 			install := primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.serviceBlocked(kernels.Install))
 			install.OnClick(func() {
-				a.runServiceAction(a.tr("正在安装内核服务"), "内核服务已安装", kernels.Install)
+				a.runServiceAction(a.tr("正在请求管理员权限以安装内核服务"), "内核服务已安装", kernels.Install)
 			})
 		})
 	})

@@ -8,18 +8,19 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/backup"
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/internal/model"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/google/uuid"
 )
 
-type backend = backup.Backend
+type backend = model.Backend
 
 func (a *workspace) saveBackend(id, name string, remove bool) {
-	list := slices.Clone(*a.backends.Peek())
+	previous := *a.backends.Peek()
+	list := slices.Clone(previous)
 	idx := slices.IndexFunc(list, func(item backend) bool { return item.ID == id })
 	if remove {
 		if idx < 0 {
@@ -47,7 +48,7 @@ func (a *workspace) saveBackend(id, name string, remove bool) {
 		}
 	}
 	a.run(backendTask, "保存外部控制器", func(context.Context) (completion, error) {
-		if err := a.db.SaveBackends(list); err != nil {
+		if err := a.db.SaveBackends(previous, list); err != nil {
 			return nil, err
 		}
 		return func() {

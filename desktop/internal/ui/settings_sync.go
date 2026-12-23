@@ -6,10 +6,31 @@ import (
 	"time"
 
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
-// scheduleSettingsSave writes the settings as they are a moment after the
-// last interaction, coalescing rapid changes into one write.
+func (a *workspace) watchDisplaySettings() {
+	for _, option := range []*Signal[string]{a.order, a.layout, a.logsLevel, a.logsFilter} {
+		watchPreference(option, a.scheduleSettingsSave)
+	}
+	for _, tab := range []*Signal[int]{a.ruleKind, a.connKind, a.logsSource} {
+		watchPreference(tab, a.scheduleSettingsSave)
+	}
+	watchPreference(a.hideExit, a.scheduleSettingsSave)
+	watchPreference(a.connOrder, a.scheduleSettingsSave)
+}
+
+func watchPreference[T comparable](value *Signal[T], save func()) {
+	initial := true
+	ui.Watch(value.Get, func(_, _ T) {
+		if !initial {
+			save()
+		}
+		initial = false
+	})
+}
+
 func (a *workspace) scheduleSettingsSave() {
 	a.settings.saveGen++
 	gen := a.settings.saveGen
@@ -17,45 +38,43 @@ func (a *workspace) scheduleSettingsSave() {
 		if a.settings.saveGen != gen || a.background.Err() != nil {
 			return
 		}
-		version := a.settingsVersion
 		next := a.preferences()
-		currentLogin := a.openAtLogin
-		if a.settings.loginPending {
-			currentLogin = a.settings.loginBefore
-		}
-		openAtLogin := a.openAtLogin
-		restart := a.settings.networkRestart
-		a.settings.networkRestart = false
-		a.workers.Add(1)
-		go func() {
-			defer a.workers.Done()
-			err := a.settingsSvc.Save(a.background, version, next, currentLogin, openAtLogin)
+		a.workers.Go(func() {
+			err := a.settingsSvc.Save(a.background, gen, next)
 			a.update(func() {
-				if version != a.settingsVersion {
+				if gen != a.settings.saveGen || a.background.Err() != nil {
 					return
 				}
 				if err != nil {
-					if currentLogin != openAtLogin && a.openAtLogin == openAtLogin {
-						a.openAtLogin = currentLogin
-						if a.settings.network != nil {
-							a.settings.network.login = currentLogin
-						}
+					cfg := a.cfg.Peek()
+					cfg.OpenAtLogin = mygo.App.OpenAtLogin()
+					a.cfg.Set(cfg)
+					if d := a.settings.network; d != nil && d.login != cfg.OpenAtLogin {
+						d.login = cfg.OpenAtLogin
+						a.invalidate()
 					}
-					a.settings.loginPending = false
 					a.problem.Set(err.Error())
 					if a.setWin != nil {
 						a.settings.toast.Set(err.Error())
 					}
 					return
 				}
-				if currentLogin != openAtLogin && a.openAtLogin == openAtLogin {
-					a.settings.loginPending = false
-				}
-				if restart && a.local.Peek().Phase == engine.Running && !a.conflict(runtimeChange) {
-					a.start()
-					a.notice.Set("网络设置已应用，正在重启内核")
-				}
+				a.settings.savedGen = gen
+				a.applyPendingNetwork()
 			})
-		}()
+		})
 	})
+}
+
+// A profile switch or service installation can outlast the debounce interval.
+// Leave the request queued until the runtime is available again.
+func (a *workspace) applyPendingNetwork() {
+	if !a.settings.networkRestart || a.settings.savedGen != a.settings.saveGen || a.activeJob(runtimeChange) != nil {
+		return
+	}
+	a.settings.networkRestart = false
+	if !a.remote.Peek() && a.local.Peek().Phase == engine.Running {
+		a.start()
+		a.notice.Set("网络设置已应用，正在重启内核")
+	}
 }

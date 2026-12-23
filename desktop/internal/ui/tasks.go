@@ -31,7 +31,6 @@ const (
 	stopTask
 	draftTask
 	dialogTask
-	backupTask
 	backendTask
 	checkTask
 	controllerKeyTask
@@ -45,7 +44,6 @@ const (
 
 const (
 	runtimeChange   = runtimeTask | libraryTask
-	restoreTask     = runtimeChange | backupTask | backendTask | draftTask
 	controllerTasks = snapshotTask | providerTask | ruleTask | connectionTask
 )
 

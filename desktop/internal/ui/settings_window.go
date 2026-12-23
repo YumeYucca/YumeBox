@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/backup"
-
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -20,11 +18,9 @@ type settingsWindowState struct {
 	confirm        *confirmation
 	network        *networkSettingsDraft
 	appearance     *appearanceDraft
-	backupPending  *Signal[*backup.Bundle]
 	toast          *Signal[string]
 	saveGen        uint64
-	loginPending   bool
-	loginBefore    bool
+	savedGen       uint64
 	networkRestart bool
 }
 
@@ -48,7 +44,6 @@ func (a *workspace) openSettings(page string) {
 	a.settings.query = ui.NewSignal("")
 	a.settings.network = a.newNetworkSettings()
 	a.settings.appearance = a.appearanceDraft(a.cfg.Peek())
-	a.settings.backupPending = NewSignal[*backup.Bundle](nil)
 	a.settings.toast = NewSignal("")
 	w := mygo.NewWindow(framed(mygo.WindowOptions{
 		Title: a.tr("设置"), Width: 800, Height: 515, MinWidth: 700, MinHeight: 480,
@@ -97,7 +92,7 @@ func (a *workspace) settingsView() {
 		return a.settings.page.Get()
 	})
 	row := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
-	settingsFrameMaterial(row, a.cfg.Peek().Material, pal)
+	settingsFrameMaterial(pal)
 	windowDragStrip()
 	row.Children(func() {
 		top := float32(topBar)
@@ -109,9 +104,11 @@ func (a *workspace) settingsView() {
 				ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(barMid), s.Padding(0, 0, 0, 0)).DragWindow().PassThrough(true)
 			}
 			a.settingsSearch(pal)
-			for _, p := range settingsPages {
-				a.settingsNav(pal, p, active.Get)
-			}
+			ui.Column().Style(s.Gap(5), s.MinHeight(0), s.Overflow(s.Scroll)).Children(func() {
+				for _, p := range settingsPages {
+					a.settingsNav(pal, p, active.Get)
+				}
+			})
 			ui.Spacer()
 			ui.Box().Style(s.Height(1), s.NoShrink(true), s.Margin(2, 8), s.Background(pal.divider))
 			link := ui.ButtonBase().Key("open-data").Label(a.tr("打开数据目录")).Tooltip(a.root).Style(
@@ -141,16 +138,18 @@ func (a *workspace) settingsView() {
 							ui.Dynamic(func() {
 								a.settingsSearchResultsBody(pal, strings.TrimSpace(a.settings.query.Get()))
 							})
-						case "network":
-							a.settingsNetworkPage(pal)
+						case "system-proxy":
+							a.systemProxyPage(pal)
+						case "tun":
+							a.tunnelPage(pal)
+						case "kernel":
+							ui.Dynamic(func() { a.settingsServicePage(pal) })
 						case "controller":
 							a.controllerPage(pal)
 						case "startup":
 							a.settingsStartupPage(pal)
 						case "appearance":
 							a.appearancePage(pal)
-						case "backup":
-							a.backupPage(pal)
 						case "about":
 							a.settingsAboutPage(pal)
 						}
@@ -178,7 +177,7 @@ func pageID(title string) string {
 			return p.id
 		}
 	}
-	return "network"
+	return settingsPages[0].id
 }
 
 func (a *workspace) settingsSearch(pal *palette) {
@@ -187,7 +186,7 @@ func (a *workspace) settingsSearch(pal *palette) {
 }
 
 func (a *workspace) settingsNav(pal *palette, p settingsPage, active func() string) {
-	item := ui.ButtonBase().Key(p.id).Label(a.tr(p.title)).Style(navRow(pal))
+	item := ui.ButtonBase().Key(p.id).Label(a.tr(p.title)).Style(navRow(pal), s.NoShrink(true))
 	item.OnClick(func() { a.settings.selectPage(p.id) })
 	item.Children(func() {
 		navSelection(pal, func() bool { return active() == p.id })

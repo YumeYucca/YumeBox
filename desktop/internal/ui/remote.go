@@ -10,13 +10,12 @@ import (
 	engine "github.com/YumeYucca/YumeBox/internal/features/core"
 	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
 	"github.com/YumeYucca/YumeBox/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
-// The active profile and port belong to the live process, not the next launch defaults.
+// Preserve the actual network switches, not a stale copy of the form.
 type pausedLocal struct {
 	profileID string
-	settings  model.Settings
+	network   string
 }
 
 func (a *workspace) attachRemote() {
@@ -31,9 +30,7 @@ func (a *workspace) attachRemote() {
 	local := a.local.Peek()
 	resume := a.resume
 	if local.Phase == engine.Running {
-		cfg := a.cfg.Peek()
-		cfg.Network, cfg.Port = local.Mode, local.Port
-		resume = &pausedLocal{profileID: local.ProfileID, settings: cfg}
+		resume = &pausedLocal{profileID: local.ProfileID, network: local.Mode}
 	}
 	a.run(runtimeChange, "正在验证后端", func(ctx context.Context) (completion, error) {
 		secret := provided
@@ -87,16 +84,17 @@ func (a *workspace) detach() {
 	if paused == nil {
 		return
 	}
-	lib := *a.library.Peek()
+	previous := a.library.Peek()
+	lib := *previous
+	cfg := a.cfg.Peek()
 	p, ok := lib.Find(paused.profileID)
 	if paused.profileID == "" {
 		p, ok = lib.Current()
-		if ok {
-			paused.settings = a.cfg.Peek()
-		}
 	} else if !ok {
 		a.problem.Set("原本机配置已删除，请选择配置后启动")
 		return
+	} else {
+		cfg.Network = paused.network
 	}
 	key := a.keys[p.ID]
 	a.run(runtimeChange, "恢复暂停的本机配置", func(ctx context.Context) (completion, error) {
@@ -108,16 +106,13 @@ func (a *workspace) detach() {
 		if p.Encrypted() && key == "" {
 			return nil, errors.New("恢复原本机配置需要 AGE 密钥")
 		}
-		publish, err := a.launch(ctx, p, key, paused.settings)
+		publish, err := a.launch(ctx, p, key, cfg)
 		if err != nil {
 			return publish, err
 		}
 		if ok && lib.Active != p.ID {
 			lib.Active = p.ID
-			if err = lib.Validate(); err == nil {
-				err = a.db.SaveProfiles(lib)
-			}
-			if err != nil {
+			if err = a.db.SaveProfiles(*previous, lib); err != nil {
 				stopErr := a.core.Stop()
 				state := a.core.Snapshot()
 				return func() { a.bind(nil, nil, state, false) }, errors.Join(err, stopErr)

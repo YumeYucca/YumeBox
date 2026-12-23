@@ -138,10 +138,7 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 		if ctx.Err() != nil && !reload {
 			return nil, ctx.Err()
 		}
-		if err = l.Validate(); err == nil {
-			err = a.db.SaveProfiles(l)
-		}
-		if err != nil {
+		if err = a.db.SaveProfiles(*previous, l); err != nil {
 			if reload {
 				undo, e := a.launch(a.background, old, oldKey, cfg)
 				return undo, errors.Join(err, e)

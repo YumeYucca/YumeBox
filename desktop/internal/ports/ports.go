@@ -10,48 +10,36 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
-// StateStore is the temporary generic key/value access still used by the UI
-// during migration. New code should use the typed repositories below.
-type StateStore interface {
-	Load(key string, target any) error
-	Save(key string, value any) error
-}
-
 type TrafficStore interface {
 	RecordTraffic(source string, up, down int64) error
 	History(source string, days int) ([]model.Usage, error)
 }
 
-type RestoreStore interface {
-	LoadRestoreSnapshot() (model.Bundle, error)
-	Commit(ctx context.Context, state model.RestoreState) error
-}
-
 // Store is the aggregate persistence port used by the workspace.
 type Store interface {
-	StateStore
 	SettingsStore
 	ProfileStore
 	BackendStore
 	TrafficStore
-	RestoreStore
 	RootDir() string
 	Close() error
 }
 
 type SettingsStore interface {
 	LoadSettings() (model.Settings, error)
-	SaveSettings(model.Settings) error
+	SaveSettings(previous, next model.Settings) error
 }
 
 type ProfileStore interface {
 	LoadProfiles() (model.Library, error)
-	SaveProfiles(model.Library) error
+	SaveProfiles(previous, next model.Library) error
+	LoadSelections(profile string) (map[[32]byte][32]byte, error)
+	SaveSelection(profile string, group, member [32]byte) error
 }
 
 type BackendStore interface {
 	LoadBackends() ([]model.Backend, error)
-	SaveBackends([]model.Backend) error
+	SaveBackends(previous, next []model.Backend) error
 }
 
 type SecretStore interface {

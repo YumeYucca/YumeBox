@@ -400,7 +400,7 @@ func (a *workspace) proxyEmpty(pal *palette, offline bool) {
 	case a.client != nil:
 		title = "节点刷新失败，请重试"
 		action = func() ui.Element {
-			return actionBtn("proxy-retry", a.tr("重试"), pal).OnClick(func() { a.operation("刷新", nil) })
+			return actionBtn("proxy-retry", a.tr("重试"), pal).OnClick(func() { a.operation("刷新", nil, nil) })
 		}
 	case a.local.Get().Phase == engine.Failed:
 		title = "启动失败"
@@ -448,7 +448,6 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 			if active.Peek() {
 				return
 			}
-			a.group.Set(group)
 			a.switchNode(group, node)
 		})
 	}
@@ -580,5 +579,18 @@ func (a *workspace) nodeLatencyChip(pal *palette, group string, member proxy.Mem
 }
 
 func (a *workspace) switchNode(group, node string) {
-	a.operation("切换节点", func(ctx context.Context, c *controller.Client) error { return c.SelectProxy(ctx, group, node) })
+	profileID := a.local.Peek().ProfileID
+	local := !a.remote.Peek() && profileID != ""
+	a.operation("切换节点", func(ctx context.Context, c *controller.Client) error {
+		return c.SelectProxy(ctx, group, node)
+	}, func(next *proxy.Snapshot) (completion, error) {
+		if next.Proxies[group].Now != node {
+			return nil, nil
+		}
+		var err error
+		if local {
+			err = a.db.SaveSelection(profileID, selectionKey(profileID, group), selectionKey(profileID, node))
+		}
+		return func() { a.group.Set(group) }, err
+	})
 }

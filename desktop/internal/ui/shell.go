@@ -31,6 +31,7 @@ func (a *workspace) dashboardView() {
 		})
 	}
 	a.watchServiceChecks()
+	a.watchDisplaySettings()
 	ui.Watch(a.notice.Get, func(notice, _ string) {
 		if notice != "" {
 			ui.OnCleanup(ui.Current().After(4*time.Second, func() { a.notice.Set("") }))

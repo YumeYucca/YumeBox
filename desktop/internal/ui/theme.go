@@ -10,7 +10,6 @@ import (
 	"github.com/YumeYucca/YumeBox/resources"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -214,7 +213,7 @@ func (a *workspace) applySettingsMaterial() {
 }
 
 // The settings sidebar and exposed edges share one surface behind the opaque pane.
-func settingsFrameMaterial(frame ui.Element, mode string, pal *palette) {
+func settingsFrameMaterial(pal *palette) {
 	c := ui.Current()
 	vibrant := c.Vibrancy()
 	c.Root().Style(s.Dynamic(func() s.Attr {
@@ -223,17 +222,6 @@ func settingsFrameMaterial(frame ui.Element, mode string, pal *palette) {
 		}
 		return s.Background(pal.chip)
 	}))
-	frame.MaterialFunc(func() ui.Material {
-		switch mode {
-		case "none":
-			return nil
-		case "system":
-			if vibrant.Get() {
-				return nil
-			}
-		}
-		return glass.Glass{Clarity: 0.35}
-	})
 }
 
 func windowDragStrip() {

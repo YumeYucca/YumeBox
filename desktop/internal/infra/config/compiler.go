@@ -164,6 +164,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		home = filepath.Join(c.Root, "standby")
 		err = os.MkdirAll(home, 0o700)
 		p.Content = []byte("mode: direct\n")
+		settings.RoutingMode = ""
 	} else {
 		home, err = c.prepareHome(p.ID)
 	}

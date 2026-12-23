@@ -21,6 +21,7 @@ func (a *workspace) tick(now time.Time) {
 		}
 		a.refreshTray()
 		a.refreshServiceIfStale()
+		a.applyPendingNetwork()
 	}
 	if a.background.Err() != nil || a.activeJob(runtimeTask) != nil || a.polling {
 		return

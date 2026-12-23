@@ -23,11 +23,12 @@ type settingsPage struct {
 }
 
 var settingsPages = []settingsPage{
-	{"network", "网络", "network port tun dns service proxy 网络 端口 模式 系统代理 服务", lucide.Globe()},
+	{"system-proxy", "系统代理", "system proxy port 系统代理 端口", lucide.Globe()},
+	{"tun", "虚拟网卡", "tun 虚拟网卡", lucide.Shield()},
+	{"kernel", "内核", "mihomo kernel 内核", lucide.Cpu()},
 	{"controller", "控制器", "controller remote backend 控制器 后端 远程 外部", lucide.ServerCog()},
 	{"startup", "启动", "startup launch tray 启动 开机 托盘", lucide.Clock()},
 	{"appearance", "外观", "appearance theme language font 外观 主题 语言 字体 字号 字重", lucide.Paintbrush()},
-	{"backup", "备份", "backup restore export import 备份 恢复 导出", lucide.Files()},
 	{"about", "关于", "about version license 关于 版本 许可", lucide.Info()},
 }
 
