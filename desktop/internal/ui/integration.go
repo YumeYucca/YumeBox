@@ -4,6 +4,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/profile"
 	"github.com/YumeYucca/YumeBox/internal/proxy"
@@ -50,7 +51,8 @@ func (a *workspace) trayMenu() *mygo.Menu {
 	} else if retry := a.restartAt; !retry.IsZero() {
 		items = append(items, invoke(a.tr("取消"), func() {
 			if retry == a.restartAt {
-				a.stop()
+				a.restartAt = time.Time{}
+				a.restartAttempts = 0
 			}
 		}))
 	}

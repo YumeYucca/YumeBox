@@ -77,10 +77,30 @@ func (a *workspace) toggleNetwork(mode string) {
 		return
 	}
 	active := a.activeNetwork()
-	if mode == model.System && active != "" {
+	system, tun := model.UsesSystemProxy(active), model.UsesTun(active)
+	if mode == model.System {
+		system = !system
+	} else {
+		tun = !tun
+	}
+	a.changeNetwork(model.NetworkMode(system, tun))
+}
+
+func (a *workspace) changeNetwork(mode string) {
+	active := a.activeNetwork()
+	if mode == active || a.remote.Peek() {
+		return
+	}
+	a.restartAttempts = 0
+	if active != "" && model.UsesTun(active) == model.UsesTun(mode) {
+		// The desktop can change the system proxy without replacing the kernel.
 		options := a.cfg.Peek().Proxy
-		a.run(runtimeTask, "系统代理", func(ctx context.Context) (completion, error) {
-			state, err := a.core.SetSystemProxy(ctx, !model.UsesSystemProxy(active), options)
+		scope := runtimeTask
+		if mode == model.CoreOnly {
+			scope |= stopTask
+		}
+		a.run(scope, "系统代理", func(ctx context.Context) (completion, error) {
+			state, err := a.core.SetSystemProxy(ctx, model.UsesSystemProxy(mode), options)
 			if err != nil {
 				return nil, err
 			}
@@ -91,10 +111,6 @@ func (a *workspace) toggleNetwork(mode string) {
 			}, err
 		})
 		return
-	}
-	a.restartAttempts = 0
-	if mode == model.Tun {
-		mode = model.NetworkMode(model.UsesSystemProxy(active), !model.UsesTun(active))
 	}
 	a.launchNetwork(mode, false)
 }

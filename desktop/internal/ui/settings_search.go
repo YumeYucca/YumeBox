@@ -37,7 +37,7 @@ var settingsSearchEntries = []settingsSearchEntry{
 	{"controller", "控制其他 Mihomo 实例", "通过外部控制器获取和切换节点，查看连接与流量。不会开放本机控制接口。", []string{"controller", "remote", "远程", "外部"}},
 	{"controller", "控制器地址", "访问密钥", []string{"secret", "url", "密钥"}},
 	{"startup", "开机启动", "登录系统时启动 YumeBox", []string{"login", "自启"}},
-	{"startup", "启动时连接", "启动后自动启动内核", []string{"proxy", "代理"}},
+	{"startup", "启动时连接", "启动时恢复系统代理和 TUN。关闭后仍会加载节点。", []string{"proxy", "代理"}},
 	{"startup", "启动时更新订阅", "启动时检查订阅更新", []string{"update", "更新"}},
 	{"startup", "崩溃后重启", "内核异常退出时自动重启", []string{"restart"}},
 	{"startup", "状态通知", "显示状态变化通知", []string{"notify"}},

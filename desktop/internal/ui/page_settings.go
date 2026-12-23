@@ -126,7 +126,7 @@ func (a *workspace) settingsStartupPage(pal *palette) {
 		}
 		rows := []row{
 			{a.tr("开机启动"), a.tr("登录系统时启动 YumeBox"), &d.login, "login"},
-			{a.tr("启动时连接"), a.tr("启动后自动启动内核"), &d.auto, "auto"},
+			{a.tr("启动时连接"), a.tr("启动时恢复系统代理和 TUN。关闭后仍会加载节点。"), &d.auto, "auto"},
 			{a.tr("启动时更新订阅"), a.tr("启动时检查订阅更新"), &d.updateOnStart, "update"},
 			{a.tr("崩溃后重启"), a.tr("内核异常退出时自动重启"), &d.restart, "restart"},
 			{a.tr("状态通知"), a.tr("显示状态变化通知"), &d.notify, "notify"},

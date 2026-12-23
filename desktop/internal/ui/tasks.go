@@ -195,8 +195,11 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	a.refreshInspection()
 	if previousClient != c {
 		a.providerItems.Set(providerList{})
-		a.expandedGroups.Set(map[string]bool{})
-		a.expandedResults.Set(map[string]bool{})
+		// Switching TUN replaces the controller, but keeps the same local groups.
+		if remote || a.remote.Peek() || local.ProfileID == "" || local.ProfileID != a.local.Peek().ProfileID {
+			a.expandedGroups.Set(map[string]bool{})
+			a.expandedResults.Set(map[string]bool{})
+		}
 	}
 	if c != nil {
 		ctx, cancel := context.WithCancel(a.background)

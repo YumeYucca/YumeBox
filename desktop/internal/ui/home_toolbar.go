@@ -43,13 +43,9 @@ func (a *workspace) homeToolbar(pal *palette, layout ui.Reader[dashboardLayout])
 			return available() - fullWidth - toolbarGap
 		})
 		ui.Show(func() bool { return !external.Get() }, func() {
-			// The standby core cannot enable either network mode without a profile.
 			ui.Show(func() bool {
 				_, ok := a.library.Get().Current()
-				return !ok && a.local.Get().Phase == engine.Running
-			}, func() {
-				toolbarAction(pal, "standby-stop", "square", a.tr("停止代理")).Style(s.TextColor(pal.danger)).
-					Disabled(a.blocked(stopTask)).OnClick(a.stop)
+				return ok
 			}, func() {
 				ui.DynamicOn(compact.Get, func(small bool) { a.networkControls(pal, switches, font, small) })
 			})
@@ -105,10 +101,12 @@ func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout],
 		scope taskScope
 		run   func()
 	}
-	start := &action{a.tr("启动代理"), symbols["power"], pal.toolActive, runtimeChange, a.start}
+	start := &action{a.tr("启动代理"), symbols["power"], pal.toolActive, runtimeChange, func() {
+		a.changeNetwork(a.connectMode())
+	}}
 	stop := &action{a.tr("停止代理"), symbols["square"], pal.danger, stopTask, a.stop}
 	current := ui.NewMemo(func() *action {
-		if a.local.Get().Phase == engine.Running {
+		if local := a.local.Get(); local.Phase == engine.Running && local.Mode != model.CoreOnly {
 			return stop
 		}
 		return start
@@ -126,7 +124,7 @@ func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout],
 		headerPill(layout).Key("home-network").Label(title).Tooltip(func() string {
 			mode := a.local.Get().Mode
 			if current.Get() == start {
-				mode = a.cfg.Get().Network
+				mode = a.connectMode()
 			}
 			return title() + " · " + a.networkLabel(mode)
 		}).Style(pal.toolButton(), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion})).

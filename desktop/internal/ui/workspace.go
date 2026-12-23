@@ -61,6 +61,7 @@ type workspace struct {
 	switches       map[string]*switchMotion
 	sliders        map[string]*tabMotion
 	resume         *pausedLocal
+	lastNetwork    string
 	stopPending    bool
 	changed        uint64
 	background     context.Context
@@ -179,6 +180,12 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	coreSupervisor := service.NewSupervisor(local, serviceManager)
 	core := engine.New(config.New(db.RootDir(), assets), coreSupervisor, host, kernel.Manager{}, db.RootDir(), assets)
 	preferences := settings.New(db, mygoadapter.System{}, cfg)
+	// Keep the saved switches for an explicit Start. Profile reloads use the
+	// session mode, so a subscription update cannot reconnect a paused proxy.
+	lastNetwork := cfg.Network
+	if !cfg.AutoStart {
+		cfg.Network = model.CoreOnly
+	}
 	// Keep the remote credential out of the settings passed to the local core.
 	session := newSession(cfg.ControllerAddress, cfg.ControllerSecret)
 	cfg.ControllerSecret = ""
@@ -200,6 +207,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		cfg:               NewSignal(cfg),
 		library:           NewSignal(&library),
 		local:             NewSignal(engine.State{Phase: engine.Idle}),
+		lastNetwork:       lastNetwork,
 		page:              NewSignal("首页"),
 		notice:            NewSignal(""),
 		remote:            NewSignal(cfg.ControllerEnabled),

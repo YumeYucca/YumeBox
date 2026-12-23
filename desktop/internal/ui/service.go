@@ -55,21 +55,21 @@ func (a *workspace) serviceStatusText(status model.ServiceStatus) string {
 	}
 }
 
-func serviceScope(action kernels.ServiceAction, local model.State) taskScope {
+func serviceScope(local model.State) taskScope {
 	scope := runtimeTask | serviceTask
-	if action != kernels.Uninstall && kernels.Managed(local) {
+	if kernels.Managed(local) {
 		scope |= libraryTask // relaunch reads the selected profile
 	}
 	return scope
 }
 
-func (a *workspace) serviceBlocked(action kernels.ServiceAction) func() bool {
-	return func() bool { return a.running(serviceScope(action, a.local.Get())) }
+func (a *workspace) serviceBlocked() bool {
+	return a.running(serviceScope(a.local.Get()))
 }
 
 func (a *workspace) runServiceAction(action kernels.ServiceAction, title, toast string) {
 	local := a.local.Peek()
-	a.run(serviceScope(action, local), a.tr(title), func(ctx context.Context) (completion, error) {
+	a.run(serviceScope(local), a.tr(title), func(ctx context.Context) (completion, error) {
 		result, err := a.kernels.ChangeService(ctx, action, local)
 		return func() {
 			a.serviceStatus.Set(result.Status)
@@ -78,6 +78,7 @@ func (a *workspace) runServiceAction(action kernels.ServiceAction, title, toast 
 				a.bind(nil, nil, *result.Stopped, false)
 			}
 			if result.Uninstalled {
+				a.lastNetwork = model.WithoutTun(a.lastNetwork)
 				if mode := a.cfg.Peek().Network; model.UsesTun(mode) {
 					a.restartAt = time.Time{}
 					a.setNetworkMode(model.WithoutTun(mode))
@@ -85,7 +86,8 @@ func (a *workspace) runServiceAction(action kernels.ServiceAction, title, toast 
 				if a.resume != nil {
 					a.resume.network = model.WithoutTun(a.resume.network)
 				}
-			} else if result.Stopped != nil && err == nil && !a.stopPending && ctx.Err() == nil {
+			}
+			if result.Stopped != nil && err == nil && !a.stopPending && ctx.Err() == nil {
 				a.launchCurrent()
 			}
 			if err == nil {
@@ -109,25 +111,25 @@ func (a *workspace) confirmServiceUninstall() {
 func (a *workspace) serviceControls(pal *palette, status model.ServiceStatus) {
 	switch {
 	case !status.Installed:
-		primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.serviceBlocked(kernels.Install)).OnClick(func() {
+		primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.serviceBlocked).OnClick(func() {
 			a.runServiceAction(kernels.Install, "正在请求管理员权限以安装内核服务", "内核服务已安装")
 		})
 		return
 	case status.NeedsRepair:
-		primaryBtn("service-repair", a.tr("修复内核服务"), pal).Disabled(a.serviceBlocked(kernels.Install)).OnClick(func() {
+		primaryBtn("service-repair", a.tr("修复内核服务"), pal).Disabled(a.serviceBlocked).OnClick(func() {
 			a.runServiceAction(kernels.Install, "正在请求管理员权限以修复内核服务", "内核服务已修复")
 		})
 	case status.Ready():
-		actionBtn("service-restart", a.tr("重启内核服务"), pal).Disabled(a.serviceBlocked(kernels.Restart)).OnClick(func() {
+		actionBtn("service-restart", a.tr("重启内核服务"), pal).Disabled(a.serviceBlocked).OnClick(func() {
 			a.runServiceAction(kernels.Restart, "正在重启内核服务", "内核服务已重启")
 		})
 	default:
-		primaryBtn("service-start", a.tr("启动内核服务"), pal).Disabled(a.serviceBlocked(kernels.Restart)).OnClick(func() {
+		primaryBtn("service-start", a.tr("启动内核服务"), pal).Disabled(a.serviceBlocked).OnClick(func() {
 			a.runServiceAction(kernels.Restart, "正在启动内核服务", "运行中")
 		})
 	}
 	actionBtn("service-uninstall", a.tr("卸载内核服务"), pal).
-		Disabled(a.serviceBlocked(kernels.Uninstall)).OnClick(a.confirmServiceUninstall)
+		Disabled(a.serviceBlocked).OnClick(a.confirmServiceUninstall)
 }
 
 func (a *workspace) settingsServicePage(pal *palette) {

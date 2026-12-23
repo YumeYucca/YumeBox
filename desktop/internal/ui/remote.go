@@ -114,6 +114,8 @@ func (a *workspace) detach() {
 	paused := a.resume
 	a.resume = nil
 	if paused == nil {
+		// A session opened in controller mode has no paused local instance.
+		a.launchCurrent()
 		return
 	}
 	previous := a.library.Peek()

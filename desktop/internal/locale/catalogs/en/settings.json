@@ -37,7 +37,7 @@
   "端口范围为 1–65535": "Port must be 1–65535",
   "TUN MTU 范围为 1280–9000": "MTU must be 1280–9000",
   "系统代理、混合端口等统一使用此端口": "The system proxy and mixed listener share this port.",
-  "启动后自动启动内核": "Start the core when YumeBox opens",
+  "启动时恢复系统代理和 TUN。关闭后仍会加载节点。": "Restore system proxy and TUN settings on launch. Nodes still load when this is off.",
   "启动时检查订阅更新": "Check for subscription updates on launch",
   "内核异常退出时自动重启": "Restart the core automatically after a crash",
   "显示状态变化通知": "Show notifications when the status changes",

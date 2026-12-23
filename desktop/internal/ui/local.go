@@ -109,11 +109,16 @@ func (a *workspace) launchNetwork(mode string, update bool) {
 	previousMode := cfg.Network
 	cfg.Network = mode
 	title := "启动内核"
+	scope := runtimeChange
 	if a.local.Peek().Phase == engine.Running {
 		title = "重新加载配置"
+		if mode == model.CoreOnly && model.UsesTun(a.local.Peek().Mode) {
+			scope |= stopTask
+			title = "正在停止"
+		}
 	}
 	retry := a.restartAttempts > 0
-	a.run(runtimeChange, title, func(ctx context.Context) (completion, error) {
+	a.run(scope, title, func(ctx context.Context) (completion, error) {
 		if p.Encrypted() && key == "" {
 			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID)); e == nil {
 				key = stored
@@ -160,9 +165,19 @@ func (a *workspace) launchNetwork(mode string, update bool) {
 }
 
 func (a *workspace) setNetworkMode(mode string) {
+	if mode != model.CoreOnly {
+		a.lastNetwork = mode
+	}
 	next := a.cfg.Peek()
 	next.Network = mode
 	a.cfg.Set(next)
+}
+
+func (a *workspace) connectMode() string {
+	if a.lastNetwork == model.CoreOnly {
+		return model.System
+	}
+	return a.lastNetwork
 }
 
 func (a *workspace) stop() {
@@ -179,9 +194,5 @@ func (a *workspace) stop() {
 		a.detach()
 		return
 	}
-	a.run(runtimeTask|stopTask, "正在停止", func(ctx context.Context) (completion, error) {
-		err := a.core.Stop()
-		state := a.core.Snapshot()
-		return func() { a.bind(nil, nil, state, false) }, err
-	})
+	a.changeNetwork(model.CoreOnly)
 }

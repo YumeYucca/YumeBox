@@ -55,9 +55,5 @@ func (a *workspace) startup() {
 	cfg := a.cfg.Peek()
 	p, ok := a.library.Peek().Current()
 	update := ok && cfg.UpdateOnStart && p.Remote()
-	if cfg.AutoStart {
-		a.launchNetwork(cfg.Network, update)
-	} else if update {
-		a.updateProfile(p)
-	}
+	a.launchNetwork(cfg.Network, update)
 }
