@@ -12,6 +12,14 @@ import (
 
 const vaultService = "com.github.yumeyucca.yumebox"
 
+// Both mygo dev and mygo build populate the package version.
+func BuildLabel() string {
+	if mg.IsDev() || !mg.App.IsPackaged() {
+		return "Development"
+	}
+	return "Release " + mg.App.Version()
+}
+
 type Vault struct{}
 
 func vaultError(err error) error {

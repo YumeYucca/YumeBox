@@ -187,7 +187,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		secrets:           secrets.New(mygoadapter.Vault{}),
 		settingsSvc:       preferences,
 		providersSvc:      providers.New(),
-		kernels:           kernels.New(kernel.Manager{}, assets, core, serviceManager),
+		kernels:           kernels.New(kernel.Manager{}, assets, core, serviceManager, preferences),
 		geo:               geo.Manager{Root: db.RootDir(), Assets: assets},
 		serviceProbing:    NewSignal(false),
 		serviceStatus:     NewSignal(model.ServiceStatus{Supported: service.Supported()}),

@@ -106,6 +106,12 @@ func (s *Service) SaveNetwork(mode string) error {
 	return s.updateRuntime(func(next *model.Settings) { next.Network = mode })
 }
 
+func (s *Service) DisableTun() error {
+	return s.updateRuntime(func(next *model.Settings) {
+		next.Network = model.WithoutTun(next.Network)
+	})
+}
+
 func (s *Service) SaveRoutingMode(mode string) error {
 	return s.updateRuntime(func(next *model.Settings) { next.RoutingMode = mode })
 }

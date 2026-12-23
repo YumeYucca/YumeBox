@@ -18,5 +18,19 @@
   "正在请求管理员权限以修复内核服务": "Requesting administrator access to repair the kernel service",
   "正在验证内核服务": "Verifying kernel service",
   "已取消管理员授权": "Administrator authorization canceled",
-  "管理员授权被拒绝": "Administrator authorization denied"
+  "管理员授权被拒绝": "Administrator authorization denied",
+  "重启内核服务": "Restart kernel service",
+  "正在重启内核服务": "Restarting kernel service",
+  "内核服务已重启": "Kernel service restarted",
+  "卸载内核服务": "Uninstall kernel service",
+  "卸载内核服务？": "Uninstall kernel service?",
+  "卸载": "Uninstall",
+  "正在卸载内核服务": "Uninstalling kernel service",
+  "内核服务已卸载": "Kernel service uninstalled",
+  "管理内核服务": "Manage kernel service",
+  "启动内核服务": "Start kernel service",
+  "卸载会停止服务托管的内核，并关闭 TUN。": "Uninstalling stops the managed kernel and turns off TUN.",
+  "修复内核服务": "Repair kernel service",
+  "内核服务已修复": "Kernel service repaired",
+  "仅 TUN 需要内核服务。开启 TUN 时会自动安装、启动或修复服务。": "Only TUN requires the kernel service. Enabling TUN automatically installs, starts, or repairs the service as needed."
 }

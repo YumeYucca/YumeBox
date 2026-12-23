@@ -33,7 +33,7 @@ var settingsSearchEntries = []settingsSearchEntry{
 	{"tun", "自动路由", "严格路由", []string{"auto-route", "strict-route"}},
 	{"tun", "自动检测出口网卡", "虚拟网卡", []string{"auto-detect-interface"}},
 	{"tun", "DNS 劫持", "排除路由", []string{"dns-hijack", "route-exclude-address", "CIDR"}},
-	{"kernel", "安装内核服务", "内核服务", []string{"service", "install", "管理员"}},
+	{"kernel", "内核服务", "管理内核服务", []string{"service", "install", "start", "restart", "repair", "uninstall", "安装", "启动", "重启", "修复", "卸载", "管理员"}},
 	{"controller", "控制其他 Mihomo 实例", "通过外部控制器获取和切换节点，查看连接与流量。不会开放本机控制接口。", []string{"controller", "remote", "远程", "外部"}},
 	{"controller", "控制器地址", "访问密钥", []string{"secret", "url", "密钥"}},
 	{"startup", "开机启动", "登录系统时启动 YumeBox", []string{"login", "自启"}},

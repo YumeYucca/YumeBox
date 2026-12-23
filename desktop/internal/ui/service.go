@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/features/kernels"
+	mygoadapter "github.com/YumeYucca/YumeBox/internal/infra/mygo"
 	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
@@ -54,38 +55,85 @@ func (a *workspace) serviceStatusText(status model.ServiceStatus) string {
 	}
 }
 
-func serviceScope(local model.State) taskScope {
+func serviceScope(action kernels.ServiceAction, local model.State) taskScope {
 	scope := runtimeTask | serviceTask
-	if kernels.Managed(local) {
+	if action != kernels.Uninstall && kernels.Managed(local) {
 		scope |= libraryTask // relaunch reads the selected profile
 	}
 	return scope
 }
 
-func (a *workspace) installService() {
+func (a *workspace) serviceBlocked(action kernels.ServiceAction) func() bool {
+	return func() bool { return a.running(serviceScope(action, a.local.Get())) }
+}
+
+func (a *workspace) runServiceAction(action kernels.ServiceAction, title, toast string) {
 	local := a.local.Peek()
-	a.run(serviceScope(local), a.tr("正在请求管理员权限以安装内核服务"), func(ctx context.Context) (completion, error) {
-		result, err := a.kernels.Install(ctx, local)
+	a.run(serviceScope(action, local), a.tr(title), func(ctx context.Context) (completion, error) {
+		result, err := a.kernels.ChangeService(ctx, action, local)
 		return func() {
 			a.serviceStatus.Set(result.Status)
 			a.serviceChecked = time.Now()
 			if result.Stopped != nil {
 				a.bind(nil, nil, *result.Stopped, false)
-				if err == nil && !a.stopPending && ctx.Err() == nil {
-					a.launchCurrent()
+			}
+			if result.Uninstalled {
+				if mode := a.cfg.Peek().Network; model.UsesTun(mode) {
+					a.restartAt = time.Time{}
+					a.setNetworkMode(model.WithoutTun(mode))
 				}
+				if a.resume != nil {
+					a.resume.network = model.WithoutTun(a.resume.network)
+				}
+			} else if result.Stopped != nil && err == nil && !a.stopPending && ctx.Err() == nil {
+				a.launchCurrent()
 			}
 			if err == nil {
-				a.settings.toast.Set(a.tr("内核服务已安装"))
+				a.settings.toast.Set(a.tr(toast))
 			}
 		}, err
 	})
 }
 
+func (a *workspace) confirmServiceUninstall() {
+	a.settings.confirm = &confirmation{
+		open: true, title: a.tr("卸载内核服务？"), detail: a.tr("卸载会停止服务托管的内核，并关闭 TUN。"),
+		action: a.tr("卸载"),
+		run: func() {
+			a.runServiceAction(kernels.Uninstall, "正在卸载内核服务", "内核服务已卸载")
+		},
+	}
+	a.invalidate()
+}
+
+func (a *workspace) serviceControls(pal *palette, status model.ServiceStatus) {
+	switch {
+	case !status.Installed:
+		primaryBtn("service-install", a.tr("安装内核服务"), pal).Disabled(a.serviceBlocked(kernels.Install)).OnClick(func() {
+			a.runServiceAction(kernels.Install, "正在请求管理员权限以安装内核服务", "内核服务已安装")
+		})
+		return
+	case status.NeedsRepair:
+		primaryBtn("service-repair", a.tr("修复内核服务"), pal).Disabled(a.serviceBlocked(kernels.Install)).OnClick(func() {
+			a.runServiceAction(kernels.Install, "正在请求管理员权限以修复内核服务", "内核服务已修复")
+		})
+	case status.Ready():
+		actionBtn("service-restart", a.tr("重启内核服务"), pal).Disabled(a.serviceBlocked(kernels.Restart)).OnClick(func() {
+			a.runServiceAction(kernels.Restart, "正在重启内核服务", "内核服务已重启")
+		})
+	default:
+		primaryBtn("service-start", a.tr("启动内核服务"), pal).Disabled(a.serviceBlocked(kernels.Restart)).OnClick(func() {
+			a.runServiceAction(kernels.Restart, "正在启动内核服务", "运行中")
+		})
+	}
+	actionBtn("service-uninstall", a.tr("卸载内核服务"), pal).
+		Disabled(a.serviceBlocked(kernels.Uninstall)).OnClick(a.confirmServiceUninstall)
+}
+
 func (a *workspace) settingsServicePage(pal *palette) {
 	a.refreshServiceIfStale()
 	status := a.serviceStatus.Get()
-	settingsGroup(pal, a.tr("内核服务"), "", func() {
+	settingsGroup(pal, a.tr("内核服务"), a.tr("仅 TUN 需要内核服务。开启 TUN 时会自动安装、启动或修复服务。"), func() {
 		if job := findJob(a.jobs.Get(), serviceTask); job != nil {
 			message := job.progress.Get()
 			if message == "" {
@@ -104,14 +152,13 @@ func (a *workspace) settingsServicePage(pal *palette) {
 		}
 		if detail != "" {
 			detail = a.tr(detail)
+		} else if status.Ready() {
+			// A successful probe verifies the service bundle matches this app.
+			detail = mygoadapter.BuildLabel()
 		}
 		var control func()
-		if status.Supported && !status.Installed {
-			control = func() {
-				primaryBtn("service-install", a.tr("安装内核服务"), pal).
-					Disabled(func() bool { return a.running(serviceScope(a.local.Get())) }).
-					OnClick(a.installService)
-			}
+		if status.Supported {
+			control = func() { a.serviceControls(pal, status) }
 		}
 		settingRow(pal, a.tr(a.serviceStatusText(status)), detail, control)
 	})

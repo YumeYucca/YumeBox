@@ -18,6 +18,10 @@ func ValidNetwork(mode string) bool {
 func UsesTun(mode string) bool         { return mode == Tun || mode == SystemTun }
 func UsesSystemProxy(mode string) bool { return mode == System || mode == SystemTun }
 
+func WithoutTun(mode string) string {
+	return NetworkMode(UsesSystemProxy(mode), false)
+}
+
 func NetworkMode(system, tun bool) string {
 	switch {
 	case system && tun:
@@ -110,7 +114,7 @@ func Defaults() Settings {
 		HideExit:          true,
 		ConnectionSort:    -1,
 		ConnectionDesc:    true,
-		Network:           CoreOnly,
+		Network:           System,
 		Port:              7890,
 		Theme:             "跟随系统",
 		Material:          "none",

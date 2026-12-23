@@ -88,12 +88,24 @@ func (m *Manager) ensureReady(ctx context.Context) error {
 		return m.Install(ctx)
 	default:
 		m.progress(ctx, "正在启动内核服务")
-		return m.runElevated(ctx, "restart")
+		return m.Restart(ctx)
 	}
 }
 
 func (m *Manager) Install(ctx context.Context) error {
 	return m.runElevated(ctx, "install")
+}
+
+func (m *Manager) Restart(ctx context.Context) error {
+	return m.runElevated(ctx, "restart")
+}
+
+func (m *Manager) Uninstall(ctx context.Context) error {
+	if err := m.runElevated(ctx, "uninstall"); err != nil {
+		return err
+	}
+	_ = os.Remove(TokenPath(m.UserRoot))
+	return nil
 }
 
 func (m *Manager) runElevated(ctx context.Context, action string) error {
@@ -103,8 +115,10 @@ func (m *Manager) runElevated(ctx context.Context, action string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := ensureToken(m.UserRoot); err != nil {
-		return fmt.Errorf("创建服务令牌失败 · %w", err)
+	if action != "uninstall" {
+		if _, err := ensureToken(m.UserRoot); err != nil {
+			return fmt.Errorf("创建服务令牌失败 · %w", err)
+		}
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -122,6 +136,9 @@ func (m *Manager) runElevated(ctx context.Context, action string) error {
 			return fmt.Errorf("%w · %s", err, text)
 		}
 		return err
+	}
+	if action == "uninstall" {
+		return nil
 	}
 	// An administrator can reach a pipe that denies the desktop user.
 	// Confirm readiness from the same session that will launch the kernel.

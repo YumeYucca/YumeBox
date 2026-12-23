@@ -15,6 +15,7 @@ type settingsWindowState struct {
 	page, query    *ui.Signal[string]
 	searchRef      ui.Element
 	scrolls        pageScrolls
+	confirm        *confirmation
 	network        *networkSettingsDraft
 	appearance     *appearanceDraft
 	toast          *Signal[string]
@@ -57,6 +58,7 @@ func (a *workspace) openSettings(page string) {
 	w.OnClosed(func() {
 		if a.setWin == w {
 			a.setWin = nil
+			a.settings.confirm = nil
 		}
 	})
 	w.Show()
@@ -158,6 +160,7 @@ func (a *workspace) settingsView() {
 			})
 		})
 	})
+	confirmDialog(pal, &a.settings.confirm)
 }
 
 func settingsBackward(next, prev string) bool {

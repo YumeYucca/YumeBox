@@ -92,6 +92,8 @@ type KernelSupervisor interface {
 type ServiceControl interface {
 	Status() model.ServiceStatus
 	Install(ctx context.Context) error
+	Restart(ctx context.Context) error
+	Uninstall(ctx context.Context) error
 }
 
 // CoreService is the kernel lifecycle surface consumed by the UI and features.

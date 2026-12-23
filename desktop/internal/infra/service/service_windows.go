@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	mygoadapter "github.com/YumeYucca/YumeBox/internal/infra/mygo"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
@@ -91,23 +92,25 @@ func installOSService(exe string, cfg installConfig) error {
 	if err != nil {
 		return err
 	}
+	config := mgr.Config{
+		DisplayName:  "YumeBox Kernel Service (" + mygoadapter.BuildLabel() + ")",
+		Description:  "Runs Mihomo Alpha with system privileges for YumeBox TUN mode.",
+		StartType:    mgr.StartAutomatic,
+		ErrorControl: mgr.ErrorNormal,
+	}
 	if service != nil {
 		current, err := service.Config()
 		if err != nil {
 			return err
 		}
 		current.BinaryPathName = syscall.EscapeArg(exe) + " --service"
-		current.StartType = mgr.StartAutomatic
+		current.DisplayName = config.DisplayName
+		current.Description = config.Description
+		current.StartType = config.StartType
 		if err := service.UpdateConfig(current); err != nil {
 			return err
 		}
 		return service.Start()
-	}
-	config := mgr.Config{
-		DisplayName:  "YumeBox Kernel Service",
-		Description:  "Runs the YumeBox Mihomo kernel with system privileges for TUN mode.",
-		StartType:    mgr.StartAutomatic,
-		ErrorControl: mgr.ErrorNormal,
 	}
 	service, err = m.CreateService(windowsServiceName, exe, config, "--service")
 	if err != nil {
