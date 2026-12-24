@@ -1,22 +1,3 @@
-diff --git a/clash-lib/src/app/dns/dns_client.rs b/clash-lib/src/app/dns/dns_client.rs
-index 73b2824..d995742 100644
---- a/clash-lib/src/app/dns/dns_client.rs
-+++ b/clash-lib/src/app/dns/dns_client.rs
-@@ -869,9 +869,13 @@ async fn dns_stream_builder(
-     addr: net::SocketAddr,
-     iface: Option<OutboundInterface>,
- ) -> Result<(client::Client<DnsRuntimeProvider>, JoinHandle<()>), Error> {
-+    let father: crate::app::dns::ThreadSafeDNSResolver = match &opts.father {
-+        Some(father) => father.clone(),
-+        None => Arc::new(dns::SystemResolver::new(false)?),
-+    };
-     let runtime = DnsRuntimeProvider::new(
-         opts.proxy.clone(),
--        Arc::new(dns::SystemResolver::new(false)?),
-+        father,
-         iface,
-         opts.fw_mark,
-         opts.rule_dispatch.clone(),
 diff --git a/clash-lib/src/lib.rs b/clash-lib/src/lib.rs
 index 865d50f..1f854d1 100644
 --- a/clash-lib/src/lib.rs
