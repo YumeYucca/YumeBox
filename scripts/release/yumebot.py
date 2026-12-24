@@ -1,62 +1,119 @@
-"""Send the complete verified build via the loopback Telegram Bot API in --local mode."""
+"""Send one preview followed by captionless package albums via the local Telegram Bot API."""
+
 import json
 import os
-from pathlib import Path
+import re
 import time
 import urllib.error
 import urllib.request
+from html import escape
+from pathlib import Path
 
-from assets import check_files, checksums, groups
+from assets import check_files, groups
 
 
-HINTS = {
-    'Android': 'ARM64 · builtin includes Geo; external is the smaller update.',
-    'Windows': 'x64 / ARM64 · setup EXE or portable ZIP. Extract the entire ZIP before running.',
-    'Linux': 'x64 / ARM64 · DEB, RPM, tar.gz or AppImage. Mark the AppImage executable first.',
-    'macOS': 'Intel / Apple silicon / Universal · DMG, PKG or zipped app.',
-}
+def preview(version, channel):
+    photo = Path('website/images/brand/project-preview.webp').resolve(strict=True)
+    run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    run = escape(run)
+    if channel == 'nightly':
+        lines = ['<b>YumeBox Nightly</b>', '', '⚠️ Nightly builds may be unstable. Use with caution.']
+    else:
+        lines = [f"<b>YumeBox {escape(version['name'])} ({version['code']})</b>"]
+    lines.extend([
+        '',
+        '<b>GitHub Actions</b>',
+        f'<a href="{run}">{run}</a>',
+        '',
+        '<b>Choose an APK variant</b>',
+        '• <code>builtin</code>: includes Geo data, recommended for first install',
+        '• <code>external</code>: smaller, recommended for updates',
+        '• Both variants are functionally identical',
+    ])
+    return {'photo': photo.as_uri(), 'caption': '\n'.join(lines), 'parse_mode': 'HTML'}
 
 
 def albums(directory, version, channel):
     packages = groups(version, channel)
     check_files(directory, [name for names in packages.values() for name in names])
-    result = []
+    result = {}
     for platform, names in packages.items():
-        manifest = directory / f'SHA256SUMS-{platform}.txt'
-        checksums(directory, names, manifest)
-        paths = [directory / name for name in names] + [manifest]
+        paths = [directory / name for name in names]
         if not 2 <= len(paths) <= 10 or any(p.stat().st_size > 2000 * 1024 * 1024 for p in paths):
             raise ValueError(f'{platform} exceeds Telegram album limits')
-        # The bot server runs on this runner. Never buffer multi-GB multipart bodies in Python.
-        media = [{'type': 'document', 'media': p.resolve().as_uri()} for p in paths]
-        media[0]['caption'] = (f"YumeBox {version['name']} ({version['code']}) · {channel.title()} · {platform}\n"
-                               + HINTS[platform])
-        result.append((platform, media))
+        # The local Bot API reads the files directly, including packages larger than 50 MB.
+        result[platform] = {'media': [{'type': 'document', 'media': p.resolve().as_uri()} for p in paths]}
     return result
 
 
-def send(media):
-    url = f"http://127.0.0.1:8081/bot{os.environ['BOT_TOKEN']}/sendMediaGroup"
-    data = {'chat_id': os.environ['CHAT_ID'], 'media': media}
+def retry_after(reply):
+    if reply.get('error_code') == 429:
+        return reply.get('parameters', {}).get('retry_after')
+    # The local API can wrap flood control in a 400 on the first album item.
+    match = re.fullmatch(
+        r'Bad Request: failed to send message #1 with the error message "Too Many Requests: retry after (\d+)"',
+        reply.get('description', ''),
+        re.IGNORECASE,
+    )
+    return int(match[1]) if match else None
+
+
+def send(payload, receipt):
+    method = 'sendPhoto' if 'photo' in payload else 'sendMediaGroup'
+    url = f"http://127.0.0.1:8081/bot{os.environ['BOT_TOKEN']}/{method}"
+    data = {'chat_id': os.environ['CHAT_ID'], **payload}
     if os.getenv('MESSAGE_THREAD_ID'):
         data['message_thread_id'] = int(os.environ['MESSAGE_THREAD_ID'])
     request = urllib.request.Request(url, data=json.dumps(data).encode(), headers={'Content-Type': 'application/json'})
     for attempt in range(3):
+        # A lost response is not proof of rejection. Never replay an ambiguous upload.
+        receipt.write_text('pending')
         try:
             with urllib.request.urlopen(request, timeout=1800) as response:
                 reply = json.load(response)
         except urllib.error.HTTPError as error:
             reply = json.load(error)
-        if reply.get('ok') and len(reply['result']) == len(media):
+        if reply.get('ok'):
+            messages = (reply['result'],) if method == 'sendPhoto' else reply['result']
+            expected = 1 if method == 'sendPhoto' else len(payload['media'])
+            if len(messages) != expected or not all(m.get('message_id') for m in messages):
+                raise RuntimeError(f'Incomplete Telegram response for {receipt.name}')
+            receipt.write_text('sent')
             return
-        # Only Telegram's explicit flood-control rejection is safe to retry.
-        delay = reply.get('parameters', {}).get('retry_after')
-        if reply.get('error_code') != 429 or not delay or attempt == 2:
-            raise RuntimeError(f"Telegram rejected album: {reply.get('description', 'incomplete response')}")
-        time.sleep(delay + 1)
+        delay = retry_after(reply)
+        if delay:
+            receipt.unlink()
+            if attempt < 2:
+                time.sleep(delay + 1)
+                continue
+        raise RuntimeError(f"Telegram rejected {receipt.name}: {reply.get('description', 'unknown error')}")
+
+
+def main():
+    version = json.loads(os.environ['YUME_VERSION'])
+    channel = os.environ['CHANNEL']
+    # Validate the entire release before announcing it. Telegram accepts at most ten documents per album.
+    messages = {'preview': preview(version, channel), **albums(Path('publish'), version, channel)}
+    progress = Path('telegram-progress') / os.environ['GITHUB_RUN_ID']
+    progress.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for name, payload in messages.items():
+        receipt = progress / name
+        if receipt.exists():
+            if receipt.read_text() != 'sent':
+                raise RuntimeError(f'Unconfirmed Telegram delivery: {name}. Check the chat before resending.')
+            continue
+        # Each document counts toward the group limit of 20 messages per minute.
+        size = len(payload['media']) if 'media' in payload else 1
+        if count + size > 20:
+            time.sleep(61)
+            count = 0
+        elif count:
+            time.sleep(1)
+        send(payload, receipt)
+        count += size
+        print(f'Sent {name}', flush=True)
 
 
 if __name__ == '__main__':
-    for platform, media in albums(Path('publish'), json.loads(os.environ['YUME_VERSION']), os.environ['CHANNEL']):
-        send(media)
-        print(f'Sent {platform}: {len(media) - 1} packages and SHA-256 checksums', flush=True)
+    main()

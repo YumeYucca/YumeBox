@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   notify:
+    name: Send
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -34,7 +35,15 @@ jobs:
           pattern: packages-*
           merge-multiple: true
           path: publish
+      - name: Restore Telegram delivery receipts from this run
+        if: github.run_attempt > 1
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: telegram-progress-*
+          merge-multiple: true
+          path: telegram-progress/${{ github.run_id }}
       - name: Send verified files from disk via the local Bot API
+        id: send
         shell: bash
         env:
           YUME_VERSION: ${{ inputs.version }}
@@ -56,3 +65,10 @@ jobs:
           curl -sS --retry 20 --retry-connrefused --retry-delay 1 --max-time 3 -o /dev/null http://127.0.0.1:8081/
           kill -0 "$server"
           python3 scripts/release/yumebot.py
+      - name: Keep delivery receipts even if a later album failed
+        if: always() && steps.send.outcome != 'skipped'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: telegram-progress-${{ github.run_attempt }}
+          path: telegram-progress/${{ github.run_id }}/
+          if-no-files-found: ignore
