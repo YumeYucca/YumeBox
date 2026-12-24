@@ -5,6 +5,6 @@
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
   "resources": ["build/geo", "LICENSE"],
-  "resourcesExclude": ["nav", "icons", "regions", "*.png", "*.webp", "*.jpg"],
+  "resourcesExclude": ["nav", "icons", "regions", "fonts", "*.png", "*.webp", "*.jpg"],
   "icon": "resources/icon.png"
 }

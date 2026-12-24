@@ -8,8 +8,8 @@ Targets are mygo GOOS/GOARCH pairs:
 
 macOS targets need a macOS host (Swift helper, signing, disk image). Linux
 targets need a Linux host. Windows targets need a Windows host; Linux amd64
-also cross-builds windows/amd64 with MinGW-w64, skipping the NSIS installer
-and writing a portable ZIP instead.
+also cross-builds windows/amd64 with MinGW-w64, writing a portable ZIP
+instead of the native NSIS installer.
 """
 import argparse
 import hashlib
@@ -136,7 +136,7 @@ def build_network_helper(arch):
     return binary
 
 
-def portable_zip(output, arch, config):
+def windows_payload(output, arch, config):
     folder = output / f'windows-{arch}'
     programs = [config['name'] + '.exe', alpha.binary_name('windows')]
     files = programs + ['LICENSE'] + ['geo/' + name for name in geo.ASSETS]
@@ -152,6 +152,12 @@ def portable_zip(output, arch, config):
     for name, digest in geo.ASSETS.items():
         if hashlib.sha256((folder / 'geo' / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f'Unexpected Geo resource: {name}')
+    return files
+
+
+def portable_zip(output, arch, config):
+    folder = output / f'windows-{arch}'
+    files = windows_payload(output, arch, config)
     filename = f"{config['slug']}-{config['version']}-windows-{arch}.zip"
     archive = output / filename
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as bundle:
@@ -164,6 +170,72 @@ def portable_zip(output, arch, config):
     os.replace(archive, DIST / filename)
     os.replace(manifest, DIST / manifest.name)
     print(DIST / filename)
+
+
+def installer_archive(name, url, digest):
+    inputs = os.getenv('YUME_INPUTS')
+    path = (Path(inputs) if inputs else ROOT / 'build') / name
+    if not inputs and not path.exists():
+        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+            part = Path(tmp) / name
+            run('curl', '-fsSL', '--retry', '2', '--max-time', '90', url, '-o', part)
+            if hashlib.sha256(part.read_bytes()).hexdigest() != digest:
+                raise ValueError(f'Unexpected checksum for {name}')
+            os.replace(part, path)
+    elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError(f'Unexpected checksum for {name}')
+    return zipfile.ZipFile(path)
+
+
+def nsis_compiler(stage):
+    # Keep plug-ins private to this build, including during NSIS preprocessing.
+    tools = stage / 'nsis-3.13'
+    compiler = tools / 'Bin/makensis.exe'
+    if compiler.is_file():
+        return compiler
+    with installer_archive(
+        'nsis-3.13.zip',
+        'https://github.com/egoist/mygo/releases/download/nsis-3.13/nsis-3.13.zip',
+        'ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8',
+    ) as archive:
+        archive.extractall(stage)
+    with installer_archive(
+        'nsis_tauri_utils-0.6.1.zip',
+        'https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip',
+        '83aede92017ac290a7f2bd606b01950cab2c0e88093d5f2dc9d2ae83bd94db96',
+    ) as archive:
+        archive.extract('Plugins/x86-unicode/nsis_tauri_utils.dll', tools)
+        (stage / 'nsis-tauri-utils.txt').write_bytes(archive.read('LICENSE_MIT'))
+    return compiler
+
+
+def installer_command(output, arch, config, stage):
+    folder = output / f'windows-{arch}'
+    # Only package the validated portable payload, never an old installer or other dist files.
+    files = windows_payload(output, arch, config)
+    compiler = nsis_compiler(stage)
+
+    # Generate both sides from one allowlist. Never remove an entire user-selected directory.
+    sources = {Path(name): folder / name for name in files}
+    sources[Path('licenses/nsis-tauri-utils.txt')] = stage / 'nsis-tauri-utils.txt'
+    with (stage / 'payload.nsh').open('w', encoding='utf-8-sig') as manifest:
+        print('!macro InstallPayload', file=manifest)
+        for dest, source in sources.items():
+            print(f'  SetOutPath "{Path("$INSTDIR") / dest.parent}"', file=manifest)
+            print(f'  File "{str(source).replace("$", "$$")}"', file=manifest)
+        print('!macroend\n!macro RemovePayload', file=manifest)
+        for dest in sources:
+            print(f'  Delete "$INSTDIR\\{dest}"', file=manifest)
+        for directory in sorted({dest.parent for dest in sources if dest.parent != Path(".")}):
+            print(f'  RMDir "$INSTDIR\\{directory}"', file=manifest)
+        print('!macroend', file=manifest)
+
+    filename = f"{config['slug']}-setup-{config['version']}-{arch}.exe"
+    return [compiler, '/V2', f'/DSTAGE={stage}', f'/DOUTPUT={folder / filename}',
+            f"/DPRODUCT={config['name']}", f"/DVERSION={config['version']}",
+            f"/DIDENTIFIER={config['identifier']}", f'/DARCH={arch}',
+            f'/DSIZE_KB={sum(path.stat().st_size for path in sources.values()) // 1024}',
+            ROOT / 'packaging/windows/YumeBox.nsi']
 
 
 def write_linux_checksums():
@@ -438,11 +510,15 @@ def main():
         for system, arch in arches:
             env = dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED='0')
             run('go', 'vet', './...', cwd=stage, env=env)
-        flags = ['-skip-installer'] if host[0] != 'windows' and any(system == 'windows' for system, _ in arches) else []
+        flags = ['-skip-installer'] if any(system == 'windows' for system, _ in arches) else []
         run('go', 'tool', 'mygo', 'build', '-platform', ','.join(targets), *flags, '-o', DIST, cwd=stage)
-    for system, arch in arches:
-        if system == 'windows' and host[0] != 'windows':
-            portable_zip(DIST, arch, config)
+        for system, arch in arches:
+            if system != 'windows':
+                continue
+            if host[0] == 'windows':
+                run(*installer_command(DIST, arch, config, stage))
+            else:
+                portable_zip(DIST, arch, config)
     if any(system == 'linux' for system, _ in arches):
         write_linux_checksums()
     print('Built:', ', '.join(targets))

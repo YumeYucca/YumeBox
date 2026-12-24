@@ -15,7 +15,7 @@
 //
 // Copyright (c)  YumeYucca 2025 - Present
 
-// Package geo keeps an optional verified local version of each bundled database.
+// Package geo manages the shared Mihomo databases in the application data directory.
 package geo
 
 import (
@@ -33,6 +33,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/YumeYucca/YumeBox/internal/infra/runtimefiles"
 )
 
 var Names = []string{"geoip.metadb", "geosite.dat", "GeoLite2-ASN.mmdb", "country.mmdb"}
@@ -48,15 +50,27 @@ type Asset struct {
 	URL    string `json:"browser_download_url"`
 }
 
-func (m Manager) local(name string) string { return filepath.Join(m.Root, "geo", name) }
+// RuntimeName maps the upstream release asset to the basename Mihomo resolves.
+func RuntimeName(name string) string {
+	if name == "GeoLite2-ASN.mmdb" {
+		return "ASN.mmdb"
+	}
+	return name
+}
+
+func (m Manager) local(name string) string { return filepath.Join(m.Root, RuntimeName(name)) }
+
 func (m Manager) Source(name string) (string, bool) {
 	if !slices.Contains(Names, name) {
 		return "", false
 	}
-	if st, err := os.Lstat(m.local(name)); err == nil && st.Mode().IsRegular() {
-		return m.local(name), true
+	dest := m.local(name)
+	bundled := filepath.Join(m.Assets, "geo", name)
+	if st, err := os.Lstat(dest); err == nil && st.Mode().IsRegular() {
+		original, err := os.Stat(bundled)
+		return dest, err != nil || original.Size() != st.Size() || !original.ModTime().Equal(st.ModTime())
 	}
-	return filepath.Join(m.Assets, "geo", name), false
+	return bundled, false
 }
 
 func fetch(ctx context.Context, location string) (io.ReadCloser, error) {
@@ -148,52 +162,39 @@ func (m Manager) install(ctx context.Context, asset Asset, src io.Reader) error 
 	return os.Rename(tmp.Name(), dest)
 }
 
-// Replace profile copies atomically. A running core can finish using the old
-// mapped file. The source path and timestamp distinguish bundled and local data.
-func (m Manager) Stage(dir string) error {
+// Stage seeds one shared home. A downloaded database takes precedence over
+// the package, including updates from the former geo/ directory.
+func (m Manager) Stage() error {
 	for _, name := range Names {
-		src, local := m.Source(name)
-		st, err := os.Stat(src)
-		if err != nil {
-			return fmt.Errorf("缺少 Geo 数据 %s", name)
-		}
-		dest := filepath.Join(dir, name)
-		stamp := fmt.Sprintf("%t-%d-%d", local, st.Size(), st.ModTime().UnixNano())
-		marker := filepath.Join(dir, ".geo-"+name+".version")
-		content, _ := os.ReadFile(marker)
-		if string(content) == stamp {
-			if existing, err := os.Stat(dest); err == nil && existing.Size() == st.Size() {
-				continue
+		dest := m.local(name)
+		if st, err := os.Lstat(dest); err == nil {
+			if !st.Mode().IsRegular() || st.Size() == 0 {
+				return fmt.Errorf("无效的 Geo 数据 %s", dest)
 			}
-		}
-		if err = copyGeo(src, dest); err != nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-		if err = os.WriteFile(marker, []byte(stamp), 0600); err != nil {
+		legacy := filepath.Join(m.Root, "geo", name)
+		if st, err := os.Lstat(legacy); err == nil && st.Mode().IsRegular() && st.Size() > 0 {
+			if err := os.Rename(legacy, dest); err != nil {
+				return err
+			}
+			continue
+		}
+		src, err := os.Open(filepath.Join(m.Assets, "geo", name))
+		if err != nil {
+			return fmt.Errorf("缺少 Geo 数据 %s: %w", name, err)
+		}
+		st, err := src.Stat()
+		if err == nil {
+			err = runtimefiles.Copy(src, st, dest)
+		}
+		src.Close()
+		if err != nil {
 			return err
 		}
 	}
+	_ = os.Remove(filepath.Join(m.Root, "geo")) // Only if migration emptied it.
 	return nil
-}
-
-func copyGeo(src, dest string) error {
-	f, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	temp, err := os.CreateTemp(filepath.Dir(dest), "geo-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	_, err = io.Copy(temp, f)
-	closeErr := temp.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return os.Rename(temp.Name(), dest)
 }

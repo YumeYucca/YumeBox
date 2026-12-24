@@ -27,7 +27,12 @@ import (
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/google/uuid"
 )
+
+func validProfileID(id string) bool {
+	return len(id) == 36 && uuid.Validate(id) == nil
+}
 
 // stageProviders prepares immutable local copies and stable paths for every
 // provider before the compiled config is handed to the kernel.
@@ -66,7 +71,7 @@ func prepareProviders(home string, p profile.Profile, cfg map[string]any, stage 
 					return fmt.Errorf("请在编辑器中为 %s 添加文件 %s", name, tail)
 				}
 				digest := sha256.Sum256(data)
-				rel := filepath.ToSlash(filepath.Join("providers", fmt.Sprintf("local-%x", digest[:16])))
+				rel := filepath.ToSlash(filepath.Join("providers", p.ID, fmt.Sprintf("local-%x", digest[:16])))
 				dest, err := providerDest(home, rel)
 				if err != nil {
 					return err
@@ -88,7 +93,7 @@ func prepareProviders(home string, p profile.Profile, cfg map[string]any, stage 
 				}
 			}
 			hash := sha256.Sum256([]byte(field + "/" + name + "\x00" + source))
-			rel := filepath.ToSlash(filepath.Join("providers", fmt.Sprintf("http-%x.%s", hash[:16], ext)))
+			rel := filepath.ToSlash(filepath.Join("providers", p.ID, fmt.Sprintf("http-%x.%s", hash[:16], ext)))
 			if stage {
 				dest, err := providerDest(home, rel)
 				if err != nil {

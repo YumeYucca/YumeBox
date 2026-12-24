@@ -74,6 +74,7 @@ const (
 )
 
 const (
+	DefaultFont     = "OPPO Sans 4.0"
 	DefaultFontSize = 14
 	MinFontSize     = 10
 	MaxFontSize     = 22
@@ -134,6 +135,7 @@ func Defaults() Settings {
 		Theme:             "跟随系统",
 		Material:          "none",
 		Accent:            "#006DE0",
+		Font:              DefaultFont,
 		FontWeight:        400,
 		FontSize:          DefaultFontSize,
 		Tray:              true,
@@ -153,6 +155,13 @@ func (s *Settings) Normalize() {
 	if s.Schema < 2 {
 		s.ControllerEnabled = false
 		s.Schema = 2
+	}
+	if s.Schema < 3 {
+		// Empty used to be the default. After migration it explicitly selects the system font.
+		if s.Font == "" {
+			s.Font = DefaultFont
+		}
+		s.Schema = 3
 	}
 	if s.ControllerAddress == "" {
 		s.ControllerSecret = ""

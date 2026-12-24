@@ -20,6 +20,8 @@ package ui
 import (
 	"strings"
 
+	"github.com/YumeYucca/YumeBox/internal/model"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -60,12 +62,13 @@ var settingsSearchEntries = []settingsSearchEntry{
 	{"appearance", "界面主题", "浅色、深色或跟随系统", []string{"theme", "主题", "外观", "浅色", "深色"}},
 	{"appearance", "窗口材质", "用于设置窗口的侧栏和外沿", []string{"material", "mica", "acrylic", "系统材质"}},
 	{"appearance", "界面语言", "显示语言", []string{"language", "语言"}},
-	{"appearance", "界面字体", "系统字体列表", []string{"font", "字体", "family"}},
+	{"appearance", "界面字体", model.DefaultFont, []string{"font", "字体", "family", "系统字体列表"}},
 	{"appearance", "字号", "界面文字大小", []string{"size", "字号", "大小"}},
 	{"appearance", "字重", "界面文字粗细", []string{"weight", "字重", "粗细"}},
 	{"about", "内核", "Mihomo Alpha", []string{"alpha"}},
 	{"about", "版本", "YumeBox", []string{"version", "平台", "架构"}},
 	{"about", "开源协议", "AGPL-3.0-only", []string{"license", "许可", "协议"}},
+	{"about", "内置字体许可", model.DefaultFont, []string{"font", "license", "授权"}},
 	{"about", "源代码", "GitHub", []string{"source", "仓库"}},
 	{"about", "反馈问题", "GitHub Issues", []string{"bug", "feedback"}},
 }

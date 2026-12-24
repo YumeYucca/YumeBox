@@ -21,22 +21,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/YumeYucca/YumeBox/internal/infra/config"
 	"github.com/YumeYucca/YumeBox/internal/infra/geo"
 	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
+	"github.com/YumeYucca/YumeBox/internal/infra/runtimefiles"
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/google/uuid"
 )
 
-var providerPath = regexp.MustCompile(`^providers/(local-[0-9a-f]{32}|http-[0-9a-f]{32}[.](yaml|mrs))$`)
+var providerPath = regexp.MustCompile(`^(local-[0-9a-f]{32}|http-[0-9a-f]{32}[.](yaml|mrs))$`)
 
 // Neither the executable nor the writable home may come from an IPC caller.
 // Reapply desktop-owned settings for both launch and reload.
@@ -71,17 +70,13 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 		return err
 	}
 	defer root.Close()
-	source, err := root.OpenRoot(filepath.Join("imported", st.ProfileID))
-	if err != nil {
-		return err
-	}
-	defer source.Close()
-	spec.Home = filepath.Join(serviceRoot(), "profiles", st.ProfileID)
-	if err := os.MkdirAll(filepath.Join(spec.Home, "providers"), 0o700); err != nil {
+	spec.Home = filepath.Join(serviceRoot(), "work")
+	prefix := "providers/" + st.ProfileID + "/"
+	if err := os.MkdirAll(filepath.Join(spec.Home, "providers", st.ProfileID), 0o700); err != nil {
 		return err
 	}
 	for _, name := range geo.Names {
-		if err := stageResource(source, spec.Home, name, false); err != nil {
+		if err := stageResource(root, spec.Home, geo.RuntimeName(name), false); err != nil {
 			return err
 		}
 	}
@@ -94,10 +89,11 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 				continue
 			}
 			name, _ := item["path"].(string)
-			if !providerPath.MatchString(name) {
+			tail, ok := strings.CutPrefix(name, prefix)
+			if !ok || !providerPath.MatchString(tail) {
 				return errors.New("Provider 路径无效")
 			}
-			if err := stageResource(source, spec.Home, name, strings.EqualFold(kind, "http")); err != nil {
+			if err := stageResource(root, spec.Home, name, strings.EqualFold(kind, "http")); err != nil {
 				return err
 			}
 		}
@@ -129,23 +125,5 @@ func stageResource(root *os.Root, home, name string, remote bool) error {
 			return nil
 		}
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dest), ".resource-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	n, err := io.Copy(tmp, io.LimitReader(src, info.Size()))
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if n != info.Size() {
-		return io.ErrUnexpectedEOF
-	}
-	if err := os.Chtimes(tmp.Name(), time.Now(), info.ModTime()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), dest)
+	return runtimefiles.Copy(src, info, dest)
 }

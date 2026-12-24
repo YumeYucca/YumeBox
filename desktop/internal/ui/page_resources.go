@@ -258,7 +258,7 @@ func (a *workspace) geoGroup(manager geo.Manager, files []geoFile) resourceGroup
 	for i, file := range files {
 		scope := geoTask << i
 		entry := resourceEntry{
-			scope: scope, key: "geo-" + file.name, name: a.geoLabel(file.name), detail: file.name,
+			scope: scope, key: "geo-" + file.name, name: a.geoLabel(file.name), detail: geo.RuntimeName(file.name),
 			value: file.size, note: a.tr("内置"),
 			update: func() { a.updateGeo(scope, manager, file.name) },
 		}
@@ -274,13 +274,14 @@ func (a *workspace) geoGroup(manager geo.Manager, files []geoFile) resourceGroup
 }
 
 func (a *workspace) updateGeo(scope taskScope, manager geo.Manager, name string) {
-	a.run(scope, a.tr("更新")+" · "+name, func(ctx context.Context) (completion, error) {
+	label := geo.RuntimeName(name)
+	a.run(scope, a.tr("更新")+" · "+label, func(ctx context.Context) (completion, error) {
 		if err := manager.Update(ctx, name); err != nil {
 			return nil, err
 		}
 		return func() {
 			a.geoRev.Update(func(i int) int { return i + 1 })
-			a.notice.Set(name + " · " + a.tr("重启内核后生效"))
+			a.notice.Set(label + " · " + a.tr("重启内核后生效"))
 		}, nil
 	})
 }

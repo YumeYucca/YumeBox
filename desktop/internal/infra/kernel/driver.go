@@ -21,6 +21,7 @@ import (
 	"bytes"
 	"context"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -38,6 +39,8 @@ func Command(ctx context.Context, executable, home string, raw []byte, validate 
 		args = append(args, "-t")
 	}
 	cmd := newCommand(ctx, executable, args...)
+	cmd.Dir = home
+	cmd.Env = append(cmd.Environ(), "CLASH_HOME_DIR="+home, "CLASH_CONFIG_STRING=")
 	cmd.Stdin = bytes.NewReader(raw)
 	return cmd
 }
@@ -49,7 +52,7 @@ func Validate(ctx context.Context, executable, home string, raw []byte) error {
 
 // Version asks the official Mihomo binary for its version banner.
 func Version(ctx context.Context, executable string) (string, error) {
-	out, err := newCommand(ctx, executable, "-v").Output()
+	out, err := newCommand(ctx, executable, "-d", filepath.Dir(executable), "-v").Output()
 	if err != nil {
 		return "", err
 	}

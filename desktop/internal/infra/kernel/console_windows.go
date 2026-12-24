@@ -21,6 +21,7 @@ package kernel
 
 import (
 	"os/exec"
+	"path/filepath"
 	"syscall"
 
 	"golang.org/x/sys/windows"
@@ -30,4 +31,12 @@ import (
 // console window when launched by the GUI process.
 func hideConsole(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+}
+
+// Never execute a user-writable kernel with an elevated token.
+func LocalDir(root, assets string) string {
+	if windows.GetCurrentProcessToken().IsElevated() {
+		return assets
+	}
+	return filepath.Join(root, "core")
 }

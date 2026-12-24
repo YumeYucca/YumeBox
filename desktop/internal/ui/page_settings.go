@@ -23,6 +23,7 @@ import (
 
 	"github.com/YumeYucca/YumeBox/internal/features/settings"
 	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/resources"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -240,6 +241,26 @@ func (a *workspace) settingsAboutPage(pal *palette) {
 				_ = a.clock.Get()
 				return a.kernels.Label()
 			}).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 6))
+		})
+		showLicense := ui.NewSignal(false)
+		fontLicense := a.tr("内置字体许可")
+		settingRow(pal, fontLicense, "", func() {
+			ui.ButtonBase().Key("about-font").Label(fontLicense + " · " + model.DefaultFont).Style(link).Children(func() {
+				ui.Text(model.DefaultFont).Style(s.FontSize(fontPx(13)), s.FontWeight(500))
+				ui.Dynamic(func() {
+					if showLicense.Get() {
+						symbol("chevron-down", 14)
+					} else {
+						symbol("right", 14)
+					}
+				})
+			}).OnClick(func() { showLicense.Set(!showLicense.Peek()) })
+		})
+		ui.Dynamic(func() {
+			if showLicense.Get() {
+				ui.Text(resources.OPPOSansLicense).Selectable().Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
+					s.LineHeight(1.4), s.MinWidth(0), s.Padding(0, 0, 12, 0))
+			}
 		})
 		for _, item := range []struct{ key, title, value, url string }{
 			{"license", "开源协议", "AGPL-3.0-only", "https://www.gnu.org/licenses/agpl-3.0.html"},

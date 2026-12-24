@@ -22,3 +22,6 @@ package kernel
 import "os/exec"
 
 func hideConsole(*exec.Cmd) {}
+
+// Keep signed app resources and executable permissions on their original filesystem.
+func LocalDir(root, assets string) string { return assets }

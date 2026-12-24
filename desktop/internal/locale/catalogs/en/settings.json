@@ -25,6 +25,7 @@
   "登录系统时启动 YumeBox": "Open at login",
   "虚拟网卡": "Virtual NIC",
   "开源协议": "Open-source license",
+  "内置字体许可": "Bundled font license",
   "设置已保存，正在应用": "Saved. Applying now",
   "设置已保存，网络选项在下次启动或重载时生效": "Saved. Restart or reload to apply network settings.",
   "访问密钥": "Access key",

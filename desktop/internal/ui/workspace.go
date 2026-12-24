@@ -192,8 +192,25 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	}
 	local := process.New(db.RootDir())
 	local.Cleanup(assets)
+	kernelDir := kernel.LocalDir(db.RootDir(), assets)
+	if kernelDir != assets {
+		local.Cleanup(kernelDir)
+	}
+	databases := geo.Manager{Root: db.RootDir(), Assets: assets}
+	if err := kernel.Stage(assets, kernelDir); err != nil {
+		cancel()
+		return nil, fmt.Errorf("准备内核失败: %w", err)
+	}
+	if err := databases.Stage(); err != nil {
+		cancel()
+		return nil, err
+	}
+	if err := config.MigrateProfiles(db.RootDir(), ".", "imported"); err != nil {
+		cancel()
+		return nil, fmt.Errorf("迁移内核工作目录失败: %w", err)
+	}
 	coreSupervisor := service.NewSupervisor(local, serviceManager)
-	core := engine.New(config.New(db.RootDir(), assets), coreSupervisor, host, kernel.Manager{}, db.RootDir(), assets)
+	core := engine.New(config.New(db.RootDir(), kernelDir), coreSupervisor, host, kernel.Manager{}, db.RootDir(), kernelDir)
 	preferences := settings.New(db, mygoadapter.System{}, cfg)
 	// Keep the saved switches for an explicit Start. Profile reloads use the
 	// session mode, so a subscription update cannot reconnect a paused proxy.
@@ -209,8 +226,8 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		secrets:           secrets.New(mygoadapter.Vault{}),
 		settingsSvc:       preferences,
 		providersSvc:      providers.New(),
-		kernels:           kernels.New(kernel.Manager{}, assets, core, serviceManager, preferences),
-		geo:               geo.Manager{Root: db.RootDir(), Assets: assets},
+		kernels:           kernels.New(kernel.Manager{}, kernelDir, core, serviceManager, preferences),
+		geo:               databases,
 		serviceProbing:    NewSignal(false),
 		serviceStatus:     NewSignal(model.ServiceStatus{Supported: service.Supported()}),
 		connected:         NewSignal(""),

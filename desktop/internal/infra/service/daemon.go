@@ -26,6 +26,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/internal/infra/config"
 	"github.com/YumeYucca/YumeBox/internal/infra/process"
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/ports"
@@ -58,6 +59,9 @@ func newDaemon() (*daemon, error) {
 	}
 	manager := process.New(root)
 	manager.Cleanup(root)
+	if err := config.MigrateProfiles(root, "work", "profiles"); err != nil {
+		return nil, fmt.Errorf("迁移服务工作目录失败: %w", err)
+	}
 	return &daemon{
 		bundle:   cfg.Bundle,
 		token:    cfg.Token,

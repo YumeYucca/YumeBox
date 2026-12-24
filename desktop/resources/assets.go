@@ -25,3 +25,11 @@ import (
 //
 //go:embed icon.png regions/*.webp regions/dark/*.webp nav/*.svg nav/flags/*.svg nav/flags/other/*.svg icons/*.svg
 var Files embed.FS
+
+// OPPOSans and its license are distributed together, unmodified.
+//
+//go:embed "fonts/OPPO Sans 4.0.ttf"
+var OPPOSans []byte
+
+//go:embed "fonts/OPPO Sans 4.0 License Notice.txt"
+var OPPOSansLicense string

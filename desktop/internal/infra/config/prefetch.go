@@ -44,10 +44,10 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 	if p.Encrypted() || !strings.Contains(string(p.Content), "-providers") {
 		return report, nil
 	}
-	home, err := c.prepareHome(p.ID)
-	if err != nil {
-		return report, err
+	if !validProfileID(p.ID) {
+		return report, errors.New("配置 ID 无效")
 	}
+	home := c.Root
 	cfg, err := parseProfileYAML(p.Content)
 	if err != nil {
 		return report, err
@@ -102,6 +102,9 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 				}
 			}
 			req.Header.Set("User-Agent", profile.UserAgent)
+			if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+				return report, err
+			}
 			jobs = append(jobs, providerJob{dest, req})
 		}
 	}

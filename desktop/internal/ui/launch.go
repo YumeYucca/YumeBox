@@ -24,6 +24,8 @@ import (
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/internal/infra/store"
+	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/resources"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -50,6 +52,9 @@ func Launch() error {
 		return err
 	}
 	defer a.close()
+	if err := ui.RegisterFont(resources.OPPOSans, model.DefaultFont); err != nil {
+		log.Printf("register %s: %v", model.DefaultFont, err)
+	}
 	configureRemoteIcons()
 	a.themeSource(a.cfg.Peek().Theme)
 	var openMain func() *mygo.Window
@@ -77,7 +82,7 @@ func Launch() error {
 	openMain = func() *mygo.Window {
 		w := mygo.NewWindow(framed(mygo.WindowOptions{
 			Title: "YumeBox", StateKey: "dashboard",
-			Width: 1180, Height: 760, MinWidth: 650, MinHeight: 550,
+			Width: 800, Height: 560, MinWidth: 650, MinHeight: 550,
 			Content: ui.View(a.dashboardView),
 		}))
 		a.win.Store(w)

@@ -27,16 +27,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/geo"
 	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
 	"github.com/YumeYucca/YumeBox/internal/model"
 	"github.com/YumeYucca/YumeBox/internal/profile"
-	"github.com/google/uuid"
 	"github.com/metacubex/age"
 	"github.com/metacubex/age/armor"
 	"go.yaml.in/yaml/v3"
@@ -68,18 +65,6 @@ func (c *Compiler) localController() (string, string, error) {
 		c.controller, c.secret = endpoint, token()
 	}
 	return c.controller, c.secret, nil
-}
-
-func (c *Compiler) prepareHome(id string) (string, error) {
-	if uuid.Validate(id) != nil {
-		return "", errors.New("配置 ID 无效")
-	}
-	dir := filepath.Join(c.Root, "imported", id)
-	if err := os.MkdirAll(filepath.Join(dir, "providers"), 0o700); err != nil {
-		return "", err
-	}
-	manager := geo.Manager{Root: c.Root, Assets: c.Assets}
-	return dir, manager.Stage(dir)
 }
 
 func decodeSource(p profile.Profile, key string) ([]byte, error) {
@@ -166,18 +151,13 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if err := ctx.Err(); err != nil {
 		return model.CoreSpec{}, err
 	}
-	var home string
-	var err error
+	home := c.Root
 	if p.ID == "" && len(p.Content) == 0 && settings.Network == model.CoreOnly {
-		home = filepath.Join(c.Root, "standby")
-		err = os.MkdirAll(home, 0o700)
+		// Standby shares the same cache and Geo files as a selected profile.
 		p.Content = []byte("mode: direct\n")
 		settings.RoutingMode = ""
-	} else {
-		home, err = c.prepareHome(p.ID)
-	}
-	if err != nil {
-		return model.CoreSpec{}, err
+	} else if !validProfileID(p.ID) {
+		return model.CoreSpec{}, errors.New("配置 ID 无效")
 	}
 	endpoint, secret, err := c.localController()
 	if err != nil {

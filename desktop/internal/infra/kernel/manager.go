@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/internal/infra/runtimefiles"
 	"github.com/YumeYucca/YumeBox/internal/model"
 )
 
@@ -38,6 +39,30 @@ var (
 	versions   = map[string]string{}
 	detecting  = map[string]bool{}
 )
+
+func Stage(assets, dir string) error {
+	if dir == assets {
+		return nil
+	}
+	name := BinaryName(model.KernelAlpha)
+	src, err := os.Open(filepath.Join(assets, name))
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	info, err := src.Stat()
+	if err != nil {
+		return err
+	}
+	dest := filepath.Join(dir, name)
+	if st, err := os.Lstat(dest); err == nil && st.Mode().IsRegular() && st.Size() == info.Size() && st.ModTime().Equal(info.ModTime()) {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return runtimefiles.Copy(src, info, dest)
+}
 
 func (Manager) Label(assets string) string {
 	const label = "Mihomo Alpha"
