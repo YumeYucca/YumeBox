@@ -15,7 +15,6 @@
 		"languages": [
 			{
 				"language": "zh-Hans",
-				"default": true,
 				"tabs": [
 					{
 						"tab": "文档",
@@ -69,7 +68,7 @@
 							{
 								"group": "YumeBox",
 								"hidden": true,
-								"pages": ["/index", "/download"]
+								"pages": ["/zh-Hans/index", "/download"]
 							}
 						]
 					},
@@ -176,6 +175,14 @@
 			},
 			{
 				"language": "en",
+				"default": true,
+				"navbar": {
+					"links": [
+						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
+						{ "label": "Feedback", "href": "https://github.com/YumeYucca/YumeBox/issues" }
+					],
+					"primary": { "type": "button", "label": "Download", "href": "/en/download" }
+				},
 				"tabs": [
 					{
 						"tab": "Documentation",
@@ -519,6 +526,10 @@
 		}
 	},
 	"redirects": [
+		{
+			"source": "/",
+			"destination": "/en/index"
+		},
 		{
 			"source": "/guide/app",
 			"destination": "/guide/faq"

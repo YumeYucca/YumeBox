@@ -122,7 +122,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
           <ul className="lang-menu__list" id={id}>
             {Object.entries(languages).map(([code, name]) => (
               <li key={code}>
-                <a href={(code === "zh-Hans" ? "" : "/" + code) + (download ? "/download" : "/index")}
+                <a href={download ? (code === "zh-Hans" ? "" : "/" + code) + "/download" : "/" + code + "/index"}
                   hrefLang={code} lang={code} aria-current={code === locale ? "page" : undefined} onClick={closeMenus}>
                   <span>{name}</span>
                   {code === locale && <HomeIcon name="check" size={14} />}
@@ -177,7 +177,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
     <div className="yb-site not-prose" lang={locale}>
       <header className="site-header" ref={header}>
         <div className="wrapper site-header__inner">
-          <a className="logo" href={base + "/index"} aria-label={labels.home}>
+          <a className="logo" href={"/" + locale + "/index"} aria-label={labels.home}>
             <img src="/images/brand/yumebox.png" alt="" width={28} height={28} />
             <span>YumeBox</span>
           </a>
