@@ -27,22 +27,18 @@ jobs:
       - uses: android-actions/setup-android@v4.0.4
         with:
           packages: ''
-      - id: ndk
+      # Hosted runners may already own this SDK tree. Restoring a tar over it fails on permissions.
+      - name: Use the pinned NDK and prepare host tools
+        id: ndk
         run: |
           version=$(awk -F= '$1 == "android.ndkVersion" { print $2 }' kernel.properties)
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$version" >> "$GITHUB_ENV"
-      - uses: actions/cache@v6.1.0
-        with:
-          path: ${{ env.ANDROID_NDK_HOME }}
-          key: ndk-linux-${{ steps.ndk.outputs.version }}
-      - name: Prepare NDK and host tools
-        env:
-          NDK_VERSION: ${{ steps.ndk.outputs.version }}
-        run: |
-          if [[ ! -f "$ANDROID_NDK_HOME/source.properties" ]]; then sdkmanager "ndk;$NDK_VERSION"; fi
-          printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_SDK_ROOT" "$ANDROID_NDK_HOME" > local.properties
+          ndk="$ANDROID_SDK_ROOT/ndk/$version"
+          if [[ ! -f "$ndk/source.properties" ]]; then sdkmanager "ndk;$version"; fi
+          test -f "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_SDK_ROOT" "$ndk" > local.properties
           cmake --version
           ninja --version
 
@@ -52,7 +48,7 @@ jobs:
           go-download-base-url: https://github.com/MetaCubeX/go/releases/download/build
           go-version: '1.27'
           cache: false
-      - uses: actions/cache@v6.1.0
+      - uses: ./.github/actions/shared-cache
         if: matrix.component == 'core'
         with:
           path: |
@@ -77,7 +73,7 @@ jobs:
           toolchain: ${{ env.RUST_NIGHTLY }}
           targets: aarch64-linux-android
           components: rust-src
-      - uses: actions/cache@v6.1.0
+      - uses: ./.github/actions/shared-cache
         if: matrix.component == 'runtime'
         with:
           path: |

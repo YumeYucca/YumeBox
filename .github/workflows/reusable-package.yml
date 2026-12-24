@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache@v6.1.0
+      - uses: ./.github/actions/shared-cache
         with:
           path: build/geo
           key: geo-${{ hashFiles('scripts/geo.py') }}
@@ -109,9 +109,24 @@ jobs:
         with:
           python-version: '3.13'
       - uses: actions/setup-go@v7.1.0
+        id: go
         with:
           go-version-file: desktop/go.mod
-          cache-dependency-path: desktop/go.sum
+          cache: false
+      # Share module downloads within an OS. Both Windows targets run on x64 hosts.
+      - name: Restore Go modules
+        uses: ./.github/actions/shared-cache
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: desktop-mod-${{ runner.os }}-${{ hashFiles('desktop/go.mod', 'desktop/go.sum', 'scripts/desktop/alpha.py') }}
+          restore-keys: desktop-mod-${{ runner.os }}-
+          writer: ${{ !endsWith(matrix.target, '-arm64') }}
+      - name: Restore target-specific Go build cache
+        uses: ./.github/actions/shared-cache
+        with:
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: desktop-build-${{ matrix.target }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('desktop/go.mod', 'desktop/go.sum', 'scripts/desktop/alpha.py') }}
+          restore-keys: desktop-build-${{ matrix.target }}-${{ steps.go.outputs.go-version }}-
       - name: Install AppImage packaging tools
         if: runner.os == 'Linux'
         run: |
