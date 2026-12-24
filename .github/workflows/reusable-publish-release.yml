@@ -1,4 +1,4 @@
-name: Android GitHub release
+name: Stable GitHub release
 
 on:
   workflow_call:
@@ -14,8 +14,9 @@ permissions:
 
 jobs:
   publish:
+    environment: linux-signing
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     env:
       YUME_VERSION: ${{ inputs.version }}
       TAG: v${{ fromJSON(inputs.version).base }}
@@ -25,19 +26,57 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: 'YumeBox-*.apk'
+          pattern: 'YumeBox-{*.apk,windows-*,linux-*}'
           skip-decompress: true
           merge-multiple: true
           path: publish
-      - name: Check the two signed APKs and create checksums
+      - name: Prepare repository tools
         run: |
-          python3 scripts/release/assets.py release
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rpm gnupg apt-utils createrepo-c
+      - name: Sign both RPMs, final checksums and repository indexes
+        env:
+          LINUX_GPG_KEY: ${{ secrets.LINUX_GPG_KEY }}
+        run: bash scripts/release/sign-linux.sh
+      - name: Prepare release notes
+        run: |
           python3 scripts/release/ci_release_notes.py --mode changelog --tag "$TAG" > release-notes.md
           test -s release-notes.md
+      - name: Prepare the GitHub Pages package site
+        run: |
+          cp desktop/packaging/linux/{index.html,yumebox.sources,yumebox.repo} repository/
+          for arch in amd64 arm64; do
+            test -s "repository/apt/pool/$arch/YumeBox-linux-$arch-$TAG.deb"
+            test -s "repository/apt/dists/stable/main/binary-$arch/Packages.gz"
+            cpu=x86_64
+            if [[ "$arch" == arm64 ]]; then cpu=aarch64; fi
+            test -s "repository/rpm/$cpu/YumeBox-linux-$arch-$TAG.rpm"
+            test -s "repository/rpm/$cpu/repodata/repomd.xml.asc"
+          done
+          test -s repository/apt/dists/stable/InRelease
+          test -s repository/yumebox-archive-key.asc
+          bytes=$(du -sb repository | cut -f1)
+          echo "Linux package site: $bytes bytes"
+          if (( bytes > 1000000000 )); then
+            echo '::error::Linux package site exceeds the 1 GB GitHub Pages limit'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7.0.2
+        if: vars.PUBLISH_LINUX_REPO != 'true'
+        with:
+          name: linux-repository
+          path: repository/
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v5.0.1
+        if: vars.PUBLISH_LINUX_REPO == 'true'
+        with:
+          path: repository/
+          retention-days: 7
       - uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: publish/*
-      - name: Publish Android only
+      - name: Publish Android, Windows and Linux packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -48,5 +87,5 @@ jobs:
             test "$?" = 2
           fi
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "YumeBox $TAG" \
-            --notes-file release-notes.md publish/*.apk publish/SHA256SUMS
+            --notes-file release-notes.md publish/*
           gh release edit "$TAG" --draft=false --latest

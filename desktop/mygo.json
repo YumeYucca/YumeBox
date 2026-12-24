@@ -6,6 +6,11 @@
   "versionName": "1.0.0",
   "versionCode": 5795,
   "license": "AGPL-3.0-only",
+  "linux": {
+    "command": "yumebox",
+    "categories": ["Network"],
+    "comment": "Desktop proxy client powered by Mihomo"
+  },
   "resources": ["build/geo", "LICENSE"],
   "resourcesExclude": ["nav", "icons", "regions", "fonts", "*.png", "*.webp", "*.jpg"],
   "icon": "resources/icon.png"

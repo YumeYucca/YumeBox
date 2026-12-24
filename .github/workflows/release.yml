@@ -29,6 +29,34 @@ jobs:
     with:
       version: ${{ needs.packages.outputs.version }}
 
+  pages:
+    name: Publish signed APT and RPM repositories
+    needs: [packages, release]
+    if: vars.PUBLISH_LINUX_REPO == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check the Pages destination and latest stable tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ fromJSON(needs.packages.outputs.version).base }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" |
+            jq -e '.build_type == "workflow" and .html_url == "https://yumeyucca.github.io/YumeBox/"'
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" != "$TAG" ]]; then
+            echo '::error::Refusing to replace the package site with an older release'
+            exit 1
+          fi
+      - id: deploy
+        uses: actions/deploy-pages@v5.0.1
+
   update:
     needs: [packages, release]
     uses: ./.github/workflows/reusable-publish-r2.yml

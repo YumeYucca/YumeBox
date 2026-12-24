@@ -47,6 +47,23 @@ jobs:
             echo "::error::Tag $TAG already exists; bump product.properties before releasing."
             exit 1
           fi
+      - name: Check desktop signing policy
+        if: inputs.channel == 'stable'
+        env:
+          WINDOWS: ${{ vars.WINDOWS_SIGNING }}
+          REPOSITORY: ${{ vars.PUBLISH_LINUX_REPO }}
+        run: |
+          for switch in "$WINDOWS" "$REPOSITORY"; do
+            [[ -z "$switch" || "$switch" == true || "$switch" == false ]] || exit 1
+          done
+          if [[ "$GITHUB_REPOSITORY" == YumeYucca/YumeBox && "$GITHUB_REF" != refs/heads/Moe ]]; then
+            echo '::error::The linux-signing environment only accepts stable builds from Moe'
+            exit 1
+          fi
+          if [[ "$REPOSITORY" == true && "$GITHUB_REPOSITORY" != YumeYucca/YumeBox ]]; then
+            echo '::error::The Linux package site is published from YumeYucca/YumeBox on Moe only'
+            exit 1
+          fi
       - name: Check Android module boundaries and ABI contract
         run: |
           python3 scripts/android/check_architecture.py

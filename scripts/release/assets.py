@@ -1,4 +1,4 @@
-"""The same allowlist drives staging, Telegram albums and Android releases."""
+"""The same allowlist drives staging, Telegram albums and stable releases."""
 import argparse
 import hashlib
 import json
@@ -51,6 +51,11 @@ def groups(version, channel):
     return result
 
 
+def release_files(version):
+    packages = groups(version, 'stable')
+    return [name for platform in ('Android', 'Windows', 'Linux') for name in packages[platform]]
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -98,7 +103,7 @@ def main():
     version = json.loads(os.environ['YUME_VERSION'])
     publish = Path('publish')
     if args.target == 'release':
-        names = groups(version, 'stable')['Android']
+        names = release_files(version)
         check_files(publish, names)
         checksums(publish, names, publish / 'SHA256SUMS')
         return

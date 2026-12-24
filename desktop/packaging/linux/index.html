@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YumeBox · Linux 软件源</title>
+<style>
+  :root { color-scheme: light dark; font: 100%/1.7 system-ui, sans-serif }
+  body { max-width: 48rem; padding: 0 1rem; margin: 6vh auto }
+  a { color: light-dark(#2254b0, #a9c8ff); text-underline-offset: .2em }
+  h1, h2 { line-height: 1.3; margin-top: 1.6em }
+  pre { background: light-dark(#f1f5fb, #202734); padding: 1rem; border-radius: .6rem; overflow: auto }
+  code { font-size: .95rem }
+</style>
+<main>
+  <a href="https://github.com/YumeYucca/YumeBox">YumeBox</a> ·
+  <a href="https://github.com/YumeYucca/YumeBox/releases">全部版本和 AppImage</a>
+  <h1>Linux 稳定版软件源</h1>
+  <p>支持 x86_64 和 ARM64。首次添加软件源后，YumeBox 会随系统软件包一起更新。</p>
+  <p>下载 <a href="yumebox-archive-key.asc" download>OpenPGP 公钥</a>和下方对应的源配置。在下载目录检查配置，并通过独立可信渠道核对完整的主密钥指纹。指纹不符时请停止安装。</p>
+  <pre><code>gpg --show-keys --fingerprint yumebox-archive-key.asc</code></pre>
+  <h2>Debian / Ubuntu</h2>
+  <a href="yumebox.sources" download>下载 yumebox.sources</a>
+  <pre><code>sudo install -Dm644 yumebox-archive-key.asc /etc/apt/keyrings/yumebox.asc
+sudo install -Dm644 yumebox.sources /etc/apt/sources.list.d/yumebox.sources
+sudo apt update &amp;&amp; sudo apt install yumebox</code></pre>
+  <h2>Fedora</h2>
+  <a href="yumebox.repo" download>下载 yumebox.repo</a>
+  <pre><code>sudo install -Dm644 yumebox-archive-key.asc /etc/pki/rpm-gpg/yumebox.asc
+sudo install -Dm644 yumebox.repo /etc/yum.repos.d/yumebox.repo
+sudo dnf --refresh install yumebox</code></pre>
+</main>
+</html>
