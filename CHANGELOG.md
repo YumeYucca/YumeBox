@@ -3,14 +3,15 @@
 ### Desktop
 
 - YumeBox now ships for Windows, Linux and macOS alongside Android. All four platforms share a version and build number.
-- Windows installers support x64 and ARM64. Linux packages are available as DEB, RPM and tar.gz. On macOS, use the universal DMG or choose Intel (`amd64`) or Apple silicon (`arm64`).
+- Windows x64 and ARM64 each have a setup EXE and a portable ZIP. Extract the entire ZIP to keep settings and profiles in the `data` folder beside `YumeBox.exe`.
+- Linux x64 and ARM64 each have DEB, RPM, AppImage and tar.gz packages. macOS offers DMG, PKG and ZIP separately for Intel (`amd64`) and Apple silicon (`arm64`).
 
 ### Android
 
 - Updated the built-in Zashboard address and restored startup for Rust-based kernels.
 - Updated the Concord integration and Android patches.
 
-[Full changelog](https://github.com/YumeYucca/YumeBox/compare/v1.0.0...v1.0.1)
+[Changes since v1.0.0](https://github.com/YumeYucca/YumeBox/compare/v1.0.0...Moe)
 
 ## Choosing an APK variant
 

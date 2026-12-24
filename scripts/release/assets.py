@@ -18,28 +18,29 @@ def apk_name(version, variant, channel):
 
 
 def desktop_files(target, version):
-    """Map exact MyGo outputs to unambiguous public filenames."""
+    """Keep the numeric package revision in MyGo paths, not in download names."""
     base = version['base']
     revision = f"{base}.{version['code']}"
     stem = f'yumebox-{revision}'
+    public = f'YumeBox-{target}'
     if target == 'macos':
-        for arch in ('amd64', 'arm64', 'universal'):
+        for arch in ('amd64', 'arm64'):
             folder = Path(f'darwin-{arch}')
-            disk = stem if arch == 'universal' else f'{stem}-{arch}'
             for ext in ('dmg', 'pkg', 'zip'):
-                public = f'{stem}-macos-{arch}.{ext}'
-                yield folder / (public if ext == 'zip' else f'{disk}.{ext}'), public
+                source = f'{stem}-macos-{arch}' if ext == 'zip' else f'{stem}-{arch}'
+                yield folder / f'{source}.{ext}', f'{public}-{arch}-v{base}.{ext}'
         return
     system, arch = target.split('-')
     if system == 'windows':
-        portable = f'{stem}-{target}-portable.zip'
-        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', f'{stem}-{target}-setup.exe'
-        yield Path(portable), portable
+        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', f'{public}-setup-v{base}.exe'
+        yield Path(f'{stem}-{target}-portable.zip'), f'{public}-portable-v{base}.zip'
         return
     rpm = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
-    for name in (f'yumebox_{revision}_{arch}.deb', f'{stem}-1.{rpm}.rpm',
-                 f'{stem}-{target}.tar.gz', f'{stem}-{target}.AppImage'):
-        yield Path(target) / name, name
+    linux = f'{public}-v{base}'
+    yield Path(target) / f'yumebox_{revision}_{arch}.deb', f'{linux}.deb'
+    yield Path(target) / f'{stem}-1.{rpm}.rpm', f'{linux}.rpm'
+    for ext in ('tar.gz', 'AppImage'):
+        yield Path(target) / f'{stem}-{target}.{ext}', f'{linux}.{ext}'
 
 
 def groups(version, channel):

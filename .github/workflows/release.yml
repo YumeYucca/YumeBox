@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   packages:
+    name: CI
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: stable

@@ -2,7 +2,7 @@
 
 Targets are mygo GOOS/GOARCH pairs:
 
-  darwin/arm64, darwin/amd64, darwin/universal
+  darwin/arm64, darwin/amd64
   linux/amd64, linux/arm64
   windows/amd64, windows/arm64
 
@@ -31,16 +31,12 @@ from version import current
 ROOT = alpha.ROOT
 DIST = ROOT / 'dist'
 
-TARGETS = (
-    'darwin/arm64', 'darwin/amd64', 'darwin/universal',
-    'linux/amd64', 'linux/arm64',
-    'windows/amd64', 'windows/arm64',
-)
 ARCHES = {
     'darwin': ('arm64', 'amd64'),
     'linux': ('amd64', 'arm64'),
     'windows': ('amd64', 'arm64'),
 }
+TARGETS = {f'{system}/{arch}': (system, arch) for system, arches in ARCHES.items() for arch in arches}
 MACOS_MIN = '13.0'
 PE_MACHINE = {'amd64': 0x8664, 'arm64': 0xAA64}
 
@@ -67,13 +63,6 @@ def configure_build_env():
         flags.append('-gcflags=github.com/egoist/mygo/...=-c=1')
         flags.append('-gcflags=modernc.org/...=-c=1')
     os.environ['GOFLAGS'] = ' '.join(flags)
-
-
-def expand(target):
-    system, arch = target.split('/')
-    if system == 'darwin' and arch == 'universal':
-        return [('darwin', 'arm64'), ('darwin', 'amd64')]
-    return [(system, arch)]
 
 
 def parse_targets(raw):
@@ -118,15 +107,11 @@ def require_preflight(targets, host):
 
 def preflight(targets, host):
     problems = []
-    seen = set()
     for target in targets:
-        for system, arch in expand(target):
-            if (system, arch) in seen:
-                continue
-            seen.add((system, arch))
-            problem = host_problem(system, arch, host)
-            if problem:
-                problems.append(f'{system}/{arch}: {problem}')
+        system, arch = TARGETS[target]
+        problem = host_problem(system, arch, host)
+        if problem:
+            problems.append(f'{target}: {problem}')
     return problems
 
 
@@ -446,7 +431,7 @@ def stage_app(stage, builds, config):
     shutil.copytree(ROOT / 'internal', stage / 'internal')
     # Release staging supplies its own pinned platform binaries.
     resources = ROOT / 'resources'
-    platforms = {f'{system}-{arch}' for system, arches in ARCHES.items() for arch in arches}
+    platforms = {f'{system}-{arch}' for system, arch in TARGETS.values()}
     shutil.copytree(resources, stage / 'resources',
                     ignore=lambda path, names: platforms if Path(path) == resources else ())
     for name in ('main.go', 'go.mod', 'go.sum'):
@@ -494,8 +479,7 @@ def main():
     values = json.loads(subprocess.check_output(['go', 'env', '-json', 'GOVERSION', 'GOHOSTOS', 'GOHOSTARCH']))
     host = values['GOHOSTOS'], values['GOHOSTARCH']
     if args.list:
-        for target in TARGETS:
-            pair = expand(target)[0]
+        for target, pair in TARGETS.items():
             problem = host_problem(*pair, host)
             print(f'{target:20} {"available" if problem is None else problem}')
         return
@@ -520,7 +504,7 @@ def main():
         parser.error(str(error))
     require_preflight(targets, host)
     config = app_config()
-    arches = list(dict.fromkeys(pair for target in targets for pair in expand(target)))
+    arches = [TARGETS[target] for target in targets]
     geo.ensure(ROOT / 'build/geo')
     builds = {}
     for system, arch in arches:
@@ -536,8 +520,7 @@ def main():
             run('go', 'vet', './...', cwd=stage, env=env)
         flags = ['-skip-installer'] if any(system == 'windows' for system, _ in arches) else []
         run('go', 'tool', 'mygo', 'build', '-platform', ','.join(targets), *flags, '-o', DIST, cwd=stage)
-        for target in targets:
-            system, arch = target.split('/')
+        for system, arch in arches:
             folder = DIST / f'{system}-{arch}'
             if system == 'windows':
                 files = windows_payload(DIST, arch, config)

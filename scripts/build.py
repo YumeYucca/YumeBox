@@ -10,7 +10,7 @@ from version import ROOT, current
 TARGETS = {
     'windows': 'windows/amd64,windows/arm64',
     'linux': 'linux/amd64,linux/arm64',
-    'macos': 'darwin/amd64,darwin/arm64,darwin/universal',
+    'macos': 'darwin/amd64,darwin/arm64',
 }
 for system in ('windows', 'linux'):
     for target in TARGETS[system].split(','):
