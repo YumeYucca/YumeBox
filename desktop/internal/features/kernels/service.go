@@ -57,7 +57,7 @@ type ServiceResult struct {
 func (s *Service) Status() model.ServiceStatus { return s.control.Status() }
 
 func Managed(state model.State) bool {
-	return state.Phase == model.RunningPhase && model.UsesTun(state.Mode)
+	return state.Phase == model.RunningPhase && state.Managed
 }
 
 // Keep a working tunnel while authorization is pending. After an uninstall

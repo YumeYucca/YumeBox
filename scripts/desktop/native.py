@@ -22,6 +22,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from xml.etree import ElementTree
 
 import alpha
 
@@ -123,6 +124,24 @@ def build_network_helper(arch):
     run('xcrun', '--sdk', 'macosx', 'swiftc', '-O', '-target', f'{cpu}-apple-macos{MACOS_MIN}',
         'packaging/darwin/Network.swift', '-o', str(binary))
     return binary
+
+
+def pin_pkg(package):
+    """Always install to /Applications.
+
+    productbuild marks the app as relocatable, so Installer would replace any other
+    copy it finds, such as one in Downloads.
+    """
+    with tempfile.TemporaryDirectory(prefix='.pkg-', dir=package.parent) as tmp:
+        expanded, output = Path(tmp) / 'expanded', Path(tmp) / package.name
+        run('pkgutil', '--expand', package, expanded)
+        info, = expanded.glob('*.pkg/PackageInfo')
+        tree = ElementTree.parse(info)
+        for relocate in tree.getroot().findall('relocate'):
+            relocate.clear()
+        tree.write(info, encoding='utf-8', xml_declaration=True)
+        run('pkgutil', '--flatten', expanded, output)
+        os.replace(output, package)
 
 
 def windows_payload(output, arch, config):
@@ -562,6 +581,7 @@ def main():
                 package(folder, arch, staged_version(config))
             elif system == 'darwin':
                 app = folder / f"{config['name']}.app"
+                pin_pkg(folder / f"{config['slug']}-{staged_version(config)}-{arch}.pkg")
                 archive = folder / f"{config['slug']}-{staged_version(config)}-macos-{arch}.zip"
                 run('ditto', '-c', '-k', '--keepParent', app, archive)
     if any(system == 'linux' for system, _ in arches):

@@ -205,6 +205,8 @@ jobs:
             for file in "$app/Contents/MacOS/YumeBox" "$app/Contents/Resources/"{mihomo-alpha,yumebox-network}; do
               test "$(lipo -archs "$file")" = "$cpu"
             done
+            pkgutil --expand "desktop/dist/darwin-$arch/"*.pkg "$RUNNER_TEMP/pkg-$arch"
+            test "$(xmllint --xpath 'count(/pkg-info/relocate/*)' "$RUNNER_TEMP/pkg-$arch/"*.pkg/PackageInfo)" = 0
           done
       - name: Select only final packages
         run: python scripts/release/assets.py ${{ matrix.target }}

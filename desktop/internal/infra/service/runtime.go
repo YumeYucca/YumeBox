@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/config"
@@ -46,7 +47,7 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 		st.Port < 1 || st.Port > 65535 || st.Port == int(addr.Port()) || len(st.Secret) != 64 {
 		return errors.New("内核监听地址无效")
 	}
-	if spec.Kernel != model.KernelAlpha || st.Mode != model.Tun || st.Kernel != spec.Kernel || len(st.ProfileID) != 36 || uuid.Validate(st.ProfileID) != nil {
+	if spec.Kernel != model.KernelAlpha || !(st.Mode == model.Tun || runtime.GOOS == "darwin" && st.Mode == model.CoreOnly) || st.Kernel != spec.Kernel || len(st.ProfileID) != 36 || uuid.Validate(st.ProfileID) != nil {
 		return errors.New("内核服务启动参数无效")
 	}
 	spec.Executable, err = (kernel.Manager{}).Executable(serviceRoot())
@@ -57,7 +58,7 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 	if len(spec.Config) > 32<<20 || json.Unmarshal(spec.Config, &doc) != nil || doc == nil {
 		return errors.New("内核配置无效")
 	}
-	settings := model.Settings{Network: model.Tun, Port: st.Port, Tunnel: spec.Tunnel}
+	settings := model.Settings{Network: st.Mode, Port: st.Port, Tunnel: spec.Tunnel}
 	if err := config.PrepareConfig(doc, settings, st.Endpoint, st.Secret); err != nil {
 		return err
 	}
