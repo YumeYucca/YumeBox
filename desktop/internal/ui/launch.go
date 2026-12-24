@@ -82,7 +82,7 @@ func Launch() error {
 	openMain = func() *mygo.Window {
 		w := mygo.NewWindow(framed(mygo.WindowOptions{
 			Title: "YumeBox", StateKey: "dashboard",
-			Width: 800, Height: 560, MinWidth: 650, MinHeight: 550,
+			Width: 888, Height: 560, MinWidth: 650, MinHeight: 550,
 			Content: ui.View(a.dashboardView),
 		}))
 		a.win.Store(w)
