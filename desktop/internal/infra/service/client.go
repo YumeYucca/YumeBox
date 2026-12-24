@@ -293,8 +293,9 @@ func (s *Supervisor) waitPorts(ctx context.Context, state model.State) error {
 	if !lingers() {
 		return nil
 	}
-	s.manager.progress(ctx, "正在等待 macOS 释放端口，最多约 30 秒")
-	for deadline := time.Now().Add(40 * time.Second); lingers() && time.Now().Before(deadline); {
+	s.manager.progress(ctx, "正在等待 macOS 释放端口，最多约 1 分钟")
+	// Clients that keep a dead connection open hold the port for a minute.
+	for deadline := time.Now().Add(70 * time.Second); lingers() && time.Now().Before(deadline); {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
