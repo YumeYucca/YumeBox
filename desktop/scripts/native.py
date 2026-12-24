@@ -40,7 +40,7 @@ ARCHES = {
     'windows': ('amd64', 'arm64'),
 }
 MACOS_MIN = '13.0'
-PE_MACHINE = {'amd64': b'\x64\x86', 'arm64': b'\xaa\x64'}
+PE_MACHINE = {'amd64': 0x8664, 'arm64': 0xAA64}
 
 
 def run(*args, cwd=ROOT, env=None):
@@ -147,7 +147,7 @@ def windows_payload(output, arch, config):
                 raise ValueError(f'Expected Windows executable: {name}')
             exe.seek(0x3c)
             exe.seek(int.from_bytes(exe.read(4), 'little'))
-            if exe.read(6) != b'PE\x00\x00' + PE_MACHINE[arch]:
+            if exe.read(4) != b'PE\x00\x00' or int.from_bytes(exe.read(2), 'little') != PE_MACHINE[arch]:
                 raise ValueError(f'Expected PE {arch}: {name}')
     for name, digest in geo.ASSETS.items():
         if hashlib.sha256((folder / 'geo' / name).read_bytes()).hexdigest() != digest:
