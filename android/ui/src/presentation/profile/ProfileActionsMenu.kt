@@ -22,7 +22,10 @@
 
 package com.github.yumeyucca.yumebox.presentation.profile
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.github.yumeyucca.yumebox.core.locale.YumeTxt
+import com.github.yumeyucca.yumebox.core.locale.currentYumeStrings
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
@@ -44,6 +47,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
@@ -62,6 +66,8 @@ sealed interface ProfileAction {
 
     data object OverrideSettings : ProfileAction
 
+    data object RuntimeConfig : ProfileAction
+
     data object Update : ProfileAction
 
     data object Delete : ProfileAction
@@ -77,10 +83,10 @@ fun ProfileActionsMenu(
     isDownloading: Boolean,
     onClosed: (ProfileAction?) -> Unit,
 ) {
-    val strings = YumeTxt.Component.ProfileCard
+    val strings = currentYumeStrings.Component.ProfileCard
     val canUpdate = profile.type == Profile.Type.Url
     val enabled = !isDownloading
-    ConfigCardMenu(anchor, cardBounds, backdrop, if (canUpdate) 5 else 4, onClosed) { menuBackdrop, select ->
+    ConfigCardMenu(anchor, cardBounds, backdrop, if (canUpdate) 6 else 5, onClosed) { menuBackdrop, select ->
         MenuRow(
             text = if (profile.active) strings.Disable else strings.Enable,
             icon = MiuixIcons.Symbol.Play,
@@ -91,12 +97,15 @@ fun ProfileActionsMenu(
         }
         MenuRow(strings.Edit, MiuixIcons.Symbol.Edit, menuBackdrop, enabled) { select(ProfileAction.Edit) }
         MenuRow(
-            text = YumeTxt.ProfilesPage.SettingsDialog.SectionOverride,
+            text = currentYumeStrings.ProfilesPage.SettingsDialog.SectionOverride,
             icon = MiuixIcons.Symbol.Settings,
             backdrop = menuBackdrop,
             enabled = enabled,
         ) {
             select(ProfileAction.OverrideSettings)
+        }
+        MenuRow(currentYumeStrings.Editor.Title.RuntimeConfig, MiuixIcons.Symbol.Document, menuBackdrop, enabled) {
+            select(ProfileAction.RuntimeConfig)
         }
         if (canUpdate) {
             MenuRow(strings.Update, MiuixIcons.Symbol.Refresh, menuBackdrop, enabled) { select(ProfileAction.Update) }
@@ -132,10 +141,13 @@ fun <T : Any> ConfigCardMenu(
             anchor = {},
             onClosed = { finish(pending) },
         ) { menuBackdrop, close ->
-            content(menuBackdrop) { action ->
-                if (expanded && pending == null) {
-                    pending = action
-                    close()
+            val scroll = rememberScrollState()
+            Column(Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)) {
+                content(menuBackdrop) { action ->
+                    if (expanded && pending == null) {
+                        pending = action
+                        close()
+                    }
                 }
             }
         }

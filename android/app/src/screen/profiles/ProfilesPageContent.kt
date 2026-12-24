@@ -121,6 +121,7 @@ internal fun ProfilesPageContent(
             }
             ProfileAction.Edit -> state.openEdit(profile)
             ProfileAction.OverrideSettings -> navigator.push(Route.ProfileOverride(profile.uuid.toString()))
+            ProfileAction.RuntimeConfig -> navigator.push(Route.ProfileRuntimeConfig(profile.uuid, profile.name))
             ProfileAction.Update -> profilesViewModel.updateProfile(profile.uuid)
             ProfileAction.Delete -> {
                 state.deleteTarget = profile

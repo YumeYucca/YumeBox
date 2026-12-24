@@ -37,6 +37,11 @@ import com.github.yumeyucca.yumebox.runtime.service.profile.Imported
 import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
 import com.github.yumeyucca.yumebox.runtime.service.root.RootPackageShell
 import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
+import java.io.File
+import java.nio.file.Files
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class SessionRuntimeSpecFactory(
     context: Context,
@@ -55,12 +60,30 @@ class SessionRuntimeSpecFactory(
     /** A local, no-TUN core used only to materialize proxy-group state while the app is foregrounded. */
     fun createPreviewSpec(): RuntimeSpec = createSpec(RunMode.VpnService, preview = true)
 
+    /**
+     * Compile the selected profile as it would launch. The node preview strips listeners and ports. Stage generated
+     * overrides outside importedDir so opening the editor cannot change the profile's update time.
+     */
+    internal suspend fun compileForDisplay(uuid: UUID): ProfileRuntimeConfig =
+        withContext(Dispatchers.IO) {
+            val profile = importedDao.queryByUUID(uuid) ?: error("Profile not found: $uuid")
+            val scratchDir = Files.createTempDirectory(context.cacheDir.toPath(), "runtime-config-").toFile()
+            try {
+                val spec = createSpec(networkSettings.runMode.value, profile = profile, scratchDir = scratchDir)
+                ProfileRuntimeConfig(spec.profileUuid, compiledConfigPipeline.compile(spec).finalYaml, isPreview = true)
+            } finally {
+                scratchDir.deleteRecursively()
+            }
+        }
+
     private fun createSpec(
         runMode: RunMode,
         preview: Boolean = false,
+        profile: Imported = requireActiveProfile(),
+        scratchDir: File? = null,
     ): RuntimeSpec {
-        val profile = requireActiveProfile()
         val profileDir = context.importedDir.resolve(profile.uuid.toString())
+        val generatedDir = scratchDir ?: profileDir
         val disableAllUserOverrides = networkSettings.disableAllOverride.value
         val skipModePatches = disableAllUserOverrides && runMode == RunMode.Tun
         val skipRuntimePatches = skipModePatches || runMode == RunMode.Ebpf
@@ -68,17 +91,17 @@ class SessionRuntimeSpecFactory(
             if (disableAllUserOverrides) {
                 emptyList()
             } else {
-                compiledConfigPipeline.resolveOverrideSpecs(profile.uuid.toString())
+                compiledConfigPipeline.resolveOverrideSpecs(profile.uuid.toString(), scratchDir)
             }
-        val tunConfig = if (!skipModePatches && runMode == RunMode.Tun) buildTunConfig() else null
         val modeOverrides =
             when {
-                tunConfig != null -> {
-                    userOverrides + TunOverride.materialize(tunConfig, profileDir)
+                !skipModePatches && runMode == RunMode.Tun -> {
+                    val tunConfig = buildTunConfig(forDisplay = scratchDir != null)
+                    userOverrides + TunOverride.materialize(tunConfig, generatedDir)
                 }
 
                 runMode == RunMode.Ebpf -> {
-                    userOverrides + EbpfOverride.materialize(profileDir)
+                    userOverrides + EbpfOverride.materialize(profileDir, scratchDir)
                 }
 
                 else -> {
@@ -86,7 +109,7 @@ class SessionRuntimeSpecFactory(
                 }
             }
         val overrideSpecs =
-            if (runMode == RunMode.Ebpf) modeOverrides else modeOverrides + GlobalUaOverride.materialize(profileDir)
+            if (runMode == RunMode.Ebpf) modeOverrides else modeOverrides + GlobalUaOverride.materialize(generatedDir)
         return RuntimeSpec(
             profileUuid = profile.uuid.toString(),
             profileName = profile.name,
@@ -99,8 +122,8 @@ class SessionRuntimeSpecFactory(
         )
     }
 
-    private fun buildTunConfig(): TunConfig {
-        val access = resolveTunAccessControl()
+    private fun buildTunConfig(forDisplay: Boolean): TunConfig {
+        val access = resolveTunAccessControl(forDisplay)
         return TunConfig(
             ifName = networkSettings.tunIfName.value,
             mtu = networkSettings.tunMtu.value,
@@ -124,31 +147,33 @@ class SessionRuntimeSpecFactory(
      * include/exclude-package, so a selected PACKAGE must be resolved to a UID here (include-uid / exclude-uid).
      * All-apps modes fall back to include-android-user (+ the built-in system-uid exclusion in [TunConfig]).
      */
-    private fun resolveTunAccessControl(): TunAccessControl {
+    private fun resolveTunAccessControl(forDisplay: Boolean): TunAccessControl {
         val self = context.applicationInfo.uid
-        val allUsers = resolveIncludeAndroidUsers()
+        val allUsers = resolveIncludeAndroidUsers(migrate = !forDisplay)
+        // Opening a document must not trigger a superuser prompt.
+        val allowRoot = !forDisplay || rootPackageShell.hasCachedRootAccess()
         return when (networkSettings.accessControlMode.value) {
             AccessControlMode.ALLOW_ALL -> {
                 TunAccessControl(includeAndroidUser = allUsers)
             }
 
             AccessControlMode.ALLOW_SPECIFIC -> {
-                TunAccessControl(includeUid = (resolveSelectedUids(excludeUid = self) + self).distinct().sorted())
+                TunAccessControl(includeUid = (resolveSelectedUids(self, allowRoot) + self).distinct().sorted())
             }
 
             AccessControlMode.DENY_SPECIFIC -> {
-                TunAccessControl(excludeUid = resolveSelectedUids(excludeUid = self), includeAndroidUser = allUsers)
+                TunAccessControl(excludeUid = resolveSelectedUids(self, allowRoot), includeAndroidUser = allUsers)
             }
         }
     }
 
-    private fun resolveSelectedUids(excludeUid: Int): List<Int> {
+    private fun resolveSelectedUids(excludeUid: Int, allowRoot: Boolean): List<Int> {
         val selectedPackages =
             networkSettings.accessControlPackages.value
                 .mapNotNull { parseUserPackageSpec(it, currentAndroidUserId())?.key }
                 .toSet()
         if (selectedPackages.isEmpty()) return emptyList()
-        val rootUidMap = rootPackageShell.queryPackageUidMap(selectedPackages)
+        val rootUidMap = if (allowRoot) rootPackageShell.queryPackageUidMap(selectedPackages) else null
         return selectedPackages
             .mapNotNull { pkgKey -> rootUidMap?.get(pkgKey) ?: resolvePackageUid(pkgKey) }
             .filter { it != excludeUid }
@@ -161,10 +186,10 @@ class SessionRuntimeSpecFactory(
      * per-user ExcludeUID ranges. The old hard-coded default [0, 10] only kept owner + work-profile traffic and
      * silently dropped every other multi-user profile.
      */
-    private fun resolveIncludeAndroidUsers(): List<Int> {
+    private fun resolveIncludeAndroidUsers(migrate: Boolean): List<Int> {
         val users = networkSettings.tunIncludeAndroidUser.value
         if (users == LEGACY_INCLUDE_ANDROID_USERS) {
-            networkSettings.tunIncludeAndroidUser.set(emptyList())
+            if (migrate) networkSettings.tunIncludeAndroidUser.set(emptyList())
             return emptyList()
         }
         return users

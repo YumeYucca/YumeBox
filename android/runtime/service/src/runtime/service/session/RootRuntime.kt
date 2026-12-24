@@ -55,7 +55,7 @@ class RootRuntime(
      * On failure the daemon this call launched is reaped again, so afterwards [RootDaemonProbe.trackedAlive] tells
      * whether the previous daemon still serves.
      */
-    suspend fun start(context: Context, mode: RunMode) {
+    suspend fun start(context: Context, mode: RunMode): ProfileRuntimeConfig {
         require(mode == RunMode.Tun || mode == RunMode.Ebpf) { "RootRuntime handles root modes only, got $mode" }
         val log = RuntimeLog.writer(context, mode)
         log.beginSession(RuntimeLog.Type.Launcher, "root start mode=${mode.name}")
@@ -88,6 +88,7 @@ class RootRuntime(
             awaitReady(context)
             withContext(Dispatchers.IO) { CoreProcess.confirmRootEndpoint(rootDaemonState, rootDaemonProbe) }
             log.i(RuntimeLog.Type.Launcher, "success: root daemon running mode=${mode.name}")
+            return ProfileRuntimeConfig(spec.profileUuid, config)
         } catch (error: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) {
                 if (rootDaemonState.load()?.pid != previousPid) {
