@@ -1,112 +1,94 @@
 ---
-title: overwrite
+title: Overrides
 sidebarTitle: Overview
+description: Add rules to an Android profile and keep them when you refresh the subscription.
 icon: file-pen
 ---
- override only affects the application configuration and does not change the original configuration. It only takes effect when used.
 
-The function of overwriting can be summarized as: reading the original configuration, applying the bound overrides in sequence, and generating the configuration used for this run.
+import { OverrideExample } from "/snippets/OverrideExample.jsx";
 
-```mermaid
----
-config:
-  theme: base
-  themeVariables:
-    fontFamily: "Ubuntu Sans, sans-serif"
-    fontSize: "14px"
-    primaryColor: "#eef2ff"
-    primaryTextColor: "#172554"
-    primaryBorderColor: "#818cf8"
-    lineColor: "#64748b"
-    secondaryColor: "#ecfeff"
-    tertiaryColor: "#f8fafc"
-    clusterBkg: "#f8fafc"
-    clusterBorder: "#cbd5e1"
-    edgeLabelBackground: "#ffffff"
----
-flowchart LR
-    A["配置来源<br/>订阅 / 本地文件"] --> B["配置管理<br/>保存并选择当前配置"]
-    B --> C["覆写编译<br/>YAML / JavaScript"]
-    C --> D["运行阶段<br/>补丁、校验、启动 mihomo"]
+An override stores changes separately from a profile. At startup, YumeBox reads the original file and applies the enabled overrides in order to build the runtime configuration.
 
-    classDef source fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:1.5px;
-    classDef manage fill:#eef2ff,stroke:#818cf8,color:#172554,stroke-width:1.5px;
-    classDef compile fill:#f0fdf4,stroke:#22c55e,color:#14532d,stroke-width:1.5px;
-    classDef runtime fill:#ecfeff,stroke:#0891b2,color:#164e63,stroke-width:1.5px;
-    class A source;
-    class B manage;
-    class C compile;
-    class D runtime;
-```
+## Add a direct rule
 
-## Built-in override
+The built-in **Add Direct Rules** override routes `baidu.com`, `tencent.com` and their subdomains directly.
 
-| Name | Function |
+1. Open **Config → Subscription**, tap the profile card and choose **Overrides**.
+2. Under **Override Scripts**, tap **Add Config** and choose **Add Direct Rules**. Skip this step if the row is already present.
+3. Check the box on the right to enable the override. YumeBox saves the change automatically.
+
+Add the override below and check the box to see how the `rules` list changes.
+
+<OverrideExample
+  title="Example override" add="Add Config" choose="Choose an override" rule="Add Direct Rules"
+  empty="The profile has one catch-all rule."
+  pending="The override is in the list. Check Add Direct Rules to apply it."
+  applied="The core checks the two domain rules before falling back to MATCH."
+/>
+
+Clear the checkbox to disable the override and keep its place in the list. Selecting it again under **Add Config** removes it from this profile. Other profiles are unaffected.
+
+### Check the result
+
+Tap the profile card and choose **Runtime config**. Look for the two rules at the top of `rules`. If the title is **Preview of runtime config**, you are looking at a preview generated from the current settings. Start the profile and reopen the same item to inspect the loaded configuration.
+
+In rule mode, visit `www.baidu.com` and search for `baidu.com` in **Settings → Extension Resources → Connections**. Under **Rule**, check for a domain suffix in **Type** and `baidu.com` in **Content**. Check that **Proxy Chain** includes `DIRECT`. Other rules can also route a request directly.
+
+## Built-in overrides
+
+| Name | Effect |
 | --- | --- |
-| Prevent DNS leaks | Add anti-leak rules and enable `fake-ip`. |
-| Add direct connection rules | Insert Baidu and Tencent rules at the beginning of the rule list. |
-| Pudding Dog Subscription Conversion | Add rule sets, proxy groups and diversion rules. |
-| ACL4SSR Online Full | Adds the complete ACL4SSR rule set and offload group. |
+| Prevent DNS Leaks | Adds DNS rules and enables `fake-ip`. |
+| Add Direct Rules | Prepends direct rules for Baidu and Tencent. |
+| Pudding Dog Subscription Conversion | Adds rule sets, proxy groups and routing rules. |
+| ACL4SSR Online Full | Adds the full ACL4SSR rule sets and groups. |
 
-The built-in override cannot be edited or deleted. Please copy it first if you need to modify it.
+Built-in overrides are read-only. In **Config → Override Configs**, tap a card and choose **Configuration preview** to inspect it. To make an editable copy, use **Export Config** and import the resulting local file.
 
-## Apply override
+## Share routing rules across profiles
 
-The effect of the two entrances is the same, and the selected override will be applied to the subscription.
+Tap a profile card, choose **Overrides → Open routing rules** and select the groups, regions and routing rules you need. Going back saves the preset. Turn on **Enable custom routing** for each profile that should use it.
 
-<Steps>
-  <Step title="From the subscription card app">
-    Open the subscription card and go to **Edit Subscription → Setting Type → Override Configuration**.
+All enabled profiles share one set of rules. To change a single profile, create a separate override.
 
-    <Frame><img src="/images/guide/override-profile-settings.jpg" alt="Select Override Configuration in Subscription Settings" noZoom={true} /></Frame>
-  </Step>
+Use the edit icon in the top right to edit the YAML directly. If the preset switches cannot represent your edits, YumeBox keeps the handwritten YAML and discards unsaved switch changes when you go back.
 
-  <Step title="Configure application from override">
-    Select overwrite, click **Apply**, check the target subscription and confirm to save.
+## Custom overrides
 
-    <Frame><img src="/images/guide/override-apply-to-profile.jpg" alt="Apply override to subscription" noZoom={true} /></Frame>
-  </Step>
-</Steps>
+Tap **+** in **Config → Override Configs**. Choose **New Config** for [YAML](/en/override/yaml) or [JavaScript](/en/override/js-override) and enter a name. Use **Local File** or **Import from Link** for existing overrides. Only import scripts you trust, as they can read your profile and make network requests.
 
+Confirm with **✓**. Tap the imported card and choose **Edit Config** to change its contents. Then add and enable the override on the profile.
 
-### Execution order
+## Execution order
 
-When multiple overrides are applied to the same subscription, YumeBox executes them in list order; later overrides can modify previous results.
+Drag the handle to the left of a name to reorder the list. Each enabled override takes the previous result as its input. Both examples below set `mixed-port`, so the second value, `10802`, wins. Both inserted rules remain, with `rules-end` placing its entry before `MATCH`.
 
-```yaml 原始配置.yaml icon="file-code" lines
+```yaml original.yaml icon="file-code" lines
 mixed-port: 7890
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - MATCH,PROXY
 ```
 
-```yaml 第一份覆写.yaml icon="file-code" lines
+```yaml first.yaml icon="file-code" lines
 mixed-port: 10801
 rules-start:
   - DOMAIN-SUFFIX,first.example,DIRECT
 ```
 
-```yaml 第二份覆写.yaml icon="file-code" lines
+```yaml second.yaml icon="file-code" lines
 mixed-port: 10802
 rules-end:
   - DOMAIN-SUFFIX,last.example,PROXY
 ```
 
-```yaml 最终结果 diff.yaml icon="file-code" lines
-mixed-port: 7890 # [!code --]
-mixed-port: 10802 # [!code ++]
+```yaml result.yaml icon="file-code" lines
+mixed-port: 10802
 rules:
-  - DOMAIN-SUFFIX,first.example,DIRECT # [!code ++]
+  - DOMAIN-SUFFIX,first.example,DIRECT
   - DOMAIN-SUFFIX,old.example,DIRECT
-  - DOMAIN-SUFFIX,last.example,PROXY # [!code ++]
+  - DOMAIN-SUFFIX,last.example,PROXY
   - MATCH,PROXY
 ```
 
-Subsequent overwrites will not re-read the original subscription text, but will receive the results of the previous overwrite.
-
-## Custom override
-
-| Type | Purpose | Documentation |
-| --- | --- | --- |
-| YAML | Fixed field, rule and list modifications. | [YAML syntax](./yaml) |
-| JavaScript | Conditional judgment, dynamic processing and remote reading. | [JavaScript syntax](./js-override) |
+If the result differs, check that **Settings → Network Settings → Disable All Overrides** is off. Disable one override at a time to isolate the change.

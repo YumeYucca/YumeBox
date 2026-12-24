@@ -6,6 +6,8 @@ icon: sliders-horizontal
 
 打开 **设置 → 网络设置 → 高级选项 → 服务配置**。选择下方与[当前模式](/guide/network)对应的标签，查看各项设置的作用。代理运行时修改参数，YumeBox 会在需要时自动重启内核。
 
+Vpn Service 和 Tun 共用协议栈和 IPv6 设置。首次安装时，协议栈为 **MIPS**，IPv6 关闭。如果在 Tun 下选了 System 或 Mixed，切回 Vpn Service 时会使用 gVisor，因为 Vpn Service 只支持 MIPS 和 gVisor。
+
 <Tabs>
   <Tab title="Vpn Service" icon="shield-check">
     ### 网络与应用

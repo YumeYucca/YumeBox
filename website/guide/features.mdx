@@ -4,37 +4,38 @@ sidebarTitle: 功能总览
 icon: layout-grid
 ---
 
-## 配置和连接
+## 第一次连接
 
 <CardGroup cols={2}>
-  <Card title="第一次连接" icon="rocket" href="/guide/quickstart">
-    导入订阅或本地配置，启动 VPN，查看网站实际使用的节点。
+  <Card title="在 Android 上启动 VPN" icon="smartphone" href="/guide/quickstart">
+    导入订阅，启用配置，再检查浏览器请求经过的节点。
   </Card>
-  <Card title="给订阅加规则" icon="file-pen" href="/override/overview">
-    把自己的直连规则单独保存，更新订阅后继续使用。
-  </Card>
-  <Card title="只代理部分应用" icon="shield-check" href="/guide/access-control">
-    可以只选浏览器，也可以排除银行应用。
-  </Card>
-  <Card title="按 Wi-Fi 切换" icon="wifi" href="/guide/wifi-automation">
-    连上家里的 Wi-Fi 时停用 VPN，切到移动网络时自动启动。
+  <Card title="在电脑上使用代理" icon="monitor" href="/guide/desktop">
+    在 Windows、macOS 或 Linux 上设置系统代理和 TUN。
   </Card>
 </CardGroup>
 
-## 在哪里改设置？
+## Android 常用操作
+
+| 操作 | 入口 |
+| --- | --- |
+| 给订阅加一条直连规则 | [配置 → 订阅 → 覆写](/override/overview) |
+| 只代理浏览器，或排除某个应用 | [设置 → 访问控制](/guide/access-control) |
+| 回家停用 VPN，离家自动启动 | [设置 → 网络设置 → 服务配置 → Wi-Fi 自动化](/guide/wifi-automation) |
+| 从手机切换路由器的节点 | [设置 → 外部控制器](/guide/remote-controller) |
+| 在通知栏查看网速、剩余流量或到期时间 | [设置 → 应用设置 → 通知显示](/guide/notifications) |
+
+## Android 设置
 
 | 想做什么 | 从「设置」进入 |
 | --- | --- |
-| 在系统 VPN、Root Tun 和 eBPF 之间切换 | [网络设置 → 当前模式](/guide/network) |
+| 在 Vpn Service、Tun 和 eBPF 之间切换 | [网络设置 → 当前模式](/guide/network) |
 | 调整 DNS、IPv6、协议栈或虚拟网卡 | [网络设置 → 服务配置](/guide/runtime) |
 | 切换已安装的内核或恢复内置版本 | [网络设置 → 当前内核](/guide/kernel) |
-| 从手机管理路由器上的 mihomo | [外部控制器](/guide/remote-controller) |
 | 修改启动行为、主题、语言或更新通道 | [应用设置](/guide/app-settings) |
-| 在通知栏看网速、剩余流量或到期时间 | [应用设置 → 通知显示](/guide/notifications) |
+| 查看连接、统计流量或更新 Geo 文件 | [扩展资源](/guide/extensions) |
+| 创建面板快捷方式或启动 Sub-Store | [实验室](/guide/extensions) |
+| 迁移设置、订阅、覆写和 Sub-Store 数据 | [备份与恢复](/guide/extensions) |
 | 查看版本和开源许可 | 关于 |
 
-## 查看流量和管理数据
-
-- [扩展资源](/guide/extensions)可查看单次连接使用的节点、按应用统计流量，也可手动更新 Geo 文件。
-- 在[实验室](/guide/extensions)创建控制面板的桌面快捷方式，或启动本机 Sub-Store 服务管理订阅。
-- 换手机时，用[备份与恢复](/guide/extensions)迁移设置、订阅、覆写和 Sub-Store 数据。
+遇到问题时，可以按现象查阅[常见问题](/guide/faq)。

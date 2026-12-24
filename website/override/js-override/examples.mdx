@@ -15,12 +15,9 @@ function main(profile) {
 }
 ```
 
-```js 修改端口 diff.js icon="braces" lines
-function main(profile) {
--  profile["mixed-port"] = 10801; // [!code --]
-+  profile["mixed-port"] = 7890; // [!code ++]
-  return profile;
-}
+```yaml 修改端口 diff.yaml icon="file-code" lines
+mixed-port: 10801 # [!code --]
+mixed-port: 7890 # [!code ++]
 ```
 
 ## 按条件修改
@@ -146,7 +143,7 @@ function main(profile) {
 ```yaml 修改策略组 diff.yaml icon="file-code" lines
 proxy-groups:
   - name: PROXY
-    proxies: # [!code --]
+    proxies:
       - AUTO # [!code --]
       - DIRECT # [!code ++]
 ```
@@ -281,8 +278,8 @@ function main(profile) {
 ```
 
 ```yaml JavaScript 覆写链结果 diff.yaml icon="file-code" lines
-mixed-port: 1 # [!code --]
-mixed-port: 5 # [!code ++]
+port: 1 # [!code --]
+port: 5 # [!code ++]
 ```
 
 第二个脚本也必须定义自己的 `main`，否则执行到这里就会报错。

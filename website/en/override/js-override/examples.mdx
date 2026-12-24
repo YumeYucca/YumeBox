@@ -3,28 +3,26 @@ title: Examples and troubleshooting
 sidebarTitle: Examples and troubleshooting
 icon: bug
 ---
-This page shows JavaScript overrides as needed. Each example contains expected results or failing behavior.
+
+Save each example as a separate script with its own `main(profile)` function. Code blocks labeled `diff` show how the configuration changes.
 
 ## Modify scalar fields
 
-```js 修改端口.js icon="braces" lines
+```js port.js icon="braces" lines
 function main(profile) {
   profile["mixed-port"] = 7890;
   return profile;
 }
 ```
 
-```js 修改端口 diff.js icon="braces" lines
-function main(profile) {
--  profile["mixed-port"] = 10801; // [!code --]
-+  profile["mixed-port"] = 7890; // [!code ++]
-  return profile;
-}
+```yaml port-diff.yaml icon="file-code" lines
+mixed-port: 10801 # [!code --]
+mixed-port: 7890 # [!code ++]
 ```
 
 ## Modify according to conditions
 
-```js 条件修改.js icon="braces" lines
+```js by-mode.js icon="braces" lines
 function main(profile) {
   if (profile.mode === "rule") {
     profile["log-level"] = "info";
@@ -43,7 +41,7 @@ When the conditions are not met, the script returns the original object and no d
 
 ## Add object field
 
-```js 添加 DNS 字段.js icon="braces" lines
+```js add-dns.js icon="braces" lines
 function main(profile) {
   if (!profile.dns) profile.dns = {};
   profile.dns.enable = true;
@@ -52,7 +50,7 @@ function main(profile) {
 }
 ```
 
-```yaml 添加 DNS 字段 diff.yaml icon="file-code" lines
+```yaml add-dns-diff.yaml icon="file-code" lines
 dns:
   enable: true # [!code ++]
   enhanced-mode: fake-ip # [!code ++]
@@ -60,7 +58,7 @@ dns:
 
 ## Use `deepMerge` to add rules
 
-```js 添加规则.js icon="braces" lines
+```js add-rules.js icon="braces" lines
 function main(profile) {
   return deepMerge(profile, {
     "+rules": ["DOMAIN-SUFFIX,lan,DIRECT"],
@@ -69,19 +67,23 @@ function main(profile) {
 }
 ```
 
-```yaml 添加规则 diff.yaml icon="file-code" lines
+```yaml add-rules-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,lan,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
-  - DOMAIN-SUFFIX,example.com,PROXY # [!code ++]
   - MATCH,PROXY
+  - DOMAIN-SUFFIX,example.com,PROXY # [!code ++]
 ```
 
-JavaScript does not automatically move `MATCH` like YAML does. If the original list didn't put `MATCH` at the end, the script won't fix it for you.
+<Warning>
+  `"+rules"` puts the `lan` rule first. `"rules+"` appends the `example.com` rule after `MATCH`, which already handles every remaining request. The last rule will never run.
+
+  To insert the rule just before `MATCH`, use [`rules-end` in YAML](/en/override/yaml/lists) or find the position of `MATCH` in the script.
+</Warning>
 
 ## Replace object or array
 
-```js 替换 DNS.js icon="braces" lines
+```js replace-dns.js icon="braces" lines
 function main(profile) {
   return deepMerge(profile, {
     "dns!": {
@@ -93,7 +95,7 @@ function main(profile) {
 }
 ```
 
-```yaml 替换 DNS diff.yaml icon="file-code" lines
+```yaml replace-dns-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   nameserver: # [!code --]
@@ -106,28 +108,28 @@ dns:
 
 ## Filter proxy
 
-```js 过滤代理.js icon="braces" lines
+```js filter.js icon="braces" lines
 function main(profile) {
   const proxies = Array.isArray(profile.proxies) ? profile.proxies : [];
   profile.proxies = proxies.filter((item) => {
     const name = String((item && item.name) || "");
-    return !name.includes("过期");
+    return !name.includes("Expired");
   });
   return profile;
 }
 ```
 
-```yaml 过滤代理 diff.yaml icon="file-code" lines
+```yaml filter-diff.yaml icon="file-code" lines
 proxies:
-  - name: 香港节点
-  - name: 过期节点 # [!code --]
+  - name: Hong Kong
+  - name: Expired node # [!code --]
 ```
 
 If `profile.proxies` is not an array, the script uses an empty array and ends up with `proxies: []`.
 
 ## Modify naming policy group
 
-```js 修改策略组.js icon="braces" lines
+```js group.js icon="braces" lines
 function main(profile) {
   const groups = Array.isArray(profile["proxy-groups"])
     ? profile["proxy-groups"]
@@ -138,10 +140,10 @@ function main(profile) {
 }
 ```
 
-```yaml 修改策略组 diff.yaml icon="file-code" lines
+```yaml group-diff.yaml icon="file-code" lines
 proxy-groups:
   - name: PROXY
-    proxies: # [!code --]
+    proxies:
       - AUTO # [!code --]
       - DIRECT # [!code ++]
 ```
@@ -150,7 +152,7 @@ If `PROXY` is not found, the script will not create a new policy group and will 
 
 ## Read remote YAML
 
-```js 远程 YAML.js icon="braces" lines
+```js remote-yaml.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch.yaml");
   if (!response.ok) return profile;
@@ -167,7 +169,7 @@ dns:
 
 Expected diff:
 
-```yaml 远程 YAML 结果 diff.yaml icon="file-code" lines
+```yaml remote-yaml-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
@@ -177,7 +179,7 @@ Network failure, HTTPS only support, corrupted YAML content, or incomplete Promi
 
 ## Read remote JSON
 
-```js 远程 JSON.js icon="braces" lines
+```js remote-json.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/config.json");
   if (!response.ok) return profile;
@@ -194,7 +196,7 @@ If `payload.port` is not a number, the script retains the original `mixed-port`.
 
 ## Request header and request body
 
-```js POST 请求.js icon="braces" lines
+```js post.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch", {
     method: "POST",
@@ -216,11 +218,11 @@ The object request body is converted to a JSON string before being sent.
 
 ## Logs and Exceptions
 
-```js 记录并抛错.js icon="braces" lines
+```js log-errors.js icon="braces" lines
 function main(profile) {
-  console.info("开始处理", profile.mode);
+  console.info("Processing", profile.mode);
   if (!profile.mode) {
-    throw new Error("缺少 mode");
+    throw new Error("Missing mode");
   }
   return profile;
 }
@@ -235,7 +237,7 @@ On failure:
 
 ## Return error value
 
-```js 返回数组.js icon="braces" lines
+```js invalid-result.js icon="braces" lines
 function main(profile) {
   return profile.rules;
 }
@@ -247,7 +249,7 @@ Expected results:
 JS override result must be an object
 ```
 
-```js 缺少 main.js icon="braces" lines
+```js missing-main.js icon="braces" lines
 const unused = 1;
 ```
 
@@ -261,23 +263,23 @@ JS override must define main(profile)
 
 Files are executed in binding order, with subsequent scripts receiving the return value of the previous script:
 
-```js 第一个脚本.js icon="braces" lines
+```js first.js icon="braces" lines
 function main(profile) {
   profile.port = 2;
   return profile;
 }
 ```
 
-```js 第二个脚本.js icon="braces" lines
+```js second.js icon="braces" lines
 function main(profile) {
   profile.port = profile.port + 3;
   return profile;
 }
 ```
 
-```yaml JavaScript 覆写链结果 diff.yaml icon="file-code" lines
-mixed-port: 1 # [!code --]
-mixed-port: 5 # [!code ++]
+```yaml chain-diff.yaml icon="file-code" lines
+port: 1 # [!code --]
+port: 5 # [!code ++]
 ```
 
 When the second script lacks `main`, the function of the first script will not be reused, but will fail directly.

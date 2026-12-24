@@ -4,73 +4,38 @@ sidebarTitle: Обзор функций
 icon: layout-grid
 ---
 
-Основные функции YumeBox собраны на главном экране и в **Настройках**. На этой странице перечислены все пункты настроек и ссылки на подробные руководства.
-
-## Пункты настроек
-
-<ResponseField name="Общие параметры · Настройки приложения">
-  Поведение, тема, отображение уведомлений, приватность, сервис, сеть; <a href="/ru/guide/app-settings">Настройки приложения</a>
-</ResponseField>
-
-<ResponseField name="Общие параметры · Настройки сети">
-  Режим работы, дополнительные параметры, смена ядра; <a href="/ru/guide/network">Настройки сети</a> · <a href="/ru/guide/kernel">Смена ядра</a>
-</ResponseField>
-
-<ResponseField name="Общие параметры · Контроль доступа">
-  Какие приложения идут через прокси; <a href="/ru/guide/access-control">Контроль доступа</a>
-</ResponseField>
-
-<ResponseField name="Общие параметры · Внешний контроллер">
-  Управление удалённым ядром mihomo; <a href="/ru/guide/remote-controller">Внешний контроллер</a>
-</ResponseField>
-
-<ResponseField name="Расширения · Ресурсы расширений">
-  Соединения, статистика трафика, онлайн-обновление Geo; <a href="/ru/guide/extensions">Ресурсы, лаборатория и резервные копии</a>
-</ResponseField>
-
-<ResponseField name="Расширения · Лаборатория">
-  Панели, сервис и ресурсы Sub-Store; <a href="/ru/guide/extensions">Ресурсы, лаборатория и резервные копии</a>
-</ResponseField>
-
-<ResponseField name="Ещё · Резервное копирование">
-  Экспорт и восстановление настроек, профилей, переопределений и данных Sub-Store; <a href="/ru/guide/extensions">Ресурсы, лаборатория и резервные копии</a>
-</ResponseField>
-
-<ResponseField name="Ещё · О приложении">
-  Версия и лицензия; —
-</ResponseField>
-
-## Карта функций
+## Первое подключение
 
 <CardGroup cols={2}>
-  <Card title="Быстрый старт" icon="rocket" href="/ru/guide/quickstart">
-    Установка, импорт профиля и запуск прокси.
+  <Card title="Запуск VPN на Android" icon="smartphone" href="/ru/guide/quickstart">
+    Импортируйте и включите профиль. Проверьте, через какой узел прошёл запрос из браузера.
   </Card>
-  <Card title="Настройки сети" icon="network" href="/ru/guide/network">
-    Режим работы, дополнительные параметры и вход в настройки ядра.
-  </Card>
-  <Card title="Смена ядра" icon="cpu" href="/ru/guide/kernel">
-    Встроенное и удалённые ядра, канал управления.
-  </Card>
-  <Card title="Конфигурация сервиса" icon="sliders-horizontal" href="/ru/guide/runtime">
-    Параметры Vpn Service и Tun для каждого режима работы.
-  </Card>
-  <Card title="Настройки приложения" icon="settings" href="/ru/guide/app-settings">
-    Автозапуск, тема и интерфейс, приватность, оптимизация батареи, обновления и User-Agent.
-  </Card>
-  <Card title="Уведомления и Super Island" icon="bell" href="/ru/guide/notifications">
-    Содержимое уведомлений, живые уведомления, HyperOS Super Island и авторизация Shizuku.
-  </Card>
-  <Card title="Контроль доступа" icon="shield-check" href="/ru/guide/access-control">
-    Разрешить все, разрешить выбранные, запретить выбранные, импорт/экспорт.
-  </Card>
-  <Card title="Автоматизация Wi-Fi" icon="wifi" href="/ru/guide/wifi-automation">
-    Запуск/остановка VPN или смена профиля в зависимости от текущего Wi-Fi.
-  </Card>
-  <Card title="Внешний контроллер" icon="server" href="/ru/guide/remote-controller">
-    Управление удалённым ядром на soft-роутере или устройстве локальной сети.
-  </Card>
-  <Card title="Ресурсы, лаборатория и резервные копии" icon="archive" href="/ru/guide/extensions">
-    Обновление Geo, Sub-Store, панели и резервное копирование.
+  <Card title="Подключение на компьютере" icon="monitor" href="/ru/guide/desktop">
+    Настройте системный прокси и TUN в Windows, macOS или Linux.
   </Card>
 </CardGroup>
+
+## Частые задачи на Android
+
+| Задача | Где найти |
+| --- | --- |
+| Добавить в подписку правило прямого подключения | [Профили → Подписка → Переопределения](/ru/override/overview) |
+| Выбрать или исключить приложения | [Настройки → Контроль доступа](/ru/guide/access-control) |
+| Остановить VPN дома и запустить в мобильной сети | [Настройки → Настройки сети → Параметры службы → Автоматизация Wi-Fi](/ru/guide/wifi-automation) |
+| Сменить узел на роутере | [Настройки → Внешний контроллер](/ru/guide/remote-controller) |
+| Вывести скорость, остаток трафика или срок действия в уведомлении | [Настройки → Настройки приложения → Отображение уведомления](/ru/guide/notifications) |
+
+## Настройки Android
+
+| Задача | В разделе «Настройки» |
+| --- | --- |
+| Переключиться между Vpn Service, Tun и eBPF | [Настройки сети → Текущий режим](/ru/guide/network) |
+| Изменить DNS, IPv6, сетевой стек или интерфейс | [Настройки сети → Параметры службы](/ru/guide/runtime) |
+| Сменить ядро или вернуться к встроенному | [Настройки сети → Активное ядро](/ru/guide/kernel) |
+| Изменить запуск, тему, язык или канал обновлений | [Настройки приложения](/ru/guide/app-settings) |
+| Проверить соединения и трафик или обновить файлы Geo | [Ресурсы расширений](/ru/guide/extensions) |
+| Создать ярлык панели или запустить Sub-Store | [Лаборатория](/ru/guide/extensions) |
+| Перенести настройки, подписки, переопределения и данные Sub-Store | [Резервное копирование](/ru/guide/extensions) |
+| Проверить версию и лицензии | О приложении |
+
+Если не удаётся установить приложение или подключиться, см. [частые вопросы](/ru/guide/faq).

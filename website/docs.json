@@ -10,7 +10,7 @@
 	"icons": {
 		"library": "lucide"
 	},
-	"favicon": "/images/brand/favicon.ico",
+	"favicon": "/images/brand/yumebox.png",
 	"navigation": {
 		"languages": [
 			{
@@ -23,12 +23,13 @@
 						"groups": [
 							{
 								"group": "开始",
-								"pages": ["/index", "/update/history"]
+								"pages": ["/introduction", "/update/history"]
 							},
 							{
 								"group": "指南",
 								"pages": [
 									"/guide/quickstart",
+									"/guide/desktop",
 									"/guide/features",
 									"/guide/network",
 									"/guide/kernel",
@@ -64,6 +65,11 @@
 							{
 								"group": "更多",
                                 "pages": ["/guide/icon-builder", "/guide/build", "/guide/faq", "/guide/workflow"]
+							},
+							{
+								"group": "YumeBox",
+								"hidden": true,
+								"pages": ["/index", "/download"]
 							}
 						]
 					},
@@ -177,12 +183,13 @@
 						"groups": [
 							{
 								"group": "Start here",
-								"pages": ["/en/index", "/en/update/history"]
+								"pages": ["/en/introduction", "/en/update/history"]
 							},
 							{
 								"group": "Guides",
 								"pages": [
 									"/en/guide/quickstart",
+									"/en/guide/desktop",
 									"/en/guide/features",
 									"/en/guide/network",
 									"/en/guide/kernel",
@@ -218,6 +225,11 @@
 							{
 								"group": "More",
 								"pages": ["/en/guide/build", "/en/guide/faq", "/en/guide/workflow"]
+							},
+							{
+								"group": "YumeBox",
+								"hidden": true,
+								"pages": ["/en/index", "/en/download"]
 							}
 						]
 					},
@@ -331,12 +343,13 @@
 						"groups": [
 							{
 								"group": "はじめに",
-								"pages": ["/ja/index", "/ja/update/history"]
+								"pages": ["/ja/introduction", "/ja/update/history"]
 							},
 							{
 								"group": "ガイド",
 								"pages": [
 									"/ja/guide/quickstart",
+									"/ja/guide/desktop",
 									"/ja/guide/features",
 									"/ja/guide/network",
 									"/ja/guide/kernel",
@@ -372,6 +385,11 @@
 							{
 								"group": "その他",
 								"pages": ["/ja/guide/build", "/ja/guide/faq", "/ja/guide/workflow"]
+							},
+							{
+								"group": "YumeBox",
+								"hidden": true,
+								"pages": ["/ja/index", "/ja/download"]
 							}
 						]
 					}
@@ -386,12 +404,13 @@
 						"groups": [
 							{
 								"group": "Начало",
-								"pages": ["/ru/index", "/ru/update/history"]
+								"pages": ["/ru/introduction", "/ru/update/history"]
 							},
 							{
 								"group": "Руководства",
 								"pages": [
 									"/ru/guide/quickstart",
+									"/ru/guide/desktop",
 									"/ru/guide/features",
 									"/ru/guide/network",
 									"/ru/guide/kernel",
@@ -427,6 +446,11 @@
 							{
 								"group": "Другое",
 								"pages": ["/ru/guide/build", "/ru/guide/faq", "/ru/guide/workflow"]
+							},
+							{
+								"group": "YumeBox",
+								"hidden": true,
+								"pages": ["/ru/index", "/ru/download"]
 							}
 						]
 					}
@@ -435,13 +459,13 @@
 		]
 	},
 	"logo": {
-		"light": "/images/brand/logo.webp",
-		"dark": "/images/brand/logo.webp"
+		"light": "/images/brand/yumebox.png",
+		"dark": "/images/brand/yumebox.png"
 	},
 	"navbar": {
 		"links": [
 			{
-				"type": "github",
+				"label": "GitHub",
 				"href": "https://github.com/YumeYucca/YumeBox"
 			},
 			{
@@ -451,8 +475,8 @@
 		],
 		"primary": {
 			"type": "button",
-			"label": "下载 APK",
-			"href": "https://download.yumebox.yumeyuka.moe/"
+			"label": "下载",
+			"href": "/download"
 		}
 	},
 	"contextual": {

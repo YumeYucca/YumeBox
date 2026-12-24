@@ -1,93 +1,65 @@
 ---
 title: YumeBox
-"og:title": YumeBox - An open-source Android client based on the mihomo kernel
-"twitter:title": YumeBox - An open-source Android client based on the mihomo kernel
-sidebarTitle: 導入
+sidebarTitle: ホーム
+description: モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。
+"og:title": YumeBox · オープンソースのプロキシクライアント
+"twitter:title": YumeBox · オープンソースのプロキシクライアント
 icon: house
+mode: custom
 ---
 
-<Frame>
-<video
-  autoPlay
-  muted
-  loop
-  playsInline
-  className="w-full aspect-video rounded-xl"
-  src="https://r2.yumeyuka.moe/YTDown.com_YouTube_Media_GyVqTuc0GcA_001_1080p.mp4"
-></video>
-</Frame>
+import { YumeHome } from "/snippets/YumeHome.jsx";
 
- 結末が別れなら、出会う意味とは -- **愛情×シンアイ女**
-
-## はじめに
-
-[YumeBox](https://github.com/YumeYucca/YumeBox) は、ビジュアルノベル [9-nine-ARTEISIA](https://9-nine-project.com/game/asnine) をベースに、使いやすい機能を追加したブランチ管理ツールです.
-
-
-夢ボックスを使用する前に、次のことを知ってください.
-    - このプロジェクトは、9-nine-ARTEISIA の拡張プロジェクトです.ビジュアルノベルをプレイするには、[9-nine-project](https://9-nine-project.com/game/asnine) にアクセスしてください.
-    - [YumeBox](https://github.com/YumeYucca/YumeBox)アプリアイコンおよびブランドロゴの著作権はプロジェクトオーナーに帰属します.
-    - ブランチ バージョンでは [YumeBox](https://github.com/YumeYucca/YumeBox) `项目名称` を使用せず、引き続き `原始图标` を使用してください.
-    - フォークされたリリースのファーストパーティ コンテンツには、ドメイン名を含む、[メモリ オーバーフロー ワーキング グループ](https://oom-wg.dev/) に関連するコンテンツが含まれていてはなりません
-      (`*.oom-wg.dev`、`*.gal.tf` など)、チャネルまたはグループ チャットなど.
-
-これらは正当な理由を除き、フォークされたバージョンでは使用しないでください [YumeBox](https://github.com/YumeYucca/YumeBox) 元のプロジェクト ソース
-
-<GitHub.Repo repo="YumeYucca/YumeBox" />
-
-
-## スペシャル
-
-**~~作者はこのプロジェクトのコードについて何も知りません.コードは使用可能か使用不可のいずれかであり、3 番目のケースはありません. ~~**
-
-**YumeBox の中心的なコンセプトは、元の設定で上書きするコンテンツをできる限り少なくし、必要な場合以外は上書きせず、明確な設定 [フィールド] (https://wiki.metacubex.one/config/) を曖昧であいまいな機能スイッチに抽象化することを拒否することです**
-## 開発
-
-これまでのところ、YumeBox の反復は徐々に安定しており、今後も **オープンソース & 無料** であり、個人情報の収集、設定・ノード・通信内容のアップロード、広告は行いません.匿名の起動統計のみを収集します（詳細はプライバシーポリシーを参照）.
-
-### **2026 年 6 月 1 日**
-
-***プロジェクトの良好な発展を維持するために、署名検証部分は削除されました.さらに、ブランチ バージョンのみのリリースを制限するためのいくつかの条件が追加されました.このプロジェクトに混乱、曖昧さ、不必要な負担をもたらさないでください***
-
-
-
-## ダウンロード
-初めてYumeBoxをご利用になる場合は、まず[クイックスタート](./guide/quickstart)をお読みください.
-過去のバージョンが必要な場合は、[アップデートログ](./update/history)を確認してください.
-Android 13（API 33）以降が必要です.
-
-<CardGroup cols={2}>
-    <Card title="ダウンロードサイト" icon="download" href="https://download.yumebox.yumeyuka.moe/">
-        YumeBox ダウンロードサイトから最新のインストール パッケージを入手します.
-    </Card>
-
-    <Card title="GitHub Releases" icon="github" href="https://github.com/YumeYucca/YumeBox/releases">
-        GitHub でリリース ノートとインストール パッケージを確認します.
-    </Card>
-</CardGroup>
-
-## 利用統計
-
-<Card title="利用統計" icon="chart-line" horizontal href="https://analytics.yumebox.yumeyuka.moe/">
-    匿名の端末・バージョン・アクティビティ統計を確認します.
-</Card>
-
-## その他の情報
-
-<CardGroup cols={2}>
-    <Card title="電報グループ" icon="message-circle" href="https://t.me/Eden_Moe">
-        ディスカッションに参加して最新ニュースを入手してください.
-    </Card>
-
-    <Card title="設定ドキュメント" icon="settings" href="https://wiki.metacubex.one/config/">
-        mihomo の設定手順とベスト プラクティスを確認してください.
-    </Card>
-
-    <Card title="夢ボックスのワークフロー" icon="route" href="./guide/workflow">
-        設定から運用までのプロセスを理解します.
-    </Card>
-
-    <Card title="上書きする" icon="file-pen" href="./override/overview">
-        組み込みのオーバーライドと適用メソッドについて学びます.
-    </Card>
-</CardGroup>
+<YumeHome
+  locale="ja"
+  copy={{
+    hero: ["高性能なプロキシを","美しい UI で。"],
+    heroLead: "モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。",
+    getStarted: "はじめる",
+    download: "ダウンロード",
+    bannerTitle: "YumeBox をダウンロード",
+    bannerLead: "Android、Windows、macOS、Linux に対応。お手持ちの購読 URL やローカル設定ファイルを読み込んで使えます。",
+    bannerAction: "バージョンを選ぶ",
+    appTitle: "デスクトップでも、スマホでも",
+    appLead: "PC では遅延を比べながらプロキシの経路を確認。Android では接続先と通信速度がホームに表示されます。",
+    desktopAlt: "使用中のプロキシ、遅延、通信量を表示した macOS のホーム画面",
+    mobileAlt: "Android のホーム画面に表示された接続先、遅延、通信速度",
+    cliTitle: "更新してもルールはそのまま",
+    cliLead: "Android では変更点を YAML や JavaScript で個別に保存できます。サブスクリプションを更新するたびに、保存した順序で適用されます。",
+    notes: ["このドメインとサブドメインには直接接続","ほかの設定を残して DNS モードを変更","混合ポートとルールモードを指定","直接接続用のグループを末尾に追加","ルールモードのときだけログレベルを変更"],
+    featuresTitle: "コアとルーティング",
+    featuresLead: "通信処理はネイティブコアに任せ、Android アプリ内でコアを切り替えたり、アプリや Wi-Fi ごとに経路を選んだりできます。",
+  }}
+  features={[
+    {
+      href: "/guide/workflow", label: "処理の流れ",
+      title: "通信はネイティブコアへ",
+      body: "Android では Shell が設定と仮想ネットワークインターフェースをコアに渡します。パケットが UI 層を通らないため、余分なコピーやメモリ確保を省けます。",
+      points: ["コア単体で動かした場合のスループットの 99% を目標としています。"],
+    },
+    {
+      href: "/guide/kernel", label: "コアの切り替え方",
+      title: "4 種類のコアを切り替え",
+      body: "Android アプリ内でコアをダウンロードして切り替えられます。アプリを再インストールせずに Mihomo と 3 種類の Rust コアを試せます。",
+      points: ["Mihomo · Concord · clash-rs · meow-rs"],
+    },
+    {
+      href: "/guide/access-control", label: "アクセス制御",
+      title: "アプリごとに選ぶ",
+      body: "Android でブラウザだけを選択して VPN を通します。モードを切り替えると、逆にブラウザを除外できます。",
+      points: ["選択したアプリだけを対象にする","選択したアプリを除外する","アプリ名やパッケージ名で検索"],
+    },
+    {
+      href: "/guide/wifi-automation", label: "Wi-Fi 自動化",
+      title: "Wi-Fi に合わせて自動で切り替える",
+      body: "自宅のルーターがプロキシを処理している場合、帰宅したらスマホの VPN を停止し、外出時に起動できます。",
+      points: ["Wi-Fi ごとに動作を設定","Wi-Fi 切断時の動作も指定","ローカルの Vpn Service に対応"],
+    },
+    {
+      href: "/guide/desktop", label: "デスクトップ入門",
+      title: "PC で通信経路を調べる",
+      body: "接続一覧でドメインを検索すると、リクエストを送ったプロセス、適用されたルール、実際の接続先がわかります。",
+      points: ["ドメイン、プロセス、経路で検索","接続中の通信と終了した通信を表示","遅延を比べて接続先を変更"],
+    },
+  ]}
+/>

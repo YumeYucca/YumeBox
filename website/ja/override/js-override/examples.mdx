@@ -3,28 +3,26 @@ title: 例とトラブルシューティング
 sidebarTitle: 例とトラブルシューティング
 icon: bug
 ---
-このページには、必要に応じて JavaScript のオーバーライドが表示されます.各例には、予想される結果または失敗した動作が含まれています.
+
+各例を独立したスクリプトとして保存し、それぞれに `main(profile)` を定義します。`diff` と付いたコードブロックで変更前後の差分を確認できます。
 
 ## スカラーフィールドを変更する
 
-```js 修改端口.js icon="braces" lines
+```js port.js icon="braces" lines
 function main(profile) {
   profile["mixed-port"] = 7890;
   return profile;
 }
 ```
 
-```js 修改端口 diff.js icon="braces" lines
-function main(profile) {
--  profile["mixed-port"] = 10801; // [!code --]
-+  profile["mixed-port"] = 7890; // [!code ++]
-  return profile;
-}
+```yaml port-diff.yaml icon="file-code" lines
+mixed-port: 10801 # [!code --]
+mixed-port: 7890 # [!code ++]
 ```
 
 ## 条件に応じて変更します
 
-```js 条件修改.js icon="braces" lines
+```js by-mode.js icon="braces" lines
 function main(profile) {
   if (profile.mode === "rule") {
     profile["log-level"] = "info";
@@ -39,11 +37,11 @@ function main(profile) {
 log-level: info
 ```
 
-条件が満たされない場合、スクリプトは元のオブジェクトを返し、差分は生成されません.
+条件が満たされない場合、スクリプトは元のオブジェクトを返し、差分は生成されません。
 
 ## オブジェクトフィールドを追加
 
-```js 添加 DNS 字段.js icon="braces" lines
+```js add-dns.js icon="braces" lines
 function main(profile) {
   if (!profile.dns) profile.dns = {};
   profile.dns.enable = true;
@@ -52,7 +50,7 @@ function main(profile) {
 }
 ```
 
-```yaml 添加 DNS 字段 diff.yaml icon="file-code" lines
+```yaml add-dns-diff.yaml icon="file-code" lines
 dns:
   enable: true # [!code ++]
   enhanced-mode: fake-ip # [!code ++]
@@ -60,7 +58,7 @@ dns:
 
 ## `deepMerge` を使用してルールを追加します
 
-```js 添加规则.js icon="braces" lines
+```js add-rules.js icon="braces" lines
 function main(profile) {
   return deepMerge(profile, {
     "+rules": ["DOMAIN-SUFFIX,lan,DIRECT"],
@@ -69,19 +67,23 @@ function main(profile) {
 }
 ```
 
-```yaml 添加规则 diff.yaml icon="file-code" lines
+```yaml add-rules-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,lan,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
-  - DOMAIN-SUFFIX,example.com,PROXY # [!code ++]
   - MATCH,PROXY
+  - DOMAIN-SUFFIX,example.com,PROXY # [!code ++]
 ```
 
-JavaScript は、YAML のように `MATCH` を自動的に移動しません.元のリストの最後に `MATCH` が配置されていない場合、スクリプトはそれを修正しません.
+<Warning>
+  `"+rules"` は `lan` のルールを先頭に挿入します。`"rules+"` は `example.com` のルールを `MATCH` の後に追加します。残りのリクエストはすべて `MATCH` に一致するため、最後のルールは適用されません。
+
+  `MATCH` の直前に挿入するには、[YAML の `rules-end`](/ja/override/yaml/lists) を使うか、スクリプト内で `MATCH` の位置を調べてください。
+</Warning>
 
 ## オブジェクトまたは配列を置き換えます
 
-```js 替换 DNS.js icon="braces" lines
+```js replace-dns.js icon="braces" lines
 function main(profile) {
   return deepMerge(profile, {
     "dns!": {
@@ -93,7 +95,7 @@ function main(profile) {
 }
 ```
 
-```yaml 替换 DNS diff.yaml icon="file-code" lines
+```yaml replace-dns-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   nameserver: # [!code --]
@@ -106,28 +108,28 @@ dns:
 
 ## プロキシをフィルタリングします
 
-```js 过滤代理.js icon="braces" lines
+```js filter.js icon="braces" lines
 function main(profile) {
   const proxies = Array.isArray(profile.proxies) ? profile.proxies : [];
   profile.proxies = proxies.filter((item) => {
     const name = String((item && item.name) || "");
-    return !name.includes("过期");
+    return !name.includes("期限切れ");
   });
   return profile;
 }
 ```
 
-```yaml 过滤代理 diff.yaml icon="file-code" lines
+```yaml filter-diff.yaml icon="file-code" lines
 proxies:
-  - name: 香港节点
-  - name: 过期节点 # [!code --]
+  - name: 香港
+  - name: 期限切れノード # [!code --]
 ```
 
-`profile.proxies` が配列でない場合、スクリプトは空の配列を使用し、最終的に `proxies: []` になります.
+`profile.proxies` が配列でない場合、スクリプトは空の配列を使用し、最終的に `proxies: []` になります。
 
 ## 名前付けポリシーグループを変更する
 
-```js 修改策略组.js icon="braces" lines
+```js group.js icon="braces" lines
 function main(profile) {
   const groups = Array.isArray(profile["proxy-groups"])
     ? profile["proxy-groups"]
@@ -138,19 +140,19 @@ function main(profile) {
 }
 ```
 
-```yaml 修改策略组 diff.yaml icon="file-code" lines
+```yaml group-diff.yaml icon="file-code" lines
 proxy-groups:
   - name: PROXY
-    proxies: # [!code --]
+    proxies:
       - AUTO # [!code --]
       - DIRECT # [!code ++]
 ```
 
-`PROXY` が見つからない場合、スクリプトは新しいポリシー グループを作成せず、エラーを報告しません.
+`PROXY` が見つからない場合、スクリプトは新しいポリシー グループを作成せず、エラーを報告しません。
 
 ## リモート YAML を読み取る
 
-```js 远程 YAML.js icon="braces" lines
+```js remote-yaml.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch.yaml");
   if (!response.ok) return profile;
@@ -167,17 +169,17 @@ dns:
 
 予想される差分:
 
-```yaml 远程 YAML 结果 diff.yaml icon="file-code" lines
+```yaml remote-yaml-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
 ```
 
-ネットワーク障害、HTTPS のみのサポート、破損した YAML コンテンツ、または不完全な Promise により、スクリプトは失敗します.
+ネットワーク障害、HTTPS のみのサポート、破損した YAML コンテンツ、または不完全な Promise により、スクリプトは失敗します。
 
 ## リモート JSON を読み取る
 
-```js 远程 JSON.js icon="braces" lines
+```js remote-json.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/config.json");
   if (!response.ok) return profile;
@@ -190,11 +192,11 @@ async function main(profile) {
 }
 ```
 
-`payload.port` が数値でない場合、スクリプトは元の `mixed-port` を保持します.
+`payload.port` が数値でない場合、スクリプトは元の `mixed-port` を保持します。
 
 ## リクエストヘッダーとリクエストボディ
 
-```js POST 请求.js icon="braces" lines
+```js post.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch", {
     method: "POST",
@@ -212,15 +214,15 @@ async function main(profile) {
 }
 ```
 
-オブジェクトのリクエスト本文は、送信前に JSON 文字列に変換されます.
+オブジェクトのリクエスト本文は、送信前に JSON 文字列に変換されます。
 
 ## ログと例外
 
-```js 记录并抛错.js icon="braces" lines
+```js log-errors.js icon="braces" lines
 function main(profile) {
-  console.info("开始处理", profile.mode);
+  console.info("処理開始", profile.mode);
   if (!profile.mode) {
-    throw new Error("缺少 mode");
+    throw new Error("mode がありません");
   }
   return profile;
 }
@@ -228,14 +230,14 @@ function main(profile) {
 
 失敗時:
 
-- 現在のオーバーライドは `[exception] 脚本执行失败` を書き込みます.
-- 以降の上書きは続行されません.
-- 通常の設定では、スクリプト エラーとファイル パスが返されます.
-- 暗号化された構成では、構成の内容とパスがエラーやログに公開されません.
+- 現在のオーバーライドは `[exception] 脚本执行失败` を書き込みます。
+- 以降の上書きは続行されません。
+- 通常の設定では、スクリプト エラーとファイル パスが返されます。
+- 暗号化された構成では、構成の内容とパスがエラーやログに公開されません。
 
 ## エラー値を返す
 
-```js 返回数组.js icon="braces" lines
+```js invalid-result.js icon="braces" lines
 function main(profile) {
   return profile.rules;
 }
@@ -247,7 +249,7 @@ function main(profile) {
 JS override result must be an object
 ```
 
-```js 缺少 main.js icon="braces" lines
+```js missing-main.js icon="braces" lines
 const unused = 1;
 ```
 
@@ -259,25 +261,25 @@ JS override must define main(profile)
 
 ## 複数の JavaScript オーバーライド
 
-ファイルはバインド順に実行され、後続のスクリプトは前のスクリプトの戻り値を受け取ります.
+ファイルはバインド順に実行され、後続のスクリプトは前のスクリプトの戻り値を受け取ります。
 
-```js 第一个脚本.js icon="braces" lines
+```js first.js icon="braces" lines
 function main(profile) {
   profile.port = 2;
   return profile;
 }
 ```
 
-```js 第二个脚本.js icon="braces" lines
+```js second.js icon="braces" lines
 function main(profile) {
   profile.port = profile.port + 3;
   return profile;
 }
 ```
 
-```yaml JavaScript 覆写链结果 diff.yaml icon="file-code" lines
-mixed-port: 1 # [!code --]
-mixed-port: 5 # [!code ++]
+```yaml chain-diff.yaml icon="file-code" lines
+port: 1 # [!code --]
+port: 5 # [!code ++]
 ```
 
-2 番目のスクリプトに `main` がない場合、最初のスクリプトの関数は再利用されず、直接失敗します.
+2 番目のスクリプトに `main` がない場合、最初のスクリプトの関数は再利用されず、直接失敗します。

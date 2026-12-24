@@ -3,18 +3,19 @@ title: Списки и правила
 sidebarTitle: Списки и правила
 icon: list-plus
 ---
-Эта страница посвящена модификаторам списков. Во всех примерах предполагается, что соответствующие поля уже существуют в исходной конфигурации.
 
-## __ДЕРЖАТЬ_0__
+Используйте `-start` для вставки в начало списка, `-end` для добавления в конец и `-force` для замены всего списка. В примерах поле уже есть в исходном профиле.
+
+## `key-start`
 
 Вставьте элемент массива в начало исходного списка.
 
-```yaml 插入列表开头.yaml icon="file-code" lines
+```yaml prepend.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,first.example,DIRECT
 ```
 
-```yaml key-start 结果 diff.yaml icon="file-code" lines
+```yaml prepend-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,first.example,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
@@ -23,7 +24,7 @@ rules:
 
 Неправильное или недопустимое использование:
 
-```yaml key-start 无效类型.yaml icon="file-code" lines
+```yaml invalid-start.yaml icon="file-code" lines
 mixed-port-start: 7890
 dns-start:
   enable: true
@@ -31,16 +32,16 @@ dns-start:
 
 Эти два элемента не сообщают об ошибке, но `mixed-port` является скаляром, а `dns` — объектом, поэтому вставка списка не произойдет.
 
-## __ДЕРЖАТЬ_18__
+## `key-end`
 
-Добавляет элементы массива в конец исходного списка. Для `rules` раздел терминала `MATCH` в исходной конфигурации останется после нового содержимого; внутренний порядок нового контента остается неизменным.
+Добавляет элементы в указанном порядке. В `rules` новые правила встают перед первым существующим `MATCH`.
 
-```yaml 追加列表末尾.yaml icon="file-code" lines
+```yaml append.yaml icon="file-code" lines
 rules-end:
   - DOMAIN-SUFFIX,last.example,DIRECT
 ```
 
-```yaml key-end 结果 diff.yaml icon="file-code" lines
+```yaml append-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - DOMAIN-SUFFIX,last.example,DIRECT # [!code ++]
@@ -49,33 +50,33 @@ rules:
 
 Неправильное или недопустимое использование:
 
-```yaml key-end 无效类型.yaml icon="file-code" lines
+```yaml invalid-end.yaml icon="file-code" lines
 mode-end: global
 ```
 
 `mode` является скаляром, `mode-end` не преобразует его в список и не переопределяет `mode`.
 
-## __ДЕРЖАТЬ_37__
+## `key-merge`
 
 `key-merge` дает разные результаты для разных типов полей:
 
 | Тип поля | Результат |
 | --- | --- |
 | Обычный список | Добавить элементы массива. |
-| Список именованных объектов | Нажмите `name` после добавления, чтобы удалить дубликаты. |
-| `rules` | После добавления поместите `MATCH` обратно в конец. |
+| Именованные объекты | При совпадении непустого `name` остаётся последний элемент. |
+| `rules` | Вставляет элементы перед первым существующим `MATCH`. |
 | Сопоставление объектов | Рекурсивное сопоставление слияний. |
 | Обычные предметы | Вложенные модификаторы, объединенные литеральными ключами, больше не анализируются. |
 | Скаляр | Игнорируется. |
 
 ### Добавление списка
 
-```yaml key-merge 列表.yaml icon="file-code" lines
+```yaml merge-list.yaml icon="file-code" lines
 rules-merge:
   - DOMAIN-SUFFIX,merge.example,DIRECT
 ```
 
-```yaml key-merge 列表结果 diff.yaml icon="file-code" lines
+```yaml merge-list-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - DOMAIN-SUFFIX,merge.example,DIRECT # [!code ++]
@@ -84,14 +85,14 @@ rules:
 
 ### Объединение карт
 
-```yaml key-merge 映射.yaml icon="file-code" lines
+```yaml merge-map.yaml icon="file-code" lines
 proxy-providers-merge:
   extra:
     type: file
     path: extra.yaml
 ```
 
-```yaml key-merge 映射结果 diff.yaml icon="file-code" lines
+```yaml merge-map-diff.yaml icon="file-code" lines
 proxy-providers:
   base:
     type: http
@@ -102,7 +103,7 @@ proxy-providers:
 
 Неправильное или недопустимое использование:
 
-```yaml key-merge 标量.yaml icon="file-code" lines
+```yaml merge-scalar.yaml icon="file-code" lines
 mixed-port-merge:
   value: 7890
 ```
@@ -113,13 +114,13 @@ mixed-port-merge:
 
 `key-force` напрямую заменяет все поле и пропускает обработку типа поля. Он подходит для очистки исходного списка, замены всего объекта или перезаписи неизвестных структур.
 
-```yaml key-force 列表.yaml icon="file-code" lines
+```yaml force.yaml icon="file-code" lines
 rules-force:
   - DOMAIN-SUFFIX,new.example,DIRECT
   - MATCH,PROXY
 ```
 
-```yaml key-force 结果 diff.yaml icon="file-code" lines
+```yaml force-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT # [!code --]
   - MATCH,OLD # [!code --]
@@ -129,7 +130,7 @@ rules:
 
 Когда с одним и тем же базовым ключом одновременно выполняется несколько операций, приоритет имеет `force`:
 
-```yaml force 优先.yaml icon="file-code" lines
+```yaml force-first.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,ignored.example,DIRECT
 
@@ -148,7 +149,7 @@ rules-force:
 | `+key` | `key-start` | Вставьте начало. |
 | `key+` | `key-end` | Дописать в конец. |
 
-```yaml 列表简写.yaml icon="file-code" lines
+```yaml shorthand.yaml icon="file-code" lines
 +rules:
   - DOMAIN-SUFFIX,first.example,DIRECT
 
@@ -156,7 +157,7 @@ rules+:
   - DOMAIN-SUFFIX,last.example,DIRECT
 ```
 
-```yaml 列表简写结果 diff.yaml icon="file-code" lines
+```yaml shorthand-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,first.example,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
@@ -166,7 +167,7 @@ rules:
 
 Неправильное или недопустимое использование:
 
-```yaml 简写用于标量.yaml icon="file-code" lines
+```yaml invalid-shorthand.yaml icon="file-code" lines
 +mode: rule
 mode+:
   - global
@@ -184,7 +185,7 @@ mode+:
 | Один скаляр или объект | как элемент списка. |
 | `null` | Не генерирует элементы списка. |
 
-```yaml null 列表项.yaml icon="file-code" lines
+```yaml null.yaml icon="file-code" lines
 rules-end: null
 
 rules-start:
@@ -197,7 +198,7 @@ rules-start:
 
 В одном файле YAML можно одновременно использовать несколько операций. Порядок полей списка следующий:
 
-```yaml 多个列表操作.yaml icon="file-code" lines
+```yaml order.yaml icon="file-code" lines
 rules:
   - MATCH,REPLACED
 
@@ -217,7 +218,7 @@ rules-end:
   - DOMAIN-SUFFIX,end.example,DIRECT
 ```
 
-```yaml 多个列表操作结果 diff.yaml icon="file-code" lines
+```yaml order-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,plus-start.example,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,start.example,DIRECT # [!code ++]
@@ -231,13 +232,13 @@ rules:
 
 ## `MATCH` Правила
 
-В качестве правил терминала будут распознаваться только строки в исходном списке, первый сегмент которых разделен запятыми — `MATCH` (без учета регистра). Объекты, числа и другие правила не вызывают движения; правила, добавленные путем перезаписи файлов, не будут сканироваться повторно.
+YumeBox ищет строку, в которой до первой запятой стоит `MATCH` без учёта регистра. Это правило и все последующие элементы остаются в конце списка. Объекты и числа при поиске пропускаются.
 
-```yaml 终端规则判断.yaml icon="file-code" lines
+```yaml match.yaml icon="file-code" lines
 rules-end:
   - DOMAIN-SUFFIX,example.com,DIRECT
   - MATCH,PROXY
   - match,FINAL
 ```
 
-YumeBox начнет с первой распознанной позиции в исходном списке и сохранит последующий контент как сегмент правила терминала в конце.
+Проверяется только исходный список. Новые правила `MATCH,PROXY` и `match,FINAL` сохраняют свой порядок.

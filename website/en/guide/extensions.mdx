@@ -4,82 +4,47 @@ sidebarTitle: Extensions & Lab
 icon: archive
 ---
 
-This page covers Extension Resources and Lab under **Settings → Extensions**, and Backup & Restore under **Settings → More → Backup & Restore**.
+## Check a connection or data usage
 
-## Extension Resources
+Open **Settings → Extension Resources**. Choose **Connections** to trace a request or **Traffic Statistics** to see how much data an app used.
 
-**Settings → Extensions → Extension Resources**:
+1. Search for a host or process under **Connections**. Check **Closed** as well as **Active**.
+2. Open a record. **Rule** shows what matched. **Proxy Chain** shows which groups and node handled the request.
+3. To close a live connection, tap **Interrupt connection**. The app may open a new connection on its next request.
 
-<ResponseField name="Connections">
-  Opens connection management to view, filter, and manage current connections
-</ResponseField>
+**Traffic Statistics** shows current speeds and totals by app or route. To check a subscription's quota or expiry, use its profile card or [notifications](/en/guide/notifications).
 
-<ResponseField name="Traffic statistics">
-  Opens traffic statistics for live speed and traffic archived by app and by route
-</ResponseField>
+### Update Geo files
 
-<ResponseField name="Update Geo files">
-  Updates GeoIP, GeoSite, Country, ASN, and Model files online; the last update time is shown below and completion reports the downloaded count (e.g. `Download complete: 5/5`)
-</ResponseField>
+Tap **Update Geo Files** to refresh GeoIP, GeoSite, Country, ASN and Model. The app reports the download count and the last update time. To refresh a node list, go to **Config → Subscription**, tap its card and choose **Update**.
 
 ## Lab
 
-**Settings → Extensions → Lab**:
+### Add a panel shortcut
 
-### Panel
+In **Settings → Lab**, use **Select Panel** to choose Zashboard, MetaCubeXD or Yacd. Match **Panel protocol** to the panel address (HTTP or HTTPS). Tap **Create shortcut** to set a name and icon, then add it to your home screen.
 
-<ResponseField name="Select panel">
-  Choose the panel to open: Zashboard, MetaCubeXD, Yacd
-</ResponseField>
+### Run Sub-Store
 
-<ResponseField name="Panel protocol">
-  Protocol used to open the panel: `HTTP` or `HTTPS`
-</ResponseField>
+1. Tap **Install runtime and resources** to install Javet and the Sub-Store frontend and backend. After installation the row changes to **Update runtime and resources**. Sub-Store requires a 64-bit device.
+2. Turn on **Start Sub-Store Service** and tap **Open Sub-Store Panel**.
+3. Turn on **Allow LAN Access** only if other devices on the network need the panel. Set **Auto-close timer** to **Always On**, **5 minutes** or **10 minutes**. After the timer stops the service, start it again to reopen the panel.
 
-<ResponseField name="Create shortcut">
-  Adds the current panel to the home screen with a custom name and icon (reset to default icon); tap the icon to open the panel
-</ResponseField>
+## Backup and restore
 
-### Sub-Store
+In **Settings → Backup & Restore**, tap **Export Backup** to save a `.zip` file. It includes app and network settings, controller settings, profiles, overrides and Sub-Store data.
 
-<ResponseField name="Start Sub-Store service">
-  Starts or stops the local Sub-Store service
-</ResponseField>
+<Warning>
+  A backup can contain subscription URLs and Age secret keys. Keep it private. The external controller secret is omitted from exports. Enter it again on a new device.
+</Warning>
 
-<ResponseField name="Open Sub-Store panel">
-  Opens the Sub-Store panel inside the app; requires the service running and a non-32-bit device
-</ResponseField>
+### Restore on a new phone
 
-<ResponseField name="Allow LAN access">
-  Allows other devices on the LAN to reach the panel
-</ResponseField>
+Check **How to handle existing data** before restoring. The default is **Overwrite**.
 
-<ResponseField name="Auto close time">
-  `Always on`, `5 minutes`, `10 minutes`; stops the service after the timeout and reports "Sub-Store closed automatically"
-</ResponseField>
+| Mode | Result |
+| --- | --- |
+| Merge | Keep local data and add missing items from the backup. Local values win conflicts. |
+| Overwrite | Replace current settings and data with the backup. |
 
-<ResponseField name="Install / update runtime & resources">
-  Downloads and installs the Javet runtime plus Sub-Store frontend and backend resources; Sub-Store does not support 32-bit devices, and resources must be downloaded before installing the runtime
-</ResponseField>
-
-## Backup & restore
-
-**Settings → More → Backup & Restore**:
-
-<ResponseField name="Export backup">
-  Saves a `.zip` backup through the system file picker, containing app settings, network settings, external controller, profile links, profiles, overrides, and Sub-Store data
-</ResponseField>
-
-<ResponseField name="Restore backup">
-  Pick a backup file and confirm; the proxy and Sub-Store are stopped before restoring
-</ResponseField>
-
-<ResponseField name="Restore mode · Overwrite">
-  Replace existing settings and data with the backup
-</ResponseField>
-
-<ResponseField name="Restore mode · Merge">
-  Keep existing data and add missing items from the backup; local content wins on conflict
-</ResponseField>
-
-After restoring, restarting the app is recommended to refresh all screens.
+Tap **Restore Backup**, select the file and confirm. YumeBox stops the proxy and Sub-Store before restoring. Reopen the app and check the active profile. To control a router, edit its backend under [External Controller](/en/guide/remote-controller) and enter the secret.

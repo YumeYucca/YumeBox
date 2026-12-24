@@ -1,93 +1,65 @@
 ---
 title: YumeBox
-"og:title": YumeBox - An open-source Android client based on the mihomo kernel
-"twitter:title": YumeBox - An open-source Android client based on the mihomo kernel
-sidebarTitle: introduce
+sidebarTitle: Home
+description: An open-source proxy client with a modern interface. Switch between Mihomo and three Rust cores on Android.
+"og:title": YumeBox · Open-source proxy client
+"twitter:title": YumeBox · Open-source proxy client
 icon: house
+mode: custom
 ---
 
-<Frame>
-<video
-  autoPlay
-  muted
-  loop
-  playsInline
-  className="w-full aspect-video rounded-xl"
-  src="https://r2.yumeyuka.moe/YTDown.com_YouTube_Media_GyVqTuc0GcA_001_1080p.mp4"
-></video>
-</Frame>
+import { YumeHome } from "/snippets/YumeHome.jsx";
 
- If the ending is separation, what is the meaning of meeting -- **爱×シンアイ女**
-
-## Introduction
-
-[YumeBox](https://github.com/YumeYucca/YumeBox) is a branch management tool based on the visual novel [9-nine- ARTEISIA](https://9-nine-project.com/game/asnine), which adds some easy-to-use functions
-
-
-Before using YumeBox, please know:
-    - This project is an expansion of 9-nine- ARTEISIA. To play the visual novel, please go to [9-nine-project](https://9-nine-project.com/game/asnine)
-    - The copyright of the [YumeBox](https://github.com/YumeYucca/YumeBox) application icon and brand logo belongs to the project owner
-    - Branch versions must not use [YumeBox](https://github.com/YumeYucca/YumeBox) `项目名称` and continue to use `原始图标`
-    - First-party content for forked releases must not contain content related to the [Memory Overflow Working Group](https://oom-wg.dev/), including domain names
-      (such as `*.oom-wg.dev`, `*.gal.tf`, etc.), channels or group chats, etc.
-
-These should not be used in any forked version except for justification [YumeBox](https://github.com/YumeYucca/YumeBox) Original project source
-
-<GitHub.Repo repo="YumeYucca/YumeBox" />
-
-
-## Special
-
-**~~The author knows nothing about the code in this project. The code is either available or unavailable, there is no third case. ~~**
-
-**The core concept of YumeBox is to overwrite as little content as possible in the original configuration, do not overwrite unless necessary, and refuse to abstract clear configuration [fields] (https://wiki.metacubex.one/config/) into ambiguous and ambiguous function switches**
-## Development
-
-The iterations of YumeBox have gradually stabilized so far, and will remain **Open Source & Free** in the future, promising no collection of personal data, no upload of your configuration, nodes or traffic, and no advertising. Only anonymous launch statistics are collected; see the privacy policy for details.
-
-### **June 1, 2026**
-
-***In order to maintain the good development of the project, the signature verification part has been removed. In addition, some terms have been added to limit the release of branch versions only. Please do not bring confusion, ambiguity or unnecessary burden to this project***
-
-
-
-## Download
-When using YumeBox for the first time, please read [Quick Start](./guide/quickstart) first.
-If you need historical versions, please check [Update Log](./update/history)
-Requires Android 13 (API 33) or later.
-
-<CardGroup cols={2}>
-    <Card title="Download site" icon="download" href="https://download.yumebox.yumeyuka.moe/">
-        Get the latest installation package from the YumeBox download site.
-    </Card>
-
-    <Card title="GitHub Releases" icon="github" href="https://github.com/YumeYucca/YumeBox/releases">
-        View release notes and installation packages on GitHub.
-    </Card>
-</CardGroup>
-
-## Usage statistics
-
-<Card title="Usage statistics" icon="chart-line" horizontal href="https://analytics.yumebox.yumeyuka.moe/">
-    View anonymous device, version and activity statistics.
-</Card>
-
-## Other information
-
-<CardGroup cols={2}>
-    <Card title="Telegram group" icon="message-circle" href="https://t.me/Eden_Moe">
-        Join the discussion and get the latest news.
-    </Card>
-
-    <Card title="Configuration document" icon="settings" href="https://wiki.metacubex.one/config/">
-        Check out mihomo configuration instructions and best practices.
-    </Card>
-
-    <Card title="YumeBox workflow" icon="route" href="./guide/workflow">
-        Understand the process from configuration to operation.
-    </Card>
-
-    <Card title="overwrite" icon="file-pen" href="./override/overview">
-        Learn about built-in overrides and application methods.
-    </Card>
-</CardGroup>
+<YumeHome
+  locale="en"
+  copy={{
+    hero: ["High performance.","Clean design."],
+    heroLead: "An open-source proxy client with a modern interface. Switch between Mihomo and three Rust cores on Android.",
+    getStarted: "Get started",
+    download: "Download",
+    bannerTitle: "Download YumeBox",
+    bannerLead: "Available for Android, Windows, macOS and Linux. Bring your own subscription URL or local profile.",
+    bannerAction: "Choose a version",
+    appTitle: "At your desk or on your phone",
+    appLead: "Compare latency and inspect proxy chains on your desktop. On Android, check your current proxy and transfer rates at a glance.",
+    desktopAlt: "YumeBox on macOS showing the current proxy, latency and a traffic graph",
+    mobileAlt: "Current proxy, latency and transfer rates on Android",
+    cliTitle: "Keep your rules across updates",
+    cliLead: "Save changes as YAML or JavaScript overrides on Android. YumeBox applies them in order whenever you refresh a subscription.",
+    notes: ["Connect directly to these domains and their subdomains","Change DNS mode and keep the other DNS settings","Set a mixed port and route by rule","Append a group for direct connections","Change the log level only in rule mode"],
+    featuresTitle: "From core to routing",
+    featuresLead: "Native cores handle traffic. On Android you can change cores in the app and choose which apps or networks use the proxy.",
+  }}
+  features={[
+    {
+      href: "/guide/workflow", label: "How it works",
+      title: "Native packet forwarding",
+      body: "On Android, the YumeBox shell hands the configuration and virtual network interface to the core. The UI stays out of the packet path, avoiding extra copies and allocations.",
+      points: ["Our target is 99% of the same core’s standalone throughput."],
+    },
+    {
+      href: "/guide/kernel", label: "Switch cores",
+      title: "Four cores in one app",
+      body: "Download and switch cores inside the Android app. Try Mihomo or one of three Rust cores without reinstalling YumeBox.",
+      points: ["Mihomo · Concord · clash-rs · meow-rs"],
+    },
+    {
+      href: "/guide/access-control", label: "Access control",
+      title: "Pick apps individually",
+      body: "Select your browser in Android's access controls. Switch modes to send all the other apps through the VPN instead.",
+      points: ["Include only selected apps","Exclude selected apps","Search by app name or package name"],
+    },
+    {
+      href: "/guide/wifi-automation", label: "Wi-Fi automation",
+      title: "Switch with your Wi-Fi",
+      body: "If your home router already handles proxy traffic, let your phone stop its VPN at home and restart it when you leave.",
+      points: ["Choose an action for each Wi-Fi network","Set an action for when Wi-Fi disconnects","Use the local Vpn Service mode"],
+    },
+    {
+      href: "/guide/desktop", label: "Desktop guide",
+      title: "Trace a request on desktop",
+      body: "Search for a domain in Connections to see which process made a request, which rule matched it and where it went.",
+      points: ["Search by domain, process or proxy chain","Inspect active and closed connections","Compare latency and switch proxies in a group"],
+    },
+  ]}
+/>

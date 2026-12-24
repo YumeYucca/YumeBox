@@ -4,13 +4,36 @@ sidebarTitle: 构建
 icon: hammer
 keywords:
   - Android
+  - Windows
+  - Linux
+  - macOS
   - mihomo
   - NDK
   - Rust
   - Go
 ---
 
-首次在本机构建，建议先用 Alpha 内核生成 Debug APK。准备好下列工具后，依次同步内核源码、构建原生组件，再运行 `packageDebug`。发布签名版时使用 `packageRelease`。
+## 桌面端构建
+
+在仓库根目录执行目标平台的命令。桌面端使用 Go 1.27.5。请准备 Git、curl 和 Python，CI 使用 Python 3.13。
+
+| 构建目标 | 命令 | 构建环境 |
+| --- | --- | --- |
+| Windows x64 | `python scripts/build.py windows-amd64` | Windows (安装程序和便携版 ZIP) |
+| Linux x64 | `python scripts/build.py linux-amd64` | Linux + `squashfs-tools` |
+| macOS (双架构) | `python scripts/build.py macos` | macOS + Xcode Command Line Tools (`xcrun`) |
+
+在 Windows 和 Linux 上构建 ARM64 版时，将 `amd64` 换成 `arm64`。安装包输出到 `desktop/dist/`。
+
+## Android 构建
+
+按下文准备 Android SDK、专用的 Go 工具链和 Rust。首次构建可以直接在仓库根目录运行以下命令，生成内置 Geo 数据的调试包。
+
+```bash
+python scripts/build.py android --variant debug --builtin
+```
+
+脚本在缺少 mihomo 源码时同步 Alpha 通道，然后构建原生组件并打包。已有源码时请确认其为 Alpha 版本。调试包位于 `android/output_apk/debug/`。下文分步说明如何手动构建和选择其他内核。
 
 ## 环境要求
 
@@ -56,12 +79,12 @@ keywords:
     cargo install cargo-ndk
     ```
 
-    构建 Go 核心前，需要把 `.github/patch/` 中的补丁应用到 `go env GOROOT` 指向的目录。CI 会在构建原生组件前自动执行；以下命令适用于 Linux、macOS 与 Git Bash：
+    构建 Go 核心前，需要把 `kernel/patches/go-stdlib/` 中的补丁应用到 `go env GOROOT` 指向的目录。CI 会在构建原生组件前自动执行；以下命令适用于 Linux、macOS 与 Git Bash：
 
     ```bash
     project_root="$PWD"
     go_root="$(go env GOROOT)"
-    for patch_file in "$project_root"/.github/patch/*.patch; do
+    for patch_file in "$project_root"/kernel/patches/go-stdlib/*.patch; do
       if (cd "$go_root" && patch --forward --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
         (cd "$go_root" && patch --forward -p 1 < "$patch_file")
       elif (cd "$go_root" && patch --reverse --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
@@ -280,7 +303,7 @@ key.password=<key-password>
 
 ## CI 构建
 
-APK 构建工作流使用 `ubuntu-26.04`，只构建 `arm64-v8a`：
+APK 构建工作流使用 `ubuntu-24.04`，只构建 `arm64-v8a`：
 
 | 阶段 | 主要工作 | 结果 |
 | --- | --- | --- |

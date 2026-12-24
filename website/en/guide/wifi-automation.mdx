@@ -4,58 +4,35 @@ sidebarTitle: Wi-Fi automation
 icon: wifi
 ---
 
-Wi-Fi automation is at the bottom of **Network Settings → Advanced Options → Service configuration → Vpn Service**, and only works in `Vpn Service` mode.
+import { WifiExample } from "/snippets/WifiExample.jsx";
 
-When enabled, YumeBox listens to the connected Wi-Fi name (SSID). When connecting or switching to a known Wi-Fi it starts the VPN, stops the VPN, or switches to a chosen profile according to the rule; when connected to another Wi-Fi or to no Wi-Fi, the fallback action is used.
+If your home router already handles proxy traffic, you can stop the VPN when you join your home Wi-Fi and start it again on mobile data.
 
-## Enabling and permissions
+Wi-Fi automation requires **Vpn Service** on this device. Start the proxy manually once to grant VPN permission. Automation pauses while [External Controller](/en/guide/remote-controller) is on.
 
-<ResponseField name="Turn on **Enable**">
-  The first enable requires precise location permission; Android treats the Wi-Fi name as location-sensitive
-</ResponseField>
+## Stop at home and start on mobile data
 
-<ResponseField name="System location">
-  When system location is off, Android hides Wi-Fi names; turn system location on first
-</ResponseField>
+1. Open **Settings → Network Settings → Advanced → Service Options**. Scroll to **Wi-Fi Automation** and turn on **Enable**. Grant precise location access and turn on the device's location services.
+2. Tap **Add Wi-Fi**. Select your home network from the scan results or enter its exact name. Set **When connected** to **Stop VPN** and save the rule.
+3. Under **Network changes**, set **When Wi-Fi is disconnected** to **Start VPN**. To start the VPN on networks without their own rules, set **When connected to other Wi-Fi** to **Start VPN** too.
 
-<ResponseField name="Permission denied">
-  If the system no longer prompts, you are guided to "App info → Permissions → Location" to choose "Allow only while using the app" and enable precise location
-</ResponseField>
+Both options default to **Do nothing**, which preserves the previous VPN state. In this example the Home rule stops the VPN. Change **When Wi-Fi is disconnected** to **Start VPN** and compare the two states.
 
-- YumeBox uses precise location permission only while enabling automation or scanning Wi-Fi, to match rules locally or show scan results; it does not read GPS and does not upload Wi-Fi names.
+<WifiExample
+  title="From home Wi-Fi to mobile data" name="Wi-Fi name"
+  connected="When connected" disconnected="When Wi-Fi is disconnected"
+  start="Start VPN" stop="Stop VPN" keep="Do nothing"
+  mobile="Mobile data" on="VPN on" off="VPN off"
+/>
 
-## Wi-Fi names and rules
+## Switch profiles by network
 
-<ResponseField name="Add Wi-Fi">
-  Opens the scan / manual add dialog where you pick a scanned Wi-Fi or type a name, and set the action and profile to switch to when connected
-</ResponseField>
+To use another subscription at work, add the office Wi-Fi or open its rule in **Edit Wi-Fi**. Choose **Start VPN** and select a profile under **Switch to profile**. YumeBox switches profiles before starting the VPN. **Do not switch** keeps the current profile.
 
-<ResponseField name="Edit Wi-Fi">
-  Edit or delete existing Wi-Fi rules
-</ResponseField>
+You can also choose a profile for each **Start VPN** action under **Network changes**. Use **Edit Wi-Fi** to remove an existing rule.
 
-Each rule's **When connected** action:
+## If a rule doesn't run
 
-<ResponseField name="Start VPN">
-  Starts the VPN when matching this Wi-Fi; you may also choose a profile to switch to (no switch keeps the current profile)
-</ResponseField>
+YumeBox waits about 1.5 seconds after a network change before applying a rule. Check the saved network name (SSID) against the connected network. Verify that location services are on. In **App info → Permissions → Location**, allow access while using the app and turn on precise location.
 
-<ResponseField name="Stop VPN">
-  Stops the VPN when matching this Wi-Fi
-</ResponseField>
-
-## Network change (fallback actions)
-
-<ResponseField name="On another Wi-Fi">
-  Runs when connected to a Wi-Fi not in the rules: Do nothing, Start VPN, Stop VPN; choosing Start VPN lets you pick a profile to switch to
-</ResponseField>
-
-<ResponseField name="On no Wi-Fi">
-  Runs when not connected to any Wi-Fi (for example on mobile data): Do nothing, Start VPN, Stop VPN; choosing Start VPN lets you pick a profile to switch to
-</ResponseField>
-
-## Behavior
-
-- After an SSID change, YumeBox waits about a 1.5-second stability window before matching, avoiding rapid start/stop from network flapping.
-- Starting the VPN requires Android VPN permission; it does not start when permission is missing.
-- Switching profiles changes the active profile before starting the proxy.
+If Android hides the Wi-Fi name, YumeBox skips the rule and the disconnected action. It matches names locally and uses the permission for automation and Wi-Fi scans. It doesn't read GPS coordinates or upload network names.

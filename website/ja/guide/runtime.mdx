@@ -4,94 +4,49 @@ sidebarTitle: サービス構成
 icon: sliders-horizontal
 ---
 
-サービス構成は**ネットワーク設定 → 詳細オプション → サービス構成**にあり、現在の実行モードに対応する設定項目が表示されます.再起動が必要なパラメータを変更すると、実行中のコアは自動的に再起動します.
+**設定 → ネットワーク設定 → 詳細 → サービス設定** を開きます。[現在のモード](/ja/guide/network) に応じて項目が変わります。反映に再起動が必要な場合は、実行中のコアが自動で再起動します。
 
-現在の実行モードが **eBPF** の場合、専用のサービス構成ページはなく、この入口は無効です.eBPF 関連の項目はプロファイルまたは上書きで管理してください.
+Vpn Service と Tun ではネットワークスタックと IPv6 の設定を共有します。初期設定は **MIPS** で、IPv6 はオフです。Vpn Service が対応するのは MIPS と gVisor のみです。Tun で System または Mixed を選んだ後、Vpn Service に切り替えると gVisor が使われます。
 
-<View title="Vpn Service" icon="shield-check">
+<Tabs>
+  <Tab title="Vpn Service" icon="shield-check">
+    ### ネットワーク
 
-  **プロトコルスタック**（プロトコル）
+    **プライベートネットワークをバイパス** は初期設定でオンです。家庭内のルーターやプリンターに直接接続できます。プライベートアドレスにも VPN 経由で接続する場合はオフにします。
 
-  <ResponseField name="プロトコルスタック" type="gVisor | Mips" default="gVisor">
-    Vpn Service が使用するプロトコルスタック.
-  </ResponseField>
+    **アプリのバイパスを許可** は初期設定でオンです。接続先のネットワークを選べるアプリが VPN を経由せずに通信できます。特定のアプリを除外するには [アクセス制御](/ja/guide/access-control) を使います。
 
-  **ネットワーク**
+    **VPN 内蔵システムプロキシ** は初期設定でオンです。システムプロキシに対応するアプリに端末の HTTP プロキシを通知します。`mixed-port` を優先し、指定がなければ `port` を使います。
 
-  <ResponseField name="プライベートネットワークを迂回" type="boolean" default="true">
-    プライベートアドレスを VPN に入れない.
-  </ResponseField>
+    ### プロトコル、DNS、IPv6
 
-  <ResponseField name="アプリの迂回を許可" type="boolean" default="true">
-    アプリが VPN の迂回を要求できるようにする.
-  </ResponseField>
+    | 項目 | 初期値 | 動作 |
+    | --- | --- | --- |
+    | ネットワークスタック | MIPS | VPN の通信を処理します。gVisor も選べます。 |
+    | DNS ハイジャック | オン | アプリが DNS サーバーを指定していても、通常の DNS 問い合わせをコアに渡します。 |
+    | IPv6 を有効化 | オフ | VPN に IPv6 アドレスとルートを追加します。 |
 
-  <ResponseField name="VPN システムプロキシ" type="boolean" default="true">
-    システムプロキシ対応アプリに mihomo HTTP プロキシを設定.
-  </ResponseField>
+    画面下部の [Wi-Fi 自動化](/ja/guide/wifi-automation) で、ネットワーク名に応じて VPN を開始・停止したり、プロファイルを切り替えたりできます。
+  </Tab>
+  <Tab title="Tun" icon="network">
+    ### インターフェースとプロトコル
 
-  **DNS と IPv6**
+    | 項目 | 初期値 | 設定できる値 |
+    | --- | --- | --- |
+    | 仮想 NIC | `Yume` | インターフェース名。空欄にはできません。 |
+    | MTU | `1500` | IP パケットの最大サイズ。576～9000 バイト。 |
+    | ネットワークスタック | MIPS | System、gVisor、Mixed、MIPS。 |
+    | DNS モード | RedirHost | RedirHost は実際のアドレスを返し、FakeIP は仮想アドレスを割り当てます。 |
 
-  <ResponseField name="DNS ハイジャック" type="boolean" default="true">
-    DNS リクエストを mihomo に渡す.
-  </ResponseField>
+    ### ルーティング
 
-  <ResponseField name="IPv6 を有効化" type="boolean" default="false">
-    VPN に IPv6 アドレスとルートを追加.
-  </ResponseField>
+    - **自動ルート** は初期設定でオンです。コアが Tun のルートを設定します。
+    - **厳密ルート** は初期設定でオフです。オンにしたときにルートが不足していると、一部の接続が失敗することがあります。
+    - **自動リダイレクト** は初期設定でオンです。アプリの TCP 通信をリダイレクトします。
+    - **IPv6 を有効化** は初期設定でオフです。オンにすると IPv6 通信も処理します。
 
-  ページ最下部に Wi-Fi オートメーションがあり、`Vpn Service` モードのみ利用できます.<a href="/ja/guide/wifi-automation">Wi-Fi オートメーション</a>を参照.
+    設定が反映されない場合は [すべての上書きを無効化](/ja/guide/network) を確認してください。
+  </Tab>
+</Tabs>
 
-</View>
-
-<View title="Tun" icon="network">
-
-  **ネットワークインターフェース**
-
-  <ResponseField name="仮想インターフェース" type="string" default="Yume">
-    Tun インターフェース名.空にできません.
-  </ResponseField>
-
-  <ResponseField name="MTU" type="integer" default="1500">
-    Tun インターフェースのサイズ.`576` から `9000`.
-  </ResponseField>
-
-  **プロトコル**
-
-  <ResponseField name="プロトコルスタック" type="System | gVisor | Mixed | Mips" default="gVisor">
-    Tun ネットワークスタックを選択.
-  </ResponseField>
-
-  <ResponseField name="DNS モード" type="RedirHost | FakeIP" default="RedirHost">
-    `RedirHost` は実アドレスを返し、`FakeIP` は fake-ip プールを使用.
-  </ResponseField>
-
-  **ルーティング**
-
-  <ResponseField name="自動ルート" type="boolean" default="true">
-    mihomo が Tun ルートを自動生成.
-  </ResponseField>
-
-  <ResponseField name="厳格ルート" type="boolean" default="false">
-    未一致ルートを厳格に処理.設定が不完全だとパケットが失われる可能性があります.
-  </ResponseField>
-
-  <ResponseField name="自動リダイレクト" type="boolean" default="true">
-    アプリの TCP トラフィックを自動で引き継ぐ.
-  </ResponseField>
-
-  <ResponseField name="IPv6 を有効化" type="boolean" default="false">
-    Tun が IPv6 トラフィックを処理できるようにする.
-  </ResponseField>
-
-</View>
-
-## 詳細オプション
-
-<ResponseField name="サービス構成">
-  現在の実行モードの設定ページを開く.eBPF モードでは無効
-</ResponseField>
-
-<ResponseField name="すべての上書きを無効化">
-  元のプロファイル（Tun、eBPF のパラメータを含む）をそのまま実行し、上書きを一切適用しない
-</ResponseField>
+**eBPF** には専用のサービス設定画面がありません。プロファイルと有効な [上書き](/ja/override/overview) を確認してください。

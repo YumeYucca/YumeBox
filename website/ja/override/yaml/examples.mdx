@@ -3,35 +3,36 @@ title: 例とトラブルシューティング
 sidebarTitle: 例とトラブルシューティング
 icon: bug
 ---
-このページには、直接保存できる完全なオーバーライドと、一般的なエラーの実際的な予想が表示されます.
+
+使いたいオーバーライドを `.yaml` ファイルとして保存します。`diff` と付いたコードブロックで適用前後の差分を確認できます。
 
 ## ポートとモードを変更する
 
-```yaml 基础字段.yaml icon="file-code" lines
+```yaml basic.yaml icon="file-code" lines
 mixed-port: 7890
 mode: rule
 ```
 
-```yaml 基础字段 diff.yaml icon="file-code" lines
+```yaml basic-diff.yaml icon="file-code" lines
 mixed-port: 10801 # [!code --]
 mixed-port: 7890 # [!code ++]
 mode: global # [!code --]
 mode: rule # [!code ++]
 ```
 
-`mixed-port` と `mode` は両方ともスカラーであり、通常のキーは元の値を直接上書きします.
+`mixed-port` と `mode` は両方ともスカラーであり、通常のキーは元の値を直接上書きします。
 
 ## DNS を変更する
 
 ### 再帰的変更
 
-```yaml DNS 子字段.yaml icon="file-code" lines
+```yaml dns.yaml icon="file-code" lines
 dns:
   enable: true
   enhanced-mode: fake-ip
 ```
 
-```yaml DNS 子字段 diff.yaml icon="file-code" lines
+```yaml dns-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
@@ -42,7 +43,7 @@ dns:
 
 ### 完全交換
 
-```yaml DNS 完整替换.yaml icon="file-code" lines
+```yaml replace-dns.yaml icon="file-code" lines
 dns-force:
   enable: true
   enhanced-mode: fake-ip
@@ -50,17 +51,17 @@ dns-force:
     - 1.1.1.1
 ```
 
-`dns-force` は、元の `dns` オブジェクトの他のフィールドを削除し、上記のコンテンツのみを残します.
+`dns-force` は、元の `dns` オブジェクトの他のフィールドを削除し、上記のコンテンツのみを残します。
 
 ## 直接接続ルールを追加する
 
-```yaml 添加直连规则.yaml icon="file-code" lines
+```yaml direct.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,baidu.com,DIRECT
   - DOMAIN-SUFFIX,tencent.com,DIRECT
 ```
 
-```yaml 添加直连规则 diff.yaml icon="file-code" lines
+```yaml direct-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,baidu.com,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,tencent.com,DIRECT # [!code ++]
@@ -70,7 +71,7 @@ rules:
 
 ## プロバイダーを追加
 
-```yaml 添加规则 Provider.yaml icon="file-code" lines
+```yaml rule-provider.yaml icon="file-code" lines
 rule-providers-merge:
   local:
     type: http
@@ -84,11 +85,11 @@ rules-end:
   - RULE-SET,local,PROXY
 ```
 
-ランタイム パッチは、相対パスが構成スコープから外れるのを防ぐために、現在の構成ディレクトリへのプロバイダー パスを正規化します.
+ランタイム パッチは、相対パスが構成スコープから外れるのを防ぐために、現在の構成ディレクトリへのプロバイダー パスを正規化します。
 
 ## ポリシーグループを変更する
 
-```yaml 修改策略组.yaml icon="file-code" lines
+```yaml group.yaml icon="file-code" lines
 proxy-groups-end:
   - name: PROXY
     type: select
@@ -96,7 +97,7 @@ proxy-groups-end:
       - DIRECT
 ```
 
-```yaml 修改策略组 diff.yaml icon="file-code" lines
+```yaml group-diff.yaml icon="file-code" lines
 proxy-groups:
   - name: PROXY # [!code --]
     type: url-test # [!code --]
@@ -110,9 +111,9 @@ proxy-groups:
 
 ## YAML アンカーと `<<`
 
-上書きされたファイルは、まず YAML パーサーによってアンカー、エイリアス、および `<<` マージ キーを展開します.
+上書きされたファイルは、まず YAML パーサーによってアンカー、エイリアス、および `<<` マージ キーを展開します。
 
-```yaml 使用锚点.yaml icon="file-code" lines
+```yaml anchor.yaml icon="file-code" lines
 provider-default: &provider-default
   type: http
   interval: 86400
@@ -126,9 +127,9 @@ rule-providers-merge:
     path: ./ruleset/example.yaml
 ```
 
-明示的なフィールドはアンカー コンテンツよりも優先されます.
+明示的なフィールドはアンカー コンテンツよりも優先されます。
 
-```yaml 锚点覆盖结果 diff.yaml icon="file-code" lines
+```yaml anchor-diff.yaml icon="file-code" lines
 example:
   type: http
   interval: 86400
@@ -140,11 +141,11 @@ example:
 
 ## `reality-opts.short-id`
 
-DreamBox は、最上位の `proxies` リスト内の `reality-opts.short-id` の文字列値を保護します.こうすることで、`0123` と `1e5` は YAML によって数値として解析されなくなります.
+YumeBox は、最上位の `proxies` リスト内の `reality-opts.short-id` の文字列値を保護します。これにより、`0123` と `1e5` は YAML によって数値として解析されなくなります。
 
-```yaml Reality short-id.yaml icon="file-code" lines
+```yaml short-id.yaml icon="file-code" lines
 proxies-end:
-  - name: 示例节点
+  - name: サンプル
     type: vless
     server: example.com
     port: 443
@@ -152,46 +153,46 @@ proxies-end:
       short-id: 0123
 ```
 
-```yaml Reality short-id 预期.yaml icon="file-code" lines
+```yaml short-id-result.yaml icon="file-code" lines
 reality-opts:
   short-id: "0123"
 ```
 
-他のカスタム オブジェクト内にネストされた `short-id` は、このプライベート保護をトリガーしません.
+他のカスタム オブジェクト内にネストされた `short-id` は、このプライベート保護をトリガーしません。
 
 ## リテラルキー
 
-山括弧は修飾子の解析をオフにし、コンパイル時に山括弧を削除します.
+山括弧は修飾子の解析をオフにし、コンパイル時に山括弧を削除します。
 
-```yaml 字面量键.yaml icon="file-code" lines
+```yaml literal.yaml icon="file-code" lines
 <rules+>:
   enabled: true
 ```
 
-```yaml 字面量键结果 diff.yaml icon="file-code" lines
+```yaml literal-diff.yaml icon="file-code" lines
 rules+:
   enabled: true # [!code ++]
 ```
 
-ラップされていない場合、`rules+` は解析されて `rules` に追加されます.ラッピング後にのみ、`rules+` という名前のフィールドが書き込まれます.
+ラップされていない場合、`rules+` は解析されて `rules` に追加されます。ラッピング後にのみ、`rules+` という名前のフィールドが書き込まれます。
 
 ## 複数の上書きファイル
 
-上書きされたファイルはサブスクリプション内のバインド順序で実行され、後のファイルは前のファイルの結果を変更する可能性があります.
+上書きされたファイルはサブスクリプション内のバインド順序で実行され、後のファイルは前のファイルの結果を変更する可能性があります。
 
-```yaml 第一个覆写.yaml icon="file-code" lines
+```yaml first.yaml icon="file-code" lines
 mixed-port: 7890
 rules-start:
   - DOMAIN-SUFFIX,first.example,DIRECT
 ```
 
-```yaml 第二个覆写.yaml icon="file-code" lines
+```yaml second.yaml icon="file-code" lines
 mixed-port: 7891
 rules-end:
   - DOMAIN-SUFFIX,last.example,DIRECT
 ```
 
-```yaml 覆写链最终 diff.yaml icon="file-code" lines
+```yaml chain-diff.yaml icon="file-code" lines
 mixed-port: 7890 # [!code --]
 mixed-port: 7891 # [!code ++]
 rules:
@@ -203,19 +204,19 @@ rules:
 
 ## 空のファイル
 
-空のファイルまたは空白文字のみを含むファイルはスキップされ、構成は変更されません.
+空のファイルまたは空白文字のみを含むファイルはスキップされ、構成は変更されません。
 
-```yaml 空覆写.yaml icon="file-code" lines
+```yaml empty.yaml icon="file-code" lines
 
 ```
 
-コンパイル結果は成功しますが、警告に `skip empty override file` が表示されます.
+コンパイル結果は成功しますが、警告に `skip empty override file` が表示されます。
 
 ## YAML 解析エラー
 
-インデント エラー、不正なマッピング、または閉じられていない文字列があると、現在の上書きチェーンが停止します.
+インデント エラー、不正なマッピング、または閉じられていない文字列があると、現在の上書きチェーンが停止します。
 
-```yaml 错误的缩进.yaml icon="file-code" lines
+```yaml indentation.yaml icon="file-code" lines
 proxy-groups:
   -
   name: PROXY
@@ -224,16 +225,16 @@ proxy-groups:
 期待される結果:
 
 ```text
-parse yaml override <覆写文件路径>: <YAML 解析错误>
+parse yaml override <ファイルパス>: <YAML 解析エラー>
 ```
 
-エラー メッセージには上書きされたファイルへのパスが含まれており、それ以降の上書きは続行されません.
+エラー メッセージには上書きされたファイルへのパスが含まれており、それ以降の上書きは続行されません。
 
 ## ルートの種類が間違っています
 
-YAML のトップレベルがオブジェクトではない場合、オーバーライド エンジンはルート設定をその値に置き換えます.コンパイラはそれを拒否します.
+YAML のトップレベルがオブジェクトではない場合、オーバーライド エンジンはルート設定をその値に置き換えます。コンパイラはそれを拒否します。
 
-```yaml 错误的根类型.yaml icon="file-code" lines
+```yaml invalid-root.yaml icon="file-code" lines
 - this-is-a-list
 ```
 
@@ -245,9 +246,9 @@ compiled root config must be an object
 
 ## `geosite-matcher` 検証エラー
 
-オーバーライド自体は文字列を書き込むことができますが、最終チェックでは `mph` と `succinct` のみが受け入れられます.
+オーバーライド自体は文字列を書き込むことができますが、最終チェックでは `mph` と `succinct` のみが受け入れられます。
 
-```yaml 错误的 Matcher.yaml icon="file-code" lines
+```yaml invalid-matcher.yaml icon="file-code" lines
 geosite-matcher: unknown
 ```
 
@@ -257,16 +258,15 @@ geosite-matcher: unknown
 geosite-matcher must be one of: mph, succinct
 ```
 
-## 実行時の境界
+## 実行時の設定
 
-ユーザーによる上書きが完了した後も、YumeBox はランタイム パッチを実行します.
+結果が例と異なる場合は、[ネットワークモード](/ja/guide/network)を確認してください。YumeBox はオーバーライドを適用した後に次の設定を反映します。
 
-|シナリオ |最終アクション |
+| モード | 動作 |
 | --- | --- |
-| DNS が有効になっていません |補足的なデフォルト DNS、`fake-ip`、およびフィルター. |
-| `Vpn Service` または `eBPF` | `tun.enable`、`auto-route`、`auto-detect-interface` をオフにします. |
-| `Tun` | Tun 設定を構成に保存します. |
-| `listeners` | `redir` および `tun` タイプのリスナーを削除します. |
-|構成プレビュー |ポート、リスナー、および Tun エントリをクリアします. |
+| Vpn Service | `tun.enable`、`auto-route`、`auto-detect-interface` をオフにし、アプリで選択したスタックを使います。 |
+| Tun | 通常は[サービス設定](/ja/guide/runtime)で指定したインターフェースとルートを使います。**すべての上書きを無効化** をオンにすると、プロファイルの Tun 設定を使います。 |
+| eBPF | `tun.enable`、`auto-route`、`auto-detect-interface`、`auto-redirect` をオフにします。 |
+| プレビュー | ポート、リスナー、Tun の入口設定をクリアします。 |
 
-したがって、上書きが成功しても、すべてのフィールドが最終的な実行値になるわけではありません.実行モード関連の設定は、最後にパッチを適用することで調整できます.
+Vpn Service と標準の Tun 設定では、DNS が無効な場合に YumeBox が既定の DNS 設定、`fake-ip`、フィルターを追加します。また、`listeners` から `redir` と `tun` タイプの項目を削除します。

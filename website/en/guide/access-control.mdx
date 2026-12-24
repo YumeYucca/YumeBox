@@ -4,57 +4,40 @@ sidebarTitle: Access control
 icon: shield-check
 ---
 
-Access control is in **Settings → Access Control** and decides which apps go through the proxy based on an app list.
+import { AccessControlExample } from "/snippets/AccessControlExample.jsx";
 
-## Access control settings
+**Settings → Access Control** determines which apps send traffic to YumeBox. Routing rules still decide whether each request goes directly to its destination or through a node.
 
-<ResponseField name="Enable access control">
-  Turning it on switches to **Allow selected**; turning it off returns to **Allow all**
-</ResponseField>
+## Choose apps
 
-<ResponseField name="Proxy mode">
-  `Allow all`: every app uses the proxy; `Allow selected`: only listed apps use the proxy; `Reject selected`: listed apps do not use the proxy
-</ResponseField>
+To use the VPN only for your browser, turn on **Enable access control**. This sets **Proxy mode** to **Allow Selected**. Open **App List**, search by app or package name and select only the browser.
 
-## App list
+To exclude the browser instead, keep the same selection and switch to **Reject Selected**. Compare the routes below.
 
-Tap **App list** to open the app picker:
+<AccessControlExample
+  title="Vpn Service example" toggle="Enable access control" modeLabel="Proxy mode"
+  modes={{ all: "Allow All", allow: "Allow Selected", deny: "Reject Selected" }}
+  list="App List" apps={["Browser", "Music"]} via="Handled by YumeBox" bypass="Bypasses the VPN"
+/>
 
-- The search box at the top searches by app name or package name.
-- The filter button opens the filter sheet with **Sort mode**, **Display**, **Batch operations**, and **Region quick select**.
-- The number selected is shown in the title, e.g. `App list (12 selected)`.
-- Some ROMs (such as MIUI / HyperOS) require the "installed apps list" permission before apps can be read; grant it when prompted.
+| Mode | Apps handled by YumeBox |
+| --- | --- |
+| Allow All (default) | All apps, regardless of the list |
+| Allow Selected | Only checked apps |
+| Reject Selected | All unchecked apps |
 
-### Filter sheet
+Turning access control off selects **Allow All** and keeps the list. Turning it back on selects **Allow Selected**, even if you previously used **Reject Selected**.
 
-<ResponseField name="Sort mode">
-  Package name, app name, install time, update time
-</ResponseField>
+Vpn Service applies the list to the current Android user. Tun uses app UIDs and can distinguish apps in different user profiles. Changes can restart a running proxy. To check an individual request, look up its [connection details](/en/guide/extensions).
 
-<ResponseField name="Display">
-  Display toggles such as show system apps and selected apps first
-</ResponseField>
+## Filter the list
 
-<ResponseField name="Batch operations">
-  Select all, deselect all, invert
-</ResponseField>
+Use **Filter** to show system apps, put selected apps first or sort by name, package, installation date or update date. You can select all, clear the selection, invert it or select apps by region. On some MIUI and HyperOS devices, allow YumeBox to read the installed app list first.
 
-<ResponseField name="Region quick select">
-  China apps, Non-China apps (applied to the current filtered list)
-</ResponseField>
+## Transfer a list
 
-## Import / export
+Choose **Export to clipboard** and copy the text to the new device. Each line identifies an app. A work profile or clone may include a user ID, as in `com.example.app#10`.
 
-<ResponseField name="Export to clipboard">
-  Copies the selected app package names to the clipboard
-</ResponseField>
+Set the import strategy before you choose **Import from clipboard**. **Merge** keeps your existing selection and adds matches. **Overwrite** replaces the list with matches, so an import with no matches clears the selection.
 
-<ResponseField name="Import from clipboard">
-  Reads package names from the clipboard and imports them, then reports the count
-</ResponseField>
-
-<ResponseField name="Import strategy">
-  `Merge`: keep the current selection and add imported package names; `Overwrite`: replace the selection with the imported list
-</ResponseField>
-
-Access control only affects per-app proxy routing; it does not change the run mode, service configuration, or Wi-Fi automation rules.
+Only apps found on this device are imported. Check the count, user IDs and proxy mode after importing.

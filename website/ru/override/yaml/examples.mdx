@@ -3,16 +3,17 @@ title: Примеры и устранение неполадок
 sidebarTitle: Примеры и устранение неполадок
 icon: bug
 ---
-На этой странице показано полное переопределение, которое можно сохранить напрямую, а также практические рекомендации по устранению распространенных ошибок.
+
+Сохраните нужное переопределение в файле `.yaml`. Блоки с пометкой `diff` показывают изменения после его применения.
 
 ## Изменить порт и режим
 
-```yaml 基础字段.yaml icon="file-code" lines
+```yaml basic.yaml icon="file-code" lines
 mixed-port: 7890
 mode: rule
 ```
 
-```yaml 基础字段 diff.yaml icon="file-code" lines
+```yaml basic-diff.yaml icon="file-code" lines
 mixed-port: 10801 # [!code --]
 mixed-port: 7890 # [!code ++]
 mode: global # [!code --]
@@ -25,13 +26,13 @@ mode: rule # [!code ++]
 
 ### Рекурсивная модификация
 
-```yaml DNS 子字段.yaml icon="file-code" lines
+```yaml dns.yaml icon="file-code" lines
 dns:
   enable: true
   enhanced-mode: fake-ip
 ```
 
-```yaml DNS 子字段 diff.yaml icon="file-code" lines
+```yaml dns-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
@@ -42,7 +43,7 @@ dns:
 
 ### Полная замена
 
-```yaml DNS 完整替换.yaml icon="file-code" lines
+```yaml replace-dns.yaml icon="file-code" lines
 dns-force:
   enable: true
   enhanced-mode: fake-ip
@@ -54,13 +55,13 @@ dns-force:
 
 ## Добавляем правила прямого подключения
 
-```yaml 添加直连规则.yaml icon="file-code" lines
+```yaml direct.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,baidu.com,DIRECT
   - DOMAIN-SUFFIX,tencent.com,DIRECT
 ```
 
-```yaml 添加直连规则 diff.yaml icon="file-code" lines
+```yaml direct-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,baidu.com,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,tencent.com,DIRECT # [!code ++]
@@ -70,7 +71,7 @@ rules:
 
 ## Добавить провайдера
 
-```yaml 添加规则 Provider.yaml icon="file-code" lines
+```yaml rule-provider.yaml icon="file-code" lines
 rule-providers-merge:
   local:
     type: http
@@ -88,7 +89,7 @@ rules-end:
 
 ## Изменить группу политик
 
-```yaml 修改策略组.yaml icon="file-code" lines
+```yaml group.yaml icon="file-code" lines
 proxy-groups-end:
   - name: PROXY
     type: select
@@ -96,7 +97,7 @@ proxy-groups-end:
       - DIRECT
 ```
 
-```yaml 修改策略组 diff.yaml icon="file-code" lines
+```yaml group-diff.yaml icon="file-code" lines
 proxy-groups:
   - name: PROXY # [!code --]
     type: url-test # [!code --]
@@ -112,7 +113,7 @@ proxy-groups:
 
 Перезаписанный файл сначала расширит привязки, псевдонимы и ключи слияния `<<` с помощью анализатора YAML.
 
-```yaml 使用锚点.yaml icon="file-code" lines
+```yaml anchor.yaml icon="file-code" lines
 provider-default: &provider-default
   type: http
   interval: 86400
@@ -128,7 +129,7 @@ rule-providers-merge:
 
 Явные поля имеют приоритет над содержимым привязки:
 
-```yaml 锚点覆盖结果 diff.yaml icon="file-code" lines
+```yaml anchor-diff.yaml icon="file-code" lines
 example:
   type: http
   interval: 86400
@@ -138,13 +139,13 @@ example:
   path: ./ruleset/example.yaml
 ```
 
-## __ДЕРЖАТЬ_101__
+## `reality-opts.short-id`
 
 YumeBox защищает строковое значение `reality-opts.short-id` в списке `proxies` верхнего уровня. Таким образом, `0123` и `1e5` не будут анализироваться YAML как числа.
 
-```yaml Reality short-id.yaml icon="file-code" lines
+```yaml short-id.yaml icon="file-code" lines
 proxies-end:
-  - name: 示例节点
+  - name: Пример
     type: vless
     server: example.com
     port: 443
@@ -152,7 +153,7 @@ proxies-end:
       short-id: 0123
 ```
 
-```yaml Reality short-id 预期.yaml icon="file-code" lines
+```yaml short-id-result.yaml icon="file-code" lines
 reality-opts:
   short-id: "0123"
 ```
@@ -163,12 +164,12 @@ reality-opts:
 
 Угловые скобки отключают анализ модификаторов и удаляют угловые скобки во время компиляции:
 
-```yaml 字面量键.yaml icon="file-code" lines
+```yaml literal.yaml icon="file-code" lines
 <rules+>:
   enabled: true
 ```
 
-```yaml 字面量键结果 diff.yaml icon="file-code" lines
+```yaml literal-diff.yaml icon="file-code" lines
 rules+:
   enabled: true # [!code ++]
 ```
@@ -179,19 +180,19 @@ rules+:
 
 Перезаписанные файлы выполняются в порядке привязки в подписке, и последний файл может изменять результаты предыдущего файла.
 
-```yaml 第一个覆写.yaml icon="file-code" lines
+```yaml first.yaml icon="file-code" lines
 mixed-port: 7890
 rules-start:
   - DOMAIN-SUFFIX,first.example,DIRECT
 ```
 
-```yaml 第二个覆写.yaml icon="file-code" lines
+```yaml second.yaml icon="file-code" lines
 mixed-port: 7891
 rules-end:
   - DOMAIN-SUFFIX,last.example,DIRECT
 ```
 
-```yaml 覆写链最终 diff.yaml icon="file-code" lines
+```yaml chain-diff.yaml icon="file-code" lines
 mixed-port: 7890 # [!code --]
 mixed-port: 7891 # [!code ++]
 rules:
@@ -205,7 +206,7 @@ rules:
 
 Пустые файлы или файлы, содержащие только пробельные символы, будут пропущены, а конфигурация не будет изменена:
 
-```yaml 空覆写.yaml icon="file-code" lines
+```yaml empty.yaml icon="file-code" lines
 
 ```
 
@@ -215,7 +216,7 @@ rules:
 
 Ошибки отступов, недопустимые сопоставления или незамкнутые строки остановят текущую цепочку перезаписи:
 
-```yaml 错误的缩进.yaml icon="file-code" lines
+```yaml indentation.yaml icon="file-code" lines
 proxy-groups:
   -
   name: PROXY
@@ -224,7 +225,7 @@ proxy-groups:
 Ожидаемые результаты:
 
 ```text
-parse yaml override <覆写文件路径>: <YAML 解析错误>
+parse yaml override <путь к файлу>: <ошибка разбора YAML>
 ```
 
 В сообщении об ошибке будет указан путь к перезаписанному файлу, и последующая перезапись не будет продолжена.
@@ -233,7 +234,7 @@ parse yaml override <覆写文件路径>: <YAML 解析错误>
 
 Если верхний уровень YAML не является объектом, механизм переопределения заменяет корневую конфигурацию этим значением; компилятор затем отклоняет его:
 
-```yaml 错误的根类型.yaml icon="file-code" lines
+```yaml invalid-root.yaml icon="file-code" lines
 - this-is-a-list
 ```
 
@@ -247,7 +248,7 @@ compiled root config must be an object
 
 Само переопределение может записывать строки, но финальная проверка принимает только `mph` и `succinct`:
 
-```yaml 错误的 Matcher.yaml icon="file-code" lines
+```yaml invalid-matcher.yaml icon="file-code" lines
 geosite-matcher: unknown
 ```
 
@@ -257,16 +258,15 @@ geosite-matcher: unknown
 geosite-matcher must be one of: mph, succinct
 ```
 
-## Границы времени выполнения
+## Параметры запуска
 
-После завершения перезаписи пользователя YumeBox по-прежнему будет выполнять исправления во время выполнения:
+Если результат отличается от примера, проверьте [режим сети](/ru/guide/network). После применения переопределений YumeBox корректирует следующие параметры.
 
-| Сценарий | Финальное действие |
+| Режим | Действие |
 | --- | --- |
-| DNS не включен | Дополнительный DNS по умолчанию, `fake-ip` и фильтры. |
-| `Vpn Service` или `eBPF` | Выключите `tun.enable`, `auto-route` и `auto-detect-interface`. |
-| `Tun` | Сохраняет настройки Tun в конфигурации. |
-| `listeners` | Удалите прослушиватели типов `redir` и `tun`. |
-| Предварительный просмотр конфигурации | Очистите порты, прослушиватели и записи Tun. |
+| Vpn Service | Отключает `tun.enable`, `auto-route` и `auto-detect-interface`. Использует стек, выбранный в приложении. |
+| Tun | По умолчанию использует интерфейс и маршруты из [настроек службы](/ru/guide/runtime). При включённом параметре **Отключить все переопределения** использует настройки Tun из профиля. |
+| eBPF | Отключает `tun.enable`, `auto-route`, `auto-detect-interface` и `auto-redirect`. |
+| Предпросмотр | Очищает порты, слушатели и точки входа Tun. |
 
-Таким образом, успешная перезапись не означает, что все поля станут окончательными текущими значениями; настройки, связанные с режимом бега, можно отрегулировать, применив патч в конце.
+В режиме Vpn Service и при стандартных настройках Tun, если DNS отключён, YumeBox добавляет настройки DNS по умолчанию, `fake-ip` и фильтры. YumeBox также удаляет записи типов `redir` и `tun` из `listeners`.

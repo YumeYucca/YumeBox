@@ -4,73 +4,38 @@ sidebarTitle: 機能一覧
 icon: layout-grid
 ---
 
-YumeBox の主な機能はホーム画面と**設定**にまとまっています.本ページでは設定内の各入口と詳細ガイドの場所を一覧にします.
-
-## 設定の入口
-
-<ResponseField name="一般設定 · アプリ設定">
-  動作、テーマ、通知表示、プライバシー、サービス、ネットワーク；<a href="/ja/guide/app-settings">アプリ設定</a>
-</ResponseField>
-
-<ResponseField name="一般設定 · ネットワーク設定">
-  実行モード、詳細オプション、カーネル切替；<a href="/ja/guide/network">ネットワーク設定</a> · <a href="/ja/guide/kernel">カーネル切替</a>
-</ResponseField>
-
-<ResponseField name="一般設定 · アクセス制御">
-  アプリ一覧でプロキシを通すアプリを決定；<a href="/ja/guide/access-control">アクセス制御</a>
-</ResponseField>
-
-<ResponseField name="一般設定 · 外部コントローラー">
-  遠端の mihomo カーネルを引き継ぐ；<a href="/ja/guide/remote-controller">外部コントローラー</a>
-</ResponseField>
-
-<ResponseField name="拡張機能 · 拡張リソース">
-  接続、通信統計、Geo ファイルのオンライン更新；<a href="/ja/guide/extensions">拡張リソース・ラボ・バックアップ</a>
-</ResponseField>
-
-<ResponseField name="拡張機能 · ラボ">
-  パネル、Sub-Store サービスとリソース；<a href="/ja/guide/extensions">拡張リソース・ラボ・バックアップ</a>
-</ResponseField>
-
-<ResponseField name="その他 · バックアップと復元">
-  設定・プロファイル・上書き・Sub-Store データのエクスポートと復元；<a href="/ja/guide/extensions">拡張リソース・ラボ・バックアップ</a>
-</ResponseField>
-
-<ResponseField name="その他 · 情報">
-  バージョンとライセンス；—
-</ResponseField>
-
-## 機能マップ
+## 初めての接続
 
 <CardGroup cols={2}>
-  <Card title="クイックスタート" icon="rocket" href="/ja/guide/quickstart">
-    インストール、プロファイルのインポート、プロキシ起動.
+  <Card title="Android で VPN を開始する" icon="smartphone" href="/ja/guide/quickstart">
+    プロファイルをインポートして有効にし、ブラウザーの通信に使われたノードを確認します。
   </Card>
-  <Card title="ネットワーク設定" icon="network" href="/ja/guide/network">
-    実行モード、詳細オプション、カーネルの入口.
-  </Card>
-  <Card title="カーネル切替" icon="cpu" href="/ja/guide/kernel">
-    内蔵カーネルとリモートカーネル、制御チャネル.
-  </Card>
-  <Card title="サービス構成" icon="sliders-horizontal" href="/ja/guide/runtime">
-    Vpn Service と Tun 各モードの設定.
-  </Card>
-  <Card title="アプリ設定" icon="settings" href="/ja/guide/app-settings">
-    起動動作、テーマと画面、プライバシー、電池最適化、更新、User-Agent.
-  </Card>
-  <Card title="通知表示と Super Island" icon="bell" href="/ja/guide/notifications">
-    通知内容、ライブ通知、HyperOS Super Island、Shizuku 認可.
-  </Card>
-  <Card title="アクセス制御" icon="shield-check" href="/ja/guide/access-control">
-    すべて許可、選択を許可、選択を拒否、一括インポート/エクスポート.
-  </Card>
-  <Card title="Wi-Fi オートメーション" icon="wifi" href="/ja/guide/wifi-automation">
-    現在の Wi-Fi に応じて VPN を起動/停止またはプロファイルを切替.
-  </Card>
-  <Card title="外部コントローラー" icon="server" href="/ja/guide/remote-controller">
-    ソフトルーターや LAN 機器の遠端カーネルを制御.
-  </Card>
-  <Card title="拡張リソース・ラボ・バックアップ" icon="archive" href="/ja/guide/extensions">
-    Geo 更新、Sub-Store、パネル、バックアップと復元.
+  <Card title="パソコンで接続する" icon="monitor" href="/ja/guide/desktop">
+    Windows、macOS、Linux でシステムプロキシと TUN を設定します。
   </Card>
 </CardGroup>
+
+## Android でよく使う機能
+
+| 目的 | 操作する場所 |
+| --- | --- |
+| 購読に直接接続のルールを追加する | [プロファイル → 購読 → 上書き](/ja/override/overview) |
+| 特定のアプリを対象に含める、または除外する | [設定 → アクセス制御](/ja/guide/access-control) |
+| 自宅で VPN を停止し、外出時に開始する | [設定 → ネットワーク設定 → サービス設定 → Wi-Fi 自動化](/ja/guide/wifi-automation) |
+| ルーターのノードを切り替える | [設定 → 外部コントローラー](/ja/guide/remote-controller) |
+| 通信速度、残量、有効期限を通知に表示する | [設定 → アプリ設定 → 通知表示](/ja/guide/notifications) |
+
+## Android の設定
+
+| 目的 | 「設定」からの操作 |
+| --- | --- |
+| Vpn Service、Tun、eBPF を切り替える | [ネットワーク設定 → 現在のモード](/ja/guide/network) |
+| DNS、IPv6、スタック、仮想 NIC を変更する | [ネットワーク設定 → サービス設定](/ja/guide/runtime) |
+| カーネルを切り替える、または内蔵版に戻す | [ネットワーク設定 → 使用中のカーネル](/ja/guide/kernel) |
+| 起動時の動作、テーマ、言語、更新チャネルを変える | [アプリ設定](/ja/guide/app-settings) |
+| 接続や通信量を確認し、Geo ファイルを更新する | [拡張リソース](/ja/guide/extensions) |
+| パネルのショートカットを作る、または Sub-Store を起動する | [ラボ](/ja/guide/extensions) |
+| 設定、購読、上書き、Sub-Store データを移行する | [バックアップと復元](/ja/guide/extensions) |
+| バージョンとライセンスを確認する | 情報 |
+
+インストールや接続で困ったときは [よくある質問](/ja/guide/faq) を参照してください。

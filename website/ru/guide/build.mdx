@@ -4,13 +4,36 @@ sidebarTitle: Сборка
 icon: hammer
 keywords:
   - Android
+  - Windows
+  - Linux
+  - macOS
   - mihomo
   - NDK
   - Rust
   - Go
 ---
 
-Итоговый APK нужно собирать через точку входа `packaging`; перед первой сборкой подготовьте нативные компоненты.
+## Сборка для ПК
+
+Из корня репозитория запустите команду для своей платформы. Нужны Go 1.27.5, Git, curl и Python. В CI используется Python 3.13.
+
+| Цель | Команда | Среда сборки |
+| --- | --- | --- |
+| Windows x64 | `python scripts/build.py windows-amd64` | Windows (установщик и переносной ZIP) |
+| Linux x64 | `python scripts/build.py linux-amd64` | Linux + `squashfs-tools` |
+| macOS (обе архитектуры) | `python scripts/build.py macos` | macOS + Xcode Command Line Tools (`xcrun`) |
+
+Для Windows и Linux на ARM64 замените `amd64` на `arm64`. Пакеты сохраняются в `desktop/dist/`.
+
+## Сборка для Android
+
+Подготовьте Android SDK, отдельную версию Go и Rust по инструкции ниже. Чтобы собрать отладочный APK с базами Geo, выполните в корне репозитория следующую команду.
+
+```bash
+python scripts/build.py android --variant debug --builtin
+```
+
+Если исходники mihomo отсутствуют, скрипт загрузит Alpha. Если они уже есть, убедитесь, что это версия Alpha. Скрипт соберёт нативные компоненты и запишет APK в `android/output_apk/debug/`. Ниже описаны ручная сборка и выбор других ядер.
 
 ## Требования
 
@@ -56,12 +79,12 @@ keywords:
     cargo install cargo-ndk
     ```
 
-    Перед сборкой ядра Go примените патчи из `.github/patch/` к каталогу, который показывает `go env GOROOT`. CI делает это автоматически перед сборкой нативных компонентов; команды ниже работают в Linux, macOS и Git Bash:
+    Перед сборкой ядра Go примените патчи из `kernel/patches/go-stdlib/` к каталогу, который показывает `go env GOROOT`. CI делает это автоматически перед сборкой нативных компонентов; команды ниже работают в Linux, macOS и Git Bash:
 
     ```bash
     project_root="$PWD"
     go_root="$(go env GOROOT)"
-    for patch_file in "$project_root"/.github/patch/*.patch; do
+    for patch_file in "$project_root"/kernel/patches/go-stdlib/*.patch; do
       if (cd "$go_root" && patch --forward --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
         (cd "$go_root" && patch --forward -p 1 < "$patch_file")
       elif (cd "$go_root" && patch --reverse --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
@@ -75,14 +98,13 @@ keywords:
   </Step>
 
   <Step title="Синхронизация исходников ядра">
-    `../scripts/android/sync_kernel.py` требует явный идентификатор канала; канала по умолчанию нет:
+    Синхронизируйте один канал за раз. Alpha и Meta используют один каталог. Перед синхронизацией сохраните локальные изменения.
 
     ```bash
     python ../scripts/android/sync_kernel.py alpha
-    python ../scripts/android/sync_kernel.py meta
     ```
 
-    Доступные каналы описаны в `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). Шаг можно пропустить: скрипт сборки ядра читает `sourceDir` из `kernel/channels.json` напрямую.
+    Пропустите этот шаг только в том случае, если в каталоге `sourceDir` из `kernel/channels.json` уже есть нужная версия исходников.
   </Step>
 </Steps>
 
@@ -274,11 +296,11 @@ key.password=<key-password>
 
 Не коммитьте `release.keystore` и `signing.properties`.
 
-Неподписанный APK создаётся только при явном `--allow-unsigned` и отсутствии `signing.properties`; такой APK нельзя установить через `adb install`, и CI этот вариант не использует.
+Неподписанный APK создаётся только при явном `-Pallow.unsigned=true` и отсутствии `signing.properties`; такой APK нельзя установить через `adb install`, и CI этот вариант не использует.
 
 ## Сборка в CI
 
-Все задания CI выполняются на `macos-26` и собирают только `arm64-v8a`:
+Нативные библиотеки Android и APK собираются на `ubuntu-24.04` для `arm64-v8a`.
 
 | Этап | Работа | Результат |
 | --- | --- | --- |
@@ -311,7 +333,7 @@ adb install -r output_apk/debug/YumeBox-external.apk
 | Патчи Go не применяются | Убедитесь, что используется MetaCubeX/go 1.27, проверьте, не применены ли патчи; при необходимости используйте отдельный Go SDK. |
 | В `builtin` нет файлов Geo | Сначала выполните `python ../scripts/android/native-build.py --geo` и проверьте наличие всех трёх XZ-файлов. |
 | Сбой подписи Release или APK не устанавливается | Проверьте четыре ключа в `signing.properties` и keystore; переустановка требует того же сертификата. |
-| Компиляция прошла, но итогового APK нет | Уберите `--compile-only`, используйте точку входа `packaging` и проверьте ошибки валидации. |
+| Компиляция прошла, но итогового APK нет | Запустите `packageDebug` или `packageRelease` и проверьте результаты валидации. |
 | ABI не поддерживается | Поддерживается только `arm64-v8a`. |
 
 Другие ошибки сборки описаны в [FAQ](./faq).

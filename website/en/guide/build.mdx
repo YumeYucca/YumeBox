@@ -4,13 +4,36 @@ sidebarTitle: Build
 icon: hammer
 keywords:
   - Android
+  - Windows
+  - Linux
+  - macOS
   - mihomo
   - NDK
   - Rust
   - Go
 ---
 
-Release APKs must be built through the `packaging` entry point; prepare the native components first before your initial build.
+## Desktop builds
+
+Run the command for your target from the repository root. Use Go 1.27.5, Git, curl and Python. CI uses Python 3.13.
+
+| Target | Command | Build host |
+| --- | --- | --- |
+| Windows x64 | `python scripts/build.py windows-amd64` | Windows (installer and portable ZIP) |
+| Linux x64 | `python scripts/build.py linux-amd64` | Linux + `squashfs-tools` |
+| macOS (both architectures) | `python scripts/build.py macos` | macOS + Xcode Command Line Tools (`xcrun`) |
+
+For Windows or Linux on ARM64, replace `amd64` with `arm64`. Packages go to `desktop/dist/`.
+
+## Android builds
+
+Prepare the Android SDK, a separate Go toolchain and Rust as described below. To build a debug APK with Geo data, run this command from the repository root.
+
+```bash
+python scripts/build.py android --variant debug --builtin
+```
+
+The script fetches Alpha if the mihomo sources are missing, builds the native components and writes the APK to `android/output_apk/debug/`. If sources already exist, check that they are from Alpha. The steps below cover manual builds and other cores.
 
 ## Requirements
 
@@ -56,12 +79,12 @@ The build entry point is the Gradle Wrapper in the `android/` directory (`gradle
     cargo install cargo-ndk
     ```
 
-    Before building the Go core, apply the patches in `.github/patch/` to the directory reported by `go env GOROOT`. CI does this automatically before building native components; the commands below work on Linux, macOS and Git Bash:
+    Before building the Go core, apply the patches in `kernel/patches/go-stdlib/` to the directory reported by `go env GOROOT`. CI does this automatically before building native components; the commands below work on Linux, macOS and Git Bash:
 
     ```bash
     project_root="$PWD"
     go_root="$(go env GOROOT)"
-    for patch_file in "$project_root"/.github/patch/*.patch; do
+    for patch_file in "$project_root"/kernel/patches/go-stdlib/*.patch; do
       if (cd "$go_root" && patch --forward --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
         (cd "$go_root" && patch --forward -p 1 < "$patch_file")
       elif (cd "$go_root" && patch --reverse --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
@@ -75,14 +98,13 @@ The build entry point is the Gradle Wrapper in the `android/` directory (`gradle
   </Step>
 
   <Step title="Sync kernel sources">
-    `../scripts/android/sync_kernel.py` requires an explicit channel id; there is no default channel:
+    Sync one channel at a time. Alpha and Meta share a source directory. Save any local edits before syncing.
 
     ```bash
     python ../scripts/android/sync_kernel.py alpha
-    python ../scripts/android/sync_kernel.py meta
     ```
 
-    Available channels are defined in `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). The step can be skipped: the kernel build script reads `sourceDir` from `kernel/channels.json` directly.
+    Skip this step only if the `sourceDir` listed in `kernel/channels.json` already contains the correct source revision.
   </Step>
 </Steps>
 
@@ -276,11 +298,11 @@ key.password=<key-password>
 
 Never commit `release.keystore` or `signing.properties`.
 
-An unsigned APK is only produced when `--allow-unsigned` is passed explicitly and `signing.properties` is absent; unsigned APKs cannot be installed with `adb install`, and CI does not use this option.
+An unsigned APK is only produced when `-Pallow.unsigned=true` is passed explicitly and `signing.properties` is absent; unsigned APKs cannot be installed with `adb install`, and CI does not use this option.
 
 ## CI builds
 
-All CI jobs run on `macos-26` and build only `arm64-v8a`:
+The Android native build and APK packaging jobs run on `ubuntu-24.04` for `arm64-v8a`.
 
 | Stage | Work | Result |
 | --- | --- | --- |
@@ -313,7 +335,7 @@ If the file name differs, check the actual artifacts in `output_apk/debug/` firs
 | Go patches cannot be applied | Confirm MetaCubeX/go 1.27, check whether the patches are already applied, and use a dedicated Go SDK if needed. |
 | `builtin` missing Geo files | Run `python ../scripts/android/native-build.py --geo` first and confirm all three XZ files exist. |
 | Release signing fails or APK cannot install | Check the four keys in `signing.properties` and the keystore; reinstalls must use the same certificate. |
-| Compilation succeeds but no final APK | Remove `--compile-only`, use the `packaging` entry and check the validation errors. |
+| Compilation succeeds but no final APK | Run `packageDebug` or `packageRelease` and check the validation output. |
 | Unsupported ABI | Only `arm64-v8a` is supported. |
 
 For more build errors, see the [FAQ](./faq).

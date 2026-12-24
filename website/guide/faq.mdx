@@ -4,24 +4,24 @@ sidebarTitle: 常见问题
 icon: circle-question-mark
 ---
 
-## 安装和启动
+## Android 安装和启动
 
 <AccordionGroup>
   <Accordion title="第一次下载选 builtin 还是 external？">
     选 `builtin`，安装包中已包含 Geo 数据。设备已有这些数据时，可选体积更小的 `external`。两个版本都需要 Android 13 或更高版本和 `arm64-v8a` 设备。
   </Accordion>
   <Accordion title="已经添加了订阅，为什么还提示没有配置？">
-    打开 **配置 → 订阅**，点要使用的卡片，选 **启用**。卡片显示「当前配置」后，回到首页点 **启动**。如果订阅还在下载，请等下载结束再操作。
+    等待订阅下载完成。打开 **配置 → 订阅**，点击配置卡片，选择 **启用**。卡片右上角出现圆形对勾后，回到首页点击 **启动**。
   </Accordion>
   <Accordion title="手动连接正常，自动启动却没反应？">
-    先确认 **设置 → 应用设置 → 自动启动** 已开启。「启动更新配置」只负责刷新订阅。使用 Vpn Service 时，还要先手动完成一次 VPN 授权。小米和 HyperOS 设备也要检查系统自启动权限。
+    先确认 **设置 → 应用设置 → 行为 → 自动启动** 已开启。「启动更新配置」只负责刷新订阅。使用 Vpn Service 时，还要先手动完成一次 VPN 授权。小米和 HyperOS 设备也要检查系统自启动权限。
   </Accordion>
   <Accordion title="Tun 或 eBPF 为什么选不了？">
     两种模式都需要 Root 权限。eBPF 还要求当前内核支持该功能，下载完成后要在[当前内核](/guide/kernel)里选中它。没有 Root 权限的设备可以直接使用 Vpn Service。
   </Accordion>
 </AccordionGroup>
 
-## 连接和分流
+## Android 连接和分流
 
 <AccordionGroup>
   <Accordion title="选了节点，为什么网站还是直连？">
@@ -33,12 +33,20 @@ icon: circle-question-mark
     检查 **设置 → 访问控制 → 代理模式**。「允许选择」只接管勾选的应用，「拒绝选择」会排除勾选的应用。
   </Accordion>
   <Accordion title="加了覆写却没有生效，先查哪里？">
-    先确认 **设置 → 网络设置 → 禁用所有覆写** 已关闭。再点当前订阅卡片，进入 **覆写**，检查是否勾选了目标覆写。多个覆写按列表顺序执行。如果两份覆写都设置了同一个端口，最后一份的值会生效。详见[执行顺序](/override/overview)。
+    先检查 **设置 → 网络设置 → 禁用所有覆写** 是否已关闭。再点击当前订阅卡片，进入 **覆写**。列表里没有目标覆写时，先从 **添加配置** 选中它，再勾选右侧的复选框。多份覆写修改同一端口时，最后一份的值生效。详见[覆写的执行顺序](/override/overview)。
   </Accordion>
   <Accordion title="Wi-Fi 自动化为什么没有执行？">
     确认当前是本机 Vpn Service 模式，系统定位已打开，并已给 YumeBox 精确位置权限。如果切回移动网络时 VPN 没有启动，检查 [Wi-Fi 自动化](/guide/wifi-automation)中的「未连接 Wi-Fi 时」是否选了「启动 VPN」。
   </Accordion>
   <Accordion title="为什么打开外部控制器后手机的 VPN 停了？">
     [外部控制器](/guide/remote-controller)会暂停本机内核。要恢复本机代理，先关闭外部控制器，再回到首页启动。
+  </Accordion>
+</AccordionGroup>
+
+## 桌面端
+
+<AccordionGroup>
+  <Accordion title="点击「停止」后，为什么还有应用能用代理？">
+    **停止** 会关闭系统代理和 TUN，内核仍在运行。手动指定了本地代理地址的应用仍可以连接。检查应用自己的代理设置，以及 YumeBox 的[监听端口](/guide/desktop)。
   </Accordion>
 </AccordionGroup>

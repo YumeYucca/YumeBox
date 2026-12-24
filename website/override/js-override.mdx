@@ -4,8 +4,7 @@ sidebarTitle: JS 概览
 icon: file-braces-corner
 ---
 
-
-如果只想在全局模式下调整日志级别，可以用 JavaScript 检查 `profile.mode`。把下面的脚本保存为 `.js` 文件，再[绑定到订阅](/override/overview)。
+如果只想在全局模式下调整日志级别，可以用 JavaScript 检查 `profile.mode`。把下面的脚本保存为 `.js` 文件，然后[为订阅添加并启用这份覆写](/override/overview)。
 
 ```js 按模式修改.js icon="braces" lines
 function main(profile) {
@@ -60,7 +59,8 @@ async function main(profile) {
 | --- | --- |
 | 配置对象 | 成功，交给下一个覆写。 |
 | 已完成 Promise，结果为对象 | 成功。 |
-| 数组、字符串、数字、布尔值、`null` 或 `undefined` | 失败：`JS override result must be an object`。 |
+| 数组、字符串、数字、布尔值或 `null` | `JS override result must be an object` |
+| 没有返回值或返回 `undefined` | `JS override result cannot be converted to json` |
 | 无法转换为 JSON 的对象 | 失败并停止编译。 |
 
 以下写法只返回规则列表。如果 `profile.rules` 是数组，编译会在这里停止。
@@ -91,10 +91,10 @@ function main(profile) {
 请为 YumeBox 生成一个 JavaScript 覆写。
 
 - 必须定义 `main(profile)`。
-- 必须返回配置对象；需要异步请求时使用 `async function main(profile)`。
+- 必须返回完整配置对象。需要异步请求时使用 `async function main(profile)`。
 - 修改对象字段时直接赋值，需要保留原数组并追加内容时使用 `deepMerge(profile, patch, true)`。
 - 只使用 YumeBox 提供的 `yaml`、`deepMerge`、`fetch`、`console`、`b64e`、`b64d` 和 `Buffer`。
 - 不要返回数组、字符串、数字或 `undefined`。
 
-目标：
+请在这里描述目标，省略订阅地址和密钥。
 </Prompt>

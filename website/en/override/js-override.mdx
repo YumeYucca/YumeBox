@@ -3,77 +3,10 @@ title: JavaScript syntax overview
 sidebarTitle: JS Overview
 icon: file-braces-corner
 ---
-The  script only modifies the current configuration copy and does not directly modify the original subscription text.
 
-<Prompt description="生成一个符合 YumeBox 运行时约束的 JavaScript 覆写">
-Please generate a JavaScript override for YumeBox.
+Use JavaScript when a change depends on the current profile. This override changes the log level only in global mode. Save it as a `.js` file, then [add it to the profile and enable it](/en/override/overview).
 
-- `main(profile)` must be defined.
-- A configuration object must be returned; use `async main(profile)` when asynchronous requests are required.
-- Directly assign values ​​when modifying object fields, and use `deepMerge(profile, patch, true)` when modifying arrays.
-- Only use `yaml`, `deepMerge`, `fetch`, `console`, `b64e`, `b64d` and `Buffer` provided by YumeBox.
-- Do not return arrays, strings, numbers, or `undefined`.
-
-Goal:
-</Prompt>
-
-## Execution process
-
-<Steps>
-  <Step title="Initialize runtime">
-    Initializes the JavaScript runtime and built-in methods the first time a `.js` file appears in the current override chain.
-  </Step>
-
-  <Step title="Pass in configuration object">
-    The current configuration is converted to a JavaScript object and passed in as the `profile` parameter.
-  </Step>
-
-  <Step title="execute main">
-    The script can modify `profile` directly or return a new configuration object. Both synchronous return values ​​and completed Promises are supported.
-  </Step>
-
-  <Step title="Check return value">
-    The return value must be convertible to a JSON object. Script errors, missing `main`, or returning non-object values ​​will stop the current override chain.
-  </Step>
-</Steps>
-
-The same override chain reuses the JavaScript runtime, but each script executes in an isolated scope; the `main`, variables, and declarations of the previous script are not leaked to the next script.
-
-## `main(profile)`
-
-### Minimal script
-
-```js 最小覆写.js icon="braces" lines
-function main(profile) {
-  return profile;
-}
-```
-
-### Modify fields
-
-```js 修改字段.js icon="braces" lines
-function main(profile) {
-  profile["log-level"] = "info";
-  profile["mixed-port"] = 7890;
-  return profile;
-}
-```
-
-### expected diff
-
-```js 修改字段 diff.js icon="braces" lines
-function main(profile) {
--  profile["log-level"] = "info"; // [!code --]
-+  profile["log-level"] = "debug"; // [!code ++]
-  return profile;
-}
-```
-
-`// [!code --]` and `// [!code ++]` are only used for diff display in documentation and are legal JavaScript comments themselves.
-
-### Condition modification
-
-```js 按模式修改.js icon="braces" lines
+```js by-mode.js icon="braces" lines
 function main(profile) {
   if (profile.mode === "global") {
     profile["log-level"] = "warning";
@@ -82,9 +15,33 @@ function main(profile) {
 }
 ```
 
-### Asynchronous script
+In other modes the script returns the profile unchanged. For a fixed setting, a [YAML override](/en/override/yaml) is often enough.
 
-```js 异步 main.js icon="braces" lines
+## `main(profile)`
+
+Every script defines `main(profile)`. The first override receives a copy of the original profile. Later overrides see the changes made by earlier ones. Return the entire configuration object, whether you modify `profile` in place or create a new object.
+
+### Return the input unchanged
+
+```js minimal.js icon="braces" lines
+function main(profile) {
+  return profile;
+}
+```
+
+### Set two fields
+
+```js fields.js icon="braces" lines
+function main(profile) {
+  profile["log-level"] = "info";
+  profile["mixed-port"] = 7890;
+  return profile;
+}
+```
+
+### Wait for an asynchronous operation
+
+```js async.js icon="braces" lines
 async function main(profile) {
   await Promise.resolve();
   profile.extra = "ready";
@@ -92,23 +49,33 @@ async function main(profile) {
 }
 ```
 
-Promise must eventually complete; it will return `async main(profile) did not settle` when it is pending.
+An async function must resolve to a configuration object. If the promise remains pending, YumeBox reports `async main(profile) did not settle`.
 
-## Return value requirements
+## Return values
 
-| return value | result |
+| Value | Result |
 | --- | --- |
-| Configuration object | Success, hand over to next overwrite. |
-| Promise completed with result object | success. |
-| Array, string, number, boolean, `null` or `undefined` | Failure: `JS override result must be an object`. |
-| Object that cannot be converted to JSON | Fails and stops compilation. |
+| A configuration object or a promise resolving to one | The next override receives the object. |
+| Array, string, number, boolean or `null` | `JS override result must be an object` |
+| No return value or `undefined` | `JS override result cannot be converted to json` |
+| An object that cannot be serialized to JSON | Conversion fails and processing stops. |
 
-Error example:
+For example, the following script fails if `profile.rules` is an array. Return `profile` to keep the rest of the configuration.
 
-```js 错误的返回值.js icon="braces" lines
+```js invalid-result.js icon="braces" lines
 function main(profile) {
   return profile.rules;
 }
 ```
 
-If `profile.rules` is an array, the script will fail instead of continuing with the array as a complete configuration.
+## Execution order
+
+YumeBox initializes the JavaScript runtime at the first script. Scripts share a runtime, but each runs in its own scope. Pass changes through `profile`. Local variables from one script are unavailable to the next. A missing `main`, an exception or an invalid result stops the chain.
+
+See the [built-in API](/en/override/js-override/api) and [examples](/en/override/js-override/examples) for array operations, network requests and logs.
+
+<Prompt description="Draft a JavaScript override for YumeBox">
+Write a YumeBox JavaScript override for the goal below. Define `function main(profile)` or `async function main(profile)` and return the complete configuration object. Change only the requested fields. For array operations, use `deepMerge(profile, patch, true)` with the appropriate modifier. Use only built-in JavaScript and YumeBox helpers such as `yaml`, `deepMerge`, `fetch`, `console`, `b64e`, `b64d` and `Buffer`.
+
+Describe the goal here without including subscription URLs or secrets.
+</Prompt>

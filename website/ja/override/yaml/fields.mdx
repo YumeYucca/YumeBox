@@ -4,49 +4,49 @@ sidebarTitle: フィールドの動作
 icon: list-tree
 ---
 
-YAML 覆写先按字段类型选择处理器，再执行键名修饰符.字段类型决定普通键、`merge` 和列表修饰符的行为.
+YAML でどの値が残るかはフィールドの型で決まります。`dns.enable` を指定すると 1 つの設定だけが変わります。`rules` を指定するとリスト全体が置き換わります。
 
-## 字段类型
+## フィールドの型
 
-| 类型 | 普通键 | `-merge` | `-start` / `-end` |
+| 型 | 通常のキー | `-merge` | `-start` / `-end` |
 | --- | --- | --- | --- |
-| 标量 | 覆盖原值. | 忽略. | 忽略. |
-| 普通列表 | 替换整个列表. | 追加数组项. | 插入或追加数组项. |
-| 命名对象列表 | 替换后按 `name` 去重. | 追加后按 `name` 去重. | 追加后按 `name` 去重. |
-| `rules` 列表 | 替换后保持 `MATCH` 在最后. | 追加后保持 `MATCH` 在最后. | 追加后保持 `MATCH` 在最后. |
-| 对象 | 递归处理子键. | 按字面量键合并. | 忽略. |
-| 对象映射 | 替换整个映射. | 递归合并映射. | 忽略. |
-| 未知字段 | 对象递归，其他值覆盖. | 合并对象. | 对数组生效. |
+| スカラー | 値を置換 | 無視 | 無視 |
+| 通常のリスト | リストを置換 | 末尾に追加 | 先頭または末尾に追加 |
+| 名前付きオブジェクト | 置換後に重複を削除 | 追加後に重複を削除 | 挿入後に重複を削除 |
+| `rules` | リストを置換 | 既存の `MATCH` の前に追加 | 先頭または既存の `MATCH` の前に追加 |
+| オブジェクト | 子キーを再帰的に処理 | キーを文字どおりに扱ってマージ | 無視 |
+| マップ | マップを置換 | 再帰的にマージ | 無視 |
+| 未知のフィールド | オブジェクトは再帰、それ以外は置換 | オブジェクトをマージ | 配列に適用 |
 
-`key-force` 不经过上表的字段处理，直接替换整个字段.
+`key-force` は表の処理を省略してフィールド全体を置き換えます。
 
-## 标量字段
+## スカラー
 
-标量字段只接受普通键或 `key-force`.普通键会覆盖值，`key-start`、`key-end` 和 `key-merge` 不会把标量转换成列表或对象.
+ポート番号、真偽値、文字列には通常のキーか `key-force` を使います。ここでは `mixed-port` を `7890` から `10801` に変更します。
 
-```yaml 修改端口.yaml icon="file-code" lines
+```yaml port.yaml icon="file-code" lines
 mixed-port: 10801
 ```
 
-```yaml 标量字段 diff.yaml icon="file-code" lines
-mixed-port: 10801 # [!code --]
-mixed-port: 7890 # [!code ++]
+```yaml port-change.yaml icon="file-code" lines
+mixed-port: 7890 # [!code --]
+mixed-port: 10801 # [!code ++]
 ```
 
-下面的写法不会报 YAML 错误，但不会修改 `mixed-port`：
+次の例は YAML として有効ですが、リストやマージの修飾子は `mixed-port` に影響しません。
 
-```yaml 无效的标量修饰符.yaml icon="file-code" lines
+```yaml ignored-modifiers.yaml icon="file-code" lines
 mixed-port-start: 7890
 mixed-port-end: 7891
 mixed-port-merge:
   value: 7892
 ```
 
-## 普通列表
+## 通常のリスト
 
-普通列表不去重.`key` 替换原列表，`key-start` 插入开头，`key-end` 追加末尾，`key-merge` 在原列表后追加.
+通常のキーはリスト全体を置き換えます。`-start` は先頭に、`-merge` と `-end` は末尾に追加します。重複する項目も残ります。
 
-```yaml 修改认证列表.yaml icon="file-code" lines
+```yaml auth.yaml icon="file-code" lines
 authentication-start:
   - "admin:password"
 
@@ -54,25 +54,25 @@ authentication-end:
   - "guest:password"
 ```
 
-```yaml 普通列表 diff.yaml icon="file-code" lines
+```yaml auth-result.yaml icon="file-code" lines
 authentication:
   - "admin:password" # [!code ++]
   - "old:password"
   - "guest:password" # [!code ++]
 ```
 
-如果误用 `authentication-force`，它仍然是合法语法，但会删除原列表，只保留覆写中的项目：
+上書きの項目だけを残す場合は `authentication-force` を使います。
 
-```yaml 直接替换认证列表.yaml icon="file-code" lines
+```yaml auth-replace.yaml icon="file-code" lines
 authentication-force:
   - "admin:password"
 ```
 
-## 命名对象列表
+## 名前付きオブジェクトのリスト
 
-`proxies` 和 `proxy-groups` 是命名对象列表.项目有非空 `name` 时，同名项目只保留最后出现的项目，并保留最后项目的位置；没有有效 `name` 的项目始终保留.
+`proxies` と `proxy-groups` では、空でない `name` が同じ場合、最後に現れた項目がその位置に残ります。
 
-```yaml 覆盖策略组.yaml icon="file-code" lines
+```yaml group.yaml icon="file-code" lines
 proxy-groups-end:
   - name: PROXY
     type: select
@@ -80,9 +80,9 @@ proxy-groups-end:
       - DIRECT
 ```
 
-假设原配置已经有 `name: PROXY`，结果是原策略组被新项目替换，而不是出现两个 `PROXY`：
+既存の `PROXY` グループが `url-test` の場合、追加した同名の `select` グループに置き換わります。
 
-```yaml 命名对象列表 diff.yaml icon="file-code" lines
+```yaml group-result.yaml icon="file-code" lines
 proxy-groups:
   - name: PROXY # [!code --]
     type: url-test # [!code --]
@@ -94,9 +94,9 @@ proxy-groups:
       - DIRECT # [!code ++]
 ```
 
-`name` 为空、缺失或只包含空格时不会去重：
+`name` が未指定、空文字、空白のみの場合は重複を削除しません。これはマージの動作を示す例です。実際のグループには有効な名前を付けてください。
 
-```yaml 不参与去重的项目.yaml icon="file-code" lines
+```yaml unnamed-groups.yaml icon="file-code" lines
 proxy-groups-end:
   - type: select
     proxies:
@@ -107,11 +107,11 @@ proxy-groups-end:
       - DIRECT
 ```
 
-## `rules` 的特殊行为
+## ルールの順序
 
-`rules` 使用列表语法.应用覆写时，原配置中从第一个终端 `MATCH,...` 开始的规则段会移动到最终位置；覆写文件新增的规则不会再次扫描或移动.
+YumeBox はリストの最初の `MATCH` とそれに続くルールをいったん取り出し、`rules-merge` と `rules-end` の項目を追加してから末尾に戻します。通常の `rules` も指定した場合は、そのリストが基準になります。
 
-```yaml 规则列表.yaml icon="file-code" lines
+```yaml rules.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,lan,DIRECT
 
@@ -122,7 +122,7 @@ rules-end:
   - DOMAIN-SUFFIX,example.com,PROXY
 ```
 
-```yaml 规则列表 diff.yaml icon="file-code" lines
+```yaml rules-result.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,lan,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
@@ -131,37 +131,37 @@ rules:
   - MATCH,PROXY
 ```
 
-即使覆写中写成下面这样，`MATCH` 仍会被移到最后：
+追加する項目に含まれる `MATCH` は元の位置に残ります。この例では `MATCH,PROXY` がすべての通信に一致するため、次の `example.com` のルールは使われません。
 
-```yaml MATCH 不会留在中间.yaml icon="file-code" lines
+```yaml new-match.yaml icon="file-code" lines
 rules-end:
   - MATCH,PROXY
   - DOMAIN-SUFFIX,example.com,DIRECT
 ```
 
-```yaml 新增 MATCH 的实际结果 diff.yaml icon="file-code" lines
+```yaml new-match-result.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - MATCH,PROXY # [!code ++]
   - DOMAIN-SUFFIX,example.com,DIRECT # [!code ++]
-  - MATCH,OLD # [!code ++]
+  - MATCH,OLD
 ```
 
-这里最后的 `MATCH,OLD` 来自原配置；新增的 `MATCH,PROXY` 仍按 `rules-end` 的位置保留.
+末尾の `MATCH,OLD` は元の設定にあったルールです。`example.com` に直接接続するには上書きから `MATCH,PROXY` を取り除きます。
 
-## 对象字段
+## オブジェクト
 
-对象字段使用普通键时会递归处理子键.以 `dns` 为例：
+`dns` のようなオブジェクトに通常のキーを指定すると、子キーが再帰的に処理されます。
 
-```yaml 修改 DNS 子字段.yaml icon="file-code" lines
+```yaml dns.yaml icon="file-code" lines
 dns:
   enable: true
   enhanced-mode: fake-ip
 ```
 
-只会修改 `dns.enable` 和 `dns.enhanced-mode`，原有的 `nameserver` 等子字段会保留.
+ここでは `dns.enable` と `dns.enhanced-mode` だけが変わり、元の `nameserver` は残ります。
 
-```yaml DNS 子字段 diff.yaml icon="file-code" lines
+```yaml dns-result.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
@@ -170,25 +170,20 @@ dns:
     - 223.5.5.5
 ```
 
-对对象使用 `dns-start` 或 `dns-end` 不会生效，因为对象不是列表：
+オブジェクトに `dns-start` や `dns-end` を使っても効果はありません。
 
-```yaml 对象上的列表修饰符.yaml icon="file-code" lines
+```yaml ignored-list.yaml icon="file-code" lines
 dns-start:
   enable: true
 ```
 
-## `merge`
+## `-merge`
 
-`key-merge` 的行为取决于字段类型：
+リストには末尾に項目を追加し、マップとオブジェクトは再帰的にマージします。スカラーには作用しません。マージ対象の子キーは文字どおりに扱われます。
 
-- 对普通列表、命名对象列表和 `rules`：追加数组项.
-- 对对象映射：递归合并映射.
-- 对普通对象：按字面量键合并，嵌套键不会再次解析修饰符.
-- 对标量：忽略.
+### マップのマージ
 
-### 映射合并
-
-```yaml Provider 合并.yaml icon="file-code" lines
+```yaml provider-merge.yaml icon="file-code" lines
 proxy-providers:
   base:
     type: http
@@ -202,24 +197,24 @@ proxy-providers-merge:
     path: extra.yaml
 ```
 
-原来的 Provider 映射会先被 `proxy-providers` 替换，再由 `proxy-providers-merge` 添加 `interval` 和 `extra`.
+まず `proxy-providers` でマップを置き換えます。次に `proxy-providers-merge` で `base` に `interval` を追加し、`extra` というプロバイダーを追加します。
 
-### 普通对象合并
+### オブジェクトのマージ
 
-```yaml DNS 合并.yaml icon="file-code" lines
+```yaml dns-merge.yaml icon="file-code" lines
 dns-merge:
   enable: true
   nameserver:
     - 223.5.5.5
 ```
 
-`dns-merge` 中的 `nameserver` 会按字面量字段写入；它不会变成 `nameserver-start`，也不会把数组自动追加到原列表.
+`dns-merge` 内の `nameserver` は元の配列を置き換えます。サーバーを追加したい場合は通常の `dns` の下に `nameserver-end` を指定します。
 
-## `force`
+## `-force`
 
-`key-force` 是最高优先级.只要同一字段存在 `force` 值，其他 `start`、`replace`、`merge` 和 `end` 操作都不会继续执行.
+同じファイルで同じフィールドを操作する場合、`key-force` が優先されます。例えば `dns-force` は DNS 設定全体を置き換えます。
 
-```yaml 强制替换 DNS.yaml icon="file-code" lines
+```yaml dns-force.yaml icon="file-code" lines
 dns-force:
   enable: true
   enhanced-mode: fake-ip
@@ -227,7 +222,17 @@ dns-force:
     - 1.1.1.1
 ```
 
-```yaml 强制替换列表 diff.yaml icon="file-code" lines
+この例では `rules-force` がルール一覧を置き換え、`rules-end` は無視されます。
+
+```yaml rules-force.yaml icon="file-code" lines
+rules-force:
+  - DOMAIN-SUFFIX,new.example,DIRECT
+  - MATCH,NEW
+rules-end:
+  - DOMAIN-SUFFIX,ignored.example,DIRECT
+```
+
+```yaml rules-force-result.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT # [!code --]
   - MATCH,OLD # [!code --]
@@ -235,44 +240,42 @@ rules:
   - MATCH,NEW # [!code ++]
 ```
 
-`force` 没有字段类型限制；它的**错误示范**不是语法错误，而是误用后会丢弃整个字段：
+`dns.enable` だけを変更する場合は通常の `dns` を使います。次のように `dns-force` を使うと他の DNS 設定も削除されます。
 
-```yaml 误用 force.yaml icon="file-code" lines
+```yaml partial-dns.yaml icon="file-code" lines
 dns-force:
   enable: true
 ```
 
-结果只保留 `dns.enable`，原有的 `nameserver`、`fallback` 等字段都会被删除.
+結果には `dns.enable` だけが残り、`nameserver` や `fallback` などは削除されます。
 
-## 顶层字段表
+## トップレベルのフィールド
 
-下表是 YumeBox 当前识别的顶层字段.字段不在表中时，继续使用**未知字段**的通用规则.
-
-| 类型 | 字段 |
+| 型 | フィールド |
 | --- | --- |
-| 标量 | `port`、`socks-port`、`mixed-port`、`redir-port`、`allow-lan`、`bind-address`、`mode`、`log-level`、`ipv6`、`external-controller`、`external-controller-tls`、`external-doh-server`、`secret`、`unified-delay`、`geodata-mode`、`tcp-concurrent`、`find-process-mode`、`keep-alive-interval`、`keep-alive-idle`、`interface-name`、`routing-mark`、`geosite-matcher`、`global-client-fingerprint`、`geo-auto-update`、`geo-update-interval` |
-| 普通列表 | `authentication`、`skip-auth-prefixes`、`lan-allowed-ips`、`lan-disallowed-ips` |
-| 对象映射 | `hosts`、`rule-providers`、`proxy-providers`、`sub-rules` |
-| 命名对象列表 | `proxies`、`proxy-groups` |
-| 规则列表 | `rules` |
-| 嵌套对象 | `dns`、`external-controller-cors`、`profile`、`tun`、`sniffer`、`geox-url`、`clash-for-android` |
+| スカラー | `port`、`socks-port`、`mixed-port`、`redir-port`、`allow-lan`、`bind-address`、`mode`、`log-level`、`ipv6`、`external-controller`、`external-controller-tls`、`external-doh-server`、`secret`、`unified-delay`、`geodata-mode`、`tcp-concurrent`、`find-process-mode`、`keep-alive-interval`、`keep-alive-idle`、`interface-name`、`routing-mark`、`geosite-matcher`、`global-client-fingerprint`、`geo-auto-update`、`geo-update-interval` |
+| 通常のリスト | `authentication`、`skip-auth-prefixes`、`lan-allowed-ips`、`lan-disallowed-ips` |
+| マップ | `hosts`、`rule-providers`、`proxy-providers`、`sub-rules` |
+| 名前付きオブジェクトのリスト | `proxies`、`proxy-groups` |
+| ルールリスト | `rules` |
+| ネストされたオブジェクト | `dns`、`external-controller-cors`、`profile`、`tun`、`sniffer`、`geox-url`、`clash-for-android` |
 
-`geosite-matcher` 通过最终校验时只接受 `mph` 和 `succinct`；其他值会在覆写执行后被拒绝.
+最終検証で `geosite-matcher` に指定できる値は `mph` と `succinct` だけです。
 
-## 嵌套字段表
+## ネストされたフィールド
 
 ### `dns`
 
-| 类型 | 字段 |
+| 型 | フィールド |
 | --- | --- |
-| 标量 | `enable`、`cache-algorithm`、`prefer-h3`、`listen`、`ipv6`、`use-hosts`、`use-system-hosts`、`respect-rules`、`enhanced-mode`、`fake-ip-range`、`fake-ip-range6`、`fake-ip-filter-mode`、`fake-ip-ttl`、`ipv6-timeout`、`cache-max-size`、`direct-nameserver-follow-policy` |
-| 普通列表 | `nameserver`、`fallback`、`default-nameserver`、`proxy-server-nameserver`、`direct-nameserver`、`fake-ip-filter` |
-| 对象映射 | `nameserver-policy`、`proxy-server-nameserver-policy` |
-| 嵌套对象 | `fallback-filter` |
+| スカラー | `enable`、`cache-algorithm`、`prefer-h3`、`listen`、`ipv6`、`use-hosts`、`use-system-hosts`、`respect-rules`、`enhanced-mode`、`fake-ip-range`、`fake-ip-range6`、`fake-ip-filter-mode`、`fake-ip-ttl`、`ipv6-timeout`、`cache-max-size`、`direct-nameserver-follow-policy` |
+| 通常のリスト | `nameserver`、`fallback`、`default-nameserver`、`proxy-server-nameserver`、`direct-nameserver`、`fake-ip-filter` |
+| マップ | `nameserver-policy`、`proxy-server-nameserver-policy` |
+| ネストされたオブジェクト | `fallback-filter` |
 
-### 其他对象
+### その他のオブジェクト
 
-| 对象 | 标量 | 普通列表 | 嵌套对象 |
+| オブジェクト | スカラー | 通常のリスト | ネストされたオブジェクト |
 | --- | --- | --- | --- |
 | `dns.fallback-filter` | `geoip`、`geoip-code` | `domain`、`ipcidr`、`geosite` | — |
 | `sniffer` | `enable`、`force-dns-mapping`、`parse-pure-ip`、`override-destination` | `force-domain`、`skip-domain`、`skip-src-address`、`skip-dst-address` | `sniff` |
@@ -283,23 +286,23 @@ dns-force:
 | `geox-url` | `geoip`、`mmdb`、`geosite` | — | — |
 | `clash-for-android` | `append-system-dns` | — | — |
 
-## 未知字段
+## 未知のフィールド
 
-未知字段不会被拒绝：对象递归、标量覆盖、数组使用 `key-start` 和 `key-end`.
+表にないキーではオブジェクトを再帰的に処理し、スカラーの値を置き換えます。配列には `-start` と `-end` を使えます。
 
-```yaml 未知对象字段.yaml icon="file-code" lines
+```yaml unknown-fields.yaml icon="file-code" lines
 experimental:
   custom-switch: true
   values:
     - one
 ```
 
-需要保留修饰符字符时使用尖括号：
+修飾子の文字をキー名に含めるには、キーを山括弧で囲みます。
 
-```yaml 字面量键.yaml icon="file-code" lines
+```yaml literal-key.yaml icon="file-code" lines
 <rules+>:
   enabled: true
 ```
 
-这会写入真实键名 `rules+`，不会向 `rules` 列表追加内容.
+これで `rules+` というキーが作成され、`rules` のリストは変わりません。
 

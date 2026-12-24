@@ -1,112 +1,94 @@
 ---
-title: 上書きする
+title: オーバーライド
 sidebarTitle: 概要
+description: Android 版で購読の更新後も使える独自のルールを追加します。
 icon: file-pen
 ---
- オーバーライドはアプリケーション構成にのみ影響し、元の構成は変更されません.使用した場合にのみ効果を発揮します.
 
-上書きの機能は、元の構成を読み取り、バインドされたオーバーライドを順番に適用し、この実行に使用される構成を生成するように要約できます.
+import { OverrideExample } from "/snippets/OverrideExample.jsx";
 
-```mermaid
----
-config:
-  theme: base
-  themeVariables:
-    fontFamily: "Ubuntu Sans, sans-serif"
-    fontSize: "14px"
-    primaryColor: "#eef2ff"
-    primaryTextColor: "#172554"
-    primaryBorderColor: "#818cf8"
-    lineColor: "#64748b"
-    secondaryColor: "#ecfeff"
-    tertiaryColor: "#f8fafc"
-    clusterBkg: "#f8fafc"
-    clusterBorder: "#cbd5e1"
-    edgeLabelBackground: "#ffffff"
----
-flowchart LR
-    A["配置来源<br/>订阅 / 本地文件"] --> B["配置管理<br/>保存并选择当前配置"]
-    B --> C["覆写编译<br/>YAML / JavaScript"]
-    C --> D["运行阶段<br/>补丁、校验、启动 mihomo"]
+オーバーライドは、元のプロファイルとは別に保存される設定の変更です。起動時に YumeBox は元のファイルを読み込み、有効なオーバーライドを順に適用して実行時設定を作成します。
 
-    classDef source fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:1.5px;
-    classDef manage fill:#eef2ff,stroke:#818cf8,color:#172554,stroke-width:1.5px;
-    classDef compile fill:#f0fdf4,stroke:#22c55e,color:#14532d,stroke-width:1.5px;
-    classDef runtime fill:#ecfeff,stroke:#0891b2,color:#164e63,stroke-width:1.5px;
-    class A source;
-    class B manage;
-    class C compile;
-    class D runtime;
-```
+## 直接接続のルールを追加する
 
-## 組み込みオーバーライド
+組み込みの **直通ルールを追加** を使うと、`baidu.com`、`tencent.com` とそのサブドメインへ直接接続できます。
 
-|名前 |機能 |
+1. **プロファイル → 購読** で対象のカードをタップし、**上書き** を選びます。
+2. **オーバーライドスクリプト** の **設定を追加** で **直通ルールを追加** を選びます。すでに一覧にある場合は次へ進みます。
+3. 行の右側にチェックを入れます。変更は自動で保存されます。
+
+下の例でオーバーライドを追加してからチェックを入れ、`rules` の変化を確認してください。
+
+<OverrideExample
+  title="オーバーライドの例" add="設定を追加" choose="項目を選択" rule="直通ルールを追加"
+  empty="現在は MATCH ルールだけが設定されています。"
+  pending="一覧に追加しました。「直通ルールを追加」にチェックを入れると適用されます。"
+  applied="2 つのドメインルールを確認し、一致しなければ MATCH に進みます。"
+/>
+
+チェックを外すと一覧の位置を保ったまま無効になります。**設定を追加** でもう一度同じ項目を選ぶと、このプロファイルの一覧から削除されます。他のプロファイルには影響しません。
+
+### 結果を確認する
+
+プロファイルのカードをタップして **実行時設定** を開き、`rules` の先頭に 2 つのルールがあることを確認します。タイトルが **プレビュー（実行時設定）** の場合は、現在の設定から生成されたプレビューです。このプロファイルで起動してからもう一度開くと、読み込み済みの設定を確認できます。
+
+ルールモードで `www.baidu.com` にアクセスし、**設定 → 拡張リソース → 接続** で `baidu.com` を検索します。**ルール** の **種類** がドメインの末尾一致で、**内容** が `baidu.com` になっていることを確認します。**プロキシチェーン** に `DIRECT` が含まれているかも確認してください。他のルールでも直接接続になることがあります。
+
+## 組み込みのオーバーライド
+
+| 名前 | 変更内容 |
 | --- | --- |
-| DNS リークを防ぐ |漏洩防止ルールを追加し、`fake-ip` を有効にします. |
-|直接接続ルールを追加する | Baidu と Tencent のルールをルール リストの先頭に挿入します. |
-|プリンドッグのサブスクリプション変換 |ルール セット、プロキシ グループ、転送ルールを追加します. |
-| ACL4SSR オンラインフル |完全な ACL4SSR ルール セットとオフロード グループを追加します. |
+| DNS リークを防止 | DNS ルールを追加し、`fake-ip` を有効にします。 |
+| 直通ルールを追加 | 百度とテンセント向けの直接接続ルールを先頭に挿入します。 |
+| Pudding Dog 購読変換 | ルールセット、プロキシグループ、振り分けルールを追加します。 |
+| ACL4SSR Online Full | ACL4SSR のルールセットとグループを追加します。 |
 
-組み込みオーバーライドは編集または削除できません.変更する必要がある場合は、まずコピーしてください.
+組み込みのオーバーライドは読み取り専用です。**プロファイル → 上書き設定** でカードをタップし、**設定プレビュー** で内容を確認できます。編集するには **設定を書き出し** を選び、保存したファイルをもう一度読み込みます。
 
-## オーバーライドを適用する
+## 複数のプロファイルでルールを共有する
 
-2 つの入り口の効果は同じで、選択したオーバーライドがサブスクリプションに適用されます.
+カードから **上書き → ルーティングルールを開く** を選び、グループ、地域、ルーティングの項目を選択します。戻るとプリセットが保存されます。使いたいプロファイルごとに **カスタムルーティングを有効化** をオンにします。
 
-<Steps>
-  <Step title="サブスクリプションカードアプリから">
-    サブスクリプション カードを開き、**サブスクリプションの編集 → 設定タイプ → 構成の上書き** に移動します.
+ルールは有効にしたプロファイルで共有されます。1 つのプロファイルだけを変更するには、別の上書きを作成します。
 
-    <Frame><img src="/images/guide/override-profile-settings.jpg" alt="サブスクリプション設定で「構成の上書き」を選択します" noZoom={true} /></Frame>
-  </Step>
+右上の編集アイコンから YAML を直接編集できます。プリセットで手書きの内容を再現できない場合は、戻るときに YAML が保持され、未保存のスイッチの変更は破棄されます。
 
-  <Step title="オーバーライドからアプリケーションを構成する">
-    [上書き] を選択し、[**適用**] をクリックして、対象のサブスクリプションを確認し、保存を確認します.
+## 独自のオーバーライドを作成する
 
-    <Frame><img src="/images/guide/override-apply-to-profile.jpg" alt="サブスクリプションにオーバーライドを適用する" noZoom={true} /></Frame>
-  </Step>
-</Steps>
+**プロファイル → 上書き設定** で **＋** をタップします。**新規設定** で [YAML](/ja/override/yaml) または [JavaScript](/ja/override/js-override) を選び、設定名を入力します。既存のファイルは **ローカルファイル** または **リンクからインポート** で読み込めます。スクリプトは設定の読み取りや外部との通信ができるため、信頼できるものだけを使用してください。
 
+**✓** で保存し、必要に応じてカードの **設定を編集** から内容を変更します。最後に購読カードの **上書き** で追加し、チェックを入れます。
 
-### 実行順序
+## 実行順序
 
-複数のオーバーライドが同じサブスクリプションに適用される場合、YumeBox はそれらをリスト順に実行します.後でオーバーライドすると、以前の結果が変更される可能性があります.
+名前の左側のハンドルをドラッグして順序を変更できます。有効な項目は上から順に直前の結果を受け取ります。以下では両方が `mixed-port` を指定するため、後の値 `10802` が使われます。追加したルールは両方とも残り、`rules-end` の項目は `MATCH` の直前に入ります。
 
-```yaml 原始配置.yaml icon="file-code" lines
+```yaml 元の設定.yaml icon="file-code" lines
 mixed-port: 7890
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - MATCH,PROXY
 ```
 
-```yaml 第一份覆写.yaml icon="file-code" lines
+```yaml 1つ目.yaml icon="file-code" lines
 mixed-port: 10801
 rules-start:
   - DOMAIN-SUFFIX,first.example,DIRECT
 ```
 
-```yaml 第二份覆写.yaml icon="file-code" lines
+```yaml 2つ目.yaml icon="file-code" lines
 mixed-port: 10802
 rules-end:
   - DOMAIN-SUFFIX,last.example,PROXY
 ```
 
-```yaml 最终结果 diff.yaml icon="file-code" lines
-mixed-port: 7890 # [!code --]
-mixed-port: 10802 # [!code ++]
+```yaml 結果.yaml icon="file-code" lines
+mixed-port: 10802
 rules:
-  - DOMAIN-SUFFIX,first.example,DIRECT # [!code ++]
+  - DOMAIN-SUFFIX,first.example,DIRECT
   - DOMAIN-SUFFIX,old.example,DIRECT
-  - DOMAIN-SUFFIX,last.example,PROXY # [!code ++]
+  - DOMAIN-SUFFIX,last.example,PROXY
   - MATCH,PROXY
 ```
 
-後続の上書きでは、元のサブスクリプション テキストが再度読み取られることはありませんが、前回の上書きの結果を受け取ります.
-
-## カスタムオーバーライド
-
-|タイプ |目的 |ドキュメント |
-| --- | --- | --- |
-|ヤムル |フィールド、ルール、リストの変更を修正しました. | [YAML 構文](./yaml) |
-| JavaScript |条件判断、動的処理、リモート読み取り. | [JavaScript 構文](./js-override) |
+結果が異なる場合は、**設定 → ネットワーク設定 → すべての上書きを無効化** がオフになっていることを確認し、上書きを 1 つずつ無効にしてください。

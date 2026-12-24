@@ -3,25 +3,26 @@ title: Встроенный API
 sidebarTitle: Встроенный API
 icon: terminal
 ---
-Переопределения JavaScript выполняются во встроенной среде JavaScript YumeBox. Следующие API представляют собой полные глобальные методы, предоставляемые средой выполнения.
 
-## __ДЕРЖАТЬ_0__
+Используйте `deepMerge` для изменения профиля, `yaml` для чтения и записи YAML, а `fetch` для загрузки данных. Промежуточные значения можно записать в журнал через `console`.
+
+## `deepMerge(target, patch, isOverride)`
 
 `deepMerge` изменит `target` и вернет его.
 
 | значение патча | ключевые обозначения | поведение |
 | --- | --- | --- |
-| Объект | __ДЕРЖАТЬ_3__ | Рекурсивно объединять объекты. |
-| Объект | __ДЕРЖАТЬ_4__ | Непосредственно заменяет весь объект. |
+| Объект | `key` | Рекурсивно объединять объекты. |
+| Объект | `key!` | Непосредственно заменяет весь объект. |
 | Массив | `key` | Сменный массив. |
-| Массив | __ДЕРЖАТЬ_6__ | Вставьте в начало массива. |
+| Массив | `+key` | Вставьте в начало массива. |
 | Массив | `key+` | Добавить в конец массива. |
 | Объект или массив | `<key>` | Удалите угловые скобки и воспринимайте это как буквальное имя ключа. |
 | Скаляр | `key` | Записывайте ключи и значения напрямую. |
 
-`+key` и `key+` действуют как модификаторы массива, только если `isOverride` равен `true`. Скрипт рекомендует всегда передавать `true`.
+По умолчанию `isOverride` равен `true`. Для массивов `+key` добавляет элементы в начало, а `key+` в конец. Передайте `false`, чтобы сохранить знак плюса в имени ключа.
 
-```js deepMerge 示例.js icon="braces" lines
+```js deepMerge.js icon="braces" lines
 function main(profile) {
   return deepMerge(profile, {
     "+rules": ["DOMAIN-SUFFIX,lan,DIRECT"],
@@ -34,7 +35,7 @@ function main(profile) {
 }
 ```
 
-```yaml deepMerge 结果 diff.yaml icon="file-code" lines
+```yaml deepMerge-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,lan,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
@@ -45,11 +46,11 @@ dns:
   "enhanced-mode": fake-ip # [!code ++]
 ```
 
-`deepMerge` JavaScript не перемещает правило `MATCH` автоматически в конец; когда вам нужно такое поведение, используйте `rules-end` YAML или обрабатывайте массив самостоятельно в своем скрипте.
+`deepMerge` добавляет правила после существующего `MATCH`. Чтобы вставить правило перед ним, используйте [`rules-end`](/ru/override/yaml/lists) в YAML или найдите позицию для вставки в скрипте.
 
 Неправильное или недопустимое использование:
 
-```js deepMerge 无效类型.js icon="braces" lines
+```js invalid-array.js icon="braces" lines
 function main(profile) {
   deepMerge(profile, {
     "+mixed-port": [7890],
@@ -60,20 +61,20 @@ function main(profile) {
 
 `mixed-port` — скаляр, и модификатор массива попытается расширить исходное значение; если исходное значение является числом, обычно выдается ошибка неитерируемого типа. Он не преобразует порты в списки.
 
-## __ДЕРЖАТЬ_49__
+## `yaml`
 
 ### `yaml.parse(text)`
 
 Преобразуйте текст YAML в значения JavaScript. Он использует тот же синтаксический анализатор, что и переопределение YAML, поддерживает привязки, псевдонимы, ключи слияния `<<` и защиту строк `reality-opts.short-id` в `proxies` верхнего уровня.
 
-```js 解析 YAML.js icon="braces" lines
+```js parse-yaml.js icon="braces" lines
 function main(profile) {
   const patch = yaml.parse("dns:\n  enable: true\n");
   return deepMerge(profile, patch, true);
 }
 ```
 
-```yaml 解析 YAML 结果 diff.yaml icon="file-code" lines
+```yaml parse-yaml-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
@@ -81,7 +82,7 @@ dns:
 
 Анализ недопустимого YAML напрямую вызовет ошибку:
 
-```js 解析错误 YAML.js icon="braces" lines
+```js invalid-yaml.js icon="braces" lines
 function main(profile) {
   const patch = yaml.parse("dns:\n  - enable: true\n    bad");
   return deepMerge(profile, patch, true);
@@ -92,7 +93,7 @@ function main(profile) {
 
 Преобразуйте значения JavaScript в строки YAML.
 
-```js 生成 YAML.js icon="braces" lines
+```js stringify-yaml.js icon="braces" lines
 function main(profile) {
   const text = yaml.stringify({
     "log-level": "info",
@@ -113,7 +114,7 @@ rules:
   - MATCH,PROXY
 ```
 
-## __ДЕРЖАТЬ_89__
+## `fetch(input, init)`
 
 Встроенный `fetch` поддерживает только `http://`, но не `https://`. Каждое соединение, чтение и запись имеют тайм-аут в 15 секунд.
 
@@ -128,7 +129,7 @@ rules:
 
 `url`, `method`, `headers` и `body` в `init` перезаписывают одноименные значения в объекте `input`.
 
-```js HTTP 请求.js icon="braces" lines
+```js get-yaml.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch.yaml", {
     method: "GET",
@@ -157,7 +158,7 @@ async function main(profile) {
 | `json()` | Анализирует JSON асинхронно. |
 | `yaml()` | Асинхронно анализирует YAML. |
 
-```js 读取 JSON.js icon="braces" lines
+```js read-json.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/config.json");
   if (!response.ok) return profile;
@@ -170,7 +171,7 @@ async function main(profile) {
 
 Ожидаемая ошибка:
 
-```js 不支持 HTTPS.js icon="braces" lines
+```js unsupported-https.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("https://example.com/patch.yaml");
   return profile;
@@ -181,18 +182,18 @@ async function main(profile) {
 
 Ответы, отличные от `2xx`, не будут автоматически выдавать ошибку, и их необходимо проверить на наличие `response.ok`:
 
-```js 检查 HTTP 状态.js icon="braces" lines
+```js http-status.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch.yaml");
   if (!response.ok) {
-    console.warn("HTTP 状态", response.status);
+    console.warn("Код HTTP", response.status);
     return profile;
   }
   return deepMerge(profile, await response.yaml(), true);
 }
 ```
 
-## __ДЕРЖАТЬ_162__
+## `console`
 
 Журнал записывается в файл `.log` в том же каталоге и с тем же именем основного файла, что и текущий перезаписанный файл; старый журнал будет сбрасываться каждый раз перед выполнением перезаписи.
 
@@ -206,10 +207,10 @@ async function main(profile) {
 
 Несколько параметров объединяются пробелами; объекты сериализуются в JSON.
 
-```js 日志 API.js icon="braces" lines
+```js console.js icon="braces" lines
 function main(profile) {
-  console.info("当前模式", profile.mode);
-  console.debug("代理数量", Array.isArray(profile.proxies) ? profile.proxies.length : 0);
+  console.info("Текущий режим", profile.mode);
+  console.debug("Число прокси", Array.isArray(profile.proxies) ? profile.proxies.length : 0);
   return profile;
 }
 ```
@@ -217,8 +218,8 @@ function main(profile) {
 Результаты журнала аналогичны:
 
 ```text
-[info] "当前模式" "rule"
-[debug] "代理数量" 12
+[info] "Текущий режим" "rule"
+[debug] "Число прокси" 12
 ```
 
 При выполнении сценария настройки шифрования значение конфигурации в журнале заменяется на `(redacted, encrypted profile)`.
@@ -229,7 +230,7 @@ function main(profile) {
 
 `b64e` кодирует текст UTF-8 в Base64, а `b64d` декодирует текст Base64 в UTF-8.
 
-```js Base64 API.js icon="braces" lines
+```js base64.js icon="braces" lines
 function main(profile) {
   const encoded = b64e("YumeBox");
   const decoded = b64d(encoded);
@@ -257,7 +258,7 @@ decoded-name: YumeBox
 | `buffer.toString("base64")` | Возвращает текст Base64. |
 | `buffer.valueOf()` | Возвращает текст UTF-8. |
 
-```js Buffer API.js icon="braces" lines
+```js buffer.js icon="braces" lines
 function main(profile) {
   const buffer = Buffer.from("YumeBox", "utf8");
   profile["client-name"] = buffer.toString("utf8");

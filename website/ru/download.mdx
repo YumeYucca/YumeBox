@@ -1,0 +1,25 @@
+---
+title: Скачать YumeBox
+sidebarTitle: Скачать
+description: Для Android доступна стабильная версия APK. Для ПК войдите в GitHub, откройте успешную сборку Nightly и выберите нужный файл в разделе Artifacts.
+icon: download
+mode: custom
+---
+
+import { YumeDownload } from "/snippets/YumeDownload.jsx";
+
+<YumeDownload
+  locale="ru"
+  copy={{
+    heading: "Скачать YumeBox",
+    lead: "Для Android доступна стабильная версия APK. Для ПК войдите в GitHub, откройте успешную сборку Nightly и выберите нужный файл в разделе Artifacts.",
+    releases: "Все версии и примечания",
+    yours: "Ваша ОС",
+    stable: "Стабильная",
+    android: "Android 13 или новее, ARM64. Для первой установки выберите builtin со встроенными базами Geo.",
+    windows: "x64 или ARM64. Запустите установщик EXE или полностью распакуйте переносную версию из ZIP.",
+    macos: "Для Apple Silicon выберите arm64, для Intel — amd64. Доступны DMG, PKG и ZIP.",
+    linux: "DEB, RPM, AppImage и tar.gz для x64 и ARM64. Нужны GTK 4.14 или новее и WebKitGTK 6.0.",
+    mirror: "Зеркало для Android",
+  }}
+/>

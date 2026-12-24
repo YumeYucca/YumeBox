@@ -3,18 +3,19 @@ title: Lists and Rules
 sidebarTitle: Lists and Rules
 icon: list-plus
 ---
-This page is dedicated to list modifiers. All examples assume that the corresponding fields already exist in the original configuration.
+
+Use `-start` to prepend items, `-end` to append them and `-force` to replace a list. The examples assume the field already exists in the profile.
 
 ## `key-start`
 
 Insert an array item at the beginning of the original list.
 
-```yaml 插入列表开头.yaml icon="file-code" lines
+```yaml prepend.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,first.example,DIRECT
 ```
 
-```yaml key-start 结果 diff.yaml icon="file-code" lines
+```yaml prepend-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,first.example,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
@@ -23,7 +24,7 @@ rules:
 
 Incorrect or invalid usage:
 
-```yaml key-start 无效类型.yaml icon="file-code" lines
+```yaml invalid-start.yaml icon="file-code" lines
 mixed-port-start: 7890
 dns-start:
   enable: true
@@ -33,14 +34,14 @@ These two items will not report an error, but `mixed-port` is a scalar and `dns`
 
 ## `key-end`
 
-Appends array items to the end of the original list. For `rules`, the terminal `MATCH` section in the original configuration will remain after the new content; the internal order of the new content remains unchanged.
+Appends items in the order given. In `rules`, new items go before the first existing `MATCH`.
 
-```yaml 追加列表末尾.yaml icon="file-code" lines
+```yaml append.yaml icon="file-code" lines
 rules-end:
   - DOMAIN-SUFFIX,last.example,DIRECT
 ```
 
-```yaml key-end 结果 diff.yaml icon="file-code" lines
+```yaml append-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - DOMAIN-SUFFIX,last.example,DIRECT # [!code ++]
@@ -49,7 +50,7 @@ rules:
 
 Incorrect or invalid usage:
 
-```yaml key-end 无效类型.yaml icon="file-code" lines
+```yaml invalid-end.yaml icon="file-code" lines
 mode-end: global
 ```
 
@@ -62,20 +63,20 @@ mode-end: global
 | Field type | Result |
 | --- | --- |
 | Ordinary list | Append array items. |
-| Named object list | Press `name` after appending to remove duplicates. |
-| `rules` | Put `MATCH` back at the end after appending. |
+| Named objects | The last entry with the same nonempty `name` wins. |
+| `rules` | Inserts new items before the first existing `MATCH`. |
 | Object Mapping | Recursive merge mapping. |
 | Ordinary objects | Merged by literal keys, nested modifiers are no longer parsed. |
 | Scalar | Ignored. |
 
 ### List append
 
-```yaml key-merge 列表.yaml icon="file-code" lines
+```yaml merge-list.yaml icon="file-code" lines
 rules-merge:
   - DOMAIN-SUFFIX,merge.example,DIRECT
 ```
 
-```yaml key-merge 列表结果 diff.yaml icon="file-code" lines
+```yaml merge-list-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - DOMAIN-SUFFIX,merge.example,DIRECT # [!code ++]
@@ -84,14 +85,14 @@ rules:
 
 ### Map merge
 
-```yaml key-merge 映射.yaml icon="file-code" lines
+```yaml merge-map.yaml icon="file-code" lines
 proxy-providers-merge:
   extra:
     type: file
     path: extra.yaml
 ```
 
-```yaml key-merge 映射结果 diff.yaml icon="file-code" lines
+```yaml merge-map-diff.yaml icon="file-code" lines
 proxy-providers:
   base:
     type: http
@@ -102,7 +103,7 @@ proxy-providers:
 
 Incorrect or invalid usage:
 
-```yaml key-merge 标量.yaml icon="file-code" lines
+```yaml merge-scalar.yaml icon="file-code" lines
 mixed-port-merge:
   value: 7890
 ```
@@ -113,13 +114,13 @@ mixed-port-merge:
 
 `key-force` directly replaces the entire field and skips field type processing. It is suitable for clearing the original list, replacing the entire object, or overwriting unknown structures.
 
-```yaml key-force 列表.yaml icon="file-code" lines
+```yaml force.yaml icon="file-code" lines
 rules-force:
   - DOMAIN-SUFFIX,new.example,DIRECT
   - MATCH,PROXY
 ```
 
-```yaml key-force 结果 diff.yaml icon="file-code" lines
+```yaml force-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,old.example,DIRECT # [!code --]
   - MATCH,OLD # [!code --]
@@ -129,7 +130,7 @@ rules:
 
 When there are multiple operations on the same basic key at the same time, `force` takes precedence:
 
-```yaml force 优先.yaml icon="file-code" lines
+```yaml force-first.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,ignored.example,DIRECT
 
@@ -148,7 +149,7 @@ These two writing methods are shorthand for list operations:
 | `+key` | `key-start` | Insert the beginning. |
 | `key+` | `key-end` | Append to the end. |
 
-```yaml 列表简写.yaml icon="file-code" lines
+```yaml shorthand.yaml icon="file-code" lines
 +rules:
   - DOMAIN-SUFFIX,first.example,DIRECT
 
@@ -156,7 +157,7 @@ rules+:
   - DOMAIN-SUFFIX,last.example,DIRECT
 ```
 
-```yaml 列表简写结果 diff.yaml icon="file-code" lines
+```yaml shorthand-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,first.example,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
@@ -166,7 +167,7 @@ rules:
 
 Incorrect or invalid usage:
 
-```yaml 简写用于标量.yaml icon="file-code" lines
+```yaml invalid-shorthand.yaml icon="file-code" lines
 +mode: rule
 mode+:
   - global
@@ -184,7 +185,7 @@ The value of the list modifier can be a single value, an array, or `null`:
 | A single scalar or object | as a list item. |
 | `null` | Does not generate list items. |
 
-```yaml null 列表项.yaml icon="file-code" lines
+```yaml null.yaml icon="file-code" lines
 rules-end: null
 
 rules-start:
@@ -197,7 +198,7 @@ Only `DOMAIN-SUFFIX,example.com,DIRECT` will eventually be inserted.
 
 Multiple operations can be used simultaneously on the same YAML file. The order of the list fields is:
 
-```yaml 多个列表操作.yaml icon="file-code" lines
+```yaml order.yaml icon="file-code" lines
 rules:
   - MATCH,REPLACED
 
@@ -217,7 +218,7 @@ rules-end:
   - DOMAIN-SUFFIX,end.example,DIRECT
 ```
 
-```yaml 多个列表操作结果 diff.yaml icon="file-code" lines
+```yaml order-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,plus-start.example,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,start.example,DIRECT # [!code ++]
@@ -231,13 +232,13 @@ If `key-force` also exists for the same base key, all the above operations will 
 
 ## `MATCH` Rules
 
-Only strings in the original list whose first comma-separated segment is `MATCH` (case-insensitive) will be recognized as terminal rules. Objects, numbers, and other rules will not trigger movement; rules added by overwriting files will not be scanned again.
+YumeBox looks for a string whose first comma-separated field is `MATCH`, ignoring case. That rule and everything after it stay at the end of the list. Objects and numbers do not count as matches.
 
-```yaml 终端规则判断.yaml icon="file-code" lines
+```yaml match.yaml icon="file-code" lines
 rules-end:
   - DOMAIN-SUFFIX,example.com,DIRECT
   - MATCH,PROXY
   - match,FINAL
 ```
 
-YumeBox will start from the first recognized position in the original list and keep the subsequent content as a terminal rule segment at the end.
+YumeBox only scans the original list. The new `MATCH,PROXY` and `match,FINAL` entries keep their order.

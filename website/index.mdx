@@ -1,94 +1,65 @@
 ---
 title: YumeBox
-"og:title": YumeBox - An open-source Android client based on the mihomo kernel
-"twitter:title": YumeBox - An open-source Android client based on the mihomo kernel
-sidebarTitle: 介绍
+sidebarTitle: 首页
+description: YumeBox 是一款采用现代 UI 的开源代理客户端。Android 端可在应用内切换 Mihomo 和三款 Rust 内核。
+"og:title": YumeBox · 跨平台开源代理客户端
+"twitter:title": YumeBox · 跨平台开源代理客户端
 icon: house
+mode: custom
 ---
 
-<Frame>
-<video
-  controls
-  autoPlay
-  muted
-  loop
-  playsInline
-  className="w-full aspect-video rounded-xl"
-  src="https://r2.yumeyuka.moe/YTDown.com_YouTube_Media_GyVqTuc0GcA_001_1080p.mp4"
-></video>
-</Frame>
+import { YumeHome } from "/snippets/YumeHome.jsx";
 
-如果结局是分开，那相遇的意义是什么 --  **恋×シンアイ彼女**
-
-## 简介
-
-[YumeBox](https://github.com/YumeYucca/YumeBox) 是一个基于视觉小说 [9-nine- ARTEISIA](https://9-nine-project.com/game/asnine) 衍生的分支管理工具，增加了一些便于使用的功能
-
-
-使用 YumeBox 前，请悉知：
-    - 本项目为 9-nine- ARTEISIA 的扩展, 游玩视觉小说请前往 [9-nine-project](https://9-nine-project.com/game/asnine)
-    - [YumeBox](https://github.com/YumeYucca/YumeBox) 应用图标及品牌标识的版权归项目所有者所有
-    - 分支版本不得使用 [YumeBox](https://github.com/YumeYucca/YumeBox) `项目名称` 及沿用 `原始图标`
-    - 分支版本的第一方内容不得包含与 [回忆溢出工作组](https://oom-wg.dev/) 的有关内容，包括域名
-      (例如 `*.oom-wg.dev`、`*.gal.tf` 等)、频道或群聊等
-
-任何分支版本都不应使用这些内容，除非只是用于合理说明 [YumeBox](https://github.com/YumeYucca/YumeBox) 原项目来源
-
-<GitHub.Repo repo="YumeYucca/YumeBox" />
-
-
-## 特别
-
-**~~作者对这个项目中的代码一无所知.代码处于可用或不可用状态，没有第三种情况.~~**
-
-
-### **2026 年 6 月 1 日**
-
-***为保持项目良好的发展，目前已去除签名校验部分部分，此外添加了部分条款，仅限制分支版本发布，请不要为此项目带来混淆歧义或多余负担***
-
-
-
-## 下载
-第一次使用 YumeBox，请先阅读[快速开始](/guide/quickstart).
-如果需要历史版本，请查看 [更新日志](/update/history)
-需要 Android 13（API 33）及以上.
-
-<CardGroup cols={2}>
-    <Card title="下载站" icon="download" href="https://download.yumebox.yumeyuka.moe/">
-        前往 YumeBox 下载站获取最新安装包
-    </Card>
-
-    <Card title="GitHub Releases" icon="github" href="https://github.com/YumeYucca/YumeBox/releases">
-        在 GitHub 查看发布说明与安装包
-    </Card>
-</CardGroup>
-
-## 用户统计
-
-<Card title="用户统计" icon="chart-line" horizontal href="https://analytics.yumebox.yumeyuka.moe/">
-    查看匿名设备、版本与活跃度统计
-</Card>
-
-匿名统计仅会统计 `Android` 版本 `OEM` 厂商,以及所在应用版本占比,启动代理次数,相关代码
-在仓库的 [analytics](https://github.com/YumeYucca/YumeBox/tree/Moe/analytics) 目录在此处开源, 任何人可复刻部署, 实现为 Cloudflared Work 和 D1 数据库实现
-
-
-## 其他资料
-
-<CardGroup cols={2}>
-    <Card title="Telegram 群组" icon="message-circle" href="https://t.me/Eden_Moe">
-        加入讨论，获取最新消息.
-    </Card>
-
-    <Card title="配置文档" icon="settings" href="https://wiki.metacubex.one/config/">
-        查看 mihomo 配置说明与最佳实践.
-    </Card>
-
-    <Card title="YumeBox 工作流程" icon="route" href="/guide/workflow">
-        了解配置到运行的流程.
-    </Card>
-
-    <Card title="覆写" icon="file-pen" href="/override/overview">
-        了解内置覆写与应用方式.
-    </Card>
-</CardGroup>
+<YumeHome
+  locale="zh-Hans"
+  copy={{
+    hero: ["高性能代理客户端，","也可以很好看。"],
+    heroLead: "YumeBox 采用简洁的现代 UI。你可以在 Android 应用内切换 Mihomo 和三款 Rust 内核。",
+    getStarted: "快速上手",
+    download: "下载 YumeBox",
+    bannerTitle: "下载 YumeBox",
+    bannerLead: "支持 Android、Windows、macOS 和 Linux。导入订阅链接或本地配置文件，即可使用自己的节点。",
+    bannerAction: "选择版本",
+    appTitle: "从桌面到手机",
+    appLead: "在电脑上比较节点延迟，查看每条连接的代理链路。在手机上，当前节点和实时网速一目了然。",
+    desktopAlt: "macOS 上的 YumeBox，显示当前节点、服务延迟和流量曲线",
+    mobileAlt: "Android 上的当前节点、延迟和实时网速",
+    cliTitle: "订阅更新，规则照旧",
+    cliLead: "在 Android 上，把自己的规则写成 YAML 或 JavaScript 覆写。每次更新订阅，YumeBox 都会按顺序重新应用这些改动。",
+    notes: ["让这两个域名和它们的子域名优先直连","修改 DNS 模式，保留订阅里的其他 DNS 设置","指定混合端口，按规则分流","在已有代理组后面追加一个直连组","仅在规则模式下调整日志级别"],
+    featuresTitle: "从内核到分流",
+    featuresLead: "原生内核处理流量。你可以在应用内切换内核，按应用或 Wi-Fi 网络决定哪些连接走代理。",
+  }}
+  features={[
+    {
+      href: "/guide/workflow", label: "了解运行流程",
+      title: "原生内核，直接转发",
+      body: "在 Android 上，YumeBox 的 Shell 把配置和虚拟网卡交给内核。数据包不经过界面层，省去逐包复制和额外的内存分配。",
+      points: ["目标吞吐量为同一内核独立运行时的 99%。"],
+    },
+    {
+      href: "/guide/kernel", label: "查看内核切换指南",
+      title: "一个应用，四种内核",
+      body: "在 Android 应用内下载和切换内核。除了 Mihomo，还可以选择三款 Rust 内核，试用时无需重装客户端。",
+      points: ["Mihomo · Concord · clash-rs · meow-rs"],
+    },
+    {
+      href: "/guide/access-control", label: "分流指南",
+      title: "只代理选中的应用",
+      body: "在 Android 上勾选浏览器，其他应用仍可直连。切换模式，也能单独排除指定应用。",
+      points: ["只代理勾选的应用","排除指定的应用","按应用名或包名查找"],
+    },
+    {
+      href: "/guide/wifi-automation", label: "Wi-Fi 自动化",
+      title: "回家自动停，出门自动连",
+      body: "家里的路由器已经配好代理？让手机连上家庭 Wi-Fi 时停用 VPN，离开后再自动开启。",
+      points: ["按 Wi-Fi 名称设置动作","断开连接后自动切换","适用于本机 Vpn Service 模式"],
+    },
+    {
+      href: "/guide/desktop", label: "桌面端入门",
+      title: "追踪一条连接",
+      body: "在桌面端搜索域名或进程，查看命中的规则和实际走过的代理链路。",
+      points: ["搜索域名、进程或代理链路","查看活动和已关闭的连接","对比节点延迟"],
+    },
+  ]}
+/>

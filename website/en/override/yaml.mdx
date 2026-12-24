@@ -3,73 +3,65 @@ title: YAML syntax overview
 sidebarTitle: YAML overview
 icon: file-code
 ---
- Only write the fields that need to be modified, do not copy the entire subscription.
 
-<Prompt description="生成一个符合 YumeBox 语法的 YAML 覆写">
-Please generate a YumeBox YAML override based on the original mihomo configuration and modification target below.
+A YAML override contains only the fields you want to change. For example, to connect directly to `.lan` domains and keep the existing rules, insert a rule at the start of the list with `rules-start`.
 
-- Only output overrides that can be saved directly as `.yaml`.
-- Fixed fields use ordinary keys; list insertion uses `key-start` at the beginning, and appending to the end uses `key-end`.
-- Use `key-force` when whole field replacement is required.
-- Keep the original configuration without any modifications required.
-- Post-generation description of which fields will ultimately be changed.
-
-Original configuration:
-
-Modify target:
-</Prompt>
-
-
-## Execution process
-
-<Steps>
-  <Step title="Read original configuration">
-    First resolve the subscription or local configuration. Raw YAML errors will stop this compilation.
-  </Step>
-
-  <Step title="Read overwrite chain">
-    Read the `.yaml` and `.yml` files in binding order. Empty files are skipped and a prompt is logged.
-  </Step>
-
-  <Step title="Apply current file">
-    Parse key name modifiers and then perform replacement, append, merge, or force override based on field type.
-  </Step>
-
-  <Step title="Generate run configuration">
-    After the user overwrite is completed, YumeBox will supplement the DNS, Tun, listener and Provider path settings required for runtime.
-  </Step>
-</Steps>
-
-## Modifier quick check
-
-| Writing method | Function | Detailed description |
-| --- | --- | --- |
-| `key` | Normal write. | Object recursion, array replacement, scalar coverage. |
-| `key-start` | Insert at the beginning of the list. | [Lists and Rules](./yaml/lists.mdx) |
-| `key-end` | Append to the end of the list. | [Lists and Rules](./yaml/lists.mdx) |
-| `key-merge` | Merge objects or append list items. | [Field Behavior](./yaml/fields.mdx) |
-| `key-force` | Directly replaces the entire field. | [Field Behavior](./yaml/fields.mdx) |
-| `+key` | `key-start` Abbreviation. | [Lists and Rules](./yaml/lists.mdx) |
-| `key+` | `key-end` Abbreviation. | [Lists and Rules](./yaml/lists.mdx) |
-| `<key>` | Reserve literal key names. | [Examples and Troubleshooting](./yaml/examples.mdx) |
-
-Explicit `-start`, `-end`, `-merge`, `-force` take precedence over `+key` and `key+`. For example, `<rules+>` eventually writes the real key name `rules+`.
-
-## Minimal example
-
-```yaml 修改端口.yaml icon="file-code" lines
-mixed-port: 7890
-```
-
-```yaml 添加规则.yaml icon="file-code" lines
+```yaml direct.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,lan,DIRECT
 ```
 
-```yaml 替换 DNS.yaml icon="file-code" lines
+Save the snippet as a YAML override, then [add it to your profile and enable it](/en/override/overview). In rule mode, the core checks the new rule first. Other requests continue through the existing rules. Using `rules` on its own would replace the entire list.
+
+## Modifiers
+
+| Key | Effect |
+| --- | --- |
+| `key` | Replaces a scalar, list or provider map. Updates ordinary objects recursively. |
+| `key-start` or `+key` | Inserts items at the start of a list. |
+| `key-end` or `key+` | Appends items. In `rules`, a trailing `MATCH` stays at the end. |
+| `key-merge` | Merges objects or appends list items, depending on the field. |
+| `key-force` | Replaces the whole field, dropping any omitted properties. |
+| `<key>` | Uses the literal key. For example, `<rules+>` writes a field named `rules+`. |
+
+If the key has both a plus sign and a `-start`, `-end`, `-merge` or `-force` suffix, the suffix takes precedence. For proxy groups and providers, see [Field behavior](/en/override/yaml/fields) and [Lists and rules](/en/override/yaml/lists).
+
+## Change a field or replace an object
+
+This override changes the port and leaves other fields intact.
+
+```yaml port.yaml icon="file-code" lines
+mixed-port: 7890
+```
+
+Use `dns-force` to replace all DNS settings. The result drops any omitted properties, such as `fallback`. To keep those properties, use `dns`.
+
+```yaml replace-dns.yaml icon="file-code" lines
 dns-force:
   enable: true
   enhanced-mode: fake-ip
   nameserver:
     - 1.1.1.1
 ```
+
+## How YumeBox applies an override
+
+1. YumeBox parses the subscription or local profile. A YAML syntax error stops compilation.
+2. It reads enabled overrides in list order. It skips empty `.yaml` and `.yml` files and logs a message.
+3. It applies each change. In `rules-start`, `rules` identifies the list and `-start` sets the insertion point.
+4. It adjusts DNS, TUN, listeners and provider paths for the current runtime settings.
+
+See [Examples and troubleshooting](/en/override/yaml/examples) for more cases.
+
+<Prompt description="Generate a YAML override for YumeBox">
+Create a YumeBox YAML override for the redacted mihomo configuration and goal below.
+
+- Put the contents of the .yaml file in a separate code block.
+- Use plain keys for individual fields, key-start to prepend items and key-end to append them.
+- Use key-force to replace an entire field.
+- Preserve unrelated settings and explain which fields change.
+
+Redacted configuration (remove subscription URLs and secrets)
+
+Goal
+</Prompt>

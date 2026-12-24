@@ -3,16 +3,17 @@ title: Examples and troubleshooting
 sidebarTitle: Examples and troubleshooting
 icon: bug
 ---
-This page shows a complete override that can be saved directly, as well as practical expectations for common errors.
+
+Save the override you need as a `.yaml` file. Blocks marked `diff` show what changes when YumeBox applies it.
 
 ## Modify port and mode
 
-```yaml 基础字段.yaml icon="file-code" lines
+```yaml basic.yaml icon="file-code" lines
 mixed-port: 7890
 mode: rule
 ```
 
-```yaml 基础字段 diff.yaml icon="file-code" lines
+```yaml basic-diff.yaml icon="file-code" lines
 mixed-port: 10801 # [!code --]
 mixed-port: 7890 # [!code ++]
 mode: global # [!code --]
@@ -25,13 +26,13 @@ mode: rule # [!code ++]
 
 ### Recursive modification
 
-```yaml DNS 子字段.yaml icon="file-code" lines
+```yaml dns.yaml icon="file-code" lines
 dns:
   enable: true
   enhanced-mode: fake-ip
 ```
 
-```yaml DNS 子字段 diff.yaml icon="file-code" lines
+```yaml dns-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
@@ -42,7 +43,7 @@ dns:
 
 ### Complete replacement
 
-```yaml DNS 完整替换.yaml icon="file-code" lines
+```yaml replace-dns.yaml icon="file-code" lines
 dns-force:
   enable: true
   enhanced-mode: fake-ip
@@ -54,13 +55,13 @@ dns-force:
 
 ## Add direct connection rules
 
-```yaml 添加直连规则.yaml icon="file-code" lines
+```yaml direct.yaml icon="file-code" lines
 rules-start:
   - DOMAIN-SUFFIX,baidu.com,DIRECT
   - DOMAIN-SUFFIX,tencent.com,DIRECT
 ```
 
-```yaml 添加直连规则 diff.yaml icon="file-code" lines
+```yaml direct-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,baidu.com,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,tencent.com,DIRECT # [!code ++]
@@ -70,7 +71,7 @@ rules:
 
 ## Add Provider
 
-```yaml 添加规则 Provider.yaml icon="file-code" lines
+```yaml rule-provider.yaml icon="file-code" lines
 rule-providers-merge:
   local:
     type: http
@@ -88,7 +89,7 @@ The runtime patch will normalize the Provider path to the current configuration 
 
 ## Modify policy group
 
-```yaml 修改策略组.yaml icon="file-code" lines
+```yaml group.yaml icon="file-code" lines
 proxy-groups-end:
   - name: PROXY
     type: select
@@ -96,7 +97,7 @@ proxy-groups-end:
       - DIRECT
 ```
 
-```yaml 修改策略组 diff.yaml icon="file-code" lines
+```yaml group-diff.yaml icon="file-code" lines
 proxy-groups:
   - name: PROXY # [!code --]
     type: url-test # [!code --]
@@ -112,7 +113,7 @@ proxy-groups:
 
 The overwritten file will first expand anchors, aliases, and `<<` merge keys by the YAML parser.
 
-```yaml 使用锚点.yaml icon="file-code" lines
+```yaml anchor.yaml icon="file-code" lines
 provider-default: &provider-default
   type: http
   interval: 86400
@@ -128,7 +129,7 @@ rule-providers-merge:
 
 Explicit fields take precedence over anchor content:
 
-```yaml 锚点覆盖结果 diff.yaml icon="file-code" lines
+```yaml anchor-diff.yaml icon="file-code" lines
 example:
   type: http
   interval: 86400
@@ -142,9 +143,9 @@ example:
 
 YumeBox protects the string value of `reality-opts.short-id` in the top-level `proxies` list. This way `0123` and `1e5` will not be parsed as numbers by YAML.
 
-```yaml Reality short-id.yaml icon="file-code" lines
+```yaml short-id.yaml icon="file-code" lines
 proxies-end:
-  - name: 示例节点
+  - name: Example
     type: vless
     server: example.com
     port: 443
@@ -152,7 +153,7 @@ proxies-end:
       short-id: 0123
 ```
 
-```yaml Reality short-id 预期.yaml icon="file-code" lines
+```yaml short-id-result.yaml icon="file-code" lines
 reality-opts:
   short-id: "0123"
 ```
@@ -163,12 +164,12 @@ reality-opts:
 
 Angle brackets turn off modifier parsing and remove the angle brackets at compile time:
 
-```yaml 字面量键.yaml icon="file-code" lines
+```yaml literal.yaml icon="file-code" lines
 <rules+>:
   enabled: true
 ```
 
-```yaml 字面量键结果 diff.yaml icon="file-code" lines
+```yaml literal-diff.yaml icon="file-code" lines
 rules+:
   enabled: true # [!code ++]
 ```
@@ -179,19 +180,19 @@ When not wrapped, `rules+` will be parsed into appending to `rules`; only after 
 
 The overwritten files are executed in the binding order in the subscription, and the latter file can modify the results of the previous file.
 
-```yaml 第一个覆写.yaml icon="file-code" lines
+```yaml first.yaml icon="file-code" lines
 mixed-port: 7890
 rules-start:
   - DOMAIN-SUFFIX,first.example,DIRECT
 ```
 
-```yaml 第二个覆写.yaml icon="file-code" lines
+```yaml second.yaml icon="file-code" lines
 mixed-port: 7891
 rules-end:
   - DOMAIN-SUFFIX,last.example,DIRECT
 ```
 
-```yaml 覆写链最终 diff.yaml icon="file-code" lines
+```yaml chain-diff.yaml icon="file-code" lines
 mixed-port: 7890 # [!code --]
 mixed-port: 7891 # [!code ++]
 rules:
@@ -205,7 +206,7 @@ rules:
 
 Empty files or files containing only whitespace characters will be skipped and the configuration will not be modified:
 
-```yaml 空覆写.yaml icon="file-code" lines
+```yaml empty.yaml icon="file-code" lines
 
 ```
 
@@ -215,7 +216,7 @@ The compilation result will be successful, but `skip empty override file` will a
 
 Indentation errors, illegal mappings, or unclosed strings will stop the current overwriting chain:
 
-```yaml 错误的缩进.yaml icon="file-code" lines
+```yaml indentation.yaml icon="file-code" lines
 proxy-groups:
   -
   name: PROXY
@@ -224,7 +225,7 @@ proxy-groups:
 Expected results:
 
 ```text
-parse yaml override <覆写文件路径>: <YAML 解析错误>
+parse yaml override <override path>: <YAML parse error>
 ```
 
 The error message will include the path to the overwritten file, and subsequent overwriting will not continue.
@@ -233,7 +234,7 @@ The error message will include the path to the overwritten file, and subsequent 
 
 When the YAML top level is not an object, the override engine replaces the root configuration with that value; the compiler then rejects it:
 
-```yaml 错误的根类型.yaml icon="file-code" lines
+```yaml invalid-root.yaml icon="file-code" lines
 - this-is-a-list
 ```
 
@@ -247,7 +248,7 @@ compiled root config must be an object
 
 The override itself can write strings, but the final check only accepts `mph` and `succinct`:
 
-```yaml 错误的 Matcher.yaml icon="file-code" lines
+```yaml invalid-matcher.yaml icon="file-code" lines
 geosite-matcher: unknown
 ```
 
@@ -257,16 +258,15 @@ Expected results:
 geosite-matcher must be one of: mph, succinct
 ```
 
-## Runtime boundaries
+## Runtime settings
 
-After the user overwrite is completed, YumeBox will still perform runtime patches:
+If the result differs from the example, check [the network mode](/en/guide/network). YumeBox applies these settings after your overrides.
 
-| Scenario | Final Action |
+| Mode | Effect |
 | --- | --- |
-| DNS is not enabled | Supplementary default DNS, `fake-ip` and filters. |
-| `Vpn Service` or `eBPF` | Turn off `tun.enable`, `auto-route`, and `auto-detect-interface`. |
-| `Tun` | Preserves the Tun settings in the configuration. |
-| `listeners` | Remove `redir` and `tun` type listeners. |
-| Configuration preview | Clear ports, listeners and Tun entries. |
+| Vpn Service | Turns off `tun.enable`, `auto-route` and `auto-detect-interface`. Uses the stack selected in the app. |
+| Tun | Uses the interface and routes from [Service Settings](/en/guide/runtime) by default. Turn on **Disable All Overrides** to use the profile’s Tun settings. |
+| eBPF | Turns off `tun.enable`, `auto-route`, `auto-detect-interface` and `auto-redirect`. |
+| Preview | Clears ports, listeners and Tun entry points. |
 
-Therefore, successful overwriting does not mean that all fields will become the final running values; the running mode related settings may be adjusted by applying a patch at the end.
+With Vpn Service or the default Tun settings, YumeBox supplies default DNS settings, `fake-ip` and filters if DNS is off. It also removes entries of type `redir` and `tun` from `listeners`.

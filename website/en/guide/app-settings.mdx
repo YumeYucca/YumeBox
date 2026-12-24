@@ -4,96 +4,50 @@ sidebarTitle: App settings
 icon: settings
 ---
 
-App settings are in **Settings → App Settings** and cover six sections: Behavior, Theme, Notification display, Privacy, Service, and Network.
+import { SwitchPair } from "/snippets/SwitchPair.jsx";
 
-## Behavior
+## Connect when YumeBox opens
 
-<ResponseField name="Auto start" default="Off">
-  Starts the proxy for the current profile automatically on boot or background task triggers; skipped in Vpn Service mode when VPN permission is missing. On Xiaomi / HyperOS devices, enabling this while the system autostart switch is off prompts and opens the system autostart settings
-</ResponseField>
+Enable a profile under **Config → Subscription**. In **Settings → App Settings → Behavior**, turn on **Auto Start** to start the proxy when you open the app.
 
-<ResponseField name="Update profile on start" default="On">
-  Updates the current profile automatically when the app starts
-</ResponseField>
+By default, **Update on Start** refreshes only the active subscription. It skips local files and other subscriptions. **Auto Start** is off by default.
 
-## Theme
+Try both switches with an active subscription and VPN permission granted.
 
-<ResponseField name="App language">
-  Follow system, 简体中文, 繁體中文, English, 日本語, Русский
-</ResponseField>
+<SwitchPair
+  title="Startup example"
+  first={{ label: "Auto Start", on: false }}
+  second={{ label: "Update on Start", on: true }}
+  neither="Keep the saved profile and wait for a manual start."
+  firstOnly="Start the proxy with the saved profile."
+  secondOnly="Try to refresh the active subscription. Wait for a manual start."
+  both="Try to refresh the subscription, then start the proxy even if the update fails."
+/>
 
-<ResponseField name="Theme settings">
-  Opens the theme settings subpage: theme mode, theme color, interface effects, and navigation
-</ResponseField>
+These actions run once when the app process starts. If you stop the proxy manually and YumeBox stays in the background, returning to the app leaves the proxy stopped.
 
-### Theme settings
+In Vpn Service mode, start the proxy manually once to grant VPN permission. Without VPN permission, YumeBox skips automatic startup. [External Controller](/en/guide/remote-controller) skips both local startup actions. On Xiaomi or HyperOS devices, also check the system's autostart permission if the proxy doesn't start after a reboot.
 
-**Theme**
+## Language and theme
 
-<ResponseField name="Theme mode">
-  Follow system, Light, Dark
-</ResponseField>
+**App Language** follows the system by default. Choose Simplified Chinese, Traditional Chinese, English, Japanese or Russian to use a different language in YumeBox.
 
-<ResponseField name="Theme color">
-  Pick a theme color or enter a custom color code (`#RRGGBB`)
-</ResponseField>
+Open **Theme Settings** to change the appearance and back gesture.
 
-**Interface effects**
+- **Theme Mode** follows the system or uses light or dark mode. Under **Theme Palette**, pick a color or enter a value in `#RRGGBB` format.
+- **Interface Effects** controls **Smooth Corners**, background blur and transparency. To use **Liquid Glass**, turn on **Blur Effects** and turn off **Reduce Transparency**.
+- **Predictive Back Gesture** takes effect the next time the app starts. **Predictive Back Amplitude** controls the animation progress from 1% to 100%. The default is 50%.
 
-<ResponseField name="Smooth corners">
-  Use smoother corner shapes
-</ResponseField>
+## Notifications, privacy and background activity
 
-<ResponseField name="Blur">
-  Enable background blur
-</ResponseField>
+- Choose the two [notification lines](/en/guide/notifications), Android live updates or HyperOS Super Island.
+- Turn on **Hide Recents Card** to remove YumeBox from the recent apps screen.
+- If Android closes YumeBox in the background, tap **Unrestricted Battery** and follow the system prompt. If battery optimization is already disabled, you can skip this step.
 
-<ResponseField name="Reduce transparency">
-  Lower interface transparency
-</ResponseField>
+## Updates and network requests
 
-<ResponseField name="Liquid glass">
-  Liquid glass effect; only available when **Blur** is on and **Reduce transparency** is off
-</ResponseField>
+**Automatically check for updates** is on by default. Under **Update Channel**, choose `Release` for stable versions or `Nightly` for preview builds.
 
-**Navigation**
+If your subscription provider requires a specific **User-Agent**, enter it and tap **Apply**. An empty field uses the default value.
 
-<ResponseField name="Predictive back gesture">
-  Turn predictive back on or off; takes effect after the next app launch
-</ResponseField>
-
-<ResponseField name="Predictive back progress">
-  Adjusts the predictive back animation progress from `1%` to `100%`, default `50%`
-</ResponseField>
-
-## Notification display
-
-Opens the dedicated **Notification display** page for the two notification lines, traffic visibility, Android 16 live updates, and HyperOS Super Island with Shizuku authorization. See [Notifications & Super Island](/en/guide/notifications).
-
-## Privacy
-
-<ResponseField name="Hide from recents">
-  Hides the YumeBox card from the recent apps list
-</ResponseField>
-
-## Service
-
-<ResponseField name="Unrestricted battery optimization">
-  Opens the system battery optimization settings to exempt YumeBox; shows "Battery optimization already off" when already exempt
-</ResponseField>
-
-## Network
-
-<ResponseField name="Auto check for updates" default="On">
-  Checks for app updates automatically
-</ResponseField>
-
-<ResponseField name="Update channel">
-  `Release` or `Nightly`
-</ResponseField>
-
-<ResponseField name="User-Agent" default="Empty">
-  Custom User-Agent for subscription and network requests; leave empty for the default, tap to edit and apply
-</ResponseField>
-
-App settings, theme, notifications, and network options are all included in <a href="/en/guide/extensions">Backup & restore</a>.
+[Backup & Restore](/en/guide/extensions) transfers these settings, including the theme, notification and network preferences.

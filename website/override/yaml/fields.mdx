@@ -4,36 +4,36 @@ sidebarTitle: 字段行为
 icon: list-tree
 ---
 
-同样是写入一个字段，原值会不会保留，取决于字段类型。比如，在 `dns` 下写 `enable` 只会改 DNS 开关，而写 `rules` 会替换整份规则列表。
+同样是写入一个字段，原值会不会保留，取决于字段类型。例如，在 `dns` 下写 `enable` 只会改 DNS 开关，写 `rules` 则会替换整份规则列表。
 
 ## 字段类型
 
 | 类型 | 普通键 | `-merge` | `-start` / `-end` |
 | --- | --- | --- | --- |
-| 标量 | 覆盖原值。 | 忽略。 | 忽略。 |
-| 普通列表 | 替换整个列表。 | 追加数组项。 | 插入或追加数组项。 |
-| 命名对象列表 | 替换后按 `name` 去重。 | 追加后按 `name` 去重。 | 追加后按 `name` 去重。 |
-| `rules` 列表 | 替换后保持 `MATCH` 在最后。 | 追加后保持 `MATCH` 在最后。 | 追加后保持 `MATCH` 在最后。 |
-| 对象 | 递归处理子键。 | 按字面量键合并。 | 忽略。 |
-| 对象映射 | 替换整个映射。 | 递归合并映射。 | 忽略。 |
-| 未知字段 | 对象递归，其他值覆盖。 | 合并对象。 | 对数组生效。 |
+| 标量 | 覆盖原值 | 忽略 | 忽略 |
+| 普通列表 | 替换整个列表 | 追加数组项 | 在开头插入或在末尾追加 |
+| 命名对象列表 | 替换后按 `name` 去重 | 追加后去重 | 插入或追加后去重 |
+| `rules` | 替换规则列表 | 在原有 `MATCH` 之前追加 | 插入开头或原有 `MATCH` 之前 |
+| 对象 | 递归处理子键 | 按字面量键合并 | 忽略 |
+| 对象映射 | 替换整个映射 | 递归合并映射 | 忽略 |
+| 未知字段 | 对象递归，其他值覆盖 | 合并对象 | 对数组生效 |
 
-`key-force` 不经过上表的字段处理，直接替换整个字段。
+`key-force` 跳过上表中的处理，直接替换整个字段。
 
 ## 标量字段
 
-端口号、开关和字符串都属于标量。修改标量时，直接写字段名或使用 `key-force` 即可。`key-start`、`key-end` 和 `key-merge` 对标量无效。
+端口号、开关和字符串都属于标量。直接写字段名或使用 `key-force` 即可修改。假设原端口是 `7890`，下面的覆写会把它改为 `10801`。
 
 ```yaml 修改端口.yaml icon="file-code" lines
 mixed-port: 10801
 ```
 
 ```yaml 标量字段 diff.yaml icon="file-code" lines
-mixed-port: 10801 # [!code --]
-mixed-port: 7890 # [!code ++]
+mixed-port: 7890 # [!code --]
+mixed-port: 10801 # [!code ++]
 ```
 
-下面的写法不会报 YAML 错误，但不会修改 `mixed-port`：
+下面的写法符合 YAML 语法，但列表和合并修饰符对 `mixed-port` 都无效。
 
 ```yaml 无效的标量修饰符.yaml icon="file-code" lines
 mixed-port-start: 7890
@@ -44,7 +44,7 @@ mixed-port-merge:
 
 ## 普通列表
 
-普通列表不去重.`key` 替换原列表，`key-start` 插入开头，`key-end` 追加末尾，`key-merge` 在原列表后追加。
+普通键替换整个列表，`-start` 在开头插入，`-merge` 和 `-end` 在末尾追加。重复的条目会保留。
 
 ```yaml 修改认证列表.yaml icon="file-code" lines
 authentication-start:
@@ -61,7 +61,7 @@ authentication:
   - "guest:password" # [!code ++]
 ```
 
-如果误用 `authentication-force`，它仍然是合法语法，但会删除原列表，只保留覆写中的项目：
+要只保留覆写中的认证条目，可以使用 `authentication-force` 替换原列表。
 
 ```yaml 直接替换认证列表.yaml icon="file-code" lines
 authentication-force:
@@ -70,7 +70,7 @@ authentication-force:
 
 ## 命名对象列表
 
-`proxies` 和 `proxy-groups` 是命名对象列表。项目有非空 `name` 时，同名项目只保留最后出现的项目，并保留最后项目的位置；没有有效 `name` 的项目始终保留。
+`proxies` 和 `proxy-groups` 按 `name` 去重。如果多个条目同名，只保留最后出现的条目及其位置。
 
 ```yaml 覆盖策略组.yaml icon="file-code" lines
 proxy-groups-end:
@@ -80,7 +80,7 @@ proxy-groups-end:
       - DIRECT
 ```
 
-假设原配置已经有 `name: PROXY`，结果是原策略组被新项目替换，而不是出现两个 `PROXY`：
+假设原来的 `PROXY` 组类型是 `url-test`，应用这份覆写后，同名的 `select` 组会取代它。
 
 ```yaml 命名对象列表 diff.yaml icon="file-code" lines
 proxy-groups:
@@ -94,7 +94,7 @@ proxy-groups:
       - DIRECT # [!code ++]
 ```
 
-`name` 为空、缺失或只包含空格时不会去重：
+以下两个条目的 `name` 缺失或只有空格，覆写阶段会保留它们。这里仅演示去重行为，实际使用的代理组需要有效的名称。
 
 ```yaml 不参与去重的项目.yaml icon="file-code" lines
 proxy-groups-end:
@@ -109,7 +109,7 @@ proxy-groups-end:
 
 ## `rules` 的特殊行为
 
-`rules` 使用列表语法。应用覆写时，原配置中从第一个终端 `MATCH,...` 开始的规则段会移动到最终位置；覆写文件新增的规则不会再次扫描或移动。
+合并规则时，YumeBox 先从原列表取出第一条 `MATCH` 及其后面的所有规则，追加 `rules-merge` 和 `rules-end` 的内容，再把取出的部分放回末尾。如果这份覆写还写了普通的 `rules`，上述操作以它提供的新列表为准。
 
 ```yaml 规则列表.yaml icon="file-code" lines
 rules-start:
@@ -131,9 +131,9 @@ rules:
   - MATCH,PROXY
 ```
 
-即使覆写中写成下面这样，`MATCH` 仍会被移到最后：
+通过 `rules-end` 追加的条目会保留原有顺序。下面的 `MATCH,PROXY` 会先匹配所有请求，导致紧随其后的域名规则无法命中。
 
-```yaml MATCH 不会留在中间.yaml icon="file-code" lines
+```yaml 追加 MATCH.yaml icon="file-code" lines
 rules-end:
   - MATCH,PROXY
   - DOMAIN-SUFFIX,example.com,DIRECT
@@ -144,14 +144,14 @@ rules:
   - DOMAIN-SUFFIX,old.example,DIRECT
   - MATCH,PROXY # [!code ++]
   - DOMAIN-SUFFIX,example.com,DIRECT # [!code ++]
-  - MATCH,OLD # [!code ++]
+  - MATCH,OLD
 ```
 
-这里最后的 `MATCH,OLD` 来自原配置；新增的 `MATCH,PROXY` 仍按 `rules-end` 的位置保留。
+最后的 `MATCH,OLD` 来自原配置。要让 `example.com` 直连，去掉覆写中的 `MATCH,PROXY` 即可。
 
 ## 对象字段
 
-对象字段使用普通键时会递归处理子键。以 `dns` 为例：
+对 `dns` 这类对象使用普通键时，YumeBox 会递归处理子键。
 
 ```yaml 修改 DNS 子字段.yaml icon="file-code" lines
 dns:
@@ -159,7 +159,7 @@ dns:
   enhanced-mode: fake-ip
 ```
 
-只会修改 `dns.enable` 和 `dns.enhanced-mode`，原有的 `nameserver` 等子字段会保留。
+这里仅修改 `dns.enable` 和 `dns.enhanced-mode`，其余子字段（如 `nameserver`）会保留。
 
 ```yaml DNS 子字段 diff.yaml icon="file-code" lines
 dns:
@@ -170,7 +170,7 @@ dns:
     - 223.5.5.5
 ```
 
-对对象使用 `dns-start` 或 `dns-end` 不会生效，因为对象不是列表：
+`dns` 是对象，使用列表修饰符 `dns-start` 或 `dns-end` 都不会生效。
 
 ```yaml 对象上的列表修饰符.yaml icon="file-code" lines
 dns-start:
@@ -179,12 +179,7 @@ dns-start:
 
 ## `merge`
 
-`key-merge` 的行为取决于字段类型：
-
-- 对普通列表、命名对象列表和 `rules`：追加数组项。
-- 对对象映射：递归合并映射。
-- 对普通对象：按字面量键合并，嵌套键不会再次解析修饰符。
-- 对标量：忽略。
+`key-merge` 会在列表末尾追加条目，递归合并映射和对象，忽略标量。合并对象时，子键中的修饰符按字面量处理。
 
 ### 映射合并
 
@@ -202,7 +197,7 @@ proxy-providers-merge:
     path: extra.yaml
 ```
 
-原来的 Provider 映射会先被 `proxy-providers` 替换，再由 `proxy-providers-merge` 添加 `interval` 和 `extra`。
+普通键 `proxy-providers` 先替换原有的 Provider 映射，`proxy-providers-merge` 再为 `base` 添加 `interval`，并新增名为 `extra` 的 Provider。
 
 ### 普通对象合并
 
@@ -213,11 +208,11 @@ dns-merge:
     - 223.5.5.5
 ```
 
-`dns-merge` 中的 `nameserver` 会按字面量字段写入；它不会变成 `nameserver-start`，也不会把数组自动追加到原列表。
+`dns-merge` 中的 `nameserver` 会替换原有数组。如果想追加一台服务器，在普通的 `dns` 下使用 `nameserver-end`。
 
 ## `force`
 
-`key-force` 是最高优先级。只要同一字段存在 `force` 值，其他 `start`、`replace`、`merge` 和 `end` 操作都不会继续执行。
+同一份覆写中，`key-force` 优先于针对该字段的其他操作。例如，使用 `dns-force` 会替换整个 DNS 对象。
 
 ```yaml 强制替换 DNS.yaml icon="file-code" lines
 dns-force:
@@ -225,6 +220,16 @@ dns-force:
   enhanced-mode: fake-ip
   nameserver:
     - 1.1.1.1
+```
+
+`rules-force` 同样会替换整个规则列表。和它写在同一份覆写里的 `rules-end` 会被忽略。
+
+```yaml 强制替换规则.yaml icon="file-code" lines
+rules-force:
+  - DOMAIN-SUFFIX,new.example,DIRECT
+  - MATCH,NEW
+rules-end:
+  - DOMAIN-SUFFIX,ignored.example,DIRECT
 ```
 
 ```yaml 强制替换列表 diff.yaml icon="file-code" lines
@@ -235,7 +240,7 @@ rules:
   - MATCH,NEW # [!code ++]
 ```
 
-`force` 没有字段类型限制；它的**错误示范**不是语法错误，而是误用后会丢弃整个字段：
+如果只想启用 DNS，请使用普通键 `dns`。下面的 `dns-force` 会把整个 DNS 配置替换成只有 `enable` 的对象。
 
 ```yaml 误用 force.yaml icon="file-code" lines
 dns-force:
@@ -257,7 +262,7 @@ dns-force:
 | 规则列表 | `rules` |
 | 嵌套对象 | `dns`、`external-controller-cors`、`profile`、`tun`、`sniffer`、`geox-url`、`clash-for-android` |
 
-`geosite-matcher` 通过最终校验时只接受 `mph` 和 `succinct`；其他值会在覆写执行后被拒绝。
+最终校验时，`geosite-matcher` 只接受 `mph` 和 `succinct`。
 
 ## 嵌套字段表
 
@@ -285,7 +290,7 @@ dns-force:
 
 ## 未知字段
 
-未知字段不会被拒绝：对象递归、标量覆盖、数组使用 `key-start` 和 `key-end`。
+对表中没有列出的字段，YumeBox 会递归处理对象、覆盖标量。数组仍可使用 `key-start` 和 `key-end`。
 
 ```yaml 未知对象字段.yaml icon="file-code" lines
 experimental:
@@ -294,7 +299,7 @@ experimental:
     - one
 ```
 
-需要保留修饰符字符时使用尖括号：
+如果键名本身包含修饰符字符，用尖括号把它括起来。
 
 ```yaml 字面量键.yaml icon="file-code" lines
 <rules+>:

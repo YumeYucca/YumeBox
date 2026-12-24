@@ -4,117 +4,39 @@ sidebarTitle: 通知表示と Super Island
 icon: bell
 ---
 
-通知表示は**設定 → アプリ設定 → 通知表示**にあります.プレビュー、通知内容、HyperOS Super Island（対応端末のみ表示）、ライブ通知（Android 16 以上で表示）が含まれます.
+import { NotificationExample } from "/snippets/NotificationExample.jsx";
 
-## プレビュー
+**設定 → アプリ設定 → 通知表示** を開きます。初期設定では 1 行目にプロファイル名、2 行目に現在の通信速度が表示されます。プロキシの停止中はアプリ内のプレビューにサンプルデータが使われます。
 
-ページ上部で現在のプロファイル、現在のノード、リアルタイム通信量から通知プレビューを生成します.実行中でない場合はサンプルデータを使用.実際の表示スタイルはシステムと HyperOS の通知スタイルに従います.
+## 2 行の内容を選ぶ
 
-## 通知内容
+ノードと通信速度を同時に確認するには、**1行目** を **現在のノード** に変更し、**2行目** を **リアルタイム通信量** のままにします。以下は通知を折りたたんだときの例です。
 
-<ResponseField name="通信情報を表示">
-  オフにするとプロファイル名と実行状態のみ表示し、通信量やノードなどの詳細は表示しない
-</ResponseField>
+<NotificationExample
+  title="通知の例" toggle="通信量を表示" first="1行目" second="2行目"
+  options={{
+    profile: "プロファイル名", status: "実行状態", node: "現在のノード", speed: "リアルタイム通信量",
+    used: "使用済み通信量", session: "今回の合計通信量", total: "合計通信量", remaining: "残り通信量",
+    usage: "使用済み / 合計 | 期限", expiry: "有効期限", custom: "カスタムテキスト"
+  }}
+  hidden="非表示" status="実行中" speed="下り 1.2 MB/s  上り 120.0 KB/s"
+  session="合計 2.50 GB" text="仕事用ネットワーク"
+/>
 
-<ResponseField name="1 行目">
-  プロファイル名、実行状態、現在のノード、リアルタイム通信量、使用済み通信量、今回の総通信量、総通信量、残り通信量、使用済み / 総量、期限日、カスタムテキスト（「非表示」は不可）
-</ResponseField>
+**通信量を表示** をオフにするとプロファイル名と実行状態だけが表示され、オンに戻すと選択した内容が復元されます。どちらの行でも **カスタムテキスト** を選ぶとアプリで文字を編集できます。**非表示** を選べるのは 2 行目だけです。
 
-<ResponseField name="2 行目">
-  1 行目と同じ項目に加えて**非表示**も選択可能
-</ResponseField>
+### 通信速度と購読の使用量
 
-<ResponseField name="カスタムテキスト">
-  行の内容で「カスタムテキスト」を選んだときに表示され、タップでその行のテキストを編集
-</ResponseField>
+- **リアルタイム通信量** は現在の速度です。**今回の合計通信量** はプロキシを起動してからの送受信量の合計です。
+- **使用済み通信量** と **合計通信量** は購読元が提供する使用量と上限です。差が **残り通信量** です。**使用済み / 合計 | 期限** を選ぶと使用量、上限、有効期限を 1 行に表示できます。
+- 上限や有効期限が提供されない場合、実行中の通知の該当欄には `—` が表示されます。
 
-各項目の値：
+## HyperOS スーパーアイランド
 
-<ResponseField name="プロファイル名">
-  現在のプロファイル名
-</ResponseField>
+対応端末で本機のプロキシを起動し、**通信量を表示** と **スーパーアイランド** をオンにします。[外部コントローラー](/ja/guide/remote-controller) の使用中は通常の通知が表示されます。
 
-<ResponseField name="実行状態">
-  コアの実行状態（実行中）
-</ResponseField>
+**Shizuku 権限** が **未実行** なら Shizuku または Sui を起動します。**権限未許可** ならその項目をタップして YumeBox に権限を付与します。許可後は表示を更新する際に Xiaomi の XMSF サービスの通信が一時的に許可されます。表示形式は HyperOS が決定します。
 
-<ResponseField name="現在のノード">
-  現在のプロキシグループで選択中のノード
-</ResponseField>
+## Android 16 以降のリアルタイム通知
 
-<ResponseField name="リアルタイム通信量">
-  下り / 上りのリアルタイム速度
-</ResponseField>
-
-<ResponseField name="使用済み通信量">
-  現在のプロファイルで使用済みの総通信量
-</ResponseField>
-
-<ResponseField name="今回の総通信量">
-  今回の実行セッションの累計通信量
-</ResponseField>
-
-<ResponseField name="総通信量">
-  現在のプロファイルの総通信量
-</ResponseField>
-
-<ResponseField name="残り通信量">
-  総通信量から使用済みを引いた値
-</ResponseField>
-
-<ResponseField name="使用済み / 総量 · 期限">
-  使用済み通信量、総通信量と期限日
-</ResponseField>
-
-<ResponseField name="期限日">
-  現在のプロファイルの期限日
-</ResponseField>
-
-<ResponseField name="カスタムテキスト">
-  手動入力のテキスト
-</ResponseField>
-
-<ResponseField name="非表示">
-  2 行目のみ.その行を隠す
-</ResponseField>
-
-## HyperOS Super Island
-
-システムプロパティ `persist.sys.feature.island` が真の HyperOS 端末にのみ表示されます.
-
-<ResponseField name="Super Island">
-  オンにすると実行中のプロキシ通知に Super Island データが付与され、HyperOS が島として表示.オフにすると通常の通知を使用
-</ResponseField>
-
-### Shizuku 認可
-
-Super Island の安定表示には **Shizuku**（または Sui）が必要です：
-
-<ResponseField name="未実行">
-  Shizuku 未インストールまたはサービス未起動.タップで Shizuku アプリを開こうとします.先にインストールと起動をしてください
-</ResponseField>
-
-<ResponseField name="認可待ち">
-  Shizuku は実行中だが YumeBox 未認可.タップで Shizuku 権限を要求
-</ResponseField>
-
-<ResponseField name="認可済み">
-  Shizuku 認可済みで Super Island が動作可能
-</ResponseField>
-
-- Shizuku 認可は Super Island 更新時に HyperOS の XMSF ネットワーク制限（ファイアウォール）を一時的に解除し、システムに島を維持させるために使用します.アプリ内でのみ使用され、Root は不要です.
-- **通信情報を表示**がオン、外部コントローラー（遠端コア）モードでない、かつ端末が Super Island に対応している場合のみ島として通知されます.「通信情報を表示」がオフなら通常の状態通知を送ります.
-
-## ライブ通知（Android 16+）
-
-Android 16（API 36）以上で表示されます：
-
-<ResponseField name="ライブ通知を使用">
-  YumeBox がシステムのライブ通知を要求するか.オフでも通常の通知は表示されます
-</ResponseField>
-
-<ResponseField name="システムライブ通知">
-  システムスイッチの状態（オン / オフ）を表示.タップでシステムのライブ通知設定を開く.実際のスイッチはシステム設定で有効にする必要があります
-</ResponseField>
-
-通知のタイトルと本文は HyperOS 通知スタイルにも使われ、ライブ通知の内容は Super Island の表示にも使われます.
+**リアルタイム通知を使用** をオンにします。**システムのリアルタイム通知** がオフの場合はその項目をタップし、Android の設定で有効にします。オフにしても通常の通知は表示されます。

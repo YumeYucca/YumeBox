@@ -4,94 +4,49 @@ sidebarTitle: Service configuration
 icon: sliders-horizontal
 ---
 
-Service configuration is in **Network Settings → Advanced Options → Service configuration**, and shows the options for the current run mode. Parameters that require a restart restart the running core automatically.
+Open **Settings → Network Settings → Advanced → Service Options**. The options depend on the [current mode](/en/guide/network). YumeBox restarts the running core when a change requires it.
 
-When the current run mode is **eBPF**, there is no separate service configuration page and the entry is disabled. Manage eBPF-related fields in your profile or overrides.
+Vpn Service and Tun share the network stack and IPv6 settings. A new installation uses **MIPS** with IPv6 off. If you selected System or Mixed in Tun, switching to Vpn Service uses gVisor. Vpn Service supports only MIPS and gVisor.
 
-<View title="Vpn Service" icon="shield-check">
+<Tabs>
+  <Tab title="Vpn Service" icon="shield-check">
+    ### Network
 
-  **Protocol stack** (Protocol)
+    **Bypass Private Networks** is on by default. You can reach local devices such as routers and printers directly. Turn this off if private addresses need to go through the VPN.
 
-  <ResponseField name="Protocol stack" type="gVisor | Mips" default="gVisor">
-    Protocol stack used by Vpn Service.
-  </ResponseField>
+    **Allow App Bypass** is on by default. Apps that support choosing a network can opt out of the VPN. To exclude a specific app yourself, use [access control](/en/guide/access-control).
 
-  **Network**
+    **VPN Built-in System Proxy** is on by default. Apps that respect the system proxy receive a local HTTP proxy address. YumeBox uses `mixed-port` first, then `port`.
 
-  <ResponseField name="Bypass private network" type="boolean" default="true">
-    Private addresses do not enter the VPN.
-  </ResponseField>
+    ### Protocol, DNS and IPv6
 
-  <ResponseField name="Allow apps to bypass" type="boolean" default="true">
-    Allow apps to request bypassing the VPN.
-  </ResponseField>
+    | Option | Default | Effect |
+    | --- | --- | --- |
+    | Network Stack | MIPS | Handles VPN traffic. You can also select gVisor. |
+    | DNS Hijack | On | Sends ordinary DNS queries to the core, even if an app specifies a DNS server. |
+    | Enable IPv6 | Off | Adds IPv6 addresses and routes to the VPN. |
 
-  <ResponseField name="VPN system proxy" type="boolean" default="true">
-    Set the mihomo HTTP proxy for apps that support system proxies.
-  </ResponseField>
+    Use [Wi-Fi automation](/en/guide/wifi-automation) at the bottom of the page to start or stop the VPN or switch profiles by network name.
+  </Tab>
+  <Tab title="Tun" icon="network">
+    ### Interface and protocol
 
-  **DNS and IPv6**
+    | Option | Default | Values |
+    | --- | --- | --- |
+    | Virtual NIC | `Yume` | A nonempty interface name. |
+    | MTU | `1500` | Maximum IP packet size in bytes, from 576 to 9000. |
+    | Network Stack | MIPS | System, gVisor, Mixed or MIPS. |
+    | DNS Mode | RedirHost | RedirHost returns real addresses. FakeIP allocates addresses from a virtual pool. |
 
-  <ResponseField name="DNS hijack" type="boolean" default="true">
-    Hand DNS requests to mihomo.
-  </ResponseField>
+    ### Routing
 
-  <ResponseField name="Enable IPv6" type="boolean" default="false">
-    Add IPv6 addresses and routes for the VPN.
-  </ResponseField>
+    - **Auto Route** is on by default. The core sets up routes for the Tun interface.
+    - **Strict Route** is off by default. Incomplete routes can break connections when enabled.
+    - **Auto Redirect** is on by default. It redirects TCP traffic from apps.
+    - **Enable IPv6** is off by default. Turn it on to handle IPv6 traffic.
 
-  The bottom of this page contains Wi-Fi automation, which only works in `Vpn Service` mode. See <a href="/en/guide/wifi-automation">Wi-Fi automation</a>.
+    If changes have no effect, check [Disable All Overrides](/en/guide/network).
+  </Tab>
+</Tabs>
 
-</View>
-
-<View title="Tun" icon="network">
-
-  **Interface**
-
-  <ResponseField name="Interface name" type="string" default="Yume">
-    Tun interface name; cannot be empty.
-  </ResponseField>
-
-  <ResponseField name="MTU" type="integer" default="1500">
-    Tun interface MTU, from `576` to `9000`.
-  </ResponseField>
-
-  **Protocol**
-
-  <ResponseField name="Protocol stack" type="System | gVisor | Mixed | Mips" default="gVisor">
-    Select the Tun network stack.
-  </ResponseField>
-
-  <ResponseField name="DNS mode" type="RedirHost | FakeIP" default="RedirHost">
-    `RedirHost` returns real addresses; `FakeIP` uses the fake-ip pool.
-  </ResponseField>
-
-  **Routing**
-
-  <ResponseField name="Auto route" type="boolean" default="true">
-    Let mihomo generate Tun routes automatically.
-  </ResponseField>
-
-  <ResponseField name="Strict route" type="boolean" default="false">
-    Handle unmatched routes strictly; packets may be dropped when the configuration is incomplete.
-  </ResponseField>
-
-  <ResponseField name="Auto redirect" type="boolean" default="true">
-    Take over app TCP traffic automatically.
-  </ResponseField>
-
-  <ResponseField name="Enable IPv6" type="boolean" default="false">
-    Allow Tun to handle IPv6 traffic.
-  </ResponseField>
-
-</View>
-
-## Advanced options
-
-<ResponseField name="Service configuration">
-  Opens the options page for the current run mode; disabled in eBPF mode
-</ResponseField>
-
-<ResponseField name="Disable all overrides">
-  Run the original profile directly (including Tun and eBPF fields) without applying any overrides
-</ResponseField>
+**eBPF** has no separate service options page. Check the profile and its enabled [overrides](/en/override/overview).

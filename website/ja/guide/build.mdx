@@ -4,13 +4,36 @@ sidebarTitle: ビルド
 icon: hammer
 keywords:
   - Android
+  - Windows
+  - Linux
+  - macOS
   - mihomo
   - NDK
   - Rust
   - Go
 ---
 
-リリース APK は必ず `packaging` エントリーポイントでビルドしてください。初回ビルドの前に、ネイティブ コンポーネントの準備を完了してください。
+## デスクトップ版のビルド
+
+Go 1.27.5、Git、curl、Python を用意し、リポジトリのルートで対象のコマンドを実行します。CI では Python 3.13 を使っています。
+
+| 対象 | コマンド | ビルド環境 |
+| --- | --- | --- |
+| Windows x64 | `python scripts/build.py windows-amd64` | Windows (インストーラーとポータブル ZIP) |
+| Linux x64 | `python scripts/build.py linux-amd64` | Linux + `squashfs-tools` |
+| macOS (両アーキテクチャ) | `python scripts/build.py macos` | macOS + Xcode Command Line Tools (`xcrun`) |
+
+Windows と Linux の ARM64 版は `amd64` を `arm64` に変更します。パッケージは `desktop/dist/` に出力されます。
+
+## Android 版のビルド
+
+下記の手順で Android SDK、専用の Go ツールチェーン、Rust を用意します。Geo データを含むデバッグ版を作成するには、リポジトリのルートで次のコマンドを実行します。
+
+```bash
+python scripts/build.py android --variant debug --builtin
+```
+
+mihomo のソースがなければ Alpha を取得し、ネイティブライブラリと APK をビルドします。既存のソースは Alpha であることを確認してください。APK の出力先は `android/output_apk/debug/` です。以下では手動ビルドとコアの選択方法を説明します。
 
 ## 必要環境
 
@@ -56,12 +79,12 @@ keywords:
     cargo install cargo-ndk
     ```
 
-    Go コアをビルドする前に、`.github/patch/` のパッチを `go env GOROOT` の示すディレクトリへ適用します。CI はネイティブ ビルドの前に自動で実行します。以下のコマンドは Linux、macOS、Git Bash で利用できます：
+    Go コアをビルドする前に、`kernel/patches/go-stdlib/` のパッチを `go env GOROOT` の示すディレクトリへ適用します。CI はネイティブ ビルドの前に自動で実行します。以下のコマンドは Linux、macOS、Git Bash で利用できます：
 
     ```bash
     project_root="$PWD"
     go_root="$(go env GOROOT)"
-    for patch_file in "$project_root"/.github/patch/*.patch; do
+    for patch_file in "$project_root"/kernel/patches/go-stdlib/*.patch; do
       if (cd "$go_root" && patch --forward --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
         (cd "$go_root" && patch --forward -p 1 < "$patch_file")
       elif (cd "$go_root" && patch --reverse --dry-run -p 1 < "$patch_file") >/dev/null 2>&1; then
@@ -75,14 +98,13 @@ keywords:
   </Step>
 
   <Step title="カーネルソースの同期">
-    `../scripts/android/sync_kernel.py` には明示的なチャネル ID が必要で、既定のチャネルはありません：
+    Alpha と Meta は同じソースディレクトリを使います。変更を保存してから、使うチャネルだけを同期してください。
 
     ```bash
     python ../scripts/android/sync_kernel.py alpha
-    python ../scripts/android/sync_kernel.py meta
     ```
 
-    利用可能なチャネルは `kernel/channels.json`（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）に定義されています。このステップを省略しても、カーネル ビルド スクリプトが `kernel/channels.json` の `sourceDir` を直接読み取ります。
+    `kernel/channels.json` の `sourceDir` に目的のバージョンのソースがある場合に限り、この手順を省略できます。
   </Step>
 </Steps>
 
@@ -274,11 +296,11 @@ key.password=<key-password>
 
 `release.keystore` と `signing.properties` はコミットしないでください。
 
-未署名 APK は `--allow-unsigned` を明示的に指定し、かつ `signing.properties` がない場合にのみ生成されます。未署名 APK は `adb install` でインストールできず、CI もこのオプションを使用しません。
+未署名 APK は `-Pallow.unsigned=true` を明示的に指定し、かつ `signing.properties` がない場合にのみ生成されます。未署名 APK は `adb install` でインストールできず、CI もこのオプションを使用しません。
 
 ## CI ビルド
 
-すべての CI ジョブは `macos-26` で実行され、`arm64-v8a` のみをビルドします：
+Android のネイティブビルドと APK のパッケージングは `ubuntu-24.04` で `arm64-v8a` を対象に実行します。
 
 | 段階 | 作業 | 結果 |
 | --- | --- | --- |
@@ -311,7 +333,7 @@ adb install -r output_apk/debug/YumeBox-external.apk
 | Go パッチを適用できない | MetaCubeX/go 1.27 を確認し、パッチ適用済みかどうか確認する。必要なら専用 Go SDK を使う。 |
 | `builtin` に Geo ファイルがない | 先に `python ../scripts/android/native-build.py --geo` を実行し、3 つの XZ ファイルが揃っているか確認する。 |
 | Release の署名失敗、インストール不可 | `signing.properties` の 4 キーと keystore を確認する。上書きインストールは同じ証明書を使う。 |
-| コンパイル成功なのに APK が出力されない | `--compile-only` を外し、`packaging` エントリで検証エラーを確認する。 |
+| コンパイル成功なのに APK が出力されない | `packageDebug` または `packageRelease` を実行し、検証結果を確認します。 |
 | ABI が非対応 | 現在は `arm64-v8a` のみ対応。 |
 
 その他のビルドエラーは [FAQ](./faq) を参照してください。

@@ -3,7 +3,8 @@ title: Built-in API
 sidebarTitle: Built-in API
 icon: terminal
 ---
-JavaScript overrides run within YumeBox's built-in JavaScript environment. The following APIs are complete global methods provided by the runtime.
+
+Use `deepMerge` to update a profile, `yaml` to read and write YAML, and `fetch` to load remote data. Log intermediate values with `console`.
 
 ## `deepMerge(target, patch, isOverride)`
 
@@ -19,9 +20,9 @@ JavaScript overrides run within YumeBox's built-in JavaScript environment. The f
 | Object or array | `<key>` | Remove the angle brackets and treat it as a literal key name. |
 | Scalar | `key` | Write keys and values directly. |
 
-`+key` and `key+` act as array modifiers only if `isOverride` is `true`. The script recommends always passing in `true`.
+`isOverride` defaults to `true`. For arrays, `+key` prepends items and `key+` appends them. Pass `false` to keep the plus sign in the key name.
 
-```js deepMerge 示例.js icon="braces" lines
+```js deepMerge.js icon="braces" lines
 function main(profile) {
   return deepMerge(profile, {
     "+rules": ["DOMAIN-SUFFIX,lan,DIRECT"],
@@ -34,7 +35,7 @@ function main(profile) {
 }
 ```
 
-```yaml deepMerge 结果 diff.yaml icon="file-code" lines
+```yaml deepMerge-diff.yaml icon="file-code" lines
 rules:
   - DOMAIN-SUFFIX,lan,DIRECT # [!code ++]
   - DOMAIN-SUFFIX,old.example,DIRECT
@@ -45,11 +46,11 @@ dns:
   "enhanced-mode": fake-ip # [!code ++]
 ```
 
-JavaScript's `deepMerge` does not automatically move the `MATCH` rule to the end; when you need this behavior, use YAML's `rules-end`, or handle the array yourself in your script.
+`deepMerge` appends items after an existing `MATCH`. To insert a rule before `MATCH`, use [`rules-end`](/en/override/yaml/lists) in YAML or find the insertion point in your script.
 
 Incorrect or invalid usage:
 
-```js deepMerge 无效类型.js icon="braces" lines
+```js invalid-array.js icon="braces" lines
 function main(profile) {
   deepMerge(profile, {
     "+mixed-port": [7890],
@@ -66,14 +67,14 @@ function main(profile) {
 
 Convert YAML text to JavaScript values. It uses the same parser as the YAML override, supporting anchors, aliases, `<<` merge keys, and `reality-opts.short-id` string protection in top-level `proxies`.
 
-```js 解析 YAML.js icon="braces" lines
+```js parse-yaml.js icon="braces" lines
 function main(profile) {
   const patch = yaml.parse("dns:\n  enable: true\n");
   return deepMerge(profile, patch, true);
 }
 ```
 
-```yaml 解析 YAML 结果 diff.yaml icon="file-code" lines
+```yaml parse-yaml-diff.yaml icon="file-code" lines
 dns:
   enable: false # [!code --]
   enable: true # [!code ++]
@@ -81,7 +82,7 @@ dns:
 
 Parsing invalid YAML will directly throw an error:
 
-```js 解析错误 YAML.js icon="braces" lines
+```js invalid-yaml.js icon="braces" lines
 function main(profile) {
   const patch = yaml.parse("dns:\n  - enable: true\n    bad");
   return deepMerge(profile, patch, true);
@@ -92,7 +93,7 @@ function main(profile) {
 
 Convert JavaScript values to YAML strings.
 
-```js 生成 YAML.js icon="braces" lines
+```js stringify-yaml.js icon="braces" lines
 function main(profile) {
   const text = yaml.stringify({
     "log-level": "info",
@@ -128,7 +129,7 @@ The built-in `fetch` only supports `http://`, not `https://`. Connections, reads
 
 `url`, `method`, `headers`, and `body` in `init` overwrite the values of the same name in the `input` object.
 
-```js HTTP 请求.js icon="braces" lines
+```js get-yaml.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch.yaml", {
     method: "GET",
@@ -157,7 +158,7 @@ async function main(profile) {
 | `json()` | Parses JSON asynchronously. |
 | `yaml()` | Parses YAML asynchronously. |
 
-```js 读取 JSON.js icon="braces" lines
+```js read-json.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/config.json");
   if (!response.ok) return profile;
@@ -170,7 +171,7 @@ async function main(profile) {
 
 Error expected:
 
-```js 不支持 HTTPS.js icon="braces" lines
+```js unsupported-https.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("https://example.com/patch.yaml");
   return profile;
@@ -181,11 +182,11 @@ The script will fail with an error containing `fetch only supports http:// urls`
 
 Non-`2xx` responses will not automatically throw an error and must be checked for `response.ok`:
 
-```js 检查 HTTP 状态.js icon="braces" lines
+```js http-status.js icon="braces" lines
 async function main(profile) {
   const response = await fetch("http://127.0.0.1:8080/patch.yaml");
   if (!response.ok) {
-    console.warn("HTTP 状态", response.status);
+    console.warn("HTTP status", response.status);
     return profile;
   }
   return deepMerge(profile, await response.yaml(), true);
@@ -206,10 +207,10 @@ The log is written to the `.log` file in the same directory and with the same ma
 
 Multiple parameters are concatenated with spaces; objects are serialized to JSON.
 
-```js 日志 API.js icon="braces" lines
+```js console.js icon="braces" lines
 function main(profile) {
-  console.info("当前模式", profile.mode);
-  console.debug("代理数量", Array.isArray(profile.proxies) ? profile.proxies.length : 0);
+  console.info("Current mode", profile.mode);
+  console.debug("Proxy count", Array.isArray(profile.proxies) ? profile.proxies.length : 0);
   return profile;
 }
 ```
@@ -217,8 +218,8 @@ function main(profile) {
 The log results are similar:
 
 ```text
-[info] "当前模式" "rule"
-[debug] "代理数量" 12
+[info] "Current mode" "rule"
+[debug] "Proxy count" 12
 ```
 
 When the encryption configuration script is executed, the configuration value in the log is replaced with `(redacted, encrypted profile)`.
@@ -229,7 +230,7 @@ When the encryption configuration script is executed, the configuration value in
 
 `b64e` encodes UTF-8 text to Base64, and `b64d` decodes Base64 to UTF-8 text.
 
-```js Base64 API.js icon="braces" lines
+```js base64.js icon="braces" lines
 function main(profile) {
   const encoded = b64e("YumeBox");
   const decoded = b64d(encoded);
@@ -257,7 +258,7 @@ decoded-name: YumeBox
 | `buffer.toString("base64")` | Returns Base64 text. |
 | `buffer.valueOf()` | Returns UTF-8 text. |
 
-```js Buffer API.js icon="braces" lines
+```js buffer.js icon="braces" lines
 function main(profile) {
   const buffer = Buffer.from("YumeBox", "utf8");
   profile["client-name"] = buffer.toString("utf8");

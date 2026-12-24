@@ -1,59 +1,62 @@
 ---
-title: 快速开始
-sidebarTitle: 快速开始
+title: Android 快速开始
+sidebarTitle: Android 入门
+description: 导入订阅或本地文件，启动 VPN，再用一条浏览器请求检查分流结果。
 icon: rocket
 ---
 
-开始前，请准备订阅链接、订阅二维码或 mihomo 配置文件。YumeBox 不提供节点或订阅。
+import { ProfileImport } from "/snippets/ProfileImport.jsx";
+import { ProfileCard } from "/snippets/ProfileCard.jsx";
 
-从 v0.7.0 起，YumeBox 要求 Android 13（API 33）或更高版本。当前安装包仅支持 64 位 ARM 设备（`arm64-v8a`）。
+在电脑上使用 YumeBox？请阅读[桌面端快速开始](/guide/desktop)。
 
-## 首次使用
+## 准备工作
 
-<Steps>
-  <Step title="安装 APK">
-    从 [YumeBox 下载站](https://download.yumebox.yumeyuka.moe/) 或 [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases) 下载 APK。**首次安装选 `builtin`**，它已包含按地区和网站分类的 Geo 数据。如果手机上已有这些数据，可以选体积更小的 `external`。
+- 一台运行 Android 13（API 33）或更高版本的 64 位 ARM 设备（`arm64-v8a`）。
+- 订阅链接、订阅二维码或 mihomo 配置文件。YumeBox 不提供节点或订阅。
 
-    下载完成后，打开 APK，按系统提示安装。
-  </Step>
+从[下载页](/download)选择 Android，下载 APK 后按系统提示安装。首次安装建议选择 `builtin`，它包含按地区和网站分类所需的 Geo 数据。`external` 体积较小，缺少的 Geo 文件需要另行下载。
 
-  <Step title="导入配置">
-    打开 **配置 → 订阅**，点右下角的 **＋**。在弹窗中，点 **类型** 右侧的箭头选择导入方式。
+## 导入配置
 
-    - **订阅链接**　粘贴完整的订阅地址。
-    - **本地文件**　点「选择文件」，打开 `.yaml` 或 `.yml` 文件。
-    - **扫码添加**　用相机扫描订阅二维码，或从相册选择二维码图片。
+在首页侧栏点击带对勾的盒子图标，进入 **配置 → 订阅**，点击右下角的 **＋**。在 **添加配置** 中，点击 **类型** 右侧的选项，选择导入方式。
 
-    确认添加后，回到「订阅」列表。订阅下载完成或文件导入成功后，列表中会出现对应的配置卡片。
+在下方切换类型或点击钥匙图标，可以查看对应的字段。示例中的输入框已禁用，请在应用内填写订阅链接和私钥。
 
-    <Frame><img src="/images/guide/quickstart-import-config.png" alt="添加配置文件界面" noZoom={true} /></Frame>
-  </Step>
+<ProfileImport
+  title="添加配置 · 订阅示例" type="类型" url="订阅链接" file="本地文件" qr="扫码添加"
+  name="名称" keyLabel="Age 私钥" optional="可选" pickFile="选择文件"
+  album="从相册选择二维码图片" scan="识别成功后会切回「订阅链接」，并自动填入地址。"
+/>
 
-  <Step title="选择配置">
-    点刚导入的配置卡片，选择 **启用**。如果卡片上已经显示「当前配置」，可直接进入下一步。
+| 类型 | 在应用中操作 |
+| --- | --- |
+| 订阅链接 | 粘贴完整的订阅地址。 |
+| 本地文件 | 点击 **选择文件**，打开 `.yaml` 或 `.yml` 文件。 |
+| 扫码添加 | 允许使用相机后扫描二维码，或从相册选择图片。识别后检查自动填入的订阅链接。 |
 
-    「启用」决定启动时使用哪份配置。第一次连接可以先跳过[覆写](/override/overview)，等确认原配置可用后再添加自己的规则。
+**名称** 可以留空。如果配置经过 Age 加密，点击名称栏右侧的钥匙图标，填写 **Age 私钥**。点击右上角的 **✓** 确认。导入成功后，订阅列表中会出现配置卡片。
 
-    <Frame><img src="/images/guide/quickstart-profile-card.jpg" alt="旧版订阅卡片示例，显示配置名称、流量和到期时间" noZoom={true} /></Frame>
+## 启用配置
 
-    图中是旧版卡片。新版请点卡片打开菜单，选择「启用」或「更新」。
-  </Step>
+点击卡片，在菜单中选择 **启用**。卡片右上角的虚线圆圈会变成圆形对勾。一次只能启用一份配置。
 
-  <Step title="选择运行模式">
-    打开 **设置 → 网络设置 → 当前模式**。首次使用保留默认的 **Vpn Service** 即可，无需 Root。
+<ProfileCard
+  title="订阅卡片示例" enable="启用" disable="禁用" current="当前配置" inactive="未启用"
+  hint="点击卡片，选择「启用」。" done="已选中 Yume。启动代理时会使用这份配置。"
+/>
 
-    只有 YumeBox 已获得 Root 权限时，才能选 **Tun** 或 **eBPF**。Tun 通过虚拟网卡转发流量。eBPF 仍在实验阶段，还需要[支持 eBPF 的内核](/guide/kernel)。详细参数见[服务配置](/guide/runtime)。
-  </Step>
+## 启动代理
 
-  <Step title="启动代理">
-    回到 **首页**，点 **启动**。首次使用时，在 Android 弹出的 VPN 连接请求中确认授权。
+1. 回到 **首页**，点击 **启动**。默认的 **Vpn Service** 模式无需 Root。首次连接时，在 Android 的 VPN 连接请求中确认授权。
+2. 按钮变为 **停止** 后，横向滑动到 **代理** 页。如果代理组支持手动选择，点击要使用的节点。自动选择组由内核选择节点。
 
-    首页显示「运行中」后，打开 **代理**。在支持手动切换的代理组里选择节点。如果用的是自动选择组，可以直接检查连接。
-  </Step>
+需要使用 Tun 或 eBPF 时，在 **设置 → 网络设置 → 当前模式** 中切换。两者都需要 Root 权限，eBPF 还需要[支持该功能的内核](/guide/kernel)。
 
-  <Step title="检查连接">
-    用浏览器访问一个网站。打开 **设置 → 扩展资源 → 连接**，搜索刚才访问的域名。如果「活动中」没有记录，再看「已关闭」。
+## 检查连接
 
-    点开记录，看 **规则** 和 **代理链路**。前者说明这次访问匹配了哪条规则，后者显示实际使用的节点。看到 `DIRECT` 表示这次访问走了直连。想知道为什么没用上选定的节点，可查阅[常见问题](/guide/faq)。
-  </Step>
-</Steps>
+用浏览器打开一个网站。在首页侧栏点击六边形图标，进入 **设置 → 扩展资源 → 连接**，按域名搜索。刚才的请求可能已经结束，可以切换到 **已关闭** 查看。
+
+点击一条记录。**规则** 说明请求匹配了哪条分流规则，**代理链路** 显示实际经过的代理组和节点。链路中的 `DIRECT` 表示这次请求直连。要排查意料之外的直连，参阅[常见问题](/guide/faq)。
+
+接下来，你可以[只让部分应用使用 VPN](/guide/access-control)，或用[覆写](/override/overview)给订阅添加自己的规则。

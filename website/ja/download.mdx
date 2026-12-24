@@ -1,0 +1,25 @@
+---
+title: YumeBox をダウンロード
+sidebarTitle: ダウンロード
+description: Android は安定版 APK を公開しています。デスクトップのプレビュー版は GitHub にログインし、成功した Nightly の Artifacts から取得してください。
+icon: download
+mode: custom
+---
+
+import { YumeDownload } from "/snippets/YumeDownload.jsx";
+
+<YumeDownload
+  locale="ja"
+  copy={{
+    heading: "YumeBox をダウンロード",
+    lead: "Android は安定版 APK を公開しています。デスクトップのプレビュー版は GitHub にログインし、成功した Nightly の Artifacts から取得してください。",
+    releases: "すべてのリリースと更新内容",
+    yours: "使用中",
+    stable: "安定版",
+    android: "Android 13 以上の ARM64 端末に対応。初回は Geo データを含む builtin 版をおすすめします。",
+    windows: "x64 と ARM64 に対応。セットアップ用の EXE を実行するか、ポータブル ZIP をすべて展開してください。",
+    macos: "Apple シリコンは arm64、Intel は amd64 を選択。DMG、PKG、ZIP を用意しています。",
+    linux: "x64 と ARM64 向けに DEB、RPM、AppImage、tar.gz を用意。GTK 4.14 以上と WebKitGTK 6.0 が必要です。",
+    mirror: "Android のミラーサイト",
+  }}
+/>

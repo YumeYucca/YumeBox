@@ -3,4 +3,50 @@ title: FAQ
 sidebarTitle: FAQ
 icon: circle-question-mark
 ---
-## Null
+
+## Install and start on Android
+
+<AccordionGroup>
+  <Accordion title="Which APK should I install?">
+    Choose `builtin` for a first install. It includes the Geo databases. Choose the smaller `external` build if the files are already on your device. Both require Android 13 or later on `arm64-v8a`.
+  </Accordion>
+  <Accordion title="I imported a subscription. Why is there no active profile?">
+    Wait for the download to finish. In **Config → Subscription**, tap the card and choose **Enable**. When a check mark appears, go to **Home** and tap **Start**.
+  </Accordion>
+  <Accordion title="Why can I start the proxy manually but not automatically?">
+    Turn on **Auto Start** under [App Settings](/en/guide/app-settings). **Update on Start** only refreshes the active subscription. In Vpn Service mode, grant VPN permission by starting manually once. On Xiaomi or HyperOS devices, check the system's autostart permission.
+  </Accordion>
+  <Accordion title="Why are Tun and eBPF unavailable?">
+    Both require root. For eBPF, select a [compatible kernel](/en/guide/kernel) after downloading it. Use Vpn Service on devices without root.
+  </Accordion>
+</AccordionGroup>
+
+## Routing on Android
+
+<AccordionGroup>
+  <Accordion title="Why does a site still connect directly after I pick a node?">
+    Open the site again. Search for its domain in **Settings → Extension Resources → Connections**, including the **Closed** tab. Open a record and check **Rule** and **Proxy Chain**. `DIRECT` indicates a direct connection. If another group handled the request, check that group under **Proxy**.
+
+    If no record appears, check whether [access control](/en/guide/access-control) excludes the browser. For local addresses, check [Bypass Private Networks](/en/guide/runtime).
+  </Accordion>
+  <Accordion title="Why do selected apps bypass the VPN?">
+    In **Settings → Access Control → Proxy mode**, **Allow Selected** sends only checked apps to YumeBox. **Reject Selected** excludes the checked apps.
+  </Accordion>
+  <Accordion title="Why didn't an override take effect?">
+    Make sure **Disable All Overrides** is off in **Network Settings**. Tap the profile card and open **Overrides**. Use **Add Config** if the override is missing, then check its box. If multiple overrides set the same port, the last value wins. See [execution order](/en/override/overview).
+  </Accordion>
+  <Accordion title="Why didn't the VPN start when I left Wi-Fi?">
+    Use Vpn Service locally, turn on location services and grant precise location access. In [Wi-Fi automation](/en/guide/wifi-automation), set **When Wi-Fi is disconnected** to **Start VPN**.
+  </Accordion>
+  <Accordion title="Why did my phone's proxy stop when I connected to a router?">
+    [External Controller](/en/guide/remote-controller) pauses the local core. Turn it off and start the proxy from **Home** to use the local profile again.
+  </Accordion>
+</AccordionGroup>
+
+## Desktop
+
+<AccordionGroup>
+  <Accordion title="Why can an app still use the proxy after I click Stop?">
+    **Stop** turns off the system proxy and TUN. The core keeps listening for apps that specify the proxy address themselves. Check the app's proxy settings and the [listening port](/en/guide/desktop).
+  </Accordion>
+</AccordionGroup>
