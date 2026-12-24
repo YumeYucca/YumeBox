@@ -110,10 +110,10 @@ func (a *workspace) start() {
 }
 
 func (a *workspace) launchCurrent() {
-	a.launchNetwork(a.cfg.Peek().Network, false)
+	a.launchNetwork(a.cfg.Peek().Network)
 }
 
-func (a *workspace) launchNetwork(mode string, update bool) {
+func (a *workspace) launchNetwork(mode string) {
 	a.restartAt = time.Time{}
 	if a.activeJob(runtimeChange) != nil || a.remote.Peek() {
 		return
@@ -171,9 +171,6 @@ func (a *workspace) launchNetwork(mode string, update bool) {
 			}
 			if changed {
 				a.setNetworkMode(mode)
-			}
-			if update && ctx.Err() == nil && !a.stopPending {
-				a.updateProfile(p)
 			}
 		}, err
 	})

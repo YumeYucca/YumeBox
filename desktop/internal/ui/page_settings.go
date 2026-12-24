@@ -31,11 +31,11 @@ import (
 )
 
 type networkSettingsDraft struct {
-	mtu, port                            string
-	tunnel                               model.TunnelSettings
-	proxy                                model.SystemProxySettings
-	auto, updateOnStart, notify, restart bool
-	login, tray                          bool
+	mtu, port             string
+	tunnel                model.TunnelSettings
+	proxy                 model.SystemProxySettings
+	auto, notify, restart bool
+	login, tray           bool
 }
 
 func (a *workspace) newNetworkSettings() *networkSettingsDraft {
@@ -47,7 +47,7 @@ func (a *workspace) newNetworkSettings() *networkSettingsDraft {
 	return &networkSettingsDraft{
 		tunnel: current.Tunnel, proxy: current.Proxy, mtu: mtu,
 		port: strconv.Itoa(current.Port), auto: current.AutoStart,
-		updateOnStart: current.UpdateOnStart, notify: current.Notify, restart: current.Restart,
+		notify: current.Notify, restart: current.Restart,
 		login: current.OpenAtLogin, tray: current.Tray,
 	}
 }
@@ -61,7 +61,7 @@ func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
 	cfg := a.cfg.Peek()
 	next := cfg
 	next.OpenAtLogin = d.login
-	next.UpdateOnStart, next.Notify, next.Restart = d.updateOnStart, d.notify, d.restart
+	next.Notify, next.Restart = d.notify, d.restart
 	if port, err := settings.ParsePort(d.port); err == nil {
 		next.Port = port
 	}
@@ -143,7 +143,6 @@ func (a *workspace) settingsStartupPage(pal *palette) {
 		rows := []row{
 			{a.tr("开机启动"), a.tr("登录系统时启动 YumeBox"), &d.login, "login"},
 			{a.tr("启动时连接"), a.tr("启动时恢复系统代理和 TUN。关闭后仍会加载节点。"), &d.auto, "auto"},
-			{a.tr("启动时更新订阅"), a.tr("启动时检查订阅更新"), &d.updateOnStart, "update"},
 			{a.tr("崩溃后重启"), a.tr("内核异常退出时自动重启"), &d.restart, "restart"},
 			{a.tr("状态通知"), a.tr("显示状态变化通知"), &d.notify, "notify"},
 			{a.tr("关闭后驻留托盘"), a.tr("关闭窗口时保留托盘图标"), &d.tray, "tray"},

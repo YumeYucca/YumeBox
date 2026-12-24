@@ -127,5 +127,5 @@ func (a *workspace) changeNetwork(mode string) {
 		})
 		return
 	}
-	a.launchNetwork(mode, false)
+	a.launchNetwork(mode)
 }

@@ -67,8 +67,5 @@ func (a *workspace) startup() {
 		a.attachRemote()
 		return
 	}
-	cfg := a.cfg.Peek()
-	p, ok := a.library.Peek().Current()
-	update := ok && cfg.UpdateOnStart && p.Remote()
-	a.launchNetwork(cfg.Network, update)
+	a.launchCurrent()
 }

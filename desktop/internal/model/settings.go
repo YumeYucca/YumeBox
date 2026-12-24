@@ -112,7 +112,6 @@ type Settings struct {
 	AutoStart         bool
 	Schema            int
 	Notify, Restart   bool
-	UpdateOnStart     bool
 }
 
 func Defaults() Settings {
