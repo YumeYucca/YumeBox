@@ -55,11 +55,12 @@ object EbpfOverride {
         return YamlCodec.dumpMap(override)
     }
 
-    fun materialize(dir: File): OverrideSpec {
+    fun materialize(profileDir: File, scratchDir: File?): OverrideSpec {
+        val dir = scratchDir ?: profileDir
         dir.mkdirs()
         val file = File(dir, FILE_NAME)
-        val providerFile = File(dir, "rule_provider/cn-ip.mrs")
-        providerFile.parentFile?.mkdirs()
+        val providerFile = File(profileDir, "rule_provider/cn-ip.mrs")
+        if (scratchDir == null) providerFile.parentFile?.mkdirs()
         file.writeText(buildYaml(providerFile.absolutePath))
         return OverrideSpec(path = file.absolutePath, ext = "yaml")
     }

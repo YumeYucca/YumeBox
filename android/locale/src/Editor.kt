@@ -26,6 +26,8 @@ internal val ZhHansYumeStrings_Editor: YumeStrings_Editor =
             YumeStrings_Editor_Title(
                 Config = "编辑配置",
                 Preview = "配置预览",
+                RuntimeConfig = "运行时配置",
+                RuntimeConfigPreview = "预览运行时配置",
                 Override = "编辑覆写配置",
                 Profile = "编辑订阅配置",
             ),
@@ -66,6 +68,7 @@ internal val ZhHansYumeStrings_Editor: YumeStrings_Editor =
                 FormatSuccess = "格式化成功",
                 FormatSkipped = "格式化失败或无需格式化",
                 SaveFailed = "保存失败",
+                RuntimeConfigFailed = "无法生成运行时配置，请检查配置文件和覆写",
             ),
         Discard =
             YumeStrings_Editor_Discard(
@@ -82,6 +85,8 @@ internal val ZhYumeStrings_Editor: YumeStrings_Editor =
             YumeStrings_Editor_Title(
                 Config = "編輯設定",
                 Preview = "設定預覽",
+                RuntimeConfig = "執行階段設定",
+                RuntimeConfigPreview = "預覽執行階段設定",
                 Override = "編輯覆寫設定",
                 Profile = "編輯訂閱設定",
             ),
@@ -122,6 +127,7 @@ internal val ZhYumeStrings_Editor: YumeStrings_Editor =
                 FormatSuccess = "格式化成功",
                 FormatSkipped = "格式化失敗或無需格式化",
                 SaveFailed = "儲存失敗",
+                RuntimeConfigFailed = "無法產生執行階段設定，請檢查設定檔和覆寫",
             ),
         Discard =
             YumeStrings_Editor_Discard(
@@ -138,6 +144,8 @@ internal val EnYumeStrings_Editor: YumeStrings_Editor =
             YumeStrings_Editor_Title(
                 Config = "Edit configuration",
                 Preview = "Configuration preview",
+                RuntimeConfig = "Runtime config",
+                RuntimeConfigPreview = "Preview of runtime config",
                 Override = "Edit override configuration",
                 Profile = "Edit profile configuration",
             ),
@@ -178,6 +186,7 @@ internal val EnYumeStrings_Editor: YumeStrings_Editor =
                 FormatSuccess = "Formatted",
                 FormatSkipped = "Formatting failed or no changes were needed",
                 SaveFailed = "Save failed",
+                RuntimeConfigFailed = "Couldn’t generate the runtime config. Check the profile and its overrides.",
             ),
         Discard =
             YumeStrings_Editor_Discard(
@@ -194,6 +203,8 @@ internal val JaYumeStrings_Editor: YumeStrings_Editor =
             YumeStrings_Editor_Title(
                 Config = "設定を編集",
                 Preview = "設定プレビュー",
+                RuntimeConfig = "実行時設定",
+                RuntimeConfigPreview = "プレビュー（実行時設定）",
                 Override = "オーバーライド設定を編集",
                 Profile = "プロファイル設定を編集",
             ),
@@ -234,6 +245,7 @@ internal val JaYumeStrings_Editor: YumeStrings_Editor =
                 FormatSuccess = "整形しました",
                 FormatSkipped = "整形に失敗したか、変更は不要です",
                 SaveFailed = "保存に失敗しました",
+                RuntimeConfigFailed = "実行時設定を生成できません。設定ファイルと上書き設定を確認してください。",
             ),
         Discard =
             YumeStrings_Editor_Discard(
@@ -250,6 +262,8 @@ internal val RuYumeStrings_Editor: YumeStrings_Editor =
             YumeStrings_Editor_Title(
                 Config = "Изменить конфигурацию",
                 Preview = "Предпросмотр конфигурации",
+                RuntimeConfig = "Итоговая конфигурация",
+                RuntimeConfigPreview = "Предпросмотр итоговой конфигурации",
                 Override = "Изменить переопределение",
                 Profile = "Изменить профиль",
             ),
@@ -290,6 +304,7 @@ internal val RuYumeStrings_Editor: YumeStrings_Editor =
                 FormatSuccess = "Форматирование выполнено",
                 FormatSkipped = "Форматирование не удалось или не требуется",
                 SaveFailed = "Ошибка сохранения",
+                RuntimeConfigFailed = "Не удалось создать итоговую конфигурацию. Проверьте профиль и переопределения.",
             ),
         Discard =
             YumeStrings_Editor_Discard(

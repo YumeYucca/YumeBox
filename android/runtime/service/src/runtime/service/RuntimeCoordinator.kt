@@ -58,6 +58,7 @@ import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
 import com.github.yumeyucca.yumebox.runtime.service.preview.PreviewRuntimeManager
 import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
 import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileNameUtils
+import com.github.yumeyucca.yumebox.runtime.service.session.ProfileRuntimeConfig
 import com.github.yumeyucca.yumebox.runtime.service.session.ReloadRejectedException
 import com.github.yumeyucca.yumebox.runtime.service.session.RootRuntime
 import com.github.yumeyucca.yumebox.runtime.service.session.SessionRuntimeSpecFactory
@@ -145,6 +146,9 @@ class RuntimeCoordinator(
 
     /** The instance whose session currently carries the VPN core. */
     @Volatile private var activeVpn: TunService? = null
+
+    /** A reattached daemon has no in-memory launch document. Never persist one just for inspection. */
+    private var rootConfig: ProfileRuntimeConfig? = null
 
     @Volatile private var vpnAttach: CompletableDeferred<TunService>? = null
 
@@ -312,6 +316,21 @@ class RuntimeCoordinator(
     override suspend fun reload() = runOp { reloadOperation(changedAt = null) }
 
     override suspend fun verify() = runOp { verifyOperation() }
+
+    /** Read after any pending reload or rollback. A fresh compile must not hold up start/stop operations. */
+    suspend fun profileRuntimeConfig(uuid: UUID): ProfileRuntimeConfig {
+        val loaded = runOp {
+            val current = publicState.value
+            if (current.phase != RuntimePhase.Running) return@runOp null
+            when (current.owner) {
+                RuntimeOwner.VpnService -> activeVpn?.session?.loadedConfig
+                RuntimeOwner.RootDaemon -> rootConfig
+                else -> null
+            }
+        }
+        if (loaded?.profileUuid == uuid.toString()) return loaded
+        return specFactory.compileForDisplay(uuid)
+    }
 
     private suspend fun <T> runOp(block: suspend () -> T): T {
         val result = CompletableDeferred<T>()
@@ -546,7 +565,7 @@ class RuntimeCoordinator(
 
                 else -> {
                     RootForegroundService.start(context)
-                    withContext(Dispatchers.IO) { rootRuntime.start(context, mode) }
+                    rootConfig = withContext(Dispatchers.IO) { rootRuntime.start(context, mode) }
                 }
             }
             publish(owner, mode, RuntimePhase.Running, startedAt = startedAt)
@@ -808,6 +827,7 @@ class RuntimeCoordinator(
                 try {
                     withContext(Dispatchers.IO) { CoreProcess.stopRoot(rootDaemonState, rootDaemonProbe) }
                 } finally {
+                    rootConfig = null
                     RootForegroundService.stop(context)
                 }
             }

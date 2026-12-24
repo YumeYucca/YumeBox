@@ -508,6 +508,8 @@ public data class YumeStrings_Connection(
 public data class YumeStrings_Editor_Title(
     public val Config: String,
     public val Preview: String,
+    public val RuntimeConfig: String,
+    public val RuntimeConfigPreview: String,
     public val Override: String,
     public val Profile: String,
 )
@@ -557,6 +559,7 @@ public data class YumeStrings_Editor_Message(
     public val FormatSuccess: String,
     public val FormatSkipped: String,
     public val SaveFailed: String,
+    public val RuntimeConfigFailed: String,
 )
 
 public data class YumeStrings_Editor_Discard(

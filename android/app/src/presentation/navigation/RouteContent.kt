@@ -29,6 +29,7 @@ import com.github.yumeyucca.yumebox.screen.connection.ConnectionScreen
 import com.github.yumeyucca.yumebox.screen.extensions.ExtensionsScreen
 import com.github.yumeyucca.yumebox.screen.navigation.*
 import com.github.yumeyucca.yumebox.screen.profiles.ProfileOverrideScreen
+import com.github.yumeyucca.yumebox.screen.profiles.ProfileRuntimeConfigScreen
 import com.github.yumeyucca.yumebox.screen.settings.*
 import com.github.yumeyucca.yumebox.screen.settings.backup.BackupRestoreScreen
 import com.github.yumeyucca.yumebox.screen.traffic.TrafficStatisticsScreen
@@ -126,6 +127,10 @@ internal fun RouteContent(
 
         is Route.ProfileOverride -> {
             ProfileOverrideScreen(navigator, route.profileId)
+        }
+
+        is Route.ProfileRuntimeConfig -> {
+            ProfileRuntimeConfigScreen(navigator, route.profileId, route.profileName)
         }
 
         Route.Feature -> {

@@ -40,3 +40,10 @@ class LoadedRuntime(
     val spec: RuntimeSpec,
     val config: String,
 )
+
+/** Only the document goes to the editor. The launch spec also contains the age identity. */
+class ProfileRuntimeConfig(
+    val profileUuid: String,
+    val yaml: String,
+    val isPreview: Boolean = false,
+)

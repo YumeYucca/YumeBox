@@ -26,9 +26,9 @@ import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
-import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +52,9 @@ internal class VpnSession(
     private val log = RuntimeLog.writer(context, RuntimeLog.Source.LocalTun)
 
     @Volatile private var loaded: LoadedRuntime? = null
+
+    val loadedConfig: ProfileRuntimeConfig?
+        get() = loaded?.let { ProfileRuntimeConfig(it.spec.profileUuid, it.config) }
 
     suspend fun start(spec: RuntimeSpec) {
         val startedAt = SystemClock.elapsedRealtime()

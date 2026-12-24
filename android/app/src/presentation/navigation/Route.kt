@@ -20,6 +20,8 @@
 
 package com.github.yumeyucca.yumebox.presentation.navigation
 
+import java.util.UUID
+
 /**
  * Navigation keys for the whole app, replacing compose-destinations' generated `*Destination` objects. The arg-carrying
  * screens are data classes, the rest are objects.
@@ -95,6 +97,8 @@ sealed interface Route {
 
     /** "覆写" page for one profile: custom routing and override selection. */
     data class ProfileOverride(val profileId: String) : Route
+
+    data class ProfileRuntimeConfig(val profileId: UUID, val profileName: String) : Route
 
     data object Feature : Route
 

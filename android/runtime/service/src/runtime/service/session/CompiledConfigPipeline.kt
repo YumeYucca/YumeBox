@@ -40,11 +40,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 class CompiledConfigPipeline(private val context: Context) {
-    private val builtInOverrideFiles = BuiltInOverrideFileStore(context)
-
     /** The profile's user override chain, then its runtime-internal override if one exists. */
-    fun resolveOverrideSpecs(profileUuid: String): List<OverrideSpec> {
+    fun resolveOverrideSpecs(profileUuid: String, scratchDir: File? = null): List<OverrideSpec> {
         val overridesDir = context.filesDir.resolve("overrides")
+        val builtIns = BuiltInOverrideFileStore(context, scratchDir ?: overridesDir)
         val metadata = loadMetadataIndex(overridesDir.resolve("metadata.yaml"))
         val chain = metadata.profileChains[profileUuid]
         val disabledOverrideIds = chain?.disabledOverrideIds.orEmpty().toSet()
@@ -57,12 +56,17 @@ class CompiledConfigPipeline(private val context: Context) {
                 .distinct()
                 .map { overrideId ->
                     val file =
-                        resolveUserOverrideFile(overridesDir, overrideId, metadata)
+                        resolveUserOverrideFile(overridesDir, overrideId, metadata, builtIns)
                             ?: error("Override config not found for profile=$profileUuid id=$overrideId")
-                    file.toOverrideSpec()
+                    // liboverride truncates the log beside each JS file. Inspection must leave the live log intact.
+                    if (scratchDir != null && file.extension == OverrideContentType.JavaScript.extension) {
+                        file.copyTo(scratchDir.resolve(file.name)).toOverrideSpec()
+                    } else {
+                        file.toOverrideSpec()
+                    }
                 }
-        val internal = resolveRuntimeInternalOverrideFile(overridesDir, profileUuid)?.toOverrideSpec()
-        return userOverrides + listOfNotNull(internal)
+        val internal = resolveRuntimeInternalOverrideFile(overridesDir, profileUuid, cleanUp = scratchDir == null)
+        return userOverrides + listOfNotNull(internal?.toOverrideSpec())
     }
 
     /**
@@ -132,9 +136,10 @@ class CompiledConfigPipeline(private val context: Context) {
         overridesDir: File,
         overrideId: String,
         metadataIndex: MetadataIndexPayload,
+        builtIns: BuiltInOverrideFileStore,
     ): File? {
         if (BuiltInOverrideCatalog.find(overrideId) != null) {
-            builtInOverrideFiles.sync(overrideId)?.let {
+            builtIns.sync(overrideId)?.let {
                 return it
             }
         }
@@ -150,10 +155,11 @@ class CompiledConfigPipeline(private val context: Context) {
             .firstOrNull(File::exists)
     }
 
-    /** A blank internal override is stale: it is deleted and skipped. */
+    /** Skip stale blank overrides, leaving cleanup to the normal launch path. */
     private fun resolveRuntimeInternalOverrideFile(
         overridesDir: File,
         profileUuid: String,
+        cleanUp: Boolean,
     ): File? {
         val file = overridesDir.resolve("configs/$INTERNAL_RUNTIME_PREFIX-profile-$profileUuid.yaml")
         if (!file.exists()) return null
@@ -167,9 +173,11 @@ class CompiledConfigPipeline(private val context: Context) {
                 )
             }
         if (content.isBlank()) {
-            try {
-                file.delete()
-            } catch (_: Throwable) {}
+            if (cleanUp) {
+                try {
+                    file.delete()
+                } catch (_: SecurityException) {}
+            }
             return null
         }
         return file
