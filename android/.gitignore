@@ -77,5 +77,4 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-.qodana_work/
 /output_*/
