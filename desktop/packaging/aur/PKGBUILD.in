@@ -1,0 +1,40 @@
+pkgname=yumebox-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Desktop proxy client powered by Mihomo'
+arch=('x86_64')
+url='https://github.com/YumeYucca/YumeBox'
+license=('AGPL-3.0-only')
+depends=('glibc' 'glib2' 'gtk4>=1:4.14' 'cairo' 'gdk-pixbuf2' 'pango' 'libepoxy' 'webkitgtk-6.0')
+optdepends=('polkit: authorize privileged kernel service installation'
+            'systemd: manage the privileged kernel service'
+            'gsettings-system-schemas: configure the GNOME system proxy'
+            'kconfig: read and write KDE Plasma 6 proxy settings'
+            'dbus: notify KDE of proxy changes with dbus-send')
+provides=("yumebox=$pkgver")
+conflicts=('yumebox')
+options=('!strip' '!debug')
+source=('@SOURCE@')
+sha256sums=('@SHA256@')
+
+package() {
+    local app="$pkgdir/opt/yumebox" exe header
+    cd "$srcdir"
+    for exe in yumebox mihomo-alpha; do
+        # Check ELF64, little-endian and EM_X86_64 without running the payload.
+        header=$(od -An -tx1 -N20 "$exe" | tr -d '[:space:]')
+        [[ ${header:0:12} == 7f454c460201 && ${header:36:4} == 3e00 ]] || {
+            printf 'Expected an x86_64 Linux executable: %s\n' "$exe" >&2
+            return 1
+        }
+        install -Dm755 "$exe" "$app/$exe"
+    done
+    install -Dm644 -t "$app/geo" geo/{GeoLite2-ASN.mmdb,geoip.metadb,geosite.dat}
+    install -Dm644 -t "$app/licenses" licenses/{Lucide,Mihomo,MyGo}.txt
+    install -Dm644 LICENSE "$app/LICENSE"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE licenses/*.txt
+    install -d "$pkgdir/usr/bin"
+    ln -s ../../opt/yumebox/yumebox "$pkgdir/usr/bin/yumebox"
+    install -Dm644 yumebox.desktop "$pkgdir/usr/share/applications/yumebox.desktop"
+    install -Dm644 yumebox.png "$pkgdir/usr/share/pixmaps/yumebox.png"
+}

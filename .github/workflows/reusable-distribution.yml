@@ -1,0 +1,96 @@
+name: Windows package sources
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      build_aur:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ fromJSON(inputs.version).base }}
+
+jobs:
+  windows:
+    name: Submit ${{ matrix.channel }}
+    if: vars.PUBLISH_WINGET == 'true' || vars.PUBLISH_SCOOP == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [winget, scoop]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: distribution
+          path: distribution
+      - name: Open WinGet PR
+        if: matrix.channel == 'winget' && vars.PUBLISH_WINGET == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: python3 scripts/release/publish_windows.py winget
+      - name: Update Scoop bucket
+        if: matrix.channel == 'scoop' && vars.PUBLISH_SCOOP == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SCOOP_TOKEN }}
+        run: python3 scripts/release/publish_windows.py scoop
+
+  arch:
+    name: Publish yumebox-bin
+    if: inputs.build_aur && vars.PUBLISH_AUR == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: yumebox-bin
+          path: aur
+      - name: Match the recipe to the public stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REPOSITORY" == YumeYucca/YumeBox ]]
+          url=$(awk '$1=="source"{print $3}' aur/.SRCINFO)
+          sum=$(awk '$1=="sha256sums"{print $3}' aur/.SRCINFO)
+          [[ "$url" == "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/YumeBox-linux-amd64-v$VERSION.tar.gz" ]]
+          [[ "$sum" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" |
+            jq -e --arg tag "v$VERSION" --arg url "$url" --arg digest "sha256:$sum" '
+              .tag_name == $tag and .draft == false and .prerelease == false and
+              any(.assets[]; .browser_download_url == $url and .state == "uploaded" and .digest == $digest)'
+      - name: Publish AUR recipe
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          AUR_KNOWN_HOSTS: ${{ vars.AUR_KNOWN_HOSTS }}
+          AUR_NAME: ${{ vars.AUR_NAME }}
+          AUR_EMAIL: ${{ vars.AUR_EMAIL }}
+        run: |
+          : "${AUR_SSH_KEY:?}" "${AUR_KNOWN_HOSTS:?}" "${AUR_NAME:?}" "${AUR_EMAIL:?}"
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          (umask 077; printf '%s\n' "$AUR_SSH_KEY" > "$dir/key")
+          unset AUR_SSH_KEY
+          printf '%s\n' "$AUR_KNOWN_HOSTS" > "$dir/hosts"
+          export GIT_SSH_COMMAND="ssh -F none -i $dir/key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/hosts"
+          git -c init.defaultBranch=master clone ssh://aur@aur.archlinux.org/yumebox-bin.git "$dir/pkg"
+          if [[ -s "$dir/pkg/.SRCINFO" ]]; then
+            old=$(awk '$1=="pkgver"{print $3; exit}' "$dir/pkg/.SRCINFO")
+            [[ "$old" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            if cmp -s aur/PKGBUILD "$dir/pkg/PKGBUILD" && cmp -s aur/.SRCINFO "$dir/pkg/.SRCINFO"; then exit 0; fi
+            dpkg --compare-versions "$old" lt "$VERSION"
+          fi
+          cp aur/PKGBUILD aur/.SRCINFO "$dir/pkg/"
+          cd "$dir/pkg"
+          git add PKGBUILD .SRCINFO
+          git -c user.name="$AUR_NAME" -c user.email="$AUR_EMAIL" commit -m "yumebox-bin $VERSION"
+          git push origin HEAD:master

@@ -29,6 +29,13 @@ jobs:
     with:
       version: ${{ needs.packages.outputs.version }}
 
+  distribution:
+    needs: [packages, release]
+    uses: ./.github/workflows/reusable-distribution.yml
+    with:
+      version: ${{ needs.packages.outputs.version }}
+    secrets: inherit
+
   pages:
     name: Publish signed APT and RPM repositories
     needs: [packages, release]

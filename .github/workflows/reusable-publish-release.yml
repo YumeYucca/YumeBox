@@ -6,6 +6,9 @@ on:
       version:
         type: string
         required: true
+      build_aur:
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -38,10 +41,54 @@ jobs:
         env:
           LINUX_GPG_KEY: ${{ secrets.LINUX_GPG_KEY }}
         run: bash scripts/release/sign-linux.sh
-      - name: Prepare release notes
+      - name: Prepare package manager manifests and release notes
+        env:
+          BUILD_AUR: ${{ inputs.build_aur }}
         run: |
+          python3 scripts/release/manifests.py
           python3 scripts/release/ci_release_notes.py --mode changelog --tag "$TAG" > release-notes.md
           test -s release-notes.md
+      - name: Build and inspect yumebox-bin before publishing the release
+        if: inputs.build_aur
+        env:
+          AUR_NAME: ${{ vars.AUR_NAME }}
+          AUR_EMAIL: ${{ vars.AUR_EMAIL }}
+        run: |
+          mkdir aur
+          if [[ -n "$AUR_NAME" && -n "$AUR_EMAIL" ]]; then
+            [[ ! "$AUR_NAME$AUR_EMAIL" =~ [[:cntrl:]] ]]
+            email=${AUR_EMAIL//@/ at }
+            printf '# Maintainer: %s <%s>\n' "$AUR_NAME" "${email//./ dot }" > aur/PKGBUILD
+          fi
+          cat distribution/PKGBUILD >> aur/PKGBUILD
+          archive="YumeBox-linux-amd64-$TAG.tar.gz"
+          docker run --rm --network none --user 65534:65534 -e HOME=/tmp \
+            -v "$PWD/aur/PKGBUILD:/recipe/PKGBUILD:ro" \
+            -v "$PWD/publish/$archive:/downloads/$archive:ro" archlinux:base-devel \
+            bash -ec 'cd "$(mktemp -d)"
+              cp /recipe/PKGBUILD /downloads/*.tar.gz .
+              makepkg --nodeps --nosign >&2
+              mkdir unpacked
+              bsdtar -xf "$(makepkg --packagelist)" -C unpacked
+              test -L unpacked/usr/bin/yumebox
+              test -x unpacked/usr/bin/yumebox
+              test -x unpacked/opt/yumebox/mihomo-alpha
+              grep -Eq "^Exec=yumebox( |$)" unpacked/usr/share/applications/yumebox.desktop
+              test -s unpacked/usr/share/pixmaps/yumebox.png
+              makepkg --printsrcinfo' > aur/.SRCINFO
+          grep -Fxq 'pkgbase = yumebox-bin' aur/.SRCINFO
+          grep -Fxq 'pkgname = yumebox-bin' aur/.SRCINFO
+          [[ "$(awk '$1=="arch"{print $3}' aur/.SRCINFO)" == x86_64 ]]
+          [[ "$(awk '$1=="pkgver"{print $3}' aur/.SRCINFO)" == "${TAG#v}" ]]
+          [[ "$(awk '$1=="source"{print $3}' aur/.SRCINFO)" == "https://github.com/YumeYucca/YumeBox/releases/download/$TAG/$archive" ]]
+          [[ "$(awk '$1=="sha256sums"{print $3}' aur/.SRCINFO)" == "$(awk -v file="$archive" '$2==file{print $1}' publish/SHA256SUMS)" ]]
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.build_aur
+        with:
+          name: yumebox-bin
+          path: aur/
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Prepare the GitHub Pages package site
         run: |
           cp desktop/packaging/linux/{index.html,yumebox.sources,yumebox.repo} repository/
@@ -61,6 +108,11 @@ jobs:
             echo '::error::Linux package site exceeds the 1 GB GitHub Pages limit'
             exit 1
           fi
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: distribution
+          path: distribution/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         if: vars.PUBLISH_LINUX_REPO != 'true'
         with:
