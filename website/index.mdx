@@ -1,7 +1,7 @@
 ---
 title: YumeBox
 sidebarTitle: 首页
-description: YumeBox 是一款采用现代 UI 的开源代理客户端。Android 端可在应用内切换 Mihomo 和三款 Rust 内核。
+description: YumeBox 是一款原生支持多内核的高性能开源代理客户端，适用于 Android、Windows、macOS 和 Linux
 "og:title": YumeBox · 跨平台开源代理客户端
 "twitter:title": YumeBox · 跨平台开源代理客户端
 icon: house
@@ -13,52 +13,52 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
 <YumeHome
   locale="zh-Hans"
   copy={{
-    hero: ["高性能代理客户端，","也可以很好看。"],
-    heroLead: "YumeBox 采用简洁的现代 UI。你可以在 Android 应用内切换 Mihomo 和三款 Rust 内核。",
+    hero: ["高性能代理客户端，","也可以很好看"],
+    heroLead: "多款原生代理内核，共用一套简洁流畅的现代界面。从实时网速、节点延迟到每条连接的去向，一目了然",
     getStarted: "快速上手",
     download: "下载 YumeBox",
     bannerTitle: "下载 YumeBox",
-    bannerLead: "支持 Android、Windows、macOS 和 Linux。导入订阅链接或本地配置文件，即可使用自己的节点。",
+    bannerLead: "支持 Android、Windows、macOS 和 Linux。导入订阅或本地配置，即可连接。",
     bannerAction: "选择版本",
     appTitle: "从桌面到手机",
-    appLead: "在电脑上比较节点延迟，查看每条连接的代理链路。在手机上，当前节点和实时网速一目了然。",
+    appLead: "在电脑上对比节点延迟，追踪每条连接。在手机上，一眼看清当前节点和实时网速。",
     desktopAlt: "macOS 上的 YumeBox，显示当前节点、服务延迟和流量曲线",
     mobileAlt: "Android 上的当前节点、延迟和实时网速",
-    cliTitle: "订阅更新，规则照旧",
-    cliLead: "在 Android 上，把自己的规则写成 YAML 或 JavaScript 覆写。每次更新订阅，YumeBox 都会按顺序重新应用这些改动。",
+    cliTitle: "订阅更新，规则保留",
+    cliLead: "用 YAML 或 JavaScript 自定义分流规则。每次更新订阅，Android 版都会自动应用你的覆写。",
     notes: ["让这两个域名和它们的子域名优先直连","修改 DNS 模式，保留订阅里的其他 DNS 设置","指定混合端口，按规则分流","在已有代理组后面追加一个直连组","仅在规则模式下调整日志级别"],
-    featuresTitle: "从内核到分流",
-    featuresLead: "原生内核处理流量。你可以在应用内切换内核，按应用或 Wi-Fi 网络决定哪些连接走代理。",
+    featuresTitle: "原生多内核，灵活分流",
+    featuresLead: "在 Android 上选择代理内核，按应用分流，让 VPN 随 Wi-Fi 自动启停。",
   }}
   features={[
     {
       href: "/guide/workflow", label: "了解运行流程",
-      title: "原生内核，直接转发",
-      body: "在 Android 上，YumeBox 的 Shell 把配置和虚拟网卡交给内核。数据包不经过界面层，省去逐包复制和额外的内存分配。",
-      points: ["目标吞吐量为同一内核独立运行时的 99%。"],
+      title: "原生内核直接转发",
+      body: "YumeBox 负责配置和控制，原生内核直接接管虚拟网卡。数据包从接收到转发，全程无需经过界面层。",
+      points: ["吞吐量目标为同一内核独立运行时的 99%。"],
     },
     {
       href: "/guide/kernel", label: "查看内核切换指南",
-      title: "一个应用，四种内核",
-      body: "在 Android 应用内下载和切换内核。除了 Mihomo，还可以选择三款 Rust 内核，试用时无需重装客户端。",
+      title: "四款内核，随时切换",
+      body: "在 Android 应用内下载和切换内核，还能为同一款内核保留多个版本。",
       points: ["Mihomo · Concord · clash-rs · meow-rs"],
     },
     {
       href: "/guide/access-control", label: "分流指南",
-      title: "只代理选中的应用",
-      body: "在 Android 上勾选浏览器，其他应用仍可直连。切换模式，也能单独排除指定应用。",
+      title: "按应用分流",
+      body: "让浏览器走代理，其他应用直连。也可以只排除几款需要直连的应用。",
       points: ["只代理勾选的应用","排除指定的应用","按应用名或包名查找"],
     },
     {
       href: "/guide/wifi-automation", label: "Wi-Fi 自动化",
       title: "回家自动停，出门自动连",
-      body: "家里的路由器已经配好代理？让手机连上家庭 Wi-Fi 时停用 VPN，离开后再自动开启。",
+      body: "连上家里的 Wi-Fi，手机自动停用 VPN。断开后自动恢复连接。",
       points: ["按 Wi-Fi 名称设置动作","断开连接后自动切换","适用于本机 Vpn Service 模式"],
     },
     {
       href: "/guide/desktop", label: "桌面端入门",
-      title: "追踪一条连接",
-      body: "在桌面端搜索域名或进程，查看命中的规则和实际走过的代理链路。",
+      title: "每条连接都有迹可循",
+      body: "在桌面端查找一条请求，就能看到由哪个进程发起、命中了哪条规则、经过了哪些代理节点。",
       points: ["搜索域名、进程或代理链路","查看活动和已关闭的连接","对比节点延迟"],
     },
   ]}
