@@ -23,7 +23,7 @@ import (
 
 // Files contains the app artwork and navigation icons.
 //
-//go:embed icon.png regions/*.webp regions/dark/*.webp nav/*.svg nav/flags/*.svg nav/flags/other/*.svg icons/*.svg
+//go:embed icon.png regions/*.webp regions/night/*.webp nav/*.svg nav/flags/*.svg nav/flags/other/*.svg icons/*.svg
 var Files embed.FS
 
 // OPPOSans and its license are distributed together, unmodified.

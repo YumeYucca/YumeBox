@@ -127,8 +127,11 @@ type heroState struct {
 func (a *workspace) newHeroState(pal *palette) heroState {
 	route := ui.NewMemo(a.currentRoute)
 	dir := "regions/"
+	directOpacity, stoppedOpacity := float32(.28), float32(.55)
 	if pal.dark {
-		dir += "dark/"
+		dir += "night/"
+		// Night scenes lose their midtones sooner against the dark pane.
+		directOpacity, stoppedOpacity = .68, .80
 	}
 	type request struct {
 		region  string
@@ -146,9 +149,9 @@ func (a *workspace) newHeroState(pal *palette) heroState {
 		r := route.Get()
 		q := request{homeRegion(r.node), 1}
 		if r.mode == "direct" {
-			q.opacity = .28
+			q.opacity = directOpacity
 		} else if !a.remote.Get() && a.local.Get().Phase != engine.Running {
-			q.opacity = .55
+			q.opacity = stoppedOpacity
 		}
 		return q
 	}, func(ctx context.Context, q request) (heroScene, error) {
