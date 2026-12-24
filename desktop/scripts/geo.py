@@ -12,7 +12,6 @@ ASSETS = {
     'geoip.metadb': '3c47dd4dfeeb81106b53dfc38bafda076a98c73a051ff1de8f23709021e08b37',
     'geosite.dat': '9a8ec164b9b9f15636d2f8c10ebb3340d39e9d54dd2a541e368aa55fd76b12ca',
     'GeoLite2-ASN.mmdb': 'f539e23a2dfedeecfafe85b188fe22e647352dd3760f469d709f3ce2e7f2ea8e',
-    'country.mmdb': '5f1f154a7e42033876932006ecec6439569d021de000c7e00a6d32a7b7514cd9',
 }
 
 def fetch(dest, name, checksum):
@@ -33,7 +32,10 @@ def fetch(dest, name, checksum):
 def ensure(dest=None):
     dest = Path(dest) if dest else ROOT / 'build/geo'
     dest.mkdir(exist_ok=True, parents=True)
-    with ThreadPoolExecutor(max_workers=4) as tasks:
+    # MyGo dev copies this entire generated directory, including stale assets.
+    if dest == ROOT / 'build/geo':
+        (dest / 'country.mmdb').unlink(missing_ok=True)
+    with ThreadPoolExecutor(max_workers=len(ASSETS)) as tasks:
         list(tasks.map(lambda name: fetch(dest, name, ASSETS[name]), ASSETS))
     return dest
 

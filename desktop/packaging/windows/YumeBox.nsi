@@ -275,12 +275,16 @@ Section Install
     ${If} $InnoDir != ""
       Call RemoveInno
     ${Else}
+      Delete "$INSTDIR\geo\country.mmdb"
       !insertmacro RemoveInstallation
     ${EndIf}
     ${IfThen} $MaintenanceMode == "remove" ${|} Return ${|}
     StrCpy $INSTDIR $Destination
   ${Else}
     Call CloseRunningApps
+    ${If} $INSTDIR == $PreviousDir
+      Delete "$INSTDIR\geo\country.mmdb"
+    ${EndIf}
   ${EndIf}
   !insertmacro InstallPayload
   SetOutPath "$INSTDIR"

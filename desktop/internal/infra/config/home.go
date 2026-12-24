@@ -22,8 +22,6 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/YumeYucca/YumeBox/internal/infra/geo"
 )
 
 // MigrateProfiles runs before starting a kernel. A service migrates only its
@@ -41,6 +39,15 @@ func MigrateProfiles(root, home, legacy string) error {
 		return err
 	}
 	defer fs.Close()
+	// Mihomo finds country.mmdb before geoip.metadb. Preserve the former
+	// database without letting it shadow updates to the active one.
+	old := filepath.Join(home, "country.mmdb")
+	if info, err := fs.Lstat(old); err == nil && info.Mode().IsRegular() {
+		backup := old + "." + time.Now().UTC().Format("20060102T150405.000000000Z") + ".bak"
+		if err := fs.Rename(old, backup); err != nil {
+			return err
+		}
+	}
 	var newest time.Time
 	var cache string
 	archiveCache := func(dir, id string) error {
@@ -90,7 +97,7 @@ func MigrateProfiles(root, home, legacy string) error {
 		}
 		// Only discard regenerable databases. Leave unknown files and any
 		// conflicting provider directories alone on a repeated migration.
-		for _, name := range geo.Names {
+		for _, name := range []string{"geoip.metadb", "geosite.dat", "GeoLite2-ASN.mmdb", "country.mmdb"} {
 			marker := filepath.Join(dir, ".geo-"+name+".version")
 			if _, err := fs.Lstat(marker); err == nil || legacy == "profiles" {
 				_ = fs.Remove(filepath.Join(dir, name))

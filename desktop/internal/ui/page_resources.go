@@ -245,8 +245,6 @@ func (a *workspace) geoLabel(name string) string {
 		return a.tr("GeoIP 数据库")
 	case "geosite.dat":
 		return a.tr("GeoSite 数据库")
-	case "country.mmdb":
-		return a.tr("MMDB 数据库")
 	case "GeoLite2-ASN.mmdb":
 		return a.tr("ASN 数据库")
 	}

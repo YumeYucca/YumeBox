@@ -37,7 +37,7 @@ import (
 	"github.com/YumeYucca/YumeBox/internal/infra/runtimefiles"
 )
 
-var Names = []string{"geoip.metadb", "geosite.dat", "GeoLite2-ASN.mmdb", "country.mmdb"}
+var Names = []string{"geoip.metadb", "geosite.dat", "GeoLite2-ASN.mmdb"}
 
 const release = "https://api.github.com/repos/MetaCubeX/meta-rules-dat/releases/tags/latest"
 const maxBytes = 128 << 20
