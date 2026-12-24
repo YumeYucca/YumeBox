@@ -47,7 +47,10 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 		st.Port < 1 || st.Port > 65535 || st.Port == int(addr.Port()) || len(st.Secret) != 64 {
 		return errors.New("内核监听地址无效")
 	}
-	if spec.Kernel != model.KernelAlpha || !(st.Mode == model.Tun || runtime.GOOS == "darwin" && st.Mode == model.CoreOnly) || st.Kernel != spec.Kernel || len(st.ProfileID) != 36 || uuid.Validate(st.ProfileID) != nil {
+	local := runtime.GOOS == "darwin" && st.Mode == model.CoreOnly
+	// An empty library runs a local kernel without a profile ID.
+	validID := local && st.ProfileID == "" || len(st.ProfileID) == 36 && uuid.Validate(st.ProfileID) == nil
+	if spec.Kernel != model.KernelAlpha || st.Mode != model.Tun && !local || st.Kernel != spec.Kernel || !validID {
 		return errors.New("内核服务启动参数无效")
 	}
 	spec.Executable, err = (kernel.Manager{}).Executable(serviceRoot())

@@ -263,8 +263,7 @@ func (s *Supervisor) Prepare(ctx context.Context, spec model.CoreSpec) error {
 
 func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
 	tun := model.UsesTun(spec.State.Mode)
-	// The service rejects the empty library, which has no profile ID.
-	if tun || runtime.GOOS == "darwin" && spec.State.ProfileID != "" && s.manager.Status().Ready() {
+	if tun || runtime.GOOS == "darwin" && s.manager.Status().Ready() {
 		if !tun {
 			spec.State.Mode = model.CoreOnly
 		}
@@ -294,8 +293,9 @@ func (s *Supervisor) waitPorts(ctx context.Context, state model.State) error {
 	if !lingers() {
 		return nil
 	}
-	s.manager.progress(ctx, "正在等待 macOS 释放端口，最多约 30 秒")
-	for deadline := time.Now().Add(40 * time.Second); lingers() && time.Now().Before(deadline); {
+	s.manager.progress(ctx, "正在等待 macOS 释放端口，最多约 1 分钟")
+	// Clients that keep a dead connection open hold the port for a minute.
+	for deadline := time.Now().Add(70 * time.Second); lingers() && time.Now().Before(deadline); {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

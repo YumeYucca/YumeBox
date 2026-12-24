@@ -16,7 +16,7 @@
   "当前用户无权连接内核服务": "The current user cannot access the kernel service",
   "正在请求管理员权限以安装内核服务": "Requesting administrator access to install the kernel service",
   "正在请求管理员权限以修复内核服务": "Requesting administrator access to repair the kernel service",
-  "正在等待 macOS 释放端口，最多约 30 秒": "Waiting up to 30 seconds for macOS to release the port",
+  "正在等待 macOS 释放端口，最多约 1 分钟": "Waiting up to a minute for macOS to release the port",
   "正在验证内核服务": "Verifying kernel service",
   "已取消管理员授权": "Administrator authorization canceled",
   "管理员授权被拒绝": "Administrator authorization denied",

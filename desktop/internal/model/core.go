@@ -89,7 +89,7 @@ func AvailablePort(port int) (int, error) {
 
 // PortLingers reports a port that nobody listens on but macOS still reserves for
 // the root kernel that just closed it. Root can bind it at once, the desktop
-// user only after about 30 seconds.
+// user only after 30 to 60 seconds.
 func PortLingers(port int) bool {
 	if runtime.GOOS != "darwin" {
 		return false
@@ -108,7 +108,7 @@ func PortLingers(port int) bool {
 func NextAvailablePort(start int) (int, error) {
 	var last error
 	for port := start + 1; port <= start+200 && port <= 65535; port++ {
-		if _, err := AvailablePort(port); err == nil {
+		if _, err := AvailablePort(port); err == nil || PortLingers(port) {
 			return port, nil
 		} else {
 			last = err
