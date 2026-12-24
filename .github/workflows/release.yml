@@ -2,18 +2,9 @@ name: Release
 
 on:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Release tag (e.g. v0.5.2)"
-        required: true
-        type: string
-      release_title:
-        description: "Release title"
-        required: true
-        type: string
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: stable-release
   cancel-in-progress: false
 
 permissions:
@@ -22,18 +13,19 @@ permissions:
   attestations: write
   id-token: write
 
-# Manual official-release pipeline: mirrors the ci-channel pre pipeline with channel=stable
-# and kernel_channel=alpha. build_hash/build_branch are intentionally NOT passed so the
-# release keeps the clean base versionName (e.g. 0.5.2, no hash/branch suffix). The
-# versionCode is NOT the bare epoch anymore: reusable-build-apk-only.yml /
-# reusable-prepare-publish.yml compute versionCode = project.version.code
-# (product.properties) + `git rev-list --count HEAD` themselves, so every release gets a
-# unique versionCode in the same sequence as channel packages - upgrading from a channel
-# build of an older commit to a release of a newer commit is no longer a downgrade.
-# publish-release runs with prerelease=false -> the release body is CHANGELOG.md (replaced with
-# the current release's notes each time, see scripts/ci_release_notes.py) and make_latest=true
-# (channel == 'stable').
 jobs:
+  version:
+    uses: ./.github/workflows/reusable-version.yml
+    with:
+      stable: true
+
+  desktop:
+    needs: [version, build-geo-stable]
+    uses: ./.github/workflows/reusable-build-desktop.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      stable: true
+
   # Prebuild Java/Kotlin & module resources in parallel with the native build jobs.
   prebuild-modules-stable:
     name: Prebuild Modules (Stable)
@@ -73,13 +65,15 @@ jobs:
   build-apk-stable-app:
     name: APK (Stable)
     needs:
+      - version
       - bundle-native-stable
       - prebuild-modules-stable
     uses: ./.github/workflows/reusable-build-apk-only.yml
     with:
       channel: stable
       module: app
-      release_tag: ${{ inputs.release_tag }}
+      version: ${{ needs.version.outputs.version }}
+      release_tag: v${{ fromJSON(needs.version.outputs.version).base }}
       meta_asset_name: YumeBox-stable-meta.json
       raw_apk_artifact_name: apk-raw-stable-app
       build_type: release
@@ -88,12 +82,13 @@ jobs:
 
   prepare-publish-stable-app:
     name: Publish (Stable)
-    needs: build-apk-stable-app
+    needs: [version, build-apk-stable-app]
     uses: ./.github/workflows/reusable-prepare-publish.yml
     with:
       channel: stable
       artifact_prefix: YumeBox
-      release_tag: ${{ inputs.release_tag }}
+      version: ${{ needs.version.outputs.version }}
+      release_tag: v${{ fromJSON(needs.version.outputs.version).base }}
       meta_asset_name: YumeBox-stable-meta.json
       raw_apk_artifact_name: apk-raw-stable-app
       publish_artifact_name: publish-stable-app
@@ -104,16 +99,10 @@ jobs:
 
   publish-release-stable:
     name: Release (Stable)
-    needs: prepare-publish-stable-app
+    needs: [version, prepare-publish-stable-app, desktop]
     uses: ./.github/workflows/reusable-publish-release.yml
     with:
-      channel: stable
-      release_tag: ${{ inputs.release_tag }}
-      release_name: ${{ inputs.release_title }}
-      prerelease: false
-      publish_artifacts: publish-stable-app
-      recreate_release: false
-    secrets: inherit
+      version: ${{ needs.version.outputs.version }}
 
   publish-r2-stable:
     name: R2 (Stable)
@@ -127,11 +116,29 @@ jobs:
       meta_artifact_name: publish-meta-stable-app
     secrets: inherit
 
+  notify-stable:
+    needs: [version, publish-release-stable, publish-r2-stable]
+    runs-on: ubuntu-26.04
+    permissions: {}
+    steps:
+      - name: Announce all downloads
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          TAG: v${{ fromJSON(needs.version.outputs.version).base }}
+        run: |
+          if [[ -n "$BOT_TOKEN" && -n "$CHAT_ID" ]]; then
+            curl -fsS -o /dev/null --data-urlencode "chat_id=$CHAT_ID" \
+              --data-urlencode "text=YumeBox $TAG · Android / Windows / Linux / macOS — $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+              "https://api.telegram.org/bot$BOT_TOKEN/sendMessage"
+          fi
+
   cleanup-artifacts:
     name: Cleanup
     needs:
       - publish-release-stable
       - publish-r2-stable
+      - notify-stable
     permissions:
       actions: write
     uses: ./.github/workflows/reusable-cleanup-artifacts.yml

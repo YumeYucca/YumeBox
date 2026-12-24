@@ -185,7 +185,7 @@ ASN.mmdb.xz
 
 ## APK のビルド
 
-ビルド コマンドは `./gradlew packageDebug` と `./gradlew packageRelease` です。PowerShell ではドットを含む `-P` 引数を単一引用符で囲みます。
+ビルド コマンドは `sh ./gradlew packageDebug` と `sh ./gradlew packageRelease` です。PowerShell ではドットを含む `-P` 引数を単一引用符で囲みます。
 
 ### カーネルの選択
 
@@ -193,7 +193,7 @@ ASN.mmdb.xz
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pkernel.channel=ebpf
+  sh ./gradlew packageRelease -Pkernel.channel=ebpf
   ```
 
   ```powershell Windows PowerShell
@@ -211,8 +211,8 @@ ASN.mmdb.xz
 ```bash
 python ../scripts/android/native-build.py --all --channel alpha
 python ../scripts/android/native-build.py --core --channel ebpf
-./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
-./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
 
 ### Debug
@@ -221,8 +221,8 @@ Debug はローカルでのインストールと検証向けで、既定では G
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageDebug
-  ./gradlew packageDebug -Pgeo.bundle=true
+  sh ./gradlew packageDebug
+  sh ./gradlew packageDebug -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
@@ -237,8 +237,8 @@ Release は loader DEX をビルドしてペイロードを梱包します。先
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pgeo.bundle=false
-  ./gradlew packageRelease -Pgeo.bundle=true
+  sh ./gradlew packageRelease -Pgeo.bundle=false
+  sh ./gradlew packageRelease -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell

@@ -136,7 +136,7 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           LOGO_PATH: website/images/brand/project-preview.webp
           BOT_API_BASE_URL: http://127.0.0.1:8081
-        run: python3 "$GITHUB_WORKSPACE/scripts/yumebot.py"
+        run: python3 "$GITHUB_WORKSPACE/scripts/release/yumebot.py"
 
       - name: Stop local Telegram Bot API server
         if: always() && steps.check_upload.outputs.UPLOAD == 'true'

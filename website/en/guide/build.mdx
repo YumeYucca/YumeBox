@@ -185,7 +185,7 @@ ASN.mmdb.xz
 
 ## Build the APK
 
-The build commands are `./gradlew packageDebug` and `./gradlew packageRelease`. In PowerShell, `-P` arguments containing dots must be single-quoted.
+The build commands are `sh ./gradlew packageDebug` and `sh ./gradlew packageRelease`. In PowerShell, `-P` arguments containing dots must be single-quoted.
 
 ### Selecting the kernel
 
@@ -193,7 +193,7 @@ Pass `-Pkernel.channel=<id>` to pack a specific built kernel into the APK:
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pkernel.channel=ebpf
+  sh ./gradlew packageRelease -Pkernel.channel=ebpf
   ```
 
   ```powershell Windows PowerShell
@@ -213,8 +213,8 @@ Build several kernels and package each one:
 ```bash
 python ../scripts/android/native-build.py --all --channel alpha
 python ../scripts/android/native-build.py --core --channel ebpf
-./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
-./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
 
 ### Debug
@@ -223,8 +223,8 @@ Debug is for local installation and testing and does not bundle Geo by default:
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageDebug
-  ./gradlew packageDebug -Pgeo.bundle=true
+  sh ./gradlew packageDebug
+  sh ./gradlew packageDebug -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
@@ -239,8 +239,8 @@ Release builds the loader DEX and wraps the payload; complete the signing setup 
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pgeo.bundle=false
-  ./gradlew packageRelease -Pgeo.bundle=true
+  sh ./gradlew packageRelease -Pgeo.bundle=false
+  sh ./gradlew packageRelease -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell

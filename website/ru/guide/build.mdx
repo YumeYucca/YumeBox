@@ -185,7 +185,7 @@ ASN.mmdb.xz
 
 ## Сборка APK
 
-Команды сборки — `./gradlew packageDebug` и `./gradlew packageRelease`. В PowerShell аргументы `-P` с точками заключаются в одинарные кавычки.
+Команды сборки — `sh ./gradlew packageDebug` и `sh ./gradlew packageRelease`. В PowerShell аргументы `-P` с точками заключаются в одинарные кавычки.
 
 ### Выбор ядра
 
@@ -193,7 +193,7 @@ ASN.mmdb.xz
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pkernel.channel=ebpf
+  sh ./gradlew packageRelease -Pkernel.channel=ebpf
   ```
 
   ```powershell Windows PowerShell
@@ -211,8 +211,8 @@ ASN.mmdb.xz
 ```bash
 python ../scripts/android/native-build.py --all --channel alpha
 python ../scripts/android/native-build.py --core --channel ebpf
-./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
-./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
 
 ### Debug
@@ -221,8 +221,8 @@ Debug предназначен для локальной установки и �
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageDebug
-  ./gradlew packageDebug -Pgeo.bundle=true
+  sh ./gradlew packageDebug
+  sh ./gradlew packageDebug -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
@@ -237,8 +237,8 @@ Release собирает loader DEX и упаковывает payload; снач�
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pgeo.bundle=false
-  ./gradlew packageRelease -Pgeo.bundle=true
+  sh ./gradlew packageRelease -Pgeo.bundle=false
+  sh ./gradlew packageRelease -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell

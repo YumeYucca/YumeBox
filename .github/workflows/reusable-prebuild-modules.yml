@@ -20,6 +20,9 @@ jobs:
   prebuild:
     name: Prebuild Resources & Java (${{ inputs.build_type }})
     runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: android
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -55,7 +58,7 @@ jobs:
           suffix="$(printf '%s' "${build_type}" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')"
           # Compile resources and Java/Kotlin only; R8 and dexing run in packaging.
           # Library modules have no process<BuildType>Resources task; their compile tasks depend on resource generation.
-          ./gradlew \
+          sh ./gradlew \
             ":app:process${suffix}Resources" ":app:compile${suffix}Kotlin" ":app:compile${suffix}JavaWithJavac" \
             ":pack:compile${suffix}JavaWithJavac" \
             ":feature:substore:compile${suffix}Kotlin" ":feature:substore:compile${suffix}JavaWithJavac" \

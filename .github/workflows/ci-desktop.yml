@@ -1,0 +1,44 @@
+name: Desktop CI
+
+on:
+  push:
+    branches: [Yume, Moe, Dev]
+    paths:
+      - 'desktop/**'
+      - 'scripts/desktop/**'
+      - 'scripts/*.py'
+      - 'scripts/release/assets.py'
+      - 'product.properties'
+      - '.github/workflows/ci-desktop.yml'
+      - '.github/workflows/reusable-build-desktop.yml'
+      - '.github/workflows/reusable-version.yml'
+  pull_request:
+    branches: [Yume, Moe, Dev]
+    paths:
+      - 'desktop/**'
+      - 'scripts/desktop/**'
+      - 'scripts/*.py'
+      - 'scripts/release/assets.py'
+      - 'product.properties'
+      - '.github/workflows/ci-desktop.yml'
+      - '.github/workflows/reusable-build-desktop.yml'
+      - '.github/workflows/reusable-version.yml'
+  schedule:
+    - cron: '0 18 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    uses: ./.github/workflows/reusable-version.yml
+  desktop:
+    needs: version
+    uses: ./.github/workflows/reusable-build-desktop.yml
+    with:
+      version: ${{ needs.version.outputs.version }}

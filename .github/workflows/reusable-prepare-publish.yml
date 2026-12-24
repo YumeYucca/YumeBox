@@ -38,16 +38,9 @@ on:
         required: false
         type: string
         default: ""
-      build_hash:
-        description: "Commit sha of the build; first 8 chars go into versionName (<base>[.<branch>].<hash8>)."
-        required: false
+      version:
+        required: true
         type: string
-        default: ""
-      build_branch:
-        description: "Branch name; normalized (lowercase, [^a-z0-9] runs -> '-') into the versionName branch segment."
-        required: false
-        type: string
-        default: ""
       apk_name_tail:
         description: "APK name tail emitted by reusable-build-apk-only.yml."
         required: true
@@ -81,39 +74,6 @@ jobs:
           name: ${{ inputs.raw_apk_artifact_name }}
           path: raw-apk
 
-      - name: Read version info
-        id: version
-        shell: bash
-        env:
-          BUILD_HASH: ${{ inputs.build_hash }}
-          BUILD_BRANCH: ${{ inputs.build_branch }}
-        run: |
-          set -eu
-          # Must mirror the versioning logic in build-logic/src/BuildPlan.kt:
-          # versionCode = project.version.code (product.properties) + `git rev-list --count
-          # HEAD` (needs the fetch-depth:0 checkout above; same commit count as the one
-          # reusable-build-apk-only.yml baked into the APK, since both jobs of a run check
-          # out the same github.sha), versionName = <base>[.<branch>].<hash8>, branch
-          # normalized as lowercase, [^a-z0-9] runs -> '-', leading/trailing '-' trimmed.
-          base_version_name="$(grep '^project.version.name=' product.properties | cut -d= -f2-)"
-          base_version_code="$(grep '^project.version.code=' product.properties | cut -d= -f2-)"
-          build_number="$(git rev-list --count HEAD)"
-          branch_segment="$(printf '%s' "${BUILD_BRANCH}" \
-            | tr '[:upper:]' '[:lower:]' \
-            | sed -e 's/[^a-z0-9]/-/g' -e 's/--*/-/g' -e 's/^-//' -e 's/-$//')"
-          if [ -n "${BUILD_HASH}" ]; then
-            if [ -n "${branch_segment}" ]; then
-              version_name="${base_version_name}.${branch_segment}.${BUILD_HASH:0:8}"
-            else
-              version_name="${base_version_name}.${BUILD_HASH:0:8}"
-            fi
-          else
-            version_name="${base_version_name}"
-          fi
-          version_code=$((base_version_code + build_number))
-          echo "version_name=${version_name}" >> "$GITHUB_OUTPUT"
-          echo "version_code=${version_code}" >> "$GITHUB_OUTPUT"
-
       # Use the exact tail calculated before Toolchain packaged the APKs. This avoids
       # a date rollover between the build and publishing jobs.
       - name: Compute publish file stems
@@ -125,8 +85,8 @@ jobs:
           prefix="${{ inputs.artifact_prefix }}"
           channel_segment="${{ inputs.channel_segment }}"
           {
-            echo "external_arm64=$(python3 scripts/ci_apk_stem.py "${prefix}" external arm64-v8a "${channel_segment}" "${tail}")"
-            echo "builtin_arm64=$(python3 scripts/ci_apk_stem.py "${prefix}" builtin arm64-v8a "${channel_segment}" "${tail}")"
+            echo "external_arm64=$(python3 scripts/android/ci_apk_stem.py "${prefix}" external arm64-v8a "${channel_segment}" "${tail}")"
+            echo "builtin_arm64=$(python3 scripts/android/ci_apk_stem.py "${prefix}" builtin arm64-v8a "${channel_segment}" "${tail}")"
           } >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes
@@ -142,7 +102,7 @@ jobs:
           if [ "${{ inputs.channel }}" = "stable" ]; then
             mode="changelog"
           fi
-          python3 scripts/ci_release_notes.py \
+          python3 scripts/release/ci_release_notes.py \
             --mode "${mode}" \
             --tag "${{ inputs.release_tag }}" \
             --sha "$GITHUB_SHA" > "$notes_file"
@@ -156,8 +116,8 @@ jobs:
         run: |
           set -eu
           mkdir -p publish
-          version_name="${{ steps.version.outputs.version_name }}"
-          version_code="${{ steps.version.outputs.version_code }}"
+          version_name="${{ fromJSON(inputs.version).name }}"
+          version_code="${{ fromJSON(inputs.version).code }}"
           stem_external="${{ steps.stem.outputs.external_arm64 }}"
           stem_builtin="${{ steps.stem.outputs.builtin_arm64 }}"
           release_url="https://github.com/${{ github.repository }}/releases/tag/${{ inputs.release_tag }}"

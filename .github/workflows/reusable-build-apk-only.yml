@@ -23,16 +23,9 @@ on:
         required: false
         type: string
         default: "release"
-      build_hash:
-        description: "Commit sha of the build; first 8 chars go into versionName (<base>[.<branch>].<hash8>)."
-        required: false
+      version:
+        required: true
         type: string
-        default: ""
-      build_branch:
-        description: "Branch name; normalized (lowercase, [^a-z0-9] runs -> '-') into the versionName branch segment."
-        required: false
-        type: string
-        default: ""
       kernel_channel:
         description: "Kernel channel id selected from build/native/kernels/<id> for the bundled core; empty uses jniLibs/arm64-v8a."
         required: false
@@ -52,31 +45,20 @@ jobs:
     name: Prepare Build Meta
     runs-on: ubuntu-26.04
     outputs:
-      build_number: ${{ steps.build_number.outputs.value }}
       apk_name_tail: ${{ steps.apk_name.outputs.tail }}
       channel_segment: ${{ steps.apk_name.outputs.channel_segment }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Compute build number
-        id: build_number
-        shell: bash
-        run: echo "value=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
-
       - name: Compute APK output name
         id: apk_name
         shell: bash
         env:
-          BUILD_HASH: ${{ inputs.build_hash }}
+          BUILD_HASH: ${{ fromJSON(inputs.version).hash }}
         run: |
           set -eu
           if [ -n "${BUILD_HASH}" ]; then
             tail="$(TZ=Asia/Shanghai date +%y.%m.%d)"
           else
-            tail="$(grep '^project.version.name=' product.properties | cut -d= -f2-)"
+            tail="${{ fromJSON(inputs.version).base }}"
           fi
           case "${{ inputs.channel }}" in
             pr) channel_segment="${{ inputs.channel }}" ;;
@@ -87,6 +69,9 @@ jobs:
           echo "channel_segment=${channel_segment}" >> "$GITHUB_OUTPUT"
 
   build-variant:
+    defaults:
+      run:
+        working-directory: android
     name: APK (${{ matrix.variant }})
     needs: prepare-build
     runs-on: ubuntu-26.04
@@ -131,6 +116,7 @@ jobs:
         uses: actions/download-artifact@v8.0.2
         with:
           name: native-${{ inputs.channel }}
+          path: android
 
       - name: Verify native and geo inputs
         shell: bash
@@ -183,9 +169,9 @@ jobs:
       - name: Package and verify APK
         shell: bash
         env:
-          BUILD_NUMBER: ${{ needs.prepare-build.outputs.build_number }}
-          BUILD_HASH: ${{ inputs.build_hash }}
-          BUILD_BRANCH: ${{ inputs.build_branch }}
+          BUILD_NUMBER: ${{ fromJSON(inputs.version).number }}
+          BUILD_HASH: ${{ fromJSON(inputs.version).hash }}
+          BUILD_BRANCH: ${{ fromJSON(inputs.version).branch }}
           KERNEL_CHANNEL: ${{ inputs.kernel_channel }}
         run: |
           set -eu
@@ -197,7 +183,7 @@ jobs:
           mkdir -p apk-stage
           rm -f apk-stage/*.apk "${apk_output_dir}"/*.apk
 
-          ./gradlew "package${suffix}" --no-daemon \
+          sh ./gradlew "package${suffix}" --no-daemon \
             -Pupdate.channel="${{ inputs.channel }}" \
             -Pupdate.tag="${{ inputs.release_tag }}" \
             -Pupdate.metaAssetName="${{ inputs.meta_asset_name }}" \
@@ -213,13 +199,15 @@ jobs:
           variant_name="${{ matrix.variant }}"
           built_apks=("${apk_output_dir}"/*-${variant_name}-*.apk)
           test "${#built_apks[@]}" -eq 1
+          jq -e --arg name "${{ fromJSON(inputs.version).name }}" --argjson code "${{ fromJSON(inputs.version).code }}" \
+            '.versionName == $name and .versionCode == $code and .signed' "${built_apks[0]}.json"
           cp "${built_apks[0]}" apk-stage/
 
       - name: Upload variant APK artifact
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ inputs.raw_apk_artifact_name }}-${{ matrix.variant }}
-          path: apk-stage/*.apk
+          path: android/apk-stage/*.apk
           if-no-files-found: error
           compression-level: 0
 

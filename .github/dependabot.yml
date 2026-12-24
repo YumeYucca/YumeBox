@@ -1,6 +1,6 @@
 version: 2
 
-# Kotlin dependencies are declared in gradle/libs.versions.toml. Dependabot's
+# Kotlin dependencies are declared in android/gradle/libs.versions.toml. Dependabot's
 # Gradle updater requires a Gradle build, so this repository intentionally does
 # not register a Gradle ecosystem; keep the Toolchain catalog updated here or
 # through a catalog-aware updater.
@@ -22,7 +22,7 @@ updates:
           - "*"
 
   - package-ecosystem: cargo
-    directory: /lib/native/rust
+    directory: /android/lib/native/rust
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
@@ -37,7 +37,9 @@ updates:
           - "*"
 
   - package-ecosystem: gomod
-    directory: /kernel/adapters/mihomo
+    directories:
+      - /android/kernel/adapters/mihomo
+      - /desktop
     schedule:
       interval: weekly
     open-pull-requests-limit: 10

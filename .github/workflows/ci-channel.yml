@@ -7,6 +7,12 @@ on:
       - "**.md"
       - "docs/**"
       - "website/**"
+      - "analytics/**"
+      - "desktop/**"
+      - "scripts/desktop/**"
+      - "scripts/release/assets.py"
+      - ".github/workflows/ci-desktop.yml"
+      - ".github/workflows/reusable-build-desktop.yml"
       - ".gitignore"
   schedule:
     # Weekly nightlies at 02:00 Monday Asia/Shanghai; push builds still publish immediately.
@@ -21,16 +27,9 @@ permissions:
   contents: write
   packages: read
 
-# Version counter N = commit count of the built commit (`git rev-list --count HEAD`),
-# computed inside reusable-build-apk-only.yml / reusable-prepare-publish.yml after their
-# fetch-depth:0 checkouts - no build_number input is passed from here anymore. versionCode
-# = project.version.code (product.properties) + N, one formula shared by channel, PR and
-# official release builds, so releases get unique versionCodes in the same sequence as
-# channel packages. Unlike the retired run_number scheme this survives workflow-file
-# renames, and it stays monotonic vs already-published packages because the commit count
-# grows with every commit and is >= the number of pushes >= run_number. If history is ever
-# rewritten so the count shrinks, bump project.version.code above the last published versionCode.
 jobs:
+  version:
+    uses: ./.github/workflows/reusable-version.yml
   validate-channel:
     name: "00 · Validate (arm64-v8a)"
     runs-on: ubuntu-26.04
@@ -41,24 +40,24 @@ jobs:
 
       - name: Check module graph and layering
         shell: bash
-        run: python3 scripts/check_architecture.py
+        run: python3 scripts/android/check_architecture.py
 
       - name: Verify channel build contract
         shell: bash
         run: |
           set -eu
-          test "$(awk -F= '$1 == "abi.app.list" { print $2 }' kernel.properties)" = "arm64-v8a"
+          test "$(awk -F= '$1 == "abi.app.list" { print $2 }' android/kernel.properties)" = "arm64-v8a"
 
-          test -f scripts/native-build.py
-          test -f scripts/native/cli.py
-          test -f scripts/native/go_core.py
-          test -f kernel/adapters/mihomo/native/entry.go
-          test -f kernel/adapters/mihomo/go.mod
-          test -f kernel/shell/CMakeLists.txt
-          test -f kernel/shell/shell.c
-          test -f kernel/abi/kernel_abi.h
-          test -f kernel/channels.json
-          test -f kernel.properties
+          test -f scripts/android/native-build.py
+          test -f scripts/android/native/cli.py
+          test -f scripts/android/native/go_core.py
+          test -f android/kernel/adapters/mihomo/native/entry.go
+          test -f android/kernel/adapters/mihomo/go.mod
+          test -f android/kernel/shell/CMakeLists.txt
+          test -f android/kernel/shell/shell.c
+          test -f android/kernel/abi/kernel_abi.h
+          test -f android/kernel/channels.json
+          test -f android/kernel.properties
           # Character classes keep this pattern from matching its own line here.
           ! grep -Eq 'channel:[[:space:]]*smart|YumeBox[-]smart' .github/workflows/ci-channel.yml
 
@@ -123,6 +122,7 @@ jobs:
   build-apk-pre-app:
     name: "05 · APK (Pre)"
     needs:
+      - version
       - bundle-native-pre
       - prebuild-modules-pre
     uses: ./.github/workflows/reusable-build-apk-only.yml
@@ -133,8 +133,7 @@ jobs:
       meta_asset_name: YumeBox-pre-meta.json
       raw_apk_artifact_name: apk-raw-pre-app
       build_type: release
-      build_hash: ${{ github.sha }}
-      build_branch: ${{ github.ref_name }}
+      version: ${{ needs.version.outputs.version }}
       kernel_channel: alpha
     secrets: inherit
 
@@ -167,6 +166,7 @@ jobs:
   prepare-publish-pre-app:
     name: "06 · Publish (Pre)"
     needs:
+      - version
       - build-apk-pre-app
       - verify-native-bundle
     uses: ./.github/workflows/reusable-prepare-publish.yml
@@ -176,8 +176,7 @@ jobs:
       release_tag: Pre-release
       meta_asset_name: YumeBox-pre-meta.json
       raw_apk_artifact_name: apk-raw-pre-app
-      build_hash: ${{ github.sha }}
-      build_branch: ${{ github.ref_name }}
+      version: ${{ needs.version.outputs.version }}
       apk_name_tail: ${{ needs.build-apk-pre-app.outputs.apk_name_tail }}
       publish_meta_artifact_name: publish-meta-pre-app
       update_public_base_url: ${{ vars.R2_PUBLIC_BASE_URL }}

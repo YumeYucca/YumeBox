@@ -91,7 +91,7 @@ jobs:
         shell: bash
         run: |
           set -eu
-          python3 scripts/publish_r2.py \
+          python3 scripts/release/publish_r2.py \
             --channel "${CHANNEL}" \
             --meta-dir meta \
             --apk-dir apk \

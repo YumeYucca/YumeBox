@@ -22,6 +22,9 @@ jobs:
     env:
       GITHUB_ACTOR: ${{ github.actor }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        working-directory: android
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -42,4 +45,4 @@ jobs:
           printf 'gpr.user=%s\ngpr.key=%s\n' "${GITHUB_ACTOR}" "${GITHUB_TOKEN}" > local.properties
 
       - name: Publish API package
-        run: ./gradlew :api:publish --no-daemon "-Papi.version=${{ inputs.version }}"
+        run: sh ./gradlew :api:publish --no-daemon "-Papi.version=${{ inputs.version }}"

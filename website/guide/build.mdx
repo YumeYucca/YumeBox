@@ -184,7 +184,7 @@ ASN.mmdb.xz
 
 ## 构建 APK
 
-构建命令为 `./gradlew packageDebug` 或 `./gradlew packageRelease`。PowerShell 中含点的 `-P` 参数需要用单引号包裹。
+构建命令为 `sh ./gradlew packageDebug` 或 `sh ./gradlew packageRelease`。PowerShell 中含点的 `-P` 参数需要用单引号包裹。
 
 ### 选择内核
 
@@ -192,7 +192,7 @@ ASN.mmdb.xz
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pkernel.channel=ebpf
+  sh ./gradlew packageRelease -Pkernel.channel=ebpf
   ```
 
   ```powershell Windows PowerShell
@@ -213,8 +213,8 @@ ASN.mmdb.xz
 python ../scripts/android/native-build.py --all --channel alpha
 python ../scripts/android/sync_kernel.py ebpf
 python ../scripts/android/native-build.py --core --channel ebpf
-./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
-./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
+sh ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
 
 ### Debug
@@ -223,8 +223,8 @@ Debug 适合本地安装和调试，默认不内置 Geo：
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageDebug
-  ./gradlew packageDebug -Pgeo.bundle=true
+  sh ./gradlew packageDebug
+  sh ./gradlew packageDebug -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell
@@ -239,8 +239,8 @@ Release 会构建 loader DEX 并封装 payload，需要先完成下文的签名�
 
 <CodeGroup>
   ```bash Linux / macOS
-  ./gradlew packageRelease -Pgeo.bundle=false
-  ./gradlew packageRelease -Pgeo.bundle=true
+  sh ./gradlew packageRelease -Pgeo.bundle=false
+  sh ./gradlew packageRelease -Pgeo.bundle=true
   ```
 
   ```powershell Windows PowerShell

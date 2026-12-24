@@ -7,6 +7,12 @@ on:
       - "**.md"
       - "docs/**"
       - "website/**"
+      - "analytics/**"
+      - "desktop/**"
+      - "scripts/desktop/**"
+      - "scripts/release/assets.py"
+      - ".github/workflows/ci-desktop.yml"
+      - ".github/workflows/reusable-build-desktop.yml"
 
 concurrency:
   group: pr-ci-${{ github.event.pull_request.number }}
@@ -17,6 +23,8 @@ permissions:
   packages: read
 
 jobs:
+  version:
+    uses: ./.github/workflows/reusable-version.yml
   # The module graph is the only enforcement of the layering, so it is checked before any build starts.
   architecture:
     name: Architecture
@@ -28,7 +36,7 @@ jobs:
 
       - name: Check module graph and layering
         shell: bash
-        run: python3 scripts/check_architecture.py
+        run: python3 scripts/android/check_architecture.py
 
   # Prebuild Java/Kotlin & module resources in parallel with the native build jobs.
   prebuild-modules-pr:
@@ -66,14 +74,10 @@ jobs:
       kernel_channel: alpha
     secrets: inherit
 
-  # PR builds use the same versionCode formula as channel and release builds: epoch
-  # (project.version.code in product.properties) + `git rev-list --count HEAD`, computed
-  # inside reusable-build-apk-only.yml / reusable-prepare-publish.yml (the count covers the
-  # PR merge commit's whole parent chain). The commit hash in versionName (and the PR
-  # number in the release tag) additionally identifies the build.
   build-apk-pr-app:
     name: APK (PR)
     needs:
+      - version
       - bundle-native-pr
       - prebuild-modules-pr
     uses: ./.github/workflows/reusable-build-apk-only.yml
@@ -84,8 +88,7 @@ jobs:
       meta_asset_name: YumeBox-pr-meta.json
       raw_apk_artifact_name: apk-raw-pr-app
       build_type: debug
-      build_hash: ${{ github.event.pull_request.head.sha }}
-      build_branch: ${{ github.event.pull_request.head.ref }}
+      version: ${{ needs.version.outputs.version }}
       kernel_channel: alpha
     secrets: inherit
 

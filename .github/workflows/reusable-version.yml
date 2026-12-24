@@ -1,0 +1,35 @@
+name: Product version
+
+on:
+  workflow_call:
+    inputs:
+      stable:
+        type: boolean
+        default: false
+    outputs:
+      version:
+        value: ${{ jobs.resolve.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-26.04
+    outputs:
+      version: ${{ steps.identity.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: identity
+        env:
+          STABLE: ${{ inputs.stable }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$STABLE" = true ]]; then
+            python3 scripts/version.py --ci
+          else
+            python3 scripts/version.py --ci --branch="$BRANCH" --hash="$COMMIT"
+          fi

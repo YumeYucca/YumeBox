@@ -24,6 +24,9 @@ jobs:
       # this to rust_builder.py so the pin actually reaches cargo.
       # See https://github.com/rust-lang/rust/issues/165263
       RUST_NIGHTLY: nightly-2026-12-09
+    defaults:
+      run:
+        working-directory: android
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -47,12 +50,12 @@ jobs:
       - name: Apply Go patches
         run: |
           cd "$(go env GOROOT)"
-          for p in "$GITHUB_WORKSPACE"/kernel/patches/go-stdlib/*.patch; do patch -p1 < "$p"; done
+          for p in "$GITHUB_WORKSPACE"/android/kernel/patches/go-stdlib/*.patch; do patch -p1 < "$p"; done
 
       - name: Setup Rust
         # nightly + rust-src: the rust build uses -Zbuild-std and
         # -Cpanic=immediate-abort to shrink liboverride.so (~18%), see
-        # RustBuilder in scripts/native_build/rust_builder.py.
+        # RustBuilder in scripts/android/native/rust_builder.py.
         # Pin a fixed nightly now that rust-lang/rust#165263 is closed. Keep this date
         # until the Boa Android build is verified with a newer compiler.
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly
@@ -69,8 +72,8 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
-            lib/native/rust/target/
-          key: ${{ runner.os }}-rust-v2-${{ inputs.abi }}-${{ hashFiles('lib/native/rust/**/Cargo.lock') }}
+            android/lib/native/rust/target/
+          key: ${{ runner.os }}-rust-v2-${{ inputs.abi }}-${{ hashFiles('android/lib/native/rust/**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-rust-v2-${{ inputs.abi }}-
             ${{ runner.os }}-rust-v2-
@@ -125,7 +128,7 @@ jobs:
 
       - name: Sync kernel
         run: |
-          python3 scripts/sync_kernel.py "${{ inputs.kernel_channel }}"
+          python3 ../scripts/android/sync_kernel.py "${{ inputs.kernel_channel }}"
 
       - name: Verify Rust sources
         run: |
@@ -140,7 +143,7 @@ jobs:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ steps.native-config.outputs.ndk_version }}
           RUSTUP_TOOLCHAIN: ${{ env.RUST_NIGHTLY }}
-        run: python3 scripts/native-build.py --core --channel "${{ inputs.kernel_channel }}" --rust --compat --loader
+        run: python3 ../scripts/android/native-build.py --core --channel "${{ inputs.kernel_channel }}" --rust --compat --loader
 
       - name: Verify native outputs
         shell: bash
@@ -159,12 +162,12 @@ jobs:
         with:
           name: native-${{ inputs.channel }}-${{ inputs.abi }}
           path: |
-            jniLibs/${{ inputs.abi }}/libmihomo.so
-            jniLibs/${{ inputs.abi }}/libpreview.so
-            jniLibs/${{ inputs.abi }}/libmihomocore.so
-            jniLibs/${{ inputs.abi }}/liboverride.so
-            jniLibs/${{ inputs.abi }}/libcompat.so
-            jniLibs/${{ inputs.abi }}/libloader.so
-            jniLibs/${{ inputs.abi }}/core-version.properties
-            build/native/kernels/${{ inputs.kernel_channel }}
+            android/jniLibs/${{ inputs.abi }}/libmihomo.so
+            android/jniLibs/${{ inputs.abi }}/libpreview.so
+            android/jniLibs/${{ inputs.abi }}/libmihomocore.so
+            android/jniLibs/${{ inputs.abi }}/liboverride.so
+            android/jniLibs/${{ inputs.abi }}/libcompat.so
+            android/jniLibs/${{ inputs.abi }}/libloader.so
+            android/jniLibs/${{ inputs.abi }}/core-version.properties
+            android/build/native/kernels/${{ inputs.kernel_channel }}
           if-no-files-found: error
