@@ -38,6 +38,18 @@ type Store struct {
 }
 
 func Directory() (string, error) {
+	if runtime.GOOS == "windows" {
+		exe, err := os.Executable()
+		if err != nil {
+			return "", err
+		}
+		dir := filepath.Dir(exe)
+		if marker, err := os.Stat(filepath.Join(dir, "portable.txt")); err == nil && marker.Mode().IsRegular() {
+			return filepath.Join(dir, "data"), nil
+		} else if err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
 	if runtime.GOOS == "linux" {
 		root := os.Getenv("XDG_DATA_HOME")
 		if !filepath.IsAbs(root) {

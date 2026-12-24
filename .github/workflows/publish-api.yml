@@ -18,16 +18,16 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-26.04
-    env:
-      GITHUB_ACTOR: ${{ github.actor }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: android
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Java
         uses: actions/setup-java@v6.3.0
@@ -38,11 +38,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
 
-      - name: Configure local.properties
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf 'gpr.user=%s\ngpr.key=%s\n' "${GITHUB_ACTOR}" "${GITHUB_TOKEN}" > local.properties
-
       - name: Publish API package
-        run: sh ./gradlew :api:publish --no-daemon "-Papi.version=${{ inputs.version }}"
+        env:
+          API_VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$API_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$ ]]
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GITHUB_ACTOR" "$GITHUB_TOKEN" > local.properties
+          sh ./gradlew :api:publish --no-daemon "-Papi.version=$API_VERSION"

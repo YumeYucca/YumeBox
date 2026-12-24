@@ -2,103 +2,26 @@ name: Pull Request
 
 on:
   pull_request:
-    branches: [ "Yume", "Moe", "Dev" ]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "website/**"
-      - "analytics/**"
-      - "desktop/**"
-      - "scripts/desktop/**"
-      - "scripts/release/assets.py"
-      - ".github/workflows/ci-desktop.yml"
-      - ".github/workflows/reusable-build-desktop.yml"
-
-concurrency:
-  group: pr-ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
   packages: read
 
+concurrency:
+  group: pr-${{ github.event.number }}
+  cancel-in-progress: true
+
 jobs:
-  version:
-    uses: ./.github/workflows/reusable-version.yml
-  # The module graph is the only enforcement of the layering, so it is checked before any build starts.
-  architecture:
-    name: Architecture
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
+  dependencies:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5.0.1
 
-      - name: Check module graph and layering
-        shell: bash
-        run: python3 scripts/android/check_architecture.py
-
-  # Prebuild Java/Kotlin & module resources in parallel with the native build jobs.
-  prebuild-modules-pr:
-    name: Prebuild Modules (PR)
-    uses: ./.github/workflows/reusable-prebuild-modules.yml
+  packages:
+    if: contains(fromJSON('["Yume","Moe","Dev"]'), github.base_ref)
+    uses: ./.github/workflows/reusable-package.yml
     with:
       channel: pr
-      build_type: debug
-    secrets: inherit
-
-  build-geo-pr:
-    name: Geo (PR)
-    uses: ./.github/workflows/reusable-build-geo.yml
-    with:
-      channel: pr
-    secrets: inherit
-
-  build-native-abi-pr-arm64-v8a:
-    name: Native v8a (PR)
-    uses: ./.github/workflows/reusable-build-native-abi.yml
-    with:
-      channel: pr
-      kernel_channel: alpha
-      abi: arm64-v8a
-    secrets: inherit
-
-  bundle-native-pr:
-    name: Bundle (PR)
-    needs:
-      - build-geo-pr
-      - build-native-abi-pr-arm64-v8a
-    uses: ./.github/workflows/reusable-bundle-native.yml
-    with:
-      channel: pr
-      kernel_channel: alpha
-    secrets: inherit
-
-  build-apk-pr-app:
-    name: APK (PR)
-    needs:
-      - version
-      - bundle-native-pr
-      - prebuild-modules-pr
-    uses: ./.github/workflows/reusable-build-apk-only.yml
-    with:
-      channel: pr
-      module: app
-      release_tag: pr-${{ github.event.pull_request.number }}
-      meta_asset_name: YumeBox-pr-meta.json
-      raw_apk_artifact_name: apk-raw-pr-app
-      build_type: debug
-      version: ${{ needs.version.outputs.version }}
-      kernel_channel: alpha
-    secrets: inherit
-
-  # PR builds validate the APK matrix but intentionally do not publish direct
-  # installer artifacts. Fork-run intermediates simply age out because their
-  # read-only GITHUB_TOKEN cannot delete artifacts.
-  cleanup-artifacts:
-    name: Cleanup
-    needs: build-apk-pr-app
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    permissions:
-      actions: write
-    uses: ./.github/workflows/reusable-cleanup-artifacts.yml

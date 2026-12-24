@@ -1,0 +1,108 @@
+name: Package YumeBox
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        required: true
+        type: string
+    outputs:
+      version:
+        value: ${{ jobs.plan.outputs.version }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve one build identity for every runner
+        id: version
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case "$CHANNEL" in
+            stable) python3 scripts/version.py --ci ;;
+            nightly|pr) python3 scripts/version.py --ci --branch="$BRANCH" --hash="$COMMIT" ;;
+            *) exit 1 ;;
+          esac
+      - name: Refuse an existing stable tag before packaging or notifying
+        if: inputs.channel == 'stable'
+        env:
+          TAG: v${{ fromJSON(steps.version.outputs.version).base }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            echo "::error::Tag $TAG already exists; bump product.properties before releasing."
+            exit 1
+          fi
+      - name: Check Android module boundaries and ABI contract
+        run: |
+          python3 scripts/android/check_architecture.py
+          grep -Fxq 'abi.app.list=arm64-v8a' android/kernel.properties
+
+  geo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6.1.0
+        with:
+          path: build/geo
+          key: geo-${{ hashFiles('scripts/geo.py') }}
+      - name: Verify all three pinned databases
+        run: python3 scripts/geo.py
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: geo-raw
+          path: |
+            build/geo/geoip.metadb
+            build/geo/geosite.dat
+            build/geo/GeoLite2-ASN.mmdb
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
+  native:
+    needs: plan
+    uses: ./.github/workflows/reusable-build-native-abi.yml
+
+  desktop:
+    needs: [plan, geo]
+    uses: ./.github/workflows/reusable-build-desktop.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
+  android:
+    needs: [plan, native, geo]
+    uses: ./.github/workflows/reusable-build-apk-only.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      channel: ${{ inputs.channel }}
+    secrets: inherit
+
+  bot-api:
+    if: inputs.channel != 'pr' && github.event_name != 'pull_request'
+    needs: plan
+    uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
+
+  telegram:
+    if: inputs.channel != 'pr' && github.event_name != 'pull_request'
+    needs: [plan, bot-api, android, desktop]
+    uses: ./.github/workflows/reusable-notify-telegram.yml
+    with:
+      channel: ${{ inputs.channel }}
+      version: ${{ needs.plan.outputs.version }}
+    secrets: inherit

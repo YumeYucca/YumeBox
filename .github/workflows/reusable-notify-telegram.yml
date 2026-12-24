@@ -1,150 +1,58 @@
-name: Notify Telegram
+name: Telegram · all platforms
 
 on:
   workflow_call:
     inputs:
+      version:
+        type: string
+        required: true
       channel:
-        required: true
         type: string
-      apk_artifact_name:
-        description: "Exact per-APK artifact/file name for the arm64-v8a APK without bundled geo databases."
         required: true
-        type: string
-      builtin_apk_artifact_name:
-        description: "Exact per-APK artifact/file name for the arm64-v8a APK with bundled geo databases."
-        required: true
-        type: string
-      telegram_title:
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 jobs:
   notify:
-    runs-on: ubuntu-26.04
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: yumebox-telegram
+      cancel-in-progress: false
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
-
-      # archive:false artifacts use the publish file name directly. Download both APK variants;
-      # the date/version segment was stamped once by prepare-publish and is passed in as output.
-      - name: Download arm64-v8a APK artifact (external geo)
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: ${{ inputs.apk_artifact_name }}
-          path: publish
-
-      - name: Download arm64-v8a APK artifact (builtin geo)
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: ${{ inputs.builtin_apk_artifact_name }}
-          path: publish
-
-      - name: Check upload availability
-        id: check_upload
-        shell: bash
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-        run: |
-          if [ -n "${BOT_TOKEN}" ] \
-            && [ -n "${CHAT_ID}" ] \
-            && [ -n "${TELEGRAM_API_ID}" ] \
-            && [ -n "${TELEGRAM_API_HASH}" ]; then
-            echo "UPLOAD=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "UPLOAD=false" >> "$GITHUB_OUTPUT"
-            echo "Telegram upload skipped: BOT_TOKEN, CHAT_ID, TELEGRAM_API_ID and TELEGRAM_API_HASH are all required."
-          fi
-
-      - name: Download Telegram Bot API binary
-        if: steps.check_upload.outputs.UPLOAD == 'true'
-        uses: actions/download-artifact@v8.0.2
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: telegram-bot-api-server
-          path: telegram-bot-api-install
-
-      # The Bot API binary links against the system OpenSSL, which the runner image provides.
-      - name: Verify Telegram Bot API server
-        if: steps.check_upload.outputs.UPLOAD == 'true'
-        run: |
-          set -eu
-          export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
-          chmod +x telegram-bot-api-install/bin/telegram-bot-api
-          test -x telegram-bot-api-install/bin/telegram-bot-api
-          telegram-bot-api-install/bin/telegram-bot-api --help >/dev/null
-
-      - name: Start local Telegram Bot API server
-        if: steps.check_upload.outputs.UPLOAD == 'true'
+          path: bot
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: publish
+      - name: Send verified files from disk via the local Bot API
+        shell: bash
         env:
+          YUME_VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          MESSAGE_THREAD_ID: ${{ vars.MESSAGE_THREAD_ID }}
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
-          set -eu
-          export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
-          mkdir -p "$RUNNER_TEMP/telegram-bot-api-data" "$RUNNER_TEMP/telegram-bot-api-temp"
-          telegram-bot-api-install/bin/telegram-bot-api \
-            --local \
-            --http-port=8081 \
-            --dir="$RUNNER_TEMP/telegram-bot-api-data" \
-            --temp-dir="$RUNNER_TEMP/telegram-bot-api-temp" \
-            >"$RUNNER_TEMP/telegram-bot-api.log" 2>&1 &
-          server_pid=$!
-          echo "TELEGRAM_BOT_API_PID=${server_pid}" >> "$GITHUB_ENV"
-
-          attempt=1
-          while [ "${attempt}" -le 30 ]; do
-            if ! kill -0 "${server_pid}" 2>/dev/null; then
-              cat "$RUNNER_TEMP/telegram-bot-api.log"
-              exit 1
-            fi
-            if curl --silent --show-error --output /dev/null http://127.0.0.1:8081/; then
-              exit 0
-            fi
-            attempt=$((attempt + 1))
-            sleep 1
-          done
-
-          cat "$RUNNER_TEMP/telegram-bot-api.log"
-          exit 1
-
-      - name: Install Python dependencies
-        if: steps.check_upload.outputs.UPLOAD == 'true'
-        run: python3 -m pip install --quiet --disable-pip-version-check requests
-
-      - name: Upload to Telegram
-        if: steps.check_upload.outputs.UPLOAD == 'true'
-        env:
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          TITLE: ${{ inputs.telegram_title }}
-          BRANCH: ${{ github.ref_name }}
-          WORKFLOW_NAME: ${{ github.workflow }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_NUMBER: ${{ github.run_number }}
-          COMMIT_SHA: ${{ github.sha }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          SERVER_URL: ${{ github.server_url }}
-          PUBLISH_DIR: publish
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-          LOGO_PATH: website/images/brand/project-preview.webp
-          BOT_API_BASE_URL: http://127.0.0.1:8081
-        run: python3 "$GITHUB_WORKSPACE/scripts/release/yumebot.py"
-
-      - name: Stop local Telegram Bot API server
-        if: always() && steps.check_upload.outputs.UPLOAD == 'true'
-        run: |
-          if [ -n "${TELEGRAM_BOT_API_PID:-}" ]; then
-            kill "$TELEGRAM_BOT_API_PID" 2>/dev/null || true
-            wait "$TELEGRAM_BOT_API_PID" 2>/dev/null || true
-          fi
-          if [ -f "$RUNNER_TEMP/telegram-bot-api.log" ]; then
-            cat "$RUNNER_TEMP/telegram-bot-api.log"
-          fi
+          : "${BOT_TOKEN:?}" "${CHAT_ID:?}" "${TELEGRAM_API_ID:?}" "${TELEGRAM_API_HASH:?}"
+          chmod +x bot/telegram-bot-api
+          mkdir -p "$RUNNER_TEMP/bot-data" "$RUNNER_TEMP/bot-temp"
+          bot/telegram-bot-api --local --http-ip-address=127.0.0.1 --http-port=8081 \
+            --dir="$RUNNER_TEMP/bot-data" --temp-dir="$RUNNER_TEMP/bot-temp" \
+            > "$RUNNER_TEMP/telegram.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -sS --retry 20 --retry-connrefused --retry-delay 1 --max-time 3 -o /dev/null http://127.0.0.1:8081/
+          kill -0 "$server"
+          python3 scripts/release/yumebot.py

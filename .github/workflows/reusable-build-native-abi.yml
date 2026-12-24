@@ -1,173 +1,111 @@
-name: Build Native
+name: Android native · arm64-v8a
 
 on:
   workflow_call:
-    inputs:
-      channel:
-        required: true
-        type: string
-      kernel_channel:
-        required: true
-        type: string
-      abi:
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-26.04
-    env:
-      # Single source of truth for the Rust toolchain; the native build step forwards
-      # this to rust_builder.py so the pin actually reaches cargo.
-      # See https://github.com/rust-lang/rust/issues/165263
-      RUST_NIGHTLY: nightly-2026-12-09
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [core, runtime]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: android
+        shell: bash
+    env:
+      RUST_NIGHTLY: nightly-2026-12-09
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
-
-      - name: Validate ABI
-        run: test "${{ inputs.abi }}" = "arm64-v8a"
-
-      - name: Setup Go
-        uses: actions/setup-go@v7.1.0
+          persist-credentials: false
+      - uses: android-actions/setup-android@v4.0.4
         with:
-          go-download-base-url: 'https://github.com/MetaCubeX/go/releases/download/build'
-          go-version: '1.27'
-          # No go.mod at the repo root (modules live in kernel/adapters/mihomo + the later-synced
-          # mihomo tree), so setup-go's dependency cache can't resolve one — disable it to
-          # drop the "Restore cache failed: ... go.mod" warning. Go module caching, if ever
-          # wanted, would need an explicit actions/cache keyed on the real go.sum paths.
-          cache: false
-
-      - name: Apply Go patches
+          packages: ''
+      - id: ndk
         run: |
-          cd "$(go env GOROOT)"
-          for p in "$GITHUB_WORKSPACE"/android/kernel/patches/go-stdlib/*.patch; do patch -p1 < "$p"; done
+          version=$(awk -F= '$1 == "android.ndkVersion" { print $2 }' kernel.properties)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$version" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ${{ env.ANDROID_NDK_HOME }}
+          key: ndk-linux-${{ steps.ndk.outputs.version }}
+      - name: Prepare NDK and host tools
+        env:
+          NDK_VERSION: ${{ steps.ndk.outputs.version }}
+        run: |
+          if [[ ! -f "$ANDROID_NDK_HOME/source.properties" ]]; then sdkmanager "ndk;$NDK_VERSION"; fi
+          printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_SDK_ROOT" "$ANDROID_NDK_HOME" > local.properties
+          cmake --version
+          ninja --version
 
-      - name: Setup Rust
-        # nightly + rust-src: the rust build uses -Zbuild-std and
-        # -Cpanic=immediate-abort to shrink liboverride.so (~18%), see
-        # RustBuilder in scripts/android/native/rust_builder.py.
-        # Pin a fixed nightly now that rust-lang/rust#165263 is closed. Keep this date
-        # until the Boa Android build is verified with a newer compiler.
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly
+      - uses: actions/setup-go@v7.1.0
+        if: matrix.component == 'core'
+        with:
+          go-download-base-url: https://github.com/MetaCubeX/go/releases/download/build
+          go-version: '1.27'
+          cache: false
+      - uses: actions/cache@v6.1.0
+        if: matrix.component == 'core'
+        with:
+          path: |
+            ~/go/pkg/mod
+            android/build/go-cache
+          key: android-go-1.27-${{ hashFiles('android/kernel/adapters/mihomo/go.sum', 'android/kernel/patches/**', 'android/kernel.properties') }}
+          restore-keys: android-go-1.27-
+      - name: Build Mihomo Alpha and PIE shells
+        if: matrix.component == 'core'
+        run: |
+          for patch in kernel/patches/go-stdlib/*.patch; do patch -d "$(go env GOROOT)" -p1 < "$patch"; done
+          python3 ../scripts/android/sync_kernel.py alpha
+          python3 ../scripts/android/native-build.py --core --channel alpha
+          test -s build/native/kernels/alpha/core-version.properties
+          test -s build/native/kernels/alpha/kernel.properties
+          cmp jniLibs/arm64-v8a/libmihomocore.so build/native/kernels/alpha/arm64-v8a/libmihomocore.so
+          for file in libmihomo.so libpreview.so libmihomocore.so core-version.properties; do test -s "jniLibs/arm64-v8a/$file"; done
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        if: matrix.component == 'runtime'
         with:
           toolchain: ${{ env.RUST_NIGHTLY }}
           targets: aarch64-linux-android
           components: rust-src
-
-      - name: Cache Rust
-        uses: actions/cache@v6.1.0
+      - uses: actions/cache@v6.1.0
+        if: matrix.component == 'runtime'
         with:
           path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            android/lib/native/rust/target/
-          key: ${{ runner.os }}-rust-v2-${{ inputs.abi }}-${{ hashFiles('android/lib/native/rust/**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-rust-v2-${{ inputs.abi }}-
-            ${{ runner.os }}-rust-v2-
-
-      - name: Install cargo-ndk
-        run: |
-          if ! command -v cargo-ndk >/dev/null 2>&1; then
-            cargo install cargo-ndk
-          fi
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4.0.4 # v4.0.4
-        with:
-          packages: ""
-
-      - name: Read native toolchain version
-        id: native-config
-        run: |
-          version="$(awk -F= '$1 == "android.ndkVersion" { print $2 }' kernel.properties)"
-          test -n "$version"
-          echo "ndk_version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Cache NDK
-        id: cache-ndk
-        uses: actions/cache@v6.1.0
-        with:
-          path: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ steps.native-config.outputs.ndk_version }}
-          key: ${{ runner.os }}-ndk-${{ steps.native-config.outputs.ndk_version }}-v4
-          restore-keys: |
-            ${{ runner.os }}-ndk-${{ steps.native-config.outputs.ndk_version }}-v3-
-
-      - name: Install NDK
-        if: steps.cache-ndk.outputs.cache-hit != 'true'
-        run: sdkmanager "ndk;${{ steps.native-config.outputs.ndk_version }}"
-
-      - name: Configure local.properties
-        run: |
-          echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
-          echo "ndk.dir=${ANDROID_SDK_ROOT}/ndk/${{ steps.native-config.outputs.ndk_version }}" >> local.properties
-
-      - name: Install host build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build patch
-
-      - name: Configure CA bundle
-        run: |
-          set -eu
-          mkdir -p core/src/foss/golang/mihomo/component/ca
-          cp -f /etc/ssl/certs/ca-certificates.crt core/src/foss/golang/mihomo/component/ca/ca-certificates.crt
-          test -s core/src/foss/golang/mihomo/component/ca/ca-certificates.crt
-
-      - name: Sync kernel
-        run: |
-          python3 ../scripts/android/sync_kernel.py "${{ inputs.kernel_channel }}"
-
-      - name: Verify Rust sources
-        run: |
-          test -f lib/native/rust/Cargo.toml
-          test -f pack/native/CMakeLists.txt
-          test -f lib/native/compat/CMakeLists.txt
-
-      - name: Build native libraries for ABI
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/registry
+            ~/.cargo/git/db
+            android/lib/native/rust/target
+          key: android-rust-${{ env.RUST_NIGHTLY }}-${{ steps.ndk.outputs.version }}-${{ hashFiles('android/lib/native/rust/Cargo.lock') }}
+          restore-keys: android-rust-${{ env.RUST_NIGHTLY }}-${{ steps.ndk.outputs.version }}-
+      - name: Build override compiler, loader and compatibility bridge
+        if: matrix.component == 'runtime'
         env:
-          ABI_APP_LIST: ${{ inputs.abi }}
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ steps.native-config.outputs.ndk_version }}
           RUSTUP_TOOLCHAIN: ${{ env.RUST_NIGHTLY }}
-        run: python3 ../scripts/android/native-build.py --core --channel "${{ inputs.kernel_channel }}" --rust --compat --loader
-
-      - name: Verify native outputs
-        shell: bash
         run: |
-          set -eu
-          test -f "jniLibs/${{ inputs.abi }}/libmihomo.so"
-          test -f "jniLibs/${{ inputs.abi }}/libpreview.so"
-          test -f "jniLibs/${{ inputs.abi }}/libmihomocore.so"
-          test -f "jniLibs/${{ inputs.abi }}/liboverride.so"
-          test -f "jniLibs/${{ inputs.abi }}/libcompat.so"
-          test -f "jniLibs/${{ inputs.abi }}/libloader.so"
-          test -f "jniLibs/${{ inputs.abi }}/core-version.properties"
+          if ! command -v cargo-ndk >/dev/null; then cargo install cargo-ndk --locked; fi
+          python3 ../scripts/android/native-build.py --rust --compat --loader
+          for file in liboverride.so libcompat.so libloader.so; do test -s "jniLibs/arm64-v8a/$file"; done
 
-      - name: Upload ABI artifact
-        uses: actions/upload-artifact@v7.0.2
+      - name: Preserve relative paths even for the runtime-only artifact
+        run: |
+          mkdir -p native-stage/jniLibs/arm64-v8a
+          ln jniLibs/arm64-v8a/*.so native-stage/jniLibs/arm64-v8a/
+          if [[ '${{ matrix.component }}' = core ]]; then
+            cp --parents jniLibs/arm64-v8a/core-version.properties build/native/kernels/alpha/*.properties native-stage/
+          fi
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          name: native-${{ inputs.channel }}-${{ inputs.abi }}
-          path: |
-            android/jniLibs/${{ inputs.abi }}/libmihomo.so
-            android/jniLibs/${{ inputs.abi }}/libpreview.so
-            android/jniLibs/${{ inputs.abi }}/libmihomocore.so
-            android/jniLibs/${{ inputs.abi }}/liboverride.so
-            android/jniLibs/${{ inputs.abi }}/libcompat.so
-            android/jniLibs/${{ inputs.abi }}/libloader.so
-            android/jniLibs/${{ inputs.abi }}/core-version.properties
-            android/build/native/kernels/${{ inputs.kernel_channel }}
+          name: native-${{ matrix.component }}
+          path: android/native-stage/
           if-no-files-found: error
+          retention-days: 1

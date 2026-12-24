@@ -1,240 +1,31 @@
-name: CI Channel
+name: Nightly
 
 on:
   push:
-    branches: [ "Yume", "Moe", "Dev" ]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "website/**"
-      - "analytics/**"
-      - "desktop/**"
-      - "scripts/desktop/**"
-      - "scripts/release/assets.py"
-      - ".github/workflows/ci-desktop.yml"
-      - ".github/workflows/reusable-build-desktop.yml"
-      - ".gitignore"
+    branches: [Yume, Moe, Dev]
+    paths-ignore: ['**.md', 'docs/**', 'website/**', 'analytics/**', '.gitignore']
   schedule:
-    # Weekly nightlies at 02:00 Monday Asia/Shanghai; push builds still publish immediately.
-    - cron: "0 18 * * 0"
+    - cron: '0 18 * * 0'
   workflow_dispatch:
 
-concurrency:
-  group: ci-channel-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
-  contents: write
+  contents: read
   packages: read
 
 jobs:
-  version:
-    uses: ./.github/workflows/reusable-version.yml
-  validate-channel:
-    name: "00 · Validate (arm64-v8a)"
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - name: Check module graph and layering
-        shell: bash
-        run: python3 scripts/android/check_architecture.py
-
-      - name: Verify channel build contract
-        shell: bash
-        run: |
-          set -eu
-          test "$(awk -F= '$1 == "abi.app.list" { print $2 }' android/kernel.properties)" = "arm64-v8a"
-
-          test -f scripts/android/native-build.py
-          test -f scripts/android/native/cli.py
-          test -f scripts/android/native/go_core.py
-          test -f android/kernel/adapters/mihomo/native/entry.go
-          test -f android/kernel/adapters/mihomo/go.mod
-          test -f android/kernel/shell/CMakeLists.txt
-          test -f android/kernel/shell/shell.c
-          test -f android/kernel/abi/kernel_abi.h
-          test -f android/kernel/channels.json
-          test -f android/kernel.properties
-          # Character classes keep this pattern from matching its own line here.
-          ! grep -Eq 'channel:[[:space:]]*smart|YumeBox[-]smart' .github/workflows/ci-channel.yml
-
-  # Prebuild Java/Kotlin & module resources in parallel with the native build jobs.
-  prebuild-modules-pre:
-    name: "01 · Prebuild Modules (Pre)"
-    needs: validate-channel
-    uses: ./.github/workflows/reusable-prebuild-modules.yml
+  packages:
+    concurrency:
+      group: nightly-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/reusable-package.yml
     with:
-      channel: pre
-      build_type: release
+      channel: nightly
     secrets: inherit
 
-  # Keep the channel and ABI as matrix inputs even while each has one supported value.
-  # Adding a supported target later expands the graph without changing artifact wiring.
-  build-geo-pre:
-    name: "01 · Geo (${{ matrix.channel }})"
-    needs: validate-channel
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - channel: pre
-    uses: ./.github/workflows/reusable-build-geo.yml
-    with:
-      channel: ${{ matrix.channel }}
-    secrets: inherit
-
-  build-native-abi-pre-arm64-v8a:
-    name: "02 · Native (${{ matrix.abi }})"
-    needs: validate-channel
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - channel: pre
-            kernel_channel: alpha
-            abi: arm64-v8a
-    uses: ./.github/workflows/reusable-build-native-abi.yml
-    with:
-      channel: ${{ matrix.channel }}
-      kernel_channel: ${{ matrix.kernel_channel }}
-      abi: ${{ matrix.abi }}
-    secrets: inherit
-
-  build-telegram-bot-api:
-    name: "02 · Telegram Bot API"
-    needs: validate-channel
-    uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
-
-  bundle-native-pre:
-    name: "03 · Bundle (Pre)"
-    needs:
-      - build-geo-pre
-      - build-native-abi-pre-arm64-v8a
-    uses: ./.github/workflows/reusable-bundle-native.yml
-    with:
-      channel: pre
-      kernel_channel: alpha
-    secrets: inherit
-
-  build-apk-pre-app:
-    name: "05 · APK (Pre)"
-    needs:
-      - version
-      - bundle-native-pre
-      - prebuild-modules-pre
-    uses: ./.github/workflows/reusable-build-apk-only.yml
-    with:
-      channel: pre
-      module: app
-      release_tag: Pre-release
-      meta_asset_name: YumeBox-pre-meta.json
-      raw_apk_artifact_name: apk-raw-pre-app
-      build_type: release
-      version: ${{ needs.version.outputs.version }}
-      kernel_channel: alpha
-    secrets: inherit
-
-  verify-native-bundle:
-    name: "04 · Verify bundle (arm64-v8a)"
-    needs: bundle-native-pre
-    runs-on: ubuntu-26.04
-    permissions:
-      actions: read
-    steps:
-      - name: Download bundled native artifact
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: native-pre
-          path: native
-
-      - name: Verify bundled native files
-        shell: bash
-        run: |
-          set -eu
-          abi=arm64-v8a
-          for file in libmihomo.so libpreview.so libmihomocore.so liboverride.so libcompat.so libloader.so core-version.properties; do
-            test -s "native/jniLibs/${abi}/${file}"
-          done
-          for file in geoip.metadb.xz geosite.dat.xz ASN.mmdb.xz; do
-            test -s "native/build/generated/assets/geo/${file}"
-          done
-          test ! -e "native/build/generated/assets/geo/BundleMRS.7z"
-
-  prepare-publish-pre-app:
-    name: "06 · Publish (Pre)"
-    needs:
-      - version
-      - build-apk-pre-app
-      - verify-native-bundle
-    uses: ./.github/workflows/reusable-prepare-publish.yml
-    with:
-      channel: pre
-      artifact_prefix: YumeBox
-      release_tag: Pre-release
-      meta_asset_name: YumeBox-pre-meta.json
-      raw_apk_artifact_name: apk-raw-pre-app
-      version: ${{ needs.version.outputs.version }}
-      apk_name_tail: ${{ needs.build-apk-pre-app.outputs.apk_name_tail }}
-      publish_meta_artifact_name: publish-meta-pre-app
-      update_public_base_url: ${{ vars.R2_PUBLIC_BASE_URL }}
-    secrets: inherit
-
-  publish-r2-pre:
-    name: "08 · R2 (Pre)"
-    needs:
-      - prepare-publish-pre-app
-      - verify-published-apk
+  update:
+    needs: packages
     uses: ./.github/workflows/reusable-publish-r2.yml
     with:
       channel: nightly
-      apk_artifact_name: ${{ needs.prepare-publish-pre-app.outputs.default_apk_name }}
-      meta_artifact_name: publish-meta-pre-app
+      version: ${{ needs.packages.outputs.version }}
     secrets: inherit
-
-  notify-pre:
-    name: "09 · Notify (Pre)"
-    needs:
-      - prepare-publish-pre-app
-      - build-telegram-bot-api
-    uses: ./.github/workflows/reusable-notify-telegram.yml
-    with:
-      channel: pre
-      apk_artifact_name: ${{ needs.prepare-publish-pre-app.outputs.default_apk_name }}
-      builtin_apk_artifact_name: ${{ needs.prepare-publish-pre-app.outputs.builtin_apk_name }}
-      telegram_title: YumeBox Nightly
-    secrets: inherit
-
-  verify-published-apk:
-    name: "07 · Verify APK (arm64-v8a)"
-    needs: prepare-publish-pre-app
-    runs-on: ubuntu-26.04
-    permissions:
-      actions: read
-    steps:
-      - name: Download published APK artifact
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: ${{ needs.prepare-publish-pre-app.outputs.default_apk_name }}
-          path: apk
-
-      - name: Verify APK archive
-        shell: bash
-        run: |
-          set -eu
-          shopt -s nullglob
-          apks=(apk/*.apk)
-          test "${#apks[@]}" -eq 1
-          unzip -t "${apks[0]}" >/dev/null
-
-  cleanup-artifacts:
-    name: "10 · Cleanup"
-    needs:
-      - notify-pre
-      - verify-published-apk
-      - publish-r2-pre
-    permissions:
-      actions: write
-    uses: ./.github/workflows/reusable-cleanup-artifacts.yml

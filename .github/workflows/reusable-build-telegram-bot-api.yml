@@ -11,14 +11,15 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Cache Telegram Bot API
         id: cache
         uses: actions/cache@v6.1.0
         with:
           path: telegram-bot-api-install
-          key: ${{ runner.os }}-telegram-bot-api-${{ env.TELEGRAM_BOT_API_COMMIT }}
+          key: telegram-api-ubuntu24-${{ runner.arch }}-${{ env.TELEGRAM_BOT_API_COMMIT }}
 
       - name: Checkout Telegram Bot API
         if: steps.cache.outputs.cache-hit != 'true'
@@ -46,7 +47,7 @@ jobs:
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/telegram-bot-api-install"
-          cmake --build telegram-bot-api-build --target install --parallel "$(nproc)"
+          cmake --build telegram-bot-api-build --target install --parallel 2
 
       - name: Verify Telegram Bot API binary
         run: |
@@ -59,6 +60,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: telegram-bot-api-server
-          path: telegram-bot-api-install
+          path: telegram-bot-api-install/bin/telegram-bot-api
+          retention-days: 1
           if-no-files-found: error
           compression-level: 0

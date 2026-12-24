@@ -6,10 +6,9 @@ Targets are mygo GOOS/GOARCH pairs:
   linux/amd64, linux/arm64
   windows/amd64, windows/arm64
 
-macOS targets need a macOS host (Swift helper, signing, disk image). Linux
-targets need a Linux host. Windows targets need a Windows host; Linux amd64
-also cross-builds windows/amd64 with MinGW-w64, writing a portable ZIP
-instead of the native NSIS installer.
+macOS targets need a macOS host (Swift helper, signing, disk image).
+Linux packages need squashfs-tools. Windows builds produce NSIS and a
+portable ZIP; cross-building on Linux amd64 produces only the ZIP.
 """
 import argparse
 import hashlib
@@ -134,7 +133,8 @@ def preflight(targets, host):
 def build_network_helper(arch):
     binary = ROOT / 'build' / f'darwin-{arch}' / 'yumebox-network'
     binary.parent.mkdir(parents=True, exist_ok=True)
-    run('xcrun', '--sdk', 'macosx', 'swiftc', '-O', '-target', f'{arch}-apple-macos{MACOS_MIN}',
+    cpu = 'x86_64' if arch == 'amd64' else arch
+    run('xcrun', '--sdk', 'macosx', 'swiftc', '-O', '-target', f'{cpu}-apple-macos{MACOS_MIN}',
         'packaging/darwin/Network.swift', '-o', str(binary))
     return binary
 
@@ -158,21 +158,18 @@ def windows_payload(output, arch, config):
     return files
 
 
-def portable_zip(output, arch, config):
+def portable_zip(output, arch, config, files):
     folder = output / f'windows-{arch}'
-    files = windows_payload(output, arch, config)
-    filename = f"{config['slug']}-{config['version']}-windows-{arch}.zip"
+    filename = f"{config['slug']}-{staged_version(config)}-windows-{arch}-portable.zip"
     archive = output / filename
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr('portable.txt', 'Keep this file beside YumeBox.exe to store settings and profiles in data/.\n')
         for name in files:
             bundle.write(folder / name, name)
-    checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
-    manifest = output / (filename + '.sha256')
-    manifest.write_text(f'{checksum}  {filename}\n', encoding='ascii')
-    DIST.mkdir(exist_ok=True)
-    os.replace(archive, DIST / filename)
-    os.replace(manifest, DIST / manifest.name)
-    print(DIST / filename)
+    with archive.open('rb') as package:
+        checksum = hashlib.file_digest(package, 'sha256').hexdigest()
+    (output / (filename + '.sha256')).write_text(f'{checksum}  {filename}\n', encoding='ascii')
+    print(archive)
 
 
 def installer_archive(name, url, digest):
@@ -212,10 +209,9 @@ def nsis_compiler(stage):
     return compiler
 
 
-def installer_command(output, arch, config, stage):
+def installer_command(output, arch, config, stage, files):
     folder = output / f'windows-{arch}'
     # Only package the validated portable payload, never an old installer or other dist files.
-    files = windows_payload(output, arch, config)
     compiler = nsis_compiler(stage)
 
     # Generate both sides from one allowlist. Never remove an entire user-selected directory.
@@ -245,8 +241,9 @@ def write_linux_checksums():
     entries = []
     for folder in sorted(DIST.glob('linux-*')):
         for path in sorted(folder.iterdir()):
-            if path.is_file() and (path.name.endswith('.tar.gz') or path.suffix in ('.deb', '.rpm')):
-                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if path.is_file() and (path.name.endswith('.tar.gz') or path.suffix in ('.deb', '.rpm', '.AppImage')):
+                with path.open('rb') as package:
+                    digest = hashlib.file_digest(package, 'sha256').hexdigest()
                 entries.append(f'{digest}  ./{path.relative_to(DIST).as_posix()}')
     (DIST / 'SHA256SUMS').write_text('\n'.join(entries) + '\n', encoding='ascii')
 
@@ -440,6 +437,10 @@ def dev_build(host, watch):
     print('Built:', executable)
 
 
+def staged_version(config):
+    return f"{config['version']}.{config['versionCode']}"
+
+
 def stage_app(stage, builds, config):
     # Keep Linux helpers out of native bundles and generated files out of the source tree.
     shutil.copytree(ROOT / 'internal', stage / 'internal')
@@ -455,8 +456,11 @@ def stage_app(stage, builds, config):
     code = config['versionCode']
     if any(system == 'windows' for system, _ in builds) and code > 65535:
         raise ValueError('Version code does not fit the fourth Windows version field')
-    staged['version'] = f"{config['version']}.{code}"
-    staged['macos'] = {'infoPlist': {'CFBundleVersion': str(code), 'CFBundleShortVersionString': config['version']}}
+    staged['version'] = staged_version(config)
+    staged['macos'] = {
+        'formats': ['dmg', 'pkg'],
+        'infoPlist': {'CFBundleVersion': str(code), 'CFBundleShortVersionString': config['version']},
+    }
     staged['resources'] = []
     (stage / 'mygo.json').write_text(json.dumps(staged), encoding='utf8')
     for (system, arch), paths in builds.items():
@@ -532,13 +536,21 @@ def main():
             run('go', 'vet', './...', cwd=stage, env=env)
         flags = ['-skip-installer'] if any(system == 'windows' for system, _ in arches) else []
         run('go', 'tool', 'mygo', 'build', '-platform', ','.join(targets), *flags, '-o', DIST, cwd=stage)
-        for system, arch in arches:
-            if system != 'windows':
-                continue
-            if host[0] == 'windows':
-                run(*installer_command(DIST, arch, config, stage))
-            else:
-                portable_zip(DIST, arch, config)
+        for target in targets:
+            system, arch = target.split('/')
+            folder = DIST / f'{system}-{arch}'
+            if system == 'windows':
+                files = windows_payload(DIST, arch, config)
+                portable_zip(DIST, arch, config, files)
+                if host[0] == 'windows':
+                    run(*installer_command(DIST, arch, config, stage, files))
+            elif system == 'linux':
+                from appimage import package
+                package(folder, arch, staged_version(config))
+            elif system == 'darwin':
+                app = folder / f"{config['name']}.app"
+                archive = folder / f"{config['slug']}-{staged_version(config)}-macos-{arch}.zip"
+                run('ditto', '-c', '-k', '--keepParent', app, archive)
     if any(system == 'linux' for system, _ in arches):
         write_linux_checksums()
     print('Built:', ', '.join(targets))

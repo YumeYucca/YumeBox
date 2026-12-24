@@ -1,4 +1,4 @@
-name: Package desktop
+name: Desktop packages
 
 on:
   workflow_call:
@@ -6,31 +6,33 @@ on:
       version:
         type: string
         required: true
-      stable:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
   package:
+    name: ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: windows
-            runner: windows-2025
-          - target: linux
-            runner: ubuntu-26.04
-          - target: macos
-            runner: macos-26
+          - {target: windows-amd64, runner: windows-2025}
+          - {target: windows-arm64, runner: windows-2025}
+          - {target: linux-amd64, runner: ubuntu-24.04}
+          - {target: linux-arm64, runner: ubuntu-24.04-arm}
+          # The universal bundle uses the same two Mihomo binaries and Swift helpers.
+          - {target: macos, runner: macos-26}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 70
     env:
-      YUME_VERSION: ${{ inputs.version }}
       GOWORK: 'off'
+      YUME_VERSION: ${{ inputs.version }}
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -38,39 +40,53 @@ jobs:
         with:
           go-version-file: desktop/go.mod
           cache-dependency-path: desktop/go.sum
+      - name: Install AppImage packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends squashfs-tools
       - uses: actions/download-artifact@v8.0.2
-        if: inputs.stable
         with:
-          name: native-stable-geo-raw
+          name: geo-raw
           path: desktop/build/geo
-      - name: Build native packages
+      - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
-      - name: Check Windows file versions
-        if: matrix.target == 'windows'
+      - name: Verify executable and installer versions
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $id = $env:YUME_VERSION | ConvertFrom-Json
-          foreach ($arch in 'amd64', 'arm64') {
-            $dir = "desktop/dist/windows-$arch"
-            foreach ($file in 'YumeBox.exe', "yumebox-setup-$($id.base)-$arch.exe") {
-              $info = (Get-Item "$dir/$file").VersionInfo
-              if ($info.FileVersionRaw.ToString() -ne "$($id.base).$($id.code)") { throw "Wrong file version: $file" }
-            }
+          $version = $env:YUME_VERSION | ConvertFrom-Json
+          $arch = $env:TARGET.Split('-')[1]
+          foreach ($name in 'YumeBox.exe', "yumebox-setup-$($version.base)-$arch.exe") {
+            $v = (Get-Item "desktop/dist/$env:TARGET/$name").VersionInfo.FileVersionRaw
+            if ($v.ToString() -ne "$($version.base).$($version.code)") { throw "Wrong version: $name" }
           }
-      - name: Check macOS bundles before uploading disk images
-        if: matrix.target == 'macos'
+      - name: Check every macOS bundle and universal slice
+        if: runner.os == 'macOS'
+        env:
+          BASE: ${{ fromJSON(inputs.version).base }}
+          CODE: ${{ fromJSON(inputs.version).code }}
         run: |
           for arch in amd64 arm64 universal; do
             app="desktop/dist/darwin-$arch/YumeBox.app"
-            codesign --verify --strict "$app"
-            test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "${{ fromJSON(inputs.version).code }}"
-            test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${{ fromJSON(inputs.version).base }}"
+            codesign --verify --strict --deep "$app"
+            test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$CODE"
+            test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$BASE"
+            case "$arch" in
+              amd64) slices=(x86_64) ;;
+              arm64) slices=(arm64) ;;
+              universal) slices=(x86_64 arm64) ;;
+            esac
+            for file in "$app/Contents/MacOS/YumeBox" "$app/Contents/Resources/"{mihomo-alpha,yumebox-network}; do
+              lipo "$file" -verify_arch "${slices[@]}"
+            done
           done
-      - name: Select and verify installers
+      - name: Select only final packages
         run: python scripts/release/assets.py ${{ matrix.target }}
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: desktop-${{ matrix.target }}
+          name: packages-${{ matrix.target }}
           path: publish/
           if-no-files-found: error
           compression-level: 0
+          retention-days: 3

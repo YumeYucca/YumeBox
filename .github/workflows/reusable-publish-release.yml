@@ -1,11 +1,11 @@
-name: Publish release
+name: Android GitHub release
 
 on:
   workflow_call:
     inputs:
       version:
-        required: true
         type: string
+        required: true
 
 permissions:
   contents: write
@@ -14,41 +14,38 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       YUME_VERSION: ${{ inputs.version }}
       TAG: v${{ fromJSON(inputs.version).base }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: publish-stable-app
-          path: publish
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: desktop-*
+          pattern: packages-android-*
           merge-multiple: true
           path: publish
-      - name: Check the complete package set
+      - name: Check the two signed APKs and create checksums
         run: |
           python3 scripts/release/assets.py release
           python3 scripts/release/ci_release_notes.py --mode changelog --tag "$TAG" > release-notes.md
           test -s release-notes.md
-      - name: Attest all installers and checksums
-        uses: actions/attest-build-provenance@v4.2.2
+      - uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: publish/*
-      - name: Publish only after every upload succeeds
+      - name: Publish Android only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG"; then
-            echo "Refusing to replace existing tag $TAG" >&2
+            echo "Refusing to replace $TAG" >&2
             exit 1
           else
             test "$?" = 2
           fi
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "YumeBox $TAG" \
-            --notes-file release-notes.md publish/*
+            --notes-file release-notes.md publish/*.apk publish/SHA256SUMS
           gh release edit "$TAG" --draft=false --latest

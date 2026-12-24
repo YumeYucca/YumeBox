@@ -12,6 +12,9 @@ TARGETS = {
     'linux': 'linux/amd64,linux/arm64',
     'macos': 'darwin/amd64,darwin/arm64,darwin/universal',
 }
+for system in ('windows', 'linux'):
+    for target in TARGETS[system].split(','):
+        TARGETS[target.replace('/', '-')] = target
 
 
 def android(args):
@@ -23,10 +26,19 @@ def android(args):
         subprocess.run([sys.executable, tools / 'native-build.py', '--all', '--channel', 'alpha'], cwd=project, check=True)
     version = current()
     gradle = ['cmd.exe', '/d', '/c', 'gradlew.bat'] if os.name == 'nt' else ['sh', './gradlew']
-    subprocess.run([*gradle, 'package' + args.variant.capitalize(), '--no-daemon',
-                    '-Pkernel.channel=alpha', '-Pgeo.bundle=' + str(args.builtin).lower(),
-                    '-Pbuild.number=' + str(version['number']), '-Pbuild.branch=' + version['branch'],
-                    '-Pbuild.hash=' + version['hash']], cwd=project, check=True)
+    options = [
+        '-Pkernel.channel=alpha', '-Pgeo.bundle=' + str(args.builtin).lower(),
+        '-Pbuild.number=' + str(version['number']), '-Pbuild.branch=' + version['branch'],
+        '-Pbuild.hash=' + version['hash'],
+    ]
+    if args.channel:
+        update = 'pre' if args.channel == 'nightly' else args.channel
+        options.extend(['-Pupdate.channel=' + update, '-Pupdate.baseUrl=' + os.getenv('UPDATE_BASE', ''),
+                        '-Papk.output.tail=' + version['name']])
+        if args.channel == 'pr':
+            options.append('-Papk.output.channel=pr')
+    subprocess.run([*gradle, 'package' + args.variant.capitalize(), '--no-daemon', '--build-cache', *options],
+                   cwd=project, check=True)
 
 
 def main():
@@ -34,6 +46,7 @@ def main():
     parser.add_argument('target', choices=['android', *TARGETS, 'all'])
     parser.add_argument('--variant', choices=['debug', 'release'], default='release')
     parser.add_argument('--builtin', action='store_true', help='bundle Geo in the APK')
+    parser.add_argument('--channel', choices=['pr', 'nightly', 'stable'], help='Android CI update and APK naming policy')
     parser.add_argument('--prepared', action='store_true', help='reuse Android native build outputs')
     args = parser.parse_args()
     if args.target in ('android', 'all'):
