@@ -66,16 +66,12 @@ jobs:
           key: geo-${{ hashFiles('scripts/geo.py') }}
       - name: Verify all three pinned databases
         run: python3 scripts/geo.py
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: geo-raw
-          path: |
-            build/geo/geoip.metadb
-            build/geo/geosite.dat
-            build/geo/GeoLite2-ASN.mmdb
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 1
+      - uses: ./.github/actions/upload-file
+        with: {path: build/geo/geoip.metadb, retention-days: 1}
+      - uses: ./.github/actions/upload-file
+        with: {path: build/geo/geosite.dat, retention-days: 1}
+      - uses: ./.github/actions/upload-file
+        with: {path: build/geo/GeoLite2-ASN.mmdb, retention-days: 1}
 
   native:
     needs: plan
@@ -134,7 +130,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends squashfs-tools
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: geo-raw
+          pattern: '{geoip.metadb,geosite.dat,GeoLite2-ASN.mmdb}'
+          merge-multiple: true
+          skip-decompress: true
           path: desktop/build/geo
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
@@ -193,13 +191,36 @@ jobs:
           done
       - name: Select only final packages
         run: python scripts/release/assets.py ${{ matrix.target }}
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: packages-${{ matrix.target }}
-          path: publish/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
+      # Raw uploads require one file per step. Windows produces two, Linux four and macOS six.
+      - name: Collect original package paths
+        id: files
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(publish/YumeBox-*)
+          case "$RUNNER_OS" in
+            Windows) expected=2 ;;
+            Linux) expected=4 ;;
+            macOS) expected=6 ;;
+          esac
+          test "${#files[@]}" -eq "$expected"
+          for i in "${!files[@]}"; do echo "file$i=${files[i]}" >> "$GITHUB_OUTPUT"; done
+      - uses: ./.github/actions/upload-file
+        with: {path: '${{ steps.files.outputs.file0 }}'}
+      - uses: ./.github/actions/upload-file
+        with: {path: '${{ steps.files.outputs.file1 }}'}
+      - uses: ./.github/actions/upload-file
+        if: steps.files.outputs.file2
+        with: {path: '${{ steps.files.outputs.file2 }}'}
+      - uses: ./.github/actions/upload-file
+        if: steps.files.outputs.file3
+        with: {path: '${{ steps.files.outputs.file3 }}'}
+      - uses: ./.github/actions/upload-file
+        if: steps.files.outputs.file4
+        with: {path: '${{ steps.files.outputs.file4 }}'}
+      - uses: ./.github/actions/upload-file
+        if: steps.files.outputs.file5
+        with: {path: '${{ steps.files.outputs.file5 }}'}
 
   android:
     needs: [plan, native, geo]

@@ -28,11 +28,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: telegram-bot-api-server
+          name: telegram-bot-api
+          skip-decompress: true
           path: bot
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: packages-*
+          pattern: 'YumeBox-*.{apk,exe,AppImage,dmg}'
+          skip-decompress: true
           merge-multiple: true
           path: publish
       - name: Restore Telegram delivery receipts from this run

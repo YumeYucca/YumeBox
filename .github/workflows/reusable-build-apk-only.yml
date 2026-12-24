@@ -57,7 +57,9 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         if: matrix.variant == 'builtin'
         with:
-          name: geo-raw
+          pattern: '{geoip.metadb,geosite.dat,GeoLite2-ASN.mmdb}'
+          merge-multiple: true
+          skip-decompress: true
           path: build/geo
       - name: Compress verified Geo inputs
         if: matrix.variant == 'builtin'
@@ -90,10 +92,5 @@ jobs:
           python3 scripts/build.py android "${args[@]}"
       - name: Check signature metadata, version, ABI and Geo variant
         run: python3 scripts/release/assets.py android --variant "$VARIANT" --channel "$CHANNEL"
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: packages-android-${{ matrix.variant }}
-          path: publish/*.apk
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
+      - uses: ./.github/actions/upload-file
+        with: {path: 'publish/*.apk'}

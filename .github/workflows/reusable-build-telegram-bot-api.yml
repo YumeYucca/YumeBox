@@ -60,8 +60,7 @@ jobs:
       - name: Upload Telegram Bot API binary
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: telegram-bot-api-server
+          archive: false
           path: telegram-bot-api-install/bin/telegram-bot-api
           retention-days: 1
           if-no-files-found: error
-          compression-level: 0

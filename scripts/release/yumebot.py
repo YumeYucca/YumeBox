@@ -35,9 +35,16 @@ def preview(version, channel):
 
 def albums(directory, version, channel):
     packages = groups(version, channel)
-    check_files(directory, [name for names in packages.values() for name in names])
+    # Keep one desktop download per architecture. Other formats remain available in Actions.
+    desktop = [
+        name
+        for platform, suffix in (('Windows', '.exe'), ('Linux', '.AppImage'), ('macOS', '.dmg'))
+        for name in packages[platform] if name.endswith(suffix)
+    ]
+    android = packages['Android']
+    check_files(directory, android + desktop)
     result = {}
-    for platform, names in packages.items():
+    for platform, names in (('Android', android), ('Desktop', desktop)):
         paths = [directory / name for name in names]
         if not 2 <= len(paths) <= 10 or any(p.stat().st_size > 2000 * 1024 * 1024 for p in paths):
             raise ValueError(f'{platform} exceeds Telegram album limits')
@@ -92,26 +99,21 @@ def send(payload, receipt):
 def main():
     version = json.loads(os.environ['YUME_VERSION'])
     channel = os.environ['CHANNEL']
-    # Validate the entire release before announcing it. Telegram accepts at most ten documents per album.
+    # Validate both albums before announcing the build.
     messages = {'preview': preview(version, channel), **albums(Path('publish'), version, channel)}
     progress = Path('telegram-progress') / os.environ['GITHUB_RUN_ID']
     progress.mkdir(parents=True, exist_ok=True)
-    count = 0
+    sent = False
     for name, payload in messages.items():
         receipt = progress / name
         if receipt.exists():
             if receipt.read_text() != 'sent':
                 raise RuntimeError(f'Unconfirmed Telegram delivery: {name}. Check the chat before resending.')
             continue
-        # Each document counts toward the group limit of 20 messages per minute.
-        size = len(payload['media']) if 'media' in payload else 1
-        if count + size > 20:
-            time.sleep(61)
-            count = 0
-        elif count:
+        if sent:
             time.sleep(1)
         send(payload, receipt)
-        count += size
+        sent = True
         print(f'Sent {name}', flush=True)
 
 

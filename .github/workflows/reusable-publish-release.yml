@@ -25,7 +25,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: packages-android-*
+          pattern: 'YumeBox-*.apk'
+          skip-decompress: true
           merge-multiple: true
           path: publish
       - name: Check the two signed APKs and create checksums

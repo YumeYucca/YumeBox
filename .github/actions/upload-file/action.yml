@@ -1,0 +1,18 @@
+name: Upload original file
+description: Publish a single file under its actual filename without a ZIP wrapper.
+inputs:
+  path:
+    description: File or glob matching exactly one file
+    required: true
+  retention-days:
+    description: Days to keep the artifact
+    default: '3'
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@v7.0.2
+      with:
+        path: ${{ inputs.path }}
+        archive: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention-days }}

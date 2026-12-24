@@ -27,7 +27,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: packages-android-external
+          name: YumeBox-external-${{ fromJSON(inputs.version).name }}.apk
+          skip-decompress: true
           path: apk
       - name: Upload the Android package before advancing latest.json
         shell: bash
