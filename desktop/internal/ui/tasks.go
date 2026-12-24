@@ -24,10 +24,10 @@ import (
 	"strings"
 	"time"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
-	"github.com/YumeYucca/YumeBox/internal/traffic"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"

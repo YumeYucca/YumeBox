@@ -9,7 +9,7 @@ android {
     namespace = "com.github.yumeyucca.yumebox"
     defaultConfig {
         applicationId = "com.github.yumeyucca.yumebox"
-        val product = providers.fileContents(rootProject.layout.projectDirectory.file("product.properties")).asText
+        val product = providers.fileContents(rootProject.layout.projectDirectory.file("../product.properties")).asText
         versionCode =
             product.map { text ->
                 text.lineSequence()

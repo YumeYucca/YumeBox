@@ -22,7 +22,7 @@ import (
 
 	mg "github.com/egoist/mygo"
 
-	"github.com/YumeYucca/YumeBox/internal/ports"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
 
 const vaultService = "com.github.yumeyucca.yumebox"

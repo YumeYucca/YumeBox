@@ -31,10 +31,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/YumeYucca/YumeBox/internal/features/connectivity"
-	"github.com/YumeYucca/YumeBox/internal/lucide"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
-	"github.com/YumeYucca/YumeBox/resources"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
+	"github.com/YumeYucca/YumeBox/desktop/internal/lucide"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/resources"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"

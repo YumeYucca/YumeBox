@@ -21,9 +21,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/features/kernels"
-	mygoadapter "github.com/YumeYucca/YumeBox/internal/infra/mygo"
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/kernels"
+	mygoadapter "github.com/YumeYucca/YumeBox/desktop/internal/infra/mygo"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 const serviceProbeInterval = 5 * time.Second

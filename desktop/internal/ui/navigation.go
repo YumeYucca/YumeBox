@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/lucide"
+	"github.com/YumeYucca/YumeBox/desktop/internal/lucide"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"

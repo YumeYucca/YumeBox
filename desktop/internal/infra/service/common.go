@@ -35,7 +35,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 const (

@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/profile"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 
 	"github.com/egoist/mygo"
 )

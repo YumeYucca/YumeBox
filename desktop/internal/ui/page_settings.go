@@ -18,12 +18,11 @@
 package ui
 
 import (
-	"runtime"
 	"strconv"
 
-	"github.com/YumeYucca/YumeBox/internal/features/settings"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/resources"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/settings"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/resources"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -212,11 +211,11 @@ func (a *workspace) controllerPage(pal *palette) {
 	})
 }
 
-const projectURL = "https://github.com/YumeYucca/YumeBox-Desktop"
+const projectURL = "https://github.com/YumeYucca/YumeBox"
 
 func (a *workspace) settingsAboutPage(pal *palette) {
 	name := mygo.App.Name()
-	version := mygo.App.Version() + " (" + runtime.GOOS + "/" + runtime.GOARCH + ")"
+	version := mygo.App.Version()
 	open := func(url string) func() {
 		return func() {
 			if err := mygo.Shell.OpenExternal(url); err != nil {

@@ -18,7 +18,7 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/resources"
+	"github.com/YumeYucca/YumeBox/desktop/resources"
 
 	"github.com/egoist/mygo/ui"
 )

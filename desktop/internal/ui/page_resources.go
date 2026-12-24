@@ -23,7 +23,7 @@ import (
 	"os"
 	"slices"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/geo"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/geo"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"

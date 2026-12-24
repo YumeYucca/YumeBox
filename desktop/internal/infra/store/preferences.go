@@ -24,7 +24,7 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 // Keep the existing JSON field names, but store each leaf independently so

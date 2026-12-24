@@ -34,7 +34,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/runtimefiles"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/runtimefiles"
 )
 
 var Names = []string{"geoip.metadb", "geosite.dat", "GeoLite2-ASN.mmdb"}

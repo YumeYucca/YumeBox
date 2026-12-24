@@ -20,8 +20,8 @@ package ui
 import (
 	"context"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/model"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 
 	"github.com/egoist/mygo/ui"
 )

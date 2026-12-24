@@ -99,7 +99,7 @@ fun packageApplication(arguments: Array<String>) {
     require(options.keys.all { it in accepted }) { "Unsupported packaging options: ${options.keys - accepted}" }
     val root =
         generateSequence(File(System.getProperty("user.dir")).canonicalFile) { it.parentFile }
-            .firstOrNull { it.resolve("product.properties").isFile && it.resolve("settings.gradle.kts").isFile }
+            .firstOrNull { it.parentFile?.resolve("product.properties")?.isFile == true && it.resolve("settings.gradle.kts").isFile }
             ?: error("Run packaging from the YumeBox checkout")
     if ("--prepare-api" in flags || "--publish-api" in flags) {
         require(!flags.containsAll(setOf("--prepare-api", "--publish-api")))
@@ -133,7 +133,7 @@ fun packageCompiledApk(root: File, variant: String, allowUnsigned: Boolean, comp
 
 fun writePackagingRequest(root: File, variant: String, options: Map<String, String>): String {
     val request =
-        loadProperties(root.resolve("product.properties")).apply {
+        loadProperties(root.parentFile.resolve("product.properties")).apply {
             options
                 .filterKeys { it != "module" && it != "build-type" }
                 .forEach { (key, value) -> setProperty(key, value) }
@@ -186,7 +186,7 @@ private fun packageLocked(
         }
         require(kernelArchive.resolve("arm64-v8a/libmihomocore.so").isFile) {
             "Kernel archive missing for channel '$kernelChannel': ${kernelArchive.resolve("arm64-v8a/libmihomocore.so")}; " +
-                "run scripts/native-build.py --core --channel $kernelChannel first"
+                "run ../scripts/android/native-build.py --core --channel $kernelChannel first"
         }
     }
     shippedNative.forEach { name ->
@@ -197,7 +197,7 @@ private fun packageLocked(
                 nativeRoot.resolve(name)
             }
         require(input.isFile) {
-            "Required native input missing: $name; run scripts/native-build.py first"
+            "Required native input missing: $name; run ../scripts/android/native-build.py first"
         }
         additions["lib/arm64-v8a/$name"] = input.readBytes()
     }

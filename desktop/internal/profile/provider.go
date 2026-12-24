@@ -22,7 +22,7 @@ import (
 	"maps"
 	"os"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 func ProviderPath(name string) (string, error) { return model.ProviderPath(name) }

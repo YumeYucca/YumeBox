@@ -31,8 +31,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/traffic"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 )
 
 // Client talks to one local, preview or remote controller over HTTP(S).

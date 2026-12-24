@@ -1,4 +1,4 @@
-module github.com/YumeYucca/YumeBox
+module github.com/YumeYucca/YumeBox/desktop
 
 go 1.27.5
 

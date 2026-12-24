@@ -24,13 +24,13 @@ import (
 	"strings"
 	"time"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/internal/infra/service"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/profile"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	secretsvc "github.com/YumeYucca/YumeBox/desktop/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/service"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 )
 
 func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg model.Settings) (completion, error) {

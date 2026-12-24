@@ -24,9 +24,12 @@ import time
 import zipfile
 
 import alpha
-import geo
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import geo
+from version import current
+
+ROOT = alpha.ROOT
 DIST = ROOT / 'dist'
 
 TARGETS = (
@@ -233,7 +236,7 @@ def installer_command(output, arch, config, stage):
     filename = f"{config['slug']}-setup-{config['version']}-{arch}.exe"
     return [compiler, '/V2', f'/DSTAGE={stage}', f'/DOUTPUT={folder / filename}',
             f"/DPRODUCT={config['name']}", f"/DVERSION={config['version']}",
-            f"/DIDENTIFIER={config['identifier']}", f'/DARCH={arch}',
+            f"/DVERSION_CODE={config['versionCode']}", f"/DIDENTIFIER={config['identifier']}", f'/DARCH={arch}',
             f'/DSIZE_KB={sum(path.stat().st_size for path in sources.values()) // 1024}',
             ROOT / 'packaging/windows/YumeBox.nsi']
 
@@ -395,6 +398,13 @@ def stop_running_dev_binaries(build):
                 time.sleep(0.1)
 
 
+def app_config():
+    config = json.loads((ROOT / 'mygo.json').read_text(encoding='utf8'))
+    version = current()
+    config.update(version=version['base'], versionName=version['name'], versionCode=version['code'])
+    return config
+
+
 def dev_build(host, watch):
     """Prepare host resources for a local build or MyGo live reload."""
     system, arch = host
@@ -406,6 +416,10 @@ def dev_build(host, watch):
     build.mkdir(exist_ok=True)
     if not watch:
         stop_running_dev_binaries(build)
+    config = app_config()
+    manifest = ROOT / 'mygo.json'
+    if json.loads(manifest.read_text(encoding='utf8')) != config:
+        manifest.write_text(json.dumps(config, indent=2, ensure_ascii=False) + '\n', encoding='utf8')
     geo.ensure(build / 'geo')
     cached = build / f'{system}-{arch}'
     kernel = alpha.build(system, arch, cached, host=host)
@@ -436,7 +450,13 @@ def stage_app(stage, builds, config):
                     ignore=lambda path, names: platforms if Path(path) == resources else ())
     for name in ('main.go', 'go.mod', 'go.sum'):
         shutil.copy2(ROOT / name, stage / name)
-    staged = json.loads(json.dumps(config))
+    staged = config.copy()
+    # PE file versions and Linux package revisions use the numeric identity, not a branch name.
+    code = config['versionCode']
+    if any(system == 'windows' for system, _ in builds) and code > 65535:
+        raise ValueError('Version code does not fit the fourth Windows version field')
+    staged['version'] = f"{config['version']}.{code}"
+    staged['macos'] = {'infoPlist': {'CFBundleVersion': str(code), 'CFBundleShortVersionString': config['version']}}
     staged['resources'] = []
     (stage / 'mygo.json').write_text(json.dumps(staged), encoding='utf8')
     for (system, arch), paths in builds.items():
@@ -495,7 +515,7 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     require_preflight(targets, host)
-    config = json.loads((ROOT / 'mygo.json').read_text(encoding='utf8'))
+    config = app_config()
     arches = list(dict.fromkeys(pair for target in targets for pair in expand(target)))
     geo.ensure(ROOT / 'build/geo')
     builds = {}

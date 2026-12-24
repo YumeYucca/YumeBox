@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 
 	"github.com/egoist/mygo/ui/editor"
 )

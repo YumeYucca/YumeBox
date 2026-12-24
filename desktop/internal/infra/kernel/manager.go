@@ -27,8 +27,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/runtimefiles"
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/runtimefiles"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 // Manager resolves the bundled Mihomo Alpha executable.

@@ -6,10 +6,10 @@ ManifestDPIAwareness PerMonitorV2
 SetCompressor lzma
 Name "${PRODUCT}"
 OutFile "${OUTPUT}"
-VIProductVersion "${VERSION}.0"
+VIProductVersion "${VERSION}.${VERSION_CODE}"
 VIAddVersionKey "ProductName" "${PRODUCT}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${VERSION}.${VERSION_CODE}"
 VIAddVersionKey "FileDescription" "${PRODUCT} ${VERSION} (${ARCH})"
 VIAddVersionKey "LegalCopyright" "Copyright YumeYucca"
 
@@ -297,7 +297,7 @@ Section Install
   WriteRegStr SHCTX "${KEY}" "DisplayIcon" "$INSTDIR\${PRODUCT}.exe"
   WriteRegStr SHCTX "${KEY}" "UninstallString" '"$INSTDIR\uninstall.exe" /$MultiUser.InstallMode'
   WriteRegStr SHCTX "${KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /$MultiUser.InstallMode /S'
-  WriteRegStr SHCTX "${KEY}" "URLInfoAbout" "https://github.com/YumeYucca/YumeBox-Desktop"
+  WriteRegStr SHCTX "${KEY}" "URLInfoAbout" "https://github.com/YumeYucca/YumeBox"
   WriteRegStr SHCTX "${KEY}" "$MultiUser.InstallMode" 1
   WriteRegDWORD SHCTX "${KEY}" "EstimatedSize" ${SIZE_KB}
   WriteRegDWORD SHCTX "${KEY}" "NoModify" 1

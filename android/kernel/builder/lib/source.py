@@ -53,8 +53,8 @@ def verify_native_source(args: argparse.Namespace) -> None:
     if runtime not in RUNTIMES:
         error(f"Unsupported kernel runtime: {runtime}")
     required = [
-        "scripts/native-build.py",
-        "scripts/native/cli.py",
+        "../scripts/android/native-build.py",
+        "../scripts/android/native/cli.py",
         "kernel/abi/kernel_abi.h",
         "kernel/shell/CMakeLists.txt",
         "kernel/shell/shell.c",

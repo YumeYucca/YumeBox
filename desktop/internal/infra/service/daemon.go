@@ -26,10 +26,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/config"
-	"github.com/YumeYucca/YumeBox/internal/infra/process"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/ports"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/config"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/process"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
 
 // daemon owns the single privileged kernel instance and answers IPC requests.

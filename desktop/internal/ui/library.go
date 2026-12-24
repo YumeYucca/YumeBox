@@ -22,9 +22,9 @@ import (
 	"errors"
 	"fmt"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
-	"github.com/YumeYucca/YumeBox/internal/profile"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	secretsvc "github.com/YumeYucca/YumeBox/desktop/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 )
 
 func (a *workspace) prefetch(ctx context.Context, p profile.Profile) (engine.ProviderReport, error) {

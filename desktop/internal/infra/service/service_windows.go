@@ -29,7 +29,7 @@ import (
 	"syscall"
 	"time"
 
-	mygoadapter "github.com/YumeYucca/YumeBox/internal/infra/mygo"
+	mygoadapter "github.com/YumeYucca/YumeBox/desktop/internal/infra/mygo"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"

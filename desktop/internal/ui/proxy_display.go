@@ -24,7 +24,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	s "github.com/egoist/mygo/style"
 )
 

@@ -26,7 +26,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 	"github.com/google/uuid"
 )
 

@@ -26,8 +26,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/ports"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
 
 type platformProbe struct {

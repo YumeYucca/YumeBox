@@ -23,7 +23,7 @@ import (
 	"errors"
 	"reflect"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 func profileID(p model.Profile) string { return p.ID }

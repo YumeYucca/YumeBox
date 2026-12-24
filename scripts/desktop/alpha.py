@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / 'desktop'
 REV = '4cd419e204b2a60b1ea28399983fce9403f42951'
 SHA256 = '94e8211d50c4f718a0305d25d9c8217a6e53fb929b2530f696737aa3cb18540f'
 SIZE = 1357635

@@ -243,7 +243,7 @@ class YumeBuildPlugin : Plugin<Project> {
                 val subset =
                     project.tasks.register("${variant.name}SubsetGlasmioSymbols", SubsetGlasmioSymbols::class.java) {
                         task ->
-                        task.script.set(project.rootProject.layout.projectDirectory.file("scripts/subset_glasmio.py"))
+                        task.script.set(project.rootProject.layout.projectDirectory.file("../scripts/android/subset_glasmio.py"))
                         task.sources.from(sources)
                         for (dir in listOf("app/src", "ui/src", "feature")) {
                             task.sources.from(
@@ -458,7 +458,7 @@ abstract class PackageApkTask : DefaultTask() {
             val archive = File(rootPath.get()).resolve("build/native/kernels/$channel")
             require(archive.resolve("arm64-v8a/libmihomocore.so").isFile) {
                 "Kernel archive missing for channel '$channel': ${archive.resolve("arm64-v8a/libmihomocore.so")}; " +
-                    "run scripts/native-build.py --core --channel $channel first"
+                    "run ../scripts/android/native-build.py --core --channel $channel first"
             }
         }
         val coordinates =

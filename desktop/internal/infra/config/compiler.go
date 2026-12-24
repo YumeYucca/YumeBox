@@ -31,9 +31,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 	"github.com/metacubex/age"
 	"github.com/metacubex/age/armor"
 	"go.yaml.in/yaml/v3"

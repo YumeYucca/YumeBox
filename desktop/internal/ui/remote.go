@@ -22,9 +22,9 @@ import (
 	"errors"
 	"time"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	secretsvc "github.com/YumeYucca/YumeBox/internal/features/secrets"
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	secretsvc "github.com/YumeYucca/YumeBox/desktop/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 )
 
 // Preserve the actual network switches, not a stale copy of the form.

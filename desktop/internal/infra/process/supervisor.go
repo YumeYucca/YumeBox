@@ -31,10 +31,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/ports"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
 
 // Manager launches official Mihomo processes and owns their live handles.

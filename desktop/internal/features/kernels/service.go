@@ -21,9 +21,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/YumeYucca/YumeBox/internal/features/settings"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/ports"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/settings"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
 
 type Service struct {

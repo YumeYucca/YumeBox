@@ -20,7 +20,7 @@ package ui
 import (
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/locale"
+	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
 )
 
 func (a *workspace) language() string             { return locale.Resolve(a.cfg.Peek().Language) }

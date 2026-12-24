@@ -28,7 +28,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )

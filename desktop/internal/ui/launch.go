@@ -23,9 +23,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/store"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/resources"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/store"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/resources"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"

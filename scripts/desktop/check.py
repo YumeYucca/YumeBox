@@ -1,7 +1,7 @@
 """Smoke-test packaged YumeBox builds on Linux.
 
-  python3 scripts/check.py package   verify the Linux tarball and launch it under Xvfb
-  python3 scripts/check.py wayland   launch a binary under a private KWin Wayland compositor
+  python3 scripts/desktop/check.py package   verify the Linux tarball and launch it under Xvfb
+  python3 scripts/desktop/check.py wayland   launch a binary under a private KWin Wayland compositor
 """
 import argparse
 import hashlib
@@ -15,9 +15,11 @@ import tempfile
 import time
 
 import alpha
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import geo
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = alpha.ROOT
 
 X11_WINDOW_CHECK = r'''
 import os

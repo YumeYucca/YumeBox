@@ -13,11 +13,7 @@ import subprocess
 import sys
 import time
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-
-from scripts.native.channels import load_channels
+from native.channels import load_channels
 
 
 def run(command: list[str], cwd: Path | None = None) -> None:
@@ -108,7 +104,7 @@ def run_tidy(path: Path) -> None:
 
 
 def main() -> int:
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = Path(__file__).resolve().parents[2] / "android"
     channels = load_channels(project_root)
     parser = argparse.ArgumentParser(description="Synchronize the selected kernel source")
     parser.add_argument("channel", help=f"Channel id from kernel/channels.json ({', '.join(channels)})")

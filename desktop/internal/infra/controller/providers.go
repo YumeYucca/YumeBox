@@ -24,7 +24,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 type Provider = model.Provider

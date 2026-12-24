@@ -21,8 +21,8 @@ import (
 	"runtime"
 	"sync/atomic"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/resources"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/resources"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"

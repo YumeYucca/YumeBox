@@ -12,7 +12,7 @@ from .channels import load_channels
 from .cmake_builder import compat_builder, loader_builder, shell_builder
 from .command import command_exists
 from .config import NdkTools, ProjectConfig, SystemDetector
-from .geo import ResourceDownloader
+import geo
 from .go_core import GoCoreBuilder
 from .rust_builder import RustBuilder
 
@@ -36,7 +36,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--loader", action="store_true", help="Build the C/liblzma native payload extractor")
     result.add_argument("--compat", action="store_true", help="Build the out-of-process core bridge")
     result.add_argument("--geo", action="store_true", help="Download and compress Geo databases")
-    available = ", ".join(sorted(load_channels(Path(__file__).resolve().parents[2]))) or "none"
+    available = ", ".join(sorted(load_channels(Path(__file__).resolve().parents[3] / "android"))) or "none"
     result.add_argument(
         "--channel",
         default=None,
@@ -90,7 +90,7 @@ def resolve_kernel(root: Path, channel_id: str | None, runtime_name: str | None)
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3] / "android"
     if args.clean:
         clean_build_outputs(root)
         return 0
@@ -142,10 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         if build_core and runtime != "mihomo":
             RustCoreBuilder(config, ndk_tools, runtime, channel=channel).build_all()
         if download_geo:
-            failed = ResourceDownloader(config).download_geo_files()
-            if failed:
-                print(f"[Geo] Missing required databases: {', '.join(failed)}")
-                return 1
+            geo.compress_android(root / "build/generated/assets/geo")
     except (RuntimeError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1

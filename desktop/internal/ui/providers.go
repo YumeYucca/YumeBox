@@ -25,9 +25,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/features/providers"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/providers"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 )
 
 type providerTarget struct{ kind, name string }

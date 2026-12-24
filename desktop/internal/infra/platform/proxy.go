@@ -28,7 +28,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 type Setting struct{ Group, Key, Old, Applied string }

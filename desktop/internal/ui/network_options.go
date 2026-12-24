@@ -21,8 +21,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/features/settings"
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/settings"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"

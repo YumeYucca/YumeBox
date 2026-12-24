@@ -22,9 +22,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/internal/model"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 )
 
 // A session belongs to the workspace window.

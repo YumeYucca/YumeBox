@@ -27,8 +27,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 func runService() error {

@@ -24,7 +24,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 )
 
 func (c *Client) Read(ctx context.Context) (*proxy.Snapshot, error) {

@@ -28,7 +28,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 // Use the signed companion bundled in Contents/Resources. It reads and changes

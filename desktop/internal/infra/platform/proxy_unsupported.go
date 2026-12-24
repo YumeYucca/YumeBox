@@ -23,7 +23,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 var errProxyUnavailable = errors.New("当前构建缺少系统代理接口，请选择仅运行内核")

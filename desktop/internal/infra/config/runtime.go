@@ -21,7 +21,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 // PrepareConfig applies the app-owned runtime fields directly to the compiled

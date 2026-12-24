@@ -143,10 +143,11 @@ class KernelBuilderTests(unittest.TestCase):
             verify_native_source(argparse.Namespace(root=str(REPO_ROOT), runtime=runtime))
 
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
+            root = Path(temporary) / "android"
+            root.mkdir()
             files = [
-                "scripts/native-build.py",
-                "scripts/native/cli.py",
+                "../scripts/android/native-build.py",
+                "../scripts/android/native/cli.py",
                 "kernel/abi/kernel_abi.h",
                 "kernel/shell/CMakeLists.txt",
                 "kernel/shell/shell.c",

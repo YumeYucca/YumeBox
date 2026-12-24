@@ -27,11 +27,11 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/config"
-	"github.com/YumeYucca/YumeBox/internal/infra/geo"
-	"github.com/YumeYucca/YumeBox/internal/infra/kernel"
-	"github.com/YumeYucca/YumeBox/internal/infra/runtimefiles"
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/config"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/geo"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/runtimefiles"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/google/uuid"
 )
 

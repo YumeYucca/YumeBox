@@ -20,7 +20,7 @@ package secrets
 import (
 	"context"
 
-	"github.com/YumeYucca/YumeBox/internal/ports"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
 
 func AgeKey(id string) string { return "age-" + id }

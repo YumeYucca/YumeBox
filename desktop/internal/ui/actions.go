@@ -21,8 +21,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 )
 
 const switchModeTask = "切换模式"

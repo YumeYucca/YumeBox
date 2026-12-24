@@ -24,9 +24,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/features/connectivity"
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	_ "golang.org/x/image/webp" // Register WebP with mygo's image.Decode.

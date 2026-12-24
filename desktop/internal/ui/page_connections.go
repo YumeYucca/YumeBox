@@ -22,9 +22,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/connection"
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/traffic"
+	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )

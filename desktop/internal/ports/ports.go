@@ -22,7 +22,7 @@ package ports
 import (
 	"context"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 type TrafficStore interface {

@@ -22,7 +22,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/profile"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"

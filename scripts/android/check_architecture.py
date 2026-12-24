@@ -12,7 +12,7 @@ The module graph is the only thing that keeps the layers apart, so it is checked
 7. only `RuntimeCoordinator` may resolve the remote-controller store directly;
 8. only `RuntimeStateMachine` may declare a mutable `RuntimeState` flow.
 
-Run with: `python scripts/check_architecture.py`. Exit code 1 lists every violation.
+Run with: `python scripts/android/check_architecture.py`. Exit code 1 lists every violation.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2] / "android"
 
 # module -> allowed project dependencies. `feature:*` is expanded at load time.
 ALLOWED: dict[str, set[str]] = {

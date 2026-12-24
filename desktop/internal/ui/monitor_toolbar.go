@@ -20,7 +20,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/traffic"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"

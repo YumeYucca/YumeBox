@@ -17,6 +17,6 @@
 
 package kernel
 
-import "github.com/YumeYucca/YumeBox/internal/ports"
+import "github.com/YumeYucca/YumeBox/desktop/internal/ports"
 
 var _ ports.KernelCatalog = Manager{}

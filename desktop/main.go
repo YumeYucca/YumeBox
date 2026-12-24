@@ -17,16 +17,17 @@
 
 package main
 
-//go:generate go tool addlicense -f scripts/license-header.tmpl main.go internal resources/assets.go
+//go:generate go tool addlicense -f ../scripts/desktop/license-header.tmpl main.go internal resources/assets.go
 
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 
-	"github.com/YumeYucca/YumeBox/internal/infra/service"
-	"github.com/YumeYucca/YumeBox/internal/ui"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/service"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ui"
 	"github.com/egoist/mygo"
 )
 
@@ -37,14 +38,14 @@ func main() {
 	if service.Dispatch(os.Args[1:]) {
 		return
 	}
-	// Plain Go builds have no native bundle metadata.
-	if mygo.App.Version() == "" {
-		var info struct{ Version string }
-		if err := json.Unmarshal(manifest, &info); err != nil {
-			log.Fatal(err)
-		}
-		mygo.App.SetVersion(info.Version)
+	var info struct {
+		VersionName string
+		VersionCode int
 	}
+	if err := json.Unmarshal(manifest, &info); err != nil {
+		log.Fatal(err)
+	}
+	mygo.App.SetVersion(fmt.Sprintf("%s (%d)", info.VersionName, info.VersionCode))
 	if err := ui.Launch(); err != nil {
 		log.Fatal(err)
 	}

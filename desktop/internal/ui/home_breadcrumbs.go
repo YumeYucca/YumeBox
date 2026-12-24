@@ -21,7 +21,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )

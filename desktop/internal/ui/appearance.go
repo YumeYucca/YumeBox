@@ -22,7 +22,7 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 
 	"github.com/egoist/mygo/ui"
 )

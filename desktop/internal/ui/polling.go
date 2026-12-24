@@ -21,8 +21,8 @@ import (
 	"context"
 	"time"
 
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
-	"github.com/YumeYucca/YumeBox/internal/traffic"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 )
 
 const offlineAfterMisses = 4

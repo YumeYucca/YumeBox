@@ -1,0 +1,55 @@
+"""Version identity shared by Gradle, MyGo, and the release manifest."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def resolve(number=0, branch='', commit=''):
+    props = dict(line.split('=', 1) for line in (ROOT / 'product.properties').read_text(encoding='utf-8').splitlines()
+                 if line.startswith('project.'))
+    base = props['project.version.name']
+    epoch = int(props['project.version.code'])
+    if not re.fullmatch(r'\d+\.\d+\.\d+', base) or epoch <= 0 or number < 0:
+        raise ValueError('Invalid product version or build number')
+    branch = re.sub('[^a-z0-9]+', '-', branch.lower()).strip('-') if commit else ''
+    short = commit[:8]
+    name = '.'.join(part for part in (base, branch, short) if part)
+    return dict(base=base, name=name, code=epoch + number, number=number, branch=branch, hash=short)
+
+
+def current():
+    value = os.getenv('YUME_VERSION')
+    return json.loads(value) if value else resolve()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ci', action='store_true', help='include the full history of the checked-out commit')
+    parser.add_argument('--branch', default='')
+    parser.add_argument('--hash', default='')
+    parser.add_argument('--tag', help='require the stable tag to match product.properties')
+    args = parser.parse_args()
+    number = 0
+    if args.ci:
+        def git(*args):
+            return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
+        if git('rev-parse', '--is-shallow-repository') != 'false':
+            parser.error('CI version codes require fetch-depth: 0')
+        number = int(git('rev-list', '--count', 'HEAD'))
+    version = resolve(number, args.branch, args.hash)
+    if args.tag is not None and args.tag != 'v' + version['base']:
+        parser.error('Expected tag v' + version['base'])
+    value = json.dumps(version, separators=(',', ':'))
+    print(value)
+    if os.getenv('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+            print('version=' + value, file=output)
+
+
+if __name__ == '__main__':
+    main()

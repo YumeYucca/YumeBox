@@ -26,7 +26,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
 func systemLease(_ context.Context, port int, options model.SystemProxySettings, pacURL string) (Lease, error) {

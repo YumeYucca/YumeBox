@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/internal/features/connectivity"
-	engine "github.com/YumeYucca/YumeBox/internal/features/core"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
