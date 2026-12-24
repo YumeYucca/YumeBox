@@ -1,0 +1,87 @@
+# YumeBox 分发与稳定版发布
+
+## 渠道现状
+
+[v1.0.0](https://github.com/YumeYucca/YumeBox/releases/tag/v1.0.0) 的安装附件只有 Android 内置和外置 Geo 两个 APK。该标签没有 Linux 桌面文件，不能用于生成可提交的 AUR 配方。以下按工作区配置说明各渠道，是否上架以对应软件源实际可查为准。
+
+| 渠道 | 已有配置 | 发布前要确认 |
+| --- | --- | --- |
+| [GitHub Actions](../../.github/workflows/reusable-package.yml) | PR、Nightly 和稳定版共用 Android、Windows、Linux、macOS 构建矩阵。[Nightly 实例](https://github.com/YumeYucca/YumeBox/actions/runs/51626363886) 已生成两个 Linux 架构的 CI 产物。 | CI 附件会过期。桌面稳定版要用新标签和公开的 Release 附件。 |
+| [Telegram](../../.github/workflows/reusable-notify-telegram.yml) | Nightly 和稳定版发送 APK、EXE、AppImage、DMG，PR 不发送。 | 需要对应的 Bot、会话和 API 配置。关闭下方软件源开关仍会发送。 |
+| [Android 更新](../../.github/workflows/reusable-publish-r2.yml) | stable 和 nightly 分开写入 R2，仅分发 external arm64-v8a APK 和 latest.json。 | 核对桶、写权限、公开地址与客户端的更新地址。此流程不发布桌面包。 |
+| Windows、Linux 软件源 | 下文列出 WinGet、Scoop、APT 和 RPM 的准备工作。AppImage 可作为 Release 附件直接分发。 | 分别验证客户端安装、升级和卸载，再启用相应写入开关。 |
+| macOS | 构建 amd64、arm64 的 DMG、PKG 和 ZIP，GitHub 稳定版清单排除了 macOS。 | 接入 Homebrew Cask 前先确认公开版本链接、签名、公证和 Gatekeeper 安装结果。 |
+| [Android API](../../.github/workflows/publish-api.yml) | 单独手动发布 Maven 库到 GitHub Packages。 | 独立设置 API 版本和包写权限，应用发布不会触发。 |
+
+仓库中未见 Flatpak / Flathub、Snap、F-Droid 或应用商店的提交配置。Linux 沙箱渠道需先验证代理设置、内核进程和特权服务的权限边界。Android 商店需先明确目标渠道的构建、签名与审核要求。
+
+## 手动发布
+
+手动运行 [Release](../../.github/workflows/release.yml) 会发布 GitHub Release、发送 Telegram 并更新 Android R2。发布前先更新根目录 `product.properties` 的版本号。已有标签不能重复使用。首次建议关闭所有外部软件源的写入，检查 Release 和 Actions 产物后再为后续版本逐个启用。
+
+## 产物和签名
+
+[安装包清单](../../scripts/release/assets.py) 定义下载名。稳定版保留原有 APK，并增加 x64、ARM64 各一份 Windows 安装器和便携 ZIP，以及每架构各一份 Linux DEB、RPM、tar.gz 和 AppImage。GitHub Release 提供最终文件的 `SHA256SUMS` 和构建来源证明。macOS 不进入这条发布链。
+
+稳定版必须完成 Linux 签名，Windows 签名可选。只允许受信任的发布者在审查过的 `Moe` 分支运行 Release。缺少必要凭据或验签失败会中止发布。
+
+| 平台 | 必要设置 | 结果 |
+| --- | --- | --- |
+| Windows | 仓库变量 `WINDOWS_SIGNING=true`，Secrets `WINDOWS_PFX_BASE64` 和 `WINDOWS_PFX_PASSWORD` | Windows SDK SignTool 用证书给主程序、Mihomo、NSIS 卸载器及安装器做 Authenticode 签名，带 SHA-256 时间戳。便携 ZIP 内含已签名的程序。 |
+| Linux | `linux-signing` 环境仅允许 `Moe` 分支，唯一的 Secret 是 `LINUX_GPG_KEY` | 稳定版发布作业签署两个架构的 RPM，再签署最终校验清单、APT Release 和 RPM repomd.xml。Release 附带公钥和校验清单签名。关闭 Pages 发布时，签名后的完整站点可从 `linux-repository` 产物下载。 |
+
+Windows 需要受目标系统信任的代码签名证书。当前接入的是可导出 PFX 的证书，硬件令牌或云签名服务需要单独接入。Linux 使用独立的 OpenPGP 发布密钥。不要把个人 Git SSH 私钥作为应用或仓库签名凭据。
+
+Linux 的[发布公钥](linux/yumebox-archive-key.asc)主指纹为 `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2`。普通构建产物中的 RPM 尚未签名，正式安装包请使用 GitHub Release 或软件源。通过独立可信渠道核实完整指纹后，可在下载目录验证签名和选定安装包。
+
+```bash
+gpg --show-keys --fingerprint yumebox-archive-key.asc
+# 确认指纹后执行
+gpg --dearmor --output yumebox-archive-key.gpg yumebox-archive-key.asc
+gpgv --keyring ./yumebox-archive-key.gpg SHA256SUMS.asc SHA256SUMS &&
+  sha256sum --check --ignore-missing SHA256SUMS
+```
+
+维护者仅在轮换时更新 Secret。内容为 GnuPG `--export-secret-subkeys <签名子密钥完整指纹>!` 的二进制输出经单行 Base64 编码，子密钥无口令，任何能读取它的人都可以签名。主私钥留在受保护的备份里。当前子密钥于 2028-12-23 UTC 到期，提前用同一主密钥认证新子密钥，并在切换前向客户端分发更新的公钥。
+
+## 软件源
+
+[稳定版工作流](../../.github/workflows/reusable-publish-release.yml) 生成的 `distribution` 产物包含 WinGet 三份 YAML 和 Scoop 的 `yumebox.json`。稳定版公开后，[分发工作流](../../.github/workflows/reusable-distribution.yml) 按开关处理 WinGet 和 Scoop，[Release 的 Pages 作业](../../.github/workflows/release.yml) 单独处理 APT 和 RPM。
+
+**AUR 已暂停。** 稳定版跳过配方生成、Arch 试打包和 AUR 提交，不需要 AUR 账号或密钥。Linux tar.gz 仍照常构建。原有[模板和恢复说明](aur/README.md)保留。
+
+| 开关 | 首次准备 | 发布行为 |
+| --- | --- | --- |
+| `PUBLISH_WINGET` | 维护账号先 fork `microsoft/winget-pkgs`，配置 Secret `WINGET_TOKEN`，允许写入该 fork 并向上游提 PR | 提交 `YumeYucca.YumeBox` 的 x64、ARM64 安装清单。首次根据 PR 提示处理 CLA 和审核。已有相同分支但 PR 失败时先检查分支并手动续提。 |
+| `PUBLISH_SCOOP` | 初始化 `YumeYucca/scoop-bucket` 默认分支，Secret `SCOOP_TOKEN` 仅需该仓库的内容写权限 | 更新 `bucket/yumebox.json`，持久化便携版的 `data` 目录。 |
+| `PUBLISH_LINUX_REPO` | 在仓库 Settings → Pages 选择 GitHub Actions，允许 `Moe` 分支部署到 `github-pages` 环境 | 使用本次运行的 GitHub 临时令牌部署完整软件源，替换该仓库整个 Pages 站点。无需额外的存储桶、域名或发布令牌。 |
+
+首次审查可以将 `distribution` 解压到本地并运行 `winget validate --manifest distribution/winget`。Windows x64 稳定版作业会在临时 runner 上执行静默安装、同版本更新和卸载。正式上架前另测旧版本升级、ARM64 安装、运行中的服务及配置保留。
+
+各渠道实际发布成功后，用户可以按需选择一种方式安装。
+
+```powershell
+winget install --id YumeYucca.YumeBox -e
+
+scoop bucket add yumeyucca https://github.com/YumeYucca/scoop-bucket
+scoop install yumeyucca/yumebox
+```
+
+### GitHub Pages 上的 APT 与 RPM
+
+DEB、RPM 的包内版本为 `<稳定版本>.<构建号>`，RPM 的 Release 字段为 `1`。签名前核对两个架构的包名、版本和架构，生成 APT 索引后再核对其中的版本与包路径。公开下载名只带稳定版本。
+
+从 `YumeYucca/YumeBox` 的 `Moe` 分支发布。首次启用前确认 Pages 站点可整体替换，并在独立可信渠道公开主密钥指纹。[稳定版工作流](../../.github/workflows/reusable-publish-release.yml) 只打包 `repository/`，其中包含本版两个架构的 DEB、RPM、签名索引、公钥和[安装页面](linux/index.html)。开启发布时生成 `github-pages` 产物，保留 7 天。部署前会核对 Pages 地址与最新稳定版标签。只有部署作业获得 Pages 写权限。
+
+站点保留当前稳定版，旧安装包保存在 [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases)。[Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)为站点 1 GB、每月流量软上限 100 GB。发布时会检查站点大小。若换版后客户端仍请求旧文件，刷新软件源缓存后重试。
+
+首次部署成功后，打开 [Linux 软件源](https://yumeyucca.github.io/YumeBox/)，下载公钥和对应的源配置，核对公钥完整指纹与配置内容，再按页面步骤安装。曾添加旧源的用户需要替换旧配置，避免重复启用。
+
+| 系统 | 源配置 | 刷新与安装 |
+| --- | --- | --- |
+| Debian / Ubuntu | [yumebox.sources](linux/yumebox.sources) 使用 `https://yumeyucca.github.io/YumeBox/apt` | `sudo apt update && sudo apt install yumebox` |
+| Fedora | [yumebox.repo](linux/yumebox.repo) 使用 `https://yumeyucca.github.io/YumeBox/rpm/$basearch/` | `sudo dnf --refresh install yumebox` |
+
+openSUSE 使用对应架构的 `rpm/x86_64/` 或 `rpm/aarch64/` 仓库，核实签名密钥后用 Zypper 安装。
+
+Linux 图形环境需要 GTK 4.14 及以上和 WebKitGTK 6.0，特权服务还需要 systemd 与 polkit。
