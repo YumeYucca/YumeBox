@@ -13,7 +13,7 @@ Central workspace for all supported proxy kernel runtimes, adapters, patches, an
   - `kernel-abi/`: Shared Rust ABI bindings.
   - `concord/`, `clash-rs/`, `meow-rs/`: Rust kernel adapters.
 - `patches/`: Patch sets grouped by runtime and channel (`patches/README.md`).
-- `sources/`: Ignored upstream checkouts (`mihomo`, `concord`, `clash-rs`, `meow-rs`), synced via `scripts/sync_kernel.py` or `kernel/builder/kernel_builder.py fetch-source`.
+- `sources/`: Ignored upstream checkouts (`mihomo`, `concord`, `clash-rs`, `meow-rs`), synced via `../scripts/android/sync_kernel.py` or `kernel/builder/kernel_builder.py fetch-source`.
 - `builder/`: Release packaging & CI orchestration CLI (`kernel_builder.py`) consumed both locally and by `YumeYucca/Kernel-Builder`.
 - `tests/`: Unit tests for `kernel/builder/` (`python -m unittest discover -s kernel/tests -v`).
 
@@ -21,23 +21,23 @@ Central workspace for all supported proxy kernel runtimes, adapters, patches, an
 
 ```powershell
 # Sync a kernel channel checkout into kernel/sources/<runtime>
-python scripts/sync_kernel.py alpha
-python scripts/sync_kernel.py meta
-python scripts/sync_kernel.py concord
+python ../scripts/android/sync_kernel.py alpha
+python ../scripts/android/sync_kernel.py meta
+python ../scripts/android/sync_kernel.py concord
 
 # Build a specific channel or runtime (--channel / --runtime is required; no implicit default)
-python scripts/native-build.py --core --channel alpha
-python scripts/native-build.py --core --channel ebpf
-python scripts/native-build.py --core --channel concord
+python ../scripts/android/native-build.py --core --channel alpha
+python ../scripts/android/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --core --channel concord
 
 # Full build for one channel (all native libs + Geo)
-python scripts/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --all --channel alpha
 
 # Build only non-core components; no kernel selection needed
-python scripts/native-build.py --shell --rust --compat --loader --geo
+python ../scripts/android/native-build.py --shell --rust --compat --loader --geo
 
 # Clean build outputs
-python scripts/native-build.py --clean
+python ../scripts/android/native-build.py --clean
 
 # Run kernel builder unit tests
 python -m unittest discover -s kernel/tests -v
@@ -45,7 +45,7 @@ python -m unittest discover -s kernel/tests -v
 
 ## Native build layout
 
-- `scripts/native-build.py` is the local entry point; `--channel <id>` selects a channel from `kernel/channels.json`, `--runtime <name>` selects an adapter by runtime (`mihomo`, `concord`, `clash-rs`, `meow-rs`). They are mutually exclusive, and a build that includes `--core` / `--all` / no component flags fails if neither is given.
+- `../scripts/android/native-build.py` is the local entry point; `--channel <id>` selects a channel from `kernel/channels.json`, `--runtime <name>` selects an adapter by runtime (`mihomo`, `concord`, `clash-rs`, `meow-rs`). They are mutually exclusive, and a build that includes `--core` / `--all` / no component flags fails if neither is given.
 - Each channel's built core is staged to `jniLibs/arm64-v8a/libmihomocore.so` (the fixed runtime file name the app loads) and archived separately under `build/native/kernels/<channel id>/` with `arm64-v8a/libmihomocore.so`, `kernel.properties` (`kernel.channel`, `kernel.runtime`, `kernel.library`) and `core-version.properties`. Nothing is implicitly selected among multiple built kernels; the last written core wins unless you replace `jniLibs/arm64-v8a/libmihomocore.so` from the desired archive before packaging.
-- `python scripts/sync_kernel.py <channel>` also requires an explicit channel id.
+- `python ../scripts/android/sync_kernel.py <channel>` also requires an explicit channel id.
 - APK packaging selects a kernel with `-Pkernel.channel=<id>` on `packageDebug` / `packageRelease`, e.g. `./gradlew.bat packageRelease -Pkernel.channel=ebpf -Pgeo.bundle=false`. It takes the core library and `core-version.properties` from `build/native/kernels/<id>/`; omit it to use `jniLibs/arm64-v8a`.

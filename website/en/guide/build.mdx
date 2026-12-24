@@ -25,7 +25,7 @@ Release APKs must be built through the `packaging` entry point; prepare the nati
 | Rust | nightly, rust-src | Configuration compiler |
 | cargo-ndk | latest | Cross-compiles Rust for Android |
 
-The build entry point is the Gradle Wrapper in the repository root (`gradlew`, `gradlew.bat` on Windows). The first run downloads Gradle 9.9.3. The minimum supported Android version is 13 (API 33) and only `arm64-v8a` is supported; the NDK version, minimum SDK and ABI are read from `kernel.properties`.
+The build entry point is the Gradle Wrapper in the `android/` directory (`gradlew`, `gradlew.bat` on Windows). The first run downloads Gradle 9.9.3. The minimum supported Android version is 13 (API 33) and only `arm64-v8a` is supported; the NDK version, minimum SDK and ABI are read from `kernel.properties`.
 
 ## Prepare the repository
 
@@ -33,12 +33,12 @@ The build entry point is the Gradle Wrapper in the repository root (`gradlew`, `
   <Step title="Get the source">
     ```bash
     git clone https://github.com/YumeYucca/YumeBox.git
-    cd YumeBox
+    cd YumeBox/android
     ```
   </Step>
 
   <Step title="Configure the Android SDK">
-    Install API 37, build-tools 37.0.0, NDK 30.0.16248370, CMake 3.22.1 and Ninja, and accept the SDK licenses. Point `ANDROID_HOME` at the SDK, or create a `local.properties` file in the repository root:
+    Install API 37, build-tools 37.0.0, NDK 30.0.16248370, CMake 3.22.1 and Ninja, and accept the SDK licenses. Point `ANDROID_HOME` at the SDK, or create a `local.properties` file in the `android/` directory:
 
     ```properties
     sdk.dir=C:/Android/Sdk
@@ -75,11 +75,11 @@ The build entry point is the Gradle Wrapper in the repository root (`gradlew`, `
   </Step>
 
   <Step title="Sync kernel sources">
-    `scripts/sync_kernel.py` requires an explicit channel id; there is no default channel:
+    `../scripts/android/sync_kernel.py` requires an explicit channel id; there is no default channel:
 
     ```bash
-    python scripts/sync_kernel.py alpha
-    python scripts/sync_kernel.py meta
+    python ../scripts/android/sync_kernel.py alpha
+    python ../scripts/android/sync_kernel.py meta
     ```
 
     Available channels are defined in `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). The step can be skipped: the kernel build script reads `sourceDir` from `kernel/channels.json` directly.
@@ -103,7 +103,7 @@ Kernel selection no longer has an implicit default: any build that includes `--c
 
 ```bash
 # Example: build every native library for the alpha channel and download Geo data
-python scripts/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --all --channel alpha
 ```
 
 `--all` generates every native library and downloads the Geo data. Without `--channel`/`--runtime` the script reports the missing kernel selection and exits non-zero.
@@ -121,9 +121,9 @@ build/native/kernels/alpha/core-version.properties
 `kernel.properties` records `kernel.channel`, `kernel.runtime` and `kernel.library`; `core-version.properties` records that kernel's own branch, commit and build time. Build as many kernels as you need in sequence, then pick the channel to package:
 
 ```bash
-python scripts/native-build.py --core --channel alpha
-python scripts/native-build.py --core --channel ebpf
-python scripts/native-build.py --core --channel concord
+python ../scripts/android/native-build.py --core --channel alpha
+python ../scripts/android/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --core --channel concord
 ```
 
 The script never picks a "default" among multiple kernels. Packaging uses the core most recently written to `jniLibs/arm64-v8a/`, or you can copy an archived `libmihomocore.so` into `jniLibs/arm64-v8a/` before packaging. Inside the APK the core runtime file name is fixed as `libmihomocore.so`, regardless of the selected runtime.
@@ -143,19 +143,19 @@ The script never picks a "default" among multiple kernels. Packaging uses the co
 Non-core-only builds do not require a kernel:
 
 ```bash
-python scripts/native-build.py --shell --rust --compat --loader --geo
+python ../scripts/android/native-build.py --shell --rust --compat --loader --geo
 ```
 
 The default ABI comes from `abi.app.list` in `kernel.properties`; you can also set it explicitly through an environment variable:
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
@@ -204,15 +204,15 @@ Pass `-Pkernel.channel=<id>` to pack a specific built kernel into the APK:
 How it works:
 
 - `<id>` must be a channel from `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). An unknown id fails with the available channel list.
-- The packager reads `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` as the APK's core library and `build/native/kernels/<id>/core-version.properties` for the `CORE_*` version shown in About. Build that channel first with `python scripts/native-build.py --core --channel <id>` (or `--all --channel <id>`).
+- The packager reads `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` as the APK's core library and `build/native/kernels/<id>/core-version.properties` for the `CORE_*` version shown in About. Build that channel first with `python ../scripts/android/native-build.py --core --channel <id>` (or `--all --channel <id>`).
 - The other native libraries (`libmihomo.so`, `libpreview.so`, `liboverride.so`, `libcompat.so`, `libloader.so`) still come from `jniLibs/arm64-v8a/`, so they must exist first (run a full `--all --channel <id>` once).
 - Without `-Pkernel.channel`, packaging uses the core currently in `jniLibs/arm64-v8a/`, i.e. the last channel passed to `native-build.py`. The JSON sidecar records `"kernelChannel"` when a channel was selected.
 
 Build several kernels and package each one:
 
 ```bash
-python scripts/native-build.py --all --channel alpha
-python scripts/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --core --channel ebpf
 ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
 ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
@@ -254,11 +254,11 @@ Verified APKs are written to `output_apk/debug/` and `output_apk/release/` as `Y
 | Variant | Flag | Description |
 | --- | --- | --- |
 | `external` | `-Pgeo.bundle=false` | No bundled Geo, smaller download; Geo is fetched on first launch |
-| `builtin` | `-Pgeo.bundle=true` | Bundled Geo for offline use; run `python scripts/native-build.py --geo` before building |
+| `builtin` | `-Pgeo.bundle=true` | Bundled Geo for offline use; run `python ../scripts/android/native-build.py --geo` before building |
 
 ## Signing
 
-Without a signing configuration, Debug generates and uses a standard debug keystore. If `signing.properties` exists in the repository root, both Debug and Release prefer it. Release requires signing: place `release.keystore` in the repository root and create `signing.properties`:
+Without a signing configuration, Debug generates and uses a standard debug keystore. If `signing.properties` exists in the `android/` directory, both Debug and Release prefer it. Release requires signing: place `release.keystore` in the `android/` directory and create `signing.properties`:
 
 ```properties
 keystore.path=release.keystore
@@ -269,7 +269,7 @@ key.password=<key-password>
 
 | Key | Description |
 | --- | --- |
-| `keystore.path` | Keystore path, relative to the repository root or absolute |
+| `keystore.path` | Keystore path, relative to the `android/` directory or absolute |
 | `keystore.password` | Keystore password |
 | `key.alias` | Signing key alias |
 | `key.password` | Key password |
@@ -303,7 +303,7 @@ If the file name differs, check the actual artifacts in `output_apk/debug/` firs
 
 | Symptom | Fix |
 | --- | --- |
-| `.so` files missing from `jniLibs/arm64-v8a` | Run `python scripts/native-build.py --all --channel <id>` first. |
+| `.so` files missing from `jniLibs/arm64-v8a` | Run `python ../scripts/android/native-build.py --all --channel <id>` first. |
 | `No kernel selected` is reported | Pass `--channel <id>` or `--runtime <name>`; the script no longer defaults to a kernel. |
 | Both `--channel` and `--runtime` were passed | They are mutually exclusive; keep only one. |
 | SDK not found or packaging SDK mismatch | Check `ANDROID_HOME`, `ANDROID_SDK_ROOT` and `local.properties`; install API 37 / build-tools 37.0.0 and accept the licenses. |
@@ -311,7 +311,7 @@ If the file name differs, check the actual artifacts in `output_apk/debug/` firs
 | CMake or Ninja missing | Install SDK CMake 3.22.1 or provide one on PATH. |
 | `cargo-ndk` or Rust target missing | Install nightly, `rust-src`, `aarch64-linux-android` and `cargo-ndk`. |
 | Go patches cannot be applied | Confirm MetaCubeX/go 1.27, check whether the patches are already applied, and use a dedicated Go SDK if needed. |
-| `builtin` missing Geo files | Run `python scripts/native-build.py --geo` first and confirm all three XZ files exist. |
+| `builtin` missing Geo files | Run `python ../scripts/android/native-build.py --geo` first and confirm all three XZ files exist. |
 | Release signing fails or APK cannot install | Check the four keys in `signing.properties` and the keystore; reinstalls must use the same certificate. |
 | Compilation succeeds but no final APK | Remove `--compile-only`, use the `packaging` entry and check the validation errors. |
 | Unsupported ABI | Only `arm64-v8a` is supported. |

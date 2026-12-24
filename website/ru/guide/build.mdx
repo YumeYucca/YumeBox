@@ -25,7 +25,7 @@ keywords:
 | Rust | nightly, rust-src | Компилятор конфигураций |
 | cargo-ndk | последняя | Кросс-компиляция Rust для Android |
 
-Точка входа в сборку — Gradle Wrapper в корне репозитория (`gradlew`, в Windows `gradlew.bat`). При первом запуске он скачивает Gradle 9.9.3. Минимальная поддерживаемая версия Android — 13 (API 33), поддерживается только `arm64-v8a`; версия NDK, минимальный SDK и ABI читаются из `kernel.properties`.
+Точка входа в сборку — Gradle Wrapper в каталоге `android/` (`gradlew`, в Windows `gradlew.bat`). При первом запуске он скачивает Gradle 9.9.3. Минимальная поддерживаемая версия Android — 13 (API 33), поддерживается только `arm64-v8a`; версия NDK, минимальный SDK и ABI читаются из `kernel.properties`.
 
 ## Подготовка репозитория
 
@@ -33,12 +33,12 @@ keywords:
   <Step title="Получение исходного кода">
     ```bash
     git clone https://github.com/YumeYucca/YumeBox.git
-    cd YumeBox
+    cd YumeBox/android
     ```
   </Step>
 
   <Step title="Настройка Android SDK">
-    Установите API 37, build-tools 37.0.0, NDK 30.0.16248370, CMake 3.22.1 и Ninja, примите лицензии SDK. Укажите `ANDROID_HOME` на SDK или создайте `local.properties` в корне репозитория:
+    Установите API 37, build-tools 37.0.0, NDK 30.0.16248370, CMake 3.22.1 и Ninja, примите лицензии SDK. Укажите `ANDROID_HOME` на SDK или создайте `local.properties` в каталоге `android/`:
 
     ```properties
     sdk.dir=C:/Android/Sdk
@@ -75,11 +75,11 @@ keywords:
   </Step>
 
   <Step title="Синхронизация исходников ядра">
-    `scripts/sync_kernel.py` требует явный идентификатор канала; канала по умолчанию нет:
+    `../scripts/android/sync_kernel.py` требует явный идентификатор канала; канала по умолчанию нет:
 
     ```bash
-    python scripts/sync_kernel.py alpha
-    python scripts/sync_kernel.py meta
+    python ../scripts/android/sync_kernel.py alpha
+    python ../scripts/android/sync_kernel.py meta
     ```
 
     Доступные каналы описаны в `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). Шаг можно пропустить: скрипт сборки ядра читает `sourceDir` из `kernel/channels.json` напрямую.
@@ -103,7 +103,7 @@ keywords:
 
 ```bash
 # Пример: собрать все нативные библиотеки для канала alpha и скачать Geo-данные
-python scripts/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --all --channel alpha
 ```
 
 `--all` собирает все нативные библиотеки и скачивает Geo-данные. Без `--channel`/`--runtime` скрипт сообщает об отсутствии выбора ядра и возвращает ненулевой код.
@@ -121,9 +121,9 @@ build/native/kernels/alpha/core-version.properties
 `kernel.properties` содержит `kernel.channel`, `kernel.runtime` и `kernel.library`; `core-version.properties` — ветку, коммит и время сборки этого ядра. Соберите нужные ядра по порядку, затем выберите канал для упаковки:
 
 ```bash
-python scripts/native-build.py --core --channel alpha
-python scripts/native-build.py --core --channel ebpf
-python scripts/native-build.py --core --channel concord
+python ../scripts/android/native-build.py --core --channel alpha
+python ../scripts/android/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --core --channel concord
 ```
 
 Скрипт не выбирает «ядро по умолчанию» среди нескольких. Упаковка использует ядро, последним записанное в `jniLibs/arm64-v8a/`, либо вы можете вручную скопировать архивный `libmihomocore.so` в `jniLibs/arm64-v8a/` перед упаковкой. Внутри APK имя файла ядра фиксировано как `libmihomocore.so` независимо от выбранного runtime.
@@ -143,19 +143,19 @@ python scripts/native-build.py --core --channel concord
 Сборка только неосновных компонентов не требует ядра:
 
 ```bash
-python scripts/native-build.py --shell --rust --compat --loader --geo
+python ../scripts/android/native-build.py --shell --rust --compat --loader --geo
 ```
 
 ABI по умолчанию берётся из `abi.app.list` в `kernel.properties`; его можно задать и явно через переменную окружения:
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
@@ -202,15 +202,15 @@ ASN.mmdb.xz
 </CodeGroup>
 
 - `<id>` должен быть каналом из `kernel/channels.json` (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`). Неизвестный id завершает сборку ошибкой со списком доступных каналов.
-- Упаковщик берёт `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` как библиотеку ядра APK и `build/native/kernels/<id>/core-version.properties` как значения `CORE_*` на экране «О программе». Сначала соберите этот канал командой `python scripts/native-build.py --core --channel <id>` (или `--all --channel <id>`).
+- Упаковщик берёт `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` как библиотеку ядра APK и `build/native/kernels/<id>/core-version.properties` как значения `CORE_*` на экране «О программе». Сначала соберите этот канал командой `python ../scripts/android/native-build.py --core --channel <id>` (или `--all --channel <id>`).
 - Остальные нативные библиотеки (`libmihomo.so`, `libpreview.so`, `liboverride.so`, `libcompat.so`, `libloader.so`) по-прежнему берутся из `jniLibs/arm64-v8a/`, поэтому они должны существовать (один раз выполните `--all --channel <id>`).
 - Без `-Pkernel.channel` упаковка использует ядро, лежащее в `jniLibs/arm64-v8a/`, то есть последний канал, переданный в `native-build.py`. Если канал выбран, рядом с APK записывается JSON с полем `"kernelChannel"`.
 
 Сборка нескольких ядер и упаковка каждого:
 
 ```bash
-python scripts/native-build.py --all --channel alpha
-python scripts/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --core --channel ebpf
 ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
 ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
@@ -252,11 +252,11 @@ Release собирает loader DEX и упаковывает payload; снач�
 | Вариант | Флаг | Описание |
 | --- | --- | --- |
 | `external` | `-Pgeo.bundle=false` | Без встроенного Geo, меньше размер; Geo загружается при первом запуске |
-| `builtin` | `-Pgeo.bundle=true` | Встроенный Geo для офлайна; перед сборкой выполните `python scripts/native-build.py --geo` |
+| `builtin` | `-Pgeo.bundle=true` | Встроенный Geo для офлайна; перед сборкой выполните `python ../scripts/android/native-build.py --geo` |
 
 ## Подпись
 
-Без настройки подписи Debug сам создаёт и использует стандартный debug keystore. Если в корне репозитория есть `signing.properties`, и Debug, и Release предпочитают его. Release требует подписи: положите `release.keystore` в корень репозитория и создайте `signing.properties`:
+Без настройки подписи Debug сам создаёт и использует стандартный debug keystore. Если в каталоге `android/` есть `signing.properties`, и Debug, и Release предпочитают его. Release требует подписи: положите `release.keystore` в корень репозитория и создайте `signing.properties`:
 
 ```properties
 keystore.path=release.keystore
@@ -267,7 +267,7 @@ key.password=<key-password>
 
 | Ключ | Описание |
 | --- | --- |
-| `keystore.path` | Путь к keystore: относительно корня репозитория или абсолютный |
+| `keystore.path` | Путь к keystore: относительно каталога `android/` или абсолютный |
 | `keystore.password` | Пароль keystore |
 | `key.alias` | Псевдоним ключа подписи |
 | `key.password` | Пароль ключа |
@@ -301,7 +301,7 @@ adb install -r output_apk/debug/YumeBox-external.apk
 
 | Симптом | Решение |
 | --- | --- |
-| В `jniLibs/arm64-v8a` нет `.so` | Сначала выполните `python scripts/native-build.py --all --channel <id>`. |
+| В `jniLibs/arm64-v8a` нет `.so` | Сначала выполните `python ../scripts/android/native-build.py --all --channel <id>`. |
 | Выводится `No kernel selected` | Укажите `--channel <id>` или `--runtime <name>`; скрипт больше не выбирает ядро по умолчанию. |
 | Одновременно переданы `--channel` и `--runtime` | Они взаимно исключаются; оставьте только один. |
 | SDK не найден или SDK упаковки не совпадает | Проверьте `ANDROID_HOME`, `ANDROID_SDK_ROOT` и `local.properties`; установите API 37 / build-tools 37.0.0 и примите лицензии. |
@@ -309,7 +309,7 @@ adb install -r output_apk/debug/YumeBox-external.apk
 | Нет CMake или Ninja | Установите SDK CMake 3.22.1 или предоставьте его в PATH. |
 | Нет `cargo-ndk` или Rust target | Установите nightly, `rust-src`, `aarch64-linux-android` и `cargo-ndk`. |
 | Патчи Go не применяются | Убедитесь, что используется MetaCubeX/go 1.27, проверьте, не применены ли патчи; при необходимости используйте отдельный Go SDK. |
-| В `builtin` нет файлов Geo | Сначала выполните `python scripts/native-build.py --geo` и проверьте наличие всех трёх XZ-файлов. |
+| В `builtin` нет файлов Geo | Сначала выполните `python ../scripts/android/native-build.py --geo` и проверьте наличие всех трёх XZ-файлов. |
 | Сбой подписи Release или APK не устанавливается | Проверьте четыре ключа в `signing.properties` и keystore; переустановка требует того же сертификата. |
 | Компиляция прошла, но итогового APK нет | Уберите `--compile-only`, используйте точку входа `packaging` и проверьте ошибки валидации. |
 | ABI не поддерживается | Поддерживается только `arm64-v8a`. |

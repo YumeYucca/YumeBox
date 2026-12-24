@@ -57,11 +57,3 @@ Thumbs.db
 *~
 /go.work
 /go.work.sum
-
-# Local documentation
-/docs/
-*.[mM][dD]
-!/README.md
-!/AGENTS.md
-!/internal/ui/DESIGN.md
-!/internal/ui/PALETTE.md

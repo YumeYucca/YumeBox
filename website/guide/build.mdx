@@ -25,7 +25,7 @@ keywords:
 | Rust | nightly、rust-src | 构建配置编译器 |
 | cargo-ndk | 最新 | 为 Android 编译 Rust |
 
-构建入口是仓库根目录的 Gradle Wrapper（`gradlew`，Windows 为 `gradlew.bat`）。首次运行会下载 Gradle 9.9.3。最低支持 Android 13（API 33），当前仅支持 `arm64-v8a`；NDK 版本、最低 SDK 与 ABI 均读取自 `kernel.properties`。
+构建入口是`android/` 目录的 Gradle Wrapper（`gradlew`，Windows 为 `gradlew.bat`）。首次运行会下载 Gradle 9.9.3。最低支持 Android 13（API 33），当前仅支持 `arm64-v8a`；NDK 版本、最低 SDK 与 ABI 均读取自 `kernel.properties`。
 
 ## 准备仓库
 
@@ -33,12 +33,12 @@ keywords:
   <Step title="获取源码">
     ```bash
     git clone https://github.com/YumeYucca/YumeBox.git
-    cd YumeBox
+    cd YumeBox/android
     ```
   </Step>
 
   <Step title="配置 Android SDK">
-    安装 API 37、build-tools 37.0.0、NDK 30.0.16248370、CMake 3.22.1 与 Ninja，并接受 SDK 许可证。设置 `ANDROID_HOME` 指向 SDK，或在仓库根目录创建 `local.properties`：
+    安装 API 37、build-tools 37.0.0、NDK 30.0.16248370、CMake 3.22.1 与 Ninja，并接受 SDK 许可证。设置 `ANDROID_HOME` 指向 SDK，或在`android/` 目录创建 `local.properties`：
 
     ```properties
     sdk.dir=C:/Android/Sdk
@@ -78,7 +78,7 @@ keywords:
     以下命令以 Alpha 为例。同步脚本会重新克隆源码并替换目标目录，执行前请先保存该目录内的本地修改。
 
     ```bash
-    python scripts/sync_kernel.py alpha
+    python ../scripts/android/sync_kernel.py alpha
     ```
 
     其他通道见 `kernel/channels.json`。如果对应的 `sourceDir` 已有正确版本的源码，可跳过同步。
@@ -102,7 +102,7 @@ keywords:
 
 ```bash
 # 示例：构建 alpha 通道的全部原生库并下载 Geo 数据
-python scripts/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --all --channel alpha
 ```
 
 `--all` 会生成全部原生库并下载 Geo 数据。不传 `--channel`/`--runtime` 时会提示缺少内核选择并返回非零退出码。
@@ -120,11 +120,11 @@ build/native/kernels/alpha/core-version.properties
 `kernel.properties` 记录 `kernel.channel`、`kernel.runtime` 和 `kernel.library`；`core-version.properties` 记录该内核自己的分支、提交与构建时间。可以按需依次构建任意多个内核，再选择其中一个通道的产物打包 APK：
 
 ```bash
-python scripts/native-build.py --core --channel alpha
-python scripts/sync_kernel.py ebpf
-python scripts/native-build.py --core --channel ebpf
-python scripts/sync_kernel.py concord
-python scripts/native-build.py --core --channel concord
+python ../scripts/android/native-build.py --core --channel alpha
+python ../scripts/android/sync_kernel.py ebpf
+python ../scripts/android/native-build.py --core --channel ebpf
+python ../scripts/android/sync_kernel.py concord
+python ../scripts/android/native-build.py --core --channel concord
 ```
 
 要打包指定通道，使用 `-Pkernel.channel=<id>` 选择已构建的归档。省略该参数时，打包器使用 `jniLibs/arm64-v8a/` 里最后写入的内核。
@@ -144,19 +144,19 @@ python scripts/native-build.py --core --channel concord
 只构建非核心组件时不需要指定内核：
 
 ```bash
-python scripts/native-build.py --shell --rust --compat --loader --geo
+python ../scripts/android/native-build.py --shell --rust --compat --loader --geo
 ```
 
 默认 ABI 取自 `kernel.properties` 的 `abi.app.list`，也可以用环境变量显式指定：
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
@@ -203,16 +203,16 @@ ASN.mmdb.xz
 说明：
 
 - `<id>` 必须是 `kernel/channels.json` 中的通道（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）。未知 id 会报错并列出可用通道。
-- 打包器使用 `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` 作为 APK 核心库，使用 `build/native/kernels/<id>/core-version.properties` 作为“关于”页显示的 `CORE_*` 版本信息。需先用 `python scripts/native-build.py --core --channel <id>`（或 `--all --channel <id>`）构建该通道。
+- 打包器使用 `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` 作为 APK 核心库，使用 `build/native/kernels/<id>/core-version.properties` 作为“关于”页显示的 `CORE_*` 版本信息。需先用 `python ../scripts/android/native-build.py --core --channel <id>`（或 `--all --channel <id>`）构建该通道。
 - 其他原生库（`libmihomo.so`、`libpreview.so`、`liboverride.so`、`libcompat.so`、`libloader.so`）仍取自 `jniLibs/arm64-v8a/`，因此必须先存在（执行过一次 `--all --channel <id>`）。
 - 不传 `-Pkernel.channel` 时，打包使用 `jniLibs/arm64-v8a/` 中现有的核心，即最后一次传给 `native-build.py` 的通道。选了通道时输出 JSON 会记录 `"kernelChannel"`。
 
 构建多个内核并分别打包：
 
 ```bash
-python scripts/native-build.py --all --channel alpha
-python scripts/sync_kernel.py ebpf
-python scripts/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --all --channel alpha
+python ../scripts/android/sync_kernel.py ebpf
+python ../scripts/android/native-build.py --core --channel ebpf
 ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
 ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
@@ -254,11 +254,11 @@ Release 会构建 loader DEX 并封装 payload，需要先完成下文的签名�
 | 变体 | 参数 | 说明 |
 | --- | --- | --- |
 | `external` | `-Pgeo.bundle=false` | 不内置 Geo，体积更小，首次启动需要下载 |
-| `builtin` | `-Pgeo.bundle=true` | 内置 Geo，适合离线使用；构建前需先执行 `python scripts/native-build.py --geo` |
+| `builtin` | `-Pgeo.bundle=true` | 内置 Geo，适合离线使用；构建前需先执行 `python ../scripts/android/native-build.py --geo` |
 
 ## 签名配置
 
-Debug 默认使用自动生成的调试密钥。要构建可直接安装的 Release APK，请在仓库根目录放置 `release.keystore`，并按下面的格式创建 `signing.properties`。文件存在时，Debug 和 Release 都会优先使用这份签名配置。
+Debug 默认使用自动生成的调试密钥。要构建可直接安装的 Release APK，请在`android/` 目录放置 `release.keystore`，并按下面的格式创建 `signing.properties`。文件存在时，Debug 和 Release 都会优先使用这份签名配置。
 
 ```properties
 keystore.path=release.keystore
@@ -269,7 +269,7 @@ key.password=<key-password>
 
 | 字段 | 说明 |
 | --- | --- |
-| `keystore.path` | keystore 路径，相对仓库根目录或绝对路径 |
+| `keystore.path` | keystore 路径，相对`android/` 目录或绝对路径 |
 | `keystore.password` | keystore 密码 |
 | `key.alias` | 签名密钥别名 |
 | `key.password` | 密钥密码 |
@@ -295,7 +295,7 @@ CI 使用提交计数作为构建版本号，并写入提交哈希与分支信�
 
 | 现象 | 处理 |
 | --- | --- |
-| `jniLibs/arm64-v8a` 缺少 `.so` | 先运行 `python scripts/native-build.py --all --channel <id>`。 |
+| `jniLibs/arm64-v8a` 缺少 `.so` | 先运行 `python ../scripts/android/native-build.py --all --channel <id>`。 |
 | 提示 `No kernel selected` | 传入 `--channel <id>` 或 `--runtime <name>`；脚本不再默认选择内核。 |
 | 同时传入 `--channel` 与 `--runtime` | 两者互斥，只保留一个。 |
 | 找不到 SDK 或打包 SDK 不一致 | 检查 `ANDROID_HOME`、`ANDROID_SDK_ROOT` 与 `local.properties`，安装 API 37 / build-tools 37.0.0 并接受许可证。 |
@@ -303,7 +303,7 @@ CI 使用提交计数作为构建版本号，并写入提交哈希与分支信�
 | CMake 或 Ninja 缺失 | 安装 SDK CMake 3.22.1，或在 PATH 中提供。 |
 | `cargo-ndk` 或 Rust target 缺失 | 安装 nightly、`rust-src`、`aarch64-linux-android` 和 `cargo-ndk`。 |
 | Go 补丁无法应用 | 确认使用 MetaCubeX/go 1.27，检查补丁是否已应用，必要时使用专用 Go SDK。 |
-| `builtin` 缺少 Geo 文件 | 先运行 `python scripts/native-build.py --geo`，确认三个 XZ 文件齐全。 |
+| `builtin` 缺少 Geo 文件 | 先运行 `python ../scripts/android/native-build.py --geo`，确认三个 XZ 文件齐全。 |
 | Release 签名失败或无法安装 | 检查 `signing.properties` 的四个键与 keystore；覆盖安装须使用相同证书。 |
 | 编译成功但没有最终 APK | 用 `packageDebug` 或 `packageRelease` 打包，检查输出中的验证错误。 |
 | ABI 不受支持 | 当前仅支持 `arm64-v8a`。 |

@@ -34,7 +34,7 @@ cmake-build-*/
 *.a
 *.o
 *.obj
-# Stamped by scripts/native-build.main.kts next to the native libs (not source).
+# Stamped by scripts/android/native-build.py next to the native libs (not source).
 jniLibs/**/core-version.properties
 
 # Signing & secrets
@@ -62,40 +62,20 @@ Thumbs.db
 /app/src/androidMain/assets/
 /app/src/main/assets/
 /core/src/foss/golang/mihomo/
-/.claude
-/.qoder
 /app/release/
 /app/build/
-/rule.md
 /google-services.json
 /app/google-services.json
 /desktop.ini
 /app/src/main/assets/ASN.mmdb
 /.gradle-user-home/
 /.android-user-home/
-/AGENTS.md
-/scripts/rewrite-git-email.sh
-/.pensieve/
-/CLAUDE.md
-/docs/override-merge-plan/
-/docs/config/
-/docs/amper
 /kernel/sources/*
 !/kernel/sources/.gitkeep
 /kernel/adapters/*/Cargo.lock
-/.codex/environments/environment.toml
-/docs/code-review/
-.cursor
-.agents
-.codex
-.trellis
 # Python bytecode
 __pycache__/
 *.pyc
 
 .qodana_work/
 /output_*/
-
-# Agent audit notes and session state
-/docs/audit/
-.omp/

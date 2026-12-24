@@ -25,7 +25,7 @@ keywords:
 | Rust | nightly、rust-src | 設定コンパイラのビルド |
 | cargo-ndk | 最新 | Android 向け Rust のクロス コンパイル |
 
-ビルドの入り口はリポジトリ ルートの Gradle Wrapper（`gradlew`、Windows は `gradlew.bat`）です。初回実行時に Gradle 9.9.3 をダウンロードします。サポートする最低 Android バージョンは 13（API 33）、対応 ABI は `arm64-v8a` のみです。NDK バージョン、最小 SDK、ABI は `kernel.properties` から読み込まれます。
+ビルドの入り口は`android/` ディレクトリの Gradle Wrapper（`gradlew`、Windows は `gradlew.bat`）です。初回実行時に Gradle 9.9.3 をダウンロードします。サポートする最低 Android バージョンは 13（API 33）、対応 ABI は `arm64-v8a` のみです。NDK バージョン、最小 SDK、ABI は `kernel.properties` から読み込まれます。
 
 ## リポジトリの準備
 
@@ -33,12 +33,12 @@ keywords:
   <Step title="ソースの取得">
     ```bash
     git clone https://github.com/YumeYucca/YumeBox.git
-    cd YumeBox
+    cd YumeBox/android
     ```
   </Step>
 
   <Step title="Android SDK の設定">
-    API 37、build-tools 37.0.0、NDK 30.0.16248370、CMake 3.22.1、Ninja をインストールし、SDK ライセンスに同意してください。`ANDROID_HOME` を SDK に向けるか、リポジトリ ルートに `local.properties` を作成します：
+    API 37、build-tools 37.0.0、NDK 30.0.16248370、CMake 3.22.1、Ninja をインストールし、SDK ライセンスに同意してください。`ANDROID_HOME` を SDK に向けるか、`android/` ディレクトリに `local.properties` を作成します：
 
     ```properties
     sdk.dir=C:/Android/Sdk
@@ -75,11 +75,11 @@ keywords:
   </Step>
 
   <Step title="カーネルソースの同期">
-    `scripts/sync_kernel.py` には明示的なチャネル ID が必要で、既定のチャネルはありません：
+    `../scripts/android/sync_kernel.py` には明示的なチャネル ID が必要で、既定のチャネルはありません：
 
     ```bash
-    python scripts/sync_kernel.py alpha
-    python scripts/sync_kernel.py meta
+    python ../scripts/android/sync_kernel.py alpha
+    python ../scripts/android/sync_kernel.py meta
     ```
 
     利用可能なチャネルは `kernel/channels.json`（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）に定義されています。このステップを省略しても、カーネル ビルド スクリプトが `kernel/channels.json` の `sourceDir` を直接読み取ります。
@@ -103,7 +103,7 @@ keywords:
 
 ```bash
 # 例：alpha チャネルのネイティブ ライブラリをすべて生成し Geo データをダウンロード
-python scripts/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --all --channel alpha
 ```
 
 `--all` はすべてのネイティブ ライブラリを生成し Geo データをダウンロードします。`--channel`/`--runtime` を指定しない場合はカーネル選択が不足している旨のメッセージと非ゼロの終了コードを返します。
@@ -121,9 +121,9 @@ build/native/kernels/alpha/core-version.properties
 `kernel.properties` には `kernel.channel`、`kernel.runtime`、`kernel.library` が、`core-version.properties` にはそのカーネルのブランチ、コミット、ビルド時刻が記録されます。任意の複数カーネルを順にビルドし、その後パッケージするチャネルの成果物を選べます：
 
 ```bash
-python scripts/native-build.py --core --channel alpha
-python scripts/native-build.py --core --channel ebpf
-python scripts/native-build.py --core --channel concord
+python ../scripts/android/native-build.py --core --channel alpha
+python ../scripts/android/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --core --channel concord
 ```
 
 スクリプトは複数カーネルから「既定」のひとつを選びません。パッケージは `jniLibs/arm64-v8a/` に最後に書き込まれたコアを使うか、アーカイブ内の `libmihomocore.so` を `jniLibs/arm64-v8a/` へ手動で置き換えてください。APK 内のコアのランタイム ファイル名は選択したランタイムに関係なく `libmihomocore.so` で固定です。
@@ -143,19 +143,19 @@ python scripts/native-build.py --core --channel concord
 コア以外のコンポーネントのみをビルドする場合はカーネル指定は不要です：
 
 ```bash
-python scripts/native-build.py --shell --rust --compat --loader --geo
+python ../scripts/android/native-build.py --shell --rust --compat --loader --geo
 ```
 
 既定の ABI は `kernel.properties` の `abi.app.list` から取得されます。環境変数で明示的に指定することもできます：
 
 <CodeGroup>
   ```bash Linux / macOS / Git Bash
-  ABI_APP_LIST=arm64-v8a python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  ABI_APP_LIST=arm64-v8a python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 
   ```powershell Windows PowerShell
   $env:ABI_APP_LIST = "arm64-v8a"
-  python scripts/native-build.py --core --channel alpha --rust --compat --loader
+  python ../scripts/android/native-build.py --core --channel alpha --rust --compat --loader
   ```
 </CodeGroup>
 
@@ -202,15 +202,15 @@ ASN.mmdb.xz
 </CodeGroup>
 
 - `<id>` は `kernel/channels.json` のチャネル（`alpha`、`meta`、`smart`、`ebpf`、`concord`、`clash-rs`、`meow-rs`）である必要があります。不明な id は利用可能なチャネル一覧と共にエラーになります。
-- パッケージャーは `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` を APK のコア ライブラリとして、`build/native/kernels/<id>/core-version.properties` を「情報」画面の `CORE_*` バージョン情報として使います。先に `python scripts/native-build.py --core --channel <id>`（または `--all --channel <id>`）でビルドしてください。
+- パッケージャーは `build/native/kernels/<id>/arm64-v8a/libmihomocore.so` を APK のコア ライブラリとして、`build/native/kernels/<id>/core-version.properties` を「情報」画面の `CORE_*` バージョン情報として使います。先に `python ../scripts/android/native-build.py --core --channel <id>`（または `--all --channel <id>`）でビルドしてください。
 - その他のネイティブ ライブラリ（`libmihomo.so`、`libpreview.so`、`liboverride.so`、`libcompat.so`、`libloader.so`）は引き続き `jniLibs/arm64-v8a/` から取得するため、先に存在している必要があります（`--all --channel <id>` を一度実行）。
 - `-Pkernel.channel` を省略すると `jniLibs/arm64-v8a/` の現在のコア（最後に `native-build.py` へ渡したチャネル）を使用します。チャネルを選んだ場合、出力 JSON に `"kernelChannel"` が記録されます。
 
 複数カーネルをビルドして個別にパッケージ：
 
 ```bash
-python scripts/native-build.py --all --channel alpha
-python scripts/native-build.py --core --channel ebpf
+python ../scripts/android/native-build.py --all --channel alpha
+python ../scripts/android/native-build.py --core --channel ebpf
 ./gradlew packageRelease -Pkernel.channel=alpha '-Pgeo.bundle=false'
 ./gradlew packageRelease -Pkernel.channel=ebpf '-Pgeo.bundle=false'
 ```
@@ -252,11 +252,11 @@ Release は loader DEX をビルドしてペイロードを梱包します。先
 | バリアント | 引数 | 説明 |
 | --- | --- | --- |
 | `external` | `-Pgeo.bundle=false` | Geo を同梱しないため小型。初回起動時にダウンロード |
-| `builtin` | `-Pgeo.bundle=true` | Geo を同梱しオフライン向け。ビルド前に `python scripts/native-build.py --geo` を実行 |
+| `builtin` | `-Pgeo.bundle=true` | Geo を同梱しオフライン向け。ビルド前に `python ../scripts/android/native-build.py --geo` を実行 |
 
 ## 署名
 
-署名を設定しない場合、Debug は標準の debug keystore を自動生成して使用します。リポジトリ ルートに `signing.properties` が存在する場合は、Debug と Release の両方でそれが優先されます。Release は署名が必須です。リポジトリ ルートに `release.keystore` を置き、`signing.properties` を作成してください：
+署名を設定しない場合、Debug は標準の debug keystore を自動生成して使用します。`android/` ディレクトリに `signing.properties` が存在する場合は、Debug と Release の両方でそれが優先されます。Release は署名が必須です。`android/` ディレクトリに `release.keystore` を置き、`signing.properties` を作成してください：
 
 ```properties
 keystore.path=release.keystore
@@ -267,7 +267,7 @@ key.password=<key-password>
 
 | キー | 説明 |
 | --- | --- |
-| `keystore.path` | keystore のパス。リポジトリ ルート相対または絶対パス |
+| `keystore.path` | keystore のパス。`android/` ディレクトリ相対または絶対パス |
 | `keystore.password` | keystore のパスワード |
 | `key.alias` | 署名鍵のエイリアス |
 | `key.password` | 鍵のパスワード |
@@ -301,7 +301,7 @@ adb install -r output_apk/debug/YumeBox-external.apk
 
 | 症状 | 対処 |
 | --- | --- |
-| `jniLibs/arm64-v8a` に `.so` がない | 先に `python scripts/native-build.py --all --channel <id>` を実行する。 |
+| `jniLibs/arm64-v8a` に `.so` がない | 先に `python ../scripts/android/native-build.py --all --channel <id>` を実行する。 |
 | `No kernel selected` と表示される | `--channel <id>` か `--runtime <name>` を指定する。スクリプトは既定のカーネルを選択しません。 |
 | `--channel` と `--runtime` を同時に指定した | 排他的なため、どちらか一方だけを指定します。 |
 | SDK が見つからない、または SDK の不一致 | `ANDROID_HOME`、`ANDROID_SDK_ROOT`、`local.properties` を確認し、API 37 / build-tools 37.0.0 をインストールしてライセンスに同意する。 |
@@ -309,7 +309,7 @@ adb install -r output_apk/debug/YumeBox-external.apk
 | CMake または Ninja がない | SDK の CMake 3.22.1 をインストールするか、PATH に用意する。 |
 | `cargo-ndk` や Rust target がない | nightly、`rust-src`、`aarch64-linux-android`、`cargo-ndk` をインストールする。 |
 | Go パッチを適用できない | MetaCubeX/go 1.27 を確認し、パッチ適用済みかどうか確認する。必要なら専用 Go SDK を使う。 |
-| `builtin` に Geo ファイルがない | 先に `python scripts/native-build.py --geo` を実行し、3 つの XZ ファイルが揃っているか確認する。 |
+| `builtin` に Geo ファイルがない | 先に `python ../scripts/android/native-build.py --geo` を実行し、3 つの XZ ファイルが揃っているか確認する。 |
 | Release の署名失敗、インストール不可 | `signing.properties` の 4 キーと keystore を確認する。上書きインストールは同じ証明書を使う。 |
 | コンパイル成功なのに APK が出力されない | `--compile-only` を外し、`packaging` エントリで検証エラーを確認する。 |
 | ABI が非対応 | 現在は `arm64-v8a` のみ対応。 |
