@@ -90,6 +90,12 @@ type Process interface {
 	Stop() error
 }
 
+// ManagedProcess is a kernel owned by the privileged service.
+type ManagedProcess interface {
+	Process
+	Managed()
+}
+
 type Supervisor interface {
 	Launch(ctx context.Context, spec model.CoreSpec, onExit func(Process)) (Process, error)
 }

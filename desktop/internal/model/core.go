@@ -21,7 +21,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"runtime"
 	"strconv"
+	"syscall"
 	"time"
 )
 
@@ -44,6 +46,7 @@ type State struct {
 	Endpoint, Secret string
 	Mode             string
 	Port             int
+	Managed          bool // owned by the privileged service
 }
 
 type Event struct {
@@ -82,6 +85,23 @@ func AvailablePort(port int) (int, error) {
 	}
 	defer socket.Close()
 	return socket.Addr().(*net.TCPAddr).Port, nil
+}
+
+// PortLingers reports a port that nobody listens on but macOS still reserves for
+// the root kernel that just closed it. Root can bind it at once, the desktop
+// user only after about 30 seconds.
+func PortLingers(port int) bool {
+	if runtime.GOOS != "darwin" {
+		return false
+	}
+	if _, err := AvailablePort(port); !errors.Is(err, syscall.EADDRINUSE) {
+		return false
+	}
+	conn, err := net.DialTimeout("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), time.Second)
+	if err == nil {
+		conn.Close()
+	}
+	return errors.Is(err, syscall.ECONNREFUSED)
 }
 
 // NextAvailablePort returns the first free loopback port after start.

@@ -99,7 +99,7 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	if old != nil && old.state.Phase == Running && old.preferredPort == preferred {
 		cfg.Port = old.state.Port
 	} else if old == nil || old.state.Phase != Running || old.state.Port != preferred {
-		if _, err := model.AvailablePort(preferred); err != nil {
+		if _, err := model.AvailablePort(preferred); err != nil && !model.PortLingers(preferred) {
 			next, err := model.NextAvailablePort(preferred)
 			if err != nil {
 				return r.state(), err
@@ -187,6 +187,7 @@ func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, preferred
 	state.Generation = r.generation
 	state.Started = time.Now()
 	state.Phase = Running
+	_, state.Managed = proc.(ports.ManagedProcess)
 	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied, preferredPort: preferred}
 	r.log.record("内核", r.catalog.Label(r.assets)+" 已启动 · "+state.Mode)
 	return nil

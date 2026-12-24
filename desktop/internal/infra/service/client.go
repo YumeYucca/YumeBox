@@ -22,7 +22,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
+	"runtime"
 	"sync"
 	"time"
 
@@ -169,6 +171,8 @@ type remoteProcess struct {
 	once sync.Once
 }
 
+func (p *remoteProcess) Managed() {}
+
 func (p *remoteProcess) Alive() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -238,7 +242,9 @@ func (p *remoteProcess) monitor() {
 	}
 }
 
-// The desktop stays unprivileged. Only TUN requires the installed service.
+// The desktop stays unprivileged. Only TUN requires the installed service, but
+// on macOS an installed service runs every kernel: the desktop user cannot take
+// over the ports of a root kernel right after it exits.
 type Supervisor struct {
 	Local   ports.Supervisor
 	manager *Manager
@@ -256,7 +262,12 @@ func (s *Supervisor) Prepare(ctx context.Context, spec model.CoreSpec) error {
 }
 
 func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	if model.UsesTun(spec.State.Mode) {
+	tun := model.UsesTun(spec.State.Mode)
+	// The service rejects the empty library, which has no profile ID.
+	if tun || runtime.GOOS == "darwin" && spec.State.ProfileID != "" && s.manager.Status().Ready() {
+		if !tun {
+			spec.State.Mode = model.CoreOnly
+		}
 		proc, err := NewClient(s.manager.UserRoot).Launch(ctx, spec, onExit)
 		if err != nil {
 			return nil, fmt.Errorf("内核服务启动失败 · %w", err)
@@ -266,10 +277,35 @@ func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit fun
 	if s.Local == nil {
 		return nil, errors.New("内核进程管理器不可用")
 	}
+	if err := s.waitPorts(ctx, spec.State); err != nil {
+		return nil, err
+	}
 	return s.Local.Launch(ctx, spec, onExit)
+}
+
+// waitPorts covers a root kernel followed by a local one, such as after the
+// service is uninstalled.
+func (s *Supervisor) waitPorts(ctx context.Context, state model.State) error {
+	addr, err := netip.ParseAddrPort(state.Endpoint)
+	if err != nil {
+		return err
+	}
+	lingers := func() bool { return model.PortLingers(state.Port) || model.PortLingers(int(addr.Port())) }
+	if !lingers() {
+		return nil
+	}
+	s.manager.progress(ctx, "正在等待 macOS 释放端口，最多约 30 秒")
+	for deadline := time.Now().Add(40 * time.Second); lingers() && time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+	return nil
 }
 
 var (
 	_ ports.KernelSupervisor = (*Supervisor)(nil)
-	_ ports.Process          = (*remoteProcess)(nil)
+	_ ports.ManagedProcess   = (*remoteProcess)(nil)
 )

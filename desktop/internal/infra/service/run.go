@@ -101,6 +101,10 @@ func elevateAction(action, dataRoot string) error {
 		if err := uninstallOSService(); err != nil {
 			return err
 		}
+		if runtime.GOOS == "darwin" {
+			// Only the service writes here; profiles stay in the user's data root.
+			return os.RemoveAll(serviceRoot())
+		}
 		err := removeInstallConfig()
 		// Older service installs also staged a Meta executable.
 		for _, name := range append(serviceBinaries(), kernel.BinaryName("meta")) {
