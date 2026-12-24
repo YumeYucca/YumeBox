@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2] / 'desktop'
 REV = '4cd419e204b2a60b1ea28399983fce9403f42951'
 SHA256 = '94e8211d50c4f718a0305d25d9c8217a6e53fb929b2530f696737aa3cb18540f'
 SIZE = 1357635
+MACOS_PATCH = ROOT / 'packaging/darwin/mihomo.patch'
 
 
 def host_platform():
@@ -22,10 +23,16 @@ def binary_name(system):
     return 'mihomo-alpha' + ('.exe' if system == 'windows' else '')
 
 
+def revision(system):
+    if system != 'darwin':
+        return REV
+    return f'{REV}+{hashlib.sha256(MACOS_PATCH.read_bytes()).hexdigest()}'
+
+
 def is_current(output, system):
     rev_file = output / '.mihomo-alpha.rev'
     return (rev_file.is_file()
-            and rev_file.read_text(encoding='ascii').strip() == REV
+            and rev_file.read_text(encoding='ascii').strip() == revision(system)
             and (output / binary_name(system)).is_file())
 
 
@@ -59,6 +66,8 @@ def build(system=None, arch=None, dest=None, host=None, force=False):
         with tarfile.open(archive) as source:
             source.extractall(tmp_path, filter='data')
         path = tmp_path / ('mihomo-' + REV)
+        if system == 'darwin':
+            subprocess.run(['patch', '-p1', '-i', str(MACOS_PATCH)], cwd=path, check=True)
         staged = tmp_path / 'output'
         staged.mkdir()
         name = binary_name(system)
@@ -72,7 +81,7 @@ def build(system=None, arch=None, dest=None, host=None, force=False):
         if (system, arch) == tuple(host):
             subprocess.run([str(staged / name), '-v'], check=True)
         os.replace(staged / name, binary)
-        (output / '.mihomo-alpha.rev').write_text(REV + '\n', encoding='ascii')
+        (output / '.mihomo-alpha.rev').write_text(revision(system) + '\n', encoding='ascii')
         return binary
 
 

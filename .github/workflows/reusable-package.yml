@@ -121,6 +121,21 @@ jobs:
         with:
           name: geo-raw
           path: desktop/build/geo
+      # Pull requests receive no secrets, so they stay signed ad hoc.
+      - name: Import the Apple Developer ID certificates
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATES: ${{ secrets.MACOS_CERTIFICATES_BASE64 }}
+          PASSWORD: ${{ secrets.MACOS_CERTIFICATES_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          if [ -z "$CERTIFICATES" ]; then
+            echo "::notice::No Developer ID certificates; macOS packages are signed ad hoc."
+            exit 0
+          fi
+          scripts/desktop/macos_keychain.sh >> "$GITHUB_ENV"
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
       - name: Verify executable and installer versions
@@ -148,6 +163,13 @@ jobs:
             for file in "$app/Contents/MacOS/YumeBox" "$app/Contents/Resources/"{mihomo-alpha,yumebox-network}; do
               test "$(lipo -archs "$file")" = "$cpu"
             done
+            packages=("desktop/dist/darwin-$arch/"*.pkg)
+            pkgutil --expand "${packages[0]}" "$RUNNER_TEMP/pkg-$arch"
+            test "$(xmllint --xpath 'count(/pkg-info/relocate/*)' "$RUNNER_TEMP/pkg-$arch/"*.pkg/PackageInfo)" = 0
+            if [ -n "$MACOS_SIGNING_IDENTITY" ]; then
+              spctl --assess --type execute "$app"
+              spctl --assess --type install "${packages[0]}"
+            fi
           done
       - name: Select only final packages
         run: python scripts/release/assets.py ${{ matrix.target }}

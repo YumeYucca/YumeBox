@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from xml.etree import ElementTree
 import zipfile
 
 import alpha
@@ -122,6 +123,42 @@ def build_network_helper(arch):
     run('xcrun', '--sdk', 'macosx', 'swiftc', '-O', '-target', f'{cpu}-apple-macos{MACOS_MIN}',
         'packaging/darwin/Network.swift', '-o', str(binary))
     return binary
+
+
+def macos_signing():
+    """Read the Developer ID settings; without them the build is signed ad hoc."""
+    names = ('MACOS_SIGNING_IDENTITY', 'MACOS_INSTALLER_IDENTITY', 'MACOS_NOTARY_PROFILE', 'MACOS_KEYCHAIN')
+    values = [os.environ.get(name, '') for name in names]
+    if any(values) and not all(values):
+        raise SystemExit('Set all of ' + ', '.join(names) + ', or none of them')
+    return values
+
+
+def finish_pkg(package):
+    """Install to /Applications even when another copy of the app exists.
+
+    productbuild marks the bundle as relocatable, so Installer would replace any
+    copy Spotlight knows, such as one in Downloads. Editing the package drops its
+    signature, so it is signed and notarized here instead of by MyGo.
+    """
+    _, installer, profile, keychain = macos_signing()
+    with tempfile.TemporaryDirectory(prefix='.pkg-', dir=package.parent) as tmp:
+        expanded, output = Path(tmp) / 'expanded', Path(tmp) / package.name
+        run('pkgutil', '--expand', package, expanded)
+        info, = expanded.glob('*.pkg/PackageInfo')
+        tree = ElementTree.parse(info)
+        for relocate in tree.getroot().findall('relocate'):
+            relocate.clear()
+        tree.write(info, encoding='utf-8', xml_declaration=True)
+        run('pkgutil', '--flatten', expanded, output)
+        if installer:
+            signed = Path(tmp) / 'signed.pkg'
+            run('productsign', '--sign', installer, '--keychain', keychain, '--timestamp', output, signed)
+            run('xcrun', 'notarytool', 'submit', signed, '--keychain-profile', profile,
+                '--keychain', keychain, '--wait')
+            run('xcrun', 'stapler', 'staple', signed)
+            output = signed
+        os.replace(output, package)
 
 
 def windows_payload(output, arch, config):
@@ -446,6 +483,9 @@ def stage_app(stage, builds, config):
         'formats': ['dmg', 'pkg'],
         'infoPlist': {'CFBundleVersion': str(code), 'CFBundleShortVersionString': config['version']},
     }
+    identity, _, profile, keychain = macos_signing()
+    if identity:
+        staged['macos'].update(signingIdentity=identity, notarize={'keychainProfile': profile, 'keychain': keychain})
     staged['resources'] = []
     (stage / 'mygo.json').write_text(json.dumps(staged), encoding='utf8')
     for (system, arch), paths in builds.items():
@@ -532,6 +572,7 @@ def main():
                 package(folder, arch, staged_version(config))
             elif system == 'darwin':
                 app = folder / f"{config['name']}.app"
+                finish_pkg(folder / f"{config['slug']}-{staged_version(config)}-{arch}.pkg")
                 archive = folder / f"{config['slug']}-{staged_version(config)}-macos-{arch}.zip"
                 run('ditto', '-c', '-k', '--keepParent', app, archive)
     if any(system == 'linux' for system, _ in arches):

@@ -1,0 +1,17 @@
+--- a/adapter/inbound/listen.go
++++ b/adapter/inbound/listen.go
+@@ -53,6 +53,14 @@
+ 	keepalive.SetNetListenConfig(&lc.ListenConfig)
+ 	mptcp.SetNetListenConfig(&lc.ListenConfig, MPTCP())
+ 	lc.Control = func(network, address string, c syscall.RawConn) error {
++		// XNU keeps a port in TIME_WAIT reserved for the user that opened it. The
++		// root TUN kernel must hand its ports back to the desktop user at once.
++		// SO_REUSESHAREUID does not let anyone bind a port that is still open.
++		if err := c.Control(func(fd uintptr) {
++			_ = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, 0x1025, 1)
++		}); err != nil {
++			return err
++		}
+ 		if l.routeMark != 0 {
+ 			err := sockopt.RawConnMark(c, l.routeMark)
+ 			if err != nil {
