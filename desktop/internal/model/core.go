@@ -108,7 +108,7 @@ func PortLingers(port int) bool {
 func NextAvailablePort(start int) (int, error) {
 	var last error
 	for port := start + 1; port <= start+200 && port <= 65535; port++ {
-		if _, err := AvailablePort(port); err == nil {
+		if _, err := AvailablePort(port); err == nil || PortLingers(port) {
 			return port, nil
 		} else {
 			last = err
