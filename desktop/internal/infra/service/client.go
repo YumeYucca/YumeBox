@@ -263,8 +263,7 @@ func (s *Supervisor) Prepare(ctx context.Context, spec model.CoreSpec) error {
 
 func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
 	tun := model.UsesTun(spec.State.Mode)
-	// The service rejects the empty library, which has no profile ID.
-	if tun || runtime.GOOS == "darwin" && spec.State.ProfileID != "" && s.manager.Status().Ready() {
+	if tun || runtime.GOOS == "darwin" && s.manager.Status().Ready() {
 		if !tun {
 			spec.State.Mode = model.CoreOnly
 		}
