@@ -105,6 +105,7 @@ Function .onInit
   !insertmacro ReadSwitch /NS $NoShortcut
   StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
   ${If} $Passive != 1
+  ${AndIfNot} ${Silent}
     !insertmacro MUI_LANGDLL_DISPLAY
   ${EndIf}
   !if "${ARCH}" == "arm64"

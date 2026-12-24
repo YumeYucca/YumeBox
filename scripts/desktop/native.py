@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -194,7 +195,7 @@ def nsis_compiler(stage):
     return compiler
 
 
-def installer_command(output, arch, config, stage, files):
+def installer_command(output, arch, config, stage, files, signer=None):
     folder = output / f'windows-{arch}'
     # Only package the validated portable payload, never an old installer or other dist files.
     compiler = nsis_compiler(stage)
@@ -203,6 +204,10 @@ def installer_command(output, arch, config, stage, files):
     sources = {Path(name): folder / name for name in files}
     sources[Path('licenses/nsis-tauri-utils.txt')] = stage / 'nsis-tauri-utils.txt'
     with (stage / 'payload.nsh').open('w', encoding='utf-8-sig') as manifest:
+        if signer:
+            # NSIS embeds the uninstaller in setup, so it must be signed during compilation.
+            print(f"""!uninstfinalize '{" ".join(signer)} "%1" && signtool verify /pa /tw "%1"' = 0""",
+                  file=manifest)
         print('!macro InstallPayload', file=manifest)
         for dest, source in sources.items():
             print(f'  SetOutPath "{Path("$INSTDIR") / dest.parent}"', file=manifest)
@@ -220,6 +225,28 @@ def installer_command(output, arch, config, stage, files):
             f"/DVERSION_CODE={config['versionCode']}", f"/DIDENTIFIER={config['identifier']}", f'/DARCH={arch}',
             f'/DSIZE_KB={sum(path.stat().st_size for path in sources.values()) // 1024}',
             ROOT / 'packaging/windows/YumeBox.nsi']
+
+
+def package_windows(arch, config, stage, installer, thumbprint=None):
+    files = windows_payload(DIST, arch, config)
+    folder = DIST / f'windows-{arch}'
+    signer = None
+    if thumbprint is not None:
+        if not re.fullmatch('[0-9A-Fa-f]{40}', thumbprint) or not installer:
+            raise ValueError('Expected a Windows code signing certificate thumbprint')
+        signer = ['signtool', 'sign', '/sha1', thumbprint, '/fd', 'SHA256',
+                  '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256']
+        for name in files:
+            if name.endswith('.exe'):
+                run(*signer, folder / name)
+                run('signtool', 'verify', '/pa', '/tw', folder / name)
+    portable_zip(DIST, arch, config, files)
+    if installer:
+        run(*installer_command(DIST, arch, config, stage, files, signer))
+        if signer:
+            setup = folder / f"{config['slug']}-setup-{config['version']}-{arch}.exe"
+            run(*signer, setup)
+            run('signtool', 'verify', '/pa', '/tw', setup)
 
 
 def write_linux_checksums():
@@ -469,12 +496,18 @@ def main():
     parser.add_argument('--windows-portable', action='store_true',
                         help='build the windows/amd64 portable ZIP on a Linux amd64 host')
     parser.add_argument('--list', action='store_true', help='show every target and whether this host can build it')
+    parser.add_argument('--sign-windows', choices=ARCHES['windows'],
+                        help='sign an existing Windows build and repack both distributions')
     dev = parser.add_mutually_exclusive_group()
     dev.add_argument('--dev', action='store_true',
                      help='build the host binaries in place under build/ without packaging')
     dev.add_argument('--watch', action='store_true',
                      help='prepare host resources and start MyGo live reload in the background')
     args = parser.parse_args()
+    if args.sign_windows:
+        with tempfile.TemporaryDirectory(dir=ROOT / 'build') as tmp:
+            package_windows(args.sign_windows, app_config(), Path(tmp), True, os.environ['YUME_SIGNER'])
+        return
     os.environ.update(GOWORK='off')
     values = json.loads(subprocess.check_output(['go', 'env', '-json', 'GOVERSION', 'GOHOSTOS', 'GOHOSTARCH']))
     host = values['GOHOSTOS'], values['GOHOSTARCH']
@@ -523,10 +556,7 @@ def main():
         for system, arch in arches:
             folder = DIST / f'{system}-{arch}'
             if system == 'windows':
-                files = windows_payload(DIST, arch, config)
-                portable_zip(DIST, arch, config, files)
-                if host[0] == 'windows':
-                    run(*installer_command(DIST, arch, config, stage, files))
+                package_windows(arch, config, stage, host[0] == 'windows')
             elif system == 'linux':
                 from appimage import package
                 package(folder, arch, staged_version(config))

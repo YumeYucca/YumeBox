@@ -138,6 +138,13 @@ jobs:
           path: desktop/build/geo
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
+      - name: Sign Windows payload, portable build and NSIS installer
+        if: runner.os == 'Windows' && inputs.channel == 'stable' && vars.WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: ./scripts/release/sign-windows.ps1
       - name: Verify executable and installer versions
         if: runner.os == 'Windows'
         shell: pwsh
@@ -148,6 +155,26 @@ jobs:
             $v = (Get-Item "desktop/dist/$env:TARGET/$name").VersionInfo.FileVersionRaw
             if ($v.ToString() -ne "$($version.base).$($version.code)") { throw "Wrong version: $name" }
           }
+      - name: Exercise WinGet silent install, update and uninstall
+        if: matrix.target == 'windows-amd64' && inputs.channel == 'stable'
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $version = ($env:YUME_VERSION | ConvertFrom-Json).base
+          $setup = (Resolve-Path "desktop/dist/$env:TARGET/yumebox-setup-$version-amd64.exe").Path
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.github.yumeyucca.yumebox'
+          if (Test-Path -LiteralPath $key) { throw 'Expected a clean runner' }
+          foreach ($flags in '/S /CurrentUser', '/S /CurrentUser /UPDATE') {
+            $proc = Start-Process -FilePath $setup -ArgumentList $flags -Wait -PassThru -WindowStyle Hidden
+            if ($proc.ExitCode) { throw "Setup failed: $($proc.ExitCode)" }
+            $app = Get-ItemProperty -LiteralPath $key
+            if ($app.DisplayVersion -ne $version -or $app.Publisher -ne 'YumeYucca' -or !$app.QuietUninstallString) {
+              throw 'WinGet registration mismatch'
+            }
+          }
+          $uninstaller = Join-Path $app.InstallLocation 'uninstall.exe'
+          $proc = Start-Process -FilePath $uninstaller -ArgumentList '/CurrentUser /S' -Wait -PassThru -WindowStyle Hidden
+          if ($proc.ExitCode -or (Test-Path -LiteralPath $key)) { throw 'Silent removal failed' }
       - name: Verify macOS signatures, versions and architectures
         if: runner.os == 'macOS'
         env:
