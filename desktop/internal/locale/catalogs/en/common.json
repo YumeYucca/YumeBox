@@ -15,7 +15,6 @@
   "选项": "Options",
   "开机启动": "Open at login",
   "启动时连接": "Connect on launch",
-  "启动时更新订阅": "Update on launch",
   "崩溃后重启": "Restart on crash",
   "状态通知": "Notifications",
   "关闭后驻留托盘": "Minimize to tray",
