@@ -88,16 +88,24 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
+                VersionTitle = "内核版本",
+                DownloadSummary = "从 GitHub 下载或更新内核，可多选",
+                SelectionSummary = "下载后，在「当前内核」中选择要使用的版本。切换内核会重启正在运行的代理服务。",
+                DownloadSelection = "已选 %d 项，共 %s。默认全选，取消勾选不需要的内核后，点右上角的 ✓ 下载并安装。",
+                PreferredChannel = "连接方式",
                 ActiveTitle = "当前内核",
                 ControlChannelTitle = "控制通道",
                 ControlChannelIpcFirst = "IPC 优先",
                 ControlChannelHttp = "HTTP 优先",
-                SectionSummary = "首选通道连接失败时尝试备用通道。未配置 external-controller 时，Root 模式或 HTTP 优先会使用本机随机端口和临时密钥。旧版内核仅支持 IPC。",
-                BundledAlpha = "Builtin",
-                RefreshTitle = "获取最新内核",
+                SectionSummary =
+                    "YumeBox 通过控制通道切换节点、读取流量统计。这里的选择不影响代理流量的走向。\n\n" +
+                        "IPC 指进程间通信。应用通过本机套接字直接连接内核，通常选「IPC 优先」即可。若 IPC 受限，可选「HTTP 优先」，通过控制器端口连接。\n\n" +
+                        "连接失败时会尝试可用的备用通道。旧版内核仅支持 IPC。",
+                BundledAlpha = "内置 Alpha",
+                RefreshTitle = "重新获取列表",
                 Fetching = "获取中",
                 Installing = "下载中",
-                DownloadTitle = "远程内核",
+                DownloadTitle = "下载内核",
                 FetchFailed = "获取内核失败",
                 DownloadFailed = "下载内核失败",
                 DownloadButton = "下载",
@@ -229,16 +237,24 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
+                VersionTitle = "核心版本",
+                DownloadSummary = "從 GitHub 下載或更新核心，可複選",
+                SelectionSummary = "下載後，在「目前核心」中選擇要使用的版本。切換核心會重新啟動執行中的代理服務。",
+                DownloadSelection = "已選 %d 項，共 %s。預設全選，取消勾選不需要的核心後，點右上角的 ✓ 下載並安裝。",
+                PreferredChannel = "連線方式",
                 ActiveTitle = "目前核心",
                 ControlChannelTitle = "控制通道",
                 ControlChannelIpcFirst = "IPC 優先",
                 ControlChannelHttp = "HTTP 優先",
-                SectionSummary = "首選通道連線失敗時嘗試備用通道。未設定 external-controller 時，Root 模式或 HTTP 優先會使用本機隨機連接埠和臨時金鑰。舊版核心僅支援 IPC。",
-                BundledAlpha = "Builtin",
-                RefreshTitle = "取得最新核心",
+                SectionSummary =
+                    "YumeBox 透過控制通道切換節點、讀取流量統計。這裡的選擇不影響代理流量的走向。\n\n" +
+                        "IPC（行程間通訊）透過本機通訊端直接連接核心，通常選「IPC 優先」即可。若系統限制 IPC，可選「HTTP 優先」，透過控制器連接埠連線。\n\n" +
+                        "連線失敗時會嘗試可用的備用通道。舊版核心僅支援 IPC。",
+                BundledAlpha = "內建 Alpha",
+                RefreshTitle = "重新取得清單",
                 Fetching = "取得中",
                 Installing = "下載中",
-                DownloadTitle = "遠端核心",
+                DownloadTitle = "下載核心",
                 FetchFailed = "取得核心失敗",
                 DownloadFailed = "下載核心失敗",
                 DownloadButton = "下載",
@@ -371,17 +387,26 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
+                VersionTitle = "Kernel versions",
+                DownloadSummary = "Download or update one or more kernels from GitHub",
+                SelectionSummary =
+                    "After downloading, choose a version under Active kernel. Switching kernels restarts the proxy service if it’s running.",
+                DownloadSelection =
+                    "Selected %d · %s. All kernels are selected by default. Deselect any you don’t need, then tap ✓ at the top right to download and install.",
+                PreferredChannel = "Connection method",
                 ActiveTitle = "Active kernel",
                 ControlChannelTitle = "Control channel",
                 ControlChannelIpcFirst = "IPC First",
                 ControlChannelHttp = "HTTP First",
                 SectionSummary =
-                    "If the preferred channel fails, the other is tried when available. Without external-controller, root mode and HTTP First use a random loopback port and a temporary secret. Legacy kernels only support IPC.",
-                BundledAlpha = "Builtin",
-                RefreshTitle = "Get latest kernels",
+                    "YumeBox uses this channel to switch nodes and read traffic statistics. It does not affect how proxy traffic is routed.\n\n" +
+                        "IPC (interprocess communication) connects directly to the kernel through a local socket. Leave IPC First selected unless your device restricts IPC. In that case, try HTTP First to connect through the controller port.\n\n" +
+                        "If a connection fails, YumeBox tries the other channel when available. Older kernels only support IPC.",
+                BundledAlpha = "Built-in Alpha",
+                RefreshTitle = "Reload list",
                 Fetching = "Fetching",
                 Installing = "Downloading",
-                DownloadTitle = "Remote kernels",
+                DownloadTitle = "Download kernels",
                 FetchFailed = "Failed to fetch kernels",
                 DownloadFailed = "Failed to download kernels",
                 DownloadButton = "Download",
@@ -515,16 +540,24 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
+                VersionTitle = "カーネルのバージョン",
+                DownloadSummary = "GitHub からカーネルをダウンロード・更新します（複数選択可）",
+                SelectionSummary = "ダウンロード後、「使用中のカーネル」でバージョンを選びます。切り替えると、実行中のプロキシサービスが再起動します。",
+                DownloadSelection = "%d 件を選択中（合計 %s）。初期状態ではすべて選択されています。不要な項目を外し、右上の ✓ でダウンロードしてインストールします。",
+                PreferredChannel = "接続方法",
                 ActiveTitle = "使用中のカーネル",
                 ControlChannelTitle = "制御チャネル",
                 ControlChannelIpcFirst = "IPC 優先",
                 ControlChannelHttp = "HTTP 優先",
-                SectionSummary = "優先チャネルに接続できない場合は、別のチャネルを試します。external-controller が未設定の場合、Root モードまたは HTTP 優先ではローカルのランダムなポートと一時キーを使用します。旧版のカーネルは IPC のみ対応しています。",
-                BundledAlpha = "Builtin",
-                RefreshTitle = "最新カーネルを取得",
+                SectionSummary =
+                    "YumeBox は制御チャネルを使ってノードを切り替え、通信量を取得します。プロキシの通信経路には影響しません。\n\n" +
+                        "IPC（プロセス間通信）はローカルソケットでカーネルに直接接続します。通常は「IPC 優先」を選びます。端末で IPC が制限される場合は「HTTP 優先」でコントローラーのポートに接続できます。\n\n" +
+                        "接続に失敗すると、利用可能な別のチャネルを試します。旧版のカーネルは IPC のみ対応しています。",
+                BundledAlpha = "内蔵 Alpha",
+                RefreshTitle = "一覧を再取得",
                 Fetching = "取得中",
                 Installing = "ダウンロード中",
-                DownloadTitle = "リモートカーネル",
+                DownloadTitle = "カーネルをダウンロード",
                 FetchFailed = "カーネルの取得に失敗しました",
                 DownloadFailed = "カーネルのダウンロードに失敗しました",
                 DownloadButton = "ダウンロード",
@@ -656,17 +689,26 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
+                VersionTitle = "Версии ядра",
+                DownloadSummary = "Скачайте или обновите одно или несколько ядер с GitHub",
+                SelectionSummary =
+                    "После загрузки выберите версию в разделе «Активное ядро». При смене ядра работающая служба прокси перезапустится.",
+                DownloadSelection =
+                    "Выбрано %d · %s. По умолчанию выбраны все ядра. Снимите лишние отметки и нажмите ✓ вверху справа для загрузки и установки.",
+                PreferredChannel = "Способ подключения",
                 ActiveTitle = "Активное ядро",
                 ControlChannelTitle = "Канал управления",
                 ControlChannelIpcFirst = "Сначала IPC",
                 ControlChannelHttp = "Сначала HTTP",
                 SectionSummary =
-                    "Если основной канал недоступен, приложение пробует резервный. Без external-controller в режиме Root или при приоритете HTTP используются случайный локальный порт и временный ключ. Старые ядра поддерживают только IPC.",
-                BundledAlpha = "Builtin",
-                RefreshTitle = "Получить последние ядра",
+                    "YumeBox использует этот канал для переключения узлов и получения статистики. Выбор канала не влияет на маршрутизацию трафика.\n\n" +
+                        "IPC (межпроцессное взаимодействие) связывает приложение с ядром через локальный сокет. Обычно подходит «Сначала IPC». Если система ограничивает IPC, выберите «Сначала HTTP» для подключения через порт контроллера.\n\n" +
+                        "При сбое YumeBox пробует другой канал, если он доступен. Старые ядра поддерживают только IPC.",
+                BundledAlpha = "Встроенное Alpha",
+                RefreshTitle = "Обновить список",
                 Fetching = "Получение",
                 Installing = "Загрузка",
-                DownloadTitle = "Удалённые ядра",
+                DownloadTitle = "Скачать ядра",
                 FetchFailed = "Не удалось получить ядра",
                 DownloadFailed = "Не удалось скачать ядра",
                 DownloadButton = "Скачать",

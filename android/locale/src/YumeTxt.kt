@@ -6615,6 +6615,71 @@ public object YumeTxt {
         }
 
         public object Kernel {
+            public val VersionTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.VersionTitle
+
+            @androidx.compose.runtime.Composable
+            public fun VersionTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.VersionTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.VersionTitle,
+                        *args,
+                    )
+
+            public val DownloadSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSummary
+
+            @androidx.compose.runtime.Composable
+            public fun DownloadSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSummary,
+                        *args,
+                    )
+
+            public val SelectionSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SelectionSummary
+
+            @androidx.compose.runtime.Composable
+            public fun SelectionSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SelectionSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SelectionSummary,
+                        *args,
+                    )
+
+            public val DownloadSelection: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSelection
+
+            @androidx.compose.runtime.Composable
+            public fun DownloadSelection(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSelection
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSelection,
+                        *args,
+                    )
+
+            public val PreferredChannel: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.PreferredChannel
+
+            @androidx.compose.runtime.Composable
+            public fun PreferredChannel(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.PreferredChannel
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.PreferredChannel,
+                        *args,
+                    )
+
             public val ActiveTitle: String
                 get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ActiveTitle
 

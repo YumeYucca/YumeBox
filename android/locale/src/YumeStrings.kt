@@ -905,6 +905,11 @@ public data class YumeStrings_NetworkSettings_TunOptions(
 )
 
 public data class YumeStrings_NetworkSettings_Kernel(
+    public val VersionTitle: String,
+    public val DownloadSummary: String,
+    public val SelectionSummary: String,
+    public val DownloadSelection: String,
+    public val PreferredChannel: String,
     public val ActiveTitle: String,
     public val ControlChannelTitle: String,
     public val ControlChannelIpcFirst: String,
