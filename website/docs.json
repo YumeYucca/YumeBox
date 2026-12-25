@@ -2,7 +2,7 @@
 	"$schema": "https://mintlify.com/docs.json",
 	"theme": "almond",
 	"name": "YumeBox",
-	"description": "YumeBox is an open-source proxy client for Android, Windows, macOS and Linux. On Android, choose Mihomo, Concord, clash-rs or meow-rs.",
+	"description": "High performance. Clean design. An open-source proxy client with a modern interface",
 	"colors": {
 		"primary": "#2e2e2e",
 		"light": "#d1cfc0",
