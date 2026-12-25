@@ -74,6 +74,7 @@ type CoreSpec struct {
 	Config     []byte
 	Home       string
 	State      State
+	AllowLAN   bool
 	Tunnel     TunnelSettings
 	Proxy      SystemProxySettings `json:"-"`
 }

@@ -101,6 +101,7 @@ type Settings struct {
 	Network           string
 	RoutingMode       string
 	Port              int
+	AllowLAN          bool
 	Theme             string
 	Material          string
 	Accent            string
@@ -109,6 +110,7 @@ type Settings struct {
 	FontSize          int
 	Tray              bool
 	OpenAtLogin       bool
+	SilentStart       bool
 	AutoStart         bool
 	Schema            int
 	Notify, Restart   bool

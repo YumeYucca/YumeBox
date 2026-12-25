@@ -172,3 +172,29 @@ func TestProviderFileDeterministic(t *testing.T) {
 		}
 	}
 }
+
+func TestPrepareConfigAllowLAN(t *testing.T) {
+	base := model.Defaults()
+	base.Port = 7890
+
+	docOff := map[string]any{"allow-lan": true, "bind-address": "*"}
+	if err := PrepareConfig(docOff, base, "127.0.0.1:19090", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if docOff["allow-lan"] != false || docOff["bind-address"] != "127.0.0.1" {
+		t.Fatalf("AllowLAN=false produced allow-lan=%v bind-address=%v", docOff["allow-lan"], docOff["bind-address"])
+	}
+
+	lan := base
+	lan.AllowLAN = true
+	docOn := map[string]any{}
+	if err := PrepareConfig(docOn, lan, "127.0.0.1:19090", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if docOn["allow-lan"] != true || docOn["bind-address"] != "*" {
+		t.Fatalf("AllowLAN=true produced allow-lan=%v bind-address=%v", docOn["allow-lan"], docOn["bind-address"])
+	}
+	if docOn["external-controller"] != "127.0.0.1:19090" {
+		t.Fatalf("external-controller changed unexpectedly: %v", docOn["external-controller"])
+	}
+}

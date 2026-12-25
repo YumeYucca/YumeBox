@@ -227,7 +227,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	}
 	return model.CoreSpec{
 		Kernel: model.KernelAlpha, Executable: executable, Config: raw, Home: home, State: state,
-		Tunnel: settings.Tunnel, Proxy: settings.Proxy,
+		AllowLAN: settings.AllowLAN, Tunnel: settings.Tunnel, Proxy: settings.Proxy,
 	}, nil
 }
 

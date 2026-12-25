@@ -18,7 +18,9 @@
 package ui
 
 import (
+	"net"
 	"strconv"
+	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/settings"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
@@ -34,8 +36,9 @@ type networkSettingsDraft struct {
 	mtu, port             string
 	tunnel                model.TunnelSettings
 	proxy                 model.SystemProxySettings
+	allowLAN              bool
 	auto, notify, restart bool
-	login, tray           bool
+	login, silent, tray   bool
 }
 
 func (a *workspace) newNetworkSettings() *networkSettingsDraft {
@@ -46,9 +49,9 @@ func (a *workspace) newNetworkSettings() *networkSettingsDraft {
 	}
 	return &networkSettingsDraft{
 		tunnel: current.Tunnel, proxy: current.Proxy, mtu: mtu,
-		port: strconv.Itoa(current.Port), auto: current.AutoStart,
-		notify: current.Notify, restart: current.Restart,
-		login: current.OpenAtLogin, tray: current.Tray,
+		port: strconv.Itoa(current.Port), allowLAN: current.AllowLAN,
+		auto: current.AutoStart, notify: current.Notify, restart: current.Restart,
+		login: current.OpenAtLogin, silent: current.SilentStart, tray: current.Tray,
 	}
 }
 
@@ -66,6 +69,8 @@ func (a *workspace) saveNetworkDraft() {
 	cfg := a.cfg.Peek()
 	next := cfg
 	next.OpenAtLogin = d.login
+	next.SilentStart = d.silent
+	next.AllowLAN = d.allowLAN
 	next.Notify, next.Restart = d.notify, d.restart
 	if port, err := settings.ParsePort(d.port); err == nil {
 		next.Port = port
@@ -76,7 +81,7 @@ func (a *workspace) saveNetworkDraft() {
 	next.Tunnel, next.Proxy = d.tunnel, d.proxy
 	next.Tray, next.AutoStart = d.tray, d.auto
 	if next != cfg {
-		if next.Port != cfg.Port {
+		if next.Port != cfg.Port || next.AllowLAN != cfg.AllowLAN {
 			a.settings.networkRestart = true
 		}
 		if next.Proxy != cfg.Proxy {
@@ -118,7 +123,57 @@ func (a *workspace) systemProxyPage(pal *palette) {
 		settingRow(pal, a.tr("监听端口"), a.tr("系统代理、混合端口等统一使用此端口"), func() {
 			a.networkNumber(pal, "port", &d.port, "7890", settings.ParsePort)
 		})
+		lanDetail := a.tr("允许局域网内其他设备通过本机代理端口连接")
+		if ips := localLANAddresses(); len(ips) > 0 {
+			port := a.cfg.Peek().Port
+			if p, err := settings.ParsePort(d.port); err == nil {
+				port = p
+			}
+			lanDetail += " · " + net.JoinHostPort(ips[0], strconv.Itoa(port))
+		}
+		lanLabel := a.tr("允许局域网连接")
+		settingRow(pal, lanLabel, lanDetail, func() {
+			a.switchControl("proxy-allow-lan", d.allowLAN, lanLabel, func(on bool) {
+				d.allowLAN = on
+				a.saveNetworkDraft()
+			})
+		})
 	})
+}
+
+func localLANAddresses() []string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		name := strings.ToLower(iface.Name)
+		if strings.HasPrefix(name, "tun") || strings.HasPrefix(name, "utun") ||
+			strings.HasPrefix(name, "docker") || strings.HasPrefix(name, "veth") ||
+			strings.HasPrefix(name, "virbr") || strings.HasPrefix(name, "br-") {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipNet.IP.To4()
+			if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+				continue
+			}
+			out = append(out, ip.String())
+		}
+	}
+	return out
 }
 
 func (a *workspace) tunnelPage(pal *palette) {
@@ -142,6 +197,7 @@ func (a *workspace) settingsStartupPage(pal *palette) {
 		}
 		rows := []row{
 			{a.tr("开机启动"), a.tr("登录系统时启动 YumeBox"), &d.login, "login"},
+			{a.tr("静默启动"), a.tr("启动时隐藏主窗口，直接驻留托盘"), &d.silent, "silent"},
 			{a.tr("启动时连接"), a.tr("启动时恢复系统代理和 TUN。关闭后仍会加载节点。"), &d.auto, "auto"},
 			{a.tr("崩溃后重启"), a.tr("内核异常退出时自动重启"), &d.restart, "restart"},
 			{a.tr("状态通知"), a.tr("显示状态变化通知"), &d.notify, "notify"},

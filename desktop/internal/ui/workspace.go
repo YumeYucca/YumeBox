@@ -305,24 +305,25 @@ func (a *workspace) update(fn func()) {
 	if a.background.Err() != nil {
 		return
 	}
-	if w := a.win.Load(); w != nil {
-		w.Update(func() {
-			if a.background.Err() != nil {
-				return
-			}
-			fn()
-			if a.setWin != nil && !a.setWin.IsDestroyed() {
-				a.setWin.Update(func() {})
-			}
-			if a.editWin != nil && !a.editWin.IsDestroyed() {
-				a.editWin.Update(func() {})
-			}
-			if a.settings.pacWin != nil && !a.settings.pacWin.IsDestroyed() {
-				a.settings.pacWin.Update(func() {})
-			}
-		})
-	} else {
+	run := func() {
+		if a.background.Err() != nil {
+			return
+		}
 		fn()
+		if a.setWin != nil && !a.setWin.IsDestroyed() {
+			a.setWin.Update(func() {})
+		}
+		if a.editWin != nil && !a.editWin.IsDestroyed() {
+			a.editWin.Update(func() {})
+		}
+		if a.settings.pacWin != nil && !a.settings.pacWin.IsDestroyed() {
+			a.settings.pacWin.Update(func() {})
+		}
+	}
+	if w := a.win.Load(); w != nil && !w.IsDestroyed() {
+		w.Update(run)
+	} else {
+		mygo.RunOnMain(run)
 	}
 }
 

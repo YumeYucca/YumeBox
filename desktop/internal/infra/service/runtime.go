@@ -61,7 +61,7 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 	if len(spec.Config) > 32<<20 || json.Unmarshal(spec.Config, &doc) != nil || doc == nil {
 		return errors.New("内核配置无效")
 	}
-	settings := model.Settings{Network: st.Mode, Port: st.Port, Tunnel: spec.Tunnel}
+	settings := model.Settings{Network: st.Mode, Port: st.Port, AllowLAN: spec.AllowLAN, Tunnel: spec.Tunnel}
 	if err := config.PrepareConfig(doc, settings, st.Endpoint, st.Secret); err != nil {
 		return err
 	}

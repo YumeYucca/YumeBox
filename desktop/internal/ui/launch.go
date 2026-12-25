@@ -131,11 +131,7 @@ func Launch() error {
 		}
 		followWindowButtons(a.invalidate)
 		ready = true
-		show()
-		mygo.Theme.OnUpdated(a.applySettingsMaterial)
 		a.showWindow = show
-		a.ticks()
-		a.startup()
 		tray, err := mygo.NewTray(mygo.TrayOptions{ID: "yumebox", Icon: iconPNG, ToolTip: "YumeBox", Menu: a.trayMenu()})
 		if err != nil {
 			log.Print(err)
@@ -143,6 +139,13 @@ func Launch() error {
 			a.tray = tray
 			tray.OnClick(show)
 		}
+		silent := a.cfg.Peek().SilentStart && a.tray != nil && len(pendingOpen) == 0 && len(os.Args) <= 1
+		if !silent {
+			show()
+		}
+		mygo.Theme.OnUpdated(a.applySettingsMaterial)
+		a.ticks()
+		a.startup()
 		for _, arg := range pendingOpen {
 			open(arg)
 		}

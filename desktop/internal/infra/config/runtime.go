@@ -40,8 +40,13 @@ func PrepareConfig(cfg map[string]any, settings model.Settings, endpoint, secret
 	} {
 		delete(cfg, key)
 	}
-	cfg["allow-lan"] = false
-	cfg["bind-address"] = "127.0.0.1"
+	if settings.AllowLAN {
+		cfg["allow-lan"] = true
+		cfg["bind-address"] = "*"
+	} else {
+		cfg["allow-lan"] = false
+		cfg["bind-address"] = "127.0.0.1"
+	}
 	cfg["external-controller"] = endpoint
 	cfg["secret"] = secret
 	cfg["geo-auto-update"] = false
