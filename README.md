@@ -13,7 +13,7 @@
 
 ![YumeBox on macOS and Android](docs/preview.png)
 
-# Sponsors
+## Sponsors
 
 Thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project! **Try it now →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 

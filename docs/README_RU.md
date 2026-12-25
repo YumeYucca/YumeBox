@@ -13,7 +13,7 @@
 
 ![Интерфейс YumeBox на macOS и Android](preview.png)
 
-# Спонсоры
+## Спонсоры
 
 Благодарим **Fengdu API Hub** за предоставление проекту токенов для работы с ИИ! **Попробовать →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 

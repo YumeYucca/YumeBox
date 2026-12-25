@@ -13,7 +13,7 @@
 
 ![YumeBox の macOS 版と Android 版の画面](preview.png)
 
-# スポンサー
+## スポンサー
 
 本プロジェクトに AI トークンの利用枠をご提供いただいた **Fengdu API Hub** に感謝します！**今すぐ試す →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)
 
