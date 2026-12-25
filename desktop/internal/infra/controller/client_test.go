@@ -36,8 +36,11 @@ func TestClientBypassesEnvProxyAndSetsHeaderTimeout(t *testing.T) {
 	if tr.Proxy != nil {
 		t.Fatal("expected controller transport to disable environment proxy")
 	}
-	if tr.ResponseHeaderTimeout <= 0 {
-		t.Fatal("expected ResponseHeaderTimeout > 0")
+	if tr.ResponseHeaderTimeout != 0 {
+		t.Fatalf("expected controller transport ResponseHeaderTimeout = 0 (governed by ctx), got %v", tr.ResponseHeaderTimeout)
+	}
+	if streamTransport.Proxy != nil || streamTransport.ResponseHeaderTimeout <= 0 {
+		t.Fatalf("expected streamTransport proxy=nil and ResponseHeaderTimeout>0, got proxySet=%v timeout=%v", streamTransport.Proxy != nil, streamTransport.ResponseHeaderTimeout)
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

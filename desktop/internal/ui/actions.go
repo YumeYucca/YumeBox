@@ -82,6 +82,7 @@ func (a *workspace) navigate(page string) {
 		return
 	}
 	page = mainPages[mainPageIndex(page)].title
+	a.onHome.Store(page == "首页")
 	a.page.Set(page)
 	a.emptyAnims = nil
 	a.problem.Set("")

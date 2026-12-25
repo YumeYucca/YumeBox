@@ -80,9 +80,10 @@ type response struct {
 // elevated installer. The GUI keeps the same token in its user data directory
 // (mode 0600) and presents it on every RPC.
 type installConfig struct {
-	Bundle   string `json:"bundle"`
-	Token    string `json:"token"`
-	UserRoot string `json:"userRoot"`
+	Bundle   string  `json:"bundle"`
+	Token    string  `json:"token"`
+	UserRoot string  `json:"userRoot"`
+	UserUID  *uint32 `json:"userUid,omitempty"`
 }
 
 func readMessage(r io.Reader, out any) error {

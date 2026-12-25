@@ -56,6 +56,12 @@ type appearanceDraft struct {
 }
 
 func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
+	if current.Theme != "浅色" && current.Theme != "深色" {
+		current.Theme = "跟随系统"
+	}
+	if current.Material != "system" {
+		current.Material = "none"
+	}
 	if current.Language == "" {
 		current.Language = "System"
 	}
@@ -96,9 +102,16 @@ func (a *workspace) applyAppearanceDraft() {
 	languageChanged := next.Appearance.Language != cfg.Appearance.Language
 	themeChanged := next.Theme != cfg.Theme || next.Font != cfg.Font || next.FontWeight != cfg.FontWeight || next.FontSize != cfg.FontSize
 	materialChanged := next.Material != cfg.Material
+	if themeChanged {
+		// Update theme source before a.cfg.Set so bindWindowTheme resolves
+		// ThemeSystem with the OS appearance on the first pass.
+		rememberTheme(next)
+		a.themeSource(next.Theme)
+	}
 	a.cfg.Set(next)
 	if themeChanged {
-		a.theme(next)
+		a.applySettingsMaterial()
+		a.invalidate()
 	}
 	if materialChanged {
 		a.applySettingsMaterial()

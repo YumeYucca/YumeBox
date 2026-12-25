@@ -52,6 +52,9 @@ func (a *workspace) openSettings(page string) {
 		if page != "" {
 			w.Update(func() { a.settings.selectPage(pageID(page)) })
 		}
+		if w.IsMinimized() {
+			w.Restore()
+		}
 		w.Show()
 		w.Focus()
 		return

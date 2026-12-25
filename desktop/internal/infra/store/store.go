@@ -75,6 +75,7 @@ func Open(root string) (*Store, error) {
 	}
 	dsn := (&url.URL{
 		Scheme:   "file",
+		OmitHost: true,
 		Path:     filepath.ToSlash(filepath.Join(root, "yumebox.db")),
 		RawQuery: "_pragma=busy_timeout(5000)",
 	}).String()

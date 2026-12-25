@@ -19,6 +19,7 @@ package store
 
 import (
 	"crypto/sha256"
+	"net/url"
 	"path/filepath"
 	"testing"
 
@@ -69,5 +70,18 @@ func TestStoreOpenBusyTimeoutAndUpsert(t *testing.T) {
 	sel, err := s.LoadSelections(p.ID)
 	if err != nil || sel[g] != m {
 		t.Fatalf("unexpected selections: %+v, err=%v", sel, err)
+	}
+}
+
+func TestSQLiteURIOmitsHostForWindowsDrivePaths(t *testing.T) {
+	got := (&url.URL{
+		Scheme:   "file",
+		OmitHost: true,
+		Path:     "C:/Users/demo/yumebox.db",
+		RawQuery: "_pragma=busy_timeout(5000)",
+	}).String()
+	want := "file:C:/Users/demo/yumebox.db?_pragma=busy_timeout(5000)"
+	if got != want {
+		t.Fatalf("Windows SQLite URI = %q, want %q", got, want)
 	}
 }

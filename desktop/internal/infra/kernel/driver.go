@@ -74,10 +74,15 @@ func validateDetail(out []byte) string {
 		lines = lines[len(lines)-2:]
 	}
 	text := strings.Join(lines, " | ")
-	if len(text) > 240 {
-		text = text[len(text)-240:]
+	return trimTailRunes(text, 240)
+}
+
+func trimTailRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
 	}
-	return text
+	return string(runes[len(runes)-limit:])
 }
 
 // Version asks the official Mihomo binary for its version banner.

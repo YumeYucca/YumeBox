@@ -181,3 +181,9 @@ func TestCoordinatorSnapshotDoesNotBlockOnPrepare(t *testing.T) {
 	close(gate)
 	<-done
 }
+
+func TestPreserveControllerRejectsNullJSON(t *testing.T) {
+	if _, err := preserveController([]byte("null"), "127.0.0.1:9090", "sec"); err == nil {
+		t.Fatal("expected error for JSON null config")
+	}
+}

@@ -18,9 +18,7 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -38,47 +36,11 @@ const (
 	menuPad  = 5
 )
 
-var widgetSignals sync.Map
-
-// requestRefresh asks the workspace to rebuild its reactive view after a
-// control that changes state outside a signal changed.
-var requestRefresh = func() {}
-
-// boundSignal keeps one mygo signal per widget key and mirrors it back to
-// the plain draft pointer the older views still read.
 func signalFor[T comparable](key string, value any) *ui.Signal[T] {
-	switch v := value.(type) {
-	case *ui.Signal[T]:
-		return v
-	case *T:
-		return boundSignal(key, v)
-	default:
-		panic("ui: widget value is neither a signal nor a pointer")
-	}
-}
-
-func boundSignal[T comparable](key string, ptr *T) *ui.Signal[T] {
-	cacheKey := fmt.Sprintf("%s@%p", key, ptr)
-	v, ok := widgetSignals.Load(cacheKey)
+	sig, ok := value.(*ui.Signal[T])
 	if !ok {
-		v, _ = widgetSignals.LoadOrStore(cacheKey, ui.NewSignal(*ptr))
+		panic("ui: widget value must be *ui.Signal[T] for " + key)
 	}
-	sig := v.(*ui.Signal[T])
-	if sig.Peek() != *ptr {
-		sig.Set(*ptr)
-	}
-	ui.OnCleanup(func() { widgetSignals.Delete(cacheKey) })
-	first := true
-	ui.Watch(func() T { return sig.Get() }, func(v, _ T) {
-		*ptr = v
-		if first {
-			first = false
-			return
-		}
-		if !strings.HasPrefix(key, "field-") {
-			requestRefresh()
-		}
-	})
 	return sig
 }
 

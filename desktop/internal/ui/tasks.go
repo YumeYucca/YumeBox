@@ -20,6 +20,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -277,10 +278,9 @@ func (a *workspace) publish(next *proxy.Snapshot) {
 		a.group.Set(chosen)
 	}
 	if t := a.latencyTests; t != nil {
-		t.ordered.Set(next)
+		ordered := next
 		if t.running.PeekLen() == 0 {
-			// Preserve timeout measurements (which Mihomo omits from History) across
-			// controller reads while the member's resolved exit route stays the same.
+			var overrides map[string]int
 			for member, reading := range t.readings {
 				if next == nil {
 					reading.Set(nil)
@@ -291,11 +291,32 @@ func (a *workspace) publish(next *proxy.Snapshot) {
 					continue
 				}
 				key := string(member)
-				if cur.Exit != next.ExitNode(key) || next.Proxies[key].Delay() > 0 {
+				if cur.Exit != next.ExitNode(key) {
 					reading.Set(nil)
+					continue
+				}
+				// Mihomo omits timed-out probes from History, so preserve explicit
+				// timeout readings across snapshots and keep delay-sorted order aligned.
+				if cur.Delay == 0 {
+					if overrides == nil {
+						overrides = make(map[string]int)
+					}
+					overrides[key] = 0
 				}
 			}
+			if len(overrides) > 0 && next != nil {
+				merged := *next
+				merged.Proxies = maps.Clone(next.Proxies)
+				for key, delay := range overrides {
+					if node, ok := merged.Proxies[key]; ok {
+						node.History = []struct{ Delay int }{{delay}}
+						merged.Proxies[key] = node
+					}
+				}
+				ordered = &merged
+			}
 		}
+		t.ordered.Set(ordered)
 	}
 	a.data.Set(next)
 }

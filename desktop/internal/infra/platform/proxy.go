@@ -138,17 +138,21 @@ func (l Lease) restore(ctx context.Context, force bool) error {
 		if actual[i] == c.Old || c.Old == c.Applied || (!force && l.replaced(c, actual)) {
 			continue
 		}
-		want, err := l.restoreValue(c, actual[i])
-		if err != nil {
-			return errors.Join(failure, err)
-		}
+		var want string
 		if force {
 			want = c.Old
+		} else {
+			var err error
+			want, err = l.restoreValue(c, actual[i])
+			if err != nil {
+				failure = errors.Join(failure, err)
+				continue
+			}
 		}
 		if want == actual[i] {
 			continue
 		}
-		err = l.write(ctx, c, want)
+		err := l.write(ctx, c, want)
 		if err == nil {
 			var value string
 			value, err = l.read(ctx, c)

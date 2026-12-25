@@ -48,7 +48,7 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 		return report, errors.New("配置 ID 无效")
 	}
 	home := c.Root
-	cfg, err := parseProfileYAML(p.Content)
+	cfg, err := parseProfileYAML(p.Content, false)
 	if err != nil {
 		return report, err
 	}
@@ -116,10 +116,12 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 		if req.URL.Scheme != "https" && req.URL.Scheme != "http" {
 			return http.ErrUseLastResponse
 		}
-		if via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
-			return http.ErrUseLastResponse
+		for _, prev := range via {
+			if prev.URL.Scheme == "https" && req.URL.Scheme != "https" {
+				return http.ErrUseLastResponse
+			}
 		}
-		if !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+		if !strings.EqualFold(req.URL.Host, via[len(via)-1].URL.Host) {
 			req.Header.Del("Authorization")
 			req.Header.Del("Cookie")
 		}
@@ -155,7 +157,7 @@ func (j providerJob) download(ctx context.Context, client *http.Client, limit in
 		return 0, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || resp.ContentLength > limit || strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+	if resp.StatusCode != http.StatusOK || resp.ContentLength > limit || strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
 		return 0, errors.New("Provider 响应无效")
 	}
 	temp, err := os.CreateTemp(filepath.Dir(j.dest), ".prefetch-*")

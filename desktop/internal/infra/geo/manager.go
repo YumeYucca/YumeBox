@@ -162,27 +162,84 @@ func (m Manager) install(ctx context.Context, asset Asset, src io.Reader) error 
 	return os.Rename(tmp.Name(), dest)
 }
 
+func (m Manager) manifestPath() string { return filepath.Join(m.Root, ".geo-bundled.json") }
+
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func (m Manager) loadBundledManifest() map[string]string {
+	raw, err := os.ReadFile(m.manifestPath())
+	if err != nil {
+		return map[string]string{}
+	}
+	var out map[string]string
+	if json.Unmarshal(raw, &out) != nil || out == nil {
+		return map[string]string{}
+	}
+	return out
+}
+
+func (m Manager) saveBundledManifest(sums map[string]string) {
+	data, err := json.Marshal(sums)
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(m.manifestPath(), data, 0o600)
+}
+
 // Stage seeds one shared home. A downloaded database takes precedence over
 // the package, including updates from the former geo/ directory.
 func (m Manager) Stage() error {
+	recorded := m.loadBundledManifest()
+	manifestDirty := false
 	for _, name := range Names {
 		dest := m.local(name)
 		bundledPath := filepath.Join(m.Assets, "geo", name)
+		bundledSum, hasBundled := "", false
+		if sum, err := fileSHA256(bundledPath); err == nil {
+			bundledSum, hasBundled = sum, true
+		}
 		if st, err := os.Lstat(dest); err == nil {
 			if !st.Mode().IsRegular() || st.Size() == 0 {
 				return fmt.Errorf("无效的 Geo 数据 %s", dest)
 			}
-			// Refresh older staged files when a newer app release ships updated Geo data,
-			// while preserving newer user-downloaded updates.
-			if bundledInfo, bErr := os.Stat(bundledPath); bErr == nil && bundledInfo.ModTime().After(st.ModTime()) {
-				src, openErr := os.Open(bundledPath)
-				if openErr != nil {
-					return openErr
-				}
-				copyErr := runtimefiles.Copy(src, bundledInfo, dest)
-				src.Close()
-				if copyErr != nil {
-					return copyErr
+			// Only upgrade an unmodified bundled copy when a newer release ships
+			// a different bundled digest; never downgrade user-downloaded updates.
+			if hasBundled && recorded[name] != bundledSum {
+				if recorded[name] != "" {
+					if destSum, dErr := fileSHA256(dest); dErr == nil && destSum == recorded[name] {
+						src, openErr := os.Open(bundledPath)
+						if openErr != nil {
+							return openErr
+						}
+						bInfo, statErr := src.Stat()
+						var copyErr error
+						if statErr == nil {
+							copyErr = runtimefiles.Copy(src, bInfo, dest)
+						}
+						src.Close()
+						if statErr != nil {
+							return statErr
+						}
+						if copyErr != nil {
+							return copyErr
+						}
+						recorded[name] = bundledSum
+						manifestDirty = true
+					}
+				} else if destSum, dErr := fileSHA256(dest); dErr == nil && destSum == bundledSum {
+					recorded[name] = bundledSum
+					manifestDirty = true
 				}
 			}
 			continue
@@ -193,6 +250,12 @@ func (m Manager) Stage() error {
 		if st, err := os.Lstat(legacy); err == nil && st.Mode().IsRegular() && st.Size() > 0 {
 			if err := os.Rename(legacy, dest); err != nil {
 				return err
+			}
+			if hasBundled {
+				if destSum, dErr := fileSHA256(dest); dErr == nil && destSum == bundledSum {
+					recorded[name] = bundledSum
+					manifestDirty = true
+				}
 			}
 			continue
 		}
@@ -208,6 +271,13 @@ func (m Manager) Stage() error {
 		if err != nil {
 			return err
 		}
+		if hasBundled {
+			recorded[name] = bundledSum
+			manifestDirty = true
+		}
+	}
+	if manifestDirty {
+		m.saveBundledManifest(recorded)
 	}
 	_ = os.Remove(filepath.Join(m.Root, "geo")) // Only if migration emptied it.
 	return nil

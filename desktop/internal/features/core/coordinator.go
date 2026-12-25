@@ -236,8 +236,8 @@ func (r *Coordinator) reload(ctx context.Context, old *instance, next model.Core
 
 func preserveController(raw []byte, endpoint, secret string) ([]byte, error) {
 	var doc map[string]any
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, err
+	if err := json.Unmarshal(raw, &doc); err != nil || doc == nil {
+		return nil, errors.New("内核配置无效")
 	}
 	doc["external-controller"] = endpoint
 	doc["secret"] = secret

@@ -35,6 +35,22 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 )
 
+// Shared proxy-free transports avoid leaking per-client connection pools and
+// prevent controller calls or Bearer tokens from routing through env proxies.
+var (
+	controllerTransport = func() *http.Transport {
+		t := http.DefaultTransport.(*http.Transport).Clone()
+		t.Proxy = nil
+		return t
+	}()
+	streamTransport = func() *http.Transport {
+		t := http.DefaultTransport.(*http.Transport).Clone()
+		t.Proxy = nil
+		t.ResponseHeaderTimeout = 15 * time.Second
+		return t
+	}()
+)
+
 // Client talks to one local, preview or remote controller over HTTP(S).
 type Client struct {
 	endpoint string
@@ -54,15 +70,10 @@ func New(address, secret string) (*Client, error) {
 		return nil, errors.New("密钥中包含换行符")
 	}
 	endpoint := strings.TrimRight(u.String(), "/")
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	// Never route controller calls or Bearer tokens through environment proxies.
-	transport.Proxy = nil
-	transport.ResponseHeaderTimeout = 10 * time.Second
 	return &Client{
 		endpoint: endpoint, base: endpoint, secret: secret,
 		client: &http.Client{
-			Transport: transport,
-			Timeout:   10 * time.Second,
+			Transport: controllerTransport,
 			// A controller redirect must never carry a bearer token or replay a write.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -80,6 +91,13 @@ func Open(address, secret string) (*Client, error) {
 }
 
 func (c *Client) request(ctx context.Context, method, path string, body []byte, out any) error {
+	// Respect longer caller deadlines (e.g. 30-45s reloads/provider updates),
+	// while bounding calls that pass a context without a deadline.
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+	}
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
 	if err != nil {
 		return errors.New("控制器地址无效")
@@ -132,7 +150,7 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 	if c.secret != "" {
 		req.Header.Set("Authorization", "Bearer "+c.secret)
 	}
-	client := &http.Client{Transport: c.client.Transport, CheckRedirect: c.client.CheckRedirect}
+	client := &http.Client{Transport: streamTransport, CheckRedirect: c.client.CheckRedirect}
 	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {

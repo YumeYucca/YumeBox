@@ -198,7 +198,7 @@ func proxyExpanded(choices map[string]bool, name string, searching bool) bool {
 // Only animate enough rows to cover the window. Mounting every row at
 // zero height would defeat virtualization for large groups.
 func (grid proxyGrid) animate(groups []*proxySection, choices *Signal[map[string]bool], searching bool, height float32) {
-	screenRows := 1 + int(ui.Current().Size().Get().Height/(height+proxyGap))
+	screenRows := 1 + int(ui.Untrack(func() float32 { return ui.Current().Size().Get().Height })/(height+proxyGap))
 	for _, group := range groups {
 		extra := len(group.members) - grid.limit
 		if extra <= 0 {

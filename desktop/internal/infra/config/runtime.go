@@ -168,17 +168,52 @@ func sanitizeDNS(cfg map[string]any) {
 }
 
 func sanitizeProxies(cfg map[string]any) {
-	proxies, ok := cfg["proxies"].([]any)
-	if !ok {
-		return
+	if proxies, ok := cfg["proxies"].([]any); ok {
+		sanitizeProxyList(proxies)
 	}
+	if providers, ok := cfg["proxy-providers"].(map[string]any); ok {
+		for _, raw := range providers {
+			item, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if kind, _ := item["type"].(string); !strings.EqualFold(kind, "inline") {
+				continue
+			}
+			if payload, ok := item["payload"].([]any); ok {
+				sanitizeProxyList(payload)
+			}
+		}
+	}
+}
+
+func sanitizeProxyList(proxies []any) {
 	for _, raw := range proxies {
 		item, ok := raw.(map[string]any)
 		if !ok {
 			continue
 		}
 		delete(item, "ca")
-		delete(item, "certificate")
-		delete(item, "private-key")
+		stripLocalFileField(item, "certificate")
+		kind, _ := item["type"].(string)
+		if !strings.EqualFold(kind, "wireguard") {
+			stripLocalFileField(item, "private-key")
+		}
 	}
+}
+
+func stripLocalFileField(item map[string]any, key string) {
+	raw, exists := item[key]
+	if !exists {
+		return
+	}
+	text, ok := raw.(string)
+	if !ok {
+		delete(item, key)
+		return
+	}
+	if strings.HasPrefix(strings.TrimSpace(text), "-----BEGIN ") {
+		return
+	}
+	delete(item, key)
 }

@@ -100,6 +100,9 @@ func (a *workspace) proxyOptions(pal *palette, d *networkSettingsDraft) {
 
 func (a *workspace) openPACEditor(d *networkSettingsDraft) {
 	if w := a.settings.pacWin; w != nil && !w.IsDestroyed() {
+		if w.IsMinimized() {
+			w.Restore()
+		}
 		w.Show()
 		w.Focus()
 		return
@@ -117,7 +120,8 @@ func (a *workspace) openPACEditor(d *networkSettingsDraft) {
 	}, 0, func(pal *palette) {
 		closeEditor := mygo.CurrentWindow().Destroy
 		a.codeHeader(pal, a.tr("PAC 脚本"), 0, func() {
-			next := d.proxy
+			current := a.ensureNetworkDraft()
+			next := current.proxy
 			next.Script = doc.Buffer.String()
 			if strings.TrimSpace(next.Script) == "" || next.Script == model.DefaultPAC {
 				next.Script = ""
@@ -126,7 +130,7 @@ func (a *workspace) openPACEditor(d *networkSettingsDraft) {
 				problem.Set(a.tr(err.Error()))
 				return
 			}
-			d.proxy = next
+			current.proxy = next
 			a.saveNetworkDraft()
 			closeEditor()
 		})

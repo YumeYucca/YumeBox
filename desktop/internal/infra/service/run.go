@@ -96,7 +96,11 @@ func elevateAction(action, dataRoot string) error {
 		if err != nil {
 			return err
 		}
-		return installOSService(exe, installConfig{Token: token, UserRoot: dataRoot, Bundle: stamp})
+		cfg := installConfig{Token: token, UserRoot: dataRoot, Bundle: stamp}
+		if uid, ok := userRootUID(dataRoot); ok {
+			cfg.UserUID = &uid
+		}
+		return installOSService(exe, cfg)
 	case "uninstall":
 		if err := uninstallOSService(); err != nil {
 			return err

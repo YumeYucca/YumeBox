@@ -51,10 +51,35 @@ func TestPrepareConfigSanitizesDNSAndProxies(t *testing.T) {
 				"proxies": []any{
 					map[string]any{
 						"name":        "node-1",
+						"type":        "trojan",
 						"ca":          "/etc/shadow",
 						"certificate": "/etc/passwd",
 						"private-key": "/var/lib/yumebox/service.json",
 						"ca-str":      "-----BEGIN CERTIFICATE-----",
+					},
+					map[string]any{
+						"name":        "wg-1",
+						"type":        "wireguard",
+						"private-key": "cHJpdmF0ZS1rZXktYmFzZTY0LWRhdGE=",
+					},
+					map[string]any{
+						"name":        "ssh-inline",
+						"type":        "ssh",
+						"certificate": "-----BEGIN CERTIFICATE-----\nABC\n-----END CERTIFICATE-----",
+						"private-key": "-----BEGIN PRIVATE KEY-----\nXYZ\n-----END PRIVATE KEY-----",
+					},
+				},
+				"proxy-providers": map[string]any{
+					"inline-sub": map[string]any{
+						"type": "inline",
+						"payload": []any{
+							map[string]any{
+								"name":        "inline-node",
+								"type":        "vless",
+								"ca":          "/etc/shadow",
+								"private-key": "/etc/secret.key",
+							},
+						},
 					},
 				},
 			}
@@ -70,7 +95,8 @@ func TestPrepareConfigSanitizesDNSAndProxies(t *testing.T) {
 			} else if got != tc.want {
 				t.Fatalf("dns.listen = %v, want %q", got, tc.want)
 			}
-			proxy := cfg["proxies"].([]any)[0].(map[string]any)
+			proxies := cfg["proxies"].([]any)
+			proxy := proxies[0].(map[string]any)
 			for _, forbidden := range []string{"ca", "certificate", "private-key"} {
 				if _, ok := proxy[forbidden]; ok {
 					t.Fatalf("expected proxy.%s to be stripped", forbidden)
@@ -79,17 +105,35 @@ func TestPrepareConfigSanitizesDNSAndProxies(t *testing.T) {
 			if proxy["ca-str"] == "" {
 				t.Fatalf("expected inline ca-str to be preserved")
 			}
+			wg := proxies[1].(map[string]any)
+			if wg["private-key"] != "cHJpdmF0ZS1rZXktYmFzZTY0LWRhdGE=" {
+				t.Fatalf("expected WireGuard private-key to be preserved, got %v", wg["private-key"])
+			}
+			sshNode := proxies[2].(map[string]any)
+			if sshNode["certificate"] == nil || sshNode["private-key"] == nil {
+				t.Fatalf("expected inline PEM certificate/private-key to be preserved")
+			}
+			inlinePayload := cfg["proxy-providers"].(map[string]any)["inline-sub"].(map[string]any)["payload"].([]any)[0].(map[string]any)
+			if _, ok := inlinePayload["ca"]; ok {
+				t.Fatalf("expected inline proxy-provider ca path to be stripped")
+			}
+			if _, ok := inlinePayload["private-key"]; ok {
+				t.Fatalf("expected inline proxy-provider private-key path to be stripped")
+			}
 		})
 	}
 }
 
 func TestParseProfileYAMLSpecialFloatsMarshalJSON(t *testing.T) {
-	cfg, err := parseProfileYAML([]byte("a: .nan\nb: .inf\nc: -.inf\nd: 1.5\n"))
+	cfg, err := parseProfileYAML([]byte("a: .nan\nb: .inf\nc: -.inf\nd: 1.5\n"), false)
 	if err != nil {
 		t.Fatalf("parseProfileYAML failed: %v", err)
 	}
 	if _, err := json.Marshal(cfg); err != nil {
 		t.Fatalf("json.Marshal failed on normalized YAML: %v", err)
+	}
+	if _, err := parseProfileYAML([]byte("a: [unclosed-secret-token"), true); err == nil || err.Error() != "无法解析配置 YAML" {
+		t.Fatalf("expected generic error for encrypted YAML, got %v", err)
 	}
 }
 

@@ -64,7 +64,13 @@ func newDaemon() (*daemon, error) {
 	if err := config.MigrateProfiles(root, "work", "profiles"); err != nil {
 		return nil, fmt.Errorf("迁移服务工作目录失败: %w", err)
 	}
-	allowedUID, hasAllowedUID := userRootUID(cfg.UserRoot)
+	var allowedUID uint32
+	var hasAllowedUID bool
+	if cfg.UserUID != nil {
+		allowedUID, hasAllowedUID = *cfg.UserUID, true
+	} else {
+		allowedUID, hasAllowedUID = userRootUID(cfg.UserRoot)
+	}
 	return &daemon{
 		bundle:        cfg.Bundle,
 		token:         cfg.Token,
@@ -74,6 +80,19 @@ func newDaemon() (*daemon, error) {
 		manager:       manager,
 		state:         model.State{Phase: model.IdlePhase},
 	}, nil
+}
+
+func (d *daemon) allowPeer(conn io.ReadWriteCloser) bool {
+	d.mu.Lock()
+	uid, has := d.allowedUID, d.hasAllowedUID
+	if !has {
+		if resolved, ok := userRootUID(d.userRoot); ok {
+			d.allowedUID, d.hasAllowedUID = resolved, true
+			uid, has = resolved, true
+		}
+	}
+	d.mu.Unlock()
+	return authorizePeer(conn, uid, has)
 }
 
 func (d *daemon) snapshot() model.State {
@@ -232,7 +251,7 @@ const (
 )
 
 func serveConn(d *daemon, conn io.ReadWriteCloser) {
-	if !authorizePeer(conn, d.allowedUID, d.hasAllowedUID) {
+	if !d.allowPeer(conn) {
 		return
 	}
 	dc, _ := conn.(deadlineConn)

@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	secretsvc "github.com/YumeYucca/YumeBox/desktop/internal/features/secrets"
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 
 	"github.com/egoist/mygo/ui/editor"
@@ -99,6 +100,23 @@ func (a *workspace) openDraft(p profile.Profile, mode draftMode) *draft {
 		a.form.Set(d)
 		a.navigate("配置")
 		a.profileDialogOpen.Set(true)
+		if p.Encrypted() && key == "" {
+			id := p.ID
+			a.workers.Go(func() {
+				stored, err := a.secrets.Get(a.background, secretsvc.AgeKey(id))
+				if err != nil || stored == "" {
+					return
+				}
+				a.update(func() {
+					if a.form.Peek() != d || d.key.Peek() != "" {
+						return
+					}
+					a.keys[id] = stored
+					d.originalKey = stored
+					d.key.Set(stored)
+				})
+			})
+		}
 		return d
 	}
 	a.openEditor(d)
@@ -184,6 +202,9 @@ func (a *workspace) saveDraft(d *draft) {
 			if p.Encrypted() && key == "" {
 				if d.mode == profileCode {
 					a.clearDraft()
+					if a.showWindow != nil {
+						a.showWindow()
+					}
 				}
 				form := a.openDraft(p, profileSettings)
 				form.original, form.originalKey = d.original, d.originalKey

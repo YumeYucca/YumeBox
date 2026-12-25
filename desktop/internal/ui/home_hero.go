@@ -96,7 +96,7 @@ func (a *workspace) checkHomeNode(route serviceRoute) {
 	a.workers.Go(func() {
 		first := true
 		for ctx.Err() == nil {
-			if first || a.page.Peek() == "首页" {
+			if first || a.onHome.Load() {
 				first = false
 				probe, stop := context.WithTimeout(ctx, connectivity.CheckTimeout)
 				ms := client.Probe(probe, proxy.Member(route.node))

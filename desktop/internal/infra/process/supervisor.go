@@ -155,8 +155,8 @@ func tail(path string) string {
 		return ""
 	}
 	text := strings.Join(lines, " | ")
-	if len(text) > 300 {
-		text = text[len(text)-300:]
+	if runes := []rune(text); len(runes) > 300 {
+		text = string(runes[len(runes)-300:])
 	}
 	return " · " + text
 }

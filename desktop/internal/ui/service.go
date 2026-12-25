@@ -148,7 +148,9 @@ func (a *workspace) serviceControls(pal *palette, status model.ServiceStatus) {
 }
 
 func (a *workspace) settingsServicePage(pal *palette) {
-	a.refreshServiceIfStale()
+	if time.Since(a.serviceChecked) >= serviceProbeInterval && !a.serviceProbing.Peek() && a.activeJob(serviceTask) == nil {
+		a.after(0, a.refreshServiceIfStale)
+	}
 	status := a.serviceStatus.Get()
 	settingsGroup(pal, a.tr("内核服务"), a.tr("仅 TUN 需要内核服务。开启 TUN 时会自动安装、启动或修复服务。"), func() {
 		if job := findJob(a.jobs.Get(), serviceTask); job != nil {

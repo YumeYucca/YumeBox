@@ -79,8 +79,28 @@ func Fetch(ctx context.Context, p Profile) (Profile, error) {
 		return p, errors.New("订阅地址无效")
 	}
 	req.Header.Set("User-Agent", UserAgent)
-	response, err := (&http.Client{Timeout: 45 * time.Second}).Do(req)
+	client := &http.Client{
+		Timeout: 45 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 6 || req.URL.User != nil {
+				return errors.New("订阅重定向次数过多或地址无效")
+			}
+			if req.URL.Scheme != "https" && req.URL.Scheme != "http" {
+				return errors.New("订阅重定向协议无效")
+			}
+			for _, prev := range via {
+				if prev.URL.Scheme == "https" && req.URL.Scheme != "https" {
+					return errors.New("禁止从 HTTPS 重定向到 HTTP")
+				}
+			}
+			return nil
+		},
+	}
+	response, err := client.Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			return p, ctx.Err()
+		}
 		return p, errors.New("订阅下载失败，请检查地址和网络")
 	}
 	defer response.Body.Close()

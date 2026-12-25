@@ -27,7 +27,11 @@ func TestDecodeSubscriptionTitle(t *testing.T) {
 		{"Test", "Test"},
 		{"Work", "Work"},
 		{"Yume", "Yume"},
+		{"sub-list", "sub-list"},
+		{"Clash+Pro", "Clash+Pro"},
 		{"base64:SG9tZQ==", "Home"},
+		{"base64:SG9tZQ", "Home"},
+		{"base64:5rWL6K-V", "测试"},
 		{"5rWL6K+V", "测试"},
 		{"UTF-8''%E6%B5%8B%E8%AF%95%E8%AE%A2%E9%98%85", "测试订阅"},
 		{"My%20Profile", "My Profile"},
@@ -36,6 +40,12 @@ func TestDecodeSubscriptionTitle(t *testing.T) {
 		if got := DecodeSubscriptionTitle(tc.in); got != tc.want {
 			t.Errorf("DecodeSubscriptionTitle(%q) = %q, want %q", tc.in, got, tc.want)
 		}
+	}
+	if got := SourceBaseName("https://example.com/Clash+Meta.yaml"); got != "Clash+Meta" {
+		t.Errorf("SourceBaseName preserved '+' failed: got %q", got)
+	}
+	if got := ParseContentDispositionFilename("attachment; filename*=UTF-8''Clash+Meta%201.yaml"); got != "Clash+Meta 1.yaml" {
+		t.Errorf("ParseContentDispositionFilename failed: got %q", got)
 	}
 }
 

@@ -141,9 +141,12 @@ func normalizeYAML(value any) any {
 	}
 }
 
-func parseProfileYAML(raw []byte) (map[string]any, error) {
+func parseProfileYAML(raw []byte, encrypted bool) (map[string]any, error) {
 	var parsed map[string]any
 	if err := yaml.Unmarshal(raw, &parsed); err != nil {
+		if encrypted {
+			return nil, errors.New("无法解析配置 YAML")
+		}
 		return nil, fmt.Errorf("无法解析配置 YAML · %w", err)
 	}
 	if parsed == nil {
@@ -178,7 +181,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
-	cfg, err := parseProfileYAML(source)
+	cfg, err := parseProfileYAML(source, p.Encrypted())
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
@@ -211,8 +214,10 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		if errors.Is(err, os.ErrNotExist) {
 			return model.CoreSpec{}, errors.New("找不到所选内核程序")
 		}
-		if detail := strings.TrimSpace(err.Error()); detail != "" {
-			return model.CoreSpec{}, fmt.Errorf("内核校验失败 · %s", detail)
+		if !p.Encrypted() {
+			if detail := strings.TrimSpace(err.Error()); detail != "" {
+				return model.CoreSpec{}, fmt.Errorf("内核校验失败 · %s", detail)
+			}
 		}
 		return model.CoreSpec{}, errors.New("内核校验失败，请检查节点、规则与 Provider")
 	}

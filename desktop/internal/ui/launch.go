@@ -58,15 +58,27 @@ func Launch() error {
 	configureRemoteIcons()
 	a.themeSource(a.cfg.Peek().Theme)
 	var openMain func() *mygo.Window
+	ready := false
+	var pendingOpen []string
 	show := func() {
+		if !ready {
+			return
+		}
 		w := a.win.Load()
 		if w == nil || w.IsDestroyed() {
 			w = openMain()
+		}
+		if w.IsMinimized() {
+			w.Restore()
 		}
 		w.Show()
 		w.Focus()
 	}
 	open := func(arg string) {
+		if !ready {
+			pendingOpen = append(pendingOpen, arg)
+			return
+		}
 		show()
 		w := a.win.Load()
 		if w == nil {
@@ -118,7 +130,8 @@ func Launch() error {
 			a.scheduleSettingsSave()
 		}
 		followWindowButtons()
-		openMain()
+		ready = true
+		show()
 		mygo.Theme.OnUpdated(a.applySettingsMaterial)
 		a.showWindow = show
 		a.ticks()
@@ -130,6 +143,10 @@ func Launch() error {
 			a.tray = tray
 			tray.OnClick(show)
 		}
+		for _, arg := range pendingOpen {
+			open(arg)
+		}
+		pendingOpen = nil
 		if len(os.Args) > 1 {
 			open(os.Args[1])
 		}

@@ -82,6 +82,7 @@ type workspace struct {
 	background     context.Context
 	shutdown       context.CancelFunc
 	win            atomic.Pointer[mygo.Window]
+	onHome         atomic.Bool
 	setWin         *mygo.Window
 	editWin        *mygo.Window
 	confirm        *confirmation
@@ -259,10 +260,10 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		background:        ctx,
 		shutdown:          cancel,
 	}
+	a.onHome.Store(true)
 	serviceManager.OnProgress = func(ctx context.Context, message string) {
 		a.update(func() { a.progress(ctx, message) })
 	}
-	requestRefresh = a.invalidate
 	if host.ProxyPending() {
 		a.problem.Set("系统代理恢复失败")
 	}
