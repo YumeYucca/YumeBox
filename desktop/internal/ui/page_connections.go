@@ -136,10 +136,18 @@ func (a *workspace) connections(pal *palette, tab int) {
 			}
 			return cols
 		}, slices.Equal)
-		scroll := ui.NewScrollState()
-		ui.Effect(func() {
-			_ = a.connOrder.Get()
-			_ = a.connQuery.Get()
+		scrollKey := "连接"
+		if tab == 1 {
+			scrollKey = "连接-已关闭"
+		}
+		scroll := a.scrolls.forPage(scrollKey)
+		type connFilters struct {
+			order connection.Order
+			query string
+		}
+		ui.Watch(func() connFilters {
+			return connFilters{a.connOrder.Get(), a.connQuery.Get()}
+		}, func(_, _ connFilters) {
 			scroll.ScrollTo(0, 0)
 		})
 		table.Children(func() {

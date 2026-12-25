@@ -60,5 +60,13 @@
   "订阅链接无效": "Invalid subscription URL",
   "请填写 AGE 密钥": "Enter the AGE key",
   "订阅下载失败，请检查地址和网络": "Download failed. Check the subscription URL and your connection.",
-  "流量": "Traffic"
+  "流量": "Traffic",
+  "预取 Provider · %d / %d": "Prefetching providers · %d / %d",
+  "请先断开远程控制器": "Disconnect the remote controller first",
+  "配置已保存 · %d 个 Provider 预取失败，可在扩展资源中重试": "Profile saved · %d provider prefetch failed; retry in Resources",
+  "更新订阅": "Update subscription",
+  "配置文件": "Profile files",
+  "原本机配置已删除，请选择配置后启动": "The previous local profile was deleted; select a profile to start",
+  "恢复暂停的本机配置": "Restoring paused local profile",
+  "恢复原本机配置需要 AGE 密钥": "An AGE key is required to restore the previous local profile"
 }

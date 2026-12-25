@@ -33,5 +33,8 @@
   "卸载会停止服务托管的内核，并关闭 TUN。": "Uninstalling stops the managed kernel and turns off TUN.",
   "修复内核服务": "Repair kernel service",
   "内核服务已修复": "Kernel service repaired",
-  "仅 TUN 需要内核服务。开启 TUN 时会自动安装、启动或修复服务。": "Only TUN requires the kernel service. Enabling TUN automatically installs, starts, or repairs the service as needed."
+  "仅 TUN 需要内核服务。开启 TUN 时会自动安装、启动或修复服务。": "Only TUN requires the kernel service. Enabling TUN automatically installs, starts, or repairs the service as needed.",
+  "本机内核": "Local core",
+  "内核已退出，请检查配置并重新启动": "Core exited; check the profile and restart",
+  "内核意外退出，即将重试 %d/3": "Core exited unexpectedly; retrying %d/3"
 }

@@ -42,9 +42,15 @@ func (a *workspace) importProfile() {
 	}
 	raw := strings.TrimSpace(a.subscriptionURL.Peek())
 	if raw == "" {
-		title := a.tr("打开本地配置")
-		a.run(draftTask|libraryTask|dialogTask, title, func(ctx context.Context) (completion, error) {
-			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: title})
+		dialogTitle := a.tr("打开本地配置")
+		filterName := a.tr("配置文件")
+		a.run(draftTask|libraryTask|dialogTask, "打开本地配置", func(ctx context.Context) (completion, error) {
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+				Title: dialogTitle,
+				Filters: []mygo.FileFilter{
+					{Name: filterName, Extensions: []string{"yaml", "yml", "age"}},
+				},
+			})
 			if err != nil || len(paths) == 0 {
 				return nil, err
 			}

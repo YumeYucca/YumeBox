@@ -430,7 +430,7 @@ type confirmation struct {
 	run, altRun                func()
 }
 
-func confirmDialog(pal *palette, pending **confirmation) {
+func (a *workspace) confirmDialog(pal *palette, pending **confirmation) {
 	cf := *pending
 	if cf == nil {
 		return
@@ -457,7 +457,7 @@ func confirmDialog(pal *palette, pending **confirmation) {
 			}
 		})
 		ui.Row().Style(s.NoShrink(true), s.Wrap(true), s.Gap(8), s.Justify(s.End), s.Margin(14, 0, 0, 0)).Children(func() {
-			cancel := buttonElement("cancel", "取消", "esc", false, 30, 8, false, pal)
+			cancel := buttonElement("cancel", a.tr("取消"), "esc", false, 30, 8, false, pal)
 			cancel.OnClick(func() {
 				open.Set(false)
 				*pending = nil

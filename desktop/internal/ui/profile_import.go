@@ -142,7 +142,7 @@ func (a *workspace) profileEditForm(pal *palette, d *draft) {
 			}
 		})
 	})
-	a.discardPrompt(pal, d.confirmDiscard, draftTask, a.clearDraft)
+	a.discardPrompt(pal, d.confirmDiscard, draftTask, "当前配置有未保存的修改", a.clearDraft)
 	ui.Row().Style(s.NoShrink(true), s.Padding(8, 22, 20, 22), s.Justify(s.End)).Children(func() {
 		primaryBtn("profile-save", a.tr("保存"), pal).Disabled(func() bool {
 			if a.running(draftTask|libraryTask) || encrypted && strings.TrimSpace(d.key.Get()) == "" {

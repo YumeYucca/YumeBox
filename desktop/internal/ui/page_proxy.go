@@ -406,14 +406,12 @@ func (a *workspace) proxies(pal *palette) {
 				group := row.section
 				row.surface(pal, layout, height).Children(func() {
 					if row.first == 0 {
-						if row.open && scrollAfterOpen == group {
-							ui.Watch(group.reveal.Settled, func(done, _ bool) {
-								if done && scrollAfterOpen == group && group.reveal.Peek() > 0 {
-									scrollAfterOpen = nil
-									list.ScrollTo(item.Index()+layout.limit/layout.columns, 0, navMotion)
-								}
-							})
-						}
+						ui.Watch(group.reveal.Settled, func(done, _ bool) {
+							if done && scrollAfterOpen == group && group.reveal.Peek() > 0 {
+								scrollAfterOpen = nil
+								list.ScrollTo(item.Index()+layout.limit/layout.columns, 0, navMotion)
+							}
+						})
 						a.proxyGroupHeader(pal, state.Proxies[group.name], row, func() {
 							next := maps.Clone(choices.Peek())
 							next[group.name] = !proxyExpanded(next, group.name, term != "")
@@ -467,8 +465,20 @@ func (a *workspace) proxyEmpty(pal *palette, offline bool) {
 		}
 	case a.local.Get().Phase == engine.Failed:
 		title = "启动失败"
+		if a.library.Get().Active != "" {
+			action = func() ui.Element {
+				return primaryBtn("proxy-start", a.tr("启动"), pal).Disabled(a.blocked(runtimeChange)).OnClick(a.start)
+			}
+		}
 	case a.library.Get().Active == "":
 		scene, title, detail = emptySceneInbox, "导入第一份配置", a.tr("拖入 YAML 文件，或添加订阅链接。")
+		action = func() ui.Element {
+			return primaryBtn("proxy-import", a.tr("导入"), pal).OnClick(a.importProfile)
+		}
+	default:
+		action = func() ui.Element {
+			return primaryBtn("proxy-start", a.tr("启动"), pal).Disabled(a.blocked(runtimeChange)).OnClick(a.start)
+		}
 	}
 	a.emptyStateFill(pal, pal.card, "proxy-empty", scene, a.tr(title), detail, action)
 }

@@ -100,7 +100,7 @@ func (a *workspace) mountDashboard() {
 	a.mainControls(pal)
 	a.profileEditDialog(pal)
 	if a.confirm != nil {
-		confirmDialog(pal, &a.confirm)
+		a.confirmDialog(pal, &a.confirm)
 	}
 }
 

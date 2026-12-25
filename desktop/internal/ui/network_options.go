@@ -134,7 +134,7 @@ func (a *workspace) openPACEditor(d *networkSettingsDraft) {
 			a.saveNetworkDraft()
 			closeEditor()
 		})
-		a.discardPrompt(pal, confirmDiscard, 0, closeEditor)
+		a.discardPrompt(pal, confirmDiscard, 0, "当前 PAC 脚本有未保存的修改", closeEditor)
 		ui.Column().Style(s.Padding(0, pageInset), s.Gap(4), s.NoShrink(true)).Children(func() {
 			ui.Text(a.tr("%mixed-port% 会替换为实际监听端口。")).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
 			networkProblem(pal, problem)

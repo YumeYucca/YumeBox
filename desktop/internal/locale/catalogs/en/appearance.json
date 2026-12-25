@@ -18,5 +18,11 @@
   "半粗": "Semibold",
   "搜索字体": "Search fonts",
   "关闭菜单": "Close menu",
-  "无结果": "No results"
+  "无结果": "No results",
+  "界面主题": "Interface theme",
+  "浅色、深色或跟随系统": "Light, dark, or follow system",
+  "界面语言": "Interface language",
+  "显示语言": "Display language",
+  "界面文字大小": "Interface text size",
+  "界面文字粗细": "Interface text weight"
 }

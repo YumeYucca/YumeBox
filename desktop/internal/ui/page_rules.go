@@ -49,7 +49,20 @@ func (a *workspace) rulesPage(pal *palette, tab int, selected *ui.Signal[*ruleRo
 	ui.Dynamic(func() {
 		_ = a.inspectionRev.Get()
 		if a.client == nil {
-			a.emptyStateFill(pal, pal.card, "rules-offline", emptySceneOffline, a.tr("请先启动内核、预览节点或连接远程控制器"), "", nil)
+			title, detail := a.tr("请先启动内核、预览节点或连接远程控制器"), ""
+			var action func() ui.Element
+			switch {
+			case a.remote.Get():
+				title, detail = a.tr("未连接"), a.tr(a.controllerError.Get())
+				action = func() ui.Element {
+					return actionBtn("rules-controller", a.tr("控制器"), pal).OnClick(func() { a.openSettings("controller") })
+				}
+			case a.library.Get().Active != "":
+				action = func() ui.Element {
+					return primaryBtn("rules-start", a.tr("启动"), pal).Disabled(a.blocked(runtimeChange)).OnClick(a.start)
+				}
+			}
+			a.emptyStateFill(pal, pal.card, "rules-offline", emptySceneOffline, title, detail, action)
 			return
 		}
 		if tab == 0 {
@@ -83,7 +96,7 @@ func (a *workspace) rulesPage(pal *palette, tab int, selected *ui.Signal[*ruleRo
 			rows := make([]*ruleRow, len(list))
 			for i := range list {
 				p := &list[i]
-				rows[i] = &ruleRow{number: i + 1, kind: p.Behavior, content: p.Name, target: p.VehicleType, count: p.RuleCount, updated: displayTime(p.UpdatedAt), provider: p}
+				rows[i] = &ruleRow{number: i + 1, kind: p.Behavior, content: p.Name, target: a.vehicleLabel(p.VehicleType), count: p.RuleCount, updated: displayTime(p.UpdatedAt), provider: p}
 			}
 			return rows, nil
 		}, func(rows []*ruleRow) { a.ruleTable(pal, rows, true, selected) })
@@ -163,7 +176,10 @@ func (order ruleOrder) compare(left, right *ruleRow) int {
 func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool, selected *ui.Signal[*ruleRow]) {
 	// The lower pane lives outside the page, but its selection belongs to this snapshot.
 	ui.OnCleanup(func() { selected.Set(nil) })
-	order := ui.NewSignal(ruleOrder{})
+	order, scrollKey := a.ruleOrder, "规则"
+	if sets {
+		order, scrollKey = a.ruleSetOrder, "规则集"
+	}
 	rows := ui.NewMemoFunc(func() []*ruleRow {
 		query := strings.TrimSpace(a.ruleQuery.Get())
 		ordering := order.Get()
@@ -181,7 +197,7 @@ func (a *workspace) ruleTable(pal *palette, all []*ruleRow, sets bool, selected 
 		}
 		return filtered
 	}, slices.Equal)
-	scroll := ui.NewScrollState()
+	scroll := a.scrolls.forPage(scrollKey)
 	ui.Watch(a.ruleQuery.Get, func(_, _ string) {
 		selected.Set(nil)
 		scroll.ScrollTo(0, 0)
@@ -326,7 +342,7 @@ func (a *workspace) ruleDetails(pal *palette, row *ruleRow) {
 	detailSummary(pal, func() { detailHeading(pal, row.content) }, func() {
 		if p := row.provider; p != nil {
 			a.detail(pal, "行为", p.Behavior)
-			a.detail(pal, "来源", p.VehicleType)
+			a.detail(pal, "来源", a.vehicleLabel(p.VehicleType))
 			a.detail(pal, "格式", p.Format)
 			return
 		}
@@ -359,6 +375,7 @@ func (a *workspace) ruleAction(pal *palette, row *ruleRow) {
 	label := a.tr("启用规则")
 	ui.Text(label).Style(s.NoShrink(true), s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 	enabled := row.enabledSignal()
+	delete(a.switches, "toggle-rule")
 	sw := a.switchSignal("toggle-rule", enabled, label, func(on bool) {
 		// SwitchBase toggles first; publish only the controller-confirmed state.
 		enabled.Set(!on)

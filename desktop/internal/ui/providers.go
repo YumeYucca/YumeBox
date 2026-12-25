@@ -113,22 +113,27 @@ func providerUpdateTarget(item model.Provider) (providerTarget, bool) {
 	return providerTarget{kind: item.Kind, name: item.Name}, strings.EqualFold(item.VehicleType, "http")
 }
 
+func (a *workspace) vehicleLabel(vehicle string) string {
+	switch strings.ToLower(vehicle) {
+	case "file":
+		return a.tr("本地文件")
+	case "inline":
+		return a.tr("内联")
+	case "http":
+		return "HTTP"
+	default:
+		return vehicle
+	}
+}
+
 func (a *workspace) providerGroups(list providerList) []resourceGroup {
 	proxies := resourceGroup{key: "proxies", title: a.tr("代理集合"), countLabel: a.tr("节点数量"), failed: list.proxiesFailed}
 	rules := resourceGroup{key: "rules", title: a.tr("规则集合"), countLabel: a.tr("规则数量"), failed: list.rulesFailed}
 	for _, item := range list.items {
 		group, count := &proxies, len(item.Proxies)
 		var details []string
-		switch strings.ToLower(item.VehicleType) {
-		case "file":
-			details = append(details, a.tr("本地文件"))
-		case "inline":
-			details = append(details, a.tr("内联"))
-		case "http":
-			details = append(details, "HTTP")
-		case "":
-		default:
-			details = append(details, item.VehicleType)
+		if label := a.vehicleLabel(item.VehicleType); label != "" {
+			details = append(details, label)
 		}
 		if item.Kind == providers.Rules {
 			group, count = &rules, item.RuleCount

@@ -86,6 +86,21 @@ func (a *workspace) heroBreadcrumbs(pal *palette, metaRow s.Attr, source ui.Read
 			})
 			return
 		}
+		if a.remote.Get() && a.data.Get() == nil {
+			if errText := a.controllerError.Get(); errText != "" {
+				msg := a.tr(errText)
+				row.Children(func() {
+					ui.ButtonBase().Key("home-controller-error").Label(msg).Tooltip(msg).Style(
+						s.Align(s.Center), s.Gap(heroMetaGap), s.MinWidth(0), s.Radius(8), s.Padding(2, 6, 2, 0),
+						s.TextColor(pal.danger), s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.rowPressed)),
+					).OnClick(func() { a.openSettings("controller") }).Children(func() {
+						symbol(root.icon, heroMetaIcon).Style(s.TextColor(pal.danger), s.NoShrink(true))
+						ui.Text(msg).Style(heroText(), s.TextColor(pal.danger)).TooltipTruncated()
+					})
+				})
+				return
+			}
+		}
 		homeBreadcrumbs(row, pal, root.icon, root.label, path.Get())
 	})
 }

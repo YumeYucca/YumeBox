@@ -38,7 +38,7 @@ func codeView(pal *palette, doc *editor.State) {
 
 func (a *workspace) editView(pal *palette, d *draft) {
 	a.codeHeader(pal, d.p.Name, draftTask|libraryTask, func() { a.saveDraft(d) })
-	a.discardPrompt(pal, d.confirmDiscard, draftTask, mygo.CurrentWindow().Destroy)
+	a.discardPrompt(pal, d.confirmDiscard, draftTask, "当前配置有未保存的修改", mygo.CurrentWindow().Destroy)
 	codeView(pal, d.doc)
 	ui.Watch(a.blocked(draftTask), func(locked, _ bool) {
 		d.doc.ReadOnly = locked
@@ -46,10 +46,10 @@ func (a *workspace) editView(pal *palette, d *draft) {
 	})
 }
 
-func (a *workspace) discardPrompt(pal *palette, open *Signal[bool], scope taskScope, discard func()) {
+func (a *workspace) discardPrompt(pal *palette, open *Signal[bool], scope taskScope, message string, discard func()) {
 	ui.Show(open, func() {
 		ui.Row().Style(s.Margin(0, pageInset), s.Wrap(true), s.Padding(10, 12), s.Radius(compactCardRadius), s.Align(s.Center), s.Gap(10)).Material(pal.contentCard()).Children(func() {
-			ui.Text(a.tr("当前配置有未保存的修改")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.text), s.Grow(1))
+			ui.Text(a.tr(message)).Style(s.FontSize(fontPx(13)), s.TextColor(pal.text), s.Grow(1))
 			keep := actionBtn("editor-keep", a.tr("继续编辑"), pal)
 			keep.OnClick(func() { open.Set(false) })
 			drop := actionBtn("editor-drop", a.tr("放弃修改"), pal).Disabled(a.blocked(scope))

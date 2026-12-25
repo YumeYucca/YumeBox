@@ -42,12 +42,20 @@ var showControls = ownControls
 
 // followWindowButtons sets showControls, and again as the desktop's button
 // layout changes. Once the app is ready.
-func followWindowButtons() {
+func followWindowButtons(onChange func()) {
 	if !ownControls {
 		return
 	}
-	update := func() { showControls = controlsWanted(os.Getenv, mygo.Theme.WindowButtons()) }
-	update()
+	update := func() {
+		next := controlsWanted(os.Getenv, mygo.Theme.WindowButtons())
+		if next != showControls {
+			showControls = next
+			if onChange != nil {
+				onChange()
+			}
+		}
+	}
+	showControls = controlsWanted(os.Getenv, mygo.Theme.WindowButtons())
 	mygo.Theme.OnUpdated(update)
 }
 

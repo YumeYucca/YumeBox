@@ -31,7 +31,7 @@ func (a *workspace) prefetch(ctx context.Context, p profile.Profile) (engine.Pro
 	return a.core.Prefetch(ctx, p, func(current, total int) {
 		a.update(func() {
 			if ctx.Err() == nil {
-				a.progress(ctx, fmt.Sprintf("预取 Provider · %d / %d", current, total))
+				a.progress(ctx, fmt.Sprintf(a.tr("预取 Provider · %d / %d"), current, total))
 			}
 		})
 	})
@@ -190,16 +190,19 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 			a.library.Set(&l)
 			if active.Encrypted() && activeKey != "" {
 				a.keys[active.ID] = activeKey
+				delete(a.missingKey, active.ID)
 			}
 			if updated != nil {
 				if updated.Encrypted() && key != "" {
 					a.keys[updated.ID] = key
+					delete(a.missingKey, updated.ID)
 				} else {
 					delete(a.keys, updated.ID)
 				}
 			}
 			if change.removedID != "" {
 				delete(a.keys, change.removedID)
+				delete(a.missingKey, change.removedID)
 			}
 			if scope&switchTask != 0 {
 				continueSelection()
@@ -214,7 +217,7 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 				}
 			}
 			if report.Failed > 0 {
-				a.notice.Set(fmt.Sprintf("配置已保存 · %d 个 Provider 预取失败，可在扩展资源中重试", report.Failed))
+				a.notice.Set(fmt.Sprintf(a.tr("配置已保存 · %d 个 Provider 预取失败，可在扩展资源中重试"), report.Failed))
 			} else {
 				a.notice.Set("配置已保存")
 			}

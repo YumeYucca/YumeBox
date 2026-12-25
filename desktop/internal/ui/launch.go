@@ -129,7 +129,7 @@ func Launch() error {
 			a.cfg.Set(cfg)
 			a.scheduleSettingsSave()
 		}
-		followWindowButtons()
+		followWindowButtons(a.invalidate)
 		ready = true
 		show()
 		mygo.Theme.OnUpdated(a.applySettingsMaterial)

@@ -22,6 +22,8 @@ import (
 	"time"
 
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	secretsvc "github.com/YumeYucca/YumeBox/desktop/internal/features/secrets"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 )
 
@@ -50,9 +52,17 @@ func (a *workspace) tick(now time.Time) {
 	}
 	if a.activeJob(libraryTask) == nil && a.form.Peek() == nil && !a.profileDialogOpen.Peek() && !a.remote.Peek() {
 		for _, p := range a.library.Peek().Profiles {
-			if p.Due(now) && now.After(a.nextCheck[p.ID]) && (!p.Encrypted() || a.keys[p.ID] != "") {
+			if !p.Due(now) || !now.After(a.nextCheck[p.ID]) {
+				continue
+			}
+			if !p.Encrypted() || a.keys[p.ID] != "" {
 				a.nextCheck[p.ID] = now.Add(5 * time.Minute)
 				a.updateProfile(p)
+				return
+			}
+			if a.missingKey == nil || !a.missingKey[p.ID] {
+				a.nextCheck[p.ID] = now.Add(5 * time.Minute)
+				a.tryAutoUpdateEncrypted(p)
 				return
 			}
 		}
@@ -127,6 +137,36 @@ func (a *workspace) tick(now time.Time) {
 			}
 		})
 	}()
+}
+
+func (a *workspace) tryAutoUpdateEncrypted(p profile.Profile) {
+	a.workers.Go(func() {
+		ctx, cancel := context.WithTimeout(a.background, 4*time.Second)
+		defer cancel()
+		stored, err := a.secrets.Get(ctx, secretsvc.AgeKey(p.ID))
+		if a.background.Err() != nil {
+			return
+		}
+		a.update(func() {
+			if a.background.Err() != nil {
+				return
+			}
+			if err != nil || stored == "" {
+				if a.missingKey == nil {
+					a.missingKey = map[string]bool{}
+				}
+				a.missingKey[p.ID] = true
+				return
+			}
+			a.keys[p.ID] = stored
+			delete(a.missingKey, p.ID)
+			if a.activeJob(libraryTask) == nil && a.form.Peek() == nil && !a.profileDialogOpen.Peek() && !a.remote.Peek() {
+				if current, ok := a.library.Peek().Find(p.ID); ok && current.Due(time.Now()) {
+					a.updateProfile(current)
+				}
+			}
+		})
+	})
 }
 
 func (a *workspace) closeConnection(id string) {

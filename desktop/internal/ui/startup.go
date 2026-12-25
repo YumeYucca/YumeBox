@@ -58,7 +58,7 @@ func (a *workspace) scheduleRestart() {
 	if a.cfg.Peek().Restart && a.restartAttempts < 3 && !a.remote.Peek() {
 		a.restartAttempts++
 		a.restartAt = time.Now().Add(time.Second * time.Duration(1<<a.restartAttempts))
-		a.notice.Set(fmt.Sprintf("内核意外退出，即将重试 %d/3", a.restartAttempts))
+		a.notice.Set(fmt.Sprintf(a.tr("内核意外退出，即将重试 %d/3"), a.restartAttempts))
 	}
 }
 

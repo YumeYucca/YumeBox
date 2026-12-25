@@ -242,7 +242,11 @@ func (a *workspace) logRows(source int) []logRow {
 
 func (a *workspace) logsPage(pal *palette, source int) {
 	rows := ui.NewMemoFunc(func() []logRow { return a.logRows(source) }, slices.Equal)
-	scroll := ui.NewScrollState()
+	scrollKey := "日志-内核"
+	if source == 1 {
+		scrollKey = "日志-事件"
+	}
+	scroll := a.scrolls.forPage(scrollKey)
 	type filters struct {
 		kind, level, query string
 	}

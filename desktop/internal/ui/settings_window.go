@@ -176,7 +176,7 @@ func (a *workspace) settingsView() {
 			})
 		})
 	})
-	confirmDialog(pal, &a.settings.confirm)
+	a.confirmDialog(pal, &a.settings.confirm)
 }
 
 func settingsBackward(next, prev string) bool {

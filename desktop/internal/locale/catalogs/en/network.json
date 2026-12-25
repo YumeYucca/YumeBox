@@ -27,5 +27,7 @@
   "DNS 劫持格式示例：any:53, tcp://any:53": "DNS hijack example: any:53, tcp://any:53",
   "排除地址须为 IPv4 或 IPv6 CIDR": "Use IPv4 or IPv6 CIDR for excluded routes.",
   "出站网络": "Outbound network",
-  "系统代理和 TUN 可同时开启。关闭两者后，内核继续运行。": "System proxy and TUN can run together. Turning both off keeps the core running."
+  "系统代理和 TUN 可同时开启。关闭两者后，内核继续运行。": "System proxy and TUN can run together. Turning both off keeps the core running.",
+  "网络设置已应用，正在重启内核": "Network settings applied; restarting core",
+  "当前 PAC 脚本有未保存的修改": "The PAC script has unsaved changes"
 }

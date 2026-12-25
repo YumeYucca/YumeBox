@@ -241,7 +241,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 		a.tray.SetToolTip("YumeBox")
 	}
 	if a.cfg.Peek().Notify && local.Phase != a.local.Peek().Phase {
-		_ = mygo.NewNotification(mygo.NotificationOptions{Title: "YumeBox", Body: "本机内核 · " + string(local.Phase)}).Show()
+		_ = mygo.NewNotification(mygo.NotificationOptions{Title: "YumeBox", Body: a.tr("本机内核") + " · " + a.tr(string(local.Phase))}).Show()
 	}
 	a.local.Set(local)
 	m := &traffic.Metrics{}

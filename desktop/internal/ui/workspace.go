@@ -104,12 +104,15 @@ type workspace struct {
 	restartAt         time.Time
 	restartAttempts   int
 	nextCheck         map[string]time.Time
+	missingKey        map[string]bool
 	emptyAnims        map[string]*emptyAnim
 }
 
 type monitor struct {
 	ruleKind                         *Signal[int]
 	ruleQuery                        *Signal[string]
+	ruleOrder                        *Signal[ruleOrder]
+	ruleSetOrder                     *Signal[ruleOrder]
 	inspectionRev                    *Signal[uint64]
 	hideExit                         *Signal[bool]
 	lastChecks                       *Signal[serviceHistory]
@@ -137,6 +140,8 @@ func newMonitor(cfg model.Settings) *monitor {
 	return &monitor{
 		ruleKind:      NewSignal(min(max(cfg.RuleTab, 0), len(ruleTabs)-1)),
 		ruleQuery:     NewSignal(""),
+		ruleOrder:     NewSignal(ruleOrder{}),
+		ruleSetOrder:  NewSignal(ruleOrder{}),
 		inspectionRev: NewSignal(uint64(0)),
 		hideExit:      NewSignal(cfg.HideExit),
 		lastChecks:    NewSignal(serviceHistory{}),

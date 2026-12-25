@@ -84,7 +84,7 @@ func (a *workspace) serviceBlocked() bool {
 
 func (a *workspace) runServiceAction(action kernels.ServiceAction, title, toast string) {
 	local := a.local.Peek()
-	a.run(serviceScope(local), a.tr(title), func(ctx context.Context) (completion, error) {
+	a.run(serviceScope(local), title, func(ctx context.Context) (completion, error) {
 		result, err := a.kernels.ChangeService(ctx, action, local)
 		return func() {
 			a.serviceStatus.Set(result.Status)
