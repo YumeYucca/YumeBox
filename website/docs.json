@@ -17,6 +17,11 @@
 				"language": "zh-Hans",
 				"tabs": [
 					{
+						"tab": "首页",
+						"icon": "house",
+						"pages": ["/zh-Hans/index"]
+					},
+					{
 						"tab": "文档",
 						"icon": "book-open",
 						"groups": [
@@ -68,7 +73,7 @@
 							{
 								"group": "YumeBox",
 								"hidden": true,
-								"pages": ["/zh-Hans/index", "/download"]
+								"pages": ["/download"]
 							}
 						]
 					},
@@ -185,6 +190,11 @@
 				},
 				"tabs": [
 					{
+						"tab": "Home",
+						"icon": "house",
+						"pages": ["/en/index"]
+					},
+					{
 						"tab": "Documentation",
 						"icon": "book-open",
 						"groups": [
@@ -236,7 +246,7 @@
 							{
 								"group": "YumeBox",
 								"hidden": true,
-								"pages": ["/en/index", "/en/download"]
+								"pages": ["/en/download"]
 							}
 						]
 					},
@@ -345,6 +355,11 @@
 				"language": "ja",
 				"tabs": [
 					{
+						"tab": "ホーム",
+						"icon": "house",
+						"pages": ["/ja/index"]
+					},
+					{
 						"tab": "ドキュメント",
 						"icon": "book-open",
 						"groups": [
@@ -396,7 +411,7 @@
 							{
 								"group": "YumeBox",
 								"hidden": true,
-								"pages": ["/ja/index", "/ja/download"]
+								"pages": ["/ja/download"]
 							}
 						]
 					}
@@ -405,6 +420,11 @@
 			{
 				"language": "ru",
 				"tabs": [
+					{
+						"tab": "Главная",
+						"icon": "house",
+						"pages": ["/ru/index"]
+					},
 					{
 						"tab": "Документация",
 						"icon": "book-open",
@@ -457,7 +477,7 @@
 							{
 								"group": "YumeBox",
 								"hidden": true,
-								"pages": ["/ru/index", "/ru/download"]
+								"pages": ["/ru/download"]
 							}
 						]
 					}
