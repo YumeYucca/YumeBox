@@ -30,7 +30,7 @@ index 1f18ed2..68f92ee 100644
 +
 +async fn serve_connections<S, A, F>(
 +    control: Arc<Control>,
-+    accept: impl Fn() -> F,
++    accept_socket: impl Fn() -> F,
 +    (settings, in_force): (Arc<ControllerSettings>, watch::Receiver<ControllerSettings>),
 +    sessions: Tasks,
 +) -> Infallible
@@ -40,13 +40,13 @@ index 1f18ed2..68f92ee 100644
 +{
      let routes = Arc::new(Routes {
          ui: settings
-@@ -122,5 +155,5 @@ async fn run(
+@@ -123,5 +156,5 @@ async fn run(
              unreachable!("the semaphore is never closed");
          };
--        let (socket, _) = match listener.accept().await {
-+        let (socket, _) = match accept().await {
-             Ok(accepted) => accepted,
-             Err(err) if connection_error(&err) => continue,
+-        let (socket, _) = listener.accept().await?;
++        let (socket, _) = accept_socket().await?;
+         Ok(Guarded::new(socket, Arc::new(slot)))
+     };
 diff --git a/crates/embed/src/lib.rs b/crates/embed/src/lib.rs
 index 4581ee2..d25787a 100644
 --- a/crates/embed/src/lib.rs

@@ -44,9 +44,7 @@ index 9e6c6c6..ec60a9a 100644
  
      let outbound_interface = raw_outbound_interface(r);
      if outbound_interface.is_some() && !global {
-@@ -1589,13 +1590,13 @@ pub fn parse_tun_config(
-     // device would capture nothing, so it is normalised out for the same
-     // restart-diff reason as `outbound-interface` above.
+@@ -1286,11 +1287,11 @@ pub fn parse_tun_config(
      let inet6_address = parse_inet6_address("tun.inet6-address", r.inet6_address.as_ref())?;
 -    if inet6_address.is_some() && !global {
 +    if inet6_address.is_some() && !global && !embedded_tun {

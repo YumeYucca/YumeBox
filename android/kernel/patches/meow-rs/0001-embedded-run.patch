@@ -52,7 +52,7 @@ index b8a6538..510855e 100644
      if let Some(cmd) = &args.command {
          return handle_subcommand(cmd, &args);
      }
-@@ -1017,9 +1018,11 @@ fn tun_feature_gate(enable: bool) -> Option<&'static str> {
+@@ -1018,8 +1019,10 @@ fn tun_feature_gate(enable: bool) -> Option<&'static str> {
      (enable && !cfg!(feature = "listener-tun")).then_some("listener-tun")
  }
  
@@ -63,8 +63,7 @@ index b8a6538..510855e 100644
 +#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
  use subcommands::handle_subcommand;
  
- /// Build a listener bind address from an IP-literal `listen` string and a port.
-@@ -1164,7 +1164,7 @@ async fn run(
+@@ -1076,7 +1079,7 @@ async fn run(
      shutdown: ShutdownSignal,
      on_ready: Option<ReadyCallback>,
      early_binding: EarlyOutboundBinding,
@@ -81,8 +80,7 @@ index b8a6538..510855e 100644
 +            crate::memory_reclaim::ScavengerPolicy::default(),
          )
      });
-@@ -1287,7 +1290,7 @@ async fn run(
-         // right dependency set for the prospective-route sweep.
+@@ -1204,6 +1207,6 @@ async fn run(
          let running_listeners = config.listeners.named.clone();
          tokio::spawn(async move {
 -            meow_app::subscription_refresh::run_loop(
@@ -90,8 +88,7 @@ index b8a6538..510855e 100644
                  raw_config,
                  tunnel,
                  config_path,
-@@ -1328,7 +1331,7 @@ async fn run(
-         // republish sweep's dependency set, as subscription_refresh's.
+@@ -1236,6 +1239,6 @@ async fn run(
          let running_listeners = config.listeners.named.clone();
          tokio::spawn(async move {
 -            meow_app::geodata_fetch::missing_geosite_retry_loop(
