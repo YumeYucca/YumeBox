@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/Yume.svg" width="80" height="80" alt="">
+  <img src="docs/Yume.svg" width="120" height="120" alt="">
 
 # YumeBox
 
