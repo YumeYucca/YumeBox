@@ -98,8 +98,7 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelTitle = "控制通道",
                 ControlChannelIpcFirst = "IPC 优先",
                 ControlChannelHttp = "HTTP 优先",
-                SectionSummary =
-                    "切换节点和查看流量时，建议优先使用 IPC，受限时可改用 HTTP。连接失败会尝试备用通道，不影响代理路由。旧版内核仅支持 IPC。",
+                SectionSummary = "默认优先使用 IPC 连接内核。若不支持 IPC 或连接失败，会自动尝试通过 HTTP 连接。",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "重新获取列表",
                 Fetching = "获取中",
@@ -250,8 +249,7 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelTitle = "控制通道",
                 ControlChannelIpcFirst = "IPC 優先",
                 ControlChannelHttp = "HTTP 優先",
-                SectionSummary =
-                    "控制通道用於切換節點和查看流量，不影響代理路由。建議優先使用 IPC，受限時可改用 HTTP。連線失敗時會嘗試備用通道，舊版核心僅支援 IPC。",
+                SectionSummary = "預設優先使用 IPC 連線至核心。若不支援 IPC 或連線失敗，會自動嘗試透過 HTTP 連線。",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "重新取得清單",
                 Fetching = "取得中",
@@ -403,7 +401,7 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "IPC First",
                 ControlChannelHttp = "HTTP First",
                 SectionSummary =
-                    "Use IPC for node selection and traffic stats, or HTTP if IPC is restricted. YumeBox tries the other channel on failure. Routing is unchanged. Older kernels only support IPC.",
+                    "YumeBox tries IPC first by default. If IPC is unsupported or the connection fails, it automatically tries HTTP.",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "Reload list",
                 Fetching = "Fetching",
@@ -557,7 +555,7 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "IPC 優先",
                 ControlChannelHttp = "HTTP 優先",
                 SectionSummary =
-                    "ノードの切り替えや通信量の取得に使います。プロキシの経路は変わりません。通常は IPC、制限がある場合は HTTP を優先します。接続に失敗すると別の経路を試します。旧版は IPC のみ対応です。",
+                    "既定では IPC を優先してカーネルに接続します。IPC がサポートされていない場合や接続に失敗した場合は、自動的に HTTP での接続を試みます。",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "一覧を再取得",
                 Fetching = "取得中",
@@ -709,7 +707,7 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "Сначала IPC",
                 ControlChannelHttp = "Сначала HTTP",
                 SectionSummary =
-                    "Канал служит для смены узлов и сбора статистики и не влияет на маршрутизацию. Если IPC ограничен, выберите HTTP. При сбое приложение попробует другой доступный канал. Старые ядра поддерживают только IPC.",
+                    "По умолчанию YumeBox сначала подключается к ядру по IPC. Если IPC не поддерживается или соединение не удалось, приложение автоматически пробует HTTP.",
                 BundledAlpha = "Builtin",
                 RefreshTitle = "Обновить список",
                 Fetching = "Получение",
