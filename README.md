@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/Yume.png" width="80" height="80" alt="">
+  <img src="android/app/res/mipmap-xxxhdpi/ic_launcher.png" width="80" height="80" alt="">
 
 # YumeBox
 
