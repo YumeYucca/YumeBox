@@ -236,11 +236,50 @@ func reportElevate(root string, err error) int {
 		if err != nil {
 			message = err.Error()
 		}
-		_ = writeFileAtomic(filepath.Join(root, "service-elevate.result"), []byte(message), 0o600)
+		_ = writeElevateResult(root, []byte(message))
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	return 0
+}
+
+func writeElevateResult(root string, data []byte) error {
+	if !filepath.IsAbs(root) {
+		return errors.New("invalid data root")
+	}
+	ptr, err := windows.UTF16PtrFromString(root)
+	if err != nil {
+		return err
+	}
+	attrs, err := windows.GetFileAttributes(ptr)
+	if err != nil {
+		return err
+	}
+	if attrs&windows.FILE_ATTRIBUTE_DIRECTORY == 0 || attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return os.ErrPermission
+	}
+	dir, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	const name = "service-elevate.result"
+	if info, statErr := dir.Lstat(name); statErr == nil {
+		if !info.Mode().IsRegular() {
+			return os.ErrPermission
+		}
+		if rmErr := dir.Remove(name); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			return rmErr
+		}
+	}
+	f, err := dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := f.Write(data)
+	syncErr := f.Sync()
+	closeErr := f.Close()
+	return errors.Join(writeErr, syncErr, closeErr)
 }

@@ -26,7 +26,10 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 )
+
+const maxConcurrentIPC = 32
 
 func dialIPC(ctx context.Context) (io.ReadWriteCloser, error) {
 	if err := ctx.Err(); err != nil {
@@ -36,6 +39,11 @@ func dialIPC(ctx context.Context) (io.ReadWriteCloser, error) {
 	conn, err := dialer.DialContext(ctx, "unix", socketPath())
 	if err != nil {
 		return nil, errors.Join(ErrUnavailable, err)
+	}
+	// Authenticate the privileged service process before disclosing the user's token.
+	if uid, ok := peerUID(conn); !ok || uid != 0 {
+		_ = conn.Close()
+		return nil, errors.New("内核服务身份验证失败")
 	}
 	return conn, nil
 }
@@ -50,8 +58,20 @@ func serveIPC(ctx context.Context, handle func(io.ReadWriteCloser)) error {
 	if err != nil {
 		return err
 	}
+	var (
+		mu     sync.Mutex
+		active = make(map[net.Conn]struct{})
+	)
+	closeActive := func() {
+		mu.Lock()
+		for c := range active {
+			_ = c.Close()
+		}
+		mu.Unlock()
+	}
 	defer func() {
 		_ = listener.Close()
+		closeActive()
 		_ = os.Remove(path)
 	}()
 	if err := os.Chmod(path, 0o666); err != nil {
@@ -60,7 +80,9 @@ func serveIPC(ctx context.Context, handle func(io.ReadWriteCloser)) error {
 	go func() {
 		<-ctx.Done()
 		_ = listener.Close()
+		closeActive()
 	}()
+	slots := make(chan struct{}, maxConcurrentIPC)
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
@@ -69,9 +91,30 @@ func serveIPC(ctx context.Context, handle func(io.ReadWriteCloser)) error {
 			}
 			return err
 		}
-		go func() {
-			defer conn.Close()
-			handle(conn)
-		}()
+		select {
+		case slots <- struct{}{}:
+		default:
+			_ = conn.Close()
+			continue
+		}
+		mu.Lock()
+		if ctx.Err() != nil {
+			mu.Unlock()
+			_ = conn.Close()
+			<-slots
+			return nil
+		}
+		active[conn] = struct{}{}
+		mu.Unlock()
+		go func(c net.Conn) {
+			defer func() {
+				mu.Lock()
+				delete(active, c)
+				mu.Unlock()
+				_ = c.Close()
+				<-slots
+			}()
+			handle(c)
+		}(conn)
 	}
 }

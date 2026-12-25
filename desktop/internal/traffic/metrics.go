@@ -44,7 +44,7 @@ type Metrics struct {
 
 func (m *Metrics) Compare(old *Metrics, now time.Time) {
 	m.Sampled = now
-	if old.Sampled.IsZero() {
+	if old == nil || old.Sampled.IsZero() {
 		return
 	}
 	elapsed := now.Sub(old.Sampled)
@@ -90,6 +90,9 @@ type Column struct {
 // Columns averages by overlap with each time interval. A missed poll leaves
 // a gap instead of shifting older samples to the right.
 func (m *Metrics) Columns(span time.Duration, n int) []Column {
+	if n <= 0 {
+		return nil
+	}
 	out := make([]Column, n)
 	start := m.Sampled.Add(-span)
 	samples := m.samples

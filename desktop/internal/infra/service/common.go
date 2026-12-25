@@ -94,9 +94,12 @@ func readMessage(r io.Reader, out any) error {
 	if size == 0 || size > maxMessage {
 		return errors.New("IPC 消息长度无效")
 	}
-	data := make([]byte, size)
-	if _, err := io.ReadFull(r, data); err != nil {
+	data, err := io.ReadAll(io.LimitReader(r, int64(size)))
+	if err != nil {
 		return err
+	}
+	if uint64(len(data)) != uint64(size) {
+		return io.ErrUnexpectedEOF
 	}
 	return json.Unmarshal(data, out)
 }

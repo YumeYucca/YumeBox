@@ -77,13 +77,20 @@ func (m *Measurements) Next() (Member, bool) {
 // Finish merges a completed batch into the latest snapshot so a concurrent
 // selection is preserved. A group delay belongs to the route that was probed.
 func (m *Measurements) Finish(name Member, result Measurement, latest *Snapshot) *Snapshot {
-	m.active--
-	m.results[name] = result
+	if m.active > 0 {
+		m.active--
+	}
+	if m.results != nil {
+		m.results[name] = result
+	}
 	if m.active > 0 || len(m.waiting) > 0 {
 		return nil
 	}
 	results := m.results
 	*m = Measurements{}
+	if latest == nil {
+		return nil
+	}
 	next := *latest
 	next.Proxies = maps.Clone(latest.Proxies)
 	for member, value := range results {

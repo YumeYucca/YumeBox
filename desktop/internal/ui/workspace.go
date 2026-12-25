@@ -272,8 +272,14 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 // Polls continue while the main window is closed to the tray. Only the
 // dispatch target crosses threads. Settings may open or close before delivery.
 func (a *workspace) update(fn func()) {
+	if a.background.Err() != nil {
+		return
+	}
 	if w := a.win.Load(); w != nil {
 		w.Update(func() {
+			if a.background.Err() != nil {
+				return
+			}
 			fn()
 			if a.setWin != nil {
 				a.setWin.Update(func() {})
@@ -289,7 +295,25 @@ func (a *workspace) invalidate() {
 }
 
 func (a *workspace) after(d time.Duration, fn func()) {
-	time.AfterFunc(d, func() { a.update(fn) })
+	if a.background.Err() != nil {
+		return
+	}
+	a.workers.Add(1)
+	go func() {
+		defer a.workers.Done()
+		if d > 0 {
+			timer := time.NewTimer(d)
+			select {
+			case <-a.background.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
+		} else if a.background.Err() != nil {
+			return
+		}
+		a.update(fn)
+	}()
 }
 
 func (a *workspace) themeSource(theme string) {

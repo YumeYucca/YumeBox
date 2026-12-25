@@ -62,7 +62,10 @@ func CheckService(ctx context.Context, port int, target string, report func(int)
 	client := localClient(port)
 	defer client.CloseIdleConnections()
 	sampleDelays(ctx, 2, func() int {
-		req, _ := http.NewRequestWithContext(ctx, http.MethodHead, target, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodHead, target, nil)
+		if err != nil {
+			return 0
+		}
 		req.Header.Set("Cache-Control", "no-store")
 		start := time.Now()
 		res, err := client.Do(req)
@@ -104,7 +107,10 @@ func sampleDelays(ctx context.Context, warmups int, probe func() int, report fun
 func ExitAddress(ctx context.Context, port int) string {
 	client := localClient(port)
 	defer client.CloseIdleConnections()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://api64.ipify.org", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api64.ipify.org", nil)
+	if err != nil {
+		return ""
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return ""

@@ -34,11 +34,13 @@ import (
 
 // daemon owns the single privileged kernel instance and answers IPC requests.
 type daemon struct {
-	bundle   string
-	token    string
-	userRoot string
-	closed   bool
-	manager  *process.Manager
+	bundle        string
+	token         string
+	userRoot      string
+	allowedUID    uint32
+	hasAllowedUID bool
+	closed        bool
+	manager       *process.Manager
 
 	op sync.Mutex // serializes launch, reload and stop
 
@@ -62,12 +64,15 @@ func newDaemon() (*daemon, error) {
 	if err := config.MigrateProfiles(root, "work", "profiles"); err != nil {
 		return nil, fmt.Errorf("迁移服务工作目录失败: %w", err)
 	}
+	allowedUID, hasAllowedUID := userRootUID(cfg.UserRoot)
 	return &daemon{
-		bundle:   cfg.Bundle,
-		token:    cfg.Token,
-		userRoot: cfg.UserRoot,
-		manager:  manager,
-		state:    model.State{Phase: model.IdlePhase},
+		bundle:        cfg.Bundle,
+		token:         cfg.Token,
+		userRoot:      cfg.UserRoot,
+		allowedUID:    allowedUID,
+		hasAllowedUID: hasAllowedUID,
+		manager:       manager,
+		state:         model.State{Phase: model.IdlePhase},
 	}, nil
 }
 
@@ -211,15 +216,43 @@ func (d *daemon) shutdown() {
 	_, _ = d.stopLocked()
 }
 
+type deadlineConn interface {
+	SetReadDeadline(time.Time) error
+	SetWriteDeadline(time.Time) error
+}
+
+const (
+	ipcReadTimeout  = 15 * time.Second
+	ipcWriteTimeout = 15 * time.Second
+	ipcAckTimeout   = 2 * time.Second
+)
+
 func serveConn(d *daemon, conn io.ReadWriteCloser) {
+	if !authorizePeer(conn, d.allowedUID, d.hasAllowedUID) {
+		return
+	}
+	dc, _ := conn.(deadlineConn)
+	if dc != nil {
+		_ = dc.SetReadDeadline(time.Now().Add(ipcReadTimeout))
+	}
 	var req request
 	if err := readMessage(conn, &req); err != nil {
 		return
 	}
 	resp := d.respond(req)
+	if dc != nil {
+		_ = dc.SetWriteDeadline(time.Now().Add(ipcWriteTimeout))
+	}
 	// Wait until the client has consumed the reply before closing the pipe.
 	// The launch client holds this connection open until it releases the core.
 	if err := writeMessage(conn, resp); err == nil {
+		if dc != nil {
+			if req.Command == cmdLaunch && resp.OK {
+				_ = dc.SetReadDeadline(time.Time{})
+			} else {
+				_ = dc.SetReadDeadline(time.Now().Add(ipcAckTimeout))
+			}
+		}
 		var end [1]byte
 		_, _ = conn.Read(end[:])
 	}

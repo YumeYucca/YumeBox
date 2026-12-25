@@ -18,7 +18,9 @@
 package config
 
 import (
+	"net"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
@@ -56,6 +58,8 @@ func PrepareConfig(cfg map[string]any, settings model.Settings, endpoint, secret
 	if ntp, ok := cfg["ntp"].(map[string]any); ok {
 		ntp["enable"] = false
 	}
+	sanitizeDNS(cfg)
+	sanitizeProxies(cfg)
 	if !model.UsesTun(settings.Network) {
 		return nil
 	}
@@ -130,4 +134,51 @@ func profileList(value any) string {
 		return list.String()
 	}
 	return ""
+}
+
+func sanitizeDNS(cfg map[string]any) {
+	dns, ok := cfg["dns"].(map[string]any)
+	if !ok {
+		return
+	}
+	raw, exists := dns["listen"]
+	if !exists {
+		return
+	}
+	listen, ok := raw.(string)
+	if !ok {
+		delete(dns, "listen")
+		return
+	}
+	host, portText, err := net.SplitHostPort(strings.TrimSpace(listen))
+	if err != nil {
+		delete(dns, "listen")
+		return
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil || port < 1024 || port > 65535 {
+		delete(dns, "listen")
+		return
+	}
+	if host == "::1" {
+		dns["listen"] = "[::1]:" + strconv.Itoa(port)
+		return
+	}
+	dns["listen"] = "127.0.0.1:" + strconv.Itoa(port)
+}
+
+func sanitizeProxies(cfg map[string]any) {
+	proxies, ok := cfg["proxies"].([]any)
+	if !ok {
+		return
+	}
+	for _, raw := range proxies {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		delete(item, "ca")
+		delete(item, "certificate")
+		delete(item, "private-key")
+	}
 }

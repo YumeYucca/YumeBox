@@ -39,6 +39,9 @@ func (s *Store) LoadSelections(profile string) (map[[32]byte][32]byte, error) {
 		if err := rows.Scan(&group, &member); err != nil {
 			return nil, err
 		}
+		if len(group) != 32 || len(member) != 32 {
+			continue
+		}
 		choices[[32]byte(group)] = [32]byte(member)
 	}
 	return choices, rows.Err()

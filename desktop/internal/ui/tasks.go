@@ -142,9 +142,14 @@ func (a *workspace) runJob(j *job, work func(context.Context) (completion, error
 			j.progress.Set(title)
 		}
 	})
-	a.workers.Add(1)
+	tracked := scope&dialogTask == 0
+	if tracked {
+		a.workers.Add(1)
+	}
 	go func() {
-		defer a.workers.Done()
+		if tracked {
+			defer a.workers.Done()
+		}
 		apply, err := work(ctx)
 		if a.background.Err() != nil {
 			cancel()
