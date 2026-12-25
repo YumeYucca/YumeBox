@@ -5,7 +5,7 @@
 
 **高性能代理客户端，也可以很好看**
 
-流量转发由原生二进制直接驱动。客户端与内核解耦，兼容各类 Mihomo 分支及第三方 Rust 内核。从 VPN Service 到 TUN 与 eBPF，Android 版均采用原生实现，兼顾持续稳定的转发性能与低内存占用。
+通过自研壳层实现原生二进制转发，无需绑定特定内核，兼容任意 Mihomo 分支及 Rust 重写实现。从 VPN Service 到 TUN 与 eBPF，全链路原生接管。严格的进程隔离机制确保极端情况下的高可用性——只要内核不崩，客户端便永不宕机。
 
 **[下载](https://yumebox.yumeyuka.moe/download)** · [Android 文档](https://yumebox.yumeyuka.moe/guide/quickstart) · [桌面端文档](https://yumebox.yumeyuka.moe/guide/desktop) · [更新日志](https://yumebox.yumeyuka.moe/update/history)
 

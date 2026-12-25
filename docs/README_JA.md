@@ -5,7 +5,7 @@
 
 **高性能なプロキシを、美しい UI で。**
 
-ネイティブバイナリがトラフィックを直接転送します。クライアントとコアを分離した設計で、Mihomo の各種ブランチやフォーク、サードパーティ製の Rust コアに対応。Android 版では VPN Service、TUN、eBPF のすべてにネイティブの転送処理を採用し、長時間の利用でもメモリ消費を抑えながら安定した性能を保ちます。
+独自開発のシェルを介して、ネイティブバイナリがトラフィックを直接転送します。特定のコアに依存せず、Mihomo のあらゆるブランチやフォーク、Rust による再実装にも対応。VPN Service から TUN、eBPF まで、転送経路のすべてをネイティブコードが担います。厳格なプロセス分離により、過酷な条件下でも高い可用性を確保。コアが落ちない限り、クライアントは決して落ちません。
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版ガイド](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版ガイド](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 

@@ -5,7 +5,7 @@
 
 **High performance. Clean design.**
 
-Native binaries forward traffic directly. YumeBox keeps the client and core separate, so you can switch between Mihomo branches, forks and third-party Rust cores. On Android, VPN Service, TUN and eBPF all use native forwarding to keep performance steady and memory use low over long sessions.
+Our custom shell lets native binaries forward traffic without tying YumeBox to a single core. It supports any Mihomo branch or fork, as well as Rust rewrites. From VPN Service to TUN and eBPF, native code handles the entire traffic path. Strict process isolation keeps the client available even under extreme conditions — as long as the core stays up, the client never goes down.
 
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Android docs](https://yumebox.yumeyuka.moe/en/guide/quickstart) · [Desktop docs](https://yumebox.yumeyuka.moe/en/guide/desktop) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 
