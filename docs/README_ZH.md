@@ -3,7 +3,10 @@
 
 # YumeBox
 
-适用于 Android、Windows、macOS 和 Linux 的开源代理客户端
+**高性能代理客户端，**<br>
+**也可以很好看**
+
+YumeBox 是一款界面简洁的开源代理客户端。Android 版支持在 Mihomo 和三款 Rust 内核之间切换。
 
 **[下载](https://yumebox.yumeyuka.moe/download)** · [Android 文档](https://yumebox.yumeyuka.moe/guide/quickstart) · [桌面端文档](https://yumebox.yumeyuka.moe/guide/desktop) · [更新日志](https://yumebox.yumeyuka.moe/update/history)
 

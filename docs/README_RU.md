@@ -3,7 +3,10 @@
 
 # YumeBox
 
-Прокси-клиент с открытым исходным кодом для Android, Windows, macOS и Linux.
+**Быстрый прокси.**<br>
+**Чистый дизайн.**
+
+Прокси-клиент с открытым кодом и современным интерфейсом. На Android можно выбирать между Mihomo и тремя ядрами на Rust.
 
 **[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Руководство для Android](https://yumebox.yumeyuka.moe/ru/guide/quickstart) · [Руководство для ПК](https://yumebox.yumeyuka.moe/ru/guide/desktop) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 

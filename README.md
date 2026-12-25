@@ -3,7 +3,10 @@
 
 # YumeBox
 
-An open-source proxy client for Android, Windows, macOS and Linux.
+**High performance.**<br>
+**Clean design.**
+
+An open-source proxy client with a modern interface. Switch between Mihomo and three Rust cores on Android.
 
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Android docs](https://yumebox.yumeyuka.moe/en/guide/quickstart) · [Desktop docs](https://yumebox.yumeyuka.moe/en/guide/desktop) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 

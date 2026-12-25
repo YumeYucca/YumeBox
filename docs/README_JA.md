@@ -3,7 +3,10 @@
 
 # YumeBox
 
-Android、Windows、macOS、Linux に対応したオープンソースのプロキシクライアント
+**高性能なプロキシを**<br>
+**美しい UI で。**
+
+モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版ガイド](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版ガイド](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 
