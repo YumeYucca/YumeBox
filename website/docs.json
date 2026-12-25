@@ -15,6 +15,11 @@
 		"languages": [
 			{
 				"language": "zh-Hans",
+				"banner": {
+					"content": "感谢 **风度中转站** 为本项目提供 AI Token 额度赞助！ **立即注册体验 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)",
+					"dismissible": true,
+					"type": "info"
+				},
 				"tabs": [
 					{
 						"tab": "首页",
@@ -181,6 +186,11 @@
 			{
 				"language": "en",
 				"default": true,
+				"banner": {
+					"content": "Thanks to **Fengdu API Hub** for sponsoring AI Token credits for this project! **Try it now →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)",
+					"dismissible": true,
+					"type": "info"
+				},
 				"navbar": {
 					"links": [
 						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
@@ -353,6 +363,11 @@
 			},
 			{
 				"language": "ja",
+				"banner": {
+					"content": "**Fengdu API Hub** による本プロジェクトへの AI Token クレジット提供に感謝します！**今すぐ体験 →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)",
+					"dismissible": true,
+					"type": "info"
+				},
 				"tabs": [
 					{
 						"tab": "ホーム",
@@ -419,6 +434,11 @@
 			},
 			{
 				"language": "ru",
+				"banner": {
+					"content": "Спасибо **Fengdu API Hub** за спонсорскую поддержку AI Token для этого проекта!**Попробовать →** [fengdu.online](https://fengdu.online/register?aff=WNN72ZNN6G47)",
+					"dismissible": true,
+					"type": "info"
+				},
 				"tabs": [
 					{
 						"tab": "Главная",
