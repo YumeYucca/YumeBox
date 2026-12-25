@@ -270,13 +270,17 @@ func (a *workspace) applyTheme(cfg model.Settings, updateWeight bool) {
 	}
 }
 
+func supportsWindowMaterial() bool {
+	return runtime.GOOS == "darwin" || runtime.GOOS == "windows"
+}
+
 func (a *workspace) applySettingsMaterial() {
 	w := a.setWin
 	if w == nil || w.IsDestroyed() {
 		return
 	}
 	material := mygo.VibrancyNone
-	if a.cfg.Peek().Material == "system" && (runtime.GOOS == "darwin" || runtime.GOOS == "windows") {
+	if a.cfg.Peek().Material == "system" && supportsWindowMaterial() {
 		if !mygo.Theme.Preferences().ReduceTransparency {
 			material = mygo.VibrancySidebar
 		}

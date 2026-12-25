@@ -175,7 +175,8 @@ func (a *workspace) feedback(pal *palette, message string, danger bool, label st
 	if danger {
 		dot = pal.danger
 	}
-	floating(ui.Row().Style(style.Height(26), style.Padding(0, 4, 0, 10), style.MaxWidth(420), style.Radius(13), style.TextColor(pal.text), style.Align(style.Center), style.Gap(6)), pal).Children(func() {
+	h := max(26, fontPx(20)+6)
+	floating(ui.Row().Style(style.Height(h), style.Padding(0, 4, 0, 10), style.MaxWidth(420), style.Radius(h/2), style.TextColor(pal.text), style.Align(style.Center), style.Gap(6)), pal).Children(func() {
 		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), style.NoShrink(true))
 		ui.Text(message).Style(style.FontSize(fontPx(12)), style.TextColor(pal.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(message)
 		closeBtn := roundButton(pal, "feedback-close", a.tr(label)).Style(style.Width(18), style.Height(18), style.Radius(9))

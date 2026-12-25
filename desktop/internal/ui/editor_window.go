@@ -108,6 +108,12 @@ func (a *workspace) codeHeader(pal *palette, title string, scope taskScope, save
 		}),
 	).DragWindow().Children(func() {
 		ui.Text(title).Style(s.FontSize(fontPx(16)), s.FontWeight(650), s.TextColor(pal.text), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-		headerAction(pal, layout, "editor-save", "check", a.tr("保存")).Disabled(a.blocked(scope)).OnClick(save)
+		saveLabel := a.tr("保存")
+		ui.ButtonBase().Key("editor-save").Label(saveLabel).Tooltip(saveLabel).Style(
+			s.Height(toolbarH), s.Radius(toolbarH/2), s.Padding(0, 12), s.Gap(5), s.NoShrink(true), pal.toolButton(),
+		).Disabled(a.blocked(scope)).OnClick(save).Children(func() {
+			symbol("check", 16)
+			ui.Text(saveLabel).Style(pageTabFont())
+		})
 	})
 }

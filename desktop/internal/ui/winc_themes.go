@@ -50,7 +50,7 @@ func desktopPalette(dark bool) palette {
 
 		text:         pair("#1C1C1C", "#F3F3F5"),
 		textMuted:    pair("#575757", "#BCBCC4"),
-		textFaint:    pair("#ADADAD", "#9C9CA6"),
+		textFaint:    pair("#828287", "#9C9CA6"),
 		rowHover:     pair("#0000000B", "#FFFFFF0D"),
 		rowPressed:   pair("#1C1C1C1A", "#F3F3F51A"),
 		rowSelected:  pair("#E4E4E4", "#444447"),

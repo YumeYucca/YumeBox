@@ -93,10 +93,10 @@ func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
 		inset := headerRight + max(0, (pane-pageMaxWidth)/2)
 		left := max(inset, ui.Current().TitleBar().Get().Left+8-paneInset)
 		right := max(inset, headerRight+controlsRoom())
-		room := pane - left - right - dragGap
-		tab := min(tabWidth, (room-arrows-minControls)/2)
+		room := max(0, pane-left-right-dragGap)
+		tab := max(48, min(tabWidth, (room-arrows-minControls)/2))
 		nav := arrows + tab
-		return dashboardLayout{left: left, right: right, tab: tab, tools: room - nav, pageWidths: &widths}
+		return dashboardLayout{left: left, right: right, tab: tab, tools: max(0, room-nav), pageWidths: &widths}
 	})
 }
 

@@ -84,6 +84,9 @@ func (a *workspace) settingsSearchResults(query string) []settingsSearchGroup {
 			if entry.page != page.id {
 				continue
 			}
+			if entry.title == "窗口材质" && !supportsWindowMaterial() {
+				continue
+			}
 			if containsFold(a.tr(entry.title), query) || containsFold(a.tr(entry.detail), query) ||
 				containsFold(a.tr(page.title), query) || containsFold(page.keywords, query) {
 				entries = append(entries, entry)
@@ -123,7 +126,7 @@ func (a *workspace) settingsSearchResultsBody(pal *palette, query string) {
 						ui.Text(a.tr(entry.title)).Style(s.FontSize(fontPx(13.5)), s.FontWeight(500), s.TextColor(pal.text))
 						ui.Text(a.tr(entry.detail)).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…"))
 					})
-					ui.Icon(symbols["right"]).Style(s.FontSize(fontPx(14)), s.TextColor(pal.textFaint))
+					ui.Icon(symbols["right"]).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(pal.textFaint))
 				})
 				row.OnClick(func() { a.settings.selectPage(group.page.id) })
 			}

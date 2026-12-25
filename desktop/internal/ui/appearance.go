@@ -152,10 +152,12 @@ func (a *workspace) appearancePage(pal *palette) {
 			a.segmented("theme", appearanceChoice(&d.theme, a.applyAppearanceDraft), []string{"跟随系统", "浅色", "深色"},
 				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})
 		})
-		settingRow(pal, a.tr("窗口材质"), a.tr("用于设置窗口的侧栏和外沿"), func() {
-			a.segmented("window-material", appearanceChoice(&d.material, a.applyAppearanceDraft), []string{"none", "system"},
-				[]string{a.tr("关闭"), a.tr("系统材质")})
-		})
+		if supportsWindowMaterial() {
+			settingRow(pal, a.tr("窗口材质"), a.tr("用于设置窗口的侧栏和外沿"), func() {
+				a.segmented("window-material", appearanceChoice(&d.material, a.applyAppearanceDraft), []string{"none", "system"},
+					[]string{a.tr("关闭"), a.tr("系统材质")})
+			})
+		}
 		settingRow(pal, a.tr("语言"), "", func() {
 			popup("language", appearanceChoice(&d.language, a.applyAppearanceDraft), []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
 				return map[string]string{"System": a.tr("跟随系统"), "Zh": "简体中文", "ZhHant": "繁體中文", "En": "English", "Ja": "日本語", "Ru": "Русский"}[v]

@@ -126,7 +126,7 @@ func (f ruleField) numeric() bool {
 }
 func (f ruleField) width() s.Attr {
 	if f.column == ruleNumber {
-		return s.Of(s.Width(fontPx(62)), s.NoShrink(true))
+		return s.Of(s.Width(max(66, fontPx(62)+10)), s.NoShrink(true))
 	}
 	return s.Of(s.Basis(0), s.Grow(f.weight))
 }
@@ -297,7 +297,11 @@ func (row *ruleRow) cells(pal *palette, fields []ruleField, height float32) {
 			align = s.End
 		}
 		if f.column == ruleNumber && disabled {
-			symbol("pause", 12).Style(s.Position(s.Absolute), s.Left(5), s.Top((height-12)/2), s.TextColor(pal.textMuted))
+			ui.Row().Style(f.width(), s.Padding(0, 8, 0, 5), s.Gap(3), s.Align(s.Center)).Children(func() {
+				symbol("pause", 12).Style(s.NoShrink(true), s.TextColor(pal.textMuted))
+				ui.Text(text).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(13)), s.TextColor(fg), s.TextAlign(align), s.SingleLine(true), s.Ellipsis("…"), s.FontFeatures("tnum")).TooltipTruncated()
+			})
+			continue
 		}
 		ui.Text(text).Style(f.width(), s.MinWidth(0), s.Padding(0, 8), s.FontSize(fontPx(13)), s.TextColor(fg), s.TextAlign(align), s.SingleLine(true), s.Ellipsis("…"), s.FontFeatures("tnum")).TooltipTruncated()
 	}

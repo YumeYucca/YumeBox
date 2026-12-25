@@ -49,6 +49,8 @@ func popupPlacement(align s.Alignment) ui.Placement {
 	return ui.Placement{Side: ui.SideBottom, Align: align, Offset: 6, EdgeMargin: 8}
 }
 
+func controlHeight() float32  { return max(controlH, fontPx(24)+8) }
+func popupHeight() float32    { return max(popupH, fontPx(20)+8) }
 func menuItemHeight() float32 { return max(30, fontPx(24)) }
 
 func actionMenuBase(trigger ui.Element, pal *palette) *ui.MenuParts {
@@ -70,7 +72,8 @@ func actionMenu(trigger ui.Element, pal *palette, align s.Alignment, width float
 func popup[T comparable](key string, value any, options []T, label func(T) string, width float32, pal *palette) ui.Element {
 	sig := signalFor[T]("popup-"+key, value)
 	sel := ui.SelectBase(sig)
-	trig := sel.Trigger.Key(key).Label(func() string { return label(sig.Get()) }).Style(s.MaxWidth(width), s.Height(popupH), s.Padding(0, 3, 0, 10), s.Gap(6), s.Radius(popupH/2), s.Align(s.Center), s.Cursor(s.CursorDefault))
+	h := popupHeight()
+	trig := sel.Trigger.Key(key).Label(func() string { return label(sig.Get()) }).Style(s.MaxWidth(width), s.Height(h), s.Padding(0, 3, 0, 10), s.Gap(6), s.Radius(h/2), s.Align(s.Center), s.Cursor(s.CursorDefault))
 	trig.Style(pal.toolButton(), s.TextColor(pal.text), s.When(sel.Open, s.Background(pal.rowSelected)))
 	trig.Children(func() {
 		ui.Text(func() string { return label(sig.Get()) }).Style(s.FontSize(fontPx(13)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1))
@@ -182,12 +185,12 @@ func fieldFrame(frame ui.Element, pal *palette, resting s.Attr) ui.Element {
 func field(frame ui.Element, pal *palette) {
 	fieldFrame(frame, pal, s.Of(
 		s.Background(pal.control), s.BorderColor(pal.cardBorder), s.Hover(s.BorderColor(pal.borderHover)),
-	)).Style(s.Height(controlH), s.Gap(6), s.Radius(8), s.Align(s.Center), s.PlaceholderColor(pal.textFaint))
+	)).Style(s.Height(controlHeight()), s.Gap(6), s.Radius(8), s.Align(s.Center), s.PlaceholderColor(pal.textFaint))
 }
 
 func textField(key string, value any, placeholder string, width float32, pal *palette, changed ...func()) ui.Element {
 	sig := signalFor[string]("field-"+key, value)
-	frame := ui.Row().Key(key).Style(s.Cursor(s.CursorText), s.Padding(0, 8))
+	frame := ui.Row().Key(key).Style(s.Cursor(s.CursorText), s.Padding(0, 10))
 	if width > 0 {
 		frame.Style(s.Width(width))
 	} else {
@@ -195,7 +198,7 @@ func textField(key string, value any, placeholder string, width float32, pal *pa
 	}
 	frame.Children(func() {
 		t := ui.TextInputBase(sig).Placeholder(placeholder).Key("in")
-		t.FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.Padding(0, 8), s.FontSize(fontPx(13))).Label(placeholder)
+		t.FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.FontSize(fontPx(13))).Label(placeholder)
 		if len(changed) > 0 && changed[0] != nil {
 			onTextFieldChanged(t, value, sig, changed[0])
 		}
@@ -219,7 +222,7 @@ func searchField(key string, value any, placeholder string, width float32) ui.El
 
 func secureField(key string, value any, placeholder string, width float32, pal *palette, changed ...func()) ui.Element {
 	sig := signalFor[string]("field-"+key, value)
-	frame := ui.Row().Key(key).Style(s.Cursor(s.CursorText), s.Padding(0, 8))
+	frame := ui.Row().Key(key).Style(s.Cursor(s.CursorText), s.Padding(0, 10))
 	if width > 0 {
 		frame.Style(s.Width(width))
 	} else {
@@ -227,7 +230,7 @@ func secureField(key string, value any, placeholder string, width float32, pal *
 	}
 	frame.Children(func() {
 		t := ui.TextInputBase(sig).Password(true).Placeholder(placeholder).Key("in")
-		t.FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.Padding(0, 8), s.FontSize(fontPx(13))).Label(placeholder)
+		t.FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.FontSize(fontPx(13))).Label(placeholder)
 		if len(changed) > 0 && changed[0] != nil {
 			onTextFieldChanged(t, value, sig, changed[0])
 		}
@@ -398,8 +401,9 @@ func (pal *palette) primaryAction() s.Attr {
 }
 
 func buttonElement(key, label, keys string, primary bool, height, radius float32, focus bool, pal *palette) ui.Element {
+	h := max(height, fontPx(max(18, height-6))+6)
 	b := ui.ButtonBase().Key(key).Label(label).Style(
-		s.Height(height), s.Padding(0, 14), s.Gap(8), s.Radius(radius), s.Align(s.Center),
+		s.Height(h), s.Padding(0, 14), s.Gap(8), s.Radius(radius), s.Align(s.Center),
 	)
 	if focus {
 		b.AutoFocus()

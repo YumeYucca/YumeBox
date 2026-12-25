@@ -119,10 +119,10 @@ func (a *workspace) settingsView() {
 		}
 		ui.Column().Style(s.Width(200), s.NoShrink(true), s.Padding(top, 10, 8, 10), s.Gap(5)).Children(func() {
 			if !ownControls {
-				ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(barMid), s.Padding(0, 0, 0, 0)).DragWindow().PassThrough(true)
+				ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(barMid), s.Padding(0, 0, 0, 0)).DragWindow()
 			}
 			a.settingsSearch(pal)
-			ui.Column().Style(s.Gap(5), s.MinHeight(0), s.Overflow(s.Scroll)).Children(func() {
+			ui.Column().Scrollbars(false).Style(s.Gap(5), s.MinHeight(0), s.Overflow(s.Scroll)).Children(func() {
 				for _, p := range settingsPages {
 					a.settingsNav(pal, p, active.Get)
 				}

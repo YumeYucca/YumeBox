@@ -332,7 +332,8 @@ func emptySceneDuration(scene emptyScene) float32 {
 // the tile draws over 844 ms, then the scene draws after a short delay.
 type emptyAnim struct {
 	started      time.Time
-	last         time.Time
+	unmountedAt  time.Time
+	mounted      bool
 	scene        emptyScene
 	sceneStarted time.Time
 	tileDone     bool
@@ -343,18 +344,21 @@ func (a *workspace) emptyAnimFor(key string, scene emptyScene, now time.Time) *e
 		a.emptyAnims = map[string]*emptyAnim{}
 	}
 	anim := a.emptyAnims[key]
-	if anim == nil || now.Sub(anim.last) > 500*time.Millisecond {
-		anim = &emptyAnim{started: now, scene: scene, sceneStarted: now.Add(260 * time.Millisecond)}
+	if anim == nil || (!anim.mounted && !anim.unmountedAt.IsZero() && now.Sub(anim.unmountedAt) > 500*time.Millisecond) {
+		anim = &emptyAnim{started: now, mounted: true, scene: scene, sceneStarted: now.Add(260 * time.Millisecond)}
 		a.emptyAnims[key] = anim
-	} else if anim.scene != scene {
-		delay := 260 * time.Millisecond
-		if anim.tileDone {
-			delay = 160 * time.Millisecond
+	} else {
+		anim.mounted = true
+		anim.unmountedAt = time.Time{}
+		if anim.scene != scene {
+			delay := 260 * time.Millisecond
+			if anim.tileDone {
+				delay = 160 * time.Millisecond
+			}
+			anim.scene = scene
+			anim.sceneStarted = now.Add(delay)
 		}
-		anim.scene = scene
-		anim.sceneStarted = now.Add(delay)
 	}
-	anim.last = now
 	return anim
 }
 
@@ -407,6 +411,12 @@ func drawEmptyFaces(p *ui.Painter, list []emptyArt, clock float32, colors emptyC
 // by 24 dp. Use emptyStateFill for an empty page that should centre itself
 // in the remaining height.
 func (a *workspace) emptyState(pal *palette, bg s.Color, key string, scene emptyScene, title, description string, action func() ui.Element) ui.Element {
+	ui.OnCleanup(func() {
+		if anim := a.emptyAnims[key]; anim != nil {
+			anim.mounted = false
+			anim.unmountedAt = time.Now()
+		}
+	})
 	return ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 24), s.Gap(8)).Children(func() {
 		ui.Box().Key("empty-art-"+key).Style(s.Width(168), s.Height(140), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 			now := p.Now()
