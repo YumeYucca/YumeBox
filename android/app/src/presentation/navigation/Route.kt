@@ -58,6 +58,10 @@ sealed interface Route {
         override val screenName: String = "network"
     }
 
+    data object KernelSettings : Route {
+        override val screenName: String = "kernel"
+    }
+
     data object VpnServiceOptions : Route
 
     data object TunServiceOptions : Route
@@ -111,7 +115,7 @@ sealed interface Route {
     companion object {
         /** Every externally addressable screen; [screenName] stays on the route itself. */
         private val screenRoutes: List<Route> =
-            listOf(AppSettings, NetworkSettings, About, AccessControl, TrafficStatistics, Connection)
+            listOf(AppSettings, NetworkSettings, KernelSettings, About, AccessControl, TrafficStatistics, Connection)
 
         private val byScreenName: Map<String, Route> =
             screenRoutes

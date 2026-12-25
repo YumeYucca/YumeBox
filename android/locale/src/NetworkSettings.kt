@@ -27,13 +27,15 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Section(
                 VpnOptions = "服务配置",
                 Advanced = "高级选项",
+                Expert = "专家选项",
                 ProxyOptions = "访问控制",
-                Kernel = "内核",
+                Kernel = "内核管理",
             ),
         Advanced =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "禁用所有覆写",
-                DisableOverrideSummary = "开启后直接运行原配置（含 Tun、eBPF 参数），不再应用任何覆写",
+                DisableOverrideSummary =
+                    "除非你清楚自己在做什么，否则请绝对不要开启。跳过所有覆写并不再兜底配置，所有配置将原样透传内核。",
                 ServiceOptionsSummary = "当前运行模式对应的服务参数",
             ),
         RunMode =
@@ -180,13 +182,15 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Section(
                 VpnOptions = "服務設定",
                 Advanced = "進階選項",
+                Expert = "專家選項",
                 ProxyOptions = "存取控制",
-                Kernel = "核心",
+                Kernel = "核心管理",
             ),
         Advanced =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "停用所有覆寫",
-                DisableOverrideSummary = "開啟後直接執行原設定（含 Tun、eBPF 參數），不再套用任何覆寫",
+                DisableOverrideSummary =
+                    "除非你清楚自己在做什麼，否則請絕對不要開啟。開啟後會略過所有覆寫，不再自動補齊設定，並將所有設定原樣傳給核心。",
                 ServiceOptionsSummary = "目前執行模式對應的服務參數",
             ),
         RunMode =
@@ -333,14 +337,15 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Section(
                 VpnOptions = "Service Options",
                 Advanced = "Advanced",
+                Expert = "Expert Options",
                 ProxyOptions = "Access Control",
-                Kernel = "Kernel",
+                Kernel = "Kernel Management",
             ),
         Advanced =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "Disable All Overrides",
                 DisableOverrideSummary =
-                    "Runs the original config as-is, Tun/eBPF parameters included, no overrides applied",
+                    "Do not enable this unless you know exactly what you’re doing. YumeBox skips all overrides and passes the entire configuration to the kernel as-is, with no fallback settings.",
                 ServiceOptionsSummary = "Service parameters for the current run mode",
             ),
         RunMode =
@@ -491,13 +496,15 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Section(
                 VpnOptions = "サービス設定",
                 Advanced = "詳細",
+                Expert = "エキスパート向け設定",
                 ProxyOptions = "アクセス制御",
-                Kernel = "カーネル",
+                Kernel = "カーネル管理",
             ),
         Advanced =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "すべての上書きを無効化",
-                DisableOverrideSummary = "有効にすると元の設定をそのまま実行します（Tun・eBPF 込み、オーバーライドなし）",
+                DisableOverrideSummary =
+                    "仕組みを十分に理解していない場合は、絶対に有効にしないでください。すべての上書きをスキップし、不足する設定を補わずに、設定全体をそのままカーネルに渡します。",
                 ServiceOptionsSummary = "現在の実行モードに対応するサービス設定",
             ),
         RunMode =
@@ -644,13 +651,15 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Section(
                 VpnOptions = "Параметры службы",
                 Advanced = "Дополнительно",
+                Expert = "Для экспертов",
                 ProxyOptions = "Контроль доступа",
-                Kernel = "Ядро",
+                Kernel = "Управление ядрами",
             ),
         Advanced =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "Отключить все переопределения",
-                DisableOverrideSummary = "Запускает исходный конфиг как есть, включая Tun и eBPF, без переопределений",
+                DisableOverrideSummary =
+                    "Не включайте эту опцию, если не уверены, что делаете. YumeBox пропустит все переопределения и передаст ядру всю конфигурацию без изменений, не подставляя недостающие параметры.",
                 ServiceOptionsSummary = "Параметры службы для текущего режима работы",
             ),
         RunMode =

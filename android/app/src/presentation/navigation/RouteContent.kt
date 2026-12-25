@@ -81,6 +81,10 @@ internal fun RouteContent(
             NetworkSettingsScreen(navigator)
         }
 
+        Route.KernelSettings -> {
+            KernelSettingsScreen()
+        }
+
         Route.VpnServiceOptions -> {
             VpnServiceOptionsScreen()
         }

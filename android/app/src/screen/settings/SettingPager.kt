@@ -111,8 +111,8 @@ private fun SettingsMasterList(
                             },
                             {
                                 AppSettingsItem(
-                                    title = YumeTxt.Settings.UiSettings.RemoteControl,
-                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.Extensions) },
+                                    title = YumeTxt.NetworkSettings.Section.Kernel,
+                                    behavior = AppSettingsBehavior.Navigate { onOpen(Route.KernelSettings) },
                                     icon = Yume.CPU,
                                 )
                             },

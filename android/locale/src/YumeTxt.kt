@@ -6020,6 +6020,19 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val Expert: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Section.Expert
+
+            @androidx.compose.runtime.Composable
+            public fun Expert(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Section.Expert
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Section.Expert,
+                        *args,
+                    )
+
             public val ProxyOptions: String
                 get() = YumeLocaleManager.activeStrings.NetworkSettings.Section.ProxyOptions
 

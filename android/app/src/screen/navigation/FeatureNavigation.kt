@@ -26,8 +26,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.github.yumeyucca.yumebox.WebViewActivity
 import com.github.yumeyucca.yumebox.app.util.DashboardShortcutHelper
+import com.github.yumeyucca.yumebox.core.locale.YumeTxt
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
+import com.github.yumeyucca.yumebox.presentation.component.AppCard
+import com.github.yumeyucca.yumebox.presentation.component.AppSettingsBehavior
+import com.github.yumeyucca.yumebox.presentation.component.AppSettingsItem
+import com.github.yumeyucca.yumebox.presentation.component.SectionSummary
+import com.github.yumeyucca.yumebox.presentation.component.Title
 import com.github.yumeyucca.yumebox.presentation.navigation.Navigator
+import com.github.yumeyucca.yumebox.presentation.navigation.Route
 import com.github.yumeyucca.yumebox.presentation.screen.FeatureContent
 import com.github.yumeyucca.yumebox.screen.feature.PanelShortcutDialog
 import kotlinx.coroutines.launch
@@ -60,6 +67,16 @@ fun FeatureScreen(navigator: Navigator) {
                     remoteBackendId = remoteControllerStore.activeBackend()?.id,
                 )
             shortcutDialogVisible = true
+        },
+        topSection = {
+            Title(YumeTxt.Feature.RemoteController.Section)
+            AppCard {
+                AppSettingsItem(
+                    title = YumeTxt.Settings.UiSettings.RemoteControl,
+                    behavior = AppSettingsBehavior.Navigate { navigator.push(Route.Extensions) },
+                )
+            }
+            SectionSummary(YumeTxt.Settings.UiSettings.RemoteControlSummary)
         },
     )
 

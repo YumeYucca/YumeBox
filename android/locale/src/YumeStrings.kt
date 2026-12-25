@@ -845,6 +845,7 @@ public data class YumeStrings_MetaFeature(
 public data class YumeStrings_NetworkSettings_Section(
     public val VpnOptions: String,
     public val Advanced: String,
+    public val Expert: String,
     public val ProxyOptions: String,
     public val Kernel: String,
 )
