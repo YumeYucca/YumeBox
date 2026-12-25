@@ -80,7 +80,16 @@ def sync_repo(project_root: Path, repo_url: str, branch: str, relative_dir: str)
     if target_dir.exists():
         print(f"Replacing existing directory {target_dir}")
         shutil.rmtree(target_dir, onerror=remove_readonly)
-    staging_dir.replace(target_dir)
+    # Windows can deny a directory rename while a freshly cloned file is open.
+    retries = 5
+    for attempt in range(retries + 1):
+        try:
+            staging_dir.replace(target_dir)
+            break
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) != 5 or attempt == retries or target_dir.exists():
+                raise
+            time.sleep(0.1 * 2**attempt)
     return target_dir
 
 
