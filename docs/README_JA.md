@@ -1,52 +1,51 @@
+<div align="center">
+  <img src="Yume.png" width="80" height="80" alt="">
+
 # YumeBox
+
+Android、Windows、macOS、Linux に対応するオープンソースのプロキシクライアント<br>
+ノードごとの遅延を比較し、接続ごとに適用されたルールと実際の経路を確認できます。
+
+**[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版の使い方](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版の使い方](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 
 [English](../README.md) · [简体中文](README_ZH.md) · **日本語** · [Русский](README_RU.md)
 
-YumeBox は **Android、Windows、macOS、Linux** に対応するオープンソースのプロキシクライアントです。ノードごとの遅延を比較したり、通信に適用されたルールや経路を調べたりできます。購読 URL または mihomo の YAML ファイルをご用意ください。プロキシサーバーや購読サービスは提供していません。
+</div>
 
-[ダウンロード](https://yumebox.yumeyuka.moe/ja/download) · [デスクトップ入門](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [Android 入門](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
+![現在の接続先、遅延、通信速度を表示する macOS 版と Android 版の YumeBox](preview.png)
 
-![macOS と Android で接続先、遅延、通信量を表示した YumeBox](preview.png)
+## 初めて接続する
 
-## インストール
+購読 URL または mihomo の YAML ファイルをご用意ください。YumeBox はプロキシサーバーや購読サービスを提供していません。
 
-| OS | パッケージ |
-| --- | --- |
-| Android 13 以上・ARM64 | [Releases](https://github.com/YumeYucca/YumeBox/releases/latest) または[ミラー](https://download.yumebox.yumeyuka.moe/)から APK を入手します。初回は Geo データを含む `builtin` 版がおすすめです。軽量な `external` 版では別途 Geo データが必要です。 |
-| Windows | セットアップ用の EXE を実行するか、ポータブル ZIP をすべて展開します。 |
-| macOS | DMG を開き、YumeBox を「アプリケーション」にドラッグします。PKG でもインストールできます。 |
-| Linux | DEB、RPM、AppImage、tar.gz を用意しています。GTK 4.14 以上と WebKitGTK 6.0 が必要です。 |
+### Android 13 以上・ARM64
 
-**デスクトップのプレビュー版**は GitHub にログインし、成功した [Nightly ビルド](https://github.com/YumeYucca/YumeBox/actions/workflows/ci-channel.yml) の **Artifacts** から入手します。Intel・AMD の x64 は `amd64`、Apple シリコンなどの ARM64 端末は `arm64` を選びます。
+[安定版 APK](https://github.com/YumeYucca/YumeBox/releases/latest) は[ミラー](https://download.yumebox.yumeyuka.moe/)からも入手できます。初めての方には Geo データを含む `builtin` 版がおすすめです。軽量な `external` 版では別途 Geo データが必要です。
 
-## 最初の接続を確認する
+「プロファイル → 購読 → ＋」から設定を読み込み、カードをタップして「有効にする」を選びます。ホームで「開始」をタップし、VPN 接続を許可します。標準設定では root 権限は不要です。
 
-- **デスクトップ**　「プロファイル」に購読 URL を貼り付けて Enter キーを押すか、YAML ファイルをウィンドウにドロップします。「ホーム」で「ルール」を選び、「システムプロキシ」をオンにします。システムプロキシを使わないアプリには TUN を利用できます。
-- **Android**　「プロファイル → 購読 → ＋」でリンク、ファイル、QR コードのいずれかを読み込みます。保存したカードで「有効にする」を選び、「ホーム」で「開始」をタップして VPN 接続を許可します。既定の Vpn Service では Root 権限は不要です。
+### Windows・macOS・Linux
 
-ブラウザーでサイトを開き、「接続」でドメイン名を検索してください。Android の場合は「設定 → 拡張リソース → 接続」を開きます。記録を選ぶとルールとプロキシチェーンを確認できます。`DIRECT` は直接接続です。
+GitHub にログインし、成功した [Nightly ビルド](https://github.com/YumeYucca/YumeBox/actions/workflows/ci-channel.yml) の **Artifacts** からプレビュー版をダウンロードします。Intel・AMD の x64 なら `amd64`、Apple シリコンなどの ARM64 なら `arm64` を選びます。
 
-## Android の機能
+「プロファイル」で購読 URL を貼り付けて Enter キーを押すか、YAML ファイルをウィンドウにドロップします。ホームで「ルール」を選び、「システムプロキシ」をオンにします。システムプロキシを使わないアプリには TUN をお試しください。
 
-- [アプリ内でコアを切り替える](https://yumebox.yumeyuka.moe/ja/guide/kernel)。Mihomo と Rust 製の Concord、clash-rs、meow-rs に対応します。利用可能なバージョンはアプリ内の一覧で確認できます。
-- [VPN を使うアプリの選択](https://yumebox.yumeyuka.moe/ja/guide/access-control)や [Wi-Fi ごとの自動切り替え](https://yumebox.yumeyuka.moe/ja/guide/wifi-automation)ができます。
-- [YAML または JavaScript で設定を上書き](https://yumebox.yumeyuka.moe/ja/override/overview)すると、購読を更新しても自分のルールが残ります。
+## プロキシを変更しても直接接続になるのはなぜ？
 
-## ソースからビルド
+ブラウザーでサイトを開き、「接続」でドメイン名を検索します。Android では「設定 → 拡張リソース → 接続」を開きます。通信が終わっている場合は、デスクトップ版では「終了」、Android 版では「終了済み」に切り替えてください。
 
-[ビルド手順](https://yumebox.yumeyuka.moe/ja/guide/build)に従い、デスクトップ用には Go 1.27.5、Android 用には専用のパッチを適用した MetaCubeX Go を用意します。リポジトリのルートで対象のコマンドを実行します。
+[デスクトップ版の画面例](../website/images/showcase/connections.webp)では、`i0.hdslb.com` への通信に `domestic_cdn_non_ip` というルールセットが適用されています。プロキシチェーンの `DIRECT → CNCDN` は、`CNCDN` グループで直接接続が選ばれたことを示しています。経路を変えるには、まず「プロキシ」でこのグループの設定を確認してください。
 
-| 対象 | コマンド |
-| --- | --- |
-| Android デバッグ版、Geo データ同梱 | `python scripts/build.py android --variant debug --builtin` |
-| Windows x64 | `python scripts/build.py windows-amd64` |
-| Linux x64 | `python scripts/build.py linux-amd64` |
-| macOS 両アーキテクチャ | `python scripts/build.py macos` |
+## Android 版のカスタマイズ
 
-Windows・Linux の ARM64 版では `amd64` を `arm64` に変更します。生成先はデスクトップが `desktop/dist/`、Android デバッグ版が `android/output_apk/debug/` です。
+- アプリを再インストールせずに、Mihomo、Concord、clash-rs、meow-rs の間で[コアを切り替えられます](https://yumebox.yumeyuka.moe/ja/guide/kernel)。
+- [VPN を使うアプリを選んだり](https://yumebox.yumeyuka.moe/ja/guide/access-control)、[自宅の Wi-Fi に接続したら VPN を停止し、離れたら再開するよう設定したり](https://yumebox.yumeyuka.moe/ja/guide/wifi-automation)できます。
+- [YAML または JavaScript で設定を上書き](https://yumebox.yumeyuka.moe/ja/override/overview)すると、購読を更新しても独自のルールが残ります。
 
 ## プロジェクト
 
-[Android](../android/) · [デスクトップ](../desktop/) · [ウェブサイト](../website/) · [貢献ガイド](../CONTRIBUTING.md) · [問題の報告](https://github.com/YumeYucca/YumeBox/issues) · [Telegram](https://t.me/Eden_Moe) · [プライバシー](../PRIVACY_POLICY.md) · [利用統計](https://analytics.yumebox.yumeyuka.moe/)
+**ソースコード**　[Android](../android/) · [デスクトップ](../desktop/) · [ウェブサイト](../website/) · [ビルド手順](https://yumebox.yumeyuka.moe/ja/guide/build)
 
-本プロジェクトのライセンスは [AGPL-3.0](../LICENSE) です。[サードパーティのライセンス](ThirdParty.md)もご覧ください。
+[貢献ガイド](../CONTRIBUTING.md) · [問題の報告](https://github.com/YumeYucca/YumeBox/issues) · [Telegram](https://t.me/Eden_Moe) · [プライバシー](../PRIVACY_POLICY.md) · [利用統計](https://analytics.yumebox.yumeyuka.moe/)
+
+[AGPL-3.0](../LICENSE) · [サードパーティのライセンス](ThirdParty.md)

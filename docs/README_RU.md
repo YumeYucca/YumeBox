@@ -1,52 +1,51 @@
+<div align="center">
+  <img src="Yume.png" width="80" height="80" alt="">
+
 # YumeBox
+
+Прокси-клиент с открытым исходным кодом для Android, Windows, macOS и Linux.<br>
+Сравнивайте задержку узлов и проверяйте, какое правило определило маршрут каждого соединения.
+
+**[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Руководство для Android](https://yumebox.yumeyuka.moe/ru/guide/quickstart) · [Руководство для ПК](https://yumebox.yumeyuka.moe/ru/guide/desktop) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 
 [English](../README.md) · [简体中文](README_ZH.md) · [日本語](README_JA.md) · **Русский**
 
-YumeBox — прокси-клиент с открытым исходным кодом для **Android, Windows, macOS и Linux**. Сравнивайте задержку узлов и проверяйте, по какому правилу и через какой прокси прошёл запрос. Для работы нужен свой URL подписки или профиль mihomo в формате YAML. YumeBox не предоставляет серверы и подписки.
+</div>
 
-[Скачать](https://yumebox.yumeyuka.moe/ru/download) · [Инструкция для ПК](https://yumebox.yumeyuka.moe/ru/guide/desktop) · [Инструкция для Android](https://yumebox.yumeyuka.moe/ru/guide/quickstart) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
+![Текущий прокси, задержка и скорость передачи данных в YumeBox на macOS и Android](preview.png)
 
-![Выбранный прокси, задержка и трафик в YumeBox на macOS и Android](preview.png)
+## Первое подключение
 
-## Установка
+Подготовьте ссылку на подписку или профиль mihomo в формате YAML. YumeBox не предоставляет прокси-серверы и подписки.
 
-| Платформа | Пакет |
-| --- | --- |
-| Android 13 и новее, ARM64 | Скачайте APK из [Releases](https://github.com/YumeYucca/YumeBox/releases/latest) или с [зеркала](https://download.yumebox.yumeyuka.moe/). Для первой установки выберите `builtin` со встроенными базами Geo. В компактной версии `external` базы загружаются отдельно. |
-| Windows | Запустите установщик EXE или полностью распакуйте переносную версию из ZIP. |
-| macOS | Откройте DMG и перетащите YumeBox в «Программы» или установите пакет PKG. |
-| Linux | Доступны DEB, RPM, AppImage и tar.gz. Нужны GTK 4.14 или новее и WebKitGTK 6.0. |
+### Android 13 и новее · ARM64
 
-Чтобы получить **предварительную версию для ПК**, войдите в GitHub, откройте успешную [сборку Nightly](https://github.com/YumeYucca/YumeBox/actions/workflows/ci-channel.yml) и выберите пакет в разделе **Artifacts**. Для процессоров Intel и AMD x64 выбирайте `amd64`, для Apple Silicon и других устройств ARM64 — `arm64`.
+Скачайте [стабильную версию APK](https://github.com/YumeYucca/YumeBox/releases/latest) или воспользуйтесь [зеркалом](https://download.yumebox.yumeyuka.moe/). Для первой установки выберите `builtin` со встроенными базами Geo. Для компактной версии `external` базы понадобятся отдельно.
 
-## Проверка первого соединения
+Откройте «Профили → Подписка → +», импортируйте профиль, нажмите на его карточку и выберите «Включить». На главном экране нажмите «Старт» и разрешите VPN-подключение. По умолчанию root-права не нужны.
 
-- **На ПК** откройте «Профили», вставьте ссылку на подписку и нажмите Enter или перетащите YAML-файл в окно. На странице «Главная» выберите «Правила» и включите «Системный прокси». Для приложений, которые игнорируют системный прокси, включите TUN.
-- **На Android** откройте «Профили → Подписка → +». Добавьте ссылку, файл или QR-код. Нажмите на карточку профиля и выберите «Включить». На главном экране нажмите «Старт» и разрешите VPN-подключение. Режим Vpn Service работает без root-прав.
+### Windows · macOS · Linux
 
-Откройте сайт в браузере и найдите домен в списке соединений. На Android перейдите в «Настройки → Ресурсы расширений → Соединения». В сведениях о запросе проверьте правило и цепочку прокси. `DIRECT` означает прямое соединение.
+Войдите в GitHub и откройте успешную [сборку Nightly](https://github.com/YumeYucca/YumeBox/actions/workflows/ci-channel.yml). В разделе **Artifacts** скачайте предварительную версию для своей системы. Для Intel и AMD x64 выберите `amd64`, для Apple Silicon и других устройств ARM64 — `arm64`.
 
-## Возможности Android
+В разделе «Профили» вставьте ссылку и нажмите Enter или перетащите YAML-файл в окно. На главной странице выберите «Правила» и включите «Системный прокси». Для приложений, которые игнорируют системные настройки прокси, попробуйте TUN.
 
-- [Переключайте ядра](https://yumebox.yumeyuka.moe/ru/guide/kernel) в приложении. Поддерживаются Mihomo и три ядра на Rust — Concord, clash-rs и meow-rs. Доступные версии указаны в списке загрузок.
-- [Выбирайте приложения для VPN](https://yumebox.yumeyuka.moe/ru/guide/access-control) или [включайте VPN автоматически при смене сети Wi-Fi](https://yumebox.yumeyuka.moe/ru/guide/wifi-automation).
-- Сохраняйте свои правила отдельно в виде [переопределений YAML или JavaScript](https://yumebox.yumeyuka.moe/ru/override/overview). Они применяются при каждом обновлении подписки.
+## Почему после смены прокси сайт по-прежнему открывается напрямую?
 
-## Сборка из исходного кода
+Откройте сайт в браузере и найдите его домен в разделе «Соединения». На Android откройте «Настройки → Ресурсы расширений → Соединения». Если соединение уже завершилось, перейдите на вкладку «Закрытые».
 
-Подготовьте инструменты по [инструкции](https://yumebox.yumeyuka.moe/ru/guide/build). Для ПК нужен Go 1.27.5, для Android — отдельная версия MetaCubeX Go с патчами. Из корня репозитория выполните команду для своей платформы.
+На [снимке экрана с ПК](../website/images/showcase/connections.webp) запрос к `i0.hdslb.com` попал под действие набора правил `domestic_cdn_non_ip`. Цепочка `DIRECT → CNCDN` показывает, что в группе `CNCDN` выбрано прямое подключение. Чтобы изменить маршрут, сначала проверьте настройки этой группы в разделе «Прокси».
 
-| Платформа | Команда |
-| --- | --- |
-| Android, отладочный APK с базами Geo | `python scripts/build.py android --variant debug --builtin` |
-| Windows x64 | `python scripts/build.py windows-amd64` |
-| Linux x64 | `python scripts/build.py linux-amd64` |
-| macOS, обе архитектуры | `python scripts/build.py macos` |
+## Настройка Android
 
-Для Windows и Linux на ARM64 замените `amd64` на `arm64`. Пакеты для ПК находятся в `desktop/dist/`, отладочный APK — в `android/output_apk/debug/`.
+- [Переключайтесь между ядрами](https://yumebox.yumeyuka.moe/ru/guide/kernel) Mihomo, Concord, clash-rs и meow-rs без переустановки приложения.
+- [Выберите приложения для VPN](https://yumebox.yumeyuka.moe/ru/guide/access-control) или [настройте автоматическое отключение VPN дома](https://yumebox.yumeyuka.moe/ru/guide/wifi-automation) и повторное подключение при выходе из сети Wi-Fi.
+- [Сохраните собственные правила в виде переопределений на YAML или JavaScript](https://yumebox.yumeyuka.moe/ru/override/overview), чтобы они действовали и после обновления подписки.
 
 ## Проект
 
-[Android](../android/) · [Версия для ПК](../desktop/) · [Сайт](../website/) · [Как внести изменения](../CONTRIBUTING.md) · [Сообщить об ошибке](https://github.com/YumeYucca/YumeBox/issues) · [Telegram](https://t.me/Eden_Moe) · [Конфиденциальность](../PRIVACY_POLICY.md) · [Статистика](https://analytics.yumebox.yumeyuka.moe/)
+**Исходный код**　[Android](../android/) · [Версия для ПК](../desktop/) · [Сайт](../website/) · [Сборка из исходного кода](https://yumebox.yumeyuka.moe/ru/guide/build)
 
-Лицензия проекта — [AGPL-3.0](../LICENSE). См. также [лицензии сторонних компонентов](ThirdParty.md).
+[Как внести изменения](../CONTRIBUTING.md) · [Сообщить об ошибке](https://github.com/YumeYucca/YumeBox/issues) · [Telegram](https://t.me/Eden_Moe) · [Конфиденциальность](../PRIVACY_POLICY.md) · [Статистика](https://analytics.yumebox.yumeyuka.moe/)
+
+[AGPL-3.0](../LICENSE) · [Сторонние компоненты и лицензии](ThirdParty.md)
