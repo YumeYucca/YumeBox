@@ -108,15 +108,17 @@ func DecodeSubscriptionTitle(raw string) string {
 		return value
 	}
 	if match := rfc5987Header.FindStringSubmatch(value); match != nil {
-		if decoded, err := url.QueryUnescape(match[2]); err == nil {
+		if decoded, err := url.PathUnescape(match[2]); err == nil {
 			if decoded = strings.TrimSpace(decoded); decoded != "" {
 				return decoded
 			}
 		}
 	}
-	if decoded, err := url.QueryUnescape(value); err == nil {
-		if decoded = strings.TrimSpace(decoded); decoded != "" && decoded != value {
-			return decoded
+	if strings.ContainsRune(value, '%') {
+		if decoded, err := url.PathUnescape(value); err == nil {
+			if decoded = strings.TrimSpace(decoded); decoded != "" && decoded != value {
+				return decoded
+			}
 		}
 	}
 	if len(value) >= 8 {

@@ -24,12 +24,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sync"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
+
+const maxConcurrentIPC = 32
 
 // CreateFileW also requires FILE_READ_ATTRIBUTES when opening the pipe.
 // GENERIC_WRITE would grant FILE_CREATE_PIPE_INSTANCE to interactive users.
@@ -39,13 +42,88 @@ const pipeClientAccess = windows.FILE_READ_DATA | windows.FILE_WRITE_DATA |
 var pipeSecurity = fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x%x;;;IU)", pipeClientAccess)
 
 type pipeConn struct {
-	handle windows.Handle
-	once   sync.Once
+	mu            sync.Mutex
+	wg            sync.WaitGroup
+	handle        windows.Handle
+	closed        bool
+	readDeadline  time.Time
+	writeDeadline time.Time
+}
+
+func (c *pipeConn) SetReadDeadline(t time.Time) error {
+	c.mu.Lock()
+	c.readDeadline = t
+	c.mu.Unlock()
+	return nil
+}
+
+func (c *pipeConn) SetWriteDeadline(t time.Time) error {
+	c.mu.Lock()
+	c.writeDeadline = t
+	c.mu.Unlock()
+	return nil
+}
+
+func (c *pipeConn) beginIO(write bool) (windows.Handle, time.Time, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return 0, time.Time{}, os.ErrClosed
+	}
+	c.wg.Add(1)
+	if write {
+		return c.handle, c.writeDeadline, nil
+	}
+	return c.handle, c.readDeadline, nil
+}
+
+func waitOverlapped(h windows.Handle, ov *windows.Overlapped, deadline time.Time) (uint32, error) {
+	waitMs := uint32(windows.INFINITE)
+	if !deadline.IsZero() {
+		rem := time.Until(deadline)
+		if rem <= 0 {
+			_ = windows.CancelIoEx(h, ov)
+			var n uint32
+			_ = windows.GetOverlappedResult(h, ov, &n, true)
+			return n, os.ErrDeadlineExceeded
+		}
+		waitMs = max(1, uint32(rem.Milliseconds()))
+	}
+	event, err := windows.WaitForSingleObject(ov.HEvent, waitMs)
+	if err != nil {
+		_ = windows.CancelIoEx(h, ov)
+		var n uint32
+		_ = windows.GetOverlappedResult(h, ov, &n, true)
+		return n, err
+	}
+	if event == uint32(windows.WAIT_TIMEOUT) {
+		_ = windows.CancelIoEx(h, ov)
+		var n uint32
+		_ = windows.GetOverlappedResult(h, ov, &n, true)
+		return n, os.ErrDeadlineExceeded
+	}
+	var n uint32
+	err = windows.GetOverlappedResult(h, ov, &n, false)
+	return n, err
 }
 
 func (c *pipeConn) Read(p []byte) (int, error) {
+	h, deadline, err := c.beginIO(false)
+	if err != nil {
+		return 0, err
+	}
+	defer c.wg.Done()
+	ev, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer windows.CloseHandle(ev)
+	ov := windows.Overlapped{HEvent: ev}
 	var n uint32
-	err := windows.ReadFile(c.handle, p, &n, nil)
+	err = windows.ReadFile(h, p, &n, &ov)
+	if errors.Is(err, windows.ERROR_IO_PENDING) {
+		n, err = waitOverlapped(h, &ov, deadline)
+	}
 	if err != nil {
 		if errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_PIPE_NOT_CONNECTED) {
 			return int(n), io.EOF
@@ -56,10 +134,28 @@ func (c *pipeConn) Read(p []byte) (int, error) {
 }
 
 func (c *pipeConn) Write(p []byte) (int, error) {
+	h, deadline, err := c.beginIO(true)
+	if err != nil {
+		return 0, err
+	}
+	defer c.wg.Done()
+	ev, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer windows.CloseHandle(ev)
 	written := 0
 	for len(p) > 0 {
+		if err := windows.ResetEvent(ev); err != nil {
+			return written, err
+		}
+		ov := windows.Overlapped{HEvent: ev}
 		var n uint32
-		if err := windows.WriteFile(c.handle, p, &n, nil); err != nil {
+		err = windows.WriteFile(h, p, &n, &ov)
+		if errors.Is(err, windows.ERROR_IO_PENDING) {
+			n, err = waitOverlapped(h, &ov, deadline)
+		}
+		if err != nil {
 			return written, err
 		}
 		if n == 0 {
@@ -72,12 +168,19 @@ func (c *pipeConn) Write(p []byte) (int, error) {
 }
 
 func (c *pipeConn) Close() error {
-	var err error
-	c.once.Do(func() {
-		_ = windows.CancelIoEx(c.handle, nil)
-		err = windows.CloseHandle(c.handle)
-	})
-	return err
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return nil
+	}
+	c.closed = true
+	h := c.handle
+	_ = windows.CancelIoEx(h, nil)
+	c.mu.Unlock()
+	// Wait for all in-flight overlapped I/O to observe cancellation before
+	// closing the handle, preventing Windows handle-value reuse races.
+	c.wg.Wait()
+	return windows.CloseHandle(h)
 }
 
 func dialIPC(ctx context.Context) (io.ReadWriteCloser, error) {
@@ -90,7 +193,8 @@ func dialIPC(ctx context.Context) (io.ReadWriteCloser, error) {
 	}
 	for attempt := 0; ; attempt++ {
 		handle, err := windows.CreateFile(name, pipeClientAccess,
-			0, nil, windows.OPEN_EXISTING, windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IDENTIFICATION, 0)
+			0, nil, windows.OPEN_EXISTING,
+			windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IDENTIFICATION|windows.FILE_FLAG_OVERLAPPED, 0)
 		if errors.Is(err, windows.ERROR_PIPE_BUSY) && attempt < 10 {
 			select {
 			case <-ctx.Done():
@@ -135,7 +239,7 @@ func listenPipe() (windows.Handle, error) {
 	}
 	return windows.CreateNamedPipe(
 		name,
-		windows.PIPE_ACCESS_DUPLEX,
+		windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_OVERLAPPED,
 		windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT|windows.PIPE_REJECT_REMOTE_CLIENTS,
 		windows.PIPE_UNLIMITED_INSTANCES,
 		64*1024,
@@ -145,34 +249,90 @@ func listenPipe() (windows.Handle, error) {
 	)
 }
 
+func acceptPipe(ctx context.Context, pipe windows.Handle) error {
+	ev, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(ev)
+	ov := windows.Overlapped{HEvent: ev}
+	err = windows.ConnectNamedPipe(pipe, &ov)
+	if err == nil || errors.Is(err, windows.ERROR_PIPE_CONNECTED) {
+		return nil
+	}
+	if !errors.Is(err, windows.ERROR_IO_PENDING) {
+		return err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = windows.CancelIoEx(pipe, &ov) })
+	defer stop()
+	if _, err := windows.WaitForSingleObject(ev, windows.INFINITE); err != nil {
+		return err
+	}
+	var n uint32
+	if err := windows.GetOverlappedResult(pipe, &ov, &n, false); err != nil && !errors.Is(err, windows.ERROR_PIPE_CONNECTED) {
+		return err
+	}
+	return nil
+}
+
 func serveIPC(ctx context.Context, handle func(io.ReadWriteCloser)) error {
+	var (
+		mu     sync.Mutex
+		active = make(map[*pipeConn]struct{})
+	)
+	closeActive := func() {
+		mu.Lock()
+		conns := make([]*pipeConn, 0, len(active))
+		for c := range active {
+			conns = append(conns, c)
+		}
+		mu.Unlock()
+		for _, c := range conns {
+			_ = c.Close()
+		}
+	}
+	defer closeActive()
+	stop := context.AfterFunc(ctx, closeActive)
+	defer stop()
+	slots := make(chan struct{}, maxConcurrentIPC)
 	for ctx.Err() == nil {
 		pipe, err := listenPipe()
 		if err != nil {
 			return err
 		}
-		connected := make(chan error, 1)
-		go func(h windows.Handle) { connected <- windows.ConnectNamedPipe(h, nil) }(pipe)
-		select {
-		case <-ctx.Done():
+		if err := acceptPipe(ctx, pipe); err != nil {
 			_ = windows.CloseHandle(pipe)
-			return nil
-		case err := <-connected:
-			if err != nil && !errors.Is(err, windows.ERROR_PIPE_CONNECTED) {
-				_ = windows.CloseHandle(pipe)
-				if ctx.Err() != nil {
-					return nil
-				}
-				continue
-			}
-		}
-		go func(h windows.Handle) {
-			defer windows.CloseHandle(h)
 			if ctx.Err() != nil {
-				return
+				return nil
 			}
-			handle(&pipeConn{handle: h})
-		}(pipe)
+			continue
+		}
+		select {
+		case slots <- struct{}{}:
+		default:
+			_ = windows.CloseHandle(pipe)
+			continue
+		}
+		conn := &pipeConn{handle: pipe}
+		mu.Lock()
+		if ctx.Err() != nil {
+			mu.Unlock()
+			_ = conn.Close()
+			<-slots
+			return nil
+		}
+		active[conn] = struct{}{}
+		mu.Unlock()
+		go func(c *pipeConn) {
+			defer func() {
+				mu.Lock()
+				delete(active, c)
+				mu.Unlock()
+				_ = c.Close()
+				<-slots
+			}()
+			handle(c)
+		}(conn)
 	}
 	return nil
 }

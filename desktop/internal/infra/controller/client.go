@@ -54,10 +54,15 @@ func New(address, secret string) (*Client, error) {
 		return nil, errors.New("密钥中包含换行符")
 	}
 	endpoint := strings.TrimRight(u.String(), "/")
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	// Never route controller calls or Bearer tokens through environment proxies.
+	transport.Proxy = nil
+	transport.ResponseHeaderTimeout = 10 * time.Second
 	return &Client{
 		endpoint: endpoint, base: endpoint, secret: secret,
 		client: &http.Client{
-			Timeout: 10 * time.Second,
+			Transport: transport,
+			Timeout:   10 * time.Second,
 			// A controller redirect must never carry a bearer token or replay a write.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -104,6 +109,7 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		return fmt.Errorf("控制器返回 HTTP %d", resp.StatusCode)
 	}
 	if out == nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20+1))
