@@ -95,31 +95,27 @@ func (a *workspace) serviceRoute() serviceRoute {
 	return serviceRoute{homeRoute: a.currentRoute(), session: a.changed, port: st.Port, network: st.Mode}
 }
 
-// Watch navigation outside the rebuildable dashboard. A theme or title bar
-// change must not cancel an in-flight check or start a second round.
+// Watch route changes outside the rebuildable dashboard. Navigating away from
+// Home must neither wipe finished results nor trigger duplicate checks on return.
 func (a *workspace) watchServiceChecks() {
-	type request struct {
-		home  bool
-		route serviceRoute
-	}
-	ui.Watch(func() request {
-		return request{home: a.page.Get() == "首页", route: a.serviceRoute()}
-	}, func(q, prev request) {
-		// Also recheck a live route changed from the tray or another page.
-		changed := (q.route.port > 0 || q.route.remote && q.route.node != "") && q.route != prev.route
-		if !q.home && !changed {
+	ui.Watch(a.serviceRoute, func(route, _ serviceRoute) {
+		online := route.port > 0 || (route.remote && route.node != "")
+		if !online {
 			a.lastChecks.Set(serviceHistory{})
+			a.homeDelay.Set(nil)
 			return
 		}
-		a.lastChecks.Set(serviceHistory{remote: q.route.remote, exitPending: true})
-		a.checkExitAddress(q.route)
+		a.lastChecks.Set(serviceHistory{remote: route.remote, exitPending: true})
+		a.checkExitAddress(route)
 		for i := range connectivity.Services {
 			ui.Watch(func() int { return a.checkRev.Get()[i] }, func(_, _ int) {
-				a.checkService(q.route, i)
+				a.checkService(route, i)
 			})
 		}
-		if canProbeNode(q.route.node) {
-			ui.Watch(a.nodeRev.Get, func(_, _ int) { a.checkHomeNode(q.route, q.home) })
+		if canProbeNode(route.node) {
+			ui.Watch(a.nodeRev.Get, func(_, _ int) { a.checkHomeNode(route) })
+		} else {
+			a.homeDelay.Set(nil)
 		}
 	})
 }

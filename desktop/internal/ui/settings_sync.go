@@ -103,9 +103,18 @@ func (a *workspace) applyPendingNetwork() {
 		a.notice.Set("网络设置已应用，正在重启内核")
 	} else if proxy && model.UsesSystemProxy(a.local.Peek().Mode) {
 		options := a.cfg.Peek().Proxy
+		currentMode := a.cfg.Peek().Network
 		a.run(runtimeTask, "系统代理", func(ctx context.Context) (completion, error) {
 			state, err := a.core.SetSystemProxy(ctx, true, options)
-			return func() { a.local.Set(state) }, err
+			if err != nil && state.Phase == engine.Running && state.Mode != currentMode {
+				_ = a.settingsSvc.SaveNetwork(state.Mode)
+			}
+			return func() {
+				a.local.Set(state)
+				if state.Phase == engine.Running && state.Mode != a.cfg.Peek().Network {
+					a.setNetworkMode(state.Mode)
+				}
+			}, err
 		})
 	}
 }

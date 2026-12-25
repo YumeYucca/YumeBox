@@ -34,6 +34,7 @@ type settingsWindowState struct {
 	network        *networkSettingsDraft
 	appearance     *appearanceDraft
 	toast          *Signal[string]
+	pacWin         *mygo.Window
 	saveGen        uint64
 	savedGen       uint64
 	networkRestart bool
@@ -87,10 +88,8 @@ func (a *workspace) settingsWindowView() {
 			a.settings.toast.Set("")
 		}
 	})
-	ui.Effect(func() {
-		cfg := a.cfg.Get()
-		_ = ui.Untrack(func() bool { a.applyTheme(cfg); return true })
-	})
+	a.bindWindowTheme()
+	settingsFrameMaterial()
 	ui.Dynamic(func() {
 		_ = a.rev.Get()
 		a.settingsView()
@@ -109,7 +108,6 @@ func (a *workspace) settingsView() {
 		return a.settings.page.Get()
 	})
 	row := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
-	settingsFrameMaterial(pal)
 	windowDragStrip()
 	row.Children(func() {
 		top := float32(topBar)

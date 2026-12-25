@@ -281,8 +281,14 @@ func (a *workspace) update(fn func()) {
 				return
 			}
 			fn()
-			if a.setWin != nil {
+			if a.setWin != nil && !a.setWin.IsDestroyed() {
 				a.setWin.Update(func() {})
+			}
+			if a.editWin != nil && !a.editWin.IsDestroyed() {
+				a.editWin.Update(func() {})
+			}
+			if a.settings.pacWin != nil && !a.settings.pacWin.IsDestroyed() {
+				a.settings.pacWin.Update(func() {})
 			}
 		})
 	} else {

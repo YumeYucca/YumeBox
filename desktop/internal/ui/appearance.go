@@ -73,61 +73,83 @@ func (a *workspace) appearanceDraft(current model.Settings) *appearanceDraft {
 	}
 }
 
-func (a *workspace) syncAppearance() *appearanceDraft {
+func (a *workspace) ensureAppearanceDraft() *appearanceDraft {
 	d := a.settings.appearance
 	if d == nil {
 		d = a.appearanceDraft(a.cfg.Peek())
 		a.settings.appearance = d
 	}
-	cfg := a.cfg.Peek()
-	if d.theme != cfg.Theme || d.language != cfg.Appearance.Language || d.material != cfg.Material ||
-		d.font != cfg.Font || d.fontWeight != cfg.FontWeight || d.fontSize != cfg.FontSize {
-		next := cfg
-		next.Theme, next.Material = d.theme, d.material
-		next.Appearance.Language = d.language
-		next.Font, next.FontWeight, next.FontSize = d.font, d.fontWeight, d.fontSize
-		languageChanged := next.Appearance.Language != cfg.Appearance.Language
-		a.cfg.Set(next)
-		if next.Theme != cfg.Theme || next.Font != cfg.Font || next.FontWeight != cfg.FontWeight || next.FontSize != cfg.FontSize {
-			a.theme(next)
-		}
-		if next.Material != cfg.Material {
-			a.applySettingsMaterial()
-			a.invalidate()
-		}
-		a.scheduleSettingsSave()
-		if languageChanged {
-			a.after(0, func() {
-				if a.setWin != nil {
-					w := a.setWin
-					a.setWin = nil
-					w.Close()
-					a.openSettings("appearance")
-				}
-			})
-		}
-	}
 	return d
 }
 
+func (a *workspace) applyAppearanceDraft() {
+	d := a.ensureAppearanceDraft()
+	cfg := a.cfg.Peek()
+	if d.theme == cfg.Theme && d.language == cfg.Appearance.Language && d.material == cfg.Material &&
+		d.font == cfg.Font && d.fontWeight == cfg.FontWeight && d.fontSize == cfg.FontSize {
+		return
+	}
+	next := cfg
+	next.Theme, next.Material = d.theme, d.material
+	next.Appearance.Language = d.language
+	next.Font, next.FontWeight, next.FontSize = d.font, d.fontWeight, d.fontSize
+	languageChanged := next.Appearance.Language != cfg.Appearance.Language
+	themeChanged := next.Theme != cfg.Theme || next.Font != cfg.Font || next.FontWeight != cfg.FontWeight || next.FontSize != cfg.FontSize
+	materialChanged := next.Material != cfg.Material
+	a.cfg.Set(next)
+	if themeChanged {
+		a.theme(next)
+	}
+	if materialChanged {
+		a.applySettingsMaterial()
+		if !themeChanged {
+			a.invalidate()
+		}
+	}
+	a.scheduleSettingsSave()
+	if languageChanged {
+		if w := a.setWin; w != nil && !w.IsDestroyed() {
+			w.SetTitle(a.tr("设置"))
+		}
+		if w := a.editWin; w != nil && !w.IsDestroyed() {
+			w.SetTitle(a.tr("配置编辑器"))
+		}
+		if w := a.settings.pacWin; w != nil && !w.IsDestroyed() {
+			w.SetTitle(a.tr("PAC 脚本"))
+		}
+		if !themeChanged && !materialChanged {
+			a.invalidate()
+		}
+	}
+}
+
+func appearanceChoice[T comparable](field *T, onChange func()) *Signal[T] {
+	sig := ui.NewSignal(*field)
+	watchPreference(sig, func() {
+		*field = sig.Peek()
+		onChange()
+	})
+	return sig
+}
+
 func (a *workspace) appearancePage(pal *palette) {
-	d := a.syncAppearance()
+	d := a.ensureAppearanceDraft()
 	settingsGroup(pal, "", "", func() {
 		settingRow(pal, a.tr("主题"), "", func() {
-			a.segmented("theme", &d.theme, []string{"跟随系统", "浅色", "深色"},
+			a.segmented("theme", appearanceChoice(&d.theme, a.applyAppearanceDraft), []string{"跟随系统", "浅色", "深色"},
 				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})
 		})
 		settingRow(pal, a.tr("窗口材质"), a.tr("用于设置窗口的侧栏和外沿"), func() {
-			a.segmented("window-material", &d.material, []string{"none", "system"},
+			a.segmented("window-material", appearanceChoice(&d.material, a.applyAppearanceDraft), []string{"none", "system"},
 				[]string{a.tr("关闭"), a.tr("系统材质")})
 		})
 		settingRow(pal, a.tr("语言"), "", func() {
-			popup("language", &d.language, []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
+			popup("language", appearanceChoice(&d.language, a.applyAppearanceDraft), []string{"System", "Zh", "ZhHant", "En", "Ja", "Ru"}, func(v string) string {
 				return map[string]string{"System": a.tr("跟随系统"), "Zh": "简体中文", "ZhHant": "繁體中文", "En": "English", "Ja": "日本語", "Ru": "Русский"}[v]
 			}, 160, pal)
 		})
 		settingRow(pal, a.tr("界面字体"), "", func() {
-			a.searchPopup("ui-font", &d.font, uiFonts(d.font), func(v string) string {
+			a.searchPopup("ui-font", appearanceChoice(&d.font, a.applyAppearanceDraft), uiFonts(d.font), func(v string) string {
 				if v == "" {
 					return a.tr("系统默认")
 				}
@@ -140,7 +162,7 @@ func (a *workspace) appearancePage(pal *palette) {
 				sizes = append(sizes, d.fontSize)
 				slices.Sort(sizes)
 			}
-			popup("ui-font-size", &d.fontSize, sizes, func(s int) string { return strconv.Itoa(s) }, 100, pal)
+			popup("ui-font-size", appearanceChoice(&d.fontSize, a.applyAppearanceDraft), sizes, func(s int) string { return strconv.Itoa(s) }, 100, pal)
 		})
 		settingRow(pal, a.tr("字重"), "", func() {
 			weights := []int{300, 400, 500, 600}
@@ -148,7 +170,7 @@ func (a *workspace) appearancePage(pal *palette) {
 				weights = append(weights, d.fontWeight)
 				slices.Sort(weights)
 			}
-			popup("ui-font-weight", &d.fontWeight, weights, func(w int) string {
+			popup("ui-font-weight", appearanceChoice(&d.fontWeight, a.applyAppearanceDraft), weights, func(w int) string {
 				switch w {
 				case 300:
 					return a.tr("细体")

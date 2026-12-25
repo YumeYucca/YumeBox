@@ -69,11 +69,9 @@ func (a *workspace) focusEditor() {
 func (a *workspace) codeWindow(opts mygo.WindowOptions, feedbackScope taskScope, body func(*palette)) *mygo.Window {
 	opts.MinWidth, opts.MinHeight = 720, 480
 	opts.Content = ui.View(func() {
-		ui.Effect(func() {
-			cfg := a.cfg.Get()
-			_ = ui.Untrack(func() bool { a.applyTheme(cfg); return true })
-		})
+		a.bindWindowTheme()
 		ui.Dynamic(func() {
+			_ = a.rev.Get()
 			pal := paletteFor()
 			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
 				windowDragStrip()

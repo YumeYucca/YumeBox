@@ -44,7 +44,7 @@ func (m *Measurements) Enqueue(names []Member) {
 		if name == "" {
 			continue
 		}
-		if old, ok := m.results[name]; ok && (old.Pending || len(names) > 1) {
+		if old, ok := m.results[name]; ok && old.Pending {
 			continue
 		}
 		m.results[name] = Measurement{Pending: true}

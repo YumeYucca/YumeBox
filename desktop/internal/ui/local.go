@@ -146,6 +146,9 @@ func (a *workspace) launchNetwork(mode string) {
 		}
 		if p.Encrypted() && key == "" {
 			return func() {
+				if a.showWindow != nil {
+					a.showWindow()
+				}
 				a.edit(p)
 				a.problem.Set("请输入 AGE 密钥并保存后启动")
 			}, nil
@@ -163,9 +166,15 @@ func (a *workspace) launchNetwork(mode string) {
 			}, err
 		}
 		// Only persist a confirmed transition, never a failed launch or rollback.
-		changed := err == nil && p.ID != "" && mode != previousMode
+		actualMode := mode
+		if err == nil {
+			if snap := a.core.Snapshot(); snap.Phase == engine.Running && snap.Mode != "" {
+				actualMode = snap.Mode
+			}
+		}
+		changed := err == nil && p.ID != "" && actualMode != previousMode
 		if changed {
-			err = a.settingsSvc.SaveNetwork(mode)
+			err = a.settingsSvc.SaveNetwork(actualMode)
 		}
 		return func() {
 			if p.Encrypted() {
@@ -174,8 +183,8 @@ func (a *workspace) launchNetwork(mode string) {
 			if apply != nil {
 				apply()
 			}
-			if changed {
-				a.setNetworkMode(mode)
+			if changed && err == nil {
+				a.setNetworkMode(actualMode)
 			}
 		}, err
 	})

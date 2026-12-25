@@ -207,7 +207,47 @@ func borderless(pal *palette) *ui.Theme {
 	return &t
 }
 
-func (a *workspace) applyTheme(cfg model.Settings) {
+type themeKey struct {
+	theme      string
+	font       string
+	fontWeight int
+	fontSize   int
+}
+
+func themeKeyFor(cfg model.Settings) themeKey {
+	w := cfg.FontWeight
+	if w < 100 || w > 900 {
+		w = 400
+	}
+	size := cfg.FontSize
+	if size < model.MinFontSize || size > model.MaxFontSize {
+		size = model.DefaultFontSize
+	}
+	return themeKey{
+		theme:      cfg.Theme,
+		font:       cfg.Font,
+		fontWeight: w,
+		fontSize:   size,
+	}
+}
+
+func (a *workspace) bindWindowTheme() {
+	var applied themeKey
+	var initialized bool
+	ui.Effect(func() {
+		cfg := a.cfg.Get()
+		key := themeKeyFor(cfg)
+		if initialized && key == applied {
+			return
+		}
+		weightChanged := !initialized || key.fontWeight != applied.fontWeight
+		initialized = true
+		applied = key
+		_ = ui.Untrack(func() bool { a.applyTheme(cfg, weightChanged); return true })
+	})
+}
+
+func (a *workspace) applyTheme(cfg model.Settings, updateWeight bool) {
 	c := ui.Current()
 	if c == nil {
 		return
@@ -221,11 +261,13 @@ func (a *workspace) applyTheme(cfg model.Settings) {
 	default:
 		c.SetThemes(borderless(&lightPalette), borderless(&darkPalette))
 	}
-	w := int(fontWeightChoice.Load())
-	if w < 100 || w > 900 {
-		w = 400
+	if updateWeight {
+		w := int(fontWeightChoice.Load())
+		if w < 100 || w > 900 {
+			w = 400
+		}
+		c.Root().Style(s.FontWeight(s.Weight(w)))
 	}
-	c.Root().Style(s.FontWeight(s.Weight(w)))
 }
 
 func (a *workspace) applySettingsMaterial() {
@@ -243,14 +285,14 @@ func (a *workspace) applySettingsMaterial() {
 }
 
 // The settings sidebar and exposed edges share one surface behind the opaque pane.
-func settingsFrameMaterial(pal *palette) {
+func settingsFrameMaterial() {
 	c := ui.Current()
 	vibrant := c.Vibrancy()
 	c.Root().Style(s.Dynamic(func() s.Attr {
 		if vibrant.Get() {
 			return s.Background(s.Transparent)
 		}
-		return s.Background(pal.frame)
+		return s.Background(paletteFor().frame)
 	}))
 }
 

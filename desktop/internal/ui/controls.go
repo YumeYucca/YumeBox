@@ -51,21 +51,23 @@ func signalFor[T comparable](key string, value any) *ui.Signal[T] {
 	case *ui.Signal[T]:
 		return v
 	case *T:
-		// One signal per draft field: a draft made anew starts from its own
-		// value instead of a stale one from the last window that used the key.
-		return boundSignal(fmt.Sprintf("%s@%p", key, v), v)
+		return boundSignal(key, v)
 	default:
 		panic("ui: widget value is neither a signal nor a pointer")
 	}
 }
 
 func boundSignal[T comparable](key string, ptr *T) *ui.Signal[T] {
-	cacheKey := key + "@" + fmt.Sprintf("%p", ptr)
+	cacheKey := fmt.Sprintf("%s@%p", key, ptr)
 	v, ok := widgetSignals.Load(cacheKey)
 	if !ok {
 		v, _ = widgetSignals.LoadOrStore(cacheKey, ui.NewSignal(*ptr))
 	}
 	sig := v.(*ui.Signal[T])
+	if sig.Peek() != *ptr {
+		sig.Set(*ptr)
+	}
+	ui.OnCleanup(func() { widgetSignals.Delete(cacheKey) })
 	first := true
 	ui.Watch(func() T { return sig.Get() }, func(v, _ T) {
 		*ptr = v
@@ -126,7 +128,7 @@ func popup[T comparable](key string, value any, options []T, label func(T) strin
 // documented ComboboxBase: clicking the field or pressing Down opens the
 // options, typing filters them, arrows move the highlighted option, Enter
 // or a click chooses it, and Escape or focus loss closes the list.
-func (a *workspace) searchPopup(key string, value *string, options []string, label func(string) string, width float32, pal *palette) ui.Element {
+func (a *workspace) searchPopup(key string, value any, options []string, label func(string) string, width float32, pal *palette) ui.Element {
 	sig := signalFor[string]("search-"+key, value)
 	byName := make(map[string]string, len(options))
 	names := make([]string, 0, len(options))
@@ -315,8 +317,8 @@ func (a *workspace) switchSignal(key string, sig *Signal[bool], label string, ch
 		}
 		a.switches[key] = m
 	}
-	pal := paletteFor()
-	rtl := ui.Current().Direction() == ui.RightToLeft
+	pal := ui.Untrack(paletteFor)
+	rtl := ui.Untrack(func() bool { return ui.Current().Direction() == ui.RightToLeft })
 	sw := ui.SwitchBase(sig).Key(key).Label(label).Style(
 		s.Width(36), s.Height(21), s.NoShrink(true), s.Radius(11),
 	)
@@ -389,7 +391,7 @@ func settingRow(pal *palette, label, detail string, control func()) {
 }
 
 func (a *workspace) segmented(key string, value any, ids, labels []string) {
-	pal := paletteFor()
+	pal := ui.Untrack(paletteFor)
 	sig := signalFor[string]("seg-"+key, value)
 	idx := ui.NewSignal(max(slicesIndex(ids, sig.Peek()), 0))
 	ui.Watch(func() string { return sig.Get() }, func(v, _ string) {
@@ -471,7 +473,13 @@ func confirmDialog(pal *palette, pending **confirmation) {
 	if cf == nil {
 		return
 	}
-	open := boundSignal("confirm-"+cf.title, &cf.open)
+	open := ui.NewSignal(cf.open)
+	ui.Watch(open.Get, func(shown, _ bool) {
+		cf.open = shown
+		if !shown && *pending == cf {
+			*pending = nil
+		}
+	})
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		backdrop.Style(s.Background(pal.overlay))
 		width := float32(380)

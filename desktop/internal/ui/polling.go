@@ -86,7 +86,11 @@ func (a *workspace) tick(now time.Time) {
 			if !previous.Sampled.IsZero() {
 				_ = a.db.RecordTraffic(source, max(0, next.UploadTotal-previous.UploadTotal), max(0, next.DownloadTotal-previous.DownloadTotal))
 			}
-			next.History, _ = a.db.History(source, 1)
+			if history, hErr := a.db.History(source, 1); hErr == nil {
+				next.History = history
+			} else {
+				next.History = previous.History
+			}
 		}
 		if a.background.Err() != nil {
 			return

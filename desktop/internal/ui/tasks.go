@@ -279,9 +279,21 @@ func (a *workspace) publish(next *proxy.Snapshot) {
 	if t := a.latencyTests; t != nil {
 		t.ordered.Set(next)
 		if t.running.PeekLen() == 0 {
-			// Mounted chips keep their signal across controller reads.
-			for _, reading := range t.readings {
-				reading.Set(nil)
+			// Preserve timeout measurements (which Mihomo omits from History) across
+			// controller reads while the member's resolved exit route stays the same.
+			for member, reading := range t.readings {
+				if next == nil {
+					reading.Set(nil)
+					continue
+				}
+				cur := reading.Peek()
+				if cur == nil {
+					continue
+				}
+				key := string(member)
+				if cur.Exit != next.ExitNode(key) || next.Proxies[key].Delay() > 0 {
+					reading.Set(nil)
+				}
 			}
 		}
 	}

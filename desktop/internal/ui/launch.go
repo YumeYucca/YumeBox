@@ -67,6 +67,7 @@ func Launch() error {
 		w.Focus()
 	}
 	open := func(arg string) {
+		show()
 		w := a.win.Load()
 		if w == nil {
 			return

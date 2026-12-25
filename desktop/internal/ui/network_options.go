@@ -99,6 +99,11 @@ func (a *workspace) proxyOptions(pal *palette, d *networkSettingsDraft) {
 }
 
 func (a *workspace) openPACEditor(d *networkSettingsDraft) {
+	if w := a.settings.pacWin; w != nil && !w.IsDestroyed() {
+		w.Show()
+		w.Focus()
+		return
+	}
 	script := d.proxy.Script
 	if script == "" {
 		script = model.DefaultPAC
@@ -131,6 +136,12 @@ func (a *workspace) openPACEditor(d *networkSettingsDraft) {
 			networkProblem(pal, problem)
 		})
 		codeView(pal, doc)
+	})
+	a.settings.pacWin = w
+	w.OnClosed(func() {
+		if a.settings.pacWin == w {
+			a.settings.pacWin = nil
+		}
 	})
 	w.OnClose(func(e *mygo.CloseEvent) {
 		if doc.Buffer.Modified() {

@@ -57,7 +57,7 @@ func (a *workspace) pageMenu(pal *palette, layout ui.Reader[dashboardLayout], op
 		current := a.page.Peek()
 		var items [len(mainPages)]navigationItem
 		var widths [len(items)]float32
-		pageWidths := layout.Get().pageWidths
+		pageWidths := ui.Untrack(func() *[len(mainPages)]float32 { return layout.Get().pageWidths })
 		n := 0
 		for i, item := range mainPages {
 			if item.title != current {

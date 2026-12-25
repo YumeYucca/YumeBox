@@ -85,28 +85,34 @@ func canProbeNode(node string) bool {
 	return node != "" && !strings.EqualFold(node, "REJECT")
 }
 
-func (a *workspace) checkHomeNode(route serviceRoute, live bool) {
+func (a *workspace) checkHomeNode(route serviceRoute) {
 	client := a.client
+	if client == nil {
+		return
+	}
 	a.homeDelay.Set(nil)
 	ctx, cancel := context.WithCancel(a.background)
 	ui.OnCleanup(cancel)
 	a.workers.Go(func() {
+		first := true
 		for ctx.Err() == nil {
-			probe, stop := context.WithTimeout(ctx, connectivity.CheckTimeout)
-			ms := client.Probe(probe, proxy.Member(route.node))
-			stop()
-			a.update(func() {
-				if ctx.Err() == nil && route == a.serviceRoute() {
-					a.homeDelay.Set(&ms)
-				}
-			})
-			if !live {
-				return
+			if first || a.page.Peek() == "首页" {
+				first = false
+				probe, stop := context.WithTimeout(ctx, connectivity.CheckTimeout)
+				ms := client.Probe(probe, proxy.Member(route.node))
+				stop()
+				a.update(func() {
+					if ctx.Err() == nil && route == a.serviceRoute() {
+						a.homeDelay.Set(&ms)
+					}
+				})
 			}
+			timer := time.NewTimer(15 * time.Second)
 			select {
 			case <-ctx.Done():
+				timer.Stop()
 				return
-			case <-time.After(15 * time.Second):
+			case <-timer.C:
 			}
 		}
 	})

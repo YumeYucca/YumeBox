@@ -117,12 +117,21 @@ func (a *workspace) changeNetwork(mode string) {
 		a.run(scope, "系统代理", func(ctx context.Context) (completion, error) {
 			state, err := a.core.SetSystemProxy(ctx, model.UsesSystemProxy(mode), options)
 			if err != nil {
+				if state.Phase == engine.Running && state.Mode != active {
+					_ = a.settingsSvc.SaveNetwork(state.Mode)
+					return func() {
+						a.local.Set(state)
+						a.setNetworkMode(state.Mode)
+					}, err
+				}
 				return nil, err
 			}
 			err = a.settingsSvc.SaveNetwork(state.Mode)
 			return func() {
 				a.local.Set(state)
-				a.setNetworkMode(state.Mode)
+				if err == nil {
+					a.setNetworkMode(state.Mode)
+				}
 			}, err
 		})
 		return

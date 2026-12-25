@@ -45,10 +45,7 @@ func (a *workspace) dashboardView() {
 			ui.OnCleanup(ui.Current().After(4*time.Second, func() { a.notice.Set("") }))
 		}
 	})
-	ui.Effect(func() {
-		cfg := a.cfg.Get()
-		_ = ui.Untrack(func() bool { a.applyTheme(cfg); return true })
-	})
+	a.bindWindowTheme()
 	ui.Dynamic(func() {
 		_ = a.rev.Get()
 		a.mountDashboard()

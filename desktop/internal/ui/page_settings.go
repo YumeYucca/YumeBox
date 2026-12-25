@@ -51,12 +51,17 @@ func (a *workspace) newNetworkSettings() *networkSettingsDraft {
 	}
 }
 
-func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
+func (a *workspace) ensureNetworkDraft() *networkSettingsDraft {
 	d := a.settings.network
 	if d == nil {
 		d = a.newNetworkSettings()
 		a.settings.network = d
 	}
+	return d
+}
+
+func (a *workspace) saveNetworkDraft() {
+	d := a.ensureNetworkDraft()
 	cfg := a.cfg.Peek()
 	next := cfg
 	next.OpenAtLogin = d.login
@@ -82,11 +87,6 @@ func (a *workspace) syncNetworkDraft() *networkSettingsDraft {
 		a.cfg.Set(next)
 		a.scheduleSettingsSave()
 	}
-	return d
-}
-
-func (a *workspace) saveNetworkDraft() {
-	a.syncNetworkDraft()
 }
 
 func (a *workspace) networkNumber(pal *palette, key string, draft *string, placeholder string, parse func(string) (int, error)) {
@@ -105,7 +105,7 @@ func (a *workspace) networkNumber(pal *palette, key string, draft *string, place
 }
 
 func (a *workspace) systemProxyPage(pal *palette) {
-	d := a.syncNetworkDraft()
+	d := a.ensureNetworkDraft()
 	settingsGroup(pal, "", "", func() {
 		label := a.tr("系统代理")
 		settingRow(pal, label, a.tr("系统代理和 TUN 可同时开启。关闭两者后，内核继续运行。"), func() {
@@ -121,7 +121,7 @@ func (a *workspace) systemProxyPage(pal *palette) {
 }
 
 func (a *workspace) tunnelPage(pal *palette) {
-	d := a.syncNetworkDraft()
+	d := a.ensureNetworkDraft()
 	settingsGroup(pal, "", "", func() {
 		label := a.tr("虚拟网卡")
 		settingRow(pal, label, "", func() {
@@ -132,7 +132,7 @@ func (a *workspace) tunnelPage(pal *palette) {
 }
 
 func (a *workspace) settingsStartupPage(pal *palette) {
-	d := a.syncNetworkDraft()
+	d := a.ensureNetworkDraft()
 	settingsGroup(pal, "", "", func() {
 		type row struct {
 			title, detail string
