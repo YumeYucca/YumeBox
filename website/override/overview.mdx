@@ -5,8 +5,6 @@ description: 为 Android 上的订阅添加自己的规则。更新订阅后，�
 icon: file-pen
 ---
 
-import { OverrideExample } from "/snippets/OverrideExample.jsx";
-
 覆写是一组单独保存的配置改动。启动代理时，YumeBox 读取订阅，依次应用已启用的覆写，生成运行时配置。原始订阅文件保持不变。
 
 ## 为订阅添加直连规则
@@ -16,15 +14,6 @@ import { OverrideExample } from "/snippets/OverrideExample.jsx";
 1. 打开 **配置 → 订阅**，点击要修改的配置卡片，选择 **覆写**。
 2. 在 **覆写脚本** 下点击 **添加配置**，选择 **添加直连规则**。如果列表中已经有这一项，跳过这一步。
 3. 勾选该行右侧的复选框。YumeBox 会自动保存。
-
-在下面的示例中，先添加覆写，再勾选它，观察 `rules` 列表的变化。
-
-<OverrideExample
-  title="覆写脚本示例" add="添加配置" choose="选择覆写" rule="添加直连规则"
-  empty="当前只有一条 MATCH 规则。"
-  pending="已加入列表。勾选「添加直连规则」后，两条域名规则才会生效。"
-  applied="内核先检查这两条域名规则，其他请求继续匹配 MATCH。"
-/>
 
 取消勾选会停用这份覆写并保留它的位置。要从当前订阅移除它，在 **添加配置** 中再次选择同一项。其他订阅不受影响。
 

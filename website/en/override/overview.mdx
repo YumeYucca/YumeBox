@@ -5,8 +5,6 @@ description: Add rules to an Android profile and keep them when you refresh the 
 icon: file-pen
 ---
 
-import { OverrideExample } from "/snippets/OverrideExample.jsx";
-
 An override stores changes separately from a profile. At startup, YumeBox reads the original file and applies the enabled overrides in order to build the runtime configuration.
 
 ## Add a direct rule
@@ -16,15 +14,6 @@ The built-in **Add Direct Rules** override routes `baidu.com`, `tencent.com` and
 1. Open **Config → Subscription**, tap the profile card and choose **Overrides**.
 2. Under **Override Scripts**, tap **Add Config** and choose **Add Direct Rules**. Skip this step if the row is already present.
 3. Check the box on the right to enable the override. YumeBox saves the change automatically.
-
-Add the override below and check the box to see how the `rules` list changes.
-
-<OverrideExample
-  title="Example override" add="Add Config" choose="Choose an override" rule="Add Direct Rules"
-  empty="The profile has one catch-all rule."
-  pending="The override is in the list. Check Add Direct Rules to apply it."
-  applied="The core checks the two domain rules before falling back to MATCH."
-/>
 
 Clear the checkbox to disable the override and keep its place in the list. Selecting it again under **Add Config** removes it from this profile. Other profiles are unaffected.
 

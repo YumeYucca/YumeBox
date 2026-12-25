@@ -260,12 +260,12 @@ geosite-matcher must be one of: mph, succinct
 
 ## 运行时边界
 
-如果覆写成功，但运行时的设置与预期不同，请先核对[当前模式](/guide/network)。YumeBox 会在执行用户覆写后处理以下字段。
+如果覆写成功，但运行时的设置与预期不同，请先核对当前模式。YumeBox 会在执行用户覆写后处理以下字段。
 
 | 场景 | 最终行为 |
 | --- | --- |
 | Vpn Service | 关闭 `tun.enable`、`auto-route` 和 `auto-detect-interface`，使用应用设置中的协议栈。 |
-| Tun | 默认使用[服务配置](/guide/runtime)生成网卡和路由参数。开启「禁用所有覆写」后，改用原配置的 Tun 参数。 |
+| Tun | 默认使用服务配置生成网卡和路由参数。开启「禁用所有覆写」后，改用原配置的 Tun 参数。 |
 | eBPF | 关闭 `tun.enable`、`auto-route`、`auto-detect-interface` 和 `auto-redirect`，避免同时接管流量。 |
 | 配置预览 | 清空端口、监听器和 Tun 入口。 |
 

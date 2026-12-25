@@ -260,12 +260,12 @@ geosite-matcher must be one of: mph, succinct
 
 ## 実行時の設定
 
-結果が例と異なる場合は、[ネットワークモード](/ja/guide/network)を確認してください。YumeBox はオーバーライドを適用した後に次の設定を反映します。
+結果が例と異なる場合は、ネットワークモードを確認してください。YumeBox はオーバーライドを適用した後に次の設定を反映します。
 
 | モード | 動作 |
 | --- | --- |
 | Vpn Service | `tun.enable`、`auto-route`、`auto-detect-interface` をオフにし、アプリで選択したスタックを使います。 |
-| Tun | 通常は[サービス設定](/ja/guide/runtime)で指定したインターフェースとルートを使います。**すべての上書きを無効化** をオンにすると、プロファイルの Tun 設定を使います。 |
+| Tun | 通常はサービス設定で指定したインターフェースとルートを使います。**すべての上書きを無効化** をオンにすると、プロファイルの Tun 設定を使います。 |
 | eBPF | `tun.enable`、`auto-route`、`auto-detect-interface`、`auto-redirect` をオフにします。 |
 | プレビュー | ポート、リスナー、Tun の入口設定をクリアします。 |
 

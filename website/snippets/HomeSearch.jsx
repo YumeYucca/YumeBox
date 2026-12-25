@@ -8,7 +8,7 @@ export const HomeSearch = ({ base, labels, onClose }) => {
   const [entries, setEntries] = useState([]);
 
   useEffect(() => {
-    // Reuse the current locale's titles, including links added to the guides later.
+    // Use the page titles from the current locale's sidebar.
     const links = new Map();
     for (const link of document.querySelectorAll("#sidebar-content a[href]")) {
       const href = link.getAttribute("href");

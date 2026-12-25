@@ -5,7 +5,7 @@
 
 **High performance. Clean design.**
 
-**[Download](https://yumebox.yumeyuka.moe/en/download)** · [Android docs](https://yumebox.yumeyuka.moe/en/guide/quickstart) · [Desktop docs](https://yumebox.yumeyuka.moe/en/guide/desktop) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
+**[Download](https://yumebox.yumeyuka.moe/en/download)** · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 
 **English** · [简体中文](docs/README_ZH.md) · [日本語](docs/README_JA.md) · [Русский](docs/README_RU.md)
 

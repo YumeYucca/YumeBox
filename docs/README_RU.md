@@ -5,7 +5,7 @@
 
 **Быстрый прокси. Чистый дизайн.**
 
-**[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Руководство для Android](https://yumebox.yumeyuka.moe/ru/guide/quickstart) · [Руководство для ПК](https://yumebox.yumeyuka.moe/ru/guide/desktop) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
+**[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 
 [English](../README.md) · [简体中文](README_ZH.md) · [日本語](README_JA.md) · **Русский**
 

@@ -17,7 +17,7 @@ icon: circle-question-mark
     先确认 **设置 → 应用设置 → 行为 → 自动启动** 已开启。「启动更新配置」只负责刷新订阅。使用 Vpn Service 时，还要先手动完成一次 VPN 授权。小米和 HyperOS 设备也要检查系统自启动权限。
   </Accordion>
   <Accordion title="Tun 或 eBPF 为什么选不了？">
-    两种模式都需要 Root 权限。eBPF 还要求当前内核支持该功能，下载完成后要在[当前内核](/guide/kernel)里选中它。没有 Root 权限的设备可以直接使用 Vpn Service。
+    两种模式都需要 Root 权限。eBPF 还要求当前内核支持该功能，下载完成后要在「当前内核」里选中它。没有 Root 权限的设备可以直接使用 Vpn Service。
   </Accordion>
 </AccordionGroup>
 
@@ -27,7 +27,7 @@ icon: circle-question-mark
   <Accordion title="选了节点，为什么网站还是直连？">
     1. 重新打开网站，在 **设置 → 扩展资源 → 连接** 按域名搜索，同时检查「活动中」和「已关闭」。
     2. 打开详情，查看「规则」和「代理链路」。命中 `DIRECT` 的请求会直连。若命中了其他代理组，去 **代理** 页检查那个组的选择。
-    3. 如果都查不到这条连接，请检查浏览器是否被[访问控制](/guide/access-control)排除。访问局域网地址时，还要检查[绕过私有网络](/guide/runtime)。
+    3. 如果都查不到这条连接，请检查「访问控制」是否排除了浏览器。访问局域网地址时，还要检查「绕过私有网络」是否开启。
   </Accordion>
   <Accordion title="为什么勾选的应用反而不走代理？">
     检查 **设置 → 访问控制 → 代理模式**。「允许选择」只接管勾选的应用，「拒绝选择」会排除勾选的应用。
@@ -36,10 +36,10 @@ icon: circle-question-mark
     先检查 **设置 → 网络设置 → 禁用所有覆写** 是否已关闭。再点击当前订阅卡片，进入 **覆写**。列表里没有目标覆写时，先从 **添加配置** 选中它，再勾选右侧的复选框。多份覆写修改同一端口时，最后一份的值生效。详见[覆写的执行顺序](/override/overview)。
   </Accordion>
   <Accordion title="Wi-Fi 自动化为什么没有执行？">
-    确认当前是本机 Vpn Service 模式，系统定位已打开，并已给 YumeBox 精确位置权限。如果切回移动网络时 VPN 没有启动，检查 [Wi-Fi 自动化](/guide/wifi-automation)中的「未连接 Wi-Fi 时」是否选了「启动 VPN」。
+    确认当前是本机 Vpn Service 模式，系统定位已打开，并已给 YumeBox 精确位置权限。如果切回移动网络时 VPN 没有启动，检查「Wi-Fi 自动化」中的「未连接 Wi-Fi 时」是否选了「启动 VPN」。
   </Accordion>
   <Accordion title="为什么打开外部控制器后手机的 VPN 停了？">
-    [外部控制器](/guide/remote-controller)会暂停本机内核。要恢复本机代理，先关闭外部控制器，再回到首页启动。
+    外部控制器会暂停本机内核。要恢复本机代理，先关闭外部控制器，再回到首页启动。
   </Accordion>
 </AccordionGroup>
 
@@ -47,6 +47,6 @@ icon: circle-question-mark
 
 <AccordionGroup>
   <Accordion title="点击「停止」后，为什么还有应用能用代理？">
-    **停止** 会关闭系统代理和 TUN，内核仍在运行。手动指定了本地代理地址的应用仍可以连接。检查应用自己的代理设置，以及 YumeBox 的[监听端口](/guide/desktop)。
+    **停止** 会关闭系统代理和 TUN，内核仍在运行。手动指定了本地代理地址的应用仍可以连接。检查应用自己的代理设置，以及 YumeBox 的监听端口。
   </Accordion>
 </AccordionGroup>

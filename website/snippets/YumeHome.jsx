@@ -7,17 +7,12 @@ import { OverrideShowcase } from "/snippets/OverrideShowcase.jsx";
 
 export const YumeHome = ({ locale, copy, features }) => {
   const base = locale === "zh-Hans" ? "" : "/" + locale;
-  const [quickstart, setQuickstart] = useState("/guide/desktop");
   const systems = [
     { name: "Windows", icon: "windows" },
     { name: "macOS", icon: "apple" },
     { name: "Linux", icon: "linux" },
     { name: "Android", icon: "phone" },
   ];
-
-  useEffect(() => {
-    if (/Android/i.test(navigator.userAgent)) setQuickstart("/guide/quickstart");
-  }, []);
 
   const footerBanner = (
     <section className="wrapper download-banner">
@@ -40,8 +35,7 @@ export const YumeHome = ({ locale, copy, features }) => {
               </h1>
               <p className="lead">{copy.heroLead}</p>
               <div className="actions">
-                <a href={base + quickstart} className="button button--primary">{copy.getStarted}</a>
-                <a href={base + "/download"} className="button">{copy.download}</a>
+                <a href={base + "/download"} className="button button--primary">{copy.download}</a>
               </div>
             </div>
             <div className="hero__art">
@@ -87,7 +81,7 @@ export const YumeHome = ({ locale, copy, features }) => {
           </section>
           <section className="wrapper features">
             {features.map((feature, i) => (
-              <article className={i === 4 ? "feature feature--wide" : "feature"} key={feature.href}>
+              <article className={i === 4 ? "feature feature--wide" : "feature"} key={feature.title}>
                 <h3>{feature.title}</h3>
                 <p>{feature.body}</p>
                 <ul className="checklist">
@@ -95,9 +89,6 @@ export const YumeHome = ({ locale, copy, features }) => {
                     <li key={point}><span className="checklist__mark" aria-hidden="true">[✓]</span>{point}</li>
                   ))}
                 </ul>
-                <a href={base + feature.href} className="pill-link">
-                  {feature.label}
-                </a>
               </article>
             ))}
           </section>

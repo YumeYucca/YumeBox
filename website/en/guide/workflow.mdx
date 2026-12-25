@@ -17,9 +17,9 @@ flowchart TD
     E --> F["Route new requests"]
 ```
 
-- Vpn Service requires Android VPN permission. Tun and eBPF require root. [Wi-Fi automation](/en/guide/wifi-automation) can start or stop the local VPN after a network change.
-- Each [override](/en/override/overview) receives the previous result. The active mode also affects the network interface, DNS and listener settings. See [Service Options](/en/guide/runtime).
-- Once connected, choose a node under **Proxy** and inspect **Rule** and **Proxy Chain** in [Connections](/en/guide/extensions). Stopping the local proxy closes connections and saves traffic statistics.
+- Vpn Service requires Android VPN permission. Tun and eBPF require root. Wi-Fi automation can start or stop the local VPN after a network change.
+- Each [override](/en/override/overview) receives the previous result. The active mode also affects the network interface, DNS and listener settings.
+- Once connected, choose a node under **Proxy** and inspect **Rule** and **Proxy Chain** in Connections. Stopping the local proxy closes connections and saves traffic statistics.
 
 ## When an override changes
 
@@ -35,4 +35,4 @@ If **Home** still shows **Stop** after a save error, tap the profile card and ch
 
 ## With an external controller
 
-[External Controller](/en/guide/remote-controller) pauses the local core. Groups, connections and traffic statistics come from the selected device. Local profiles and overrides are not copied to that device.
+External Controller pauses the local core. Groups, connections and traffic statistics come from the selected device. Local profiles and overrides are not copied to that device.

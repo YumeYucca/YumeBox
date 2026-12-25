@@ -17,9 +17,9 @@ flowchart TD
     E --> F["按规则处理应用请求"]
 ```
 
-- **启动前**，Vpn Service 需要 Android VPN 授权，Tun 和 eBPF 需要 Root。[Wi-Fi 自动化](/guide/wifi-automation)只对本机 Vpn Service 生效。
-- **生成配置时**，YumeBox 会在上一份覆写的结果上继续修改。运行模式还会影响 DNS、虚拟网卡和监听端口，详见[服务配置](/guide/runtime)。
-- **代理运行后**，在「代理」页选择节点，在[连接详情](/guide/extensions)查看实际命中的规则。停止代理后，YumeBox 会关闭本机内核和网络连接，保存流量统计。
+- **启动前**，Vpn Service 需要 Android VPN 授权，Tun 和 eBPF 需要 Root。Wi-Fi 自动化只对本机 Vpn Service 生效。
+- **生成配置时**，YumeBox 会在上一份覆写的结果上继续修改。运行模式还会影响 DNS、虚拟网卡和监听端口。
+- **代理运行后**，在「代理」页选择节点，在「连接详情」中查看实际命中的规则。停止代理后，YumeBox 会关闭本机内核和网络连接，保存流量统计。
 
 ## 修改覆写后发生了什么？
 
@@ -35,4 +35,4 @@ flowchart TD
 
 ## 使用外部控制器时
 
-开启[外部控制器](/guide/remote-controller)后，本机内核暂停。此时代理组、连接和流量数据来自选中的远端设备，本机订阅和覆写不会自动同步过去。
+开启外部控制器后，本机内核暂停。此时代理组、连接和流量数据来自选中的远端设备，本机订阅和覆写不会自动同步过去。

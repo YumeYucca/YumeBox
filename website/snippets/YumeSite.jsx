@@ -8,36 +8,32 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
   const languages = { "zh-Hans": "中文", en: "English", ja: "日本語", ru: "Русский" };
   const labels = {
     "zh-Hans": {
-      home: "首页", docs: "文档", desktop: "桌面端", overrides: "覆写", download: "下载", menu: "菜单",
+      home: "首页", docs: "文档", overrides: "覆写", download: "下载", menu: "菜单",
       search: "搜索文档…", empty: "没有匹配的文档", language: "切换语言", examples: "示例", fields: "字段", lists: "列表",
       changelog: "更新日志", privacy: "隐私政策", issues: "反馈问题",
-      guides: "使用指南", resources: "项目资源", social: "社区", footer: "页脚导航",
-      androidGuide: "Android 入门", desktopGuide: "桌面端入门", kernel: "内核切换", apps: "应用分流",
-      wifi: "Wi-Fi 自动化", faq: "常见问题", build: "从源码构建", contribute: "贡献指南",
+      introduction: "介绍", resources: "项目资源", social: "社区", footer: "页脚导航",
+      faq: "常见问题", build: "从源码构建", contribute: "贡献指南",
     },
     en: {
-      home: "Home", docs: "Docs", desktop: "Desktop", overrides: "Overrides", download: "Download", menu: "Menu",
+      home: "Home", docs: "Docs", overrides: "Overrides", download: "Download", menu: "Menu",
       search: "Search docs…", empty: "No matching pages", language: "Language", examples: "Examples", fields: "Fields", lists: "Lists",
       changelog: "Changelog", privacy: "Privacy", issues: "Report an issue",
-      guides: "Guides", resources: "Resources", social: "Community", footer: "Footer navigation",
-      androidGuide: "Android guide", desktopGuide: "Desktop guide", kernel: "Switch cores", apps: "Per-app routing",
-      wifi: "Wi-Fi automation", faq: "FAQ", build: "Build from source", contribute: "Contributing",
+      introduction: "Introduction", resources: "Resources", social: "Community", footer: "Footer navigation",
+      faq: "FAQ", build: "Build from source", contribute: "Contributing",
     },
     ja: {
-      home: "ホーム", docs: "ドキュメント", desktop: "デスクトップ", overrides: "上書き", download: "ダウンロード", menu: "メニュー",
+      home: "ホーム", docs: "ドキュメント", overrides: "上書き", download: "ダウンロード", menu: "メニュー",
       search: "ドキュメントを検索…", empty: "一致するページがありません", language: "言語", examples: "使用例", fields: "フィールド", lists: "リスト",
       changelog: "更新履歴", privacy: "プライバシー", issues: "問題を報告",
-      guides: "使い方", resources: "プロジェクト", social: "コミュニティ", footer: "フッターナビゲーション",
-      androidGuide: "Android 入門", desktopGuide: "デスクトップ入門", kernel: "コアの切り替え", apps: "アプリ別の設定",
-      wifi: "Wi-Fi 自動化", faq: "よくある質問", build: "ソースからビルド", contribute: "貢献ガイド",
+      introduction: "紹介", resources: "プロジェクト", social: "コミュニティ", footer: "フッターナビゲーション",
+      faq: "よくある質問", build: "ソースからビルド", contribute: "貢献ガイド",
     },
     ru: {
-      home: "Главная", docs: "Документация", desktop: "Для ПК", overrides: "Переопределения", download: "Скачать", menu: "Меню",
+      home: "Главная", docs: "Документация", overrides: "Переопределения", download: "Скачать", menu: "Меню",
       search: "Поиск по сайту…", empty: "Ничего не найдено", language: "Язык", examples: "Примеры", fields: "Поля", lists: "Списки",
       changelog: "История версий", privacy: "Конфиденциальность", issues: "Сообщить об ошибке",
-      guides: "Инструкции", resources: "Ресурсы", social: "Сообщество", footer: "Навигация внизу страницы",
-      androidGuide: "Для Android", desktopGuide: "Для ПК", kernel: "Смена ядра", apps: "Приложения",
-      wifi: "Авто по Wi-Fi", faq: "Частые вопросы", build: "Сборка", contribute: "Как помочь",
+      introduction: "Введение", resources: "Ресурсы", social: "Сообщество", footer: "Навигация внизу страницы",
+      faq: "Частые вопросы", build: "Сборка", contribute: "Как помочь",
     },
   }[locale];
   const header = useRef(null);
@@ -101,7 +97,6 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
   const nav = (
     <>
       <a href={base + "/introduction"}>{labels.docs}</a>
-      <a href={base + "/guide/desktop"}>{labels.desktop}</a>
       <a href={base + "/override/overview"}>{labels.overrides}</a>
       <a href={base + "/download"} className={download ? "is-active" : ""}>{labels.download}</a>
     </>
@@ -141,20 +136,16 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
         <div>
           <h2>YumeBox</h2>
           <a href={base + "/download"}>{labels.download}</a>
-          <a href={base + "/guide/desktop"}>{labels.desktopGuide}</a>
-          <a href={base + "/guide/quickstart"}>{labels.androidGuide}</a>
           <a href={base + "/update/history"}>{labels.changelog}</a>
         </div>
         <div>
-          <h2>{labels.guides}</h2>
-          <a href={base + "/guide/kernel"}>{labels.kernel}</a>
-          <a href={base + "/guide/access-control"}>{labels.apps}</a>
-          <a href={base + "/guide/wifi-automation"}>{labels.wifi}</a>
+          <h2>{labels.docs}</h2>
+          <a href={base + "/introduction"}>{labels.introduction}</a>
           <a href={base + "/override/overview"}>{labels.overrides}</a>
+          <a href={base + "/guide/faq"}>{labels.faq}</a>
         </div>
         <div>
           <h2>{labels.resources}</h2>
-          <a href={base + "/guide/faq"}>{labels.faq}</a>
           <a href={base + "/guide/build"}>{labels.build}</a>
           <a href={repo + "/blob/Moe/CONTRIBUTING.md"}>{labels.contribute}</a>
           <a href={repo + "/issues"}>{labels.issues}</a>

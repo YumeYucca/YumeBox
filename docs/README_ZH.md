@@ -5,7 +5,7 @@
 
 **高性能代理客户端，也可以很好看**
 
-**[下载](https://yumebox.yumeyuka.moe/download)** · [Android 文档](https://yumebox.yumeyuka.moe/guide/quickstart) · [桌面端文档](https://yumebox.yumeyuka.moe/guide/desktop) · [更新日志](https://yumebox.yumeyuka.moe/update/history)
+**[下载](https://yumebox.yumeyuka.moe/download)** · [更新日志](https://yumebox.yumeyuka.moe/update/history)
 
 [English](../README.md) · **简体中文** · [日本語](README_JA.md) · [Русский](README_RU.md)
 

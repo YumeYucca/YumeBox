@@ -15,7 +15,6 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   copy={{
     hero: ["高性能代理客户端，","也可以很好看"],
     heroLead: "多款原生代理内核，共用一套简洁流畅的现代界面。从实时网速、节点延迟到每条连接的去向，一目了然",
-    getStarted: "快速上手",
     download: "下载 YumeBox",
     bannerTitle: "下载 YumeBox",
     bannerLead: "支持 Android、Windows、macOS 和 Linux。导入订阅或本地配置，即可连接。",
@@ -32,31 +31,26 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   }}
   features={[
     {
-      href: "/guide/workflow", label: "了解运行流程",
       title: "原生内核直接转发",
       body: "YumeBox 负责配置和控制，原生内核直接接管虚拟网卡。数据包从接收到转发，全程无需经过界面层。",
       points: ["吞吐量目标为同一内核独立运行时的 99%。"],
     },
     {
-      href: "/guide/kernel", label: "查看内核切换指南",
       title: "四款内核，随时切换",
       body: "在 Android 应用内下载和切换内核，还能为同一款内核保留多个版本。",
       points: ["Mihomo · Concord · clash-rs · meow-rs"],
     },
     {
-      href: "/guide/access-control", label: "分流指南",
       title: "按应用分流",
       body: "让浏览器走代理，其他应用直连。也可以只排除几款需要直连的应用。",
       points: ["只代理勾选的应用","排除指定的应用","按应用名或包名查找"],
     },
     {
-      href: "/guide/wifi-automation", label: "Wi-Fi 自动化",
       title: "回家自动停，出门自动连",
       body: "连上家里的 Wi-Fi，手机自动停用 VPN。断开后自动恢复连接。",
       points: ["按 Wi-Fi 名称设置动作","断开连接后自动切换","适用于本机 Vpn Service 模式"],
     },
     {
-      href: "/guide/desktop", label: "桌面端入门",
       title: "每条连接都有迹可循",
       body: "在桌面端查找一条请求，就能看到由哪个进程发起、命中了哪条规则、经过了哪些代理节点。",
       points: ["搜索域名、进程或代理链路","查看活动和已关闭的连接","对比节点延迟"],

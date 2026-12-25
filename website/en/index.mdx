@@ -15,7 +15,6 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   copy={{
     hero: ["High performance.","Clean design."],
     heroLead: "An open-source proxy client with a modern interface. Switch between Mihomo and three Rust cores on Android.",
-    getStarted: "Get started",
     download: "Download",
     bannerTitle: "Download YumeBox",
     bannerLead: "Available for Android, Windows, macOS and Linux. Bring your own subscription URL or local profile.",
@@ -32,31 +31,26 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   }}
   features={[
     {
-      href: "/guide/workflow", label: "How it works",
       title: "Native packet forwarding",
       body: "On Android, the YumeBox shell hands the configuration and virtual network interface to the core. The UI stays out of the packet path, avoiding extra copies and allocations.",
       points: ["Our target is 99% of the same core’s standalone throughput."],
     },
     {
-      href: "/guide/kernel", label: "Switch cores",
       title: "Four cores in one app",
       body: "Download and switch cores inside the Android app. Try Mihomo or one of three Rust cores without reinstalling YumeBox.",
       points: ["Mihomo · Concord · clash-rs · meow-rs"],
     },
     {
-      href: "/guide/access-control", label: "Access control",
       title: "Pick apps individually",
       body: "Select your browser in Android's access controls. Switch modes to send all the other apps through the VPN instead.",
       points: ["Include only selected apps","Exclude selected apps","Search by app name or package name"],
     },
     {
-      href: "/guide/wifi-automation", label: "Wi-Fi automation",
       title: "Switch with your Wi-Fi",
       body: "If your home router already handles proxy traffic, let your phone stop its VPN at home and restart it when you leave.",
       points: ["Choose an action for each Wi-Fi network","Set an action for when Wi-Fi disconnects","Use the local Vpn Service mode"],
     },
     {
-      href: "/guide/desktop", label: "Desktop guide",
       title: "Trace a request on desktop",
       body: "Search for a domain in Connections to see which process made a request, which rule matched it and where it went.",
       points: ["Search by domain, process or proxy chain","Inspect active and closed connections","Compare latency and switch proxies in a group"],

@@ -15,7 +15,6 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   copy={{
     hero: ["高性能なプロキシを","美しい UI で。"],
     heroLead: "モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。",
-    getStarted: "はじめる",
     download: "ダウンロード",
     bannerTitle: "YumeBox をダウンロード",
     bannerLead: "Android、Windows、macOS、Linux に対応。お手持ちの購読 URL やローカル設定ファイルを読み込んで使えます。",
@@ -32,31 +31,26 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   }}
   features={[
     {
-      href: "/guide/workflow", label: "処理の流れ",
       title: "通信はネイティブコアへ",
       body: "Android では Shell が設定と仮想ネットワークインターフェースをコアに渡します。パケットが UI 層を通らないため、余分なコピーやメモリ確保を省けます。",
       points: ["コア単体で動かした場合のスループットの 99% を目標としています。"],
     },
     {
-      href: "/guide/kernel", label: "コアの切り替え方",
       title: "4 種類のコアを切り替え",
       body: "Android アプリ内でコアをダウンロードして切り替えられます。アプリを再インストールせずに Mihomo と 3 種類の Rust コアを試せます。",
       points: ["Mihomo · Concord · clash-rs · meow-rs"],
     },
     {
-      href: "/guide/access-control", label: "アクセス制御",
       title: "アプリごとに選ぶ",
       body: "Android でブラウザだけを選択して VPN を通します。モードを切り替えると、逆にブラウザを除外できます。",
       points: ["選択したアプリだけを対象にする","選択したアプリを除外する","アプリ名やパッケージ名で検索"],
     },
     {
-      href: "/guide/wifi-automation", label: "Wi-Fi 自動化",
       title: "Wi-Fi に合わせて自動で切り替える",
       body: "自宅のルーターがプロキシを処理している場合、帰宅したらスマホの VPN を停止し、外出時に起動できます。",
       points: ["Wi-Fi ごとに動作を設定","Wi-Fi 切断時の動作も指定","ローカルの Vpn Service に対応"],
     },
     {
-      href: "/guide/desktop", label: "デスクトップ入門",
       title: "PC で通信経路を調べる",
       body: "接続一覧でドメインを検索すると、リクエストを送ったプロセス、適用されたルール、実際の接続先がわかります。",
       points: ["ドメイン、プロセス、経路で検索","接続中の通信と終了した通信を表示","遅延を比べて接続先を変更"],

@@ -686,23 +686,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   }
 }
 
-.yb-site .pill-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--pill);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  transition: background 0.15s;
-}
-
-.yb-site .pill-link:hover {
-  background: color-mix(in srgb, var(--pill) 70%, var(--brand) 30%);
-}
-
 .yb-site .footer-links, .yb-site .footer-meta {
   background:
     linear-gradient(135deg, var(--stroke) 4px, transparent 4.5px) top left,
@@ -1493,7 +1476,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 .yb-site .app-screen--desktop { border-radius: 2.95% / 4.72%; }
 
-.yb-site .light .pill-link { margin-top: auto; }
 .yb-site .light .feature--wide p { max-width: 54rem; }
 
 .yb-site .cli-tabs { flex-wrap: wrap; }

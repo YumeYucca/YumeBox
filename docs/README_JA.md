@@ -5,7 +5,7 @@
 
 **高性能なプロキシを、美しい UI で。**
 
-**[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版ガイド](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版ガイド](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
+**[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 
 [English](../README.md) · [简体中文](README_ZH.md) · **日本語** · [Русский](README_RU.md)
 
