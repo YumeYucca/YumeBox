@@ -70,6 +70,9 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 		return "", err
 	}
 	opts := [...]connectionOption{{id: connectionFlagsUI}, {id: proxyServer}, {id: proxyBypass}, {id: autoConfigURL}}
+	var pinned runtime.Pinner
+	pinned.Pin(&opts[0])
+	defer pinned.Unpin()
 	list := optionList{count: uint32(len(opts)), options: &opts[0]}
 	list.size = uint32(unsafe.Sizeof(list))
 	if write {
@@ -85,11 +88,9 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		var pinned runtime.Pinner
 		pinned.Pin(server)
 		pinned.Pin(bypassList)
 		pinned.Pin(pac)
-		defer pinned.Unpin()
 		opts[0] = connectionOption{id: connectionFlags, value: uint64(p.Flags)}
 		opts[1].value = uint64(uintptr(unsafe.Pointer(server)))
 		opts[2].value = uint64(uintptr(unsafe.Pointer(bypassList)))
@@ -180,7 +181,10 @@ func (l Lease) write(ctx context.Context, c Setting, v string) error {
 	}
 	defer key.Close()
 	if v == missing {
-		return key.DeleteValue(c.Key)
+		if err := key.DeleteValue(c.Key); err != nil && !errors.Is(err, registry.ErrNotExist) {
+			return err
+		}
+		return nil
 	}
 	if c.Key == "ProxyEnable" {
 		n, err := strconv.ParseUint(v, 10, 32)

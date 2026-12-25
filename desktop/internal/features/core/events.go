@@ -25,22 +25,27 @@ import (
 	"time"
 )
 
+const maxJournalBytes = 2 << 20
+
 type journal struct {
 	mu      sync.Mutex
 	records []Event
+	path    string
 	file    *os.File
+	written int64
 }
 
-func openJournal(root string) *os.File {
+func openJournal(root string) journal {
 	dir := filepath.Join(root, "logs")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil
+		return journal{}
 	}
-	file, err := os.OpenFile(filepath.Join(dir, "runtime.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	path := filepath.Join(dir, "runtime.log")
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
-		return nil
+		return journal{}
 	}
-	return file
+	return journal{path: path, file: file}
 }
 
 func (j *journal) record(kind, message string) {
@@ -53,6 +58,19 @@ func (j *journal) record(kind, message string) {
 	event := Event{Time: time.Now(), Kind: kind, Message: message}
 	j.records = append(j.records, event)
 	if j.file != nil {
-		_, _ = fmt.Fprintf(j.file, "%s %s %s\n", event.Time.Format(time.RFC3339), kind, message)
+		if j.written >= maxJournalBytes && j.path != "" {
+			_ = j.file.Close()
+			_ = os.Rename(j.path, j.path+".1")
+			if next, err := os.OpenFile(j.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+				j.file = next
+				j.written = 0
+			} else {
+				j.file = nil
+				return
+			}
+		}
+		if n, err := fmt.Fprintf(j.file, "%s %s %s\n", event.Time.Format(time.RFC3339), kind, message); err == nil {
+			j.written += int64(n)
+		}
 	}
 }

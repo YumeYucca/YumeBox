@@ -57,6 +57,8 @@ type instance struct {
 type Coordinator struct {
 	log        journal
 	mu         sync.Mutex
+	stateMu    sync.RWMutex
+	published  State
 	compiler   ports.ConfigCompiler
 	supervisor ports.KernelSupervisor
 	host       ports.HostNetwork
@@ -68,15 +70,21 @@ type Coordinator struct {
 
 func New(compiler ports.ConfigCompiler, supervisor ports.KernelSupervisor, host ports.HostNetwork, catalog ports.KernelCatalog, root, assets string) *Coordinator {
 	return &Coordinator{
-		log:      journal{file: openJournal(root)},
-		compiler: compiler, supervisor: supervisor, host: host, catalog: catalog,
+		log:       openJournal(root),
+		published: State{Phase: Idle},
+		compiler:  compiler, supervisor: supervisor, host: host, catalog: catalog,
 		assets: assets,
 	}
 }
 
+func (r *Coordinator) publishState() {
+	st := r.state()
+	r.stateMu.Lock()
+	r.published = st
+	r.stateMu.Unlock()
+}
+
 func (r *Coordinator) Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) (string, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	spec, err := r.compiler.Compile(ctx, p, key, cfg, nil)
 	if err != nil {
 		return "", err
@@ -189,6 +197,7 @@ func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, preferred
 	state.Phase = Running
 	_, state.Managed = proc.(ports.ManagedProcess)
 	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied, preferredPort: preferred}
+	r.publishState()
 	r.log.record("内核", r.catalog.Label(r.assets)+" 已启动 · "+state.Mode)
 	return nil
 }
@@ -200,23 +209,39 @@ func (r *Coordinator) observed(proc ports.Process) {
 		return
 	}
 	r.current.state.Phase = Failed
+	r.publishState()
 	r.log.record("异常", "内核意外退出")
 	r.releaseProxy(r.current)
 }
 
 // reload keeps credentials and listeners stable inside the live process.
 func (r *Coordinator) reload(ctx context.Context, old *instance, next model.CoreSpec) error {
-	if err := old.proc.Reload(ctx, next.Config); err != nil {
+	raw, err := preserveController(next.Config, old.state.Endpoint, old.state.Secret)
+	if err != nil {
+		return err
+	}
+	if err := old.proc.Reload(ctx, raw); err != nil {
 		if !old.proc.Alive() {
 			r.abandon(old)
 		}
 		return err
 	}
 	r.generation++
-	old.spec.Config = next.Config
+	old.spec.Config = raw
 	old.spec.Tunnel = next.Tunnel
 	old.state.Generation = r.generation
+	r.publishState()
 	return nil
+}
+
+func preserveController(raw []byte, endpoint, secret string) ([]byte, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	doc["external-controller"] = endpoint
+	doc["secret"] = secret
+	return json.Marshal(doc)
 }
 
 // SetSystemProxy changes the host proxy without interrupting the live tunnel.
@@ -244,6 +269,7 @@ func (r *Coordinator) SetSystemProxy(ctx context.Context, enabled bool, options 
 			p.proxyApplied = false
 			p.state.Mode = model.NetworkMode(false, model.UsesTun(p.state.Mode))
 			p.spec.State.Mode = p.state.Mode
+			r.publishState()
 		}
 	} else {
 		err = r.host.RestoreProxy(ctx)
@@ -255,6 +281,7 @@ func (r *Coordinator) SetSystemProxy(ctx context.Context, enabled bool, options 
 	p.spec.Proxy = options
 	p.state.Mode = model.NetworkMode(enabled, model.UsesTun(p.state.Mode))
 	p.spec.State.Mode = p.state.Mode
+	r.publishState()
 	return p.state, nil
 }
 
@@ -277,6 +304,7 @@ func (r *Coordinator) abandon(old *instance) {
 	r.current = nil
 	r.log.record("内核", "停止运行")
 	r.generation++
+	r.publishState()
 	r.releaseProxy(old)
 }
 
@@ -288,6 +316,7 @@ func (r *Coordinator) stop(keepProxy bool) error {
 	r.current = nil
 	r.log.record("内核", "停止运行")
 	r.generation++
+	r.publishState()
 	err := p.proc.Stop()
 	if err != nil || !keepProxy {
 		return errors.Join(err, r.releaseProxy(p))
@@ -309,14 +338,12 @@ func (r *Coordinator) state() State {
 }
 
 func (r *Coordinator) Snapshot() State {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.state()
+	r.stateMu.RLock()
+	defer r.stateMu.RUnlock()
+	return r.published
 }
 
 func (r *Coordinator) Inspect(ctx context.Context, p model.Profile, key string, cfg model.Settings) (Inspection, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	return r.compiler.Inspect(ctx, p, key, cfg)
 }
 

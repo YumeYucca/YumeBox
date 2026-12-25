@@ -41,3 +41,19 @@ func (s *Service) Get(ctx context.Context, key string) (string, error) {
 	clear(raw)
 	return value, ctx.Err()
 }
+
+func (s *Service) Set(ctx context.Context, key, value string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	raw := []byte(value)
+	defer clear(raw)
+	return s.store.Set(key, raw)
+}
+
+func (s *Service) Delete(ctx context.Context, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.store.Delete(key)
+}

@@ -114,7 +114,8 @@ func (d *daemon) respond(req request) response {
 		return response{Error: "未知的内核服务指令"}
 	}
 	if err != nil {
-		return response{Error: err.Error()}
+		state.Secret = ""
+		return response{Error: err.Error(), State: &state}
 	}
 	state.Secret = ""
 	return response{OK: true, State: &state}
@@ -174,6 +175,9 @@ func (d *daemon) reload(started time.Time, config []byte) (model.State, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	if err := proc.Reload(ctx, spec.Config); err != nil {
+		if !proc.Alive() {
+			d.observe(proc)
+		}
 		return d.snapshot(), err
 	}
 	d.mu.Lock()

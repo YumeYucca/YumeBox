@@ -20,6 +20,7 @@ package kernel
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -47,7 +48,36 @@ func Command(ctx context.Context, executable, home string, raw []byte, validate 
 
 // Validate runs the official Mihomo binary in config-test mode.
 func Validate(ctx context.Context, executable, home string, raw []byte) error {
-	return Command(ctx, executable, home, raw, true).Run()
+	out, err := Command(ctx, executable, home, raw, true).CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	if detail := validateDetail(out); detail != "" {
+		return errors.New(detail)
+	}
+	return err
+}
+
+func validateDetail(out []byte) string {
+	var lines []string
+	for _, rawLine := range strings.Split(string(out), "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	if len(lines) > 2 {
+		lines = lines[len(lines)-2:]
+	}
+	text := strings.Join(lines, " | ")
+	if len(text) > 240 {
+		text = text[len(text)-240:]
+	}
+	return text
 }
 
 // Version asks the official Mihomo binary for its version banner.

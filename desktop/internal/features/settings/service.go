@@ -91,13 +91,16 @@ func (s *Service) Save(ctx context.Context, revision uint64, next model.Settings
 	if revision < s.revision {
 		return nil
 	}
-	s.revision = revision
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	next.Network, next.RoutingMode = s.saved.Network, s.saved.RoutingMode
 	if next.OpenAtLogin == s.login {
-		return s.commit(next)
+		if err := s.commit(next); err != nil {
+			return err
+		}
+		s.revision = revision
+		return nil
 	}
 	if err := s.system.SetOpenAtLogin(next.OpenAtLogin); err != nil {
 		return err
@@ -106,6 +109,7 @@ func (s *Service) Save(ctx context.Context, revision uint64, next model.Settings
 		return errors.Join(err, s.system.SetOpenAtLogin(s.login))
 	}
 	s.login = next.OpenAtLogin
+	s.revision = revision
 	return nil
 }
 

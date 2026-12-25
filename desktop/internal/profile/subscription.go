@@ -22,6 +22,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 var (
@@ -117,8 +119,10 @@ func DecodeSubscriptionTitle(raw string) string {
 			return decoded
 		}
 	}
-	if decoded := decodeBase64(value); decoded != "" {
-		return decoded
+	if len(value) >= 8 {
+		if decoded := decodeBase64(value); decoded != "" {
+			return decoded
+		}
 	}
 	return value
 }
@@ -129,10 +133,19 @@ func decodeBase64(encoded string) string {
 		return ""
 	}
 	raw, err := base64.StdEncoding.DecodeString(candidate)
-	if err != nil {
+	if err != nil || !utf8.Valid(raw) {
 		return ""
 	}
-	return strings.TrimSpace(string(raw))
+	decoded := strings.TrimSpace(string(raw))
+	if decoded == "" {
+		return ""
+	}
+	for _, r := range decoded {
+		if r == utf8.RuneError || unicode.IsControl(r) || !unicode.IsPrint(r) {
+			return ""
+		}
+	}
+	return decoded
 }
 
 // ParseContentDispositionFilename extracts filename* (RFC 5987) or filename

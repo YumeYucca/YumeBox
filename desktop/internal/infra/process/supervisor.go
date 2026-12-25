@@ -98,9 +98,12 @@ func (m *Manager) track(pid int, branch string) func() {
 }
 
 // waitPort waits for a killed stale kernel to release the port.
-func waitPort(port int, timeout time.Duration) error {
+func waitPort(ctx context.Context, port int, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		_, err := model.AvailablePort(port)
 		if err == nil {
 			return nil
@@ -108,7 +111,13 @@ func waitPort(port int, timeout time.Duration) error {
 		if time.Now().After(deadline) {
 			return err
 		}
-		time.Sleep(50 * time.Millisecond)
+		timer := time.NewTimer(50 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
 	}
 }
 
@@ -153,7 +162,10 @@ func tail(path string) string {
 }
 
 func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	if err := waitPort(spec.State.Port, 2*time.Second); err != nil {
+	if err := waitPort(ctx, spec.State.Port, 2*time.Second); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, fmt.Errorf("端口 %d 已被占用", spec.State.Port)
 	}
 	client, err := controller.Open(spec.State.Endpoint, spec.State.Secret)

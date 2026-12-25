@@ -26,9 +26,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
+	"net/netip"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
@@ -43,9 +44,6 @@ import (
 // specification. It also owns config inspection and provider prefetching.
 type Compiler struct {
 	Root, Assets string
-
-	mu                 sync.Mutex
-	controller, secret string
 }
 
 func New(root, assets string) *Compiler {
@@ -54,17 +52,22 @@ func New(root, assets string) *Compiler {
 
 func token() string { b := make([]byte, 32); rand.Read(b); return hex.EncodeToString(b) }
 
-func (c *Compiler) localController() (string, string, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.controller == "" {
+func allocController(avoidPort int) (string, string, error) {
+	for range 8 {
 		endpoint, err := kernel.Endpoint()
 		if err != nil {
 			return "", "", err
 		}
-		c.controller, c.secret = endpoint, token()
+		if addr, err := netip.ParseAddrPort(endpoint); err == nil && int(addr.Port()) == avoidPort {
+			continue
+		}
+		return endpoint, token(), nil
 	}
-	return c.controller, c.secret, nil
+	endpoint, err := kernel.Endpoint()
+	if err != nil {
+		return "", "", err
+	}
+	return endpoint, token(), nil
 }
 
 func decodeSource(p profile.Profile, key string) ([]byte, error) {
@@ -128,6 +131,11 @@ func normalizeYAML(value any) any {
 			out[i] = normalizeYAML(item)
 		}
 		return out
+	case float64:
+		if math.IsNaN(typed) || math.IsInf(typed, 0) {
+			return nil
+		}
+		return typed
 	default:
 		return value
 	}
@@ -135,7 +143,10 @@ func normalizeYAML(value any) any {
 
 func parseProfileYAML(raw []byte) (map[string]any, error) {
 	var parsed map[string]any
-	if err := yaml.Unmarshal(raw, &parsed); err != nil || parsed == nil {
+	if err := yaml.Unmarshal(raw, &parsed); err != nil {
+		return nil, fmt.Errorf("无法解析配置 YAML · %w", err)
+	}
+	if parsed == nil {
 		return nil, errors.New("无法解析配置 YAML")
 	}
 	return normalizeYAML(parsed).(map[string]any), nil
@@ -159,7 +170,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	} else if !validProfileID(p.ID) {
 		return model.CoreSpec{}, errors.New("配置 ID 无效")
 	}
-	endpoint, secret, err := c.localController()
+	endpoint, secret, err := allocController(settings.Port)
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
@@ -199,6 +210,9 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		}
 		if errors.Is(err, os.ErrNotExist) {
 			return model.CoreSpec{}, errors.New("找不到所选内核程序")
+		}
+		if detail := strings.TrimSpace(err.Error()); detail != "" {
+			return model.CoreSpec{}, fmt.Errorf("内核校验失败 · %s", detail)
 		}
 		return model.CoreSpec{}, errors.New("内核校验失败，请检查节点、规则与 Provider")
 	}

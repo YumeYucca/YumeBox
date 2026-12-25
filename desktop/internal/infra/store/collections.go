@@ -122,7 +122,8 @@ func writeEntries[T any](tx *sql.Tx, kind string, previous, next []T, id func(T)
 		if exists {
 			_, err = tx.Exec(`UPDATE entries SET position=?, value=? WHERE kind=? AND id=?`, i, raw, kind, key)
 		} else {
-			_, err = tx.Exec(`INSERT INTO entries(kind,id,position,value) VALUES(?,?,?,?)`, kind, key, i, raw)
+			_, err = tx.Exec(`INSERT INTO entries(kind,id,position,value) VALUES(?,?,?,?)
+				ON CONFLICT(kind,id) DO UPDATE SET position=excluded.position, value=excluded.value`, kind, key, i, raw)
 		}
 		if err != nil {
 			return err

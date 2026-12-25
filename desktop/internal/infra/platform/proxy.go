@@ -116,14 +116,14 @@ func (p Proxy) Apply(ctx context.Context, port int, options model.SystemProxySet
 		err = l.notify(ctx)
 	}
 	if err != nil {
-		return errors.Join(err, p.Restore(context.Background()))
+		return errors.Join(err, p.restore(context.Background(), true))
 	}
 	return nil
 }
 
 // Recheck the setting before undoing it. A different endpoint belongs to
 // the user or another client, including when both clients use manual mode.
-func (l Lease) restore(ctx context.Context) error {
+func (l Lease) restore(ctx context.Context, force bool) error {
 	actual := make([]string, len(l.Changes))
 	for i, c := range l.Changes {
 		value, err := l.read(ctx, c)
@@ -135,12 +135,15 @@ func (l Lease) restore(ctx context.Context) error {
 	var failure error
 	for i := len(l.Changes) - 1; i >= 0; i-- {
 		c := l.Changes[i]
-		if actual[i] == c.Old || c.Old == c.Applied || l.replaced(c, actual) {
+		if actual[i] == c.Old || c.Old == c.Applied || (!force && l.replaced(c, actual)) {
 			continue
 		}
 		want, err := l.restoreValue(c, actual[i])
 		if err != nil {
 			return errors.Join(failure, err)
+		}
+		if force {
+			want = c.Old
 		}
 		if want == actual[i] {
 			continue
@@ -155,7 +158,11 @@ func (l Lease) restore(ctx context.Context) error {
 		}
 		failure = errors.Join(failure, err)
 	}
-	return errors.Join(failure, l.notify(ctx))
+	if failure != nil {
+		return errors.Join(failure, l.notify(ctx))
+	}
+	_ = l.notify(ctx)
+	return nil
 }
 
 // WinINet and SystemConfiguration commit a snapshot in one operation, but
@@ -265,6 +272,10 @@ func (l Lease) replaced(c Setting, actual []string) bool {
 }
 
 func (p Proxy) Restore(ctx context.Context) error {
+	return p.restore(ctx, false)
+}
+
+func (p Proxy) restore(ctx context.Context, force bool) error {
 	data, err := os.ReadFile(p.path())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -274,9 +285,11 @@ func (p Proxy) Restore(ctx context.Context) error {
 	}
 	var l Lease
 	if err = json.Unmarshal(data, &l); err != nil {
+		// Remove unreadable lease data so future Apply calls are not permanently blocked.
+		_ = os.Remove(p.path())
 		return err
 	}
-	if err := l.restore(ctx); err != nil {
+	if err := l.restore(ctx, force); err != nil {
 		return err
 	}
 	return os.Remove(p.path())

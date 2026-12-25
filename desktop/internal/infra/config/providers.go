@@ -22,8 +22,10 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
@@ -146,7 +148,8 @@ func trimProviderContainers(path string) string {
 func providerFile(files map[string][]byte, tail string) ([]byte, string, bool) {
 	ext := filepath.Ext(tail)
 	var fallback string
-	for key, data := range files {
+	for _, key := range slices.Sorted(maps.Keys(files)) {
+		data := files[key]
 		normalized := strings.TrimPrefix(filepath.ToSlash(key), "./")
 		trimmed := trimProviderContainers(normalized)
 		if trimmed == tail {

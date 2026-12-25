@@ -53,6 +53,13 @@ func (p Profile) Clone() Profile {
 	out.ID = newID()
 	out.Name += " · 副本"
 	out.CreatedAt = time.Now().UnixMilli()
+	out.Content = bytes.Clone(p.Content)
+	if len(p.Files) > 0 {
+		out.Files = make(map[string][]byte, len(p.Files))
+		for k, v := range p.Files {
+			out.Files[k] = bytes.Clone(v)
+		}
+	}
 	return out
 }
 

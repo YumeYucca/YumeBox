@@ -60,7 +60,8 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 		entries, _ := cfg[field].(map[string]any)
 		for _, raw := range entries {
 			item, ok := raw.(map[string]any)
-			if !ok || item["type"] != "http" {
+			kind, _ := item["type"].(string)
+			if !ok || !strings.EqualFold(kind, "http") {
 				continue
 			}
 			if via, _ := item["proxy"].(string); via != "" && via != "DIRECT" {
@@ -109,8 +110,18 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 		}
 	}
 	client := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 6 || req.URL.Scheme != via[0].URL.Scheme || !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+		if len(via) >= 6 || req.URL.User != nil {
 			return http.ErrUseLastResponse
+		}
+		if req.URL.Scheme != "https" && req.URL.Scheme != "http" {
+			return http.ErrUseLastResponse
+		}
+		if via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+			return http.ErrUseLastResponse
+		}
+		if !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+			req.Header.Del("Authorization")
+			req.Header.Del("Cookie")
 		}
 		return nil
 	}}
@@ -164,8 +175,32 @@ func (j providerJob) download(ctx context.Context, client *http.Client, limit in
 		return n, err
 	}
 	// A core may have populated the path during download. Never replace its data.
-	if err = os.Link(temp.Name(), j.dest); errors.Is(err, os.ErrExist) {
+	if err = os.Link(temp.Name(), j.dest); err == nil || errors.Is(err, os.ErrExist) {
 		return n, nil
 	}
-	return n, err
+	// Filesystems without hard links (e.g. FAT32/exFAT portable drives) fall back
+	// to exclusive creation so an existing file is still never overwritten.
+	return n, copyExclusive(temp.Name(), j.dest)
+}
+
+func copyExclusive(srcPath, destPath string) error {
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(dst, src)
+	closeErr := dst.Close()
+	if copyErr != nil || closeErr != nil {
+		_ = os.Remove(destPath)
+		return errors.Join(copyErr, closeErr)
+	}
+	return nil
 }

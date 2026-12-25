@@ -119,12 +119,25 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 				return nil, err
 			}
 		}
+		if updated != nil && updated.Encrypted() && key == "" {
+			if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(updated.ID)); e == nil {
+				key = stored
+				if updated.ID == active.ID {
+					activeKey = stored
+				}
+			}
+		}
 		if updated != nil && (!reload || updated.ID != l.Active) {
 			if _, err = a.core.Verify(ctx, *updated, key, cfg); err != nil {
 				return nil, err
 			}
 		}
 		if reload {
+			if active.Encrypted() && activeKey == "" {
+				if stored, e := a.secrets.Get(ctx, secretsvc.AgeKey(active.ID)); e == nil {
+					activeKey = stored
+				}
+			}
 			publish, err = a.launch(ctx, active, activeKey, cfg)
 			if err != nil {
 				// Start may leave the old process running or recover it. Only those
@@ -150,16 +163,34 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 		}
 		if err = a.db.SaveProfiles(*previous, l); err != nil {
 			if reload {
+				if old.Encrypted() && oldKey == "" {
+					if stored, e := a.secrets.Get(a.background, secretsvc.AgeKey(old.ID)); e == nil {
+						oldKey = stored
+					}
+				}
 				undo, e := a.launch(a.background, old, oldKey, cfg)
 				return undo, errors.Join(err, e)
 			}
 			return nil, err
+		}
+		if updated != nil {
+			if updated.Encrypted() && key != "" {
+				_ = a.secrets.Set(ctx, secretsvc.AgeKey(updated.ID), key)
+			} else if !updated.Encrypted() {
+				_ = a.secrets.Delete(ctx, secretsvc.AgeKey(updated.ID))
+			}
+		}
+		if change.removedID != "" {
+			_ = a.secrets.Delete(ctx, secretsvc.AgeKey(change.removedID))
 		}
 		return func() {
 			if publish != nil {
 				publish()
 			}
 			a.library.Set(&l)
+			if active.Encrypted() && activeKey != "" {
+				a.keys[active.ID] = activeKey
+			}
 			if updated != nil {
 				if updated.Encrypted() && key != "" {
 					a.keys[updated.ID] = key

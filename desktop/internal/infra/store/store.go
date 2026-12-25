@@ -21,6 +21,7 @@ package store
 
 import (
 	"database/sql"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -72,7 +73,12 @@ func Open(root string) (*Store, error) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", filepath.Join(root, "yumebox.db"))
+	dsn := (&url.URL{
+		Scheme:   "file",
+		Path:     filepath.ToSlash(filepath.Join(root, "yumebox.db")),
+		RawQuery: "_pragma=busy_timeout(5000)",
+	}).String()
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}

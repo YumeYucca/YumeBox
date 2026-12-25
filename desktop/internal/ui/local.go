@@ -50,7 +50,12 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 	}
 	c, e := controller.Open(state.Endpoint, state.Secret)
 	if e != nil {
-		return nil, e
+		var stopErr error
+		if err == nil {
+			stopErr = a.core.Stop()
+			state = a.core.Snapshot()
+		}
+		return func() { a.bind(nil, nil, state, false) }, errors.Join(err, e, stopErr)
 	}
 	snap, e := c.Read(ctx)
 	if e == nil && state.ProfileID != "" {

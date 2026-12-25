@@ -73,6 +73,9 @@ func (l Lease) notify(ctx context.Context) error {
 	if l.Backend != "kde" {
 		return nil
 	}
+	if _, err := exec.LookPath("dbus-send"); err != nil {
+		return nil
+	}
 	_, err := command(ctx, "dbus-send", "--session", "--type=signal", "/KIO/Scheduler", "org.kde.KIO.Scheduler.reparseSlaveConfiguration", "string:")
 	return err
 }

@@ -167,9 +167,23 @@ func (m Manager) install(ctx context.Context, asset Asset, src io.Reader) error 
 func (m Manager) Stage() error {
 	for _, name := range Names {
 		dest := m.local(name)
+		bundledPath := filepath.Join(m.Assets, "geo", name)
 		if st, err := os.Lstat(dest); err == nil {
 			if !st.Mode().IsRegular() || st.Size() == 0 {
 				return fmt.Errorf("无效的 Geo 数据 %s", dest)
+			}
+			// Refresh older staged files when a newer app release ships updated Geo data,
+			// while preserving newer user-downloaded updates.
+			if bundledInfo, bErr := os.Stat(bundledPath); bErr == nil && bundledInfo.ModTime().After(st.ModTime()) {
+				src, openErr := os.Open(bundledPath)
+				if openErr != nil {
+					return openErr
+				}
+				copyErr := runtimefiles.Copy(src, bundledInfo, dest)
+				src.Close()
+				if copyErr != nil {
+					return copyErr
+				}
 			}
 			continue
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -182,7 +196,7 @@ func (m Manager) Stage() error {
 			}
 			continue
 		}
-		src, err := os.Open(filepath.Join(m.Assets, "geo", name))
+		src, err := os.Open(bundledPath)
 		if err != nil {
 			return fmt.Errorf("缺少 Geo 数据 %s: %w", name, err)
 		}

@@ -53,10 +53,14 @@ type ProfileStore interface {
 
 type SecretStore interface {
 	Get(key string) ([]byte, error)
+	Set(key string, value []byte) error
+	Delete(key string) error
 }
 
 type SecretService interface {
 	Get(ctx context.Context, key string) (string, error)
+	Set(ctx context.Context, key, value string) error
+	Delete(ctx context.Context, key string) error
 }
 
 type SystemIntegration interface {

@@ -180,9 +180,9 @@ func (p *remoteProcess) Alive() bool {
 }
 
 func (p *remoteProcess) Reload(ctx context.Context, raw []byte) error {
-	_, err := p.client.call(ctx, request{Command: cmdReload, Config: raw, Started: p.started})
+	resp, err := p.client.call(ctx, request{Command: cmdReload, Config: raw, Started: p.started})
 	if err != nil {
-		if errors.Is(err, ErrUnavailable) {
+		if errors.Is(err, ErrUnavailable) || (resp.State != nil && (resp.State.Phase != model.RunningPhase || !resp.State.Started.Equal(p.started))) {
 			p.finish(true)
 		}
 		return err
