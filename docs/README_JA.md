@@ -5,7 +5,7 @@
 
 **高性能なプロキシを、美しい UI で。**
 
-標準のコアは Mihomo です。Android 版では Rust 製の Concord、clash-rs、meow-rs も選べます。
+Mihomo をベースに、Android 版では Rust 製の 3 つのコア（Concord、clash-rs、meow-rs）も選べます。
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版ガイド](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版ガイド](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 
