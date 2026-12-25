@@ -20,7 +20,9 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.session
 
-import android.os.SystemClock
+import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
+import java.io.IOException
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -34,6 +36,8 @@ import kotlinx.coroutines.withTimeout
 internal object ControllerReadiness {
     private val BACKOFF_MS = longArrayOf(25L, 50L, 100L)
     private const val TIMEOUT_MS = 8_000L
+    private const val PREFERRED_GRACE_MS = 1_000L
+    private const val CHANNEL_TIMEOUT_MS = 2_000L
 
     /**
      * Returns once [probe] reports ready. [ensureAlive] runs before every attempt and throws when the core process is
@@ -44,29 +48,49 @@ internal object ControllerReadiness {
         probe: suspend () -> Boolean,
         onTimeout: (lastError: Throwable?) -> Nothing,
     ) {
-        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
+        val startedAt = TimeSource.Monotonic.markNow()
+        var canSwitch = CoreProcess.current?.httpAddress != null
         var lastError: Throwable? = null
         var attempt = 0
         while (true) {
             ensureAlive()
-            val remaining = deadline - SystemClock.elapsedRealtime()
+            val remaining = TIMEOUT_MS - startedAt.elapsedNow().inWholeMilliseconds
             if (remaining <= 0L) onTimeout(lastError)
-            try {
-                if (withTimeout(remaining) { probe() }) return
-            } catch (error: TimeoutCancellationException) {
-                lastError = error
-            } catch (error: CancellationException) {
-                throw error
-            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                lastError = error
+            // A slow preferred controller must not consume the entire startup budget.
+            val budget = if (canSwitch) minOf(remaining, CHANNEL_TIMEOUT_MS) else remaining
+            val failure =
+                try {
+                    if (withTimeout(budget) { probe() }) return
+                    null
+                } catch (error: TimeoutCancellationException) {
+                    error
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                    error
+                }
+            if (failure != null) lastError = failure
+            if (canSwitch && (failure is IOException || failure is TimeoutCancellationException)) {
+                val denied = CoreProcess.current?.useHttp == false && failure.isIpcAccessDenied()
+                if (denied || startedAt.elapsedNow().inWholeMilliseconds >= PREFERRED_GRACE_MS) {
+                    CoreProcess.switchControllerChannel()
+                    // SELinux will keep denying the same daemon. Only retry HTTP from here.
+                    if (denied) canSwitch = false
+                }
             }
             val pause =
                 minOf(
                     BACKOFF_MS[minOf(attempt, BACKOFF_MS.lastIndex)],
-                    deadline - SystemClock.elapsedRealtime(),
+                    TIMEOUT_MS - startedAt.elapsedNow().inWholeMilliseconds,
                 )
             attempt++
             if (pause > 0L) delay(pause)
         }
     }
+
+    /** libcompat reports Unix connect(2) failures as "connect: <strerror>". */
+    private fun Throwable.isIpcAccessDenied(): Boolean =
+        generateSequence(this) { it.cause }.any {
+            it.message == "connect: Permission denied" || it.message == "connect: Operation not permitted"
+        }
 }

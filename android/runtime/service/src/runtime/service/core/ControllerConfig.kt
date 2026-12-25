@@ -23,7 +23,7 @@ package com.github.yumeyucca.yumebox.runtime.service.core
 /** Read only the compiled top-level scalar. Android SnakeYAML rejects emoji elsewhere in the profile. */
 internal fun controllerAddressFromConfig(yaml: String): String? {
     return yaml.lineSequence()
-        .firstOrNull { it.trimStart().startsWith("external-controller:") }
+        .firstOrNull { it.startsWith("external-controller:") }
         ?.substringAfter(':')
         ?.substringBefore('#')
         ?.trim()
@@ -38,17 +38,8 @@ internal fun controllerAddressFromConfig(yaml: String): String? {
         ?.takeIf(String::isNotBlank)
 }
 
-/**
- * The top-level `secret:` a compiled config carries, or "" when the profile sets none.
- *
- * The app never mints or rewrites a bearer: the profile's own secret is what the core enforces, and a profile without
- * one launches a controller that asks for no auth. The local controller is a unix socket in the app-owned runtime
- * directory, so an empty bearer is not reachable by other apps; only a user-configured remote controller needs a secret
- * of its own.
- */
+/** Profile-defined controllers keep the configured secret, including an empty one. */
 internal fun controllerSecretFromConfig(yaml: String): String {
-    val raw =
-        yaml.lineSequence().firstOrNull { it.trimStart().startsWith("secret:") }?.substringAfter("secret:")?.trim()
-            ?: return ""
+    val raw = yaml.lineSequence().firstOrNull { it.startsWith("secret:") }?.substringAfter(':')?.trim() ?: return ""
     return raw.trim('"', '\'').trim()
 }

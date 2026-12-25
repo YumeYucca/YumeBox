@@ -26,6 +26,7 @@ import com.github.yumeyucca.yumebox.core.bridge.NativeProcess
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.ProxyGroup
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
 import com.github.yumeyucca.yumebox.runtime.transport.CoreController
 import java.io.File
@@ -62,6 +63,7 @@ class PreviewCoreProcess(
                     config = config,
                     channel = controlChannel,
                     shellAbi = artifacts.activeKernelShellAbi(context),
+                    owner = RuntimeOwner.Preview,
                 )
             val args =
                 arrayOf(
@@ -130,15 +132,7 @@ class PreviewCoreProcess(
 
     fun controller(): CoreController = synchronized(gate) { checkNotNull(controller) { "Preview core is not running" } }
 
-    suspend fun probeAllProxyGroups(): List<ProxyGroup> {
-        val (currentEndpoint, currentController) =
-            synchronized(gate) {
-                endpoint to checkNotNull(controller) { "Preview core is not running" }
-            }
-        return probeWithFallback(currentEndpoint, onSwitch = { currentController.invalidateProviderList() }) {
-            currentController.queryAllProxyGroups()
-        }
-    }
+    suspend fun probeAllProxyGroups(): List<ProxyGroup> = controller().queryAllProxyGroups()
 
     private fun spawn(
         home: File,

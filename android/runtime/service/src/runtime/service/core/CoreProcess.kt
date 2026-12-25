@@ -35,6 +35,7 @@ import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
@@ -46,6 +47,7 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.util.*
 import java.util.concurrent.ArrayBlockingQueue
@@ -59,17 +61,16 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import javax.net.SocketFactory
-import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
 /** The running core's local REST controller: Unix socket IPC and/or loopback HTTP + bearer secret. */
 data class CoreEndpoint(
-    val sock: String?,
+    val sock: String,
     val secret: String,
     val fileProviders: Map<String, String> = emptyMap(),
     val httpAddress: String? = null,
     val httpSecret: String = secret,
-    @Volatile var activeHttp: Boolean = sock == null && httpAddress != null,
+    val activeHttp: Boolean = false,
 ) {
     val httpClientAddress: String?
         get() = httpAddress?.let(::controllerClientAddress)
@@ -125,23 +126,29 @@ internal fun prepareControllerPlan(
     config: String,
     channel: ControlChannel,
     shellAbi: Int,
+    owner: RuntimeOwner,
     fileProviders: Map<String, String> = emptyMap(),
 ): ControllerLaunchPlan {
-    val configSecret = controllerSecretFromConfig(config)
-    val httpAddress = if (shellAbi >= 3) controllerAddressFromConfig(config) else null
-    // Preview strips TCP listeners. Keep IPC available whenever the profile has no HTTP controller.
-    val sockPath = if (channel == ControlChannel.Http && httpAddress != null) null else sockFile.absolutePath
+    val allowHttp = shellAbi >= 3 && owner != RuntimeOwner.Preview
+    val configuredAddress = if (allowHttp) controllerAddressFromConfig(config) else null
+    // Keep the fallback ready so a denied IPC connection does not require restarting the root daemon.
+    val autoHttp =
+        allowHttp && configuredAddress == null && (owner == RuntimeOwner.RootDaemon || channel == ControlChannel.Http)
+    val httpAddress =
+        if (autoHttp) {
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { "127.0.0.1:${it.localPort}" }
+        } else configuredAddress
+    val secret = if (autoHttp) UUID.randomUUID().toString() else controllerSecretFromConfig(config)
+    val sockPath = sockFile.absolutePath
 
     val args = buildList {
-        if (sockPath != null) {
-            add("--controller")
-            add(sockPath)
-        }
+        add("--controller")
+        add(sockPath)
         if (httpAddress != null) {
             add("--controller-http")
             add(httpAddress)
             add("--controller-secret")
-            add(configSecret)
+            add(secret)
         }
     }
     return ControllerLaunchPlan(
@@ -149,35 +156,12 @@ internal fun prepareControllerPlan(
         endpoint =
             CoreEndpoint(
                 sock = sockPath,
-                secret = configSecret,
+                secret = secret,
                 fileProviders = fileProviders,
                 httpAddress = httpAddress,
+                activeHttp = channel == ControlChannel.Http && httpAddress != null,
             ),
     )
-}
-
-internal suspend fun <T> probeWithFallback(
-    endpoint: CoreEndpoint?,
-    onSwitch: () -> Unit = {},
-    block: suspend () -> T,
-): T {
-    if (endpoint == null || endpoint.httpAddress == null || endpoint.sock == null) {
-        return block()
-    }
-    if (File(endpoint.sock).exists()) {
-        endpoint.activeHttp = false
-        return block()
-    }
-    endpoint.activeHttp = true
-    return try {
-        block().also { onSwitch() }
-    } catch (error: CancellationException) {
-        endpoint.activeHttp = false
-        throw error
-    } catch (error: Throwable) {
-        endpoint.activeHttp = false
-        throw error
-    }
 }
 
 /** A wildcard bind address listens on every interface but is not a useful browser destination. */
@@ -253,6 +237,7 @@ class CoreProcess(
                     config = config,
                     channel = controlChannel,
                     shellAbi = artifacts.activeKernelShellAbi(context),
+                    owner = RuntimeOwner.VpnService,
                     fileProviders = fileProviderPaths(config, home),
                 )
 
@@ -528,7 +513,7 @@ class CoreProcess(
     /**
      * Launch the core as a detached ROOT Tun daemon via `su`: it runs in the root SELinux domain (free to open a kernel
      * TUN and program routes) and, unlike the VPN child core, outlives the app process — reattached over the REST
-     * socket ([reconnectRoot]). [mode] = "tun" or "ebpf".
+     * controller ([reconnectRoot]). [mode] = "tun" or "ebpf".
      */
     fun startRoot(
         mode: String,
@@ -551,6 +536,7 @@ class CoreProcess(
                 config = config,
                 channel = controlChannel,
                 shellAbi = artifacts.activeKernelShellAbi(context),
+                owner = RuntimeOwner.RootDaemon,
                 fileProviders = fileProviderPaths(config, home),
             )
 
@@ -608,6 +594,7 @@ class CoreProcess(
                 startTimeTicks = rootDaemonProbe.startTimeTicks(pid) ?: 0L,
                 launchedAt = System.currentTimeMillis(),
                 controllerHttp = plan.endpoint.httpAddress.orEmpty(),
+                useHttp = plan.endpoint.useHttp,
             )
         rootDaemonState.saveFileProviders(plan.endpoint.fileProviders)
         rootDaemonProbe.commit(record)
@@ -873,12 +860,11 @@ class CoreProcess(
                     val httpAddress = record.controllerHttp.ifEmpty { null }
                     current =
                         CoreEndpoint(
-                            sock = if (httpAddress == null) context.runtimeHomeDir.resolve(SOCK).absolutePath else null,
+                            sock = context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                            activeHttp = record.useHttp,
                             secret = record.secret,
                             fileProviders = rootDaemonState.loadFileProviders(),
                             httpAddress = httpAddress,
-                            httpSecret = record.secret,
-                            activeHttp = httpAddress != null,
                         )
                     record.mode
                 }
@@ -947,27 +933,23 @@ class CoreProcess(
         ) {
             val endpoint = current ?: return
             val record = rootDaemonState.load() ?: return
-            val httpAddress = endpoint.httpAddress.orEmpty()
-            val secret = endpoint.activeSecret
-            if (record.controllerHttp == httpAddress && record.secret == secret) return
-            rootDaemonProbe.commit(record.copy(controllerHttp = httpAddress, secret = secret))
+            if (record.useHttp == endpoint.useHttp) return
+            rootDaemonProbe.commit(record.copy(useHttp = endpoint.useHttp, secret = endpoint.activeSecret))
+        }
+
+        /** Switching through the current setter also invalidates the previous channel's provider cache. */
+        internal fun switchControllerChannel() {
+            val endpoint = current ?: return
+            current = endpoint.copy(activeHttp = !endpoint.useHttp)
         }
 
         /** Root startup probe: `/configs` answers as soon as the controller listens. */
         internal suspend fun probeController(context: Context) {
-            val client = sharedController(context)
-            probeWithFallback(current, onSwitch = { controller?.invalidateProviderList() }) {
-                client.queryTunnelState()
-            }
+            sharedController(context).queryTunnelState()
         }
 
         /** VPN startup probe: number of groups the loaded config exposes. */
-        internal suspend fun probeGroupCount(context: Context): Int {
-            val client = sharedController(context)
-            return probeWithFallback(current, onSwitch = { controller?.invalidateProviderList() }) {
-                client.queryGroupCount()
-            }
-        }
+        internal suspend fun probeGroupCount(context: Context): Int = sharedController(context).queryGroupCount()
 
         private fun sharedController(context: Context): CoreController =
             controller
