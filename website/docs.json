@@ -2,6 +2,7 @@
 	"$schema": "https://mintlify.com/docs.json",
 	"theme": "almond",
 	"name": "YumeBox",
+	"description": "YumeBox is an open-source proxy client for Android, Windows, macOS and Linux. On Android, choose Mihomo, Concord, clash-rs or meow-rs.",
 	"colors": {
 		"primary": "#2e2e2e",
 		"light": "#d1cfc0",
@@ -32,7 +33,7 @@
 						"groups": [
 							{
 								"group": "开始",
-								"pages": ["/introduction", "/update/history"]
+								"pages": ["/introduction", "/download", "/update/history"]
 							},
 							{
 								"group": "覆写",
@@ -53,15 +54,6 @@
 										]
 									}
 								]
-							},
-							{
-								"group": "更多",
-                                "pages": ["/guide/icon-builder", "/guide/build", "/guide/faq", "/guide/workflow"]
-							},
-							{
-								"group": "YumeBox",
-								"hidden": true,
-								"pages": ["/download"]
 							}
 						]
 					},
@@ -193,7 +185,7 @@
 						"groups": [
 							{
 								"group": "Start here",
-								"pages": ["/en/introduction", "/en/update/history"]
+								"pages": ["/en/introduction", "/en/download", "/en/update/history"]
 							},
 							{
 								"group": "Overrides",
@@ -214,15 +206,6 @@
 										]
 									}
 								]
-							},
-							{
-								"group": "More",
-								"pages": ["/en/guide/build", "/en/guide/faq", "/en/guide/workflow"]
-							},
-							{
-								"group": "YumeBox",
-								"hidden": true,
-								"pages": ["/en/download"]
 							}
 						]
 					},
@@ -346,7 +329,7 @@
 						"groups": [
 							{
 								"group": "はじめに",
-								"pages": ["/ja/introduction", "/ja/update/history"]
+								"pages": ["/ja/introduction", "/ja/download", "/ja/update/history"]
 							},
 							{
 								"group": "オーバーライド",
@@ -367,15 +350,6 @@
 										]
 									}
 								]
-							},
-							{
-								"group": "その他",
-								"pages": ["/ja/guide/build", "/ja/guide/faq", "/ja/guide/workflow"]
-							},
-							{
-								"group": "YumeBox",
-								"hidden": true,
-								"pages": ["/ja/download"]
 							}
 						]
 					}
@@ -400,7 +374,7 @@
 						"groups": [
 							{
 								"group": "Начало",
-								"pages": ["/ru/introduction", "/ru/update/history"]
+								"pages": ["/ru/introduction", "/ru/download", "/ru/update/history"]
 							},
 							{
 								"group": "Переопределения",
@@ -421,15 +395,6 @@
 										]
 									}
 								]
-							},
-							{
-								"group": "Другое",
-								"pages": ["/ru/guide/build", "/ru/guide/faq", "/ru/guide/workflow"]
-							},
-							{
-								"group": "YumeBox",
-								"hidden": true,
-								"pages": ["/ru/download"]
 							}
 						]
 					}
@@ -467,6 +432,7 @@
 	"seo": {
 		"metatags": {
 			"canonical": "https://yumebox.yumeyuka.moe",
+			"keywords": "YumeBox, open-source proxy client, Mihomo, Concord, clash-rs, meow-rs, Android, Windows, macOS, Linux",
 			"og:image": "https://yumebox.yumeyuka.moe/images/brand/project-preview.webp"
 		},
 		"organization": {
@@ -503,16 +469,8 @@
 			"destination": "/en/index"
 		},
 		{
-			"source": "/guide/app",
-			"destination": "/guide/faq"
-		},
-		{
 			"source": "/override/fields",
 			"destination": "/override/yaml"
-		},
-		{
-			"source": "/en/guide/app",
-			"destination": "/en/guide/faq"
 		},
 		{
 			"source": "/en/override/fields",

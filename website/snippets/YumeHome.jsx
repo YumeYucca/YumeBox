@@ -3,7 +3,6 @@ import { YumeSite } from "/snippets/YumeSite.jsx";
 import { HomeIcon } from "/snippets/HomeIcon.jsx";
 import { ParticleMorph } from "/snippets/ParticleMorph.jsx";
 import { AppShowcase } from "/snippets/AppShowcase.jsx";
-import { OverrideShowcase } from "/snippets/OverrideShowcase.jsx";
 
 export const YumeHome = ({ locale, copy, features }) => {
   const base = locale === "zh-Hans" ? "" : "/" + locale;
@@ -30,7 +29,7 @@ export const YumeHome = ({ locale, copy, features }) => {
           <section className="wrapper hero">
             <div className="hero__copy">
               <h1 className="display">
-                <span>{copy.hero[0]}</span><br />
+                <span>{copy.hero[0]}</span>{" "}<br />
                 <span>{copy.hero[1]}</span>
               </h1>
               <p className="lead">{copy.heroLead}</p>
@@ -59,17 +58,6 @@ export const YumeHome = ({ locale, copy, features }) => {
           <p className="lead lead--center">{copy.appLead}</p>
         </section>
         <AppShowcase desktopAlt={copy.desktopAlt} mobileAlt={copy.mobileAlt} />
-
-        <section className="wrapper ticks" aria-hidden="true" />
-
-        {/* Override examples */}
-        <section className="wrapper section-head">
-          <h2 className="title">{copy.cliTitle}</h2>
-          <p className="lead lead--center">{copy.cliLead}</p>
-        </section>
-        <section className="wrapper wrapper--flush">
-          <OverrideShowcase title={copy.cliTitle} notes={copy.notes} />
-        </section>
 
         <section className="wrapper ticks" aria-hidden="true" />
 

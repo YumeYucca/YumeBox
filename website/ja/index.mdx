@@ -1,9 +1,27 @@
 ---
-title: YumeBox
+title: Android とデスクトップ向けのオープンソースプロキシクライアント
 sidebarTitle: ホーム
-description: モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。
-"og:title": YumeBox · オープンソースのプロキシクライアント
-"twitter:title": YumeBox · オープンソースのプロキシクライアント
+description: YumeBox は Android、Windows、macOS、Linux 対応のオープンソースプロキシクライアントです。Android 版では Mihomo、Concord、clash-rs、meow-rs を切り替えられます。
+keywords: ["YumeBox", "プロキシクライアント", "Android プロキシ", "アプリ別ルーティング", "Mihomo", "Concord", "clash-rs", "meow-rs", "Android", "Windows", "macOS", "Linux"]
+"og:title": YumeBox · 高性能なプロキシを美しい UI で。
+"og:description": モダンな UI を備えたオープンソースのプロキシクライアントです。
+"og:locale": ja_JP
+structuredData:
+  "@type": SoftwareApplication
+  "@id": https://yumebox.yumeyuka.moe/#app
+  name: YumeBox
+  url: https://yumebox.yumeyuka.moe/ja
+  description: YumeBox は Android、Windows、macOS、Linux 対応のオープンソースプロキシクライアントです。Android 版では Mihomo、Concord、clash-rs、meow-rs を切り替えられます。
+  applicationCategory: UtilitiesApplication
+  operatingSystem: ["Android", "Windows", "macOS", "Linux"]
+  downloadUrl: https://yumebox.yumeyuka.moe/ja/download
+  screenshot: https://yumebox.yumeyuka.moe/images/showcase/home-window.png
+  sameAs: https://github.com/YumeYucca/YumeBox
+  license: https://github.com/YumeYucca/YumeBox/blob/Moe/LICENSE
+  offers:
+    "@type": Offer
+    price: "0"
+    priceCurrency: USD
 icon: house
 mode: custom
 ---
@@ -14,7 +32,7 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   locale="ja"
   copy={{
     hero: ["高性能なプロキシを","美しい UI で。"],
-    heroLead: "モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。",
+    heroLead: "モダンな UI を備えたオープンソースのプロキシクライアントです。",
     download: "ダウンロード",
     bannerTitle: "YumeBox をダウンロード",
     bannerLead: "Android、Windows、macOS、Linux に対応。お手持ちの購読 URL やローカル設定ファイルを読み込んで使えます。",
@@ -23,9 +41,6 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
     appLead: "PC では遅延を比べながらプロキシの経路を確認。Android では接続先と通信速度がホームに表示されます。",
     desktopAlt: "使用中のプロキシ、遅延、通信量を表示した macOS のホーム画面",
     mobileAlt: "Android のホーム画面に表示された接続先、遅延、通信速度",
-    cliTitle: "更新してもルールはそのまま",
-    cliLead: "Android では変更点を YAML や JavaScript で個別に保存できます。サブスクリプションを更新するたびに、保存した順序で適用されます。",
-    notes: ["このドメインとサブドメインには直接接続","ほかの設定を残して DNS モードを変更","混合ポートとルールモードを指定","直接接続用のグループを末尾に追加","ルールモードのときだけログレベルを変更"],
     featuresTitle: "コアとルーティング",
     featuresLead: "通信処理はネイティブコアに任せ、Android アプリ内でコアを切り替えたり、アプリや Wi-Fi ごとに経路を選んだりできます。",
   }}

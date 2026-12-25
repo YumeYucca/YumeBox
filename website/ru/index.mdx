@@ -1,9 +1,27 @@
 ---
-title: YumeBox
+title: Прокси-клиент с открытым кодом для Android и ПК
 sidebarTitle: Главная
-description: Прокси-клиент с открытым кодом и современным интерфейсом. На Android можно выбирать между Mihomo и тремя ядрами на Rust.
-"og:title": YumeBox · Кроссплатформенный прокси-клиент
-"twitter:title": YumeBox · Кроссплатформенный прокси-клиент
+description: YumeBox — прокси-клиент с открытым кодом для Android, Windows, macOS и Linux. На Android можно выбрать ядро Mihomo, Concord, clash-rs или meow-rs.
+keywords: ["YumeBox", "прокси-клиент", "прокси для Android", "маршрутизация по приложениям", "Mihomo", "Concord", "clash-rs", "meow-rs", "Android", "Windows", "macOS", "Linux"]
+"og:title": YumeBox · Быстрый прокси. Чистый дизайн.
+"og:description": Прокси-клиент с открытым кодом и современным интерфейсом.
+"og:locale": ru_RU
+structuredData:
+  "@type": SoftwareApplication
+  "@id": https://yumebox.yumeyuka.moe/#app
+  name: YumeBox
+  url: https://yumebox.yumeyuka.moe/ru
+  description: YumeBox — прокси-клиент с открытым кодом для Android, Windows, macOS и Linux. На Android можно выбрать ядро Mihomo, Concord, clash-rs или meow-rs.
+  applicationCategory: UtilitiesApplication
+  operatingSystem: ["Android", "Windows", "macOS", "Linux"]
+  downloadUrl: https://yumebox.yumeyuka.moe/ru/download
+  screenshot: https://yumebox.yumeyuka.moe/images/showcase/home-window.png
+  sameAs: https://github.com/YumeYucca/YumeBox
+  license: https://github.com/YumeYucca/YumeBox/blob/Moe/LICENSE
+  offers:
+    "@type": Offer
+    price: "0"
+    priceCurrency: USD
 icon: house
 mode: custom
 ---
@@ -14,7 +32,7 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   locale="ru"
   copy={{
     hero: ["Быстрый прокси.","Чистый дизайн."],
-    heroLead: "Прокси-клиент с открытым кодом и современным интерфейсом. На Android можно выбирать между Mihomo и тремя ядрами на Rust.",
+    heroLead: "Прокси-клиент с открытым кодом и современным интерфейсом.",
     download: "Скачать",
     bannerTitle: "Скачать YumeBox",
     bannerLead: "Для Android, Windows, macOS и Linux. Импортируйте ссылку на подписку или локальный файл конфигурации.",
@@ -23,9 +41,6 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
     appLead: "На компьютере сравнивайте задержку и проверяйте цепочки прокси. На телефоне текущий сервер и скорость видны на главном экране.",
     desktopAlt: "Текущий сервер, задержка и график трафика в YumeBox для macOS",
     mobileAlt: "Текущий сервер, задержка и скорость передачи данных на Android",
-    cliTitle: "Ваши правила сохраняются при обновлении",
-    cliLead: "На Android можно хранить изменения отдельно в YAML или JavaScript. При обновлении подписки YumeBox применяет их в заданном порядке.",
-    notes: ["Прямое подключение к доменам и их поддоменам","Изменить режим DNS, сохранив остальные настройки","Задать смешанный порт и включить режим правил","Добавить группу для прямого подключения","Сменить уровень журнала только в режиме правил"],
     featuresTitle: "Ядро и маршрутизация",
     featuresLead: "Трафик обрабатывает нативное ядро. В Android можно менять ядро и задавать правила для приложений и сетей Wi-Fi.",
   }}

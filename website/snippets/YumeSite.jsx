@@ -12,28 +12,28 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
       search: "搜索文档…", empty: "没有匹配的文档", language: "切换语言", examples: "示例", fields: "字段", lists: "列表",
       changelog: "更新日志", privacy: "隐私政策", issues: "反馈问题",
       introduction: "介绍", resources: "项目资源", social: "社区", footer: "页脚导航",
-      faq: "常见问题", build: "从源码构建", contribute: "贡献指南",
+      contribute: "贡献指南",
     },
     en: {
       home: "Home", docs: "Docs", overrides: "Overrides", download: "Download", menu: "Menu",
       search: "Search docs…", empty: "No matching pages", language: "Language", examples: "Examples", fields: "Fields", lists: "Lists",
       changelog: "Changelog", privacy: "Privacy", issues: "Report an issue",
       introduction: "Introduction", resources: "Resources", social: "Community", footer: "Footer navigation",
-      faq: "FAQ", build: "Build from source", contribute: "Contributing",
+      contribute: "Contributing",
     },
     ja: {
       home: "ホーム", docs: "ドキュメント", overrides: "上書き", download: "ダウンロード", menu: "メニュー",
       search: "ドキュメントを検索…", empty: "一致するページがありません", language: "言語", examples: "使用例", fields: "フィールド", lists: "リスト",
       changelog: "更新履歴", privacy: "プライバシー", issues: "問題を報告",
       introduction: "紹介", resources: "プロジェクト", social: "コミュニティ", footer: "フッターナビゲーション",
-      faq: "よくある質問", build: "ソースからビルド", contribute: "貢献ガイド",
+      contribute: "貢献ガイド",
     },
     ru: {
       home: "Главная", docs: "Документация", overrides: "Переопределения", download: "Скачать", menu: "Меню",
       search: "Поиск по сайту…", empty: "Ничего не найдено", language: "Язык", examples: "Примеры", fields: "Поля", lists: "Списки",
       changelog: "История версий", privacy: "Конфиденциальность", issues: "Сообщить об ошибке",
       introduction: "Введение", resources: "Ресурсы", social: "Сообщество", footer: "Навигация внизу страницы",
-      faq: "Частые вопросы", build: "Сборка", contribute: "Как помочь",
+      contribute: "Как помочь",
     },
   }[locale];
   const header = useRef(null);
@@ -142,11 +142,9 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
           <h2>{labels.docs}</h2>
           <a href={base + "/introduction"}>{labels.introduction}</a>
           <a href={base + "/override/overview"}>{labels.overrides}</a>
-          <a href={base + "/guide/faq"}>{labels.faq}</a>
         </div>
         <div>
           <h2>{labels.resources}</h2>
-          <a href={base + "/guide/build"}>{labels.build}</a>
           <a href={repo + "/blob/Moe/CONTRIBUTING.md"}>{labels.contribute}</a>
           <a href={repo + "/issues"}>{labels.issues}</a>
         </div>

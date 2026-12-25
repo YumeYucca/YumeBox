@@ -1,9 +1,27 @@
 ---
-title: YumeBox
+title: Open-source proxy client for Android and desktop
 sidebarTitle: Home
-description: An open-source proxy client with a modern interface. Switch between Mihomo and three Rust cores on Android.
-"og:title": YumeBox · Open-source proxy client
-"twitter:title": YumeBox · Open-source proxy client
+description: YumeBox is an open-source proxy client for Android, Windows, macOS and Linux. On Android, switch between Mihomo, Concord, clash-rs and meow-rs.
+keywords: ["YumeBox", "open-source proxy client", "Android proxy", "per-app routing", "Mihomo", "Concord", "clash-rs", "meow-rs", "Android", "Windows", "macOS", "Linux"]
+"og:title": YumeBox · High performance. Clean design.
+"og:description": An open-source proxy client with a modern interface
+"og:locale": en_US
+structuredData:
+  "@type": SoftwareApplication
+  "@id": https://yumebox.yumeyuka.moe/#app
+  name: YumeBox
+  url: https://yumebox.yumeyuka.moe/en
+  description: YumeBox is an open-source proxy client for Android, Windows, macOS and Linux. On Android, switch between Mihomo, Concord, clash-rs and meow-rs.
+  applicationCategory: UtilitiesApplication
+  operatingSystem: ["Android", "Windows", "macOS", "Linux"]
+  downloadUrl: https://yumebox.yumeyuka.moe/en/download
+  screenshot: https://yumebox.yumeyuka.moe/images/showcase/home-window.png
+  sameAs: https://github.com/YumeYucca/YumeBox
+  license: https://github.com/YumeYucca/YumeBox/blob/Moe/LICENSE
+  offers:
+    "@type": Offer
+    price: "0"
+    priceCurrency: USD
 icon: house
 mode: custom
 ---
@@ -14,7 +32,7 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   locale="en"
   copy={{
     hero: ["High performance.","Clean design."],
-    heroLead: "An open-source proxy client with a modern interface. Switch between Mihomo and three Rust cores on Android.",
+    heroLead: "An open-source proxy client with a modern interface",
     download: "Download",
     bannerTitle: "Download YumeBox",
     bannerLead: "Available for Android, Windows, macOS and Linux. Bring your own subscription URL or local profile.",
@@ -23,9 +41,6 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
     appLead: "Compare latency and inspect proxy chains on your desktop. On Android, check your current proxy and transfer rates at a glance.",
     desktopAlt: "YumeBox on macOS showing the current proxy, latency and a traffic graph",
     mobileAlt: "Current proxy, latency and transfer rates on Android",
-    cliTitle: "Keep your rules across updates",
-    cliLead: "Save changes as YAML or JavaScript overrides on Android. YumeBox applies them in order whenever you refresh a subscription.",
-    notes: ["Connect directly to these domains and their subdomains","Change DNS mode and keep the other DNS settings","Set a mixed port and route by rule","Append a group for direct connections","Change the log level only in rule mode"],
     featuresTitle: "From core to routing",
     featuresLead: "Native cores handle traffic. On Android you can change cores in the app and choose which apps or networks use the proxy.",
   }}
