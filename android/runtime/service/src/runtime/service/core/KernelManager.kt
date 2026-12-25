@@ -170,7 +170,21 @@ class KernelManager {
             .getOrNull()
             ?.takeIf { it == BUNDLED_ALPHA_ID || (isKernelId(it) && isInstalled(context, it)) } ?: BUNDLED_ALPHA_ID
 
-    fun activate(context: Context, id: String) {
+    suspend fun uninstall(context: Context, id: String) = installMutex.withLock {
+        withContext(Dispatchers.IO) {
+            require(isKernelId(id) && id != BUNDLED_ALPHA_ID) { "Not a downloaded kernel" }
+            val marker = File(libraryDirectory(context), ACTIVE_FILE)
+            // A read error must abort removal, even though startup can fall back to bundled Alpha.
+            check(!marker.exists() || marker.readText().trim() != id) { "Cannot uninstall the active kernel" }
+            check(isInstalled(context, id)) { "Kernel is not installed" }
+            val library = libraryFile(context, id)
+            check(library.delete()) { "Unable to remove kernel" }
+            verifiedCores.remove(library.absolutePath)
+            check(metadataFile(context, id).delete()) { "Unable to remove kernel metadata" }
+        }
+    }
+
+    suspend fun activate(context: Context, id: String) = installMutex.withLock {
         require(id == BUNDLED_ALPHA_ID || isKernelId(id)) { "Invalid kernel id" }
         if (id != BUNDLED_ALPHA_ID) {
             check(isInstalled(context, id)) { "Kernel is not downloaded or is invalid" }

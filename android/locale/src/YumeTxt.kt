@@ -6823,6 +6823,84 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val UninstallTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallTitle
+
+            @androidx.compose.runtime.Composable
+            public fun UninstallTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallTitle,
+                        *args,
+                    )
+
+            public val UninstallSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallSummary
+
+            @androidx.compose.runtime.Composable
+            public fun UninstallSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallSummary,
+                        *args,
+                    )
+
+            public val NoDownloads: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.NoDownloads
+
+            @androidx.compose.runtime.Composable
+            public fun NoDownloads(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.NoDownloads
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.NoDownloads,
+                        *args,
+                    )
+
+            public val UninstallConfirm: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallConfirm
+
+            @androidx.compose.runtime.Composable
+            public fun UninstallConfirm(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallConfirm
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallConfirm,
+                        *args,
+                    )
+
+            public val UninstallButton: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallButton
+
+            @androidx.compose.runtime.Composable
+            public fun UninstallButton(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallButton
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallButton,
+                        *args,
+                    )
+
+            public val UninstallFailed: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallFailed
+
+            @androidx.compose.runtime.Composable
+            public fun UninstallFailed(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallFailed
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallFailed,
+                        *args,
+                    )
+
             public val FetchFailed: String
                 get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.FetchFailed
 

@@ -89,7 +89,7 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 VersionTitle = "内核版本",
-                DownloadSummary = "从 GitHub 下载或更新内核，可多选",
+                DownloadSummary = "从 GitHub 安装或更新内核，可多选",
                 SelectionSummary = "下载后，在「当前内核」中选择要使用的版本。切换内核会重启正在运行的代理服务。",
                 DownloadSelection = "已选 %d 项，共 %s。默认全选，取消勾选不需要的内核后，点右上角的 ✓ 下载并安装。",
                 PreferredChannel = "连接方式",
@@ -98,14 +98,18 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "IPC 优先",
                 ControlChannelHttp = "HTTP 优先",
                 SectionSummary =
-                    "YumeBox 通过控制通道切换节点、读取流量统计。这里的选择不影响代理流量的走向。\n\n" +
-                        "IPC 指进程间通信。应用通过本机套接字直接连接内核，通常选「IPC 优先」即可。若 IPC 受限，可选「HTTP 优先」，通过控制器端口连接。\n\n" +
-                        "连接失败时会尝试可用的备用通道。旧版内核仅支持 IPC。",
+                    "切换节点和查看流量时，建议优先使用 IPC，受限时可改用 HTTP。连接失败会尝试备用通道，不影响代理路由。旧版内核仅支持 IPC。",
                 BundledAlpha = "内置 Alpha",
                 RefreshTitle = "重新获取列表",
                 Fetching = "获取中",
                 Installing = "下载中",
-                DownloadTitle = "下载内核",
+                DownloadTitle = "下载远程内核",
+                UninstallTitle = "卸载内核",
+                UninstallSummary = "清理已下载的内核，当前内核需先切换再卸载",
+                NoDownloads = "暂无已下载的内核",
+                UninstallConfirm = "确定卸载 %s？配置和订阅会保留。",
+                UninstallButton = "卸载",
+                UninstallFailed = "卸载失败，请重试",
                 FetchFailed = "获取内核失败",
                 DownloadFailed = "下载内核失败",
                 DownloadButton = "下载",
@@ -238,7 +242,7 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 VersionTitle = "核心版本",
-                DownloadSummary = "從 GitHub 下載或更新核心，可複選",
+                DownloadSummary = "從 GitHub 安裝或更新核心，可複選",
                 SelectionSummary = "下載後，在「目前核心」中選擇要使用的版本。切換核心會重新啟動執行中的代理服務。",
                 DownloadSelection = "已選 %d 項，共 %s。預設全選，取消勾選不需要的核心後，點右上角的 ✓ 下載並安裝。",
                 PreferredChannel = "連線方式",
@@ -247,14 +251,18 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "IPC 優先",
                 ControlChannelHttp = "HTTP 優先",
                 SectionSummary =
-                    "YumeBox 透過控制通道切換節點、讀取流量統計。這裡的選擇不影響代理流量的走向。\n\n" +
-                        "IPC（行程間通訊）透過本機通訊端直接連接核心，通常選「IPC 優先」即可。若系統限制 IPC，可選「HTTP 優先」，透過控制器連接埠連線。\n\n" +
-                        "連線失敗時會嘗試可用的備用通道。舊版核心僅支援 IPC。",
+                    "控制通道用於切換節點和查看流量，不影響代理路由。建議優先使用 IPC，受限時可改用 HTTP。連線失敗時會嘗試備用通道，舊版核心僅支援 IPC。",
                 BundledAlpha = "內建 Alpha",
                 RefreshTitle = "重新取得清單",
                 Fetching = "取得中",
                 Installing = "下載中",
-                DownloadTitle = "下載核心",
+                DownloadTitle = "下載遠端核心",
+                UninstallTitle = "解除安裝核心",
+                UninstallSummary = "清理已下載的核心。若要移除目前的核心，請先切換版本。",
+                NoDownloads = "尚未下載任何核心",
+                UninstallConfirm = "確定要移除 %s 嗎？設定和訂閱都會保留。",
+                UninstallButton = "移除",
+                UninstallFailed = "移除失敗，請重試",
                 FetchFailed = "取得核心失敗",
                 DownloadFailed = "下載核心失敗",
                 DownloadButton = "下載",
@@ -388,7 +396,7 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 VersionTitle = "Kernel versions",
-                DownloadSummary = "Download or update one or more kernels from GitHub",
+                DownloadSummary = "Install or update one or more kernels from GitHub",
                 SelectionSummary =
                     "After downloading, choose a version under Active kernel. Switching kernels restarts the proxy service if it’s running.",
                 DownloadSelection =
@@ -399,14 +407,18 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "IPC First",
                 ControlChannelHttp = "HTTP First",
                 SectionSummary =
-                    "YumeBox uses this channel to switch nodes and read traffic statistics. It does not affect how proxy traffic is routed.\n\n" +
-                        "IPC (interprocess communication) connects directly to the kernel through a local socket. Leave IPC First selected unless your device restricts IPC. In that case, try HTTP First to connect through the controller port.\n\n" +
-                        "If a connection fails, YumeBox tries the other channel when available. Older kernels only support IPC.",
+                    "Use IPC for node selection and traffic stats, or HTTP if IPC is restricted. YumeBox tries the other channel on failure. Routing is unchanged. Older kernels only support IPC.",
                 BundledAlpha = "Built-in Alpha",
                 RefreshTitle = "Reload list",
                 Fetching = "Fetching",
                 Installing = "Downloading",
-                DownloadTitle = "Download kernels",
+                DownloadTitle = "Download remote kernels",
+                UninstallTitle = "Uninstall kernel",
+                UninstallSummary = "Remove downloaded kernels. Switch kernels before removing the active one.",
+                NoDownloads = "No downloaded kernels",
+                UninstallConfirm = "Uninstall %s? Your settings and subscriptions will stay on this device.",
+                UninstallButton = "Uninstall",
+                UninstallFailed = "Couldn’t uninstall the kernel. Try again.",
                 FetchFailed = "Failed to fetch kernels",
                 DownloadFailed = "Failed to download kernels",
                 DownloadButton = "Download",
@@ -541,7 +553,7 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 VersionTitle = "カーネルのバージョン",
-                DownloadSummary = "GitHub からカーネルをダウンロード・更新します（複数選択可）",
+                DownloadSummary = "GitHub からインストール・更新します（複数選択可）",
                 SelectionSummary = "ダウンロード後、「使用中のカーネル」でバージョンを選びます。切り替えると、実行中のプロキシサービスが再起動します。",
                 DownloadSelection = "%d 件を選択中（合計 %s）。初期状態ではすべて選択されています。不要な項目を外し、右上の ✓ でダウンロードしてインストールします。",
                 PreferredChannel = "接続方法",
@@ -550,14 +562,18 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "IPC 優先",
                 ControlChannelHttp = "HTTP 優先",
                 SectionSummary =
-                    "YumeBox は制御チャネルを使ってノードを切り替え、通信量を取得します。プロキシの通信経路には影響しません。\n\n" +
-                        "IPC（プロセス間通信）はローカルソケットでカーネルに直接接続します。通常は「IPC 優先」を選びます。端末で IPC が制限される場合は「HTTP 優先」でコントローラーのポートに接続できます。\n\n" +
-                        "接続に失敗すると、利用可能な別のチャネルを試します。旧版のカーネルは IPC のみ対応しています。",
+                    "ノードの切り替えや通信量の取得に使います。プロキシの経路は変わりません。通常は IPC、制限がある場合は HTTP を優先します。接続に失敗すると別の経路を試します。旧版は IPC のみ対応です。",
                 BundledAlpha = "内蔵 Alpha",
                 RefreshTitle = "一覧を再取得",
                 Fetching = "取得中",
                 Installing = "ダウンロード中",
-                DownloadTitle = "カーネルをダウンロード",
+                DownloadTitle = "リモートカーネルをダウンロード",
+                UninstallTitle = "カーネルを削除",
+                UninstallSummary = "ダウンロード済みのカーネルを削除します。使用中の場合は先に切り替えてください。",
+                NoDownloads = "ダウンロード済みのカーネルはありません",
+                UninstallConfirm = "%s を削除しますか？設定とサブスクリプションは残ります。",
+                UninstallButton = "削除",
+                UninstallFailed = "削除できませんでした。もう一度お試しください。",
                 FetchFailed = "カーネルの取得に失敗しました",
                 DownloadFailed = "カーネルのダウンロードに失敗しました",
                 DownloadButton = "ダウンロード",
@@ -690,7 +706,7 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 VersionTitle = "Версии ядра",
-                DownloadSummary = "Скачайте или обновите одно или несколько ядер с GitHub",
+                DownloadSummary = "Установить или обновить одно или несколько ядер с GitHub",
                 SelectionSummary =
                     "После загрузки выберите версию в разделе «Активное ядро». При смене ядра работающая служба прокси перезапустится.",
                 DownloadSelection =
@@ -701,14 +717,18 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 ControlChannelIpcFirst = "Сначала IPC",
                 ControlChannelHttp = "Сначала HTTP",
                 SectionSummary =
-                    "YumeBox использует этот канал для переключения узлов и получения статистики. Выбор канала не влияет на маршрутизацию трафика.\n\n" +
-                        "IPC (межпроцессное взаимодействие) связывает приложение с ядром через локальный сокет. Обычно подходит «Сначала IPC». Если система ограничивает IPC, выберите «Сначала HTTP» для подключения через порт контроллера.\n\n" +
-                        "При сбое YumeBox пробует другой канал, если он доступен. Старые ядра поддерживают только IPC.",
+                    "Канал служит для смены узлов и сбора статистики и не влияет на маршрутизацию. Если IPC ограничен, выберите HTTP. При сбое приложение попробует другой доступный канал. Старые ядра поддерживают только IPC.",
                 BundledAlpha = "Встроенное Alpha",
                 RefreshTitle = "Обновить список",
                 Fetching = "Получение",
                 Installing = "Загрузка",
-                DownloadTitle = "Скачать ядра",
+                DownloadTitle = "Скачать ядра с сервера",
+                UninstallTitle = "Удалить ядро",
+                UninstallSummary = "Можно удалить загруженные ядра. Чтобы удалить активное, сначала выберите другое.",
+                NoDownloads = "Нет загруженных ядер",
+                UninstallConfirm = "Удалить %s? Настройки и подписки сохранятся.",
+                UninstallButton = "Удалить",
+                UninstallFailed = "Не удалось удалить ядро. Повторите попытку.",
                 FetchFailed = "Не удалось получить ядра",
                 DownloadFailed = "Не удалось скачать ядра",
                 DownloadButton = "Скачать",
