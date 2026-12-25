@@ -28,16 +28,3 @@ YumeBox’s custom shell loads proxy cores through a common application binary i
 On Android, the proxy core runs in a separate process from the client. A core crash interrupts forwarding, but the client can keep running. When the core process exits, Android reclaims its memory and closes its file descriptors.
 
 In `VpnService` mode, the client periodically checks the core process. If it confirms an unexpected exit, it cleans up the VPN session and records the error. In TUN and eBPF modes, the core runs as an independent root daemon. After a restart, the client can reconnect to a daemon that is still running and resume control of the session without restarting the core.
-
-| Platform | Release | Key features |
-| --- | --- | --- |
-| [Android 13+ · ARM64](android/) | Stable | Switchable proxy cores, per-app routing and Wi-Fi automation |
-| [Windows · macOS · Linux](desktop/) | Preview | System proxy, TUN mode and per-connection routing details |
-
-YumeBox does not provide proxy servers or subscriptions.
-
----
-
-[Build guide](https://yumebox.yumeyuka.moe/en/guide/build) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/YumeYucca/YumeBox/issues) · [Telegram](https://t.me/Eden_Moe)
-
-[AGPL-3.0](LICENSE) · [Privacy policy](PRIVACY_POLICY.md) · [Third-party notices](docs/ThirdParty.md)
