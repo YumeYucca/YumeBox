@@ -37,6 +37,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.yumeyucca.yumebox.core.locale.currentYumeStrings
 import com.github.yumeyucca.yumebox.presentation.component.AppIcon
+import com.github.yumeyucca.yumebox.presentation.icon.Yume
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Delete
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Edit
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Eye
+import com.github.yumeyucca.yumebox.presentation.icon.yume.GitMerge
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Play
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Repeat
+import com.github.yumeyucca.yumebox.presentation.icon.yume.Square
 import com.github.yumeyucca.yumebox.presentation.theme.AppGlassContent
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import com.github.yumeyucca.yumebox.runtime.api.Profile
@@ -45,15 +53,6 @@ import io.github.neoruaa.glasmio.glass.GlasmioMenuAnchorState
 import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.ui.GlasmioMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Delete
-import top.yukonga.miuix.kmp.icon.symbol.Document
-import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.Play
-import top.yukonga.miuix.kmp.icon.symbol.Refresh
-import top.yukonga.miuix.kmp.icon.symbol.Settings
-import top.yukonga.miuix.kmp.symbol.VariableSymbol
-import top.yukonga.miuix.kmp.symbol.toImageVector
 
 /**
  * One row the card's menu can run. Sealed rather than a lambda per row so the page hands the whole menu back through a
@@ -87,30 +86,28 @@ fun ProfileActionsMenu(
     val canUpdate = profile.type == Profile.Type.Url
     val enabled = !isDownloading
     ConfigCardMenu(anchor, cardBounds, backdrop, if (canUpdate) 6 else 5, onClosed) { menuBackdrop, select ->
-        MenuRow(
+        ConfigMenuRow(
             text = if (profile.active) strings.Disable else strings.Enable,
-            icon = MiuixIcons.Symbol.Play,
+            icon = if (profile.active) Yume.Square else Yume.Play,
             backdrop = menuBackdrop,
             enabled = enabled,
         ) {
             select(ProfileAction.Toggle)
         }
-        MenuRow(strings.Edit, MiuixIcons.Symbol.Edit, menuBackdrop, enabled) { select(ProfileAction.Edit) }
-        MenuRow(
+        ConfigMenuRow(strings.Edit, Yume.Edit, menuBackdrop, enabled) { select(ProfileAction.Edit) }
+        ConfigMenuRow(
             text = currentYumeStrings.ProfilesPage.SettingsDialog.SectionOverride,
-            icon = MiuixIcons.Symbol.Settings,
+            icon = Yume.GitMerge,
             backdrop = menuBackdrop,
             enabled = enabled,
         ) {
             select(ProfileAction.OverrideSettings)
         }
-        MenuRow(currentYumeStrings.Editor.Title.RuntimeConfig, MiuixIcons.Symbol.Document, menuBackdrop, enabled) {
-            select(ProfileAction.RuntimeConfig)
-        }
+        ConfigMenuRow(strings.Preview, Yume.Eye, menuBackdrop, enabled) { select(ProfileAction.RuntimeConfig) }
         if (canUpdate) {
-            MenuRow(strings.Update, MiuixIcons.Symbol.Refresh, menuBackdrop, enabled) { select(ProfileAction.Update) }
+            ConfigMenuRow(strings.Update, Yume.Repeat, menuBackdrop, enabled) { select(ProfileAction.Update) }
         }
-        MenuRow(strings.Delete, MiuixIcons.Symbol.Delete, menuBackdrop, enabled, destructive = true) {
+        ConfigMenuRow(strings.Delete, Yume.Delete, menuBackdrop, enabled, destructive = true) {
             select(ProfileAction.Delete)
         }
     }
@@ -135,6 +132,7 @@ fun <T : Any> ConfigCardMenu(
             expanded = expanded,
             onExpandedChange = { expanded = it },
             itemCount = itemCount,
+            exportChildBackdrop = false,
             menuAnchorState = anchor,
             externalAnchorBounds = badgeBounds ?: cardBounds,
             morphFromAnchor = badgeBounds != null,
@@ -152,18 +150,6 @@ fun <T : Any> ConfigCardMenu(
             }
         }
     }
-}
-
-@Composable
-private fun MenuRow(
-    text: String,
-    icon: VariableSymbol,
-    backdrop: Backdrop,
-    enabled: Boolean,
-    destructive: Boolean = false,
-    onClick: () -> Unit,
-) {
-    ConfigMenuRow(text, remember(icon) { icon.toImageVector() }, backdrop, enabled, destructive, onClick)
 }
 
 @Composable

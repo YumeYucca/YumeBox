@@ -75,22 +75,19 @@ internal fun TrafficWaveProgress(
             label = "profileTrafficRatio",
         )
     val phase =
-        if (shouldAnimate) {
-            val transition = rememberInfiniteTransition(label = "waveCrawl")
-            val animatedPhase by
-                transition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec =
-                        infiniteRepeatable(
-                            animation = tween(durationMillis = 2000, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart,
-                        ),
-                    label = "waveCrawlPhase",
-                )
-            animatedPhase
+        if (shouldAnimate && ratio > 0f) {
+            rememberInfiniteTransition(label = "waveCrawl").animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 2000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "waveCrawlPhase",
+            )
         } else {
-            0f
+            null
         }
     val wavePath = remember { Path() }
     val strokePx = with(density) { UiDp.dp4.toPx() }
@@ -116,6 +113,7 @@ internal fun TrafficWaveProgress(
         val headX = ((size.width - gapPx) * animatedRatio).coerceAtLeast(0f)
 
         if (headX > strokePx) {
+            val phaseOffset = phase?.value ?: 0f
             val taperLength = (wavelengthPx * 0.6f).coerceAtMost(headX / 2f)
             val stepPx = maxOf(4f, wavelengthPx / 10f)
             val steps = maxOf(8, (headX / stepPx).toInt())
@@ -126,7 +124,7 @@ internal fun TrafficWaveProgress(
                 val x = headX * i / steps
                 val startTaper = sin((x / taperLength).coerceIn(0f, 1f) * halfPi)
                 val headTaper = sin(((headX - x) / taperLength).coerceIn(0f, 1f) * halfPi)
-                val y = centerY - amplitude * startTaper * headTaper * sin(twoPi * (x / wavelengthPx - phase))
+                val y = centerY - amplitude * startTaper * headTaper * sin(twoPi * (x / wavelengthPx - phaseOffset))
                 if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
             }
             drawPath(

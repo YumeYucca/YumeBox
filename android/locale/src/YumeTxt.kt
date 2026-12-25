@@ -2034,6 +2034,19 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val Preview: String
+                get() = YumeLocaleManager.activeStrings.Component.ProfileCard.Preview
+
+            @androidx.compose.runtime.Composable
+            public fun Preview(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Component.ProfileCard.Preview
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Component.ProfileCard.Preview,
+                        *args,
+                    )
+
             public val Delete: String
                 get() = YumeLocaleManager.activeStrings.Component.ProfileCard.Delete
 

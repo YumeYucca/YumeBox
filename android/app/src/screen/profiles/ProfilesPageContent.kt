@@ -205,7 +205,7 @@ internal fun ProfilesPageContent(
                         profiles = profiles,
                         innerPadding = padding,
                         scrollBehavior = scrollBehavior,
-                        playIllustration = isActive && tab == ConfigTab.Subscription,
+                        playIllustration = isActive && tab == ConfigTab.Subscription && !showMenu,
                         updatingProfiles = updatingProfiles,
                         onReorderProfiles = profilesViewModel::reorderProfiles,
                         onActionsOpen = openProfileActions,

@@ -309,6 +309,7 @@ public data class YumeStrings_Component_ProfileCard(
     public val Update: String,
     public val Export: String,
     public val Edit: String,
+    public val Preview: String,
     public val Delete: String,
     public val Share: String,
     public val ShareFile: String,
