@@ -203,7 +203,11 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	}
 	testCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	executable, err := (kernel.Manager{}).Executable(c.Assets)
+	branch := settings.Kernel
+	if !model.ValidKernel(branch) {
+		branch = model.KernelAlpha
+	}
+	executable, err := (kernel.Manager{}).Executable(c.Root, c.Assets, branch)
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
@@ -222,11 +226,11 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		return model.CoreSpec{}, errors.New("内核校验失败，请检查节点、规则与 Provider")
 	}
 	state := model.State{
-		Kernel: model.KernelAlpha, Phase: model.StartingPhase, ProfileID: p.ID,
+		Kernel: branch, Phase: model.StartingPhase, ProfileID: p.ID,
 		Endpoint: endpoint, Secret: secret, Port: settings.Port, Mode: settings.Network,
 	}
 	return model.CoreSpec{
-		Kernel: model.KernelAlpha, Executable: executable, Config: raw, Home: home, State: state,
+		Kernel: branch, Executable: executable, Config: raw, Home: home, State: state,
 		AllowLAN: settings.AllowLAN, Tunnel: settings.Tunnel, Proxy: settings.Proxy,
 	}, nil
 }

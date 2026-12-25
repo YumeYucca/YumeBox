@@ -51,6 +51,8 @@ var settingsSearchEntries = []settingsSearchEntry{
 	{"tun", "自动路由", "严格路由", []string{"auto-route", "strict-route"}},
 	{"tun", "自动检测出口网卡", "虚拟网卡", []string{"auto-detect-interface"}},
 	{"tun", "DNS 劫持", "排除路由", []string{"dns-hijack", "route-exclude-address", "CIDR"}},
+	{"kernel", "内核版本", "当前内核", []string{"kernel", "mihomo", "alpha", "smart", "内核", "切换"}},
+	{"kernel", "内核下载与管理", "可直接在线下载官方桌面内核，或导入兼容 Clash API 的自定义内核。", []string{"kernel", "download", "mihomo", "smart", "custom", "clash-rs", "下载", "导入", "卸载"}},
 	{"kernel", "内核服务", "管理内核服务", []string{"service", "install", "start", "restart", "repair", "uninstall", "安装", "启动", "重启", "修复", "卸载", "管理员"}},
 	{"controller", "控制其他 Mihomo 实例", "通过外部控制器获取和切换节点，查看连接与流量。不会开放本机控制接口。", []string{"controller", "remote", "远程", "外部"}},
 	{"controller", "控制器地址", "访问密钥", []string{"secret", "url", "密钥"}},

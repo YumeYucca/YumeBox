@@ -17,4 +17,56 @@
 
 package model
 
-const KernelAlpha = "alpha"
+const (
+	KernelAlpha       = "alpha"
+	KernelAlphaLatest = "alpha-latest"
+	KernelRelease     = "release"
+	KernelSmart       = "smart"
+	KernelCustom      = "custom"
+)
+
+// KernelInfo describes one selectable Clash-API-compatible kernel slot.
+type KernelInfo struct {
+	ID        string
+	Name      string
+	Version   string
+	Path      string
+	Available bool
+	Bundled   bool
+	Online    bool
+}
+
+// KernelProgress reports the live stage and byte counts of a kernel download.
+type KernelProgress struct {
+	Stage string
+	Done  int64
+	Total int64
+}
+
+func KnownKernels() []string {
+	return []string{KernelAlpha, KernelAlphaLatest, KernelRelease, KernelSmart, KernelCustom}
+}
+
+func ValidKernel(id string) bool {
+	switch id {
+	case KernelAlpha, KernelAlphaLatest, KernelRelease, KernelSmart, KernelCustom:
+		return true
+	default:
+		return false
+	}
+}
+
+func KernelName(id string) string {
+	switch id {
+	case KernelAlphaLatest:
+		return "Mihomo Alpha (在线)"
+	case KernelRelease:
+		return "Mihomo Stable"
+	case KernelSmart:
+		return "Mihomo Smart"
+	case KernelCustom:
+		return "自定义内核"
+	default:
+		return "Mihomo Alpha"
+	}
+}

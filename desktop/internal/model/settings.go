@@ -99,6 +99,7 @@ type Settings struct {
 	ConnectionSort    int
 	ConnectionDesc    bool
 	Network           string
+	Kernel            string
 	RoutingMode       string
 	Port              int
 	AllowLAN          bool
@@ -132,6 +133,7 @@ func Defaults() Settings {
 		ConnectionSort:    -1,
 		ConnectionDesc:    true,
 		Network:           System,
+		Kernel:            KernelAlpha,
 		Port:              7890,
 		Theme:             "跟随系统",
 		Material:          "none",
@@ -194,6 +196,9 @@ func (s *Settings) Normalize() {
 	}
 	if !ValidNetwork(s.Network) {
 		s.Network = CoreOnly
+	}
+	if !ValidKernel(s.Kernel) {
+		s.Kernel = KernelAlpha
 	}
 	if s.Port < 1 || s.Port > 65535 {
 		s.Port = 7890

@@ -50,11 +50,14 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 	local := runtime.GOOS == "darwin" && st.Mode == model.CoreOnly
 	// An empty library runs a local kernel without a profile ID.
 	validID := local && st.ProfileID == "" || len(st.ProfileID) == 36 && uuid.Validate(st.ProfileID) == nil
-	if spec.Kernel != model.KernelAlpha || st.Mode != model.Tun && !local || st.Kernel != spec.Kernel || !validID {
+	if !model.ValidKernel(spec.Kernel) || st.Mode != model.Tun && !local || st.Kernel != spec.Kernel || !validID {
 		return errors.New("内核服务启动参数无效")
 	}
-	spec.Executable, err = (kernel.Manager{}).Executable(serviceRoot())
+	spec.Executable, err = (kernel.Manager{}).Executable("", serviceRoot(), spec.Kernel)
 	if err != nil {
+		if spec.Kernel != model.KernelAlpha {
+			return errors.New("内核服务未包含所选内核，请在内核设置中修复内核服务或切回 Mihomo Alpha")
+		}
 		return err
 	}
 	var doc map[string]any

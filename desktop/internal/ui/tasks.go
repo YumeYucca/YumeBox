@@ -53,6 +53,7 @@ const (
 	ruleTask
 	connectionTask
 	serviceTask
+	kernelTask
 	geoTask // One bit per entry in geo.Names, starting here.
 )
 

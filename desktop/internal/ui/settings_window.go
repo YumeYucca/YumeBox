@@ -161,7 +161,7 @@ func (a *workspace) settingsView() {
 						case "tun":
 							a.tunnelPage(pal)
 						case "kernel":
-							ui.Dynamic(func() { a.settingsServicePage(pal) })
+							a.settingsServicePage(pal)
 						case "controller":
 							a.controllerPage(pal)
 						case "startup":

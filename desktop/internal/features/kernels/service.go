@@ -28,17 +28,28 @@ import (
 
 type Service struct {
 	catalog     ports.KernelCatalog
+	root        string
 	assets      string
 	core        ports.CoreService
 	control     ports.ServiceControl
 	preferences *settings.Service
 }
 
-func New(catalog ports.KernelCatalog, assets string, core ports.CoreService, control ports.ServiceControl, preferences *settings.Service) *Service {
-	return &Service{catalog: catalog, assets: assets, core: core, control: control, preferences: preferences}
+func New(catalog ports.KernelCatalog, root, assets string, core ports.CoreService, control ports.ServiceControl, preferences *settings.Service) *Service {
+	return &Service{catalog: catalog, root: root, assets: assets, core: core, control: control, preferences: preferences}
 }
 
-func (s *Service) Label() string { return s.catalog.Label(s.assets) }
+func (s *Service) Label(id string) string { return s.catalog.Label(s.root, s.assets, id) }
+
+func (s *Service) List() []model.KernelInfo { return s.catalog.List(s.root, s.assets) }
+
+func (s *Service) Download(ctx context.Context, id string, progress func(model.KernelProgress)) (string, error) {
+	return s.catalog.Download(ctx, s.root, id, progress)
+}
+
+func (s *Service) Import(id, source string) error { return s.catalog.Import(s.root, id, source) }
+
+func (s *Service) Remove(id string) error { return s.catalog.Remove(s.root, id) }
 
 type ServiceAction int
 

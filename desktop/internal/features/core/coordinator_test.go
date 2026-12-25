@@ -113,7 +113,13 @@ func (h *fakeHost) ProxyPending() bool                 { return false }
 
 type fakeCatalog struct{}
 
-func (fakeCatalog) Label(string) string { return "Mihomo Alpha" }
+func (fakeCatalog) Label(string, string, string) string            { return "Mihomo Alpha" }
+func (fakeCatalog) List(string, string) []model.KernelInfo         { return nil }
+func (fakeCatalog) Download(context.Context, string, string, func(model.KernelProgress)) (string, error) {
+	return "", nil
+}
+func (fakeCatalog) Import(string, string, string) error            { return nil }
+func (fakeCatalog) Remove(string, string) error                    { return nil }
 
 func TestCoordinatorReloadPreservesControllerAndAbandonsDead(t *testing.T) {
 	proc := &fakeProc{}

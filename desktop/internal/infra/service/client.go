@@ -24,6 +24,7 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
@@ -95,7 +96,10 @@ func (c *Client) Ping(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	stamp, err := bundleStamp(exe)
+	if resolved, resolveErr := filepath.EvalSymlinks(exe); resolveErr == nil {
+		exe = resolved
+	}
+	stamp, err := bundleStamp(exe, c.UserRoot)
 	if err != nil {
 		return err
 	}

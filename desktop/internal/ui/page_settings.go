@@ -304,7 +304,7 @@ func (a *workspace) settingsAboutPage(pal *palette) {
 			ui.Text(func() string {
 				// The first call starts the background version probe.
 				_ = a.clock.Get()
-				return a.kernels.Label()
+				return a.kernels.Label(a.cfg.Get().Kernel)
 			}).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 6))
 		})
 		showLicense := ui.NewSignal(false)

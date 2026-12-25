@@ -79,7 +79,11 @@ type ProviderController interface {
 }
 
 type KernelCatalog interface {
-	Label(assets string) string
+	Label(root, assets, id string) string
+	List(root, assets string) []model.KernelInfo
+	Download(ctx context.Context, root, id string, progress func(model.KernelProgress)) (string, error)
+	Import(root, id, source string) error
+	Remove(root, id string) error
 }
 
 type ConfigCompiler interface {

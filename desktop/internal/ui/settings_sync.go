@@ -49,9 +49,17 @@ func watchPreference[T comparable](value *Signal[T], save func()) {
 }
 
 func (a *workspace) scheduleSettingsSave() {
+	a.saveSettingsAfter(200 * time.Millisecond)
+}
+
+func (a *workspace) saveSettingsNow() {
+	a.saveSettingsAfter(0)
+}
+
+func (a *workspace) saveSettingsAfter(delay time.Duration) {
 	a.settings.saveGen++
 	gen := a.settings.saveGen
-	a.after(200*time.Millisecond, func() {
+	run := func() {
 		if a.settings.saveGen != gen || a.background.Err() != nil {
 			return
 		}
@@ -83,7 +91,12 @@ func (a *workspace) scheduleSettingsSave() {
 				a.applyPendingNetwork()
 			})
 		})
-	})
+	}
+	if delay <= 0 {
+		run()
+		return
+	}
+	a.after(delay, run)
 }
 
 // A profile switch or service installation can outlast the debounce interval.

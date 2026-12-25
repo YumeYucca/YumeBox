@@ -92,7 +92,7 @@ func elevateAction(action, dataRoot string) error {
 		if resolved, resolveErr := filepath.EvalSymlinks(exe); resolveErr == nil {
 			exe = resolved
 		}
-		stamp, err := bundleStamp(exe)
+		stamp, err := bundleStamp(exe, dataRoot)
 		if err != nil {
 			return err
 		}
@@ -110,8 +110,14 @@ func elevateAction(action, dataRoot string) error {
 			return os.RemoveAll(serviceRoot())
 		}
 		err := removeInstallConfig()
-		// Older service installs also staged a Meta executable.
-		for _, name := range append(serviceBinaries(), kernel.BinaryName("meta")) {
+		// Older service installs also staged a Meta executable; clean optional kernels too.
+		removeNames := append(serviceBinaries(), kernel.BinaryName("meta"))
+		for _, id := range model.KnownKernels() {
+			if id != model.KernelAlpha {
+				removeNames = append(removeNames, kernel.BinaryName(id))
+			}
+		}
+		for _, name := range removeNames {
 			if e := os.Remove(filepath.Join(serviceRoot(), name)); e != nil && !errors.Is(e, os.ErrNotExist) {
 				err = errors.Join(err, e)
 			}
@@ -163,7 +169,9 @@ func bundleFiles(exe string) []string {
 }
 
 // This is a freshness check for updates, independent of IPC authentication.
-func bundleStamp(exe string) (string, error) {
+// Including optional user-installed kernels ensures switching to a newly
+// downloaded kernel in TUN mode automatically prompts to sync serviceRoot.
+func bundleStamp(exe, dataRoot string) (string, error) {
 	stamp := ""
 	for _, src := range bundleFiles(exe) {
 		info, err := os.Lstat(src)
@@ -174,6 +182,26 @@ func bundleStamp(exe string) (string, error) {
 			return "", fmt.Errorf("无效的程序文件 · %s", filepath.Base(src))
 		}
 		stamp += fmt.Sprintf("%d-%d/", info.Size(), info.ModTime().UnixNano())
+	}
+	assets := filepath.Dir(exe)
+	if runtime.GOOS == "darwin" && filepath.Base(assets) == "MacOS" {
+		assets = filepath.Join(filepath.Dir(assets), "Resources")
+	}
+	for _, id := range model.KnownKernels() {
+		if id == model.KernelAlpha {
+			continue
+		}
+		src, err := (kernel.Manager{}).Executable(dataRoot, assets, id)
+		if err != nil {
+			stamp += id + ":none/"
+			continue
+		}
+		info, err := os.Lstat(src)
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			stamp += id + ":none/"
+			continue
+		}
+		stamp += fmt.Sprintf("%s:%d-%d/", id, info.Size(), info.ModTime().UnixNano())
 	}
 	return stamp, nil
 }
@@ -190,6 +218,35 @@ func stageBinaries(exe string, cfg installConfig) (string, error) {
 		}
 		if err := writeFileAtomic(filepath.Join(serviceRoot(), name), data, 0o700); err != nil {
 			return "", fmt.Errorf("安装 %s 失败 · %w", name, err)
+		}
+	}
+	// Stage optional user-imported or bundled kernels into root-owned serviceRoot
+	// only during explicit admin elevation; remove any that are no longer present.
+	assets := filepath.Dir(exe)
+	if runtime.GOOS == "darwin" && filepath.Base(assets) == "MacOS" {
+		assets = filepath.Join(filepath.Dir(assets), "Resources")
+	}
+	for _, id := range model.KnownKernels() {
+		if id == model.KernelAlpha {
+			continue
+		}
+		dst := filepath.Join(serviceRoot(), kernel.BinaryName(id))
+		src, err := (kernel.Manager{}).Executable(cfg.UserRoot, assets, id)
+		if err != nil {
+			_ = os.Remove(dst)
+			continue
+		}
+		info, lstatErr := os.Lstat(src)
+		if lstatErr != nil || !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > 256<<20 {
+			_ = os.Remove(dst)
+			continue
+		}
+		data, err := os.ReadFile(src)
+		if err != nil {
+			return "", err
+		}
+		if err := writeFileAtomic(dst, data, 0o700); err != nil {
+			return "", fmt.Errorf("安装 %s 失败 · %w", filepath.Base(dst), err)
 		}
 	}
 	// Ping trusts this stamp. Publish it only after both replacements succeed.

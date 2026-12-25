@@ -63,6 +63,7 @@ type Coordinator struct {
 	supervisor ports.KernelSupervisor
 	host       ports.HostNetwork
 	catalog    ports.KernelCatalog
+	root       string
 	assets     string
 	current    *instance
 	generation uint64
@@ -73,7 +74,7 @@ func New(compiler ports.ConfigCompiler, supervisor ports.KernelSupervisor, host 
 		log:       openJournal(root),
 		published: State{Phase: Idle},
 		compiler:  compiler, supervisor: supervisor, host: host, catalog: catalog,
-		assets: assets,
+		root: root, assets: assets,
 	}
 }
 
@@ -198,7 +199,7 @@ func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, preferred
 	_, state.Managed = proc.(ports.ManagedProcess)
 	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied, preferredPort: preferred}
 	r.publishState()
-	r.log.record("内核", r.catalog.Label(r.assets)+" 已启动 · "+state.Mode)
+	r.log.record("内核", r.catalog.Label(r.root, r.assets, state.Kernel)+" 已启动 · "+state.Mode)
 	return nil
 }
 

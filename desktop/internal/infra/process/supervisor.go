@@ -61,7 +61,7 @@ func (m *Manager) Cleanup(assets string) {
 	var child childRecord
 	// An upgrade may still need to reap a child left by the old Meta build.
 	if json.Unmarshal(data, &child) != nil || child.PID <= 0 || child.Started <= 0 || child.Owner <= 0 ||
-		(child.Kernel != model.KernelAlpha && child.Kernel != "meta") {
+		(!model.ValidKernel(child.Kernel) && child.Kernel != "meta") {
 		return
 	}
 	if ownerStart := processStart(child.Owner); ownerStart != 0 && ownerStart <= child.Started {

@@ -87,8 +87,11 @@ type workspace struct {
 	editWin        *mygo.Window
 	confirm        *confirmation
 	*monitor
-	geoRev            *Signal[int]
-	subscriptionURL   *Signal[string]
+	geoRev               *Signal[int]
+	kernelList           *Signal[[]model.KernelInfo]
+	kernelProgress       *Signal[kernelDownloadState]
+	kernelProbeScheduled bool
+	subscriptionURL      *Signal[string]
 	resourceQuery     *Signal[string]
 	providerItems     *Signal[providerList]
 	profileDialogOpen *Signal[bool]
@@ -204,6 +207,9 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	if kernelDir != assets {
 		local.Cleanup(kernelDir)
 	}
+	if userKernels := kernel.UserDir(db.RootDir()); userKernels != "" {
+		local.Cleanup(userKernels)
+	}
 	databases := geo.Manager{Root: db.RootDir(), Assets: assets}
 	if err := kernel.Stage(assets, kernelDir); err != nil {
 		cancel()
@@ -255,7 +261,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		secrets:           secretSvc,
 		settingsSvc:       preferences,
 		providersSvc:      providers.New(),
-		kernels:           kernels.New(kernel.Manager{}, kernelDir, core, serviceManager, preferences),
+		kernels:           kernels.New(kernel.Manager{}, db.RootDir(), kernelDir, core, serviceManager, preferences),
 		geo:               databases,
 		serviceProbing:    NewSignal(false),
 		serviceStatus:     NewSignal(model.ServiceStatus{Supported: service.Supported()}),
@@ -281,6 +287,8 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		rev:               NewSignal(uint64(0)),
 		monitor:           newMonitor(cfg),
 		geoRev:            NewSignal(0),
+		kernelList:        NewSignalFunc([]model.KernelInfo(nil), slices.Equal),
+		kernelProgress:    NewSignal(kernelDownloadState{}),
 		subscriptionURL:   NewSignal(""),
 		resourceQuery:     NewSignal(""),
 		providerItems:     NewSignalFunc(providerList{}, sameProviderRows),
