@@ -60,3 +60,26 @@ func TestClientBypassesEnvProxyAndSetsHeaderTimeout(t *testing.T) {
 		t.Fatalf("SetMode failed: %v", err)
 	}
 }
+
+func TestIsCleartextRemote(t *testing.T) {
+	cases := []struct {
+		addr string
+		want bool
+	}{
+		{"http://127.0.0.1:9090", false},
+		{"http://localhost:9090", false},
+		{"http://foo.localhost:9090", false},
+		{"http://[::1]:9090", false},
+		{"https://192.168.1.10:9090", false},
+		{"https://proxy.example.com:9090", false},
+		{"http://192.168.1.10:9090", true},
+		{"http://proxy.example.com:9090", true},
+		{"not-a-url", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := IsCleartextRemote(tc.addr); got != tc.want {
+			t.Errorf("IsCleartextRemote(%q) = %v, want %v", tc.addr, got, tc.want)
+		}
+	}
+}

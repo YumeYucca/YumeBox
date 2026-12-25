@@ -19,11 +19,18 @@ package secrets
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
 
 func AgeKey(id string) string { return "age-" + id }
+
+func ControllerSecretKey(endpoint string) string {
+	sum := sha256.Sum256([]byte(endpoint))
+	return "controller-" + hex.EncodeToString(sum[:16])
+}
 
 type Service struct{ store ports.SecretStore }
 

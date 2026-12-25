@@ -39,13 +39,64 @@ func (a *workspace) controllerAddressChanged() {
 	if c, err := controller.New(a.address.Peek(), ""); err == nil {
 		endpoint = c.Endpoint()
 	}
-	if cfg.ControllerAddress != endpoint {
+	switched := cfg.ControllerAddress != endpoint
+	if switched {
 		// Never send the previous controller's key to a new endpoint.
+		a.secretEdited = false
 		a.secret.Set("")
 		cfg.ControllerAddress = endpoint
 		a.cfg.Set(cfg)
 	}
 	a.controllerChanged()
+	if switched && endpoint != "" {
+		gen := a.controllerGen
+		a.workers.Go(func() {
+			ctx, cancel := context.WithTimeout(a.background, 2*time.Second)
+			defer cancel()
+			stored, err := a.secrets.Get(ctx, secretsvc.ControllerSecretKey(endpoint))
+			if err != nil || stored == "" || a.background.Err() != nil {
+				return
+			}
+			a.update(func() {
+				if a.background.Err() != nil || gen != a.controllerGen || a.secretEdited || a.secret.Peek() != "" {
+					return
+				}
+				a.secret.Set(stored)
+				if a.remote.Peek() {
+					a.controllerChanged()
+				}
+			})
+		})
+	}
+}
+
+func (a *workspace) controllerSecretChanged() {
+	a.secretEdited = true
+	a.secretLoaded = a.cfg.Peek().ControllerAddress
+	a.controllerChanged()
+}
+
+func (a *workspace) loadControllerSecret() {
+	endpoint := a.cfg.Peek().ControllerAddress
+	if endpoint == "" || a.secretEdited || a.secret.Peek() != "" || a.secretLoaded == endpoint {
+		return
+	}
+	a.secretLoaded = endpoint
+	gen := a.controllerGen
+	a.workers.Go(func() {
+		ctx, cancel := context.WithTimeout(a.background, 2*time.Second)
+		defer cancel()
+		stored, err := a.secrets.Get(ctx, secretsvc.ControllerSecretKey(endpoint))
+		if err != nil || stored == "" || a.background.Err() != nil {
+			return
+		}
+		a.update(func() {
+			if a.background.Err() != nil || gen != a.controllerGen || a.secretEdited || a.secret.Peek() != "" || a.cfg.Peek().ControllerAddress != endpoint {
+				return
+			}
+			a.secret.Set(stored)
+		})
+	})
 }
 
 func (a *workspace) controllerChanged() {

@@ -80,6 +80,23 @@ func New(address, secret string) (*Client, error) {
 	}, nil
 }
 
+// IsCleartextRemote reports whether address is a valid HTTP (non-HTTPS)
+// controller URL targeting a non-loopback host.
+func IsCleartextRemote(address string) bool {
+	u, err := url.Parse(strings.TrimSpace(address))
+	if err != nil || !strings.EqualFold(u.Scheme, "http") {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return false
+	}
+	return true
+}
+
 // Open accepts the local controller address written into kernel configs
 // (host:port) as well as a full HTTP(S) URL.
 func Open(address, secret string) (*Client, error) {

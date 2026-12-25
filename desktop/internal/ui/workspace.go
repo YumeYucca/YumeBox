@@ -105,6 +105,8 @@ type workspace struct {
 	restartAttempts   int
 	nextCheck         map[string]time.Time
 	missingKey        map[string]bool
+	secretEdited      bool
+	secretLoaded      string
 	emptyAnims        map[string]*emptyAnim
 }
 
@@ -217,6 +219,27 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	}
 	coreSupervisor := service.NewSupervisor(local, serviceManager)
 	core := engine.New(config.New(db.RootDir(), kernelDir), coreSupervisor, host, kernel.Manager{}, db.RootDir(), kernelDir)
+	secretSvc := secrets.New(mygoadapter.Vault{})
+	remoteSecret := cfg.ControllerSecret
+	secretLoaded := ""
+	if cfg.ControllerAddress != "" && (remoteSecret != "" || cfg.ControllerEnabled) {
+		key := secrets.ControllerSecretKey(cfg.ControllerAddress)
+		vaultCtx, vaultCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if remoteSecret != "" {
+			if secretSvc.Set(vaultCtx, key, remoteSecret) == nil {
+				before := cfg
+				cfg.ControllerSecret = ""
+				_ = db.SaveSettings(before, cfg)
+			}
+			secretLoaded = cfg.ControllerAddress
+		} else if stored, err := secretSvc.Get(vaultCtx, key); err == nil {
+			remoteSecret = stored
+			secretLoaded = cfg.ControllerAddress
+		} else {
+			secretLoaded = cfg.ControllerAddress
+		}
+		vaultCancel()
+	}
 	preferences := settings.New(db, mygoadapter.System{}, cfg)
 	// Keep the saved switches for an explicit Start. Profile reloads use the
 	// session mode, so a subscription update cannot reconnect a paused proxy.
@@ -225,11 +248,11 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		cfg.Network = model.CoreOnly
 	}
 	// Keep the remote credential out of the settings passed to the local core.
-	session := newSession(cfg.ControllerAddress, cfg.ControllerSecret)
+	session := newSession(cfg.ControllerAddress, remoteSecret)
 	cfg.ControllerSecret = ""
 	a := &workspace{
 		clock:             NewSignal(time.Now()),
-		secrets:           secrets.New(mygoadapter.Vault{}),
+		secrets:           secretSvc,
 		settingsSvc:       preferences,
 		providersSvc:      providers.New(),
 		kernels:           kernels.New(kernel.Manager{}, kernelDir, core, serviceManager, preferences),
@@ -262,6 +285,7 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		resourceQuery:     NewSignal(""),
 		providerItems:     NewSignalFunc(providerList{}, sameProviderRows),
 		keys:              make(map[string]string),
+		secretLoaded:      secretLoaded,
 		background:        ctx,
 		shutdown:          cancel,
 	}
@@ -346,12 +370,27 @@ func (a *workspace) theme(cfg model.Settings) {
 	a.invalidate()
 }
 
+func (a *workspace) persistControllerSecret(ctx context.Context, endpoint, secret string, edited bool) string {
+	if endpoint == "" {
+		return ""
+	}
+	key := secrets.ControllerSecretKey(endpoint)
+	if secret == "" {
+		if edited {
+			_ = a.secrets.Delete(ctx, key)
+		}
+		return ""
+	}
+	if err := a.secrets.Set(ctx, key, secret); err == nil {
+		return ""
+	}
+	return secret
+}
+
 func (a *workspace) preferences() model.Settings {
 	cfg := a.cfg.Peek()
 	cfg.ControllerEnabled = a.remote.Peek() && cfg.ControllerAddress != ""
-	if cfg.ControllerAddress != "" {
-		cfg.ControllerSecret = a.secret.Peek()
-	}
+	cfg.ControllerSecret = ""
 	cfg.Order, cfg.Layout = a.order.Peek(), a.layout.Peek()
 	cfg.LogLevel, cfg.EventFilter = a.logsLevel.Peek(), a.logsFilter.Peek()
 	cfg.HideExit = a.hideExit.Peek()
@@ -364,7 +403,11 @@ func (a *workspace) preferences() model.Settings {
 func (a *workspace) close() {
 	a.shutdown()
 	a.workers.Wait()
-	if err := a.settingsSvc.Save(context.Background(), a.settings.saveGen+1, a.preferences()); err != nil {
+	next := a.preferences()
+	vaultCtx, vaultCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	next.ControllerSecret = a.persistControllerSecret(vaultCtx, next.ControllerAddress, a.secret.Peek(), a.secretEdited)
+	vaultCancel()
+	if err := a.settingsSvc.Save(context.Background(), a.settings.saveGen+1, next); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
 	if err := a.core.Stop(); err != nil {

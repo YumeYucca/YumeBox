@@ -21,6 +21,7 @@ import (
 	"strconv"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/settings"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/resources"
 
@@ -159,6 +160,9 @@ func (a *workspace) settingsStartupPage(pal *palette) {
 }
 
 func (a *workspace) controllerPage(pal *palette) {
+	if ep := a.cfg.Peek().ControllerAddress; ep != "" && !a.secretEdited && a.secret.Peek() == "" && a.secretLoaded != ep {
+		a.after(0, a.loadControllerSecret)
+	}
 	label := a.tr("控制其他 Mihomo 实例")
 	connecting := func() bool { return !a.remote.Get() && a.running(remoteTask) }
 	invalid := func() bool { return a.cfg.Get().ControllerAddress == "" }
@@ -182,13 +186,20 @@ func (a *workspace) controllerPage(pal *palette) {
 			})
 		})
 	})
-	settingsGroup(pal, "", a.tr("地址和密钥自动保存在本机数据库中。开启后，修改地址或密钥会自动重连。"), func() {
+	settingsGroup(pal, "", a.tr("访问密钥优先保存在系统钥匙串中。开启后，修改地址或密钥会自动重连。"), func() {
 		settingRow(pal, a.tr("控制器地址"), "", func() {
 			textField("address", a.address, "http://127.0.0.1:9090", 300, pal, a.controllerAddressChanged).Disabled(connecting)
 		})
 		settingRow(pal, a.tr("访问密钥"), "", func() {
-			secureField("secret", a.secret, a.tr("访问密钥"), 300, pal, a.controllerChanged).Disabled(connecting)
+			secureField("secret", a.secret, a.tr("访问密钥"), 300, pal, a.controllerSecretChanged).Disabled(connecting)
 		})
+	})
+	ui.Dynamic(func() {
+		if controller.IsCleartextRemote(a.address.Get()) {
+			ui.Text(a.tr("当前控制器地址使用明文 HTTP，密钥和数据可能在网络中暴露，建议改用 HTTPS 或 SSH 隧道。")).Style(
+				s.FontSize(fontPx(12.5)), s.TextColor(pal.attention), s.LineHeight(1.4), s.Padding(0, 4),
+			)
+		}
 	})
 	ui.Dynamic(func() {
 		message := a.controllerError.Get()

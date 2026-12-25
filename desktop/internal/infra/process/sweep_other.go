@@ -15,7 +15,7 @@
 //
 // Copyright (c)  YumeYucca 2025 - Present
 
-//go:build !windows && !linux
+//go:build !windows && !linux && !darwin
 
 package process
 

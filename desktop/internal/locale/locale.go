@@ -96,24 +96,51 @@ func loadCatalogs() map[string]map[string]string {
 	return out
 }
 
-func systemLanguage() string {
-	for _, key := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		name := strings.ToLower(strings.ReplaceAll(os.Getenv(key), "-", "_"))
-		if name == "" {
+func parseLocaleTag(raw string) (string, bool) {
+	name := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(raw), "-", "_"))
+	if i := strings.IndexAny(name, ".@"); i >= 0 {
+		name = name[:i]
+	}
+	if name == "" || name == "c" || name == "posix" {
+		return "", false
+	}
+	switch {
+	case strings.HasPrefix(name, "zh_tw"), strings.HasPrefix(name, "zh_hk"), strings.HasPrefix(name, "zh_mo"), strings.HasPrefix(name, "zh_hant"):
+		return "ZhHant", true
+	case strings.HasPrefix(name, "ja"):
+		return "Ja", true
+	case strings.HasPrefix(name, "ru"):
+		return "Ru", true
+	case strings.HasPrefix(name, "zh"):
+		return "Zh", true
+	default:
+		return "En", true
+	}
+}
+
+func parseAppleLanguages(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || line == "(" || line == ")" {
 			continue
 		}
-		switch {
-		case strings.HasPrefix(name, "zh_tw"), strings.HasPrefix(name, "zh_hk"), strings.HasPrefix(name, "zh_hant"):
-			return "ZhHant"
-		case strings.HasPrefix(name, "ja"):
-			return "Ja"
-		case strings.HasPrefix(name, "ru"):
-			return "Ru"
-		case strings.HasPrefix(name, "zh"):
-			return "Zh"
-		default:
-			return "En"
+		line = strings.TrimRight(line, ",")
+		line = strings.Trim(line, `"`)
+		if line != "" {
+			return line
 		}
+	}
+	return ""
+}
+
+func systemLanguage() string {
+	for _, key := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		if code, ok := parseLocaleTag(os.Getenv(key)); ok {
+			return code
+		}
+	}
+	if code, ok := parseLocaleTag(platformLocale()); ok {
+		return code
 	}
 	return "Zh"
 }

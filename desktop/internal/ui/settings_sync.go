@@ -56,7 +56,10 @@ func (a *workspace) scheduleSettingsSave() {
 			return
 		}
 		next := a.preferences()
+		secret := a.secret.Peek()
+		edited := a.secretEdited
 		a.workers.Go(func() {
+			next.ControllerSecret = a.persistControllerSecret(a.background, next.ControllerAddress, secret, edited)
 			err := a.settingsSvc.Save(a.background, gen, next)
 			a.update(func() {
 				if gen != a.settings.saveGen || a.background.Err() != nil {
