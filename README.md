@@ -3,10 +3,9 @@
 
 # YumeBox
 
-**High performance.**<br>
-**Clean design.**
+**High performance. Clean design.**
 
-An open-source proxy client with a modern interface. Switch between Mihomo and three Rust cores on Android.
+YumeBox uses Mihomo by default. On Android, you can also choose from three Rust cores — Concord, clash-rs and meow-rs.
 
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Android docs](https://yumebox.yumeyuka.moe/en/guide/quickstart) · [Desktop docs](https://yumebox.yumeyuka.moe/en/guide/desktop) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 

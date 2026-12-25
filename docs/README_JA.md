@@ -3,10 +3,9 @@
 
 # YumeBox
 
-**高性能なプロキシを**<br>
-**美しい UI で。**
+**高性能なプロキシを、美しい UI で。**
 
-モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。
+標準のコアは Mihomo です。Android 版では Rust 製の Concord、clash-rs、meow-rs も選べます。
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版ガイド](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版ガイド](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 

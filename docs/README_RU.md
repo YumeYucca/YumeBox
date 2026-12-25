@@ -3,10 +3,9 @@
 
 # YumeBox
 
-**Быстрый прокси.**<br>
-**Чистый дизайн.**
+**Быстрый прокси. Чистый дизайн.**
 
-Прокси-клиент с открытым кодом и современным интерфейсом. На Android можно выбирать между Mihomo и тремя ядрами на Rust.
+По умолчанию YumeBox использует Mihomo. На Android также доступны три ядра на Rust — Concord, clash-rs и meow-rs.
 
 **[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Руководство для Android](https://yumebox.yumeyuka.moe/ru/guide/quickstart) · [Руководство для ПК](https://yumebox.yumeyuka.moe/ru/guide/desktop) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 
