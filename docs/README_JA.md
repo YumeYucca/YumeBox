@@ -5,7 +5,7 @@
 
 **高性能なプロキシを、美しい UI で。**
 
-Mihomo をベースに、Android 版では Rust 製の 3 つのコア（Concord、clash-rs、meow-rs）も選べます。
+Android 版では、VpnService、TUN、eBPF のどのモードでも、独立したプロセスで動くネイティブバイナリがパケットを直接転送します。パケットは JVM を経由せず、コアの終了時に OS がメモリを回収します。Mihomo の各ブランチやフォークも、Concord、clash-rs、meow-rs などの Rust 製コアも、共通のインターフェースで利用できます。
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版ガイド](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版ガイド](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 

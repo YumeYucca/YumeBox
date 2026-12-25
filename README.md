@@ -5,7 +5,7 @@
 
 **High performance. Clean design.**
 
-Built on Mihomo, with three Rust alternatives on Android — Concord, clash-rs and meow-rs.
+On Android, a standalone native binary forwards traffic directly in VpnService, TUN and eBPF modes. Packets bypass the JVM, and Android reclaims the core’s memory when its process exits. The same interface supports Mihomo branches and forks alongside Rust cores like Concord, clash-rs and meow-rs.
 
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Android docs](https://yumebox.yumeyuka.moe/en/guide/quickstart) · [Desktop docs](https://yumebox.yumeyuka.moe/en/guide/desktop) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 

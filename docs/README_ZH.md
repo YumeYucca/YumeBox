@@ -5,7 +5,7 @@
 
 **高性能代理客户端，也可以很好看**
 
-基于 Mihomo，但不止一种选择。Android 版还支持 Concord、clash-rs 和 meow-rs 三款 Rust 内核。
+在 Android 上，VpnService、TUN 和 eBPF 三种模式都由独立运行的原生二进制内核直接转发流量。数据包不经过 JVM，内核进程退出时，系统自动回收它占用的内存。Mihomo 的不同分支与 Concord、clash-rs、meow-rs 等 Rust 内核都通过同一套接口接入。
 
 **[下载](https://yumebox.yumeyuka.moe/download)** · [Android 文档](https://yumebox.yumeyuka.moe/guide/quickstart) · [桌面端文档](https://yumebox.yumeyuka.moe/guide/desktop) · [更新日志](https://yumebox.yumeyuka.moe/update/history)
 

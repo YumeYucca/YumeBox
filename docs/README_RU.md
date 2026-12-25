@@ -5,7 +5,7 @@
 
 **Быстрый прокси. Чистый дизайн.**
 
-В основе YumeBox — Mihomo. На Android можно также выбрать одно из трёх ядер на Rust — Concord, clash-rs или meow-rs.
+На Android в режимах VpnService, TUN и eBPF трафик обрабатывает нативное ядро в отдельном процессе. Пакеты идут в обход JVM, а при завершении процесса система освобождает память ядра. Через единый интерфейс подключаются разные ветки и форки Mihomo, а также ядра на Rust, включая Concord, clash-rs и meow-rs.
 
 **[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Руководство для Android](https://yumebox.yumeyuka.moe/ru/guide/quickstart) · [Руководство для ПК](https://yumebox.yumeyuka.moe/ru/guide/desktop) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 
