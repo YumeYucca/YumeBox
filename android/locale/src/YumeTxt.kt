@@ -6654,42 +6654,29 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val DownloadSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSummary
+            public val RemoteTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.RemoteTitle
 
             @androidx.compose.runtime.Composable
-            public fun DownloadSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSummary
+            public fun RemoteTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.RemoteTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSummary,
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.RemoteTitle,
                         *args,
                     )
 
-            public val SelectionSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SelectionSummary
+            public val Selection: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Selection
 
             @androidx.compose.runtime.Composable
-            public fun SelectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SelectionSummary
+            public fun Selection(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Selection
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.SelectionSummary,
-                        *args,
-                    )
-
-            public val DownloadSelection: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSelection
-
-            @androidx.compose.runtime.Composable
-            public fun DownloadSelection(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSelection
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.DownloadSelection,
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Selection,
                         *args,
                     )
 
@@ -6849,42 +6836,16 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val UninstallSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallSummary
+            public val Uninstalling: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Uninstalling
 
             @androidx.compose.runtime.Composable
-            public fun UninstallSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallSummary
+            public fun Uninstalling(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Uninstalling
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallSummary,
-                        *args,
-                    )
-
-            public val NoDownloads: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.NoDownloads
-
-            @androidx.compose.runtime.Composable
-            public fun NoDownloads(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.NoDownloads
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.NoDownloads,
-                        *args,
-                    )
-
-            public val UninstallConfirm: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallConfirm
-
-            @androidx.compose.runtime.Composable
-            public fun UninstallConfirm(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallConfirm
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.UninstallConfirm,
+                        YumeLocaleManager.activeStrings.NetworkSettings.Kernel.Uninstalling,
                         *args,
                     )
 

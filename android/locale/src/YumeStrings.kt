@@ -908,9 +908,8 @@ public data class YumeStrings_NetworkSettings_TunOptions(
 
 public data class YumeStrings_NetworkSettings_Kernel(
     public val VersionTitle: String,
-    public val DownloadSummary: String,
-    public val SelectionSummary: String,
-    public val DownloadSelection: String,
+    public val RemoteTitle: String,
+    public val Selection: String,
     public val PreferredChannel: String,
     public val ActiveTitle: String,
     public val ControlChannelTitle: String,
@@ -923,9 +922,7 @@ public data class YumeStrings_NetworkSettings_Kernel(
     public val Installing: String,
     public val DownloadTitle: String,
     public val UninstallTitle: String,
-    public val UninstallSummary: String,
-    public val NoDownloads: String,
-    public val UninstallConfirm: String,
+    public val Uninstalling: String,
     public val UninstallButton: String,
     public val UninstallFailed: String,
     public val FetchFailed: String,

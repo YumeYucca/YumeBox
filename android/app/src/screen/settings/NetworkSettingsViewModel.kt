@@ -80,12 +80,11 @@ class NetworkSettingsViewModel(
     private val _kernels = MutableStateFlow<List<KernelManager.Kernel>>(emptyList())
     private var kernelFetchJob: kotlinx.coroutines.Job? = null
     private val _kernelOperation = MutableStateFlow<KernelOperation?>(null)
-    private val _kernelFailure = MutableStateFlow<KernelFailure?>(null)
+    private val _kernelFetchFailed = MutableStateFlow(false)
     private val _activeKernelId = MutableStateFlow(KernelManager.BUNDLED_ALPHA_ID)
-    private val _installedKernels = MutableStateFlow<List<InstalledKernelUi>>(emptyList())
-    private val _uninstalling = MutableStateFlow(false)
+    private val _installedKernels = MutableStateFlow<List<KernelItem>>(emptyList())
     private val kernelBusy: Boolean
-        get() = _kernelOperation.value != null || _uninstalling.value
+        get() = _kernelOperation.value != null
 
     /** Every network/Tun field, root/eBPF availability, and the kernel picker as one screen state. */
     override val uiState: StateFlow<NetworkSettingsUiState> =
@@ -95,24 +94,22 @@ class NetworkSettingsViewModel(
                 combine(
                     _kernels,
                     _kernelOperation,
-                    _kernelFailure,
+                    _kernelFetchFailed,
                     _activeKernelId,
                     _installedKernels,
-                ) { availableKernels, operation, failure, active, installed ->
-                    KernelUiSelection(availableKernels, operation, failure, active, installed)
+                ) { availableKernels, operation, fetchFailed, active, installed ->
+                    KernelUiSelection(availableKernels, operation, fetchFailed, active, installed)
                 },
-                _uninstalling,
-            ) { network, availability, kernel, uninstalling ->
+            ) { network, availability, kernel ->
                 NetworkSettingsUiState(
                     network = network,
                     rootAvailable = availability.first,
                     ebpfAvailable = availability.second,
                     kernels = kernel.kernels,
                     kernelOperation = kernel.operation,
-                    kernelFailure = kernel.failure,
+                    kernelFetchFailed = kernel.fetchFailed,
                     activeKernelId = kernel.active,
                     installedKernels = kernel.installed,
-                    uninstalling = uninstalling,
                 )
             }
             .stateInWhileSubscribed(
@@ -207,7 +204,7 @@ class NetworkSettingsViewModel(
     fun refreshKernels() {
         if (kernelBusy) return
         _kernelOperation.value = KernelOperation.Fetch
-        _kernelFailure.value = null
+        _kernelFetchFailed.value = false
         kernelFetchJob = viewModelScope.launch {
             try {
                 runCatchingCancellable {
@@ -220,7 +217,7 @@ class NetworkSettingsViewModel(
                 }
                     .onFailure {
                         _kernels.value = emptyList()
-                        _kernelFailure.value = KernelFailure.Fetch
+                        _kernelFetchFailed.value = true
                     }
             } finally {
                 _kernelOperation.value = null
@@ -228,49 +225,33 @@ class NetworkSettingsViewModel(
         }
     }
 
-    fun downloadKernels(ids: Set<String>, onFinished: (Boolean) -> Unit = {}) {
+    fun applyKernelAction(action: KernelAction, ids: Set<String>, onFinished: (Boolean) -> Unit) {
         if (kernelBusy || ids.isEmpty()) return
-        val selected = _kernels.value.filter { it.id in ids }
-        if (selected.isEmpty()) return
-        viewModelScope.launch {
-            _kernelFailure.value = null
-            val result =
-                try {
-                    runCatchingCancellable {
-                        selected.forEachIndexed { index, kernel ->
-                            _kernelOperation.value = KernelOperation.Install(kernel.id, index + 1, selected.size)
-                            withContext(Dispatchers.IO) {
-                                kernelManager.install(getApplication(), kernel)
-                            }
-                        }
-                    }
-                        .onFailure { _kernelFailure.value = KernelFailure.Download }
-                        .also { refreshInstalledKernels() }
-                } finally {
-                    _kernelOperation.value = null
-                }
-            onFinished(result.isSuccess)
-        }
-    }
-
-    fun uninstallKernel(id: String, onFinished: (Boolean) -> Unit) {
-        if (
-            kernelBusy ||
-                id == _activeKernelId.value ||
-                id == KernelManager.BUNDLED_ALPHA_ID ||
-                _installedKernels.value.none { it.id == id }
-        ) {
+        val downloads = _kernels.value.associateBy { it.id }
+        val valid =
+            when (action) {
+                KernelAction.Download -> ids.all { it in downloads }
+                KernelAction.Uninstall ->
+                    _activeKernelId.value !in ids && ids.all { id -> _installedKernels.value.any { it.id == id } }
+            }
+        if (!valid || KernelManager.BUNDLED_ALPHA_ID in ids) {
             onFinished(false)
             return
         }
-        _uninstalling.value = true
         viewModelScope.launch {
             val result =
                 try {
-                    runCatchingCancellable { kernelManager.uninstall(getApplication(), id) }
-                        .also { refreshInstalledKernels() }
+                    runCatchingCancellable {
+                        ids.forEachIndexed { index, id ->
+                            _kernelOperation.value = KernelOperation.Batch(id, index + 1, ids.size)
+                            when (action) {
+                                KernelAction.Download -> kernelManager.install(getApplication(), downloads.getValue(id))
+                                KernelAction.Uninstall -> kernelManager.uninstall(getApplication(), id)
+                            }
+                        }
+                    }.also { refreshInstalledKernels() }
                 } finally {
-                    _uninstalling.value = false
+                    _kernelOperation.value = null
                 }
             onFinished(result.isSuccess)
         }
@@ -362,14 +343,20 @@ class NetworkSettingsViewModel(
             withContext(Dispatchers.IO) {
                 val context = getApplication<Application>()
                 kernelManager.installedKernelIds(context).map { id ->
-                    InstalledKernelUi(
+                    KernelItem(
                         id = id,
                         name = kernelManager.installedName(context, id),
                         commit = kernelManager.installedCommit(context, id),
+                        sizeBytes = kernelManager.libraryFile(context, id).length(),
                     )
                 }
             }
     }
+}
+
+enum class KernelAction {
+    Download,
+    Uninstall,
 }
 
 sealed interface KernelOperation {
@@ -377,19 +364,15 @@ sealed interface KernelOperation {
 
     data object Select : KernelOperation
 
-    data class Install(val id: String, val position: Int, val total: Int) : KernelOperation
+    data class Batch(val id: String, val position: Int, val total: Int) : KernelOperation
 }
 
-enum class KernelFailure {
-    Fetch,
-    Download,
-}
-
-/** An installed kernel as the settings list shows it: identity, display name, source commit. */
-data class InstalledKernelUi(
+/** The picker shows the archive size for downloads and the installed size for removals. */
+data class KernelItem(
     val id: String,
     val name: String,
     val commit: String?,
+    val sizeBytes: Long,
 )
 
 data class NetworkSettingsUiState(
@@ -398,10 +381,9 @@ data class NetworkSettingsUiState(
     val ebpfAvailable: Boolean = false,
     val kernels: List<KernelManager.Kernel> = emptyList(),
     val kernelOperation: KernelOperation? = null,
-    val kernelFailure: KernelFailure? = null,
+    val kernelFetchFailed: Boolean = false,
     val activeKernelId: String = KernelManager.BUNDLED_ALPHA_ID,
-    val installedKernels: List<InstalledKernelUi> = emptyList(),
-    val uninstalling: Boolean = false,
+    val installedKernels: List<KernelItem> = emptyList(),
     override val isLoading: Boolean = false,
     override val error: String? = null,
     override val message: String? = null,
@@ -422,7 +404,7 @@ data class NetworkSettingsUiState(
         get() = network.tun
 
     val kernelBusy: Boolean
-        get() = kernelOperation != null || uninstalling
+        get() = kernelOperation != null
 
     val kernelMutating: Boolean
         get() = kernelBusy && kernelOperation != KernelOperation.Fetch
@@ -437,7 +419,7 @@ data class NetworkSettingsUiState(
 private data class KernelUiSelection(
     val kernels: List<KernelManager.Kernel>,
     val operation: KernelOperation?,
-    val failure: KernelFailure?,
+    val fetchFailed: Boolean,
     val active: String,
-    val installed: List<InstalledKernelUi>,
+    val installed: List<KernelItem>,
 )
