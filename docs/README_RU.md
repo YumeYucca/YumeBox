@@ -5,7 +5,7 @@
 
 **Быстрый прокси. Чистый дизайн.**
 
-На Android в режимах VpnService, TUN и eBPF трафик обрабатывает нативное ядро в отдельном процессе. Пакеты идут в обход JVM, а при завершении процесса система освобождает память ядра. Через единый интерфейс подключаются разные ветки и форки Mihomo, а также ядра на Rust, включая Concord, clash-rs и meow-rs.
+За пересылку трафика напрямую отвечает нативное ядро. Оно работает отдельно от клиента, поэтому YumeBox поддерживает разные ветки и форки Mihomo, а также сторонние ядра на Rust. На Android режимы VPN Service, TUN и eBPF используют нативный код для стабильной работы с низким потреблением памяти даже при длительных сеансах.
 
 **[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Руководство для Android](https://yumebox.yumeyuka.moe/ru/guide/quickstart) · [Руководство для ПК](https://yumebox.yumeyuka.moe/ru/guide/desktop) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 

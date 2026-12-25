@@ -5,7 +5,7 @@
 
 **高性能代理客户端，也可以很好看**
 
-在 Android 上，VpnService、TUN 和 eBPF 三种模式都由独立运行的原生二进制内核直接转发流量。数据包不经过 JVM，内核进程退出时，系统自动回收它占用的内存。Mihomo 的不同分支与 Concord、clash-rs、meow-rs 等 Rust 内核都通过同一套接口接入。
+流量转发由原生二进制直接驱动。客户端与内核解耦，兼容各类 Mihomo 分支及第三方 Rust 内核。从 VPN Service 到 TUN 与 eBPF，Android 版均采用原生实现，兼顾持续稳定的转发性能与低内存占用。
 
 **[下载](https://yumebox.yumeyuka.moe/download)** · [Android 文档](https://yumebox.yumeyuka.moe/guide/quickstart) · [桌面端文档](https://yumebox.yumeyuka.moe/guide/desktop) · [更新日志](https://yumebox.yumeyuka.moe/update/history)
 

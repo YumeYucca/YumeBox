@@ -5,7 +5,7 @@
 
 **高性能なプロキシを、美しい UI で。**
 
-Android 版では、VpnService、TUN、eBPF のどのモードでも、独立したプロセスで動くネイティブバイナリがパケットを直接転送します。パケットは JVM を経由せず、コアの終了時に OS がメモリを回収します。Mihomo の各ブランチやフォークも、Concord、clash-rs、meow-rs などの Rust 製コアも、共通のインターフェースで利用できます。
+ネイティブバイナリがトラフィックを直接転送します。クライアントとコアを分離した設計で、Mihomo の各種ブランチやフォーク、サードパーティ製の Rust コアに対応。Android 版では VPN Service、TUN、eBPF のすべてにネイティブの転送処理を採用し、長時間の利用でもメモリ消費を抑えながら安定した性能を保ちます。
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [Android 版ガイド](https://yumebox.yumeyuka.moe/ja/guide/quickstart) · [デスクトップ版ガイド](https://yumebox.yumeyuka.moe/ja/guide/desktop) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 
