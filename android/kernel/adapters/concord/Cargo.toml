@@ -31,6 +31,9 @@ mio = { path = "../../sources/concord/vendor/mio" }
 tokio = { path = "../../sources/concord/vendor/tokio" }
 rustls = { path = "../../sources/concord/vendor/rustls" }
 
+[patch."https://github.com/EasyTier/EasyTier"]
+easytier-proto = { path = "../../sources/concord/vendor/easytier-proto" }
+
 [profile.release]
 opt-level = "z"
 lto = "thin"

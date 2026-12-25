@@ -526,6 +526,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
             let apply = ConfigApplyParams {
                 source: ApplySource::Whole {
                     path: config_path_text,
+                    sha256: None,
                     setup: ApplySetup {
                         host: Some(HostSettings {
                             // Absent fields keep the previous apply. IPC-only launches must close TCP.
