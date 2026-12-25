@@ -400,14 +400,7 @@ class YumePackagingPlugin : Plugin<Project> {
                         task.allowUnsigned.set(allowUnsigned)
                         task.rootPath.set(project.rootDir.absolutePath)
                         task.kernelChannel.set(project.providers.gradleProperty("kernel.channel").orElse(""))
-                        val signedApk = app.layout.buildDirectory.file("outputs/apk/$variant/app-$variant.apk")
-                        val unsignedApk =
-                            app.layout.buildDirectory.file("outputs/apk/$variant/app-$variant-unsigned.apk")
-                        task.apk.set(
-                            project.providers.provider {
-                                if (signedApk.get().asFile.isFile) signedApk.get() else unsignedApk.get()
-                            }
-                        )
+                        task.apkDirectory.set(app.layout.buildDirectory.dir("outputs/apk/$variant"))
                         task.coordinatesFile.set(runtimeCoordinates.flatMap { it.outputFile })
                         if (variant == "release") {
                             val pack = project.project(":pack")
@@ -445,7 +438,7 @@ abstract class PackageApkTask : DefaultTask() {
 
     @get:Input abstract val kernelChannel: Property<String>
 
-    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val apk: RegularFileProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val apkDirectory: DirectoryProperty
 
     @get:Optional @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val loaderAar: RegularFileProperty
 
@@ -471,11 +464,12 @@ abstract class PackageApkTask : DefaultTask() {
                     val parts = value.split(':')
                     Coordinate(parts[0], parts[1], parts[2])
                 }
+        val apk = apkDirectory.asFileTree.matching { it.include("*.apk") }.singleFile
         packageCompiledApk(
             File(rootPath.get()),
             variant.get(),
             allowUnsigned.get(),
-            CompiledAndroidOutput(apk.get().asFile, loaderAar.orNull?.asFile, coordinates),
+            CompiledAndroidOutput(apk, loaderAar.orNull?.asFile, coordinates),
         )
     }
 }
