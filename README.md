@@ -5,8 +5,6 @@
 
 **High performance. Clean design.**
 
-Our custom shell lets native binaries forward traffic without tying YumeBox to a single core. It supports any Mihomo branch or fork, as well as Rust rewrites. From VPN Service to TUN and eBPF, native code handles the entire traffic path. Strict process isolation keeps the client available even under extreme conditions — as long as the core stays up, the client never goes down.
-
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Android docs](https://yumebox.yumeyuka.moe/en/guide/quickstart) · [Desktop docs](https://yumebox.yumeyuka.moe/en/guide/desktop) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 
 **English** · [简体中文](docs/README_ZH.md) · [日本語](docs/README_JA.md) · [Русский](docs/README_RU.md)
@@ -14,6 +12,12 @@ Our custom shell lets native binaries forward traffic without tying YumeBox to a
 </div>
 
 ![YumeBox on macOS and Android](docs/preview.png)
+
+## What makes YumeBox fast?
+
+On Android, a native binary forwards traffic in a separate process. Once `VpnService` creates the virtual network interface, it passes the file descriptor to the proxy core, which reads and writes packets directly. In TUN mode, the core creates the interface and configures routing itself. In eBPF mode, a program in the Linux kernel redirects traffic. All three modes keep individual packets out of the JVM, avoiding the extra copies and context switches that would add latency and consume CPU time.
+
+YumeBox’s custom shell loads proxy cores through a common application binary interface (ABI). Adapters handle the differences between Mihomo variants and Rust implementations such as Concord, clash-rs and meow-rs. The client needs no core-specific forwarding logic. The system reclaims the core’s memory when its process exits. A core crash interrupts forwarding, but the client’s main process can keep running.
 
 | Platform | Release | Key features |
 | --- | --- | --- |
