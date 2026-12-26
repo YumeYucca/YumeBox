@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -141,6 +142,41 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	}
 	click("连接")
 	awaitPanelText(t, v, "运行模式")
+}
+
+func TestDashboardCoreStatusAndDNS(t *testing.T) {
+	var queries atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/version":
+			fmt.Fprint(w, `{"version":"test-core"}`)
+		case "/dns/query":
+			queries.Add(1)
+			if r.Method != http.MethodGet || r.URL.Query().Get("name") != "test.example" || r.URL.Query().Get("type") != "A" {
+				t.Errorf("unexpected DNS request %s %s", r.Method, r.URL)
+			}
+			fmt.Fprint(w, `{"Status":0,"Answer":[{"type":1,"TTL":60,"data":"192.0.2.10"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	a := panelTestSession(t, server.URL)
+	a.data.Set(proxyPageSnapshot("old"))
+	a.metrics.Set(&traffic.Metrics{Memory: 32 << 20})
+	view := proxyPageView(func() { scrollPage(a.dashboard) })
+	defer view.Close()
+	awaitPanelText(t, view, "内核版本  test-core")
+	awaitPanelText(t, view, "内存 32.0 MiB")
+	panelClick(t, view, "查询")
+	awaitPanelText(t, view, "请输入域名，例如 example.org")
+	panelClick(t, view, "查询域名")
+	view.Type("test.example")
+	panelClick(t, view, "查询")
+	awaitPanelText(t, view, "A  192.0.2.10  ·  TTL 60 s")
+	if queries.Load() != 1 {
+		t.Fatalf("queries = %d", queries.Load())
+	}
 }
 
 func TestLateControllerResults(t *testing.T) {

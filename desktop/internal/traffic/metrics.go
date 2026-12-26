@@ -34,6 +34,7 @@ type sample struct {
 
 type Metrics struct {
 	UploadTotal, DownloadTotal int64
+	Memory                     int64
 	Connections                []connection.Record
 	Closed                     []connection.Record `json:"-"`
 	Rate                       `json:"-"`

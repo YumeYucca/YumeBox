@@ -20,6 +20,7 @@ package pages
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
@@ -43,13 +44,59 @@ type proxyPageRow struct {
 
 func (a *session) proxiesPage() {
 	query, order := ui.NewSignal(""), ui.NewSignal("原始顺序")
+	hideTimeout := ui.NewSignal(false)
 	expanded := ui.NewSet[string]()
 	scroll := ui.NewScrollState()
 	probes := proxyPageProbes{session: a, ctx: a.pageContext(), pending: ui.NewSet[proxy.Member]()}
 	ui.Watch(func() [2]string { return [2]string{query.Get(), order.Get()} }, func(_, _ [2]string) { scroll.ScrollTo(0, 0) })
+	ui.Watch(hideTimeout.Get, func(_, _ bool) { scroll.ScrollTo(0, 0) })
+	rows := ui.NewMemoFunc(func() []proxyPageRow {
+		snap := a.data.Get()
+		term, sort := strings.ToLower(strings.TrimSpace(query.Get())), order.Get()
+		hide := hideTimeout.Get()
+		var items []proxyPageRow
+		for _, group := range snap.Groups {
+			parent := snap.Proxies[group]
+			members := panel.Members(snap, group, term, sort)
+			if hide {
+				// The default order may share the controller's slice. Keep
+				// untested nodes so the user can still probe them.
+				members = slices.DeleteFunc(slices.Clone(members), func(member proxy.Member) bool {
+					node := snap.Proxies[string(member)]
+					return len(node.History) > 0 && node.Delay() <= 0
+				})
+			}
+			if term != "" && len(members) == 0 && !strings.Contains(strings.ToLower(group), term) {
+				continue
+			}
+			foldable := term == "" && len(members) > proxyPageCollapsed
+			open := !foldable || expanded.Has(group)
+			items = append(items, proxyPageRow{key: proxyPageKey{group: group}, kind: parent.Type, foldable: foldable, open: open, empty: len(parent.All) == 0})
+			if !open {
+				members = members[:proxyPageCollapsed]
+			}
+			for _, member := range members {
+				items = append(items, proxyPageRow{key: proxyPageKey{group, member}, kind: parent.Type})
+			}
+		}
+		return items
+	}, nil)
+	fold := ui.NewMemo(func() string {
+		label := ""
+		for _, item := range rows.Get() {
+			if item.foldable {
+				if !item.open {
+					return "全部展开"
+				}
+				label = "全部收起"
+			}
+		}
+		return label
+	})
 	ui.Row().Style(row, s.NoShrink(true)).Children(func() {
 		ui.TextInput(query).Label("搜索代理组或节点").Placeholder("搜索代理组或节点").Style(s.Grow(1), s.MinWidth(145), s.Height(36))
 		ui.Select(order, []string{"原始顺序", "按名称", "按延迟"}).Label("排序").Style(s.Width(120), s.MaxWidth(s.Fill))
+		ui.Toggle(hideTimeout, "隐藏超时")
 		ui.Button("全部测速").Disabled(func() bool {
 			snap := a.data.Get()
 			for _, name := range snap.Groups {
@@ -66,29 +113,17 @@ func (a *session) proxiesPage() {
 			}
 			probes.enqueue(members)
 		})
+		ui.Show(func() bool { return fold.Get() != "" }, func() {
+			ui.Button(fold.Get).OnClick(func() {
+				if fold.Peek() == "全部展开" {
+					expanded.Replace(a.data.Peek().Groups...)
+				} else {
+					expanded.Clear()
+				}
+				scroll.ScrollTo(0, 0)
+			})
+		})
 	})
-	rows := ui.NewMemoFunc(func() []proxyPageRow {
-		snap := a.data.Get()
-		term, sort := strings.ToLower(strings.TrimSpace(query.Get())), order.Get()
-		var items []proxyPageRow
-		for _, group := range snap.Groups {
-			parent := snap.Proxies[group]
-			members := panel.Members(snap, group, term, sort)
-			if term != "" && len(members) == 0 && !strings.Contains(strings.ToLower(group), term) {
-				continue
-			}
-			foldable := term == "" && len(members) > proxyPageCollapsed
-			open := !foldable || expanded.Has(group)
-			items = append(items, proxyPageRow{key: proxyPageKey{group: group}, kind: parent.Type, foldable: foldable, open: open, empty: len(members) == 0})
-			if !open {
-				members = members[:proxyPageCollapsed]
-			}
-			for _, member := range members {
-				items = append(items, proxyPageRow{key: proxyPageKey{group, member}, kind: parent.Type})
-			}
-		}
-		return items
-	}, nil)
 	ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
 		ui.Text(func() string {
 			if len(a.data.Get().Groups) == 0 {
@@ -113,7 +148,19 @@ func (a *session) proxyPageHeading(item proxyPageRow, expanded *ui.Set[string], 
 	group := item.key.group
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(0, 4)).Children(func() {
 		name := func() {
-			ui.Text(group).Style(heading, s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Text(group).Style(heading, s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+				ui.Show(func() bool { return a.data.Get().Proxies[group].Now != "" }, func() {
+					ui.Text(func() string {
+						snap := a.data.Get()
+						now := snap.Proxies[group].Now
+						if exit := snap.ExitNode(group); exit != "" && exit != now {
+							return now + " → " + exit
+						}
+						return "当前 · " + now
+					}).Style(muted, s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+				})
+			})
 		}
 		if item.foldable {
 			text := "展开"

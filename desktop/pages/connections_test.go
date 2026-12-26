@@ -206,6 +206,45 @@ func TestConnectionsPageGuardsCloseAgainstCurrentSnapshot(t *testing.T) {
 	connectionTestFind(t, view, "暂无活动连接")
 }
 
+func TestBatchCloseConfirmsAndRechecksFilteredConnections(t *testing.T) {
+	requests := make(chan string, 8)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.Method + " " + r.URL.EscapedPath()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	a := panelTestSession(t, server.URL)
+	first := connectionTestRecord("a/1", "start", "match.example", 0)
+	second := connectionTestRecord("b", "start", "match.example", 0)
+	other := connectionTestRecord("c", "start", "other.example", 0)
+	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{first, second, other}})
+	view := connectionTestView(t, a, 390)
+	panelClick(t, view, "全部断开")
+	panelClick(t, view, "取消")
+	if a.busy.Peek() || len(requests) != 0 {
+		t.Fatal("cancel submitted a write")
+	}
+	panelClick(t, view, "全部断开")
+	panelClick(t, view, "确认断开")
+	awaitPanel(t, view, func() bool { return !a.busy.Peek() })
+	if got := proxyPageReceive(t, requests); got != "DELETE /connections" {
+		t.Fatal(got)
+	}
+	panelClick(t, view, "搜索连接")
+	view.Type("match")
+	panelClick(t, view, "断开匹配项")
+	connectionTestFind(t, view, "断开选中的 2 个连接？")
+	second.Start = "reused"
+	late := connectionTestRecord("d", "late", "match.example", 0)
+	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{first, second, other, late}})
+	view.Frame()
+	panelClick(t, view, "确认断开")
+	awaitPanel(t, view, func() bool { return !a.busy.Peek() })
+	if got := proxyPageReceive(t, requests); got != "DELETE /connections/a%2F1" || len(requests) != 0 {
+		t.Fatalf("unexpected filtered delete %s, extra=%d", got, len(requests))
+	}
+}
+
 func TestConnectionsPageKeepsDuplicateClosedRowsDistinct(t *testing.T) {
 	a := newSession(nil)
 	first := connectionTestRecord("reused", "same-start", "first.example", 3)

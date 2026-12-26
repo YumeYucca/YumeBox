@@ -122,6 +122,30 @@ func TestProxyPageFoldAndSearchAtBothWidths(t *testing.T) {
 	}
 }
 
+func TestProxyGroupActionsKeepUntestedMembers(t *testing.T) {
+	a := newSession(nil)
+	defer a.cancel()
+	snap := proxyPageSnapshot("old")
+	snap.Proxies["third"] = proxy.Node{History: []struct{ Delay int }{{0}}}
+	a.data.Set(snap)
+	view := proxyPageView(a.proxiesPage)
+	defer view.Close()
+	awaitPanelText(t, view, "Nested → old")
+	panelClick(t, view, "全部展开")
+	awaitPanelText(t, view, "third")
+	panelClick(t, view, "隐藏超时")
+	if _, ok := view.Find("third"); ok {
+		t.Fatal("timed-out member still visible")
+	}
+	awaitPanelText(t, view, "other")
+	panelClick(t, view, "隐藏超时")
+	awaitPanelText(t, view, "third")
+	panelClick(t, view, "全部收起")
+	if _, ok := view.Find("third"); ok {
+		t.Fatal("third member still visible after collapsing")
+	}
+}
+
 func TestProxyPageProbesDeduplicateAndKeepConfirmedExit(t *testing.T) {
 	probeStarted := make(chan string, 12)
 	selected := make(chan string, 1)

@@ -19,8 +19,10 @@ package pages
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
 	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
@@ -108,8 +110,9 @@ func (a *session) connectionsPage() {
 			focus.Set(connectionKey{})
 		}
 	})
-	ui.Watch(kind.Get, func(_, _ int) { focus.Set(connectionKey{}); scroll.ScrollTo(0, 0) })
-	ui.Watch(query.Get, func(_, _ string) { scroll.ScrollTo(0, 0) })
+	confirm := ui.NewSignal(false)
+	ui.Watch(kind.Get, func(_, _ int) { confirm.Set(false); focus.Set(connectionKey{}); scroll.ScrollTo(0, 0) })
+	ui.Watch(query.Get, func(_, _ string) { confirm.Set(false); scroll.ScrollTo(0, 0) })
 	ui.Watch(order.Get, func(_, _ connection.Order) { scroll.ScrollTo(0, 0) })
 
 	canClose := func(c *connection.Record) bool {
@@ -138,6 +141,72 @@ func (a *session) connectionsPage() {
 		})
 	}
 
+	canBatch := func() bool {
+		return kind.Get() == 0 && frozen.Get() == nil && a.pollError.Get() == "" &&
+			!a.busy.Get() && selected.Get() == nil && len(rows.Get()) > 0
+	}
+	ui.Watch(canBatch, func(ok, _ bool) {
+		if !ok {
+			confirm.Set(false)
+		}
+	})
+	filtered := func() bool { return strings.TrimSpace(query.Get()) != "" }
+	var targets map[connectionKey]bool
+	beginClose := func() {
+		if !canBatch() {
+			return
+		}
+		targets = nil
+		if filtered() {
+			targets = make(map[connectionKey]bool)
+			for _, r := range rows.Get() {
+				if r.key.id != "" {
+					targets[r.key] = true
+				}
+			}
+		}
+		confirm.Set(true)
+	}
+	closeBatch := func() {
+		if !confirm.Peek() || !canBatch() {
+			return
+		}
+		confirm.Set(false)
+		problem.Set("")
+		all := !filtered()
+		var ids []string
+		if !all {
+			// Only close matches from the original selection that are still
+			// active with the same start time. An empty ID means close all.
+			for _, r := range rows.Get() {
+				if targets[r.key] && r.key.id != "" {
+					ids = append(ids, r.key.id)
+				}
+			}
+			if len(ids) == 0 {
+				problem.Set("所选连接已结束")
+				return
+			}
+		}
+		a.write(func(ctx context.Context) error {
+			if all {
+				return a.client.CloseConnection(ctx, "")
+			}
+			ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			for i, id := range ids {
+				if err := a.client.CloseConnection(ctx, id); err != nil {
+					return fmt.Errorf("已断开 %d/%d 个连接，%w", i, len(ids), err)
+				}
+			}
+			return nil
+		}, func(err error) {
+			if err != nil && ctx.Err() == nil {
+				problem.Set(err.Error())
+			}
+		})
+	}
+
 	ui.Row().Style(row, s.NoShrink(true)).Children(func() {
 		ui.Segmented(kind, "活动中", "已关闭").Label("连接状态")
 		ui.Button(func() string {
@@ -151,6 +220,25 @@ func (a *session) connectionsPage() {
 			} else {
 				frozen.Set(nil)
 			}
+		})
+		ui.Show(func() bool { return kind.Get() == 0 && selected.Get() == nil && !confirm.Get() }, func() {
+			ui.Button(func() string {
+				if filtered() {
+					return "断开匹配项"
+				}
+				return "全部断开"
+			}).Disabled(func() bool { return !canBatch() }).OnClick(beginClose)
+		})
+	})
+	ui.Show(confirm, func() {
+		ui.Row().Style(row, s.NoShrink(true)).Children(func() {
+			label := "断开全部活动连接？"
+			if targets != nil {
+				label = fmt.Sprintf("断开选中的 %d 个连接？", len(targets))
+			}
+			ui.Text(label).Style(muted, s.Grow(1))
+			ui.Button("取消").OnClick(func() { confirm.Set(false) })
+			ui.Button("确认断开").OnClick(closeBatch)
 		})
 	})
 	ui.Show(func() bool { return a.pollError.Get() != "" }, func() {
