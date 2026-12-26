@@ -5,6 +5,12 @@
 
 **Быстрый прокси. Чистый дизайн.**
 
+<p>
+  <a href="https://github.com/YumeYucca/YumeBox/stargazers"><img src="https://img.shields.io/github/stars/YumeYucca/YumeBox?style=flat-square&amp;logo=github&amp;label=Stars&amp;labelColor=24262b&amp;color=936116" height="20" alt="Звёзды на GitHub"></a>
+  <a href="https://github.com/YumeYucca/YumeBox/releases/latest"><img src="https://img.shields.io/github/v/release/YumeYucca/YumeBox?style=flat-square&amp;label=Release&amp;labelColor=24262b&amp;color=256382&amp;sort=date" height="20" alt="Последний релиз на GitHub"></a>
+  <a href="https://awesomemygo.dev/apps/yumebox"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="В каталоге Awesome MyGo"></a>
+</p>
+
 **[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 
 [English](../README.md) · [简体中文](README_ZH.md) · [日本語](README_JA.md) · **Русский**
