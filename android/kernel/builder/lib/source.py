@@ -22,6 +22,7 @@ from .common import (
     default_source_dir,
     error,
     read_json,
+    read_properties,
     write_json,
 )
 
@@ -289,4 +290,7 @@ def verify_core(args: argparse.Namespace) -> None:
     for key in ("commit", "templateCommit"):
         if not re.fullmatch(r"[0-9a-f]{40}", source.get(key, "")):
             error(f"Invalid {key} in {source_files[0]}")
+    core_commit = read_properties(core.parent / "core-version.properties").get("core.commit", "")
+    if not re.fullmatch(r"[0-9a-f]{7,40}", core_commit) or not source["commit"].startswith(core_commit):
+        error(f"Core version does not match the source commit: {core}")
     print(f"Verified {core} ({args.abi})")

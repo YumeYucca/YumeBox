@@ -24,9 +24,10 @@ from kernel.builder.lib.release import (
     load_previous_asset_downloads,
     load_previous_download_stats,
     merge_download_stats,
+    package_release,
     render_release_notes,
 )
-from kernel.builder.lib.source import valid_arm64_core, verify_native_source
+from kernel.builder.lib.source import valid_arm64_core, verify_core, verify_native_source
 
 
 SAMPLE_ENV = "\n".join(
@@ -222,6 +223,13 @@ class KernelBuilderTests(unittest.TestCase):
             self.assertTrue(valid_arm64_core(v3, ("kernel_run", "kernel_descriptor")))
             self.assertFalse(valid_arm64_core(v3))
 
+            v3.rename(Path(temporary) / "libmihomocore.so")
+            source = {"commit": "a" * 40, "templateCommit": "b" * 40}
+            (Path(temporary) / "source.json").write_text(json.dumps(source), encoding="utf-8")
+            (Path(temporary) / "core-version.properties").write_text("core.commit=cccccccc", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "does not match the source commit"):
+                verify_core(argparse.Namespace(root=temporary, abi="arm64-v8a"))
+
     def test_config_accepts_runtime_without_mihomo_build_tags(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -339,6 +347,66 @@ class KernelBuilderTests(unittest.TestCase):
             self.assertEqual(matrix[0]["runtime"], "concord")
             self.assertEqual(matrix[0]["patches"], "kernel/patches/concord")
             self.assertEqual(matrix[0]["sourceDir"], "kernel/sources/concord")
+
+    def test_partial_release_keeps_only_verified_compatible_builds(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            channels = json.loads((REPO_ROOT / "kernel/channels.json").read_text(encoding="utf-8"))["channels"]
+            previous = root / "previous"
+            args = argparse.Namespace(
+                root=root / "verified", output=previous, abi="arm64-v8a", compression_level="0",
+                release_repository="YumeYucca/Kernel-Builder", release_tag="kernel", release_mode="official",
+                channels_json=json.dumps(channels), previous_index="", generated_at="2026-12-26T00:00:00Z",
+                builder_repository="YumeYucca/Kernel-Builder", builder_workflow="build-kernels.yml",
+                builder_run_id="1", builder_sha="a" * 40, template_repository="YumeYucca/YumeBox",
+                template_ref="Moe", go_version="1.27", ndk_version="29", github_output=None,
+            )
+
+            def stage(channel: dict, commit: str) -> None:
+                directory = args.root / channel["id"] / args.abi
+                directory.mkdir(parents=True, exist_ok=True)
+                (directory / "libmihomocore.so").write_bytes(commit.encode())
+                (directory / "core-version.properties").write_text(f"core.commit={commit[:8]}", encoding="utf-8")
+                source = dict(repository=channel["repository"], ref=channel["ref"], commit=commit, templateCommit="a" * 40)
+                (directory / "source.json").write_text(json.dumps(source), encoding="utf-8")
+
+            for channel in channels:
+                stage(channel, "b" * 40)
+            package_release(args)
+            args.root = root / "next"
+            args.output = root / "release"
+            args.previous_index = str(previous / "kernel-index.json")
+            with self.assertRaisesRegex(RuntimeError, "No verified kernels"):
+                package_release(args)
+            self.assertFalse((args.output / "kernel-index.json").exists())
+
+            for channel in channels[:-1]:
+                stage(channel, "c" * 40)
+            package_release(args)
+            manifest = json.loads((args.output / "kernel-index.json").read_text(encoding="utf-8"))
+            commits = {entry["id"]: entry["commit"] for entry in manifest["kernels"]}
+            expected = {channel["id"]: "c" * 40 for channel in channels[:-1]}
+            expected[channels[-1]["id"]] = "b" * 40
+            self.assertEqual(commits, expected)
+            asset = f"kernel-{channels[-1]['id']}.so.xz"
+            self.assertEqual((args.output / asset).read_bytes(), (previous / asset).read_bytes())
+
+            (previous / "kernel-alpha.so.xz").write_bytes(b"corrupt")
+            args.root = root / "only-meta"
+            stage(channels[1], "d" * 40)
+            args.output = root / "partial"
+            package_release(args)
+            manifest = json.loads((args.output / "kernel-index.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["defaultKernel"], "meta")
+            self.assertNotIn("alpha", [entry["id"] for entry in manifest["kernels"]])
+            self.assertFalse((args.output / "kernel-alpha.so.xz").exists())
+
+            args.output = root / "first-release"
+            args.previous_index = str(root / "missing.json")
+            package_release(args)
+            manifest = json.loads((args.output / "kernel-index.json").read_text(encoding="utf-8"))
+            self.assertEqual([entry["id"] for entry in manifest["kernels"]], ["meta"])
+            self.assertEqual(manifest["defaultKernel"], "meta")
 
     def test_release_notes_and_download_stats_are_cumulative(self) -> None:
         self.assertEqual(

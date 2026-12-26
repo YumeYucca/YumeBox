@@ -9,6 +9,7 @@ import json
 import lzma
 from pathlib import Path
 import re
+import shutil
 from typing import Any
 import zipfile
 
@@ -188,6 +189,50 @@ def compress_core(source: Path, target: Path, preset: int) -> tuple[str, int]:
     return digest, target.stat().st_size
 
 
+def _verify_kernel_assets(directory: Path, kernels: list[dict[str, Any]], schema_version: int, kind: str) -> None:
+    for kernel in kernels:
+        runtime = kernel.get("runtime", "mihomo")
+        if runtime not in RUNTIMES:
+            error(f"Unsupported runtime for {kernel.get('id')}: {runtime}")
+        if schema_version >= 4 and not isinstance(kernel.get("runtime"), str):
+            error(f"Missing runtime for {kernel.get('id')}")
+        commit = kernel.get("commit", "")
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            error(f"Invalid commit for {kernel.get('id')}")
+        if kind == "official" and kernel.get("version") != f"{kernel['id']}-{commit[:8]}":
+            error(f"Invalid version for {kernel.get('id')}: {kernel.get('version')}")
+        if (
+            not kernel.get("name")
+            or kernel.get("abi") != ABI
+            or kernel.get("asset") != f"kernel-{kernel['id']}.so.xz"
+            or kernel.get("compression") != "xz"
+            or not str(kernel.get("downloadUrl", "")).startswith("https://")
+            or not re.fullmatch(r"[0-9a-f]{64}", kernel.get("sha256", ""))
+            or not isinstance(kernel.get("sizeBytes"), int)
+            or kernel["sizeBytes"] <= 0
+            or not kernel.get("sourceRepository")
+            or not kernel.get("sourceRef")
+            or not isinstance(kernel.get("capabilities"), list)
+            or any(
+                not isinstance(capability, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", capability)
+                for capability in kernel.get("capabilities", [])
+            )
+        ):
+            error(f"Invalid release metadata for {kernel.get('id')}")
+        for key in ("sourceCommit", "templateCommit"):
+            if not re.fullmatch(r"[0-9a-f]{40}", kernel.get(key, "")):
+                error(f"Invalid {key} for {kernel.get('id')}")
+        asset = directory / kernel["asset"]
+        if not asset.is_file():
+            error(f"Missing or unexpected asset: {asset}")
+        with asset.open("rb") as asset_file:
+            digest = hashlib.file_digest(asset_file, "sha256").hexdigest()
+        if digest != kernel.get("sha256") or asset.stat().st_size != kernel.get("sizeBytes"):
+            error(f"Checksum or size mismatch: {asset}")
+        with lzma.open(asset, "rb") as compressed:
+            compressed.read(1)
+
+
 def verify_release_directory(directory: Path) -> None:
     manifest = read_json(directory / "kernel-index.json")
     release = manifest.get("release", {})
@@ -207,50 +252,9 @@ def verify_release_directory(directory: Path) -> None:
         error("Custom releases must contain exactly one kernel")
     if manifest.get("defaultKernel") not in ids:
         error("Invalid default kernel")
-    expected_assets = {f"kernel-{channel}.so.xz" for channel in ids}
-    for kernel in kernels:
-        runtime = kernel.get("runtime", "mihomo")
-        if runtime not in RUNTIMES:
-            error(f"Unsupported runtime for {kernel.get('id')}: {runtime}")
-        if schema_version >= 4 and not isinstance(kernel.get("runtime"), str):
-            error(f"Missing runtime for {kernel.get('id')}")
-        commit = kernel.get("commit", "")
-        if not re.fullmatch(r"[0-9a-f]{40}", commit):
-            error(f"Invalid commit for {kernel.get('id')}")
-        if kind == "official" and kernel.get("version") != f"{kernel['id']}-{commit[:8]}":
-            error(f"Invalid version for {kernel.get('id')}: {kernel.get('version')}")
-        if (
-            not kernel.get("name")
-            or kernel.get("abi") != ABI
-            or kernel.get("asset") not in expected_assets
-            or kernel.get("compression") != "xz"
-            or not str(kernel.get("downloadUrl", "")).startswith("https://")
-            or not re.fullmatch(r"[0-9a-f]{64}", kernel.get("sha256", ""))
-            or not isinstance(kernel.get("sizeBytes"), int)
-            or kernel["sizeBytes"] <= 0
-            or not kernel.get("sourceRepository")
-            or not kernel.get("sourceRef")
-            or not isinstance(kernel.get("capabilities"), list)
-            or any(
-                not isinstance(capability, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", capability)
-                for capability in kernel.get("capabilities", [])
-            )
-        ):
-            error(f"Invalid release metadata for {kernel.get('id')}")
-        for key in ("sourceCommit", "templateCommit"):
-            if not re.fullmatch(r"[0-9a-f]{40}", kernel.get(key, "")):
-                error(f"Invalid {key} for {kernel.get('id')}")
-        asset_name = kernel.get("asset", "")
-        asset = directory / asset_name
-        if asset_name not in expected_assets or not asset.is_file():
-            error(f"Missing or unexpected asset: {asset}")
-        with asset.open("rb") as asset_file:
-            digest = hashlib.file_digest(asset_file, "sha256").hexdigest()
-        if digest != kernel.get("sha256") or asset.stat().st_size != kernel.get("sizeBytes"):
-            error(f"Checksum or size mismatch: {asset}")
-        with lzma.open(asset, "rb") as compressed:
-            compressed.read(1)
+    _verify_kernel_assets(directory, kernels, schema_version, kind)
     if kind == "custom":
+        expected_assets = {f"kernel-{channel}.so.xz" for channel in ids}
         plugin = release.get("plugin", {})
         plugin_path = directory / plugin.get("asset", "")
         if plugin.get("asset") != "kernel-plugin.zip" or not plugin_path.is_file():
@@ -271,6 +275,30 @@ def verify_release_directory(directory: Path) -> None:
         except (OSError, zipfile.BadZipFile, KeyError, json.JSONDecodeError) as exc:
             error(f"Invalid custom plugin: {exc}")
     print(f"Verified release assets in {directory}")
+
+
+def _previous_kernels(index: Path, release_tag: str) -> dict[str, dict[str, Any]]:
+    if not index.is_file():
+        return {}
+    try:
+        manifest = read_json(index)
+    except RuntimeError as exc:
+        print(f"::warning::Cannot reuse previous kernel index: {exc}")
+        return {}
+    release = manifest.get("release", {})
+    if (
+        manifest.get("schemaVersion") != 4
+        or not isinstance(release, dict)
+        or release.get("kind") != "official"
+        or release.get("tag") != release_tag
+        or not isinstance(manifest.get("kernels"), list)
+    ):
+        return {}
+    return {
+        entry["id"]: entry
+        for entry in manifest["kernels"]
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    }
 
 
 def package_release(args: argparse.Namespace) -> None:
@@ -307,13 +335,39 @@ def package_release(args: argparse.Namespace) -> None:
     if kind == "custom" and len(channels) != 1:
         error("Custom releases must contain exactly one kernel channel")
     core_index = index_cores(root, args.abi)
+    if core_index.keys().isdisjoint(channel_ids):
+        error("No verified kernels to publish")
+    previous_index = Path(args.previous_index) if kind == "official" and args.previous_index else None
+    previous = _previous_kernels(previous_index, args.release_tag) if previous_index else {}
+    retained = []
     entries = []
     for channel in channels:
         channel_id = channel["id"]
         core = core_index.get(channel_id)
-        if core is None:
-            error(f"Expected one verified core for {channel_id}, found none")
         runtime = channel.get("runtime", "mihomo")
+        asset_name = f"kernel-{channel_id}.so.xz"
+        download_url = f"https://github.com/{args.release_repository}/releases/download/{args.release_tag}/{asset_name}"
+        if core is None:
+            if previous_index is None:
+                error(f"Expected one verified core for {channel_id}, found none")
+            entry = previous.get(channel_id)
+            if (
+                not entry
+                or entry.get("runtime") != runtime
+                or entry.get("shellAbi") != config["shellAbi"]
+                or entry.get("downloadUrl") != download_url
+            ):
+                print(f"::warning::No compatible previous release for {channel_id}; omitting channel")
+                continue
+            try:
+                _verify_kernel_assets(previous_index.parent, [entry], 4, "official")
+            except (RuntimeError, TypeError, OSError, EOFError, lzma.LZMAError) as exc:
+                print(f"::warning::Cannot reuse {channel_id}: {exc}")
+                continue
+            shutil.copyfile(previous_index.parent / asset_name, output / asset_name)
+            entries.append(entry)
+            retained.append(channel_id)
+            continue
         source_dir = core.parent
         properties = read_properties(source_dir / "core-version.properties")
         source = read_json(source_dir / "source.json")
@@ -333,7 +387,6 @@ def package_release(args: argparse.Namespace) -> None:
             error(f"Invalid source commit: {source_dir}")
         if not re.fullmatch(r"[0-9a-f]{40}", template_commit):
             error(f"Invalid template commit: {source_dir}")
-        asset_name = f"kernel-{channel_id}.so.xz"
         asset = output / asset_name
         sha256, size_bytes = compress_core(core, asset, preset)
         entries.append(
@@ -346,9 +399,7 @@ def package_release(args: argparse.Namespace) -> None:
                 "abi": args.abi,
                 "shellAbi": config["shellAbi"],
                 "asset": asset_name,
-                "downloadUrl": plugin_url
-                if kind == "custom"
-                else f"https://github.com/{args.release_repository}/releases/download/{args.release_tag}/{asset_name}",
+                "downloadUrl": plugin_url if kind == "custom" else download_url,
                 "sha256": sha256,
                 "sizeBytes": size_bytes,
                 "compression": "xz",
@@ -359,6 +410,9 @@ def package_release(args: argparse.Namespace) -> None:
                 "templateCommit": template_commit,
             }
         )
+    default_kernel = config.get("defaultKernel", "alpha")
+    if kind == "custom" or not any(entry["id"] == default_kernel for entry in entries):
+        default_kernel = entries[0]["id"]
     manifest = {
         "schemaVersion": 4,
         "generatedAt": args.generated_at,
@@ -382,7 +436,7 @@ def package_release(args: argparse.Namespace) -> None:
             "commit": args.builder_sha,
             "format": "kernel-plugin-v1" if kind == "custom" else "kernel-release-v1",
         },
-        "defaultKernel": channels[0]["id"] if kind == "custom" else config.get("defaultKernel", "alpha"),
+        "defaultKernel": default_kernel,
         "abi": args.abi,
         "shellAbi": config["shellAbi"],
         "template": {"repository": args.template_repository, "ref": args.template_ref},
@@ -415,7 +469,10 @@ def package_release(args: argparse.Namespace) -> None:
         kind=kind,
     )
     write_json(output / DOWNLOAD_STATS_ASSET, stats)
-    (output / "RELEASE_NOTES.md").write_text(render_release_notes(manifest, stats), encoding="utf-8")
+    notes = render_release_notes(manifest, stats)
+    if retained:
+        notes += f"\nKept previous builds: {', '.join(retained)}.\n"
+    (output / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     if kind == "custom":
         with zipfile.ZipFile(output / "kernel-plugin.zip", "w", compression=zipfile.ZIP_STORED) as archive:
             archive.write(output / "kernel-index.json", "kernel-index.json")
