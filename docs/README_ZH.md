@@ -5,13 +5,9 @@
 
 **高性能代理客户端，也可以很好看**
 
-<p>
-  <a href="https://github.com/YumeYucca/YumeBox/stargazers"><img src="https://img.shields.io/github/stars/YumeYucca/YumeBox?style=flat-square&amp;logo=github&amp;label=Stars&amp;labelColor=24262b&amp;color=936116" height="20" alt="GitHub 星标数"></a>
-  <a href="https://github.com/YumeYucca/YumeBox/releases/latest"><img src="https://img.shields.io/github/v/release/YumeYucca/YumeBox?style=flat-square&amp;label=Release&amp;labelColor=24262b&amp;color=256382&amp;sort=date" height="20" alt="GitHub 最新版本"></a>
-  <a href="https://awesomemygo.dev/apps/yumebox"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="已收录至 Awesome MyGo"></a>
-</p>
-
 **[下载](https://yumebox.yumeyuka.moe/download)** · [更新日志](https://yumebox.yumeyuka.moe/update/history)
+
+[GitHub APK 下载量累计超过 21,000 次](https://github.com/YumeYucca/YumeBox/releases) · [APK 构建来源证明](https://github.com/YumeYucca/YumeBox/attestations)
 
 [English](../README.md) · **简体中文** · [日本語](README_JA.md) · [Русский](README_RU.md)
 
