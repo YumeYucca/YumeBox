@@ -67,7 +67,7 @@ async function profileAction(action, settings) {
 		const { values } = await get(service, 'main');
 		if (values.enabled === '1') {
 			await reload('reload');
-			await waitForService(true, values.tun_enabled);
+			await waitForService(true, values.tun_enabled ?? '1');
 		}
 	}
 	return state();
@@ -83,13 +83,15 @@ async function tunRouting(tun, setting) {
 
 async function state() {
 	const [ { values }, services, profile ] = await Promise.all([ get(service, 'main'), list(service), api('/status') ]);
-	const running = !!services[service]?.running;
-	const config = running ? await api('/configs').catch(() => null) : null;
+	const config = services[service]?.running ? await api('/configs').catch(() => null) : null;
+	// A procd monitor may still be alive while the core is restarting.
+	const running = !!config;
+	const tun = values.tun_enabled ?? '1';
 	return {
-		tunActive: await tunRouting(config?.tun, values.tun_enabled).catch(() => false),
+		tunActive: await tunRouting(config?.tun, tun).catch(() => false),
 		writable: !!L.hasViewPermission(), running,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
-		tun: values.tun_enabled || 'auto', allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
+		tun, allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
 	};
 }
 
@@ -100,8 +102,11 @@ async function reload(action) {
 }
 
 async function waitForService(enabled, tun) {
-	for (let i = 0; i < 24; i++) {
-		await new Promise(resolve => setTimeout(resolve, 250));
+	// Poll quickly on normal reloads and allow slow routers time to create
+	// the device, load providers and apply fw4 rules on a cold start.
+	const attempts = enabled && tun === '1' ? 48 : 24;
+	for (let i = 0; i < attempts; i++) {
+		await new Promise(resolve => setTimeout(resolve, i < 24 ? 250 : 1000));
 		const services = await list(service);
 		if (!!services[service]?.running !== enabled)
 			continue;

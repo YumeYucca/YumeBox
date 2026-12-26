@@ -61,6 +61,8 @@ apk update && apk add --allow-untrusted ./*.apk
 2. 首次启动前检查设置。新安装默认启用 TUN 接管，启动后会影响路由器和 LAN 流量。网络覆盖只修改运行副本。返回首页点击「启动」，等待内核就绪。点击「停止」可关闭服务。
 3. WRT 面板使用 LuCI 的登录会话，通过路由器本机的 Unix 套接字管理 Mihomo Alpha。浏览器无需填写控制器地址或密钥，也无需开放 9090 或设置 CORS。打开 `/yumebox/` 将进入 LuCI 管理页。路由器的 curl 必须支持 UnixSockets。
 
+客户端需要以这台路由器为网关。旧版若已选择「跟随配置」，请在首页打开「TUN 接管」以使用托管规则。只代理下游、多 LAN 接口、按 MAC 排除设备和定时重启的设置见[透明代理指南](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/ROUTING.md)。
+
 也可以把配置传到 `/etc/yumebox/upload.yaml` 后执行以下命令。
 
 ```sh

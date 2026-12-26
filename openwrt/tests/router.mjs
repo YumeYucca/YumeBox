@@ -7,14 +7,14 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, monitorOnly = false } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [];
 	let running = false;
 	const methods = {
 		get: () => ({ values }),
-		list: () => ({ yumebox: { running } }),
+		list: () => ({ yumebox: { running: running || monitorOnly } }),
 		set: (_, section, changes) => {
 			assert.equal(section, 'main');
 			Object.assign(values, changes);
@@ -42,9 +42,11 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			assert.equal(options.body.get('token'), 'fixture');
 			const path = options.body.get('path');
 			if (path === '/routing')
-				return { ok: true, json: () => ({ ready: routing }) };
+				return { ok: true, json: () => ({ ready: typeof routing === 'function' ? routing() : routing }) };
 			if (path === '/configs') {
-				const managed = values.tun_enabled === '1';
+				if (monitorOnly)
+					return { ok: false };
+				const managed = (values.tun_enabled ?? '1') === '1';
 				const enable = managed || (profileTun && values.tun_enabled === 'auto');
 				return { ok: true, json: () => ({ tun: { enable, 'auto-route': enable, 'auto-redirect': managed && redirect } }) };
 			}
@@ -67,6 +69,23 @@ test('power controls start and stop the local core without saving a draft', asyn
 	assert.equal(values.tun_enabled, 'auto');
 	assert.equal((await call('stop')).running, false);
 	assert.deepEqual(actions, ['reload', 'reload']);
+});
+
+test('a running procd monitor cannot make a stopped core appear active', async () => {
+	const { call } = fixture({ monitorOnly: true });
+	const status = await call('status');
+	assert.equal(status.running, false);
+	assert.equal(status.tunActive, false);
+});
+
+test('upgrades without a TUN setting wait for managed routing on a slow cold start', async () => {
+	let polls = 0;
+	const { call, values, actions } = fixture({ routing: () => ++polls > 30 });
+	delete values.tun_enabled;
+	const status = await call('start');
+	assert.equal(status.tun, '1');
+	assert.equal(status.tunActive, true);
+	assert.deepEqual(actions, ['reload']);
 });
 
 test('a profile with a TUN device alone does not light up the routing switch', async () => {
