@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	s "github.com/egoist/mygo/style"
@@ -82,6 +83,69 @@ func proxyPageAwait(t *testing.T, view *ui.Tester, condition func() bool) {
 		}
 		runtime.Gosched()
 		view.Frame()
+	}
+}
+
+func TestProxyBrowserColumns(t *testing.T) {
+	a := newSession(nil)
+	defer a.cancel()
+	snap := proxyPageSnapshot("old")
+	const long = "香港 - Extremely long proxy name 01"
+	choice := snap.Proxies["Choice"]
+	choice.All[0] = long
+	snap.Proxies["Choice"] = choice
+	snap.Proxies[long] = proxy.Node{Type: "Shadowsocks", History: []struct{ Delay int }{{1234}}}
+	a.data.Set(snap)
+	view := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8)).Children(func() {
+			dashboard.WindowPane(dashboard.Colors(false)).Style(s.Width(s.Fill)).Children(a.testPage("代理"))
+		})
+	}, 320, 844)
+	defer view.Close()
+	box := func(label string) ui.Rect {
+		t.Helper()
+		r, ok := view.Find(label)
+		if !ok || r.W <= 0 || r.H <= 0 {
+			t.Fatalf("missing %q: %+v", label, r)
+		}
+		return r
+	}
+	for _, width := range []float32{320, 360, 375, 390, 430, 480} {
+		view.Resize(width, 844)
+		left, right := box(long), box("other")
+		if left.X != 20 || right.X+right.W != width-20 || left.Y != right.Y || right.X-left.X-left.W != 8 {
+			t.Fatalf("width %.0f: card bounds %+v, %+v", width, left, right)
+		}
+		chip := box("测速 · Choice / " + long)
+		if chip.X < left.X || chip.X+chip.W > left.X+left.W-8 {
+			t.Fatalf("width %.0f: chip %+v outside card %+v", width, chip, left)
+		}
+	}
+	view.Resize(1280, 844)
+	left, right, below := box(long), box("auto-only"), box("old")
+	if left.Y != right.Y || right.X < 640 || below.X != left.X || below.Y <= left.Y {
+		t.Fatalf("unexpected group columns: %+v, %+v, %+v", left, right, below)
+	}
+	proxyPageClick(t, view, "Choice")
+	view.Advance(time.Second)
+	if third := box("third"); third.X != left.X || third.Y <= left.Y || box("old").Y <= below.Y || box("auto-only") != right {
+		t.Fatalf("expanding left column moved its neighbor or failed to push down: %+v, %+v, %+v", third, box("old"), box("auto-only"))
+	}
+	view.Resize(360, 844)
+	if box("third").Y <= box(long).Y || box("auto-only").Y <= box("third").Y {
+		t.Fatal("returning to one column lost the expanded group or group order")
+	}
+	view.Resize(920, 430)
+	panelClick(t, view, "显示选项")
+	panelClick(t, view, "列表")
+	view.Advance(time.Second)
+	if box("auto-only").X < 460 || box("other").Y <= box(long).Y || box("third").Y <= box("other").Y {
+		t.Fatal("wide list mode should stack members inside two group columns")
+	}
+	panelClick(t, view, "全部精简")
+	view.Advance(time.Second)
+	if _, ok := view.Find("third"); ok {
+		t.Fatal("collapse all left an expanded row")
 	}
 }
 

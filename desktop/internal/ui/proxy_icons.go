@@ -25,7 +25,6 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
-	"runtime"
 	"sort"
 	"strings"
 	"syscall"
@@ -117,10 +116,6 @@ func groupGlyph(pal *palette, name string, group proxy.Node, size float32) {
 		path = fallbackGroupIconPath(group.Type)
 	}
 	placeholder := localGroupIcon(name, path)
-	if runtime.GOOS == "js" {
-		ui.Image(placeholder).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(pal.text))
-		return
-	}
 	src := netimage.Load(resolveGroupIconURL(path, group.Icon), netimage.Options{MaxSide: 72})
 	ui.Image(func() ui.ImageSource {
 		if image := src.Get(); image != nil {

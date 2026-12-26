@@ -19,11 +19,11 @@ package ui
 
 import (
 	"context"
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"maps"
 	"slices"
 	"strings"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
@@ -128,24 +128,42 @@ func (a *workspace) startProbes(t *proxyTests) {
 }
 
 const (
-	proxyGap      = workspaceCardGap
 	proxyMinWidth = 180
 	proxyMaxWidth = 244
-	proxyInset    = 16
 )
 
 type proxyGrid struct {
-	columns, limit int
-	list           bool
+	columns, limit       int
+	list, split, compact bool
+	margin, inset, gap   float32
 }
 
-func (a *workspace) proxyGrid() proxyGrid {
-	if a.layout.Get() == "列表" {
-		return proxyGrid{columns: 1, limit: 2, list: true}
+func (a *workspace) proxyGrid(groupCount int) proxyGrid {
+	width := a.paneWidth()
+	grid := proxyGrid{margin: pageInset, inset: 16, gap: workspaceCardGap, list: a.layout.Get() == "列表"}
+	minWidth := max(proxyMinWidth, fontPx(proxyMinWidth))
+	maxColumns := 5
+	if a.browser != nil {
+		// The browser frame and its border already take up paneInset on each side.
+		if width < 560 {
+			grid.compact = true
+			grid.margin, grid.inset, grid.gap = 12-paneInset, 8, 8
+			minWidth, maxColumns = 128, 2
+		} else if groupCount > 1 && width >= 3*pageInset+2*(2*minWidth+grid.gap+2*grid.inset) {
+			// The two lists share a gutter. Each must fit at least two cards.
+			grid.split = true
+			width = (width - 3*pageInset) / 2
+			grid.margin = 0
+		}
 	}
-	width := a.paneWidth() - 2*(pageInset+proxyInset)
-	n := min(5, max(1, int((width+proxyGap)/(max(proxyMinWidth, fontPx(proxyMinWidth))+proxyGap))))
-	return proxyGrid{columns: n, limit: n}
+	if grid.list {
+		grid.columns, grid.limit = 1, 2
+	} else {
+		width -= 2 * (grid.margin + grid.inset)
+		grid.columns = min(maxColumns, max(1, int((width+grid.gap)/(minWidth+grid.gap))))
+		grid.limit = grid.columns
+	}
+	return grid
 }
 
 type proxySection struct {
@@ -162,12 +180,22 @@ type proxyRow struct {
 	last, endOfList bool
 }
 
-func proxySections(state *proxy.Snapshot, term, order string) []*proxySection {
+func (a *workspace) proxySections(state *proxy.Snapshot, term, order string) []*proxySection {
+	var readings *proxy.Snapshot
+	if a.browser != nil && a.browser.hideTimeout.Get() {
+		readings = a.data.Get()
+	}
 	groups := make([]*proxySection, 0, len(state.Groups))
 	for _, name := range state.Groups {
 		members := panel.Members(state, name, term, order)
 		if len(members) == 0 && term != "" && !containsFold(name, term) {
 			continue
+		}
+		if readings != nil {
+			members = slices.DeleteFunc(slices.Clone(members), func(n proxy.Member) bool {
+				node := readings.Proxies[string(n)]
+				return len(node.History) > 0 && node.Delay() == 0
+			})
 		}
 		groups = append(groups, &proxySection{name: name, members: members})
 	}
@@ -191,8 +219,9 @@ func proxyExpanded(choices map[string]bool, name string, searching bool) bool {
 // Only animate enough rows to cover the window. Mounting every row at
 // zero height would defeat virtualization for large groups.
 func (grid proxyGrid) animate(groups []*proxySection, choices *Signal[map[string]bool], searching bool, height float32) {
-	screenRows := 1 + int(ui.Untrack(func() float32 { return ui.Current().Size().Get().Height })/(height+proxyGap))
+	screenRows := 1 + int(ui.Untrack(func() float32 { return ui.Current().Size().Get().Height })/(height+grid.gap))
 	for _, group := range groups {
+		group.reveal, group.animatedRows = nil, 0
 		extra := len(group.members) - grid.limit
 		if extra <= 0 {
 			continue
@@ -227,10 +256,10 @@ func (grid proxyGrid) rows(groups []*proxySection) []proxyRow {
 	return rows
 }
 
-func (group *proxySection) revealedHeight(offset int, height float32) float32 {
-	inset := float32(proxyGap)
+func (group *proxySection) revealedHeight(grid proxyGrid, offset int, height float32) float32 {
+	inset := grid.gap
 	if offset+1 == group.animatedRows {
-		inset = proxyInset
+		inset = grid.inset
 	}
 	return (height + inset) * min(1, max(0, group.reveal.Get()-float32(offset)))
 }
@@ -255,32 +284,35 @@ func (m proxyRevealSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]f
 
 func (row proxyRow) surface(pal *palette, grid proxyGrid, height float32) ui.Element {
 	var top, bottom, before, after float32
-	inset := float32(proxyGap)
+	inset := grid.gap
 	if row.first == 0 {
 		top, before = workspaceCardRadius, pageInset
+		if grid.compact {
+			before = 12
+		}
 	}
 	if row.last {
-		bottom, inset = workspaceCardRadius, proxyInset
+		bottom, inset = workspaceCardRadius, grid.inset
 	}
 	if row.endOfList {
 		after = pageInset
 	}
 	slice := ui.Column().Style(
-		s.AlignSelf(s.Stretch), s.MinWidth(0), s.Margin(before, pageInset, after, pageInset),
+		s.AlignSelf(s.Stretch), s.MinWidth(0), s.Margin(before, grid.margin, after, grid.margin),
 		s.Radius(top, top, bottom, bottom),
 	)
 	base := cardSurface{fill: pal.group}
 	group := row.section
 	offset := (row.first - grid.limit) / grid.columns
 	if !row.open || offset < -1 || offset >= group.animatedRows {
-		return slice.Material(base).Style(s.Padding(0, proxyInset, inset, proxyInset))
+		return slice.Material(base).Style(s.Padding(0, grid.inset, inset, grid.inset))
 	}
 	slice.MaterialFunc(func() ui.Material {
 		if group.reveal.Settled() {
 			return base
 		}
 		// Only the next row can be short enough to share a corner.
-		below := group.revealedHeight(offset+1, height)
+		below := group.revealedHeight(grid, offset+1, height)
 		if below >= height {
 			return base
 		}
@@ -288,15 +320,15 @@ func (row proxyRow) surface(pal *palette, grid proxyGrid, height float32) ui.Ele
 	})
 	if offset == -1 {
 		return slice.Style(s.Padding(func() s.Edges {
-			gap := proxyInset - (proxyInset-proxyGap)*min(1, group.reveal.Get())
-			return s.Pad(0, proxyInset, gap, proxyInset)
+			gap := grid.inset - (grid.inset-grid.gap)*min(1, group.reveal.Get())
+			return s.Pad(0, grid.inset, gap, grid.inset)
 		}))
 	}
-	slice.Style(s.Padding(0, proxyInset), s.MinHeight(0), s.Height(func() float32 {
+	slice.Style(s.Padding(0, grid.inset), s.MinHeight(0), s.Height(func() float32 {
 		if group.reveal.Settled() {
 			return height + inset
 		}
-		return group.revealedHeight(offset, height)
+		return group.revealedHeight(grid, offset, height)
 	}))
 	// Clip the full-size nodes above the moving bottom edge.
 	var nodes ui.Element
@@ -341,9 +373,16 @@ func sameProxyLayout(a, b proxyListData) bool {
 	return true
 }
 
+const proxyRightColumn = "proxy-browser-right"
+
+func (a *workspace) resetProxyScroll(animation ...ui.Animation) {
+	a.scrolls.forPage("代理").ScrollTo(0, 0, animation...)
+	if right := a.scrolls[proxyRightColumn]; right != nil {
+		right.ScrollTo(0, 0, animation...)
+	}
+}
+
 func (a *workspace) proxies(pal *palette) {
-	scroll := a.scrolls.forPage("代理")
-	grid := ui.NewMemo(a.proxyGrid)
 	type filters struct{ term, order, layout string }
 	ui.Watch(func() filters {
 		return filters{a.search.Get(), a.order.Get(), a.layout.Get()}
@@ -352,7 +391,7 @@ func (a *workspace) proxies(pal *palette) {
 			a.expandedResults.Set(map[string]bool{})
 		}
 		if prev != (filters{}) {
-			scroll.ScrollTo(0, 0)
+			a.resetProxyScroll()
 		}
 	})
 	data := ui.NewMemoFunc(func() proxyListData {
@@ -370,82 +409,93 @@ func (a *workspace) proxies(pal *palette) {
 			return
 		}
 		term := strings.TrimSpace(a.search.Get())
-		groups := proxySections(state, term, view.order)
-		if a.browser != nil && a.browser.hideTimeout.Get() {
-			state = a.data.Get()
-			for _, g := range groups {
-				g.members = slices.DeleteFunc(slices.Clone(g.members), func(n proxy.Member) bool {
-					node := state.Proxies[string(n)]
-					return len(node.History) > 0 && node.Delay() == 0
-				})
-			}
-		}
+		groups := a.proxySections(state, term, view.order)
 		if len(groups) == 0 {
 			a.emptyStateFill(pal, pal.card, "proxy-search", emptySceneSearch, a.tr("无结果"), "", func() ui.Element {
 				return actionBtn("clear-node-search", a.tr("清空搜索"), pal).OnClick(func() { a.search.Set("") })
 			})
 			return
 		}
-		choices := a.proxyChoices(term)
-		layout := grid.Get()
-		height := max(66, fontPx(42)+24)
-		if layout.list {
-			height = max(48, fontPx(30)+18)
-		}
-		layout.animate(groups, choices, term != "", height)
-		var scrollAfterOpen *proxySection
-		type rowKey struct {
-			group string
-			first int
-		}
-		scrollViewport(scroll, func() ui.Element {
-			var list *ui.ListElement[proxyRow, rowKey]
-			list = ui.List(func() []proxyRow {
-				return layout.rows(groups)
-			}, func(row proxyRow) rowKey {
-				return rowKey{row.section.name, row.first}
-			}, func(row proxyRow, item ui.ListRow) {
-				group := row.section
-				row.surface(pal, layout, height).Children(func() {
-					if row.first == 0 {
-						if group.reveal != nil {
-							ui.Watch(group.reveal.Settled, func(done, _ bool) {
-								if done && scrollAfterOpen == group && group.reveal.Peek() > 0 {
-									scrollAfterOpen = nil
-									list.ScrollTo(item.Index()+layout.limit/layout.columns, 0, navMotion)
-								}
-							})
-						}
-						a.proxyGroupHeader(pal, state.Proxies[group.name], row, func() {
-							next := maps.Clone(choices.Peek())
-							next[group.name] = !proxyExpanded(next, group.name, term != "")
-							scrollAfterOpen = nil
-							if next[group.name] {
-								scrollAfterOpen = group
+		ui.DynamicOn(func() proxyGrid { return a.proxyGrid(len(groups)) }, func(layout proxyGrid) {
+			if !layout.split {
+				a.proxyColumn(pal, state, groups, term, layout, "代理")
+				return
+			}
+			// Preserve reading order without coupling the heights of adjacent groups.
+			var columns [2][]*proxySection
+			for i, group := range groups {
+				columns[i%2] = append(columns[i%2], group)
+			}
+			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Padding(0, pageInset), s.Gap(pageInset), s.Align(s.Stretch)).Children(func() {
+				a.proxyColumn(pal, state, columns[0], term, layout, "代理")
+				a.proxyColumn(pal, state, columns[1], term, layout, proxyRightColumn)
+			})
+		})
+	})
+}
+
+func (a *workspace) proxyColumn(pal *palette, state *proxy.Snapshot, groups []*proxySection, term string, layout proxyGrid, key string) {
+	choices := a.proxyChoices(term)
+	height := max(66, fontPx(42)+24)
+	if layout.list {
+		height = max(48, fontPx(30)+18)
+	}
+	layout.animate(groups, choices, term != "", height)
+	var scrollAfterOpen *proxySection
+	type rowKey struct {
+		group string
+		first int
+	}
+	scrollViewport(a.scrolls.forPage(key), func() ui.Element {
+		var list *ui.ListElement[proxyRow, rowKey]
+		list = ui.List(func() []proxyRow {
+			return layout.rows(groups)
+		}, func(row proxyRow) rowKey {
+			return rowKey{row.section.name, row.first}
+		}, func(row proxyRow, item ui.ListRow) {
+			group := row.section
+			row.surface(pal, layout, height).Children(func() {
+				if row.first == 0 {
+					if a.browser == nil && group.reveal != nil {
+						ui.Watch(group.reveal.Settled, func(done, _ bool) {
+							if done && scrollAfterOpen == group && group.reveal.Peek() > 0 {
+								scrollAfterOpen = nil
+								list.ScrollTo(item.Index()+layout.limit/layout.columns, 0, navMotion)
 							}
-							choices.Set(next)
 						})
 					}
-					if len(group.members) == 0 {
-						ui.Text(a.tr("暂无节点")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 5))
-						return
-					}
-					ui.Row().Style(s.Width(s.Fill), s.Height(height), s.NoShrink(true), s.Gap(proxyGap), s.Align(s.Stretch), s.Justify(s.Center)).Children(func() {
-						for col := range layout.columns {
-							cell := ui.Box().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
-							if !layout.list {
-								cell.Style(s.MaxWidth(max(proxyMaxWidth, fontPx(proxyMaxWidth))))
-							}
-							if i := row.first + col; i < len(group.members) {
-								cell.Children(func() { a.proxyNodeCard(pal, state, group.name, group.members[i], layout.list) })
-							}
+					a.proxyGroupHeader(pal, state.Proxies[group.name], row, func() {
+						next := maps.Clone(choices.Peek())
+						next[group.name] = !proxyExpanded(next, group.name, term != "")
+						scrollAfterOpen = nil
+						if a.browser == nil && next[group.name] {
+							scrollAfterOpen = group
 						}
+						choices.Set(next)
 					})
+				}
+				if len(group.members) == 0 {
+					ui.Text(a.tr("暂无节点")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 5))
+					return
+				}
+				ui.Row().Style(s.Width(s.Fill), s.Height(height), s.NoShrink(true), s.Gap(layout.gap), s.Align(s.Stretch), s.Justify(s.Center)).Children(func() {
+					for col := range layout.columns {
+						cell := ui.Box().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+						if !layout.list && a.browser == nil {
+							cell.Style(s.MaxWidth(max(proxyMaxWidth, fontPx(proxyMaxWidth))))
+						}
+						if i := row.first + col; i < len(group.members) {
+							cell.Children(func() { a.proxyNodeCard(pal, state, group.name, group.members[i], layout) })
+						}
+					}
 				})
 			})
-			list.EstimatedRowHeight(height + proxyGap)
-			return list.Element.Key("proxy-browser")
 		})
+		list.EstimatedRowHeight(height + layout.gap)
+		if key == proxyRightColumn {
+			return list.Element.Key(proxyRightColumn)
+		}
+		return list.Element.Key("proxy-browser")
 	})
 }
 
@@ -487,7 +537,7 @@ func (a *workspace) proxyEmpty(pal *palette, offline bool) {
 	a.emptyStateFill(pal, pal.card, "proxy-empty", scene, a.tr(title), detail, action)
 }
 
-func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group string, member proxy.Member, listMode bool) {
+func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group string, member proxy.Member, layout proxyGrid) {
 	node := string(member)
 	p := state.Proxies[node]
 	var info displayPresentation
@@ -499,7 +549,7 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 		info.displayName = proxyGroupLabel(node)
 		detail = a.proxyGroupType(p.Type)
 	}
-	card, chip := panel.NodeCard(a.panelStyle(pal), a.data, group, member, listMode, info.displayName, func() string {
+	card, chip := panel.NodeCard(a.panelStyle(pal), a.data, group, member, layout.list, info.displayName, func() string {
 		if p.All != nil {
 			if snap := a.data.Get(); snap != nil {
 				if exit := snap.ExitNode(node); exit != "" {
@@ -517,6 +567,9 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 	}, func() ui.Element {
 		return a.nodeLatencyChip(pal, group, member)
 	}, a.switchNode)
+	if layout.compact {
+		card.Style(s.Padding(0, 8))
+	}
 	dashboard.StyleNode(dashboard.Colors(pal.dark), card, chip, a.data, group, node)
 }
 

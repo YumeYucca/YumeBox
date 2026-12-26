@@ -22,7 +22,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 
 	s "github.com/egoist/mygo/style"
@@ -48,17 +47,17 @@ func (a *workspace) proxyControls(pal *palette, width func() float32) {
 		a.toolbarSearch(pal, "proxy-search", a.search, hint, func() float32 {
 			return min(280, width()-3*(toolbarH+gap))
 		})
-		grid := ui.NewMemo(a.proxyGrid)
 		large := ui.NewMemoFunc(func() []string {
 			state := a.data.Get()
 			if state == nil {
 				return nil
 			}
-			term, limit := strings.TrimSpace(a.search.Get()), grid.Get().limit
+			sections := a.proxySections(state, strings.TrimSpace(a.search.Get()), "原始顺序")
+			limit := a.proxyGrid(len(sections)).limit
 			var groups []string
-			for _, name := range state.Groups {
-				if len(panel.Members(state, name, term, "原始顺序")) > limit {
-					groups = append(groups, name)
+			for _, section := range sections {
+				if len(section.members) > limit {
+					groups = append(groups, section.name)
 				}
 			}
 			return groups
@@ -97,7 +96,7 @@ func (a *workspace) proxyExpandAction(pal *palette, large []string) {
 			next[name] = !anyExpanded
 		}
 		choices.Set(next)
-		a.scrolls.forPage("代理").ScrollTo(0, 0, pageMotion)
+		a.resetProxyScroll(pageMotion)
 	})
 }
 
