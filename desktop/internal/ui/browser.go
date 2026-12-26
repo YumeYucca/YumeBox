@@ -21,6 +21,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/providers"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
@@ -77,6 +78,14 @@ func NewBrowser(ctx context.Context, client *controller.Client, page *Signal[str
 }
 
 func (b *Browser) SetDownload(fn func(string)) { b.a.browser.download = fn }
+
+func (b *Browser) WatchHome(h *dashboard.Home) {
+	a := b.a
+	a.lastChecks, a.checkRev = h.LastChecks, h.CheckRev
+	a.homeDelay, a.nodeRev = h.HomeDelay, h.NodeRev
+	ui.Watch(a.page.Get, func(page, _ string) { a.onHome.Store(page == "首页") })
+	a.watchServiceChecks(a.lookupExit)
+}
 
 func (b *Browser) Busy() bool { return b.a.running(controllerTasks) }
 

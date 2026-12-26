@@ -150,9 +150,6 @@ func page(platform, endpoint string, management *Router) {
 		return empty
 	})
 	tr := func(k string) string {
-		if router != nil && k == "外部控制器" {
-			return "Mihomo Alpha · OpenWrt"
-		}
 		if router != nil && k == "请先启动内核、预览节点或连接远程控制器" {
 			return "请先启动内核"
 		}
@@ -192,6 +189,9 @@ func page(platform, endpoint string, management *Router) {
 		CheckRev: ui.NewSignal(dashboard.Revisions{}), NodeRev: ui.NewSignal(0), HomeDelay: ui.NewSignal[*int](nil),
 	}
 	homeView := home.Mount(pal)
+	if bindExitPrivacy != nil {
+		bindExitPrivacy(platform, home.HideExit)
+	}
 	watchChecks(&home, confirmed)
 	config := func() {
 		scrollPage(func() {

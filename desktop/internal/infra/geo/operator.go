@@ -21,8 +21,6 @@ import (
 	"net"
 	"strconv"
 	"strings"
-
-	"github.com/oschwald/maxminddb-golang"
 )
 
 // ExitOperator looks up the observed egress address locally, not the proxy server's address.
@@ -31,8 +29,7 @@ func (m Manager) ExitOperator(address string) string {
 	if ip == nil {
 		return ""
 	}
-	path, _ := m.Source("GeoLite2-ASN.mmdb")
-	db, err := maxminddb.Open(path)
+	db, err := m.openASN()
 	if err != nil {
 		return ""
 	}

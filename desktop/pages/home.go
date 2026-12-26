@@ -21,16 +21,15 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
-	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+var bindExitPrivacy func(string, *ui.Signal[bool])
 
 func (a *session) coreTools() {
 	ctx := a.pageContext()
@@ -141,79 +140,14 @@ func (a *session) dnsLookup(ctx context.Context) {
 	})
 }
 
-// Tie each delayed response to the exact controller and route that started it.
-// Changing tabs keeps the samples. Changing controllers cancels the old tasks.
+// The checks belong to the connected workspace, even while another tab is open.
 func watchChecks(h *dashboard.Home, current ui.Reader[*session]) {
-	type route struct {
-		session *session
-		path    dashboard.Route
-	}
-	ui.Watch(func() route { return route{current.Get(), h.Route()} }, func(r, _ route) {
-		a := r.session
-		h.HomeDelay.Set(nil)
-		h.LastChecks.Set(dashboard.History{})
-		if a == nil || !dashboard.CanProbeNode(r.path.Node) {
+	ui.Watch(current.Get, func(a, _ *session) {
+		if a == nil {
+			h.HomeDelay.Set(nil)
+			h.LastChecks.Set(dashboard.History{})
 			return
 		}
-		node := proxy.Member(r.path.Node)
-		view := ui.Current()
-		ctx, cancel := context.WithCancel(a.ctx)
-		ui.OnCleanup(cancel)
-		h.LastChecks.Set(dashboard.History{Remote: true, ExitPending: true})
-		go func() {
-			ip := connectivity.ExitAddress(ctx, 0)
-			view.Post(func() {
-				if ctx.Err() != nil {
-					return
-				}
-				next := h.LastChecks.Peek()
-				next.Exit = ip
-				next.ExitPending = false
-				h.LastChecks.Set(next)
-			})
-		}()
-		ui.Watch(h.NodeRev.Get, func(_, _ int) {
-			probe, stop := context.WithCancel(ctx)
-			ui.OnCleanup(stop)
-			h.HomeDelay.Set(nil)
-			go func() {
-				ms := a.client.Probe(probe, node)
-				view.Post(func() {
-					if probe.Err() == nil {
-						h.HomeDelay.Set(&ms)
-					}
-				})
-			}()
-		})
-		for i := range connectivity.Services {
-			ui.Watch(func() int { return h.CheckRev.Get()[i] }, func(_, _ int) {
-				probe, stop := context.WithCancel(ctx)
-				ui.OnCleanup(stop)
-				next := h.LastChecks.Peek()
-				next.Delays[i] = dashboard.Delays{}
-				h.LastChecks.Set(next)
-				go func() {
-					for range connectivity.SampleCount {
-						if probe.Err() != nil {
-							return
-						}
-						ms := a.client.ProbeService(probe, node, i)
-						view.Post(func() {
-							if probe.Err() != nil {
-								return
-							}
-							next := h.LastChecks.Peek()
-							next.Delays[i].Add(ms)
-							h.LastChecks.Set(next)
-						})
-						select {
-						case <-probe.Done():
-							return
-						case <-time.After(750 * time.Millisecond):
-						}
-					}
-				}()
-			})
-		}
+		a.monitor.WatchHome(h)
 	})
 }

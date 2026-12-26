@@ -19,12 +19,13 @@ package ui
 
 import (
 	"context"
+	"time"
+
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/egoist/mygo/ui"
-	"time"
 )
 
 type serviceHistory = dashboard.History
@@ -43,7 +44,7 @@ func (a *workspace) currentRoute() dashboard.Route {
 
 func (a *workspace) serviceRoute() serviceRoute {
 	if a.remote.Get() {
-		// Service and exit checks stay on this device even when controlling another instance.
+		// Always check the exit on this device when controlling another instance.
 		return serviceRoute{Route: a.currentRoute(), session: a.changed, remote: true}
 	}
 	st := a.local.Get()
@@ -53,9 +54,16 @@ func (a *workspace) serviceRoute() serviceRoute {
 	return serviceRoute{Route: a.currentRoute(), session: a.changed, port: st.Port, network: st.Mode}
 }
 
+type exitLookup func(context.Context, int) (address, operator string)
+
+func (a *workspace) lookupExit(ctx context.Context, port int) (string, string) {
+	ip := connectivity.ExitAddress(ctx, port)
+	return ip, a.geo.ExitOperator(ip)
+}
+
 // Watch route changes outside the rebuildable dashboard. Navigating away from
 // Home must neither wipe finished results nor trigger duplicate checks on return.
-func (a *workspace) watchServiceChecks() {
+func (a *workspace) watchServiceChecks(lookup exitLookup) {
 	ui.Watch(a.serviceRoute, func(route, _ serviceRoute) {
 		online := route.port > 0 || (route.remote && route.Node != "")
 		if !online {
@@ -64,27 +72,31 @@ func (a *workspace) watchServiceChecks() {
 			return
 		}
 		a.lastChecks.Set(serviceHistory{Remote: route.remote, ExitPending: true})
-		a.checkExitAddress(route)
+		a.checkExitAddress(route, lookup)
+		canProbe := dashboard.CanProbeNode(route.Node)
+		if !canProbe {
+			a.homeDelay.Set(nil)
+			// Browser service probes also need a usable controller node.
+			if a.browser != nil {
+				return
+			}
+		}
 		for i := range connectivity.Services {
 			ui.Watch(func() int { return a.checkRev.Get()[i] }, func(_, _ int) {
 				a.checkService(route, i)
 			})
 		}
-		if dashboard.CanProbeNode(route.Node) {
+		if canProbe {
 			ui.Watch(a.nodeRev.Get, func(_, _ int) { a.checkHomeNode(route) })
-		} else {
-			a.homeDelay.Set(nil)
 		}
 	})
 }
 
-func (a *workspace) checkExitAddress(route serviceRoute) {
+func (a *workspace) checkExitAddress(route serviceRoute, lookup exitLookup) {
 	ctx, cancel := context.WithCancel(a.background)
 	ui.OnCleanup(cancel)
-	manager := a.geo
 	a.workers.Go(func() {
-		ip := connectivity.ExitAddress(ctx, route.port)
-		operator := manager.ExitOperator(ip)
+		ip, operator := lookup(ctx, route.port)
 		a.update(func() {
 			if ctx.Err() != nil || route != a.serviceRoute() {
 				return
@@ -103,7 +115,7 @@ func (a *workspace) checkService(route serviceRoute, i int) {
 	ctx, cancel := context.WithCancel(a.background)
 	ui.OnCleanup(cancel)
 	a.workers.Go(func() {
-		connectivity.CheckService(ctx, route.port, connectivity.Services[i].URL, func(ms int) {
+		report := func(ms int) {
 			a.update(func() {
 				if ctx.Err() != nil || route != a.serviceRoute() {
 					return
@@ -112,7 +124,23 @@ func (a *workspace) checkService(route serviceRoute, i int) {
 				next.Delays[i].Add(ms)
 				a.lastChecks.Set(next)
 			})
-		})
+		}
+		if a.browser == nil {
+			connectivity.CheckService(ctx, route.port, connectivity.Services[i].URL, report)
+			return
+		}
+		// Cross-origin HEAD requests are restricted in browsers. Keep using
+		// the controller for service timings, independently of the local IP.
+		for n := range connectivity.SampleCount {
+			if n > 0 {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(750 * time.Millisecond):
+				}
+			}
+			report(a.client.ProbeService(ctx, proxy.Member(route.Node), i))
+		}
 	})
 }
 

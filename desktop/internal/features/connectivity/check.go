@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -110,6 +111,13 @@ func ExitAddress(ctx context.Context, port int) string {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api64.ipify.org", nil)
 	if err != nil {
 		return ""
+	}
+	if runtime.GOOS == "js" {
+		// Fetch can otherwise reuse an address cached before a route change.
+		// A Cache-Control header would require a cross-origin preflight.
+		req.URL.RawQuery = "_=" + strconv.FormatInt(time.Now().UnixNano(), 10)
+		req.Header.Set("js.fetch:redirect", "error")
+		req.Header.Set("js.fetch:credentials", "omit")
 	}
 	res, err := client.Do(req)
 	if err != nil {

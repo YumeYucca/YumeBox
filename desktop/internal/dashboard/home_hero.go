@@ -269,9 +269,6 @@ func (a *Home) heroNetwork(pal *Palette, metaRow s.Attr, route ui.Reader[Route])
 			} else if label == "" {
 				label = a.Tr("未知运营商")
 			}
-			if a.Platform != "" && h.Operator == "" {
-				return a.Tr("外部控制器")
-			}
 			if h.Remote {
 				return a.Tr("本机") + " · " + label
 			}

@@ -39,7 +39,7 @@ const (
 
 func (a *workspace) dashboardView() {
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings("") })
-	a.watchServiceChecks()
+	a.watchServiceChecks(a.lookupExit)
 	a.watchDisplaySettings()
 	ui.Watch(a.notice.Get, func(notice, _ string) {
 		if notice != "" {
