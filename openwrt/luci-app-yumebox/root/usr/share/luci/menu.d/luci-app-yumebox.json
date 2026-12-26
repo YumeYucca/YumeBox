@@ -1,0 +1,13 @@
+{
+	"admin/services/yumebox": {
+		"title": "YumeBox",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "yumebox/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-yumebox" ]
+		}
+	}
+}

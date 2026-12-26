@@ -2,8 +2,10 @@
 import argparse
 import os
 import platform
+import shutil
 import subprocess
 import sys
+import tempfile
 
 from version import ROOT, current
 
@@ -13,6 +15,7 @@ TARGETS = {
     'macos': 'darwin/amd64,darwin/arm64',
 }
 PAGES = ('openwrt', 'webpage')
+OPENWRT_MIHOMO = {f'openwrt-mihomo-{arch}': arch for arch in ('amd64', 'arm64')}
 for system in ('windows', 'linux'):
     for target in TARGETS[system].split(','):
         TARGETS[target.replace('/', '-')] = target
@@ -42,9 +45,25 @@ def android(args):
                    cwd=project, check=True)
 
 
+def openwrt_mihomo(arch):
+    from desktop import alpha
+
+    output = ROOT / 'openwrt/dist/bin'
+    output.mkdir(parents=True, exist_ok=True)
+    # Alpha's cache is host-oriented; isolate each cross-build before replacing the SDK input.
+    with tempfile.TemporaryDirectory(prefix='.mihomo-', dir=output) as stage:
+        os.replace(alpha.build('linux', arch, dest=stage), output / 'mihomo')
+    licenses = output / 'licenses'
+    licenses.mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / 'LICENSE', licenses / 'LICENSE')
+    for path in (ROOT / 'desktop/resources/licenses').glob('*.txt'):
+        shutil.copyfile(path, licenses / path.name)
+    print('Built:', output / 'mihomo')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('target', choices=['android', *TARGETS, *PAGES, 'all'])
+    parser.add_argument('target', choices=['android', *TARGETS, *PAGES, *OPENWRT_MIHOMO, 'all'])
     parser.add_argument('--variant', choices=['debug', 'release'], default='release')
     parser.add_argument('--builtin', action='store_true', help='bundle Geo in the APK')
     parser.add_argument('--channel', choices=['pr', 'nightly', 'stable'], help='Android CI update and APK naming policy')
@@ -53,6 +72,9 @@ def main():
     if args.target in PAGES:
         subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
                        cwd=ROOT / args.target, check=True)
+        return
+    if args.target in OPENWRT_MIHOMO:
+        openwrt_mihomo(OPENWRT_MIHOMO[args.target])
         return
     if args.target in ('android', 'all'):
         android(args)

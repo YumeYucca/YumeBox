@@ -1,0 +1,20 @@
+# One document only. Inbounds, controller credentials and routes belong to UCI.
+[.] | select(length == 1) | .[0] | select(kind == "map") |
+select((.proxies | length) > 0 or (.proxy-providers | length) > 0 or (.rules | length) > 0) |
+pick(["mode", "proxies", "proxy-groups", "proxy-providers", "rules", "sub-rules",
+      "rule-providers", "hosts", "dns", "sniffer", "ipv6", "tcp-concurrent", "unified-delay"]) |
+.log-level = "warning" |
+.allow-lan = true |
+.bind-address = strenv(YB_ADDRESS) |
+.lan-allowed-ips = [strenv(YB_SUBNET)] |
+.mixed-port = env(YB_PORT) |
+.external-controller = (strenv(YB_ADDRESS) + ":9090") |
+.external-controller-cors.allow-origins = ["http://" + .external-controller] |
+.secret = strenv(YB_SECRET) |
+del(.dns.listen) |
+.tun = {
+  "enable": (strenv(YB_TUN) == "1"), "device": "yumebox0", "stack": "gvisor",
+  "auto-route": true, "auto-redirect": true, "auto-detect-interface": true,
+  "include-interface": [strenv(YB_DEVICE)],
+  "route-exclude-address": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10"]
+}

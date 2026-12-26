@@ -1,0 +1,165 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+STOP=10
+USE_PROCD=1
+
+CORE=/usr/libexec/yumebox/mihomo
+SHARE=/usr/share/yumebox
+DATA=/etc/yumebox
+RUN=/var/run/yumebox
+MAX_SIZE=8388608
+
+extra_command 'import_profile' 'Validate and activate the profile uploaded from LuCI'
+extra_command 'update_subscription' 'Fetch and validate the configured HTTPS subscription'
+
+fail() {
+	logger -t yumebox "$1"
+	echo "$1" >&2
+	return 1
+}
+
+load_settings() {
+	umask 077
+	config_load yumebox || return 1
+	config_get_bool enabled main enabled 0
+	config_get network main network lan
+	config_get port main mixed_port 7890
+	config_get secret main secret
+	config_get_bool tun main tun 0
+	mkdir -p "$RUN/home" && chmod 0700 "$DATA" "$RUN"
+}
+
+lan_settings() {
+	case "$network" in
+		wan|wan6|loopback|*[!A-Za-z0-9_]*) return 1 ;;
+	esac
+	. "$IPKG_INSTROOT/lib/functions/network.sh"
+	network_get_ipaddr address "$network" && network_get_subnet subnet "$network" &&
+		network_get_device device "$network" || return 1
+	case "$address" in
+		10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+check_size() {
+	[ -s "$1" ] && [ "$(wc -c < "$1")" -le "$MAX_SIZE" ] ||
+		fail 'Missing profile or profile exceeds 8 MiB.'
+}
+
+# Only the generated profile goes to Mihomo. Its home is separate from the
+# config and dashboard so provider cache paths cannot overwrite either one.
+prepare_profile() {
+	local source="$1" address subnet device
+	check_size "$source" || return 1
+	if [ "$enabled" = 1 ]; then
+		case "$secret" in *[!A-Za-z0-9._~-]*) fail 'Invalid controller secret.'; return 1 ;; esac
+		[ "${#secret}" -ge 16 ] && [ "${#secret}" -le 128 ] || {
+			fail 'Set a controller secret of 16 to 128 characters.'; return 1
+		}
+		case "$port" in ''|0*|*[!0-9]*) fail 'Invalid mixed port.'; return 1 ;; esac
+		[ "$port" -ge 1024 ] && [ "$port" -le 65535 ] && [ "$port" -ne 9090 ] || {
+			fail 'Mixed port must be 1024-65535 except 9090.'; return 1
+		}
+		lan_settings || { fail 'Select a LAN with a private IPv4 address.'; return 1; }
+	else
+		# Validate an upload even before the user has configured the service.
+		address=127.0.0.1 subnet=127.0.0.1/32 device=lo
+	fi
+	YB_ADDRESS="$address" YB_SUBNET="$subnet" YB_DEVICE="$device" YB_TUN="$tun" \
+		YB_PORT="$port" YB_SECRET="$secret" "$CORE" yq eval-all -e -p=yaml -o=json -I=0 \
+		--from-file "$SHARE/profile.yq" "$source" > "$RUN/next.yaml" 2>/dev/null &&
+		"$CORE" -t -d "$RUN/home" -f "$RUN/next.yaml" >/dev/null 2>&1 || {
+		rm -f "$RUN/next.yaml"
+		fail 'Invalid Mihomo profile. Check the YAML, providers and proxy groups.'; return 1
+	}
+}
+
+register_instance() {
+	procd_open_instance core
+	procd_set_param command "$CORE" -d "$RUN/home" -f "$RUN/config.yaml" -ext-ui "$SHARE/ui"
+	procd_set_param file "$RUN/config.yaml"
+	procd_set_param respawn 3600 5 5
+	procd_set_param term_timeout 15
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+start_service() {
+	load_settings || return 1
+	[ "$enabled" = 1 ] || return 0
+	prepare_profile "$DATA/profile.yaml" && mv -f "$RUN/next.yaml" "$RUN/config.yaml" && register_instance
+}
+
+# Validate before replacing procd's running instance on Save & Apply.
+reload_service() {
+	load_settings || return 1
+	if [ "$enabled" = 0 ]; then
+		rm -f "$RUN/config.yaml"
+		start
+		return
+	fi
+	prepare_profile "$DATA/profile.yaml" && activate_profile
+}
+
+activate_profile() {
+	mv -f "$RUN/next.yaml" "$RUN/config.yaml" && rc_procd register_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger yumebox
+	procd_add_reload_interface_trigger "$network"
+}
+
+stop_service() {
+	rm -f "$RUN/config.yaml"
+}
+
+fetch_subscription() {
+	local url
+	config_get url main subscription
+	case "$url" in
+		*[[:space:][:cntrl:]]*|*\"*|*\\*) return 1 ;;
+		https://?*) ;;
+		*) return 1 ;;
+	esac
+	# Keep the subscription token out of argv, error output and the system log.
+	printf 'url = "%s"\n' "$url" | curl -q --config - --globoff --proto '=https' --proto-redir '=https' \
+		--fail --silent --location --connect-timeout 5 --max-time 12 --max-filesize "$MAX_SIZE" \
+		--user-agent 'clash.meta/YumeBox' --output "$RUN/download.yaml" 2>/dev/null
+}
+
+replace_profile() {
+	local source="$1"
+	# Claim the upload before validating it. The candidate must be on the
+	# profile filesystem so the final rename never exposes a partial file.
+	if [ "$source" = "$DATA/upload.yaml" ]; then
+		mv -f "$source" "$DATA/.candidate" || return 1
+	else
+		cp "$source" "$DATA/.candidate" || return 1
+	fi
+	chmod 0600 "$DATA/.candidate" && prepare_profile "$DATA/.candidate" &&
+		mv -f "$DATA/.candidate" "$DATA/profile.yaml" || return 1
+	if [ "$enabled" = 1 ]; then
+		activate_profile
+	else
+		rm -f "$RUN/next.yaml"
+	fi
+}
+
+import_profile() {
+	procd_lock
+	load_settings || return 1
+	trap 'rm -f "$DATA/.candidate" "$RUN/next.yaml"' EXIT
+	replace_profile "$DATA/upload.yaml"
+}
+
+update_subscription() {
+	procd_lock
+	load_settings || return 1
+	trap 'rm -f "$RUN/download.yaml" "$DATA/.candidate" "$RUN/next.yaml"' EXIT
+	fetch_subscription || { fail 'Failed to download the HTTPS subscription.'; return 1; }
+	replace_profile "$RUN/download.yaml"
+}
