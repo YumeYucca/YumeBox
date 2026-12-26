@@ -1,0 +1,84 @@
+// This file is part of YumeBox.
+//
+// YumeBox is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// Copyright (c)  YumeYucca 2025 - Present
+
+// Package web is built into MyGo's browser backend by scripts/dashboard.py.
+package web
+
+// frameScale uses the timestamps of frames that the app requested. Long
+// gaps are idle time, background throttling or startup, not slow animation.
+type frameScale struct {
+	android                 bool
+	touches                 int
+	level                   int
+	last, start, changed    float64
+	frames, slow, bad, good int
+	pending                 int
+}
+
+func (s *frameScale) observe(now float64) {
+	if !s.android {
+		return
+	}
+	dt := now - s.last
+	s.last = now
+	if dt <= 0 || dt > 100 || now < 1000 {
+		s.start, s.frames, s.slow = now, 0, 0
+		s.bad, s.good, s.pending = 0, 0, 0
+		return
+	}
+	s.frames++
+	if dt > 25 {
+		s.slow++
+	}
+	if now-s.start >= 2000 {
+		switch {
+		case s.slow*5 >= s.frames:
+			s.bad++
+			s.good = 0
+		case s.slow*20 <= s.frames:
+			s.good++
+			s.bad = 0
+		default:
+			s.good, s.bad = 0, 0
+		}
+		s.start, s.frames, s.slow = now, 0, 0
+		if s.bad >= 2 && s.level < 3 {
+			s.pending = 1
+		} else if s.good >= 5 && s.level > 0 {
+			s.pending = -1
+		} else {
+			s.pending = 0
+		}
+	}
+	if s.pending != 0 && s.touches == 0 && now-s.changed >= 5000 {
+		s.level += s.pending
+		s.changed, s.pending, s.good, s.bad = now, 0, 0, 0
+	}
+}
+
+func (s *frameScale) ratio(native float64, gpu bool) float64 {
+	if !s.android {
+		return native
+	}
+	if !gpu {
+		return min(native, 1.5)
+	}
+	if s.level == 0 {
+		return native
+	}
+	return min(native, 2.25-0.25*float64(s.level))
+}

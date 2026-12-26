@@ -62,18 +62,14 @@ type connectionKey struct {
 	ordinal   int
 }
 
-func connectionKeys(records []connection.Record, closed bool) map[*connection.Record]connectionKey {
+func closedConnectionKeys(records []connection.Record) map[*connection.Record]connectionKey {
 	keys := make(map[*connection.Record]connectionKey, len(records))
 	counts := map[connectionKey]int{}
 	for i := len(records) - 1; i >= 0; i-- {
 		c := &records[i]
 		key := connectionKey{id: c.ID, start: c.Start}
-		if closed {
-			counts[key]++
-			key.ordinal = counts[key]
-		} else {
-			key.ordinal = 1
-		}
+		counts[key]++
+		key.ordinal = counts[key]
 		keys[c] = key
 	}
 	return keys
@@ -92,14 +88,22 @@ func (a *workspace) connections(pal *palette, tab int) {
 		}
 		return m.Connections
 	}
-	keys := ui.NewMemoFunc(func() map[*connection.Record]connectionKey { return connectionKeys(records(), tab == 1) }, nil)
+	// Active IDs are already validated as unique by the controller. Don't
+	// allocate another full index every second just to key visible rows.
+	key := func(c *connection.Record) connectionKey {
+		return connectionKey{id: c.ID, start: c.Start, ordinal: 1}
+	}
+	if tab == 1 {
+		keys := ui.NewMemoFunc(func() map[*connection.Record]connectionKey { return closedConnectionKeys(records()) }, nil)
+		key = func(c *connection.Record) connectionKey { return keys.Peek()[c] }
+	}
 	rows := ui.NewMemoFunc(func() []*connection.Record { return connection.View(records(), a.connQuery.Get(), a.connOrder.Get()) }, slices.Equal)
 	ui.OnCleanup(func() { a.connSelected.Set(nil) })
 	ui.Watch(func() *connection.Record {
 		id := a.connFocus.Get()
 		if id.ordinal != 0 {
 			for _, c := range rows.Get() {
-				if keys.Get()[c] == id {
+				if key(c) == id {
 					return c
 				}
 			}
@@ -146,7 +150,7 @@ func (a *workspace) connections(pal *palette, tab int) {
 				ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 					height := max(34, fontPx(28))
 					scrollViewport(scroll, func() ui.Element {
-						list := ui.List(rows, func(c *connection.Record) connectionKey { return keys.Peek()[c] }, func(c *connection.Record, r ui.ListRow) {
+						list := ui.List(rows, key, func(c *connection.Record, r ui.ListRow) {
 							ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, r)).Children(func() {
 								glyph := func() { a.processGlyph(pal, c.Metadata.ProcessPath, max(16, fontPx(15))) }
 								for _, f := range cols {

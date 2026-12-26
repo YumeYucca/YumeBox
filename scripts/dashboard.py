@@ -3,8 +3,11 @@ import base64
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
 
 from version import ROOT, current
 
@@ -73,12 +76,60 @@ def package(site, asn):
     validate(site)
 
 
+def browser_module(work):
+    """Patch just this build, leaving Desktop and the Go module cache untouched."""
+    name = 'github.com/egoist/mygo'
+    info = json.loads(subprocess.check_output(['go', 'mod', 'download', '-json', name], cwd=ROOT))
+    if info['Version'] != 'v1.0.0-beta.14':
+        raise ValueError('Review the MyGo surface hooks before updating the browser backend')
+    module = work / 'mygo'
+    # Module-cache directories are read-only on Linux. Create fresh writable
+    # directories so that neither patching nor cleanup needs elevated rights.
+    source_dir = Path(info['Dir'])
+    for path in source_dir.rglob('*'):
+        if path.is_file():
+            dest = module / path.relative_to(source_dir)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, dest)
+    backend = module / 'internal/web'
+    shutil.copyfile(ROOT / 'scripts/web/scale.go', backend / 'yumebox_scale.go')
+    surface = backend / 'surface.go'
+    source = surface.read_text(encoding='utf8')
+    hooks = {
+        '"strconv"': '"strconv"\n\t"strings"',
+        'type surface struct {': 'type surface struct {\n\tpacing frameScale',
+        's.frame = js.FuncOf(func(js.Value, []js.Value) any {': '''s.pacing.android = strings.Contains(js.Global().Get("navigator").Get("userAgent").String(), "Android")
+	s.frame = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if s.pacing.android { s.pacing.observe(args[0].Float()) }''',
+        '_, pressure := device(e)': '''switch kind {
+	case platform.TouchDown: s.pacing.touches++
+	case platform.TouchUp, platform.TouchCancel: s.pacing.touches = max(0, s.pacing.touches-1)
+	}
+	_, pressure := device(e)''',
+        'r.Get("height").Float(), devicePixelRatio()': 'r.Get("height").Float(), s.pacing.ratio(devicePixelRatio(), s.gl != nil)',
+    }
+    for before, after in hooks.items():
+        if source.count(before) != 1:
+            raise ValueError('Unexpected MyGo browser source: ' + before)
+        source = source.replace(before, after)
+    surface.write_text(source, encoding='utf8', newline='\n')
+    mod = work / 'dashboard.mod'
+    shutil.copyfile(ROOT / 'go.mod', mod)
+    shutil.copyfile(ROOT / 'go.sum', mod.with_suffix('.sum'))
+    subprocess.run(['go', 'mod', 'edit', '-modfile=' + str(mod), '-replace=' + name + '=' + str(module)],
+                   cwd=ROOT, check=True)
+    return mod
+
+
 def build(target):
     from geo import prepare_browser_asn
 
     asn = prepare_browser_asn()
     env = os.environ.copy()
     env['GOFLAGS'] = (env.get('GOFLAGS', '') + ' -tags=yumebox_assets').strip()
-    subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
-                   cwd=ROOT / target, env=env, check=True)
+    with tempfile.TemporaryDirectory(prefix='yb-web-') as work:
+        mod = browser_module(Path(work))
+        env['GOFLAGS'] += ' "-modfile=' + mod.as_posix() + '"'
+        subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
+                       cwd=ROOT / target, env=env, check=True)
     package(ROOT / target / 'dist/web', asn)
