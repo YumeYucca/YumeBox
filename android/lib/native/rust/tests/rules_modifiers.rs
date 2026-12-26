@@ -233,7 +233,6 @@ fn compile_request_preserves_two_override_file_chain_order() {
     .expect("write append override");
 
     let mut request = test_request(&temp_dir, &profile_path);
-    request.skip_runtime_patches = true;
     request.overrides = vec![
         override_spec(&global_path, "yaml"),
         override_spec(&append_path, "yaml"),

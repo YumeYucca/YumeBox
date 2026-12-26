@@ -869,8 +869,6 @@ public data class YumeStrings_NetworkSettings_RunMode(
 )
 
 public data class YumeStrings_NetworkSettings_VpnOptions(
-    public val ProtocolSectionTitle: String,
-    public val ProtocolSectionSummary: String,
     public val NetworkSectionTitle: String,
     public val NetworkSectionSummary: String,
     public val DnsSectionTitle: String,
@@ -884,6 +882,8 @@ public data class YumeStrings_NetworkSettings_VpnOptions(
 
 public data class YumeStrings_NetworkSettings_TunOptions(
     public val Title: String,
+    public val ManagedTunTitle: String,
+    public val ManagedTunSummary: String,
     public val InterfaceSectionTitle: String,
     public val InterfaceSectionSummary: String,
     public val ProtocolSectionTitle: String,
@@ -900,9 +900,6 @@ public data class YumeStrings_NetworkSettings_TunOptions(
     public val AutoRouteTitle: String,
     public val StrictRouteTitle: String,
     public val AutoRedirectTitle: String,
-    public val DnsModeTitle: String,
-    public val DnsRedirHost: String,
-    public val DnsFakeIp: String,
     public val Ipv6Title: String,
 )
 
@@ -1102,6 +1099,7 @@ public data class YumeStrings_Override_BuiltIn(
     public val AddDirectRules: String,
     public val PuddingDog: String,
     public val Acl4ssrOnlineFull: String,
+    public val EbpfCnBypass: String,
     public val CopyName: String,
 )
 

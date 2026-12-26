@@ -5,16 +5,14 @@ use std::sync::Arc;
 
 use kernel_abi::{
     allow_imported_profile_paths, close_fd, config_passthrough_requested, descriptor,
-    is_privileged_listen_addr, run_entrypoint, split_addresses, split_gateway, Host, KernelHost,
-    CAP_CONFIG_PASSTHROUGH, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW, CAP_UID_RULES,
-    CAP_UNIX_CONTROLLER,
+    run_entrypoint, split_gateway, Host, KernelHost, CAP_CONFIG_PASSTHROUGH, CAP_CONFIG_TEST,
+    CAP_HTTP_CONTROLLER, CAP_PREVIEW, CAP_PROFILE_POLICY, CAP_UID_RULES, CAP_UNIX_CONTROLLER,
 };
 
 const RUNTIME: &CStr = unsafe { CStr::from_bytes_with_nul_unchecked(b"meow-rs\0") };
 const VERSION: &CStr = unsafe {
     CStr::from_bytes_with_nul_unchecked(concat!(env!("CARGO_PKG_VERSION"), "\0").as_bytes())
 };
-const TUN_MTU: u16 = 1500;
 
 static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
     RUNTIME,
@@ -24,7 +22,8 @@ static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
         | CAP_UID_RULES
         | CAP_UNIX_CONTROLLER
         | CAP_HTTP_CONTROLLER
-        | CAP_CONFIG_PASSTHROUGH,
+        | CAP_CONFIG_PASSTHROUGH
+        | CAP_PROFILE_POLICY,
 );
 
 #[no_mangle]
@@ -73,7 +72,9 @@ struct EmbeddedCleanup {
 
 impl Drop for EmbeddedCleanup {
     fn drop(&mut self) {
-        meow_common::set_inherited_tun_fd(-1);
+        if let Some(fd) = meow_common::take_inherited_tun_fd() {
+            close_fd(fd);
+        }
         meow_common::clear_host_resolver();
         #[cfg(any(target_os = "android", target_env = "ohos"))]
         if self.clear_protector {
@@ -88,15 +89,14 @@ fn yaml_string(value: &str) -> serde_yaml::Value {
 }
 
 fn prepare_yaml(
-    host: &Host<'_>,
     mode: &str,
     controller_sock: Option<&str>,
     controller_http: Option<&str>,
     controller_secret: Option<&str>,
-    text: &str,
+    config: &[u8],
 ) -> Result<String, String> {
     let mut document: serde_yaml::Value =
-        serde_yaml::from_str(text).map_err(|error| format!("parse config: {error}"))?;
+        serde_yaml::from_slice(config).map_err(|_| "invalid Meow profile YAML".to_string())?;
     let Some(mapping) = document.as_mapping_mut() else {
         return Err("config root must be a mapping".into());
     };
@@ -118,78 +118,27 @@ fn prepare_yaml(
             mapping.insert(yaml_string("secret"), yaml_string(secret));
         }
     }
-    mapping.insert(yaml_string("log-level"), yaml_string("error"));
-
-    let listeners_key = yaml_string("listeners");
-    if mode == "vpn" {
-        let has_named_tun = mapping
-            .get(&listeners_key)
-            .and_then(|value| value.as_sequence())
-            .is_some_and(|listeners| {
-                listeners.iter().any(|listener| {
-                    listener
-                        .get(&yaml_string("type"))
-                        .and_then(|value| value.as_str())
-                        .is_some_and(|kind| kind.eq_ignore_ascii_case("tun"))
-                })
-            });
-        if has_named_tun {
-            return Err("listeners: `type: tun` cannot be combined with the embedded TUN descriptor".into());
-        }
-
-        if host.tun_fd() < 0 {
-            return Err("vpn mode requires a TUN descriptor".into());
-        }
-        let (v4, v6) = split_gateway(&host.gateway())?;
-        let inet4_address = v4
-            .first()
-            .cloned()
-            .ok_or_else(|| "vpn mode requires an IPv4 gateway prefix".to_string())?;
-        let dns_addrs = split_addresses(&host.dns())?;
-        if dns_addrs.is_empty() {
-            return Err("vpn mode requires at least one DNS hijack target".into());
-        }
-
-        if let Some(serde_yaml::Value::Mapping(dns)) = mapping.get_mut(&yaml_string("dns")) {
-            if dns
-                .get(&yaml_string("listen"))
-                .and_then(|value| value.as_str())
-                .is_some_and(is_privileged_listen_addr)
-            {
-                dns.remove(&yaml_string("listen"));
-            }
-        }
-
-        let mut tun = serde_yaml::Mapping::new();
-        tun.insert(yaml_string("enable"), serde_yaml::Value::Bool(true));
-        tun.insert(yaml_string("mtu"), serde_yaml::Value::from(TUN_MTU));
-        tun.insert(yaml_string("auto-route"), serde_yaml::Value::Bool(false));
-        tun.insert(yaml_string("inet4-address"), yaml_string(&inet4_address));
-        if let Some(inet6) = v6.first() {
-            tun.insert(yaml_string("inet6-address"), yaml_string(inet6));
-        }
-        tun.insert(
-            yaml_string("dns-hijack"),
-            serde_yaml::Value::Sequence(vec![yaml_string("0.0.0.0:53")]),
-        );
-        // SystemStack in meow-rs is Linux-only (`cfg!(target_os = "linux")` excludes Android).
-        tun.insert(yaml_string("stack"), yaml_string("lwip"));
-        mapping.insert(yaml_string("tun"), serde_yaml::Value::Mapping(tun));
-    } else {
-        if let Some(serde_yaml::Value::Sequence(listeners)) = mapping.get_mut(&listeners_key) {
-            listeners.retain(|listener| {
-                !listener
-                    .get(&yaml_string("type"))
-                    .and_then(|value| value.as_str())
-                    .is_some_and(|kind| kind.eq_ignore_ascii_case("tun"))
-            });
+    if mode == "preview" {
+        for key in [
+            "port",
+            "http-port",
+            "http_port",
+            "socks-port",
+            "mixed-port",
+            "redir-port",
+            "tproxy-port",
+            "listeners",
+            "tunnels",
+            "inbound-providers",
+            "tun",
+            "ntp",
+            "geo-auto-update",
+        ] {
+            mapping.remove(&yaml_string(key));
         }
         if let Some(serde_yaml::Value::Mapping(dns)) = mapping.get_mut(&yaml_string("dns")) {
             dns.remove(&yaml_string("listen"));
         }
-        let mut tun = serde_yaml::Mapping::new();
-        tun.insert(yaml_string("enable"), serde_yaml::Value::Bool(false));
-        mapping.insert(yaml_string("tun"), serde_yaml::Value::Mapping(tun));
     }
 
     serde_yaml::to_string(&document).map_err(|error| format!("serialize config: {error}"))
@@ -213,7 +162,9 @@ fn install_socket_protector(host: &Host<'_>) -> bool {
             }
         }
     }
-    meow_common::set_socket_protector(Arc::new(HostProtector(HostPtr(host.0 as *const KernelHost))));
+    meow_common::set_socket_protector(Arc::new(HostProtector(HostPtr(
+        host.0 as *const KernelHost,
+    ))));
     true
 }
 
@@ -244,7 +195,9 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
     let controller_http = host.controller_http();
     let controller_secret = host.controller_secret();
     if mode != "test" && controller_sock.is_none() && controller_http.is_none() {
-        return Err(format!("{mode} mode requires a controller socket or HTTP address"));
+        return Err(format!(
+            "{mode} mode requires a controller socket or HTTP address"
+        ));
     }
 
     let has_protect = install_socket_protector(host);
@@ -252,43 +205,48 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
         clear_protector: has_protect,
     };
 
-    let owned_config = if mode == "test" || passthrough {
+    let owned_config = if mode == "test" || (passthrough && mode == "vpn") {
         None
     } else {
-        let text =
-            String::from_utf8(config.clone()).map_err(|_| "config is not UTF-8".to_string())?;
         Some(prepare_yaml(
-            host,
             &mode,
             controller_sock.as_deref(),
             controller_http.as_deref(),
             controller_secret.as_deref(),
-            &text,
+            &config,
         )?)
     };
-    let payload = owned_config.as_deref().map(str::as_bytes).unwrap_or(&config);
+    let payload = owned_config
+        .as_deref()
+        .map(str::as_bytes)
+        .unwrap_or(&config);
 
-    let embedded_host = if passthrough {
+    let embedded_host = if mode == "vpn" {
+        let fd = host.tun_fd();
+        if fd < 0 {
+            return Err("vpn mode requires a TUN descriptor".into());
+        }
         let (ipv4, ipv6) = split_gateway(&host.gateway())?;
+        let gateway = ipv4
+            .into_iter()
+            .next()
+            .ok_or("vpn mode requires an IPv4 gateway prefix")?;
+        let dns = host.dns();
+        if !dns.is_empty() && dns != "0.0.0.0" {
+            return Err("Meow VPN supports only a wildcard DNS hijack target".into());
+        }
+        meow_common::set_inherited_tun_fd(fd);
+        fd_guard.disarm();
         Some(meow_embed::EmbeddedHost {
-            gateway: ipv4
-                .into_iter()
-                .next()
-                .ok_or("vpn mode requires an IPv4 gateway prefix")?,
+            gateway,
             gateway_v6: ipv6.into_iter().next(),
             controller_unix: controller_sock,
+            hijack_dns: !dns.is_empty(),
         })
     } else {
         None
     };
-
-    if mode == "vpn" {
-        let fd = host.tun_fd();
-        meow_common::set_inherited_tun_fd(fd);
-        fd_guard.disarm();
-    }
-
-    meow_embed::embed_run(&home, &mode, payload, has_protect, embedded_host)
+    meow_embed::embed_run(&home, &mode, payload, embedded_host)
 }
 
 #[no_mangle]

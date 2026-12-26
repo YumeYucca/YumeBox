@@ -22,6 +22,7 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.net.VpnService
 import android.os.SystemClock
+import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
@@ -62,10 +63,24 @@ internal class VpnSession(
     suspend fun start(spec: RuntimeSpec) {
         val startedAt = SystemClock.elapsedRealtime()
         log.i(RuntimeLog.Type.Session, "start begin profile=${spec.profileName}")
-        val runtime = LoadedRuntime(spec, pipeline.compile(spec).finalYaml)
+        val runtime = compileVpn(spec)
         log.i(RuntimeLog.Type.Session, "compiled elapsedMs=${elapsedSince(startedAt)}")
         launch(runtime)
         log.i(RuntimeLog.Type.Session, "success: started elapsedMs=${elapsedSince(startedAt)}")
+    }
+
+    private suspend fun compileVpn(spec: RuntimeSpec): LoadedRuntime {
+        val config = pipeline.compile(spec).finalYaml
+        if ("listeners" in config) {
+            val listeners = YamlCodec.loadMap(config)["listeners"] as? List<*>
+            listeners?.forEach {
+                when ((it as? Map<*, *>)?.get("type")) {
+                    "tun" -> error("VPN already owns the TUN device; remove the named TUN listener")
+                    "ebpf" -> error("An eBPF listener requires eBPF mode")
+                }
+            }
+        }
+        return LoadedRuntime(spec, config)
     }
 
     /**
@@ -82,7 +97,7 @@ internal class VpnSession(
         log.i(RuntimeLog.Type.Reload, "begin profile=${spec.profileName}")
         val runtime =
             try {
-                LoadedRuntime(spec, pipeline.compile(spec).finalYaml)
+                compileVpn(spec)
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {

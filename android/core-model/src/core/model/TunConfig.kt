@@ -23,29 +23,24 @@ package com.github.yumeyucca.yumebox.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Geometry for the root native-TUN run mode: the core opens its own kernel device from these. */
+/** Host arguments for explicitly app-managed Root Tun. DNS belongs to the profile. */
 @Serializable
 data class TunConfig(
-    val ifName: String = DefaultIfName,
+    val enable: Boolean = true,
+    @SerialName("device") val ifName: String = DefaultIfName,
     val mtu: Int = DefaultMtu,
     val stack: String = "gvisor",
-    val inet4Address: List<String> = listOf("172.19.0.1/30"),
-    val inet6Address: List<String> = listOf("fdfe:dcba:9876::1/126"),
-    val dnsHijack: List<String> = listOf("any:53", "tcp://any:53"),
-    val autoRoute: Boolean = true,
-    val strictRoute: Boolean = false,
-    val autoRedirect: Boolean = true,
-    val includeUid: List<Int> = emptyList(),
-    val excludeUid: List<Int> = emptyList(),
-    val excludeUidRange: List<String> = listOf("0:9999"),
-    val includeAndroidUser: List<Int> = emptyList(),
-    val routeAddress: List<String> = emptyList(),
-    val routeExcludeAddress: List<String> = emptyList(),
-    val dnsMode: TunDnsMode = TunDnsMode.RedirHost,
-    val fakeIpRange: String? = DefaultFakeIpRange,
-    val fakeIpRange6: String? = DefaultFakeIpRange6,
-    val allowIpv6: Boolean = true,
-    val debugLogPath: String? = null,
+    @SerialName("inet4-address") val inet4Address: List<String> = listOf("172.19.0.1/30"),
+    @SerialName("inet6-address") val inet6Address: List<String> = emptyList(),
+    @SerialName("auto-route") val autoRoute: Boolean = true,
+    @SerialName("strict-route") val strictRoute: Boolean = false,
+    @SerialName("auto-redirect") val autoRedirect: Boolean = true,
+    @SerialName("auto-detect-interface") val autoDetectInterface: Boolean = true,
+    @SerialName("include-uid") val includeUid: List<Int> = emptyList(),
+    @SerialName("exclude-uid") val excludeUid: List<Int> = emptyList(),
+    @SerialName("exclude-uid-range") val excludeUidRange: List<String> = listOf("0:9999"),
+    @SerialName("include-android-user") val includeAndroidUser: List<Int> = emptyList(),
+    @SerialName("route-exclude-address") val routeExcludeAddress: List<String> = emptyList(),
 ) {
     companion object {
         /**
@@ -54,13 +49,5 @@ data class TunConfig(
          */
         const val DefaultIfName: String = "Yume"
         const val DefaultMtu: Int = 1500
-        const val DefaultFakeIpRange: String = "198.18.0.1/16"
-        const val DefaultFakeIpRange6: String = "fc00::/18"
     }
-}
-
-@Serializable
-enum class TunDnsMode {
-    @SerialName("redir-host") RedirHost,
-    @SerialName("fake-ip") FakeIp,
 }

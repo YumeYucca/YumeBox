@@ -61,7 +61,7 @@ dns-force:
   </Step>
 
   <Step title="生成运行配置">
-    完成覆写后，YumeBox 还会根据运行模式处理 DNS、Tun、监听器和 Provider 路径。
+    编译器只展开 YAML 并应用已启用的覆写，不会自动添加 DNS、嗅探或改写 Tun。内核仍有自己的默认值。
   </Step>
 </Steps>
 

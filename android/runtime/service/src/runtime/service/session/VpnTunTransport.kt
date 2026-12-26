@@ -26,6 +26,7 @@ import android.net.IpPrefix
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
+import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
@@ -58,7 +59,7 @@ class VpnTunTransport(
         log.i(RuntimeLog.Type.Transport, "start begin")
         core.startVpn(
             config = runtime.config,
-            stack = settings.tunStack.value.forVpnService().toCoreStack(),
+            profileDir = runtime.spec.profileDir,
             controlChannel = settings.controlChannel.value,
             passthrough = runtime.spec.passthrough,
             openTunnel = { openTunnel(runtime) },
@@ -69,17 +70,21 @@ class VpnTunTransport(
     private fun openTunnel(runtime: LoadedRuntime): VpnTunnel =
         with(vpnService.Builder()) {
             val passthrough = runtime.spec.passthrough
+            val hijackDns =
+                !passthrough &&
+                    settings.dnsHijack.value &&
+                    (YamlCodec.loadMap(runtime.config)["dns"] as? Map<*, *>)?.get("enable") == true
             val ipv6 = settings.enableIPv6.value
             addAddress(TUN_GATEWAY, TUN_SUBNET_PREFIX)
             if (ipv6) addAddress(TUN_GATEWAY6, TUN_SUBNET_PREFIX6)
 
-            configureRoutes(ipv6, pinVpnDns = !passthrough)
+            configureRoutes(ipv6, pinVpnDns = hijackDns)
             configurePerAppRouting()
 
             setBlocking(false)
             setMtu(TUN_MTU)
             setSession("YumeBox")
-            if (!passthrough) {
+            if (hijackDns) {
                 addDnsServer(TUN_DNS)
                 if (ipv6) addDnsServer(TUN_DNS6)
             }
@@ -108,13 +113,7 @@ class VpnTunTransport(
             VpnTunnel(
                 fd = establish()?.detachFd() ?: error("Establish VPN rejected by system"),
                 gateway = "$TUN_GATEWAY/$TUN_SUBNET_PREFIX" + if (ipv6) ",$TUN_GATEWAY6/$TUN_SUBNET_PREFIX6" else "",
-                dns =
-                    when {
-                        passthrough -> ""
-                        settings.dnsHijack.value -> NET_ANY
-                        ipv6 -> "$TUN_DNS,$TUN_DNS6"
-                        else -> TUN_DNS
-                    },
+                dns = if (hijackDns) NET_ANY else "",
             )
         }
 

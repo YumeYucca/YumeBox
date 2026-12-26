@@ -33,50 +33,41 @@ import com.github.yumeyucca.yumebox.data.model.OverrideContentType
 import com.github.yumeyucca.yumebox.data.store.BuiltInOverrideFileStore
 import com.github.yumeyucca.yumebox.runtime.service.profile.isAgeEncryptedSource
 import java.io.File
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 class CompiledConfigPipeline(private val context: Context) {
-    /** The profile's user override chain, then its runtime-internal override if one exists. */
+    /** Only explicitly bound, enabled files participate. Old runtime files are never discovered by filename. */
     fun resolveOverrideSpecs(profileUuid: String, scratchDir: File? = null): List<OverrideSpec> {
         val overridesDir = context.filesDir.resolve("overrides")
         val builtIns = BuiltInOverrideFileStore(context, scratchDir ?: overridesDir)
         val metadata = loadMetadataIndex(overridesDir.resolve("metadata.yaml"))
         val chain = metadata.profileChains[profileUuid]
         val disabledOverrideIds = chain?.disabledOverrideIds.orEmpty().toSet()
-        val userOverrides =
-            chain
-                ?.overrideIds
-                .orEmpty()
-                .filterNot(disabledOverrideIds::contains)
-                .filterNot { it.startsWith(LEGACY_PRESET_PREFIX) || it.startsWith(INTERNAL_RUNTIME_PREFIX) }
-                .distinct()
-                .map { overrideId ->
-                    val file =
-                        resolveUserOverrideFile(overridesDir, overrideId, metadata, builtIns)
-                            ?: error("Override config not found for profile=$profileUuid id=$overrideId")
-                    // liboverride truncates the log beside each JS file. Inspection must leave the live log intact.
-                    if (scratchDir != null && file.extension == OverrideContentType.JavaScript.extension) {
-                        file.copyTo(scratchDir.resolve(file.name)).toOverrideSpec()
-                    } else {
-                        file.toOverrideSpec()
-                    }
+        return chain
+            ?.overrideIds
+            .orEmpty()
+            .filterNot(disabledOverrideIds::contains)
+            .filterNot { it.startsWith(LEGACY_PRESET_PREFIX) || it.startsWith(INTERNAL_RUNTIME_PREFIX) }
+            .distinct()
+            .map { overrideId ->
+                val file =
+                    resolveUserOverrideFile(overridesDir, overrideId, metadata, builtIns)
+                        ?: error("Override config not found for profile=$profileUuid id=$overrideId")
+                // liboverride truncates the log beside each JS file. Inspection must leave the live log intact.
+                if (scratchDir != null && file.extension == OverrideContentType.JavaScript.extension) {
+                    file.copyTo(scratchDir.resolve(file.name)).toOverrideSpec()
+                } else {
+                    file.toOverrideSpec()
                 }
-        val internal = resolveRuntimeInternalOverrideFile(overridesDir, profileUuid, cleanUp = scratchDir == null)
-        return userOverrides + listOfNotNull(internal?.toOverrideSpec())
+            }
     }
 
     /**
-     * Compiles the profile + override chain to the final mihomo config (liboverride). The caller streams
-     * [CompileResult.finalYaml] to the core over the socketpair; it is never written to disk.
-     *
-     * An age-encrypted profile compiles through the raw mode: the YAML mode refuses encrypted sources so no decrypted
-     * copy can land in the profiles directory. The raw result is JSON, but [CompileResult.finalYaml] is a contract for
-     * line-oriented readers (controller secret, system-proxy port), so it is converted back to YAML here rather than
-     * teaching every consumer a second syntax.
+     * Produce the same document for launch and inspection. Age sources use the in-memory raw compiler for explicit
+     * overrides; passthrough returns their original decrypted bytes.
      */
     suspend fun compile(spec: RuntimeSpec): CompileResult =
         withContext(Dispatchers.Default) {
@@ -115,13 +106,10 @@ class CompiledConfigPipeline(private val context: Context) {
         val profileDir = File(spec.profileDir)
         return CompileRequest(
             profileUuid = spec.profileUuid,
-            profileDir = profileDir.absolutePath,
             profilePath = profileDir.resolve("config.yaml").absolutePath,
             overrides = spec.overrideSpecs,
             outputPath = profileDir.resolve("runtime.yaml").absolutePath,
             ageSecretKey = spec.ageSecretKey,
-            runMode = spec.runMode,
-            preview = spec.preview,
             passthrough = spec.passthrough,
         )
     }
@@ -155,48 +143,9 @@ class CompiledConfigPipeline(private val context: Context) {
             .firstOrNull(File::exists)
     }
 
-    /** Skip stale blank overrides, leaving cleanup to the normal launch path. */
-    private fun resolveRuntimeInternalOverrideFile(
-        overridesDir: File,
-        profileUuid: String,
-        cleanUp: Boolean,
-    ): File? {
-        val file = overridesDir.resolve("configs/$INTERNAL_RUNTIME_PREFIX-profile-$profileUuid.yaml")
-        if (!file.exists()) return null
-        val content = runCatching {
-            file.readText()
-        }
-            .getOrElse {
-                error(
-                    "Runtime override file unreadable id=${profileUuid.sha256Short()} " +
-                        "reason=${it.message.safeNativeDiagnostic()}"
-                )
-            }
-        if (content.isBlank()) {
-            if (cleanUp) {
-                try {
-                    file.delete()
-                } catch (_: SecurityException) {}
-            }
-            return null
-        }
-        return file
-    }
-
     private fun File.toOverrideSpec(): OverrideSpec {
         val extension = extension.lowercase().ifBlank { error("Override file missing extension") }
         return OverrideSpec(path = absolutePath, ext = extension)
-    }
-
-    private fun String?.safeNativeDiagnostic(): String {
-        val raw = this?.takeIf(String::isNotBlank) ?: return "unknown"
-        return "len=${raw.length} sha=${raw.sha256Short()}"
-    }
-
-    private fun String.sha256Short(): String {
-        if (isBlank()) return "empty"
-        val digest = MessageDigest.getInstance("SHA-256").digest(toByteArray())
-        return digest.take(8).joinToString("") { "%02x".format(it) }
     }
 
     @Serializable

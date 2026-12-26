@@ -24,9 +24,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * The single proxy run-mode key shared across UI, runtime, launcher, owner, and compiler. [VpnService] is the non-root
- * Android VpnService path; [Tun] and [Ebpf] are root libsu-daemon paths. The serialized names are the contract with the
- * core's `--mode` and the compiler's `run_mode`.
+ * Runtime selection for the UI and host. Only the launcher consumes `--mode`; the profile compiler does not receive it.
  */
 @Serializable
 enum class RunMode {

@@ -1,0 +1,295 @@
+diff --git a/crates/api/src/control/config.rs b/crates/api/src/control/config.rs
+index 05f7415..956d934 100644
+--- a/crates/api/src/control/config.rs
++++ b/crates/api/src/control/config.rs
+@@ -178,6 +178,30 @@ impl Control {
+             .await
+     }
+ 
++    /// An in-process host owns the profile and does not need a disk replay.
++    pub async fn apply_embedded_profile(
++        &self,
++        profile: Vec<u8>,
++        setup: ApplySetup,
++    ) -> Result<(), ApiError> {
++        self.config_apply_with(
++            self.life_ticket()?,
++            Origin::Host,
++            ProfileSource::Embedded(profile),
++            setup,
++            core_error,
++            false,
++        )
++        .await
++        .map(|_| ())
++    }
++
++    pub async fn validate_embedded_profile(&self, profile: Vec<u8>) -> Result<(), ApiError> {
++        ops::validate_config_bytes(profile, self.engine.load_context())
++            .await
++            .map_err(data_error)
++    }
++
+     async fn config_apply_with(
+         &self,
+         ticket: LifeTicket,
+diff --git a/crates/api/src/control/tests.rs b/crates/api/src/control/tests.rs
+index 26974e7..8a3c5fc 100644
+--- a/crates/api/src/control/tests.rs
++++ b/crates/api/src/control/tests.rs
+@@ -40,6 +40,33 @@ async fn init(control: &Control, home: &Path) {
+         .unwrap();
+ }
+ 
++#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++async fn an_embedded_profile_is_applied_without_a_replay_or_working_copy() {
++    let home = tempfile::tempdir().unwrap();
++    let control = embedded();
++    init(&control, home.path()).await;
++    let working = home.path().join("config.yaml");
++    std::fs::write(&working, "rules: ['MATCH,REJECT']\n").unwrap();
++    control
++        .apply_embedded_profile(
++            b"mode: global\nexternal-controller: 127.0.0.1:9090\nrules: ['MATCH,DIRECT']\n"
++                .to_vec(),
++            ApplySetup::default(),
++        )
++        .await
++        .unwrap();
++    let active = control.config_general(Empty {}).await.unwrap();
++    assert_eq!(active.mode, TunnelMode::Global);
++    let settings = control.external_controller();
++    assert_eq!(settings.borrow().address, "127.0.0.1:9090");
++    assert_eq!(
++        std::fs::read_to_string(working).unwrap(),
++        "rules: ['MATCH,REJECT']\n"
++    );
++    assert!(!home.path().join("accepted.json").exists());
++    assert!(!home.path().join("accepted").exists());
++}
++
+ /// A config the engine takes and then fails on: what it was accepted as cannot be saved over a
+ /// directory.
+ fn unsavable(home: &Path) -> ConfigApplyParams {
+diff --git a/crates/embed/Cargo.toml b/crates/embed/Cargo.toml
+index 0fbb4ca..b190104 100644
+--- a/crates/embed/Cargo.toml
++++ b/crates/embed/Cargo.toml
+@@ -17,6 +17,7 @@ concord-controller = { workspace = true }
+ concord-engine = { workspace = true }
+ concord-ffi = { workspace = true }
+ concord-platform = { workspace = true }
++concord-proto = { workspace = true }
+ concord-rpc = { workspace = true }
+ tokio = { workspace = true, features = ["rt-multi-thread", "time", "net"] }
+ tokio-util = { workspace = true }
+diff --git a/crates/embed/src/lib.rs b/crates/embed/src/lib.rs
+--- a/crates/embed/src/lib.rs
++++ b/crates/embed/src/lib.rs
+@@ -100,6 +100,20 @@ impl Core {
+     pub fn hub(&self) -> &Arc<Hub> {
+         &self.hub
+     }
++
++    pub fn apply_embedded_profile(
++        &self,
++        profile: Vec<u8>,
++        setup: concord_proto::types::ApplySetup,
++    ) -> Result<(), concord_proto::ApiError> {
++        self._runtime
++            .block_on(self.control.apply_embedded_profile(profile, setup))
++    }
++
++    pub fn validate_embedded_profile(&self, profile: Vec<u8>) -> Result<(), concord_proto::ApiError> {
++        self._runtime
++            .block_on(self.control.validate_embedded_profile(profile))
++    }
+ }
+ 
+ /// Where the lines go that cannot reach a session's `log.watch`: logcat, hilog, `os_log`.
+diff --git a/crates/engine/src/apply/profile.rs b/crates/engine/src/apply/profile.rs
+index 96d39a4..bce16f8 100644
+--- a/crates/engine/src/apply/profile.rs
++++ b/crates/engine/src/apply/profile.rs
+@@ -24,6 +24,7 @@ pub(crate) enum Source {
+     /// A host's whole profile; one that does not read or load leaves the built-in default.
+     Whole(Result<RawConfig, ConfigError>, Vec<u8>),
+     Started(RawConfig),
++    Embedded(RawConfig),
+     /// The body of the home's saved apply.
+     Saved {
+         profile: Vec<u8>,
+@@ -79,7 +80,7 @@ pub(crate) async fn read_profile(
+                 (staged.map_err(ApplyError::from), false)
+             }
+             Source::Replacement { raw, text } => (Ok((raw, Some(text))), true),
+-            Source::Started(raw) => (Ok((raw, None)), true),
++            Source::Started(raw) | Source::Embedded(raw) => (Ok((raw, None)), true),
+             Source::Saved { profile, modules } => {
+                 saved_modules = Some(modules);
+                 let raw = concord_config::parse_raw(&profile).map_err(ApplyError::from);
+diff --git a/crates/engine/src/engine.rs b/crates/engine/src/engine.rs
+index efbe789..cad990c 100644
+--- a/crates/engine/src/engine.rs
++++ b/crates/engine/src/engine.rs
+@@ -111,6 +111,8 @@ pub enum ProfileSource {
+     /// not load changes nothing.
+     Text(Vec<u8>),
+     File(ProfileFile),
++    /// An embedding host supplies a profile that must not be saved or replayed.
++    Embedded(Vec<u8>),
+     /// A file that is a host's whole profile, inside the home for a core running elevated. One
+     /// that does not load leaves the built-in default; one without the digest `sha256` changes
+     /// nothing.
+diff --git a/crates/engine/src/engine/candidate.rs b/crates/engine/src/engine/candidate.rs
+index d04cd97..dce95e6 100644
+--- a/crates/engine/src/engine/candidate.rs
++++ b/crates/engine/src/engine/candidate.rs
+@@ -64,6 +64,7 @@ impl Engine {
+                 return self.fallback(home, base, reason, None).await;
+             }
+         };
++        let embedded = matches!(&source, apply::Source::Embedded(_));
+         let loaded = match apply::read_profile(&self.env, home, source, !base.standalone).await? {
+             Ok(apply::Read {
+                 mut profile,
+@@ -105,7 +106,7 @@ impl Engine {
+             }
+             Err(err) => err,
+         };
+-        if keep_running {
++        if keep_running || embedded {
+             return Err(Failure::config_kept(err));
+         }
+         tracing::error!(
+diff --git a/crates/engine/src/engine/setup.rs b/crates/engine/src/engine/setup.rs
+index f3ade74..700374b 100644
+--- a/crates/engine/src/engine/setup.rs
++++ b/crates/engine/src/engine/setup.rs
+@@ -17,6 +17,8 @@ struct Plan {
+ enum Accept {
+     /// A core that owns its profile accepts it as its working profile.
+     Own,
++    /// A host's in-memory profile has controller settings but no persistent apply.
++    Embedded(crate::accepted::ControllerPatch),
+     /// A host's own profile, saved as `header` once the candidate says what was accepted;
+     /// a fallback keeps `controller`, the one in force.
+     Fresh {
+@@ -34,6 +36,19 @@ impl Accept {
+     fn listen(&mut self, applied: &mut Applied, fell_back: bool, kept: Option<&Applied>) {
+         let live = match self {
+             Accept::Own => return,
++            Accept::Embedded(controller) => {
++                let general = &mut applied.general;
++                if let Some(address) = controller.address.take() {
++                    general.external_controller = address;
++                }
++                if let Some(secret) = controller.secret.take() {
++                    general.secret = secret;
++                }
++                if let Some(cors) = controller.cors.take() {
++                    general.external_controller_cors = cors;
++                }
++                return;
++            }
+             Accept::Fresh { header, controller } if fell_back => {
+                 header.settings.controller = controller.clone();
+                 keep_controller(applied, kept);
+@@ -164,6 +179,7 @@ impl Engine {
+             listeners: admission.keep_listener_settings && accepted,
+             controller: standalone && !loads_controller,
++            host_owns_controller: !standalone && !matches!(plan.accept, Accept::Embedded(_)),
+         };
+         shape(&mut built, standalone, previous, keep);
+         plan.accept.listen(&mut built.applied, !accepted, previous);
+         let applied = &built.applied;
+@@ -268,6 +284,8 @@ impl Engine {
+                 "a core that owns its profile saves no apply to replay".into(),
+             )),
+             Requested::Profile(input) => {
++                let embedded = matches!(&input, candidate::Input::Profile(source)
++                    if matches!(source.as_ref(), apply::Source::Embedded(_)));
+                 let plan = Plan {
+                     input,
+                     selected,
+@@ -276,6 +294,12 @@ impl Engine {
+                     patch: GeneralPatch::default(),
+                     accept: Accept::Own,
+                 };
++                if embedded {
++                    return Ok(Plan {
++                        accept: Accept::Embedded(admission.host_controller.clone()),
++                        ..plan
++                    });
++                }
+                 Ok(match standalone {
+                     true => plan,
+                     false => plan.hosted(&admission.host_controller, current.as_ref()),
+@@ -417,6 +441,13 @@ impl Engine {
+                     pins: Arc::default(),
+                 });
+             }
++            Accept::Embedded(_) => {
++                return Ok(Saving {
++                    save: Save::Nothing,
++                    target: None,
++                    pins: Arc::default(),
++                });
++            }
+             Accept::Replay(target, pins) => {
+                 return Ok(Saving {
+                     save: Save::Nothing,
+@@ -496,5 +527,6 @@ struct Keep {
+     listeners: bool,
+     controller: bool,
++    host_owns_controller: bool,
+ }
+ 
+ /// Settles what `built` takes from the core's mode, and from `previous`.
+@@ -514,7 +546,7 @@ fn shape(built: &mut apply::Built, standalone: bool, previous: Option<&Applied>, keep: Keep) {
+     if keep.controller {
+         keep_controller(&mut built.applied, previous);
+     }
+-    if !standalone {
++    if keep.host_owns_controller {
+         let settled = &mut built.warnings.settled;
+         crate::views::host_owns_controller(&mut built.applied.general, settled);
+     }
+diff --git a/crates/engine/src/engine/source.rs b/crates/engine/src/engine/source.rs
+index 37ff61b..82a4bc5 100644
+--- a/crates/engine/src/engine/source.rs
++++ b/crates/engine/src/engine/source.rs
+@@ -36,6 +36,11 @@ impl Engine {
+             ProfileSource::File(ProfileFile { bytes, home }) => {
+                 (replacement(bytes).await?, Some(home))
+             }
++            ProfileSource::Embedded(bytes) => {
++                let home = self.home().ok_or_else(|| Failure::core(NOT_INITIALIZED))?;
++                let raw = parsed(&Arc::new(bytes)).await?.map_err(Failure::Config)?;
++                (Requested::of(apply::Source::Embedded(raw)), Some(home))
++            }
+             ProfileSource::Fallback { reason } => {
+                 (Requested::Profile(candidate::Input::Default(reason)), None)
+             }
+diff --git a/crates/engine/src/ops.rs b/crates/engine/src/ops.rs
+index 3508c5d..4177866 100644
+--- a/crates/engine/src/ops.rs
++++ b/crates/engine/src/ops.rs
+@@ -138,6 +138,17 @@ pub async fn validate_config(
+     .await
+ }
+ 
++/// Validates an embedding host's profile without reading or writing a profile file.
++pub async fn validate_config_bytes(bytes: Vec<u8>, context: LoadContext) -> Result<(), Failure> {
++    on_parse_stack(move || {
++        parse_raw(&bytes)
++            .and_then(|raw| apply::load(raw, &context))
++            .map(|_| ())
++            .map_err(Failure::Config)
++    })
++    .await?
++}
++
+ /// Loads the profile at `path` as an apply would and returns what that apply would warn about,
+ /// without running anything.
+ pub async fn check_config(

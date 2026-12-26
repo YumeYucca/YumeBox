@@ -2,8 +2,7 @@
 //!
 //! mihomo resolves relative provider paths against its runtime home, while profiles ship paths in
 //! every imaginable shape (`./ruleset/x.yaml`, `providers/rules/x.mrs`, absolute paths from another
-//! device). Everything is rewritten to a path under `<profile_dir>/providers/<prefix>/`, expressed
-//! relative to the runtime home so the compiled config stays portable.
+//! device). Resolve these under `<profile_dir>/providers/<prefix>/` only in the host process.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -13,15 +12,21 @@ pub fn normalize_provider_path(
     prefix: &str,
     extension: &str,
 ) -> String {
-    let raw = Path::new(path);
+    let path = path.trim();
+    let slashes;
+    let raw = if path.contains('\\') {
+        slashes = path.replace('\\', "/");
+        Path::new(&slashes)
+    } else {
+        Path::new(path)
+    };
     let profile_base = profile_dir.join("providers").join(prefix);
-    if raw.is_absolute() && raw.starts_with(&profile_base) {
-        return relative_to_runtime_home(profile_dir, raw);
-    }
-    let cleaned = if raw.is_absolute() {
+    let cleaned = if let Ok(relative) = raw.strip_prefix(&profile_base) {
+        clean_relative_path(relative)
+    } else if raw.is_absolute() {
         raw.file_name().map(PathBuf::from).unwrap_or_default()
     } else {
-        trim_provider_prefix(clean_relative_path(raw))
+        clean_relative_path(raw)
     };
     let trimmed = trim_provider_prefix(cleaned);
     let normalized = ensure_provider_extension(trimmed, extension);

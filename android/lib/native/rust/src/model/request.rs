@@ -10,7 +10,6 @@ pub struct CompileRequest {
     #[serde(default = "default_request_schema_version")]
     pub schema_version: u32,
     pub profile_uuid: String,
-    pub profile_dir: String,
     pub profile_path: String,
     #[serde(default)]
     pub overrides: Vec<OverrideSpec>,
@@ -19,26 +18,7 @@ pub struct CompileRequest {
     #[serde(default)]
     pub age_secret_key: Option<String>,
     #[serde(default)]
-    pub run_mode: RunMode,
-    #[serde(default)]
-    pub skip_runtime_patches: bool,
-    /// Internal, inspect-only launch role. It is intentionally separate from the user-visible
-    /// run mode so preview cannot accidentally become a root/TUN selection.
-    #[serde(default)]
-    pub preview: bool,
-    #[serde(default)]
     pub passthrough: bool,
-}
-
-/// The proxy run mode the app selected. eBPF and Root Tun keep the profile authoritative except for
-/// eBPF's narrow Tun-conflict guard; VPN runtime patches protect the app-owned fd tunnel.
-#[derive(Debug, Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Default)]
-#[serde(rename_all = "kebab-case")]
-pub enum RunMode {
-    #[default]
-    Vpn,
-    Tun,
-    Ebpf,
 }
 
 #[derive(Debug, Serialize)]

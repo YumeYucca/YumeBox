@@ -1,19 +1,18 @@
 //! clash-rs adapter for the YumeBox Shell ABI v3.
 
 use std::ffi::{c_char, CStr};
-use std::net::IpAddr;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use clash_lib::SafePaths;
+use clash_lib::{ClashConfigDef, ClashTunConfig, DnsHijack, SafePaths};
 use kernel_abi::{
     allow_imported_profile_paths, close_fd, config_passthrough_requested, descriptor,
-    dns_hijack_targets, install_stop_signals, is_privileged_listen_addr, reset_stop,
-    run_entrypoint, split_gateway, stop_requested, Host, KernelHost, CAP_CONFIG_PASSTHROUGH,
-    CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW, CAP_UNIX_CONTROLLER,
+    dns_hijack_targets, install_stop_signals, reset_stop, run_entrypoint, split_gateway,
+    stop_requested, Host, KernelHost, CAP_CONFIG_PASSTHROUGH, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER,
+    CAP_PREVIEW, CAP_PROFILE_POLICY, CAP_UNIX_CONTROLLER,
 };
 
 const RUNTIME: &CStr = unsafe { CStr::from_bytes_with_nul_unchecked(b"clash-rs\0") };
@@ -30,7 +29,8 @@ static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
         | CAP_CONFIG_TEST
         | CAP_UNIX_CONTROLLER
         | CAP_HTTP_CONTROLLER
-        | CAP_CONFIG_PASSTHROUGH,
+        | CAP_CONFIG_PASSTHROUGH
+        | CAP_PROFILE_POLICY,
 );
 
 #[no_mangle]
@@ -90,336 +90,65 @@ impl Drop for RunCleanup {
     }
 }
 
-fn yaml_string(value: &str) -> serde_yaml::Value {
-    serde_yaml::Value::String(value.to_owned())
-}
-
-fn tun_stack(host: &Host<'_>) -> &'static str {
-    match host.stack().trim() {
-        "mips" => "mips",
-        "system" => "system",
-        "mixed" => "mixed",
-        _ => "gvisor",
-    }
-}
-
-fn default_nameservers_yaml() -> serde_yaml::Value {
-    serde_yaml::Value::Sequence(vec![yaml_string("223.5.5.5"), yaml_string("8.8.8.8")])
-}
-
-fn has_non_empty_yaml_string(mapping: &serde_yaml::Mapping, key: &str) -> bool {
-    mapping
-        .get(&yaml_string(key))
-        .and_then(|value| value.as_str())
-        .is_some_and(|value| !value.trim().is_empty())
-}
-
-fn attach_local_geo(mapping: &mut serde_yaml::Mapping, home: &Path) {
-    if !has_non_empty_yaml_string(mapping, "mmdb") {
-        for candidate in ["geoip.metadb", "Country.mmdb"] {
-            if home.join(candidate).is_file() {
-                mapping.insert(yaml_string("mmdb"), yaml_string(candidate));
-                break;
-            }
+fn attach_local_geo(config: &mut ClashConfigDef, home: &Path) {
+    fn attach(path: &mut Option<String>, home: &Path, candidates: &[&str]) {
+        if path.is_none() {
+            *path = candidates
+                .iter()
+                .find(|candidate| home.join(candidate).is_file())
+                .map(|candidate| (*candidate).to_owned());
         }
     }
-    if !has_non_empty_yaml_string(mapping, "geosite") && home.join("geosite.dat").is_file() {
-        mapping.insert(yaml_string("geosite"), yaml_string("geosite.dat"));
-    }
-    if !has_non_empty_yaml_string(mapping, "asn-mmdb") && home.join("ASN.mmdb").is_file() {
-        mapping.insert(yaml_string("asn-mmdb"), yaml_string("ASN.mmdb"));
-    }
+    attach(&mut config.mmdb, home, &["geoip.metadb", "Country.mmdb"]);
+    attach(&mut config.geosite, home, &["geosite.dat"]);
+    attach(&mut config.asn_mmdb, home, &["ASN.mmdb"]);
 }
 
-fn is_uri_scheme(scheme: &str) -> bool {
-    !scheme.is_empty()
-        && scheme
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
-}
-
-fn dns_entry_is_ip(entry: &str) -> bool {
-    let without_fragment = entry.split('#').next().unwrap_or("").trim();
-    if without_fragment.is_empty() {
-        return false;
+fn attach_vpn(
+    config: &mut ClashConfigDef,
+    fd: i32,
+    gateway: &str,
+    dns: &str,
+) -> Result<(), String> {
+    if fd < 0 {
+        return Err("vpn mode requires a TUN descriptor".into());
     }
-    let authority = if let Some((scheme, rest)) = without_fragment.split_once("://") {
-        if is_uri_scheme(scheme) {
-            rest.split(['/', '?']).next().unwrap_or("")
-        } else {
-            without_fragment
-        }
+    let (ipv4, ipv6) = split_gateway(gateway)?;
+    let tun = config.tun.get_or_insert_with(ClashTunConfig::default);
+    tun.enable = true;
+    tun.device_id = format!("fd://{fd}");
+    tun.gateway = Some(
+        ipv4.into_iter()
+            .next()
+            .ok_or("vpn mode requires an IPv4 gateway prefix")?,
+    );
+    tun.gateway_v6 = ipv6.into_iter().next();
+    tun.mtu = Some(TUN_MTU);
+    // Avoid the shared-profile desugarer's implicit any:53 while preserving
+    // an explicitly supplied profile target list.
+    if config.dns.enable && !dns.trim().is_empty() {
+        tun.dns_hijack = Some(DnsHijack::List(dns_hijack_targets(dns)?));
     } else {
-        without_fragment
-    };
-    let host = if let Some(after_bracket) = authority.strip_prefix('[') {
-        match after_bracket.split_once(']') {
-            Some((host, _)) => host,
-            None => return false,
-        }
-    } else if authority.parse::<IpAddr>().is_ok() {
-        return true;
-    } else if let Some((host, port)) = authority.rsplit_once(':') {
-        if port.parse::<u16>().is_ok() {
-            host
-        } else {
-            return false;
-        }
-    } else {
-        authority
-    };
-    host.parse::<IpAddr>().is_ok()
+        tun.dns_hijack.get_or_insert_with(DnsHijack::default);
+    }
+    Ok(())
 }
 
-fn sanitize_dns_entry(raw: &str, ip_only: bool) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("system") {
-        return None;
+fn isolate_preview(config: &mut ClashConfigDef) {
+    config.external_ui = None;
+    config.external_ui_url = None;
+    if let Some(tun) = config.tun.as_mut() {
+        tun.enable = false;
     }
-    let normalized = if let Some((scheme, rest)) = trimmed.split_once("://") {
-        if is_uri_scheme(scheme) {
-            if scheme.eq_ignore_ascii_case("h3") {
-                format!("https://{rest}")
-            } else if matches!(
-                scheme.to_ascii_lowercase().as_str(),
-                "udp" | "tcp" | "tls" | "https"
-            ) {
-                trimmed.to_owned()
-            } else {
-                return None;
-            }
-        } else {
-            trimmed.to_owned()
-        }
-    } else {
-        trimmed.to_owned()
-    };
-    if ip_only && !dns_entry_is_ip(&normalized) {
-        return None;
-    }
-    Some(normalized)
-}
-
-fn sanitize_dns_sequence(value: &serde_yaml::Value, ip_only: bool) -> Vec<serde_yaml::Value> {
-    let Some(items) = value.as_sequence() else {
-        return Vec::new();
-    };
-    items
-        .iter()
-        .filter_map(|item| item.as_str())
-        .filter_map(|raw| sanitize_dns_entry(raw, ip_only))
-        .map(|entry| yaml_string(&entry))
-        .collect()
-}
-
-fn sanitize_dns_mapping(dns: &mut serde_yaml::Mapping, vpn_mode: bool) {
-    let nameserver_key = yaml_string("nameserver");
-    let dns_enabled = dns
-        .get(&yaml_string("enable"))
-        .and_then(|value| value.as_bool())
-        .unwrap_or(false);
-    if let Some(existing) = dns.get(&nameserver_key) {
-        let filtered = sanitize_dns_sequence(existing, false);
-        if filtered.is_empty() && (vpn_mode || dns_enabled) {
-            dns.insert(nameserver_key, default_nameservers_yaml());
-        } else {
-            dns.insert(nameserver_key, serde_yaml::Value::Sequence(filtered));
-        }
-    } else if vpn_mode || dns_enabled {
-        dns.insert(nameserver_key, default_nameservers_yaml());
-    }
-
-    let default_key = yaml_string("default-nameserver");
-    if let Some(existing) = dns.get(&default_key) {
-        let filtered = sanitize_dns_sequence(existing, true);
-        if filtered.is_empty() {
-            dns.insert(default_key, default_nameservers_yaml());
-        } else {
-            dns.insert(default_key, serde_yaml::Value::Sequence(filtered));
-        }
-    }
-
-    let fallback_key = yaml_string("fallback");
-    if let Some(existing) = dns.get(&fallback_key) {
-        let filtered = sanitize_dns_sequence(existing, false);
-        dns.insert(fallback_key, serde_yaml::Value::Sequence(filtered));
-    }
-
-    let proxy_ns_key = yaml_string("proxy-server-nameserver");
-    if let Some(existing) = dns.get(&proxy_ns_key) {
-        let filtered = sanitize_dns_sequence(existing, false);
-        if filtered.is_empty() {
-            dns.remove(&proxy_ns_key);
-        } else {
-            dns.insert(proxy_ns_key, serde_yaml::Value::Sequence(filtered));
-        }
-    }
-
-    let policy_key = yaml_string("nameserver-policy");
-    if let Some(serde_yaml::Value::Mapping(policy)) = dns.get_mut(&policy_key) {
-        let keys: Vec<serde_yaml::Value> = policy.keys().cloned().collect();
-        for key in keys {
-            let Some(value) = policy.get(&key) else {
-                continue;
-            };
-            match value {
-                serde_yaml::Value::String(single) => {
-                    if let Some(clean) = sanitize_dns_entry(single, false) {
-                        policy.insert(key, yaml_string(&clean));
-                    } else {
-                        policy.remove(&key);
-                    }
-                }
-                serde_yaml::Value::Sequence(_) => {
-                    let filtered = sanitize_dns_sequence(value, false);
-                    if filtered.is_empty() {
-                        policy.remove(&key);
-                    } else {
-                        policy.insert(key, serde_yaml::Value::Sequence(filtered));
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-}
-
-fn strip_privileged_dns_listen(dns: &mut serde_yaml::Mapping) {
-    let listen_key = yaml_string("listen");
-    match dns.get_mut(&listen_key) {
-        Some(serde_yaml::Value::String(value)) if is_privileged_listen_addr(value) => {
-            dns.remove(&listen_key);
-        }
-        Some(serde_yaml::Value::Mapping(listen_map)) => {
-            for proto in ["udp", "tcp", "dot", "doh", "doh3"] {
-                let proto_key = yaml_string(proto);
-                let privileged = match listen_map.get(&proto_key) {
-                    Some(serde_yaml::Value::String(addr)) => is_privileged_listen_addr(addr),
-                    Some(serde_yaml::Value::Mapping(inner)) => inner
-                        .get(&yaml_string("listen"))
-                        .and_then(|value| value.as_str())
-                        .is_some_and(is_privileged_listen_addr),
-                    _ => false,
-                };
-                if privileged {
-                    listen_map.remove(&proto_key);
-                }
-            }
-            if listen_map.is_empty() {
-                dns.remove(&listen_key);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn ensure_dns_mapping(mapping: &mut serde_yaml::Mapping) -> &mut serde_yaml::Mapping {
-    let key = yaml_string("dns");
-    if !matches!(mapping.get(&key), Some(serde_yaml::Value::Mapping(_))) {
-        mapping.insert(key.clone(), serde_yaml::Value::Mapping(serde_yaml::Mapping::new()));
-    }
-    match mapping.get_mut(&key) {
-        Some(serde_yaml::Value::Mapping(dns)) => dns,
-        _ => unreachable!(),
-    }
-}
-
-fn prepare_yaml(
-    host: &Host<'_>,
-    home: &Path,
-    mode: &str,
-    controller_http: Option<&str>,
-    controller_secret: Option<&str>,
-    text: &str,
-) -> Result<String, String> {
-    let mut document: serde_yaml::Value =
-        serde_yaml::from_str(text).map_err(|error| format!("parse config: {error}"))?;
-    let Some(mapping) = document.as_mapping_mut() else {
-        return Err("config root must be a mapping".into());
-    };
-
-    for key in [
-        "interface-name",
-        "interface",
-        "external-controller",
-        "external-controller-tls",
-        "external-controller-unix",
-        "external-controller-ipc",
-        "external-ui",
-        "external-ui-url",
-    ] {
-        mapping.remove(&yaml_string(key));
-    }
-    if let Some(addr) = controller_http.filter(|value| !value.is_empty()) {
-        mapping.insert(yaml_string("external-controller"), yaml_string(addr));
-        if let Some(secret) = controller_secret.filter(|value| !value.is_empty()) {
-            mapping.insert(yaml_string("secret"), yaml_string(secret));
-        }
-    }
-    mapping.insert(yaml_string("log-level"), yaml_string("error"));
-    attach_local_geo(mapping, home);
-
-    if mode == "vpn" {
-        let fd = host.tun_fd();
-        if fd < 0 {
-            return Err("vpn mode requires a TUN descriptor".into());
-        }
-        let (v4, v6) = split_gateway(&host.gateway())?;
-        let gateway = v4
-            .first()
-            .ok_or_else(|| "vpn mode requires an IPv4 gateway prefix".to_string())?;
-        let gateway_v6 = v6.first();
-        let dns_targets = dns_hijack_targets(&host.dns())?;
-        if dns_targets.is_empty() {
-            return Err("vpn mode requires at least one DNS hijack target".into());
-        }
-
-        let dns = ensure_dns_mapping(mapping);
-        strip_privileged_dns_listen(dns);
-        if !dns
-            .get(&yaml_string("enable"))
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false)
-        {
-            dns.insert(yaml_string("enable"), serde_yaml::Value::Bool(true));
-        }
-        sanitize_dns_mapping(dns, true);
-
-        let mut tun = serde_yaml::Mapping::new();
-        tun.insert(yaml_string("enable"), serde_yaml::Value::Bool(true));
-        tun.insert(yaml_string("device-id"), yaml_string(&format!("fd://{fd}")));
-        tun.insert(yaml_string("auto-route"), serde_yaml::Value::Bool(false));
-        tun.insert(
-            yaml_string("auto-detect-interface"),
-            serde_yaml::Value::Bool(false),
-        );
-        tun.insert(yaml_string("mtu"), serde_yaml::Value::from(TUN_MTU));
-        tun.insert(yaml_string("gateway"), yaml_string(gateway));
-        if let Some(gateway_v6) = gateway_v6 {
-            tun.insert(yaml_string("gateway-v6"), yaml_string(gateway_v6));
-        }
-        tun.insert(yaml_string("stack"), yaml_string(tun_stack(host)));
-        tun.insert(
-            yaml_string("dns-hijack"),
-            serde_yaml::Value::Sequence(
-                dns_targets
-                    .iter()
-                    .map(|target| yaml_string(target))
-                    .collect(),
-            ),
-        );
-        mapping.insert(yaml_string("tun"), serde_yaml::Value::Mapping(tun));
-    } else {
-        if let Some(serde_yaml::Value::Mapping(dns)) = mapping.get_mut(&yaml_string("dns")) {
-            dns.remove(&yaml_string("listen"));
-            sanitize_dns_mapping(dns, false);
-        }
-        let mut tun = serde_yaml::Mapping::new();
-        tun.insert(yaml_string("enable"), serde_yaml::Value::Bool(false));
-        mapping.insert(yaml_string("tun"), serde_yaml::Value::Mapping(tun));
-    }
-
-    serde_yaml::to_string(&document).map_err(|error| format!("serialize config: {error}"))
+    config.port = None;
+    config.socks_port = None;
+    config.mixed_port = None;
+    config.redir_port = None;
+    config.tproxy_port = None;
+    config.listeners = None;
+    config.tunnels = None;
+    config.inbound_provider = None;
+    config.dns.listen = None;
 }
 
 fn ensure_safe_paths(home: &Path) -> Result<(), String> {
@@ -465,10 +194,13 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
     }
     let text = String::from_utf8(raw).map_err(|_| "config is not UTF-8".to_string())?;
 
+    let mut profile: ClashConfigDef = text
+        .parse()
+        .map_err(|_| "invalid Clash profile YAML".to_string())?;
     if mode == "test" {
-        clash_lib::Config::Str(text)
+        clash_lib::Config::Def(profile)
             .try_parse()
-            .map_err(|error| format!("config validation failed: {error}"))?;
+            .map_err(|_| "Clash profile validation failed".to_string())?;
         return Ok(());
     }
     if mode != "vpn" && mode != "preview" {
@@ -480,54 +212,36 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
     reset_stop();
     install_stop_signals();
 
+    let preview = mode == "preview";
     let mut controller_sock = host.controller_sock();
-    let config = if passthrough {
-        let mut config = clash_lib::Config::Str(text)
-            .try_parse()
-            .map_err(|error| error.to_string())?;
-        if config
-            .general
-            .controller
-            .external_controller_ipc
-            .as_ref()
-            .is_some_and(|path| !path.is_empty())
-        {
-            controller_sock = None;
+    if !passthrough || preview {
+        profile.external_controller = host.controller_http();
+        profile.external_controller_ipc = None;
+        if let Some(secret) = host.controller_secret() {
+            profile.secret = Some(secret);
         }
-        if mode == "vpn" {
-            let fd = host.tun_fd();
-            if fd < 0 {
-                return Err("vpn mode requires a TUN descriptor".into());
-            }
-            let (ipv4, ipv6) = split_gateway(&host.gateway())?;
-            config.tun.enable = true;
-            config.tun.device_id = format!("fd://{fd}");
-            config.tun.gateway = ipv4
-                .first()
-                .ok_or("vpn mode requires an IPv4 gateway prefix")?
-                .parse()
-                .map_err(|error| format!("invalid IPv4 gateway: {error}"))?;
-            config.tun.gateway_v6 = ipv6
-                .first()
-                .map(|value| value.parse())
-                .transpose()
-                .map_err(|error| format!("invalid IPv6 gateway: {error}"))?;
-            config.tun.auto_route = false;
-            config.tun.auto_detect_interface = Some(false);
-            config.tun.mtu = Some(TUN_MTU);
-        }
-        clash_lib::Config::Internal(config)
+        attach_local_geo(&mut profile, Path::new(&home));
+    } else if profile
+        .external_controller_ipc
+        .as_ref()
+        .is_some_and(|path| !path.is_empty())
+    {
+        controller_sock = None;
+    }
+
+    if preview {
+        isolate_preview(&mut profile);
     } else {
-        let yaml = prepare_yaml(
-            host,
-            Path::new(&home),
-            &mode,
-            host.controller_http().as_deref(),
-            host.controller_secret().as_deref(),
-            &text,
-        )?;
-        clash_lib::Config::Str(yaml)
-    };
+        attach_vpn(&mut profile, host.tun_fd(), &host.gateway(), &host.dns())?;
+    }
+    let mut config = clash_lib::Config::Def(profile)
+        .try_parse()
+        .map_err(|_| "Clash profile validation failed".to_string())?;
+    if !preview {
+        config.tun.auto_route = false;
+        config.tun.auto_detect_interface = Some(false);
+    }
+    let config = clash_lib::Config::Internal(config);
     let active = Arc::new(AtomicBool::new(true));
     let exited = Arc::new(AtomicBool::new(false));
     let mut cleanup = RunCleanup {
@@ -574,56 +288,53 @@ pub extern "C" fn kernel_run(host: *const KernelHost, argc: i32, argv: *mut *mut
 
 #[cfg(test)]
 mod tests {
-    use super::{dns_entry_is_ip, sanitize_dns_entry, sanitize_dns_mapping};
+    use super::{attach_vpn, ClashConfigDef, DnsHijack};
+    use clash_lib::TunStack;
 
     #[test]
-    fn sanitize_dns_entry_rewrites_h3_and_filters_unsupported_schemes() {
-        assert_eq!(sanitize_dns_entry("system", false), None);
-        assert_eq!(sanitize_dns_entry("system://", false), None);
-        assert_eq!(sanitize_dns_entry("quic://dns.adguard.com", false), None);
-        assert_eq!(sanitize_dns_entry("dhcp://en0", false), None);
-        assert_eq!(
-            sanitize_dns_entry("h3://1.1.1.1/dns-query", false),
-            Some("https://1.1.1.1/dns-query".into())
-        );
-        assert_eq!(
-            sanitize_dns_entry("https://dns.google/dns-query", false),
-            Some("https://dns.google/dns-query".into())
-        );
-        assert_eq!(sanitize_dns_entry("https://dns.google/dns-query", true), None);
-        assert_eq!(
-            sanitize_dns_entry("https://1.1.1.1/dns-query#DIRECT", true),
-            Some("https://1.1.1.1/dns-query#DIRECT".into())
-        );
-    }
-
-    #[test]
-    fn dns_entry_is_ip_recognizes_v4_v6_and_ports() {
-        assert!(dns_entry_is_ip("223.5.5.5"));
-        assert!(dns_entry_is_ip("223.5.5.5:53#DIRECT"));
-        assert!(dns_entry_is_ip("2001:4860:4860::8888"));
-        assert!(dns_entry_is_ip("[2001:4860:4860::8888]:53"));
-        assert!(dns_entry_is_ip("tls://[2606:4700::1111]:853"));
-        assert!(!dns_entry_is_ip("dns.alidns.com"));
-        assert!(!dns_entry_is_ip("tls://dns.google:853"));
-    }
-
-    #[test]
-    fn sanitize_dns_mapping_backfills_empty_lists() {
-        let mut dns: serde_yaml::Mapping = serde_yaml::from_str(
-            r#"
-            enable: true
-            default-nameserver: ["https://dns.google/dns-query"]
-            nameserver: ["quic://dns.adguard.com", "h3://1.1.1.1/dns-query"]
-            proxy-server-nameserver: ["quic://dns.example"]
-            "#,
-        )
+    fn inherited_tun_preserves_profile_dns_and_stack_without_host_override() {
+        let mut profile: ClashConfigDef = "
+dns:
+  enable: true
+  nameserver: [https://dns.google/dns-query]
+tun:
+  stack: mixed
+  dns-hijack: ['1.1.1.1:53']
+"
+        .parse()
         .unwrap();
-        sanitize_dns_mapping(&mut dns, true);
-        let default_ns = dns["default-nameserver"].as_sequence().unwrap();
-        assert_eq!(default_ns.len(), 2);
-        let ns = dns["nameserver"].as_sequence().unwrap();
-        assert_eq!(ns[0].as_str(), Some("https://1.1.1.1/dns-query"));
-        assert!(!dns.contains_key(&serde_yaml::Value::String("proxy-server-nameserver".into())));
+        attach_vpn(&mut profile, 7, "172.19.0.1/30", "").unwrap();
+        let tun = profile.tun.unwrap();
+        assert!(matches!(tun.stack, Some(TunStack::Mixed)));
+        assert!(matches!(&tun.dns_hijack, Some(DnsHijack::List(targets))
+            if targets == &["1.1.1.1:53"]));
+        assert_eq!(profile.dns.nameserver, ["https://dns.google/dns-query"]);
+    }
+
+    #[test]
+    fn inherited_tun_does_not_intercept_dns_when_omitted_or_disabled() {
+        for (profile, dns) in [
+            ("dns: {enable: true}\ntun: {stack: mixed}", ""),
+            ("dns: {enable: false}\ntun: {stack: mixed}", "0.0.0.0"),
+        ] {
+            let mut profile = profile.parse().unwrap();
+            attach_vpn(&mut profile, 7, "172.19.0.1/30", dns).unwrap();
+            assert!(matches!(
+                profile.tun.unwrap().dns_hijack,
+                Some(DnsHijack::Switch(false))
+            ));
+        }
+    }
+
+    #[test]
+    fn explicit_host_dns_hijack_overrides_profile_targets() {
+        let mut profile = "dns: {enable: true}\ntun: {dns-hijack: []}"
+            .parse()
+            .unwrap();
+        attach_vpn(&mut profile, 7, "172.19.0.1/30", "0.0.0.0").unwrap();
+        assert!(matches!(
+            profile.tun.unwrap().dns_hijack,
+            Some(DnsHijack::List(targets)) if targets == ["0.0.0.0:53"]
+        ));
     }
 }

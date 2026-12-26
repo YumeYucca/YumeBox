@@ -35,7 +35,7 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "禁用所有覆写",
                 DisableOverrideSummary =
-                    "除非你清楚自己在做什么，否则请绝对不要开启。跳过 YumeBox 的覆写与兜底、Provider 预下载和 VPN 的 DNS、HTTP 代理注入。原始配置直接交给内核，内核自身默认值仍生效。",
+                    "直接使用配置文件，跳过覆写、应用管理的 Tun 和 VPN 的 DNS 劫持与系统代理设置。内核默认值仍然生效。",
                 ServiceOptionsSummary = "当前运行模式对应的服务参数",
             ),
         RunMode =
@@ -52,12 +52,10 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         VpnOptions =
             YumeStrings_NetworkSettings_VpnOptions(
-                ProtocolSectionTitle = "协议",
-                ProtocolSectionSummary = "Vpn Service 使用的协议栈",
                 NetworkSectionTitle = "网络",
-                NetworkSectionSummary = "私有网络绕过、应用绕过与系统代理",
-                DnsSectionTitle = "DNS 与 IPv6",
-                DnsSectionSummary = "DNS 劫持与 IPv6 运行",
+                NetworkSectionSummary = "私有网络绕过、应用绕过、IPv6 与 Android 系统代理",
+                DnsSectionTitle = "DNS",
+                DnsSectionSummary = "仅在配置文件已启用 DNS 且未禁用覆写时生效。",
                 BypassPrivateTitle = "绕过私有网络",
                 DnsHijackTitle = "DNS 劫持",
                 AllowBypassTitle = "允许应用绕过",
@@ -67,10 +65,12 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         TunOptions =
             YumeStrings_NetworkSettings_TunOptions(
                 Title = "Tun 配置",
+                ManagedTunTitle = "由应用管理 Tun",
+                ManagedTunSummary = "使用下方选项管理 Root Tun。关闭时使用配置文件中的 Tun 设置。",
                 InterfaceSectionTitle = "网卡",
                 InterfaceSectionSummary = "虚拟网卡名称与 MTU",
                 ProtocolSectionTitle = "协议",
-                ProtocolSectionSummary = "协议栈与 DNS 处理方式",
+                ProtocolSectionSummary = "配置文件未指定协议栈时使用此设置。",
                 RoutingSectionTitle = "路由",
                 RoutingSectionSummary = "自动路由、严格路由、重定向与 IPv6",
                 IfNameTitle = "虚拟网卡",
@@ -83,9 +83,6 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 AutoRouteTitle = "自动路由",
                 StrictRouteTitle = "严格路由",
                 AutoRedirectTitle = "自动重定向",
-                DnsModeTitle = "DNS 模式",
-                DnsRedirHost = "RedirHost",
-                DnsFakeIp = "FakeIP",
                 Ipv6Title = "启用 IPv6",
             ),
         Kernel =
@@ -186,7 +183,7 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "停用所有覆寫",
                 DisableOverrideSummary =
-                    "除非你清楚自己在做什麼，否則請絕對不要開啟。略過 YumeBox 的設定覆寫與補齊、Provider 預先下載和 VPN 的 DNS、HTTP 代理注入。原始設定會直接交給核心，核心自身的預設值仍會生效。",
+                    "直接使用設定檔，略過覆寫、由應用程式管理的 Tun，以及 VPN 的 DNS 攔截與系統代理設定。核心預設值仍會生效。",
                 ServiceOptionsSummary = "目前執行模式對應的服務參數",
             ),
         RunMode =
@@ -203,12 +200,10 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         VpnOptions =
             YumeStrings_NetworkSettings_VpnOptions(
-                ProtocolSectionTitle = "協定",
-                ProtocolSectionSummary = "Vpn Service 使用的協定堆疊",
                 NetworkSectionTitle = "網路",
-                NetworkSectionSummary = "私有網路繞過、應用程式繞過與系統代理",
-                DnsSectionTitle = "DNS 與 IPv6",
-                DnsSectionSummary = "DNS 劫持與 IPv6 執行",
+                NetworkSectionSummary = "私人網路略過、應用程式略過、IPv6 與 Android 系統代理",
+                DnsSectionTitle = "DNS",
+                DnsSectionSummary = "僅在設定檔已啟用 DNS 且未停用覆寫時生效。",
                 BypassPrivateTitle = "略過私人網路",
                 DnsHijackTitle = "DNS 劫持",
                 AllowBypassTitle = "允許應用略過",
@@ -218,10 +213,12 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         TunOptions =
             YumeStrings_NetworkSettings_TunOptions(
                 Title = "Tun 設定",
+                ManagedTunTitle = "由應用程式管理 Tun",
+                ManagedTunSummary = "使用下方選項管理 Root Tun。關閉時使用設定檔中的 Tun 設定。",
                 InterfaceSectionTitle = "網卡",
                 InterfaceSectionSummary = "虛擬網卡名稱與 MTU",
                 ProtocolSectionTitle = "協定",
-                ProtocolSectionSummary = "協定堆疊與 DNS 處理方式",
+                ProtocolSectionSummary = "設定檔未指定協定堆疊時使用此設定。",
                 RoutingSectionTitle = "路由",
                 RoutingSectionSummary = "自動路由、嚴格路由、重新導向與 IPv6",
                 IfNameTitle = "虛擬網卡",
@@ -234,9 +231,6 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 AutoRouteTitle = "自動路由",
                 StrictRouteTitle = "嚴格路由",
                 AutoRedirectTitle = "自動重新導向",
-                DnsModeTitle = "DNS 模式",
-                DnsRedirHost = "RedirHost",
-                DnsFakeIp = "FakeIP",
                 Ipv6Title = "啟用 IPv6",
             ),
         Kernel =
@@ -337,7 +331,7 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "Disable All Overrides",
                 DisableOverrideSummary =
-                    "Do not enable this unless you know exactly what you’re doing. YumeBox passes the original configuration to the kernel and skips its overrides, fallback settings, provider prefetching, and VPN DNS and HTTP proxy injection. Kernel defaults still apply.",
+                    "Use the profile as written, without overrides, app-managed TUN, or VPN DNS hijacking and system proxy settings. Kernel defaults still apply.",
                 ServiceOptionsSummary = "Service parameters for the current run mode",
             ),
         RunMode =
@@ -354,12 +348,10 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         VpnOptions =
             YumeStrings_NetworkSettings_VpnOptions(
-                ProtocolSectionTitle = "Protocol",
-                ProtocolSectionSummary = "Network stack used by Vpn Service",
                 NetworkSectionTitle = "Network",
-                NetworkSectionSummary = "Private network bypass, app bypass and system proxy",
-                DnsSectionTitle = "DNS & IPv6",
-                DnsSectionSummary = "DNS hijack and IPv6",
+                NetworkSectionSummary = "Private network bypass, app bypass, IPv6, and the Android system proxy",
+                DnsSectionTitle = "DNS",
+                DnsSectionSummary = "Only takes effect when the profile enables DNS and overrides are not disabled.",
                 BypassPrivateTitle = "Bypass Private Networks",
                 DnsHijackTitle = "DNS Hijack",
                 AllowBypassTitle = "Allow App Bypass",
@@ -369,10 +361,12 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         TunOptions =
             YumeStrings_NetworkSettings_TunOptions(
                 Title = "Tun Options",
+                ManagedTunTitle = "Let the app manage TUN",
+                ManagedTunSummary = "Use the options below to manage root TUN. When off, use the profile’s TUN settings.",
                 InterfaceSectionTitle = "Interface",
                 InterfaceSectionSummary = "Virtual interface name and MTU",
                 ProtocolSectionTitle = "Protocol",
-                ProtocolSectionSummary = "Network stack and DNS handling",
+                ProtocolSectionSummary = "Used when the profile does not specify a network stack.",
                 RoutingSectionTitle = "Routing",
                 RoutingSectionSummary = "Auto route, strict route, redirect and IPv6",
                 IfNameTitle = "Virtual NIC",
@@ -385,9 +379,6 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 AutoRouteTitle = "Auto Route",
                 StrictRouteTitle = "Strict Route",
                 AutoRedirectTitle = "Auto Redirect",
-                DnsModeTitle = "DNS Mode",
-                DnsRedirHost = "RedirHost",
-                DnsFakeIp = "FakeIP",
                 Ipv6Title = "Enable IPv6",
             ),
         Kernel =
@@ -491,7 +482,7 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "すべての上書きを無効化",
                 DisableOverrideSummary =
-                    "仕組みを十分に理解していない場合は、絶対に有効にしないでください。設定をコアにそのまま渡し、YumeBox による設定の上書きや補完、プロバイダーの事前取得、VPN の DNS と HTTP プロキシの設定を省略します。コア自身の既定値は引き続き適用されます。",
+                    "プロファイルをそのまま使用し、上書き、アプリによる TUN 管理、VPN の DNS ハイジャックとシステムプロキシ設定を適用しません。コアの既定値は引き続き適用されます。",
                 ServiceOptionsSummary = "現在の実行モードに対応するサービス設定",
             ),
         RunMode =
@@ -508,12 +499,10 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         VpnOptions =
             YumeStrings_NetworkSettings_VpnOptions(
-                ProtocolSectionTitle = "プロトコル",
-                ProtocolSectionSummary = "Vpn Service が使用するプロトコルスタック",
                 NetworkSectionTitle = "ネットワーク",
-                NetworkSectionSummary = "プライベートネットワーク、アプリのバイパス、システムプロキシ",
-                DnsSectionTitle = "DNS と IPv6",
-                DnsSectionSummary = "DNS ハイジャックと IPv6",
+                NetworkSectionSummary = "プライベートネットワークとアプリのバイパス、IPv6、Android のシステムプロキシ",
+                DnsSectionTitle = "DNS",
+                DnsSectionSummary = "プロファイルで DNS が有効で、上書きが無効化されていない場合にのみ適用されます。",
                 BypassPrivateTitle = "プライベートネットワークをバイパス",
                 DnsHijackTitle = "DNS ハイジャック",
                 AllowBypassTitle = "アプリのバイパスを許可",
@@ -523,10 +512,12 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         TunOptions =
             YumeStrings_NetworkSettings_TunOptions(
                 Title = "Tun 設定",
+                ManagedTunTitle = "アプリで TUN を管理",
+                ManagedTunSummary = "以下のオプションで root TUN を管理します。オフの場合はプロファイルの TUN 設定を使います。",
                 InterfaceSectionTitle = "インターフェース",
                 InterfaceSectionSummary = "仮想インターフェース名と MTU",
                 ProtocolSectionTitle = "プロトコル",
-                ProtocolSectionSummary = "プロトコルスタックと DNS の処理",
+                ProtocolSectionSummary = "プロファイルでネットワークスタックが指定されていない場合に使います。",
                 RoutingSectionTitle = "ルーティング",
                 RoutingSectionSummary = "自動ルート、厳格ルート、リダイレクト、IPv6",
                 IfNameTitle = "仮想 NIC",
@@ -539,9 +530,6 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 AutoRouteTitle = "自動ルート",
                 StrictRouteTitle = "厳密ルート",
                 AutoRedirectTitle = "自動リダイレクト",
-                DnsModeTitle = "DNS モード",
-                DnsRedirHost = "RedirHost",
-                DnsFakeIp = "FakeIP",
                 Ipv6Title = "IPv6 を有効化",
             ),
         Kernel =
@@ -643,7 +631,7 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "Отключить все переопределения",
                 DisableOverrideSummary =
-                    "Не включайте эту опцию, если не уверены, что делаете. YumeBox передаёт ядру исходную конфигурацию, пропуская свои переопределения, подстановку недостающих настроек, предварительную загрузку провайдеров и настройку DNS и HTTP-прокси для VPN. Значения ядра по умолчанию по-прежнему действуют.",
+                    "Использовать профиль без переопределений, управления TUN из приложения, перехвата DNS и настройки системного прокси для VPN. Значения ядра по умолчанию по-прежнему действуют.",
                 ServiceOptionsSummary = "Параметры службы для текущего режима работы",
             ),
         RunMode =
@@ -660,12 +648,10 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             ),
         VpnOptions =
             YumeStrings_NetworkSettings_VpnOptions(
-                ProtocolSectionTitle = "Протокол",
-                ProtocolSectionSummary = "Стек протоколов, используемый Vpn Service",
                 NetworkSectionTitle = "Сеть",
-                NetworkSectionSummary = "Обход частных сетей, обход приложений и системный прокси",
-                DnsSectionTitle = "DNS и IPv6",
-                DnsSectionSummary = "Перехват DNS и IPv6",
+                NetworkSectionSummary = "Обход частных сетей, обход приложениями, IPv6 и системный прокси Android",
+                DnsSectionTitle = "DNS",
+                DnsSectionSummary = "Действует только если в профиле включён DNS и переопределения не отключены.",
                 BypassPrivateTitle = "Обходить частные сети",
                 DnsHijackTitle = "Перехват DNS",
                 AllowBypassTitle = "Разрешить обход приложениями",
@@ -675,10 +661,12 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         TunOptions =
             YumeStrings_NetworkSettings_TunOptions(
                 Title = "Параметры Tun",
+                ManagedTunTitle = "Управлять TUN из приложения",
+                ManagedTunSummary = "Использовать параметры ниже для управления TUN с root-доступом. Если выключено, используются настройки TUN из профиля.",
                 InterfaceSectionTitle = "Интерфейс",
                 InterfaceSectionSummary = "Имя виртуального интерфейса и MTU",
                 ProtocolSectionTitle = "Протокол",
-                ProtocolSectionSummary = "Стек протоколов и обработка DNS",
+                ProtocolSectionSummary = "Используется, если в профиле не задан сетевой стек.",
                 RoutingSectionTitle = "Маршрутизация",
                 RoutingSectionSummary = "Автомаршрут, строгий маршрут, перенаправление и IPv6",
                 IfNameTitle = "Виртуальный NIC",
@@ -691,9 +679,6 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 AutoRouteTitle = "Автомаршрут",
                 StrictRouteTitle = "Строгий маршрут",
                 AutoRedirectTitle = "Автоперенаправление",
-                DnsModeTitle = "Режим DNS",
-                DnsRedirHost = "RedirHost",
-                DnsFakeIp = "FakeIP",
                 Ipv6Title = "Включить IPv6",
             ),
         Kernel =

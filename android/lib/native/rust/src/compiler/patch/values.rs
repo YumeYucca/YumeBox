@@ -129,19 +129,6 @@ fn item_name(value: &JsonValue) -> Option<&str> {
         .filter(|name| !name.is_empty())
 }
 
-pub fn ensure_object_field<'a>(
-    object: &'a mut JsonMap<String, JsonValue>,
-    key: &str,
-) -> &'a mut JsonMap<String, JsonValue> {
-    if !object.get(key).map(JsonValue::is_object).unwrap_or(false) {
-        object.insert(key.to_string(), JsonValue::Object(JsonMap::new()));
-    }
-    object
-        .get_mut(key)
-        .and_then(JsonValue::as_object_mut)
-        .expect("object field")
-}
-
 pub fn ensure_array_field<'a>(
     object: &'a mut JsonMap<String, JsonValue>,
     key: &str,
@@ -153,13 +140,6 @@ pub fn ensure_array_field<'a>(
         .get_mut(key)
         .and_then(JsonValue::as_array_mut)
         .expect("array field")
-}
-
-pub fn has_non_empty_string(value: Option<&JsonValue>) -> bool {
-    value
-        .and_then(JsonValue::as_str)
-        .map(|value| !value.trim().is_empty())
-        .unwrap_or(false)
 }
 
 #[cfg(test)]

@@ -45,7 +45,6 @@ object ServiceStoreMigration {
         val settings = MMKV.mmkvWithID(SETTINGS_ID, MMKV.MULTI_PROCESS_MODE)
 
         copyBoolean(service, network, "bypass_private_network", "bypassPrivateNetwork")
-        copyBoolean(service, network, "dns_hijacking", "dnsHijack")
         copyBoolean(service, network, "system_proxy", "systemProxy")
         copyBoolean(service, network, "allow_bypass", "allowBypass")
         copyBoolean(service, network, "allow_ipv6", "enableIPv6")

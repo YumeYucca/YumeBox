@@ -338,7 +338,19 @@ class RuntimeCoordinator(
             }
         }
         if (loaded?.profileUuid == uuid.toString()) return loaded
-        return specFactory.compileForDisplay(uuid)
+        val preview = specFactory.compileForDisplay(uuid)
+        // Only compare on demand: reconnecting to a daemon must not re-execute user scripts.
+        return runOp {
+            val current = publicState.value
+            if (current.phase != RuntimePhase.Running || current.owner != RuntimeOwner.RootDaemon) return@runOp preview
+            val record = rootDaemonState.load() ?: return@runOp preview
+            if (
+                record.profileUuid != preview.profileUuid ||
+                    record.configDigest != RootDaemonState.configDigest(preview.yaml.toByteArray(Charsets.UTF_8))
+            )
+                return@runOp preview
+            ProfileRuntimeConfig(preview.profileUuid, preview.yaml).also { rootConfig = it }
+        }
     }
 
     private suspend fun <T> runOp(block: suspend () -> T): T {
@@ -516,7 +528,7 @@ class RuntimeCoordinator(
             }
         if (rootMode != null) {
             val record = rootDaemonState.load()
-            rootConfig = recoverRootConfig(record)
+            rootConfig = null
             runtimeStatus.currentProfile =
                 withContext(Dispatchers.IO) {
                     serviceStore.activeProfile?.let { uuid ->
@@ -539,22 +551,6 @@ class RuntimeCoordinator(
                 lastError = failure.error,
             )
         }
-    }
-
-    private suspend fun recoverRootConfig(record: RootDaemonState.Record?): ProfileRuntimeConfig? {
-        if (record?.passthrough != true) return null
-        val profileUuid = record.profileUuid ?: return null
-        val digest = record.configDigest ?: return null
-        val original =
-            try {
-                specFactory.compileForDisplay(UUID.fromString(profileUuid), passthrough = true)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                return null
-            }
-        if (RootDaemonState.configDigest(original.yaml.toByteArray(Charsets.UTF_8)) != digest) return null
-        return ProfileRuntimeConfig(original.profileUuid, original.yaml)
     }
 
     private suspend fun startOperation(
@@ -694,7 +690,7 @@ class RuntimeCoordinator(
             .beginSession(RuntimeLog.Type.Launcher, "request start source=$source mode=VpnService")
         val service = vpnService ?: awaitVpnService()
         activeVpn = service
-        val spec = withContext(Dispatchers.IO) { specFactory.createVpnSpec() }
+        val spec = withContext(Dispatchers.IO) { specFactory.createActiveSpec() }
         service.session.start(spec)
         runtimeStatus.currentProfile = spec.profileName
     }
@@ -793,7 +789,7 @@ class RuntimeCoordinator(
         specReadAt = SystemClock.elapsedRealtime()
         startJob = currentCoroutineContext()[Job]
         try {
-            val spec = withContext(Dispatchers.IO) { specFactory.createVpnSpec() }
+            val spec = withContext(Dispatchers.IO) { specFactory.createActiveSpec() }
             if (!spec.passthrough) startupTasks.awaitWarmup()
             service.session.reload(spec)
             runtimeStatus.currentProfile = spec.profileName

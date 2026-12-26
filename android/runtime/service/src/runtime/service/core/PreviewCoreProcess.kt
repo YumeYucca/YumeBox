@@ -47,6 +47,7 @@ class PreviewCoreProcess(
 
     fun start(
         config: String,
+        profileDir: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
     ): Unit = CoreProcess.withLifecycleLock {
         synchronized(gate) {
@@ -70,6 +71,7 @@ class PreviewCoreProcess(
                     "--home",
                     home.absolutePath,
                     *plan.args.toTypedArray(),
+                    *artifacts.hostArguments(context, profileDir, config, preview = true),
                     "--mode",
                     "preview",
                 )

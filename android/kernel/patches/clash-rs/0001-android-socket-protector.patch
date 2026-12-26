@@ -2,7 +2,18 @@ diff --git a/clash-lib/src/lib.rs b/clash-lib/src/lib.rs
 index 865d50f..1f854d1 100644
 --- a/clash-lib/src/lib.rs
 +++ b/clash-lib/src/lib.rs
-@@ -79,6 +79,38 @@ pub enum TokioRuntime {
+@@ -32,6 +32,9 @@ use components::create_components;
+ pub use config::{
+     DNSListen as ClashDNSListen, RuntimeConfig as ClashRuntimeConfig,
+-    def::{Config as ClashConfigDef, DNS as ClashDNSConfigDef, LogLevel},
++    def::{
++        Config as ClashConfigDef, DNS as ClashDNSConfigDef, DnsHijack, LogLevel,
++        TunConfig as ClashTunConfig, TunStack,
++    },
+     listener::InboundOpts,
+     safe_paths::SafePaths,
+ };
+@@ -102,6 +105,38 @@ pub enum TokioRuntime {
      SingleThread,
  }
  
@@ -94,3 +105,58 @@ diff --git a/clash-lib/src/proxy/utils/socket_helpers.rs b/clash-lib/src/proxy/u
  
      if let Some(iface) = bind_iface {
          must_bind_socket_on_interface(&socket, iface, family).inspect_err(
+diff --git a/clash-lib/src/config/internal/convert/tun.rs b/clash-lib/src/config/internal/convert/tun.rs
+--- a/clash-lib/src/config/internal/convert/tun.rs
++++ b/clash-lib/src/config/internal/convert/tun.rs
+@@ -24,12 +24,14 @@ pub fn convert(
+                 tracing::warn!("tun.strict-route is only supported on Windows");
+             }
+             let shared_defaults = t.uses_shared_profile_defaults();
++            let inherited_android = cfg!(target_os = "android") && t.device_id.starts_with("fd://");
+             let auto_route = t.auto_route.unwrap_or(true);
+             let gateway = ipv4_gateway(&t, dns.fake_ip_range.0)?;
+             let gateway_v6 = t
+                 .gateway_v6
+                 .as_deref()
+-                .or((shared_defaults && ipv6).then_some("fdfe:dcba:9876::1/126"))
++                .or((!inherited_android && shared_defaults && ipv6)
++                    .then_some("fdfe:dcba:9876::1/126"))
+                 .map(str::parse)
+                 .transpose()
+                 .map_err(|x| {
+@@ -47,7 +49,7 @@ pub fn convert(
+                     config::TunDnsHijack::Disabled
+                 }
+                 Some(def::DnsHijack::List(entries)) => {
+-                    dns_targets(&entries, gateway, gateway_v6)?
++                    dns_targets(&entries, gateway, gateway_v6, inherited_android)?
+                 }
+                 None => config::TunDnsHijack::Disabled,
+             };
+@@ -119,6 +121,7 @@ fn dns_targets(
+     entries: &[String],
+     gateway: ipnet::Ipv4Net,
+     gateway_v6: Option<ipnet::Ipv6Net>,
++    inherited_android: bool,
+ ) -> Result<config::TunDnsHijack, Error> {
+     if entries.is_empty() {
+         return Ok(config::TunDnsHijack::Disabled);
+@@ -146,11 +149,13 @@ fn dns_targets(
+             })
+         })
+         .collect::<Result<Vec<_>, _>>()?;
+-    // The adapter's own DNS address is inside the TUN subnet.
+-    targets.extend(
+-        config::tun_dns_servers(gateway, gateway_v6)
+-            .map(|ip| SocketAddr::new(ip, 53)),
+-    );
++    // On Android VPNService owns the adapter's DNS, not Clash.
++    if !inherited_android {
++        targets.extend(
++            config::tun_dns_servers(gateway, gateway_v6)
++                .map(|ip| SocketAddr::new(ip, 53)),
++        );
++    }
+     Ok(config::TunDnsHijack::Destinations(targets.into()))
+ }
+ 

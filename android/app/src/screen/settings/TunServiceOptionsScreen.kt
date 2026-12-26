@@ -34,54 +34,66 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.data.model.TunStack
 import com.github.yumeyucca.yumebox.presentation.component.*
 import com.github.yumeyucca.yumebox.presentation.theme.AppTheme
 import com.github.yumeyucca.yumebox.presentation.theme.UiDp
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Root Tun "service config" sub-page. Root provisions the virtual network interface and routing. Shares
- * [NetworkSettingsViewModel] with the picker screen.
- */
+/** Service options for root TUN mode. */
 @Composable
 fun TunServiceOptionsScreen() {
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
     val screen by viewModel.uiState.collectAsState()
     val tun = screen.tun
-    val ifName = tun.ifName
-    val mtu = tun.mtu
-    val stack = tun.stack
-    val autoRoute = tun.autoRoute
-    val strictRoute = tun.strictRoute
-    val autoRedirect = tun.autoRedirect
-    val dnsMode = tun.dnsMode
-    val enableIPv6 = tun.enableIPv6
 
     ServiceOptionsPage(YumeTxt.NetworkSettings.TunOptions.Title) {
         item {
-            Title(YumeTxt.NetworkSettings.TunOptions.InterfaceSectionTitle)
-            AppCard { TunInterfaceFields(ifName = ifName, mtu = mtu, viewModel = viewModel) }
-            SectionSummary(YumeTxt.NetworkSettings.TunOptions.InterfaceSectionSummary)
-        }
-        item {
-            Title(YumeTxt.NetworkSettings.TunOptions.ProtocolSectionTitle)
-            AppCard { TunProtocolFields(stack = stack, dnsMode = dnsMode, viewModel = viewModel) }
-            SectionSummary(YumeTxt.NetworkSettings.TunOptions.ProtocolSectionSummary)
-        }
-        item {
-            Title(YumeTxt.NetworkSettings.TunOptions.RoutingSectionTitle)
             AppCard {
-                TunRoutingSwitches(
-                    autoRoute = autoRoute,
-                    strictRoute = strictRoute,
-                    autoRedirect = autoRedirect,
-                    enableIPv6 = enableIPv6,
-                    viewModel = viewModel,
+                AppSettingsItem(
+                    title = YumeTxt.NetworkSettings.TunOptions.ManagedTunTitle,
+                    enabled = !screen.disableAllOverride,
+                    behavior =
+                        AppSettingsBehavior.Toggle(
+                            checked = tun.managedTun,
+                            onCheckedChange = viewModel::onManagedTunChange,
+                        ),
                 )
             }
-            SectionSummary(YumeTxt.NetworkSettings.TunOptions.RoutingSectionSummary)
+            SectionSummary(YumeTxt.NetworkSettings.TunOptions.ManagedTunSummary)
+        }
+        if (tun.managedTun && !screen.disableAllOverride) {
+            item {
+                Title(YumeTxt.NetworkSettings.TunOptions.InterfaceSectionTitle)
+                AppCard { TunInterfaceFields(ifName = tun.ifName, mtu = tun.mtu, viewModel = viewModel) }
+                SectionSummary(YumeTxt.NetworkSettings.TunOptions.InterfaceSectionSummary)
+            }
+            item {
+                Title(YumeTxt.NetworkSettings.TunOptions.ProtocolSectionTitle)
+                AppCard {
+                    PreferenceEnumItem(
+                        title = YumeTxt.NetworkSettings.TunOptions.StackTitle,
+                        currentValue = tun.stack,
+                        values = TunStack.entries,
+                        onValueChange = viewModel::onTunStackChange,
+                        label = ::tunStackLabel,
+                    )
+                }
+                SectionSummary(YumeTxt.NetworkSettings.TunOptions.ProtocolSectionSummary)
+            }
+            item {
+                Title(YumeTxt.NetworkSettings.TunOptions.RoutingSectionTitle)
+                AppCard {
+                    TunRoutingSwitches(
+                        autoRoute = tun.autoRoute,
+                        strictRoute = tun.strictRoute,
+                        autoRedirect = tun.autoRedirect,
+                        enableIPv6 = tun.enableIPv6,
+                        viewModel = viewModel,
+                    )
+                }
+                SectionSummary(YumeTxt.NetworkSettings.TunOptions.RoutingSectionSummary)
+            }
         }
     }
 }
@@ -100,34 +112,6 @@ private fun TunInterfaceFields(ifName: String, mtu: Int, viewModel: NetworkSetti
         value = mtu.toString(),
         keyboardType = KeyboardType.Number,
         onConfirm = { it.toIntOrNull()?.let(viewModel::onTunMtuChange) },
-    )
-}
-
-/** Stack and DNS mode pickers of the Tun card. */
-@Composable
-private fun TunProtocolFields(
-    stack: TunStack,
-    dnsMode: TunDnsMode,
-    viewModel: NetworkSettingsViewModel,
-) {
-    PreferenceEnumItem(
-        title = YumeTxt.NetworkSettings.TunOptions.StackTitle,
-        currentValue = stack,
-        values = TunStack.entries,
-        onValueChange = viewModel::onTunStackChange,
-        label = ::tunStackLabel,
-    )
-    PreferenceEnumItem(
-        title = YumeTxt.NetworkSettings.TunOptions.DnsModeTitle,
-        currentValue = dnsMode,
-        values = listOf(TunDnsMode.RedirHost, TunDnsMode.FakeIp),
-        onValueChange = viewModel::onTunDnsModeChange,
-        label = { dns ->
-            when (dns) {
-                TunDnsMode.RedirHost -> YumeTxt.NetworkSettings.TunOptions.DnsRedirHost
-                TunDnsMode.FakeIp -> YumeTxt.NetworkSettings.TunOptions.DnsFakeIp
-            }
-        },
     )
 }
 
@@ -222,11 +206,7 @@ internal fun TextInputArrowItem(
     )
 }
 
-/**
- * Stack names are shared by every screen that offers the picker; [VpnServiceOptionsScreen] narrows the offered values,
- * not the labels.
- */
-internal fun tunStackLabel(stack: TunStack): String =
+private fun tunStackLabel(stack: TunStack): String =
     when (stack) {
         TunStack.System -> YumeTxt.NetworkSettings.TunOptions.StackSystem
         TunStack.GVisor -> YumeTxt.NetworkSettings.TunOptions.StackGVisor

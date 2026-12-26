@@ -19,7 +19,6 @@ clash-lib = { path = "../../sources/clash-rs/clash-lib", default-features = fals
     "wireguard",
 ] }
 kernel-abi = { path = "../kernel-abi" }
-serde_yaml = { package = "yaml_serde", version = "0.10" }
 
 [patch.crates-io]
 rustls = { git = "https://github.com/oxi-proxy/rustls.git", branch = "watfaq/0.23.46" }

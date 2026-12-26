@@ -148,7 +148,7 @@ class PreviewRuntimeManager(
             mutex.withLock {
                 try {
                     if (generation.get() != requestGeneration) return@withLock
-                    val spec = factory.createPreviewSpec()
+                    val spec = factory.createActiveSpec()
                     // An unmodified profile may open listeners or take over routes. Use only the
                     // document preview while passthrough is enabled.
                     if (spec.passthrough) {
@@ -167,7 +167,7 @@ class PreviewRuntimeManager(
                         requestGeneration = generation.incrementAndGet()
                         delayOverlay.clear()
                         _slot.value = null
-                        process.start(compiled.finalYaml, channel)
+                        process.start(compiled.finalYaml, spec.profileDir, channel)
                         if (generation.get() != requestGeneration) {
                             process.stop()
                             return@withLock

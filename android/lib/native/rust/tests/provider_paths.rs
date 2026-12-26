@@ -14,7 +14,12 @@ fn compiled_rule_provider_path(profile_yaml: &str, provider_name: &str, file_nam
 
     let result = r#override::compile_request(test_request(&temp_dir, &profile_path), false)
         .expect("compile request should succeed");
-    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
+    assert_eq!(
+        serde_yaml::from_str::<JsonValue>(&result.final_yaml).unwrap(),
+        serde_yaml::from_str::<JsonValue>(profile_yaml).unwrap()
+    );
+    let host_yaml = r#override::host::prepare(&result.final_yaml, &temp_dir, false).unwrap();
+    let root: JsonValue = serde_yaml::from_str(&host_yaml).unwrap();
     let expected_path = provider_path_from_runtime_home(&temp_dir, file_name);
     assert_eq!(
         root["rule-providers"][provider_name]["path"].as_str(),
@@ -25,7 +30,7 @@ fn compiled_rule_provider_path(profile_yaml: &str, provider_name: &str, file_nam
 }
 
 #[test]
-fn compile_request_preserves_existing_provider_path() {
+fn host_maps_existing_provider_path() {
     compiled_rule_provider_path(
         r#"
 mode: rule
@@ -46,7 +51,7 @@ rule-providers:
 }
 
 #[test]
-fn compile_request_preserves_existing_dot_provider_path() {
+fn host_maps_existing_dot_provider_path() {
     compiled_rule_provider_path(
         r#"
 mode: rule
@@ -67,7 +72,7 @@ rule-providers:
 }
 
 #[test]
-fn compile_request_rewrites_legacy_ruleset_provider_path() {
+fn host_rehomes_legacy_ruleset_provider_path() {
     compiled_rule_provider_path(
         r#"
 mode: rule
@@ -88,7 +93,7 @@ rule-providers:
 }
 
 #[test]
-fn compile_request_normalizes_absolute_provider_path_to_profile_scope() {
+fn host_scopes_absolute_provider_path() {
     let temp_dir = temp_dir("provider-absolute-path-test");
 
     let provider_path = temp_dir
@@ -123,7 +128,8 @@ rule-providers:
 
     let result = r#override::compile_request(test_request(&temp_dir, &profile_path), false)
         .expect("compile request should succeed");
-    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
+    let host_yaml = r#override::host::prepare(&result.final_yaml, &temp_dir, false).unwrap();
+    let root: JsonValue = serde_yaml::from_str(&host_yaml).unwrap();
     let expected_path = provider_path_from_runtime_home(&temp_dir, "geolocation-!cn.yaml");
     assert_eq!(
         root["rule-providers"]["geolocation-!cn"]["path"].as_str(),
@@ -131,4 +137,20 @@ rule-providers:
     );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn host_isolates_caches_and_never_resolves_a_traversal_outside_the_profile() {
+    let dir = temp_dir("provider-isolation");
+    for id in ["first", "second"] {
+        let profile = dir.join("imported").join(id);
+        let yaml = "rule-providers: {local: {type: file, path: '../../ruleset/list.yaml'}}";
+        let host_yaml = r#override::host::prepare(yaml, &profile, false).unwrap();
+        let root: JsonValue = serde_yaml::from_str(&host_yaml).unwrap();
+        assert_eq!(
+            root["rule-providers"]["local"]["path"],
+            format!("../imported/{id}/providers/rules/list.yaml")
+        );
+    }
+    std::fs::remove_dir_all(dir).unwrap();
 }

@@ -1,28 +1,23 @@
-//! End-to-end `compile_request` behavior: override loading warnings and the runtime patches
-//! applied after the override chain.
+//! A compile expands YAML and explicit overrides, independently of the launch environment.
 
 mod common;
 
 use serde_json::Value as JsonValue;
 
-use r#override::model::RunMode;
-
 use common::{override_spec, temp_dir, test_request};
 
 #[test]
-fn passthrough_preserves_the_source_in_each_run_mode() {
+fn passthrough_preserves_the_source_and_skips_all_overrides() {
     let temp_dir = temp_dir("compiler-test-passthrough");
     let profile_path = temp_dir.join("config.yaml");
     let source = "\u{feff}# 原始配置\r\ndns: { enable: false }\r\ntun: { enable: true }\r\nsniffer: &sniff { enable: false }\r\n";
     std::fs::write(&profile_path, source).unwrap();
-    for mode in [RunMode::Vpn, RunMode::Tun, RunMode::Ebpf] {
-        let mut request = test_request(&temp_dir, &profile_path);
-        request.run_mode = mode;
-        request.passthrough = true;
-        request.overrides = vec![override_spec(&temp_dir.join("missing.yaml"), "yaml")];
-        let result = r#override::compiler::compile_request(request, false).unwrap();
-        assert_eq!(result.final_yaml.as_bytes(), source.as_bytes());
-    }
+    let mut request = test_request(&temp_dir, &profile_path);
+    request.passthrough = true;
+    request.overrides = vec![override_spec(&temp_dir.join("missing.yaml"), "yaml")];
+    let result = r#override::compile_request(request, false).unwrap();
+    assert_eq!(result.final_yaml.as_bytes(), source.as_bytes());
+    std::fs::remove_dir_all(temp_dir).unwrap();
 }
 
 #[test]
@@ -46,165 +41,63 @@ fn compile_request_emits_warning_for_empty_override_file() {
 }
 
 #[test]
-fn tun_override_on_profile_without_dns_backfills_nameserver() {
-    let temp_dir = temp_dir("compiler-test-tun-dns");
-
-    // Subscription-style profile with NO dns block.
-    let profile_path = temp_dir.join("config.yaml");
-    std::fs::write(&profile_path, "mode: rule\nproxies: []\n").expect("write profile yaml");
-
-    // The built-in Tun override: enables dns (mode choice) and the tun block.
-    let override_path = temp_dir.join("__tun_override__.yaml");
-    std::fs::write(
-        &override_path,
-        "tun:\n  enable: true\n  device: Yume\n  auto-route: true\ndns:\n  enable: true\n  enhanced-mode: redir-host\n",
-    )
-    .expect("write tun override");
-
-    let mut request = test_request(&temp_dir, &profile_path);
-    request.run_mode = RunMode::Tun;
-    request.overrides = vec![override_spec(&override_path, "yaml")];
-
-    let result = r#override::compile_request(request, false).expect("compile should succeed");
-    assert!(result.success, "compile failed: {:?}", result.error);
-    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
-
-    // The tun block must survive in Tun run mode (no force-off).
-    let tun = root
-        .get("tun")
-        .and_then(JsonValue::as_object)
-        .expect("tun block");
-    assert_eq!(tun.get("enable"), Some(&JsonValue::Bool(true)));
-
-    // dns.enable=true with an empty nameserver would make mihomo refuse the whole config
-    // ("NameServer cannot be empty"); the patch must backfill the defaults.
-    let dns = root
-        .get("dns")
-        .and_then(JsonValue::as_object)
-        .expect("dns block");
-    assert_eq!(dns.get("enable"), Some(&JsonValue::Bool(true)));
-    let nameserver = dns
-        .get("nameserver")
-        .and_then(JsonValue::as_array)
-        .expect("nameserver array");
-    assert!(!nameserver.is_empty(), "nameserver must be backfilled");
-    let default_nameserver = dns
-        .get("default-nameserver")
-        .and_then(JsonValue::as_array)
-        .expect("default-nameserver array");
-    assert!(!default_nameserver.is_empty());
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
+fn no_override_preserves_the_entire_document_in_yaml_and_raw_modes() {
+    let dir = temp_dir("policy");
+    let path = dir.join("config.yaml");
+    for source in [
+        "mode: rule\n",
+        "sniffer: {enable: false}\ndns: {enable: false}\ntun: {enable: false}\n",
+        "sniffer: {enable: true, sniff: {TLS: {ports: [443]}}}\ndns: {enable: true, nameserver: [1.1.1.1]}\n",
+        "dns: {enable: true}\nprofile: {store-selected: false, store-fake-ip: false}\n",
+        "dns: {enable: false, nameserver: [system://]}\nglobal-ua: user\nrouting-mark: 17\ninterface-name: wlan0\n",
+        "tun: {enable: true, stack: mixed, auto-route: true}\nlisteners: [{type: tun}, {type: redir}]\n",
+        "external-controller: '127.0.0.1:9090'\nexternal-ui: custom\nunknown-key: {a: b}\n",
+        "proxy-providers: {remote: {type: http, url: 'https://example.com/config'}}\n",
+    ] {
+        std::fs::write(&path, source).unwrap();
+        let expected: JsonValue = serde_yaml::from_str(source).unwrap();
+        let yaml = r#override::compile_request(test_request(&dir, &path), false).unwrap();
+        let raw = r#override::compile_raw_request(test_request(&dir, &path)).unwrap();
+        assert_eq!(
+            serde_yaml::from_str::<JsonValue>(&yaml.final_yaml).unwrap(),
+            expected
+        );
+        assert_eq!(
+            serde_json::from_str::<JsonValue>(&raw.config_raw).unwrap(),
+            expected
+        );
+    }
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
-fn tun_override_keeps_profile_nameservers_intact() {
-    let temp_dir = temp_dir("compiler-test-tun-dns-keep");
-
-    let profile_path = temp_dir.join("config.yaml");
+fn only_explicit_yaml_and_js_changes_are_applied() {
+    let dir = temp_dir("explicit");
+    let path = dir.join("config.yaml");
+    let yaml = dir.join("routing.yaml");
+    let js = dir.join("sniff.js");
     std::fs::write(
-        &profile_path,
-        "mode: rule\ndns:\n  enable: false\n  nameserver:\n    - 1.1.1.1\n",
+        &path,
+        "dns: {enable: false, nameserver: [1.1.1.1]}\nmode: rule\n",
     )
-    .expect("write profile yaml");
-
-    let override_path = temp_dir.join("__tun_override__.yaml");
+    .unwrap();
+    std::fs::write(&yaml, "dns: {enable: true}\n").unwrap();
     std::fs::write(
-        &override_path,
-        "dns:\n  enable: true\n  enhanced-mode: redir-host\n",
+        &js,
+        "function main(p) { p.sniffer = {enable: p.dns.enable}; return p; }",
     )
-    .expect("write tun override");
-
-    let mut request = test_request(&temp_dir, &profile_path);
-    request.run_mode = RunMode::Tun;
-    request.overrides = vec![override_spec(&override_path, "yaml")];
-
-    let result = r#override::compile_request(request, false).expect("compile should succeed");
-    assert!(result.success, "compile failed: {:?}", result.error);
-    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
-
-    // The profile's own nameservers must win over the backfill defaults.
-    let dns = root
-        .get("dns")
-        .and_then(JsonValue::as_object)
-        .expect("dns block");
-    let nameserver = dns
-        .get("nameserver")
-        .and_then(JsonValue::as_array)
-        .expect("nameserver array");
+    .unwrap();
+    let mut request = test_request(&dir, &path);
+    request.overrides = vec![override_spec(&yaml, "yaml"), override_spec(&js, "js")];
+    let result = r#override::compile_request(request, false).unwrap();
     assert_eq!(
-        nameserver,
-        &vec![JsonValue::String("1.1.1.1".to_string())],
-        "profile nameservers must be kept, not replaced"
+        serde_yaml::from_str::<JsonValue>(&result.final_yaml).unwrap(),
+        serde_json::json!({
+            "mode": "rule", "dns": {"enable": true, "nameserver": ["1.1.1.1"]},
+            "sniffer": {"enable": true}
+        })
     );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
-}
-
-#[test]
-fn vpn_runtime_patch_strips_tun_stack_before_parse() {
-    let temp_dir = temp_dir("compiler-test-vpn-strip-stack");
-    let profile_path = temp_dir.join("config.yaml");
-    std::fs::write(
-        &profile_path,
-        "mode: rule\ntun:\n  enable: true\n  stack: mips\n  auto-route: true\n  device: profile\n",
-    )
-    .expect("write profile yaml");
-
-    let mut request = test_request(&temp_dir, &profile_path);
-    request.run_mode = RunMode::Vpn;
-
-    let result = r#override::compile_request(request, false).expect("compile should succeed");
-    assert!(result.success, "compile failed: {:?}", result.error);
-    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
-    let tun = root
-        .get("tun")
-        .and_then(JsonValue::as_object)
-        .expect("tun block");
-    assert_eq!(tun.get("enable"), Some(&JsonValue::Bool(false)));
-    assert_eq!(tun.get("auto-route"), Some(&JsonValue::Bool(false)));
-    assert!(
-        tun.get("stack").is_none(),
-        "vpn compiled yaml must not carry tun.stack; the launcher applies it after parse"
-    );
-    assert_eq!(
-        tun.get("device"),
-        Some(&JsonValue::String("profile".to_string()))
-    );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
-}
-
-#[test]
-fn ebpf_mode_keeps_profile_config_authoritative() {
-    let temp_dir = temp_dir("compiler-test-ebpf-profile");
-    let profile_path = temp_dir.join("config.yaml");
-    std::fs::write(
-        &profile_path,
-        "mode: rule\ntun:\n  enable: true\n  auto-route: true\n",
-    )
-    .expect("write profile yaml");
-
-    let mut request = test_request(&temp_dir, &profile_path);
-    request.run_mode = RunMode::Ebpf;
-    let result = r#override::compile_request(request, false).expect("compile should succeed");
-    assert!(result.success, "compile failed: {:?}", result.error);
-    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
-    let tun = root
-        .get("tun")
-        .and_then(JsonValue::as_object)
-        .expect("tun block");
-    assert_eq!(tun.get("enable"), Some(&JsonValue::Bool(false)));
-    assert_eq!(tun.get("auto-route"), Some(&JsonValue::Bool(false)));
-    assert_eq!(
-        tun.get("auto-detect-interface"),
-        Some(&JsonValue::Bool(false))
-    );
-    assert_eq!(tun.get("auto-redirect"), Some(&JsonValue::Bool(false)));
-    assert!(root.get("interface-name").is_none());
-    assert!(root.get("routing-mark").is_none());
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -231,32 +124,14 @@ rule-providers:
     )
     .expect("write profile yaml");
 
-    let override_path = temp_dir.join("__ebpf_cn_override__.yaml");
+    let override_path = temp_dir.join("cn-bypass.yaml");
     std::fs::write(
         &override_path,
-        r#"
-listeners+:
-  - name: ebpf-in
-    type: ebpf
-    mode: hybrid
-    dns-mode: hijack
-    bypass-rule-set: [CN-IP]
-    shared:
-      interface: [br0]
-rule-providers-merge:
-  CN-IP:
-    type: http
-    behavior: ipcidr
-    format: mrs
-    interval: 86400
-    path: ./rule_provider/cn-ip.mrs
-    url: https://example.com/cn.mrs
-"#,
+        include_str!("../../../../data/assets/overrides/builtin/ebpf_cn_bypass.yaml"),
     )
     .expect("write eBPF override");
 
     let mut request = test_request(&temp_dir, &profile_path);
-    request.run_mode = RunMode::Ebpf;
     request.overrides = vec![override_spec(&override_path, "yaml")];
     let result = r#override::compile_request(request, false).expect("compile should succeed");
     assert!(result.success, "compile failed: {:?}", result.error);
@@ -277,8 +152,10 @@ rule-providers-merge:
     assert!(
         listeners
             .iter()
-            .any(|listener| listener["name"] == "ebpf-in")
+            .any(|listener| listener["name"] == "ebpf-in" && listener["dns-mode"] == "off")
     );
+    assert!(root.get("dns").is_none());
+    assert!(root.get("sniffer").is_none());
     assert_eq!(
         root["rules"][0],
         JsonValue::String("RULE-SET,hijacking,REJECT,no-resolve".to_string())

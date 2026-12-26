@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use r#override::model::{CompileRequest, OverrideSpec, REQUEST_SCHEMA_VERSION, RunMode};
+use r#override::model::{CompileRequest, OverrideSpec, REQUEST_SCHEMA_VERSION};
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -30,15 +30,15 @@ pub fn temp_dir(prefix: &str) -> PathBuf {
 pub fn test_request(profile_dir: &Path, profile_path: &Path) -> CompileRequest {
     CompileRequest {
         schema_version: REQUEST_SCHEMA_VERSION,
-        profile_uuid: "test-profile".to_string(),
-        profile_dir: profile_dir.to_string_lossy().into_owned(),
+        profile_uuid: profile_dir
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned(),
         profile_path: profile_path.to_string_lossy().into_owned(),
         overrides: Vec::new(),
         output_path: String::new(),
         age_secret_key: None,
-        run_mode: RunMode::default(),
-        skip_runtime_patches: false,
-        preview: false,
         passthrough: false,
     }
 }
@@ -50,7 +50,7 @@ pub fn override_spec(path: &Path, ext: &str) -> OverrideSpec {
     }
 }
 
-/// The provider path the compiler is expected to emit: under the profile's `providers/rules`
+/// The provider path the host is expected to resolve: under the profile's `providers/rules`
 /// directory, expressed relative to the mihomo runtime home.
 pub fn provider_path_from_runtime_home(profile_dir: &Path, file_name: &str) -> String {
     let runtime_home = profile_dir

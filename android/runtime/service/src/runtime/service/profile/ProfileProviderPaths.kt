@@ -46,75 +46,46 @@ internal data class ProviderDiscovery(
     val providers: List<ExternalProvider>,
     /** YAML parse failed and text-scan recovered providers (headers may be incomplete). */
     val usedTextScan: Boolean,
-    /** Age-encrypted or liboverride failure — path map fell back to source paths. */
-    val pathMapSourceFallback: Boolean,
 )
 
 private val providerPathPrefixes = setOf("providers", "provider", "clash", "ruleset", "rules", "proxies")
-
-private val PROVIDER_PATH_TAIL = Regex("""(?:^|/)providers/(proxies|rules)/(.+)$""")
 
 internal val HTTP_URL_IN_TEXT = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 
 private val PROVIDER_ENTRY_NAME = Regex("""^([^:#{}\[\]]+)\s*:$""")
 
-/**
- * Compiles the staged config and returns a map of `scope:name -> relative path under providers/{scope}/`. Used only for
- * path alignment with runtime; URL discovery always reads the source config so a liboverride empty result cannot skip
- * downloads.
- */
-internal fun loadLiboverrideProviderPaths(
+/** Resolve provider URLs, headers and cache locations from the same explicit chain as launch. */
+internal fun providerProfile(
     context: Context,
     uuid: UUID,
     stagingDir: File,
-    profileDir: File,
     ageSecretKey: String?,
-): Pair<Map<String, String>, Boolean> {
-    if (!ageSecretKey.isNullOrBlank()) {
-        Timber.i("Encrypted profile %s: skip liboverride path map, use source paths", uuid)
-        return emptyMap<String, String>() to true
-    }
-    var sourceFallback = false
-    val map = runCatching {
-        val overrides = runCatching {
-            CompiledConfigPipeline(context).resolveOverrideSpecs(uuid.toString())
-        }
-            .onFailure { Timber.w(it, "Resolve overrides for provider path map failed") }
-            .getOrDefault(emptyList())
-        val request =
-            CompileRequest(
-                profileUuid = uuid.toString(),
-                profileDir = profileDir.absolutePath,
-                profilePath = stagingDir.resolve("config.yaml").absolutePath,
-                overrides = overrides,
-                outputPath = "",
-                ageSecretKey = null,
-            )
-        val result =
-            PersistedJson.decodeFromString(
-                CompileResult.serializer(),
-                Compiler.nativeCompile(PersistedJson.encodeToString(CompileRequest.serializer(), request)),
-            )
-        check(result.success) { result.error ?: "liboverride compile failed for provider path map" }
-        extractProviderPathMap(result.finalYaml)
-    }
-        .onFailure {
-            sourceFallback = true
-            Timber.w(it, "liboverride provider path map failed; using source paths")
-        }
-        .getOrDefault(emptyMap())
-    return map to sourceFallback
+): String {
+    val source = stagingDir.resolve("config.yaml")
+    if (!ageSecretKey.isNullOrBlank() || source.isAgeEncryptedSource()) return ""
+    val overrides = CompiledConfigPipeline(context).resolveOverrideSpecs(uuid.toString())
+    if (overrides.isEmpty()) return readConfigText(source)
+    val request =
+        CompileRequest(
+            profileUuid = uuid.toString(),
+            profilePath = source.absolutePath,
+            overrides = overrides,
+            outputPath = "",
+        )
+    val result =
+        PersistedJson.decodeFromString(
+            CompileResult.serializer(),
+            Compiler.nativeCompile(PersistedJson.encodeToString(CompileRequest.serializer(), request)),
+        )
+    check(result.success) { "Provider override compilation failed" }
+    return result.finalYaml
 }
 
 private val FILE_VEHICLE = Regex("""(?i)\btype['"]?\s*:\s*['"]?file\b""")
 
-/** The REST lists omit paths. Only the config handed to the local core knows the post-override file targets. */
-internal fun fileProviderPaths(finalYaml: String, home: File): Map<String, String> {
-    if (!finalYaml.contains("providers/") || !FILE_VEHICLE.containsMatchIn(finalYaml)) return emptyMap()
-    return extractProviderPathMap(finalYaml, home)
-}
-
-private fun extractProviderPathMap(finalYaml: String, runtimeHome: File? = null): Map<String, String> {
+/** Uploads must resolve to the same private binding as the shell, never an arbitrary profile path. */
+internal fun fileProviderPaths(finalYaml: String, profileDir: File, passthroughHome: File?): Map<String, String> {
+    if (!finalYaml.contains("-providers") || !FILE_VEHICLE.containsMatchIn(finalYaml)) return emptyMap()
     val root = parseConfigMap(finalYaml) ?: return emptyMap()
     val out = linkedMapOf<String, String>()
     listOf(
@@ -127,38 +98,34 @@ private fun extractProviderPathMap(finalYaml: String, runtimeHome: File? = null)
                 val name = rawName?.toString()?.trim().orEmpty()
                 val definition = rawDefinition as? Map<*, *> ?: continue
                 if (name.isEmpty()) continue
-                if (runtimeHome != null && !definition["type"]?.toString().equals("file", ignoreCase = true)) continue
-                val rewritten = definition["path"]?.toString()?.trim().orEmpty()
-                val relative = providerRelativeFromRewritten(rewritten, scope) ?: continue
-                out["$scope:$name"] = runtimeHome?.resolve(rewritten)?.normalize()?.absolutePath ?: relative
+                if (!definition["type"]?.toString().equals("file", ignoreCase = true)) continue
+                val path = definition["path"]?.toString()?.trim()?.takeIf(String::isNotEmpty) ?: continue
+                val base = profileProviderScopeDir(profileDir, scope)
+                val target =
+                    if (passthroughHome != null) {
+                        passthroughHome.resolve(path).normalize()
+                    } else {
+                        val mrs = scope == RULE_PROVIDER_SCOPE && definition["format"]?.toString().equals("mrs", true)
+                        val format = if (mrs) "mrs" else "yaml"
+                        base.resolve(providerRelativePath(path, "", format, base))
+                    }
+                if (target.canonicalFile.toPath().startsWith(base.canonicalFile.toPath())) {
+                    out["$scope:$name"] = target.absolutePath
+                }
             }
         }
     return out
 }
 
-private fun providerRelativeFromRewritten(rewrittenPath: String, scope: String): String? {
-    val normalized = rewrittenPath.replace('\\', '/').trim()
-    if (normalized.isEmpty()) return null
-    val match = PROVIDER_PATH_TAIL.find(normalized) ?: return null
-    if (match.groupValues[1] != scope) return null
-    return match.groupValues[2].takeIf { it.isNotBlank() }
-}
-
-/**
- * Discovers downloadable providers from the source config. Prefer liboverride-rewritten relative paths when available;
- * otherwise use the same normalization runtime expects.
- */
 internal fun collectDownloadableProviders(
     configText: String,
     stagingDir: File,
     profileDir: File,
-    rewrittenPaths: Map<String, String>,
-    pathMapSourceFallback: Boolean,
 ): ProviderDiscovery {
     val root = parseConfigMap(configText)
     val fromYaml =
         if (root != null) {
-            collectProvidersFromRoot(root, stagingDir, profileDir, rewrittenPaths)
+            collectProvidersFromRoot(root, stagingDir, profileDir)
         } else {
             emptyList()
         }
@@ -166,11 +133,10 @@ internal fun collectDownloadableProviders(
         return ProviderDiscovery(
             providers = fromYaml,
             usedTextScan = false,
-            pathMapSourceFallback = pathMapSourceFallback,
         )
     }
 
-    val fromScan = collectProvidersByTextScan(configText, stagingDir, profileDir, rewrittenPaths)
+    val fromScan = collectProvidersByTextScan(configText, stagingDir, profileDir)
     if (fromScan.isNotEmpty()) {
         Timber.w(
             "YAML map parse found 0 providers; text scan recovered %d downloadable providers",
@@ -180,7 +146,6 @@ internal fun collectDownloadableProviders(
     return ProviderDiscovery(
         providers = fromScan,
         usedTextScan = fromScan.isNotEmpty(),
-        pathMapSourceFallback = pathMapSourceFallback,
     )
 }
 
@@ -196,7 +161,6 @@ private fun collectProvidersFromRoot(
     root: Map<String, Any?>,
     stagingDir: File,
     profileDir: File,
-    rewrittenPaths: Map<String, String>,
 ): List<ExternalProvider> = buildList {
     listOf(
             "proxy-providers" to PROXY_PROVIDER_SCOPE,
@@ -213,7 +177,6 @@ private fun collectProvidersFromRoot(
                         scope = scope,
                         stagingDir = stagingDir,
                         profileDir = profileDir,
-                        rewrittenPaths = rewrittenPaths,
                     ) ?: return@forEach
                 add(provider)
             }
@@ -226,7 +189,6 @@ private fun buildExternalProvider(
     scope: String,
     stagingDir: File,
     profileDir: File,
-    rewrittenPaths: Map<String, String>,
 ): ExternalProvider? {
     val type = definition["type"]?.toString()?.trim().orEmpty()
     val url = definition["url"]?.toString().orEmpty().trim().trim('"', '\'').trim()
@@ -242,13 +204,12 @@ private fun buildExternalProvider(
         }
 
     val relative =
-        rewrittenPaths["$scope:$name"]
-            ?: providerRelativePath(
-                path = definition["path"]?.toString().orEmpty(),
-                url = url,
-                extension = extension,
-                profileProviderDir = profileProviderScopeDir(profileDir, scope),
-            )
+        providerRelativePath(
+            path = definition["path"]?.toString().orEmpty(),
+            url = url,
+            extension = extension,
+            profileProviderDir = profileProviderScopeDir(profileDir, scope),
+        )
     val target = profileProviderScopeDir(stagingDir, scope).resolve(relative)
     val resolvedName = name.trim().ifEmpty { target.name }
     return ExternalProvider(
@@ -267,7 +228,6 @@ private fun collectProvidersByTextScan(
     configText: String,
     stagingDir: File,
     profileDir: File,
-    rewrittenPaths: Map<String, String>,
 ): List<ExternalProvider> {
     val out = linkedMapOf<String, ExternalProvider>()
     listOf(
@@ -298,13 +258,12 @@ private fun collectProvidersByTextScan(
                             "yaml"
                         }
                     val relative =
-                        rewrittenPaths["$scope:$name"]
-                            ?: providerRelativePath(
-                                path = currentPath.orEmpty(),
-                                url = url,
-                                extension = extension,
-                                profileProviderDir = profileProviderScopeDir(profileDir, scope),
-                            )
+                        providerRelativePath(
+                            path = currentPath.orEmpty(),
+                            url = url,
+                            extension = extension,
+                            profileProviderDir = profileProviderScopeDir(profileDir, scope),
+                        )
                     val target = profileProviderScopeDir(stagingDir, scope).resolve(relative)
                     out["$scope:$name"] =
                         ExternalProvider(
@@ -418,14 +377,14 @@ internal fun providerRelativePath(
     extension: String,
     profileProviderDir: File,
 ): String {
-    val raw = path.trim()
+    val raw = path.trim().replace('\\', '/')
     val segments =
         if (raw.isBlank()) {
             emptyList()
         } else if (File(raw).isAbsolute) {
             absoluteProviderPathTail(raw, profileProviderDir) ?: listOf(File(raw).name)
         } else {
-            raw.replace('\\', '/').split('/')
+            raw.split('/')
         }
     val cleaned = mutableListOf<String>()
     segments.forEach { segment ->
@@ -440,7 +399,8 @@ internal fun providerRelativePath(
     val relative = cleaned.joinToString("/")
     val withExtension =
         when {
-            relative.isBlank() -> "${sha256(url)}.$extension"
+            raw.isBlank() -> "${sha256(url)}.$extension"
+            relative.isBlank() -> "provider.$extension"
             File(relative).extension.isNotBlank() -> relative
             else -> "$relative.$extension"
         }

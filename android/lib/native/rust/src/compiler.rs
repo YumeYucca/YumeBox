@@ -1,5 +1,4 @@
-//! The compile pipeline: read the profile source, apply the override chain, patch the result for
-//! the runtime, validate it, and encode it for the caller.
+//! Expand a profile, apply its explicit override chain, validate and encode the result.
 
 pub mod abi;
 pub mod decrypt;
@@ -61,9 +60,6 @@ fn compile_request_unlocked(
 ) -> Result<CompileResult, String> {
     validate_request_schema(&request)?;
     if request.passthrough {
-        if request.preview {
-            return Err("the node preview requires an isolated config".to_string());
-        }
         if write_output {
             return Err("passthrough output is only available in memory".to_string());
         }
@@ -110,8 +106,7 @@ fn compile_request_unlocked(
     })
 }
 
-/// Compiles to the raw JSON config the core can be fed directly, which is the only supported
-/// output for age-encrypted profiles.
+/// Compile to JSON, including encrypted profiles with explicit overrides.
 pub fn compile_raw_request(request: CompileRequest) -> Result<CompileRawResult, String> {
     with_compile_lock(|| compile_raw_request_unlocked(request))
 }
@@ -157,32 +152,10 @@ fn compile_root_from_source(
     root = apply_result.root;
     warnings.extend(apply_result.warnings);
 
-    let profile_dir = Path::new(&request.profile_dir);
-    if !root.is_object() {
-        return Err("compiled root config must be an object".to_string());
-    }
-    // Native eBPF is profile-owned: never inject the VPN/Tun runtime patch set even if an older
-    // caller forgets to set skip_runtime_patches.
-    let apply_runtime_patches =
-        !request.skip_runtime_patches && request.run_mode != crate::model::RunMode::Ebpf;
-    if apply_runtime_patches {
-        patch::patch_static_runtime(&mut root, profile_dir, request.run_mode);
-    }
-    if request.run_mode == crate::model::RunMode::Ebpf {
-        patch::disable_ebpf_tun_entrypoint(&mut root);
-    }
-
-    if request.preview {
-        patch::patch_preview_runtime(&mut root);
-    }
-
     let object = root
-        .as_object_mut()
+        .as_object()
         .ok_or_else(|| "compiled root config must be an object".to_string())?;
     validate_root_config(object)?;
-    if apply_runtime_patches {
-        patch::validate_provider_paths(object, profile_dir)?;
-    }
 
     Ok(CompiledRoot { root, warnings })
 }

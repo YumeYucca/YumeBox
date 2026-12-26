@@ -26,7 +26,6 @@ import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.ThemeMode
-import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.core.model.TunnelState
 import com.github.yumeyucca.yumebox.data.model.*
 import com.github.yumeyucca.yumebox.data.store.LinkOpenMode
@@ -111,12 +110,14 @@ data class AppSettingsBackup(
 data class NetworkSettingsBackup(
     val runMode: RunMode = RunMode.VpnService,
     val bypassPrivateNetwork: Boolean = true,
-    val dnsHijack: Boolean = true,
+    // Older backups serialized the implicit true default under dnsHijack.
+    val vpnDnsHijack: Boolean = false,
     val allowBypass: Boolean = true,
     val enableIPv6: Boolean = false,
     val systemProxy: Boolean = true,
     val disableAllOverride: Boolean = false,
     val controlChannel: ControlChannel = ControlChannel.IpcFirst,
+    val managedTun: Boolean = false,
     val tunStack: TunStack = TunStack.GVisor,
     val tunRouteExcludeAddress: List<String> = emptyList(),
     val tunIfName: String = "Yume",
@@ -125,9 +126,6 @@ data class NetworkSettingsBackup(
     val tunStrictRoute: Boolean = false,
     val tunAutoRedirect: Boolean = true,
     val tunIncludeAndroidUser: List<Int> = emptyList(),
-    val tunDnsMode: TunDnsMode = TunDnsMode.RedirHost,
-    val tunFakeIpRange: String = "198.18.0.1/16",
-    val tunFakeIpRange6: String = "fc00::/18",
     val accessControlMode: AccessControlMode = AccessControlMode.ALLOW_ALL,
     val accessControlPackages: Set<String> = emptySet(),
     val accessControlSelectedFirst: Boolean = true,

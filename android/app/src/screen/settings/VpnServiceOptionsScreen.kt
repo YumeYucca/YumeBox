@@ -26,36 +26,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.github.yumeyucca.yumebox.core.locale.YumeTxt
-import com.github.yumeyucca.yumebox.data.model.TunStack
 import com.github.yumeyucca.yumebox.presentation.component.*
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * The VpnService "service config" sub-page (reached from the network-settings Advanced section). Holds every knob the
- * userspace VpnService path exposes, including the gVisor/MIPS stack picker. Shares [NetworkSettingsViewModel] with the
- * picker screen.
- */
+/** Android VPN host options. The profile and kernel select the network stack. */
 @Composable
 fun VpnServiceOptionsScreen() {
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
     val screen by viewModel.uiState.collectAsState()
-    val tun = screen.network.tun
-    val stack = tun.stack
 
     ServiceOptionsPage(YumeTxt.NetworkSettings.Section.VpnOptions) {
-        item {
-            Title(YumeTxt.NetworkSettings.VpnOptions.ProtocolSectionTitle)
-            AppCard {
-                PreferenceEnumItem(
-                    title = YumeTxt.NetworkSettings.TunOptions.StackTitle,
-                    currentValue = stack.forVpnService(),
-                    values = listOf(TunStack.GVisor, TunStack.Mips),
-                    onValueChange = viewModel::onTunStackChange,
-                    label = ::tunStackLabel,
-                )
-            }
-            SectionSummary(YumeTxt.NetworkSettings.VpnOptions.ProtocolSectionSummary)
-        }
         item {
             Title(YumeTxt.NetworkSettings.VpnOptions.NetworkSectionTitle)
             AppCard {
@@ -77,10 +57,19 @@ fun VpnServiceOptionsScreen() {
                 )
                 AppSettingsItem(
                     title = YumeTxt.NetworkSettings.VpnOptions.SystemProxyTitle,
+                    enabled = !screen.disableAllOverride,
                     behavior =
                         AppSettingsBehavior.Toggle(
                             checked = screen.network.systemProxy,
                             onCheckedChange = viewModel::onSystemProxyChange,
+                        ),
+                )
+                AppSettingsItem(
+                    title = YumeTxt.NetworkSettings.VpnOptions.EnableIpv6Title,
+                    behavior =
+                        AppSettingsBehavior.Toggle(
+                            checked = screen.network.enableIPv6,
+                            onCheckedChange = viewModel::onEnableIPv6Change,
                         ),
                 )
             }
@@ -91,18 +80,11 @@ fun VpnServiceOptionsScreen() {
             AppCard {
                 AppSettingsItem(
                     title = YumeTxt.NetworkSettings.VpnOptions.DnsHijackTitle,
+                    enabled = !screen.disableAllOverride,
                     behavior =
                         AppSettingsBehavior.Toggle(
                             checked = screen.network.dnsHijack,
                             onCheckedChange = viewModel::onDnsHijackChange,
-                        ),
-                )
-                AppSettingsItem(
-                    title = YumeTxt.NetworkSettings.VpnOptions.EnableIpv6Title,
-                    behavior =
-                        AppSettingsBehavior.Toggle(
-                            checked = screen.network.enableIPv6,
-                            onCheckedChange = viewModel::onEnableIPv6Change,
                         ),
                 )
             }

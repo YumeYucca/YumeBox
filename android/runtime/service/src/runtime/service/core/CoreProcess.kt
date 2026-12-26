@@ -40,6 +40,7 @@ import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
+import com.github.yumeyucca.yumebox.runtime.service.util.importedDir
 import com.github.yumeyucca.yumebox.runtime.transport.CoreController
 import com.topjohnwu.superuser.Shell
 import java.io.File
@@ -241,17 +242,17 @@ class CoreProcess(
      */
     fun startVpn(
         config: String,
-        stack: String,
+        profileDir: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
         passthrough: Boolean = false,
         openTunnel: () -> VpnTunnel,
     ): CoreEndpoint = withLifecycleLock {
-        check(!passthrough || artifacts.activeKernelShellAbi(context) >= 3) {
-            "Update the kernel to use config passthrough"
+        check(artifacts.activeKernelShellAbi(context) >= 3) {
+            "Update the kernel to use profile-owned configuration"
         }
         reapBeforeLaunch()
         val tunnel = openTunnel()
-        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, stack, controlChannel, passthrough)
+        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, profileDir, controlChannel, passthrough)
     }
 
     private fun launchVpn(
@@ -259,7 +260,7 @@ class CoreProcess(
         gateway: String,
         dns: String,
         config: String,
-        stack: String,
+        profileDir: String,
         controlChannel: ControlChannel,
         passthrough: Boolean,
     ): CoreEndpoint {
@@ -272,17 +273,19 @@ class CoreProcess(
                     channel = controlChannel,
                     shellAbi = artifacts.activeKernelShellAbi(context),
                     owner = RuntimeOwner.VpnService,
-                    fileProviders = fileProviderPaths(config, home),
+                    fileProviders = fileProviderPaths(config, File(profileDir), home.takeIf { passthrough }),
                     passthrough = passthrough,
                     kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
                 )
 
-            val tunOptions = if (passthrough) emptyArray() else arrayOf("--dns", dns, "--stack", stack)
+            val bindings = if (passthrough) emptyArray() else artifacts.hostArguments(context, profileDir, config)
+            val tunOptions = if (dns.isEmpty()) emptyArray() else arrayOf("--dns", dns)
             val args =
                 arrayOf(
                     "--home",
                     home.absolutePath,
                     *plan.args.toTypedArray(),
+                    *bindings,
                     "--gateway",
                     gateway,
                     *tunOptions,
@@ -553,24 +556,27 @@ class CoreProcess(
         mode: String,
         config: String,
         profileUuid: String,
+        managedTun: String?,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
         passthrough: Boolean = false,
     ): CoreEndpoint = withLifecycleLock {
-        check(!passthrough || artifacts.activeKernelShellAbi(context) >= 3) {
-            "Update the kernel to use config passthrough"
+        check(artifacts.activeKernelShellAbi(context) >= 3) {
+            "Update the kernel to use profile-owned configuration"
         }
         reapBeforeLaunch()
-        launchRoot(mode, config, profileUuid, controlChannel, passthrough)
+        launchRoot(mode, config, profileUuid, managedTun, controlChannel, passthrough)
     }
 
     private fun launchRoot(
         mode: String,
         config: String,
         profileUuid: String,
+        managedTun: String?,
         controlChannel: ControlChannel,
         passthrough: Boolean,
     ): CoreEndpoint {
         val home = prepareHome(clearCoreLog = false)
+        val profileDir = context.importedDir.resolve(profileUuid)
         val plan =
             prepareControllerPlan(
                 sockFile = File(home, SOCK),
@@ -578,7 +584,7 @@ class CoreProcess(
                 channel = controlChannel,
                 shellAbi = artifacts.activeKernelShellAbi(context),
                 owner = RuntimeOwner.RootDaemon,
-                fileProviders = fileProviderPaths(config, home),
+                fileProviders = fileProviderPaths(config, profileDir, home.takeIf { passthrough }),
                 passthrough = passthrough,
                 kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
             )
@@ -590,7 +596,15 @@ class CoreProcess(
         val shell = artifacts.shell(context).absolutePath
         val coreLibrary = artifacts.library(context).absolutePath
         val logFile = File(home, CORE_LOG).absolutePath
-        val controllerFlags = plan.args.joinToString(" ") { quote(it) }
+        val controllerFlags = buildList {
+            addAll(plan.args)
+            if (!passthrough) addAll(artifacts.hostArguments(context, profileDir.absolutePath, config))
+            if (managedTun != null) {
+                add("--managed-tun")
+                add(managedTun)
+            }
+        }
+            .joinToString(" ") { quote(it) }
         val command =
             "exec ${quote(shell)} ${CoreArtifacts.LIBRARY_OPTION} ${quote(coreLibrary)} " +
                 "--mode $mode --home ${quote(home.absolutePath)} " +
@@ -633,11 +647,9 @@ class CoreProcess(
             error("root core config handoff timed out; pid $pid did not read its config")
         }
         fifo.delete()
-        if (passthrough) {
-            writeFailure?.let { error ->
-                runCatching { Shell.cmd("kill -KILL $pid").exec() }
-                throw IllegalStateException("root config handoff failed", error)
-            }
+        writeFailure?.let { error ->
+            runCatching { Shell.cmd("kill -KILL $pid").exec() }
+            throw IllegalStateException("root config handoff failed", error)
         }
 
         val record =
@@ -651,8 +663,8 @@ class CoreProcess(
                 useHttp = plan.endpoint.useHttp,
                 controllerSock = plan.endpoint.sock,
                 passthrough = passthrough,
-                profileUuid = profileUuid.takeIf { passthrough },
-                configDigest = if (passthrough) RootDaemonState.configDigest(configBytes) else null,
+                profileUuid = profileUuid,
+                configDigest = RootDaemonState.configDigest(configBytes),
             )
         rootDaemonState.saveFileProviders(plan.endpoint.fileProviders)
         rootDaemonProbe.commit(record)

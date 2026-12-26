@@ -23,9 +23,8 @@
  * logging and fatal diagnostics. Kernel adapters export kernel_descriptor() /
  * kernel_run() (see kernel/abi/kernel_abi.h).
  *
- * Legacy shellAbi 2 cores that only export MihomoMain remain supported: when the v3
- * symbols are absent, the shell passes the original arguments and CHANNEL environment
- * through unchanged, exactly as the old shell did.
+ * Legacy MihomoMain cores can validate files, but cannot run a profile without
+ * the adapter's explicit profile-policy capability.
  */
 
 #include <dlfcn.h>
@@ -643,7 +642,9 @@ typedef struct ShellArgs {
     const char *controller_secret;
     const char *gateway;
     const char *dns;
-    const char *stack;
+    const char *host_library;
+    const char *profile_dir;
+    const char *managed_tun;
     const char *mode;
     const char *config_path;
     int32_t sdk;
@@ -672,7 +673,6 @@ static bool parse_value(int argc, char **argv, int *index, const char *flag, con
 static void parse_shell_args(int argc, char **argv, ShellArgs *args, bool *invalid) {
     memset(args, 0, sizeof(*args));
     args->mode = "vpn";
-    args->stack = "gvisor";
     *invalid = false;
     for (int index = 1; index < argc; ++index) {
         const char *value = NULL;
@@ -689,8 +689,12 @@ static void parse_shell_args(int argc, char **argv, ShellArgs *args, bool *inval
             args->gateway = value;
         } else if (parse_value(argc, argv, &index, "--dns", &value)) {
             args->dns = value;
-        } else if (parse_value(argc, argv, &index, "--stack", &value)) {
-            args->stack = value;
+        } else if (parse_value(argc, argv, &index, "--host-library", &value)) {
+            args->host_library = value;
+        } else if (parse_value(argc, argv, &index, "--profile-dir", &value)) {
+            args->profile_dir = value;
+        } else if (parse_value(argc, argv, &index, "--managed-tun", &value)) {
+            args->managed_tun = value;
         } else if (parse_value(argc, argv, &index, "--mode", &value)) {
             args->mode = value;
         } else if (parse_value(argc, argv, &index, "--config", &value)) {
@@ -704,7 +708,8 @@ static void parse_shell_args(int argc, char **argv, ShellArgs *args, bool *inval
         } else if (strcmp(arg, "--home") == 0 || strcmp(arg, "--controller") == 0 ||
                    strcmp(arg, "--controller-http") == 0 || strcmp(arg, "--controller-secret") == 0 ||
                    strcmp(arg, "--gateway") == 0 || strcmp(arg, "--dns") == 0 ||
-                   strcmp(arg, "--stack") == 0 || strcmp(arg, "--mode") == 0 ||
+                   strcmp(arg, "--host-library") == 0 || strcmp(arg, "--profile-dir") == 0 ||
+                   strcmp(arg, "--managed-tun") == 0 || strcmp(arg, "--mode") == 0 ||
                    strcmp(arg, "--config") == 0 || strcmp(arg, "--sdk") == 0) {
             *invalid = true;
             return;
@@ -723,6 +728,46 @@ static int parse_channel_fd(const char *raw, int *out) {
     }
     *out = (int)value;
     return 0;
+}
+
+/* Only the isolated preview and profiles with providers need this library. Never run
+ * scripts here: the incoming document is already complete, including any JS output. */
+static bool bind_host_config(const ShellArgs *args, uint8_t **config, size_t *length) {
+    bool preview = strcmp(args->mode, "preview") == 0;
+    if (!args->host_library && !args->profile_dir) {
+        return !preview;
+    }
+    if (!args->host_library || !args->profile_dir || args->config_passthrough) {
+        return false;
+    }
+    void *library = dlopen(args->host_library, RTLD_NOW | RTLD_LOCAL);
+    if (!library) {
+        return false;
+    }
+    void *prepare_symbol = NULL, *release_symbol = NULL;
+    if (!resolve_symbol(library, "override_prepare_host", &prepare_symbol, NULL) ||
+        !resolve_symbol(library, "override_free_string", &release_symbol, NULL)) {
+        dlclose(library);
+        return false;
+    }
+    char *(*prepare)(const uint8_t *, size_t, const char *, bool);
+    void (*release)(char *);
+    memcpy(&prepare, &prepare_symbol, sizeof(prepare));
+    memcpy(&release, &release_symbol, sizeof(release));
+    char *bound = prepare(*config, *length, args->profile_dir, preview);
+    if (!bound) {
+        dlclose(library);
+        return false;
+    }
+    free(*config);
+    *config = (uint8_t *)strdup(bound);
+    release(bound);
+    dlclose(library);
+    if (!*config) {
+        return false;
+    }
+    *length = strlen((char *)*config);
+    return true;
 }
 
 static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
@@ -798,18 +843,19 @@ static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
         return fail_runtime(runtime, "unsupported run mode %s", mode);
     }
 
-    if (args.config_passthrough && (descriptor->capabilities & KERNEL_CAP_CONFIG_PASSTHROUGH) == 0) {
-        free(config);
-        if (tun_fd >= 0) {
-            close(tun_fd);
-        }
-        if (channel_fd >= 0) {
-            close(channel_fd);
-        }
-        return fail_runtime(runtime, "update the kernel to use config passthrough");
+    const char *policy_error = NULL;
+    if (strcmp(mode, "test") != 0 && !(descriptor->capabilities & KERNEL_CAP_PROFILE_POLICY)) {
+        policy_error = "update the kernel to use profile-owned configuration";
+    } else if (args.config_passthrough && !(descriptor->capabilities & KERNEL_CAP_CONFIG_PASSTHROUGH)) {
+        policy_error = "update the kernel to use config passthrough";
+    } else if (args.managed_tun && (args.config_passthrough || strcmp(mode, "tun") != 0)) {
+        policy_error = "managed TUN requires non-passthrough Root Tun mode";
+    } else if (config_len == 0) {
+        policy_error = "empty configuration";
+    } else if (!args.test && !bind_host_config(&args, &config, &config_len)) {
+        policy_error = "failed to isolate preview or bind provider paths";
     }
-
-    if (config_len == 0) {
+    if (policy_error) {
         free(config);
         if (tun_fd >= 0) {
             close(tun_fd);
@@ -817,7 +863,7 @@ static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
         if (channel_fd >= 0) {
             close(channel_fd);
         }
-        return fail_runtime(runtime, "empty config for mode %s", mode);
+        return fail_runtime(runtime, "%s", policy_error);
     }
 
     ShellContext context;
@@ -851,7 +897,6 @@ static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
     host.controller_sock = controller_sock;
     host.gateway = args.gateway;
     host.dns = args.dns;
-    host.stack = args.stack;
     host.mode = mode;
     host.config_path = args.config_path;
     host.sdk = args.sdk;
@@ -920,7 +965,13 @@ int main(int argc, char **argv) {
         return run_v3(library_path, descriptor, run, argc, argv);
     }
 
-    // Legacy shellAbi 2: pass arguments and CHANNEL through unchanged, stripping v3-only HTTP flags.
+    // Older kernels may still validate a document, but cannot guarantee profile-owned policy.
+    ShellArgs legacy;
+    bool invalid = false;
+    parse_shell_args(argc, argv, &legacy, &invalid);
+    if (invalid || (!legacy.test && strcmp(legacy.mode, "test") != 0)) {
+        return fail("update the kernel to use profile-owned configuration", NULL);
+    }
     int legacy_argc = 0;
     for (int index = 0; index < argc; ++index) {
         if (strcmp(argv[index], KERNEL_CONFIG_PASSTHROUGH_FLAG) == 0) {

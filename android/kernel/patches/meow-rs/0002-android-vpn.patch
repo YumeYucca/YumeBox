@@ -2,7 +2,7 @@ diff --git a/crates/meow-app/src/main.rs b/crates/meow-app/src/main.rs
 index b8a6538..2682215 100644
 --- a/crates/meow-app/src/main.rs
 +++ b/crates/meow-app/src/main.rs
-@@ -2046,6 +2046,7 @@ async fn run(
+@@ -2063,6 +2063,7 @@ async fn run(
      let by = shutdown.wait().await?;
      info!("Shutting down ({by})...");
      meow_api::routes::begin_shutdown();
@@ -13,7 +13,7 @@ index b8a6538..2682215 100644
 diff --git a/crates/meow-common/src/lib.rs b/crates/meow-common/src/lib.rs
 --- a/crates/meow-common/src/lib.rs
 +++ b/crates/meow-common/src/lib.rs
-@@ -132,3 +132,18 @@ pub use vless_reality::{
+@@ -137,3 +137,14 @@ pub use vless_reality::{
  
  pub mod health_check;
  pub use health_check::{HealthCheckSpec, DEFAULT_HEALTH_CHECK_URL};
@@ -28,41 +28,11 @@ diff --git a/crates/meow-common/src/lib.rs b/crates/meow-common/src/lib.rs
 +    let fd = INHERITED_TUN_FD.swap(-1, std::sync::atomic::Ordering::SeqCst);
 +    (fd >= 0).then_some(fd)
 +}
-+
-+pub fn has_inherited_tun_fd() -> bool {
-+    INHERITED_TUN_FD.load(std::sync::atomic::Ordering::SeqCst) >= 0
-+}
-diff --git a/crates/meow-config/src/lib.rs b/crates/meow-config/src/lib.rs
-index 9e6c6c6..ec60a9a 100644
---- a/crates/meow-config/src/lib.rs
-+++ b/crates/meow-config/src/lib.rs
-@@ -1569,6 +1569,7 @@ pub fn parse_tun_config(
- 
-     let (auto_route, route_mode) = parse_auto_route(r)?;
-     let global = auto_route && route_mode == TunRouteMode::Global;
-+    let embedded_tun = meow_common::has_inherited_tun_fd();
- 
-     let outbound_interface = raw_outbound_interface(r);
-     if outbound_interface.is_some() && !global {
-@@ -1286,11 +1287,11 @@ pub fn parse_tun_config(
-     let inet6_address = parse_inet6_address("tun.inet6-address", r.inet6_address.as_ref())?;
--    if inet6_address.is_some() && !global {
-+    if inet6_address.is_some() && !global && !embedded_tun {
-         warn!(
-             "tun.inet6-address: only used when auto-route captures all traffic \
-              ('auto-route: true'); ignored (the device stays IPv4-only)"
-         );
-     }
--    let inet6_address = inet6_address.filter(|_| global);
-+    let inet6_address = inet6_address.filter(|_| global || embedded_tun);
- 
-     Ok(TunConfig {
-         enable: r.enable,
 diff --git a/crates/meow-listener/Cargo.toml b/crates/meow-listener/Cargo.toml
 index 8ec53da..d6279d6 100644
 --- a/crates/meow-listener/Cargo.toml
 +++ b/crates/meow-listener/Cargo.toml
-@@ -119,7 +119,6 @@ smol_str = { workspace = true }
+@@ -113,7 +113,6 @@ smol_str = { workspace = true }
  tun-rs = { workspace = true, optional = true }
  lwip = { workspace = true, optional = true }
  futures = { workspace = true, optional = true }
@@ -70,7 +40,7 @@ index 8ec53da..d6279d6 100644
  meow-dns = { workspace = true, optional = true }
  ipnet = { workspace = true, optional = true }
  # listener-wireguard: vendored boringtun noise (responder side) + the
-@@ -186,6 +185,9 @@ hmac = { workspace = true }
+@@ -180,6 +179,9 @@ hmac = { workspace = true }
  aes-gcm = { workspace = true }
  tempfile = { workspace = true }
  

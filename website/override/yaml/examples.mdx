@@ -261,17 +261,17 @@ geosite-matcher must be one of: mph, succinct
 
 ## 运行时边界
 
-启用覆写时，YumeBox 会在执行用户覆写后按模式调整以下字段。
+不勾选任何覆写时，编译器只展开 YAML，可能改变格式和键的顺序。DNS、嗅探、`fake-ip`、监听器和全局 UA 由配置决定，不会自动补齐。内核仍按自身默认值处理缺省项。
 
 | 场景 | 最终行为 |
 | --- | --- |
-| Vpn Service | 关闭 `tun.enable`、`auto-route` 和 `auto-detect-interface`，使用应用设置中的协议栈。 |
-| Tun | 使用服务配置生成网卡和路由参数。 |
-| eBPF | 关闭 `tun.enable`、`auto-route`、`auto-detect-interface` 和 `auto-redirect`，避免同时接管流量。 |
-| 节点预览 | 清空端口、监听器和 Tun 入口。 |
+| VPN Service | Android 创建虚拟网卡、管理路由，内核接收网卡描述符。不能同时声明 `type: tun` 监听器。只有配置启用 DNS 且用户开启 VPN DNS 劫持时，应用才为 VPN 指定 DNS。 |
+| Root Tun | 默认要求配置启用 TUN 或提供 TUN 监听器。也可以在设置中明确选择由应用管理网卡和路由；此时不能再声明 TUN 监听器。 |
+| eBPF | 需要 `type: ebpf` 监听器，不能同时启用 TUN。需要中国大陆 IP 绕过时，可为没有该监听器的订阅勾选对应的内置覆写。 |
+| 节点预览 | 使用单独的副本，关闭流量端口、监听器、DNS 监听和 TUN，不影响正式配置。 |
 
-在 Vpn Service 和默认的 Tun 设置下，如果 DNS 未启用，YumeBox 会补充默认 DNS、`fake-ip` 和过滤项。YumeBox 还会从 `listeners` 中移除 `redir` 和 `tun` 类型的监听器。
+运行时配置显示启动时传入的文档，不包含 Android 网卡、内部控制通道或按订阅隔离的 Provider 缓存路径。旧版下载内核提示不兼容时，请更新内核。
 
 开启「禁用所有覆写」后，VPN Service、Root Tun 和 eBPF 会把原始配置直接交给内核。YumeBox 跳过配置覆写、Provider 预下载和内置 Geo 数据的自动解包，Android VPN 也会跳过 YumeBox 添加的 DNS 和系统 HTTP 代理。内核仍按原始配置和自身默认值运行，Android VPN 的虚拟网卡、路由和应用访问控制仍由系统建立。
 
-运行中的订阅可在卡片菜单的「预览」查看启动时交给内核的配置。应用重连 Root 守护进程后，原始配置与启动时一致才会标为运行时配置。
+应用重连 Root 守护进程后，只有重新生成的文档与启动时一致才标为运行时配置，否则显示为预览。

@@ -1,0 +1,17 @@
+# Requires the Mihomo eBPF kernel. Do not add a second eBPF listener.
+listeners+:
+  - name: ebpf-in
+    type: ebpf
+    mode: hybrid
+    dns-mode: "off"
+    bypass-rule-set: [CN-IP]
+    shared:
+      interface: [br0]
+rule-providers-merge:
+  CN-IP:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    interval: 86400
+    path: ./providers/rules/cn-ip.mrs
+    url: https://github.com/MetaCubeX/meta-rules-dat/raw/meta/geo/geoip/cn.mrs

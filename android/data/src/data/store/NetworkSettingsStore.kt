@@ -23,7 +23,6 @@ package com.github.yumeyucca.yumebox.data.store
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
-import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.data.model.AccessControlImportStrategy
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.model.AccessControlSortMode
@@ -44,7 +43,7 @@ data class TunOptionsSnapshot(
     val autoRoute: Boolean = true,
     val strictRoute: Boolean = false,
     val autoRedirect: Boolean = true,
-    val dnsMode: TunDnsMode = TunDnsMode.RedirHost,
+    val managedTun: Boolean = false,
     val enableIPv6: Boolean = false,
 )
 
@@ -52,7 +51,7 @@ data class TunOptionsSnapshot(
 data class NetworkSettingsSnapshot(
     val runMode: RunMode = RunMode.VpnService,
     val bypassPrivateNetwork: Boolean = true,
-    val dnsHijack: Boolean = true,
+    val dnsHijack: Boolean = false,
     val allowBypass: Boolean = true,
     val enableIPv6: Boolean = false,
     val systemProxy: Boolean = true,
@@ -70,13 +69,16 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     val runMode by enumFlow(RunMode.VpnService)
 
     val bypassPrivateNetwork by boolFlow(true)
-    val dnsHijack by boolFlow(true)
+    // The old true default was not persisted; keep only choices actually written to MMKV.
+    val dnsHijack by boolFlow(false)
     val allowBypass by boolFlow(true)
     val enableIPv6 by boolFlow(false)
     val systemProxy by boolFlow(true)
 
     val disableAllOverride by boolFlow(false)
     val controlChannel by enumFlow(ControlChannel.IpcFirst)
+
+    val managedTun by boolFlow(false)
 
     val tunStack by enumFlow(TunStack.Mips)
     val tunRouteExcludeAddress by stringListFlow(emptyList())
@@ -88,10 +90,6 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     val tunAutoRedirect by boolFlow(true)
 
     val tunIncludeAndroidUser by intListFlow(emptyList())
-
-    val tunDnsMode by enumFlow(TunDnsMode.RedirHost)
-    val tunFakeIpRange by strFlow(TunConfig.DefaultFakeIpRange)
-    val tunFakeIpRange6 by strFlow(TunConfig.DefaultFakeIpRange6)
 
     val accessControlMode by enumFlow(AccessControlMode.ALLOW_ALL)
     val accessControlPackages by stringSetFlow(emptySet())
@@ -135,7 +133,7 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
                     autoRoute = tunAutoRoute.value,
                     strictRoute = tunStrictRoute.value,
                     autoRedirect = tunAutoRedirect.value,
-                    dnsMode = tunDnsMode.value,
+                    managedTun = managedTun.value,
                     enableIPv6 = enableIPv6.value,
                 ),
         )
@@ -171,8 +169,8 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
             ) { ifName, mtu, stack, autoRoute, strictRoute ->
                 TunSnapshot(ifName, mtu, stack, autoRoute, strictRoute)
             },
-            combine(tunAutoRedirect.state, tunDnsMode.state) { autoRedirect, dnsMode ->
-                TunExtra(autoRedirect, dnsMode)
+            combine(tunAutoRedirect.state, managedTun.state) { autoRedirect, managed ->
+                TunExtra(autoRedirect, managed)
             },
         ) { base, proxy, tun, extra ->
             NetworkSettingsSnapshot(
@@ -193,7 +191,7 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
                         autoRoute = tun.autoRoute,
                         strictRoute = tun.strictRoute,
                         autoRedirect = extra.autoRedirect,
-                        dnsMode = extra.dnsMode,
+                        managedTun = extra.managedTun,
                         enableIPv6 = base.enableIPv6,
                     ),
             )
@@ -224,6 +222,6 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
 
     private data class TunExtra(
         val autoRedirect: Boolean,
-        val dnsMode: TunDnsMode,
+        val managedTun: Boolean,
     )
 }

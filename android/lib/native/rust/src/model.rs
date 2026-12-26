@@ -10,6 +10,6 @@ pub mod schema;
 pub use patch::{ParsedKey, PatchModifier, PatchOperations};
 pub use request::{
     CliMode, CompileRawResult, CompileRequest, CompileResult, LoadedOverride, OverrideSpec,
-    REQUEST_SCHEMA_VERSION, RunMode,
+    REQUEST_SCHEMA_VERSION,
 };
 pub use schema::{FieldBehavior, ListStyle, SchemaId};

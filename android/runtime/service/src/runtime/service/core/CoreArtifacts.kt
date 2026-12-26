@@ -40,7 +40,7 @@ class CoreArtifacts(private val kernelManager: KernelManager) {
         kernelManager.installed(context)?.let {
             return it
         }
-        return bundledLibrary(context)
+        return bundledLibrary(context, LIBRARY_NAME)
     }
 
     /** Preview uses the active kernel so its controller and config semantics match the real runtime. */
@@ -50,19 +50,30 @@ class CoreArtifacts(private val kernelManager: KernelManager) {
 
     fun activeKernelRuntime(context: Context): String = kernelManager.activeKernelRuntime(context)
 
-    private fun bundledLibrary(context: Context): File {
-        File(context.applicationInfo.nativeLibraryDir, LIBRARY_NAME).takeIf(File::isFile)?.let {
+    /** The shell binds providers and isolates node preview after receiving the launch document. */
+    fun hostArguments(context: Context, profileDir: String, config: String, preview: Boolean = false): Array<String> {
+        if (!preview && !config.contains("-providers")) return emptyArray()
+        return arrayOf(
+            "--host-library",
+            bundledLibrary(context, "liboverride.so").absolutePath,
+            "--profile-dir",
+            profileDir,
+        )
+    }
+
+    private fun bundledLibrary(context: Context, name: String): File {
+        File(context.applicationInfo.nativeLibraryDir, name).takeIf(File::isFile)?.let {
             return it
         }
 
         return runCatching {
                 val bridge =
                     Class.forName("com.github.yumeyucca.yumebox.loader.PayloadRuntime", false, context.classLoader)
-                bridge.getMethod("findNativeLibrary", String::class.java).invoke(null, LIBRARY_NAME) as? String
+                bridge.getMethod("findNativeLibrary", String::class.java).invoke(null, name) as? String
             }
             .getOrNull()
             ?.let(::File)
-            ?.takeIf(File::isFile) ?: error("Bundled Alpha mihomo core is unavailable")
+            ?.takeIf(File::isFile) ?: error("Bundled $name is unavailable")
     }
 
     fun arguments(context: Context, coreArgs: Array<String>): Array<String> =

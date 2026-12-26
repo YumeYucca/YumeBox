@@ -32,15 +32,10 @@ data class OverrideSpec(
 data class CompileRequest(
     val schemaVersion: Int = 1,
     val profileUuid: String,
-    val profileDir: String,
     val profilePath: String,
     val overrides: List<OverrideSpec> = emptyList(),
     val outputPath: String,
     val ageSecretKey: String? = null,
-    val runMode: RunMode = RunMode.VpnService,
-    val skipRuntimePatches: Boolean = false,
-    /** Internal launch role. Preview is not a user-selectable [RunMode]. */
-    val preview: Boolean = false,
     val passthrough: Boolean = false,
 )
 
@@ -53,7 +48,7 @@ data class CompileResult(
     val error: String? = null,
 )
 
-/** Raw JSON config, the only output that can carry a decrypted age profile. */
+/** In-memory output for an encrypted profile with explicit overrides. */
 @Serializable
 data class CompileRawResult(
     val success: Boolean,

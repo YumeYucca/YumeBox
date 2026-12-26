@@ -35,8 +35,8 @@ import java.util.*
 import timber.log.Timber
 
 /**
- * Pre-fetches HTTP providers into the same profile-private paths that liboverride emits into the runtime config.
- * Best-effort: one failed provider must never reject an import.
+ * Pre-fetches HTTP providers into the same profile-private paths that the shell binds at launch. Best-effort: one
+ * failed provider must never reject an import.
  */
 internal suspend fun fetchExternalProviders(
     context: Context,
@@ -74,7 +74,8 @@ private suspend fun fetchExternalProvidersInner(
         return ProviderPrefetchReport()
     }
 
-    val configText = readConfigText(config)
+    val configText = providerProfile(context, uuid, stagingDir, ageSecretKey)
+    if (configText.isBlank()) return ProviderPrefetchReport()
     onStatus(
         FetchStatus(
             action = FetchStatus.Action.FetchProviders,
@@ -84,25 +85,11 @@ private suspend fun fetchExternalProvidersInner(
         )
     )
 
-    val (rewrittenPaths, pathMapFallback) =
-        loadLiboverrideProviderPaths(
-            context = context,
-            uuid = uuid,
-            stagingDir = stagingDir,
-            profileDir = profileDir,
-            ageSecretKey = ageSecretKey,
-        )
-    if (pathMapFallback) {
-        Timber.i("Provider path map=source-fallback for profile %s", uuid)
-    }
-
     val discovery =
         collectDownloadableProviders(
             configText = configText,
             stagingDir = stagingDir,
             profileDir = profileDir,
-            rewrittenPaths = rewrittenPaths,
-            pathMapSourceFallback = pathMapFallback,
         )
     val providers = discovery.providers
 
@@ -113,11 +100,9 @@ private suspend fun fetchExternalProvidersInner(
         if (anomaly) {
             Timber.e(
                 "Provider prefetch collected 0 items but config declares providers with http(s) urls " +
-                    "(staging=%s size=%d rewritten=%d pathMapFallback=%s)",
+                    "(staging=%s size=%d)",
                 stagingDir,
                 config.length(),
-                rewrittenPaths.size,
-                pathMapFallback,
             )
         } else {
             Timber.i(
@@ -136,13 +121,11 @@ private suspend fun fetchExternalProvidersInner(
     }
 
     Timber.i(
-        "Prefetching %d external providers staging=%s profileDir=%s rewritten=%d textScan=%s pathMapFallback=%s",
+        "Prefetching %d external providers staging=%s profileDir=%s textScan=%s",
         providers.size,
         stagingDir,
         profileDir,
-        rewrittenPaths.size,
         discovery.usedTextScan,
-        pathMapFallback,
     )
 
     val failedNames = mutableListOf<String>()
@@ -174,13 +157,7 @@ private suspend fun fetchExternalProvidersInner(
                     }
                     .onFailure { error ->
                         failedNames += provider.name
-                        Timber.e(
-                            error,
-                            "Provider download failed: name=%s url=%s target=%s",
-                            provider.name,
-                            provider.url,
-                            provider.target,
-                        )
+                        Timber.e("Provider download failed: %s (%s)", provider.name, error.javaClass.simpleName)
                     }
             }
         }

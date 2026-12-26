@@ -66,6 +66,12 @@ object BuiltInOverrideCatalog {
                 contentType = OverrideContentType.Yaml,
                 nameProvider = { YumeTxt.Override.BuiltIn.Acl4ssrOnlineFull },
             ),
+            BuiltInOverrideDefinition(
+                id = "${OverrideInternalConstants.BUILTIN_OVERRIDE_PREFIX}ebpf-cn-bypass",
+                assetPath = "$ASSET_DIR/ebpf_cn_bypass.yaml",
+                contentType = OverrideContentType.Yaml,
+                nameProvider = { YumeTxt.Override.BuiltIn.EbpfCnBypass },
+            ),
         )
 
     fun find(id: String): BuiltInOverrideDefinition? = all.firstOrNull { it.id == id }

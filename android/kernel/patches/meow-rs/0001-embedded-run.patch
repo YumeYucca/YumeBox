@@ -18,7 +18,7 @@ new file mode 100644
 index 0000000..04e2511
 --- /dev/null
 +++ b/crates/meow-app/src/embed.rs
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,51 @@
 +//! Minimal in-process embedding entry point for the YumeBox Shell ABI v3.
 +
 +#![allow(dead_code, unused_imports)]
@@ -34,40 +34,22 @@ index 0000000..04e2511
 +    home: &str,
 +    mode: &str,
 +    config: &[u8],
-+    enable_bootstrap_dns: bool,
 +    embedded_host: Option<EmbeddedHost>,
 +) -> Result<(), String> {
-+    if mode == "vpn" && enable_bootstrap_dns && embedded_host.is_none() {
-+        let bootstrap = Arc::new(meow_dns::Resolver::new(
-+            vec![
-+                std::net::SocketAddr::from(([223, 5, 5, 5], 53)),
-+                std::net::SocketAddr::from(([8, 8, 8, 8], 53)),
-+            ],
-+            Vec::new(),
-+            meow_common::dns_mode::DnsMode::Normal,
-+            Arc::<_>::default(),
-+            false,
-+            false,
-+        ));
-+        meow_common::set_host_resolver(Arc::new(meow_dns::ResolverHostHook::new(bootstrap)));
-+    }
-+
++    let yaml = std::str::from_utf8(config).map_err(|_| "config is not UTF-8".to_string())?;
++    let yaml = yaml.strip_prefix('\u{feff}').unwrap_or(yaml);
++    let profile = meow_config::parse_raw_yaml(yaml)
++        .map_err(|_| "invalid Meow profile YAML".to_string())?;
 +    std::fs::create_dir_all(home).map_err(|error| format!("create home: {error}"))?;
 +    let config_path = std::path::Path::new(home).join("config.yaml");
-+    let config_string = if mode == "test" || mode == "preview" || embedded_host.is_some() {
-+        use base64::Engine;
-+        Some(base64::engine::general_purpose::STANDARD.encode(config))
-+    } else {
-+        std::fs::write(&config_path, config).map_err(|error| format!("write config: {error}"))?;
-+        None
-+    };
 +    let args = Args {
 +        embedded_host,
++        embedded_profile: Some(profile),
 +        config: config_path.to_string_lossy().into_owned(),
 +        directory: Some(home.to_owned()),
 +        test: mode == "test",
 +        geodata_mode: false,
-+        config_string,
++        config_string: None,
 +        ext_ui: None,
 +        // The adapter already put both listeners and the secret in the YAML.
 +        ext_ctl: None,
@@ -119,16 +101,18 @@ index 16f9314..de9ee62 100644
              reclaim_noop_worker,
              Some(reclaim_glibc_c_heap),
          ))
-@@ -147,6 +147,8 @@ const SERVICE_NAME: &str = "meow";
+@@ -147,6 +147,10 @@ const SERVICE_NAME: &str = "meow";
  #[derive(Parser)]
  #[command(name = "meow", version = env!("MEOW_VERSION"), about = "A rule-based tunnel in Rust")]
  struct Args {
 +    #[arg(skip)]
 +    embedded_host: Option<EmbeddedHost>,
++    #[arg(skip)]
++    embedded_profile: Option<meow_config::raw::RawConfig>,
      /// Path to configuration file
      #[arg(short = 'f', long = "config", default_value = "config.yaml")]
      config: String,
-@@ -224,6 +226,12 @@ struct Args {
+@@ -224,6 +228,13 @@ struct Args {
      command: Option<Command>,
  }
 
@@ -136,12 +120,13 @@ index 16f9314..de9ee62 100644
 +    pub gateway: String,
 +    pub gateway_v6: Option<String>,
 +    pub controller_unix: Option<String>,
++    pub hijack_dns: bool,
 +}
 +
  #[derive(Subcommand)]
  enum Command {
      /// Send one unicast ARP reply to a selected LAN client (Linux only)
-@@ -315,7 +323,7 @@ fn install_subscriber_and_log_bridge<S>(subscriber: S) -> Result<()>
+@@ -315,7 +326,7 @@ fn install_subscriber_and_log_bridge<S>(subscriber: S) -> Result<()>
  where
      S: tracing::Subscriber + Send + Sync + 'static,
  {
@@ -150,7 +135,7 @@ index 16f9314..de9ee62 100644
          .map_err(|e| anyhow::anyhow!("failed to install the sanitizing log bridge: {e}"))?;
      tracing::subscriber::set_global_default(subscriber)
          .map_err(|e| anyhow::anyhow!("failed to install the tracing subscriber: {e}"))?;
-@@ -355,6 +363,7 @@ fn main() -> Result<()> {
+@@ -355,6 +366,7 @@ fn main() -> Result<()> {
          eprintln!("warning: --ext-ctl-routing-mark is not supported and will be ignored");
      }
 
@@ -158,7 +143,51 @@ index 16f9314..de9ee62 100644
      if let Some(cmd) = &args.command {
          return handle_subcommand(cmd, &args);
      }
-@@ -681,7 +690,9 @@ fn run_application_inner(
+@@ -609,15 +621,20 @@ fn run_application_inner(
+         args.config.clone()
+     };
+ 
++    let (memory_profile, provider_cache) = match args.embedded_profile {
++        Some(raw) => (Some(raw), Some(meow_config::resource_cache_dir_for_config_path(&config_path))),
++        None => (args.config_string.as_deref().map(parse_config_string).transpose()?, None),
++    };
++    let in_memory = memory_profile.is_some();
++
+     if args.test {
+         // Offline mode avoids blocking `meow -t` on unreachable subscription fetches.
+         meow_config::set_offline_validate(true);
+         let runtime = tokio::runtime::Builder::new_multi_thread()
+             .enable_all()
+             .build()?;
+         runtime.block_on(async {
+-            let config = if let Some(ref cs) = args.config_string {
+-                let raw = parse_config_string(cs)?;
++            let config = if let Some(raw) = memory_profile {
+-                meow_config::build_config(raw, None)
++                meow_config::build_config(raw, provider_cache.as_deref())
+                     .await
+                     .map_err(|e| anyhow::anyhow!("--config-string: {e}"))?
+@@ -631,7 +648,7 @@ fn run_application_inner(
+                 feature = "listener-vless"
+             ))]
+             ensure_listener_construction_valid(&config)?;
+-            if args.config_string.is_some() {
++            if in_memory {
+                 info!("Configuration test passed (--config-string)");
+             } else {
+                 info!("Configuration test passed");
+@@ -654,8 +671,8 @@ fn run_application_inner(
+     let mutation_guard = runtime.block_on(async move {
+         let early_binding: EarlyOutboundBinding;
+         // Parse before build so global-route outbound binding covers startup ECH/provider/geodata dials.
+-        let (raw, startup_disk_sha256) = if let Some(ref cs) = args.config_string {
+-            (parse_config_string(cs)?, None)
++        let (raw, startup_disk_sha256) = if let Some(raw) = memory_profile {
++            (raw, None)
+         } else {
+             let (raw, sha256) = meow_config::load_raw_config_with_hash(&config_path).await?;
+             (raw, Some(sha256))
+@@ -681,7 +698,9 @@ fn run_application_inner(
              &raw,
              cli_ext_ctl.is_some(),
              args.ext_ctl_tls.as_deref(),
@@ -169,7 +198,17 @@ index 16f9314..de9ee62 100644
              args.ext_ctl_pipe.as_deref(),
          );
          meow_common::logbook::apply(effective_cli_persistence(
-@@ -723,6 +734,22 @@ fn run_application_inner(
+@@ -708,7 +727,7 @@ fn run_application_inner(
+         ));
+         meow_common::set_outbound_tcp_keepalive(meow_config::resolve_outbound_tcp_keepalive(&raw)?);
+ 
+-        let mut config = if args.config_string.is_some() {
++        let mut config = if in_memory {
+             early_binding = preinstall_global_route_binding(&raw);
+-            let config = meow_config::build_config(raw, None)
++            let config = meow_config::build_config(raw, provider_cache.as_deref())
+                 .await
+@@ -723,6 +742,31 @@ fn run_application_inner(
              config
          };
 
@@ -184,6 +223,15 @@ index 16f9314..de9ee62 100644
 +            config.tun.inet6_address = host.gateway_v6.as_deref().map(str::parse).transpose()?;
 +            config.tun.auto_route = false;
 +            config.tun.mtu = 1500;
++            // The standalone default hijacks :53 on omission. An inherited
++            // Android TUN only applies explicitly configured packet policy.
++            let profile_hijack = config
++                .raw
++                .tun
++                .as_ref()
++                .is_some_and(|tun| tun.dns_hijack.is_some())
++                && config.tun.dns_hijack;
++            config.tun.dns_hijack = config.dns.enabled && (host.hijack_dns || profile_hijack);
 +            if config.api.external_controller_unix.is_none() {
 +                config.api.external_controller_unix.clone_from(&host.controller_unix);
 +            }
@@ -192,11 +240,21 @@ index 16f9314..de9ee62 100644
          meow_proxy::health::set_unified_delay(config.raw.unified_delay.unwrap_or(false));
 
          if let Some(secret) = file_secret {
-@@ -1044,9 +1071,11 @@ fn tun_feature_gate(enable: bool) -> Option<&'static str> {
+@@ -770,7 +814,7 @@ fn run_application_inner(
+ 
+         run(
+             config,
+-            // Omit config_path for --config-string so mutations never invent a backing file.
+-            args.config_string.is_none().then_some(config_path),
++            // Never give an in-memory profile a backing file.
++            (!in_memory).then_some(config_path),
+             disk_baseline,
+             log_tx,
+@@ -1044,9 +1088,11 @@ fn tun_feature_gate(enable: bool) -> Option<&'static str> {
      (enable && !cfg!(feature = "listener-tun")).then_some("listener-tun")
  }
 
-+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
++#[cfg(any(test, target_os = "linux", target_os = "macos", target_os = "windows"))]
  mod subcommands;
  #[cfg(test)]
  use subcommands::convert_ruleset;
@@ -204,7 +262,7 @@ index 16f9314..de9ee62 100644
  use subcommands::handle_subcommand;
 
  /// Compose SocketAddr via IpAddr::parse rather than string formatting so IPv6 literals like `::` don't break.
-@@ -1102,7 +1131,7 @@ async fn run(
+@@ -1102,7 +1148,7 @@ async fn run(
      shutdown: ShutdownSignal,
      on_ready: Option<ReadyCallback>,
      early_binding: EarlyOutboundBinding,
@@ -213,7 +271,7 @@ index 16f9314..de9ee62 100644
  ) -> Result<Option<tokio::sync::MutexGuard<'static, ()>>> {
      let raw_config = Arc::new(RwLock::new(config.raw.clone()));
      // Startup is the first live generation: claim persistent fake-IP paths
-@@ -1167,7 +1196,7 @@ async fn run(
+@@ -1167,7 +1213,7 @@ async fn run(
      let _reclaim_guard = reclaimer.as_ref().map(|r| {
          r.spawn_scavenger(
              Arc::downgrade(tunnel.statistics()),
@@ -222,7 +280,7 @@ index 16f9314..de9ee62 100644
          )
      });
 
-@@ -1234,7 +1263,7 @@ async fn run(
+@@ -1234,7 +1280,7 @@ async fn run(
          let provider_dialer_registry = config.provider_dialer_registry.clone();
          let running_listeners = config.listeners.named.clone();
          tokio::spawn(async move {
@@ -231,7 +289,7 @@ index 16f9314..de9ee62 100644
                  raw_config,
                  tunnel,
                  config_path,
-@@ -1266,7 +1295,7 @@ async fn run(
+@@ -1266,7 +1312,7 @@ async fn run(
          let cache_dir = geodata_cache_dir.clone();
          let running_listeners = config.listeners.named.clone();
          tokio::spawn(async move {
@@ -240,7 +298,7 @@ index 16f9314..de9ee62 100644
                  geodata,
                  tunnel,
                  raw_config,
-@@ -1291,7 +1320,7 @@ async fn run(
+@@ -1291,7 +1337,7 @@ async fn run(
          let cache_dir = geodata_cache_dir;
          let running_listeners = config.listeners.named.clone();
          tokio::spawn(async move {

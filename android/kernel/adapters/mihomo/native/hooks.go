@@ -55,9 +55,8 @@ func installHooks(sdk int, vpnHosted bool, bindings hostBindings) {
 	}
 
 	// Left nil for the root daemon: it runs in the root domain and can bind an interface, set a
-	// routing mark and use TFO. Tun mode is built on exactly that — TunOverride.kt turns on
-	// auto-detect-interface so the core's own egress follows the real default route instead of
-	// looping back into the tun — and a non-nil hook is what would suppress it.
+	// routing mark and use TFO. A non-nil hook would suppress interface binding, including
+	// binding requested by the profile's or managed TUN's auto-detect-interface setting.
 	if !vpnHosted {
 		return
 	}

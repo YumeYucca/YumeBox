@@ -23,7 +23,10 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 import android.content.Context
 import android.os.SystemClock
 import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
+import com.github.yumeyucca.yumebox.core.util.PersistedJson
+import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
@@ -74,7 +77,7 @@ class RootRuntime(
                 }
             }
             startupTaskCoordinator.awaitWarmup()
-            val spec = withContext(Dispatchers.IO) { specFactory.createRootSpec(mode) }
+            val spec = withContext(Dispatchers.IO) { specFactory.createActiveSpec() }
             log.i(
                 RuntimeLog.Type.Launcher,
                 "profile=${spec.profileName} overrides=${spec.overrideSpecs.size}",
@@ -82,11 +85,17 @@ class RootRuntime(
             val config = CompiledConfigPipeline(context).compile(spec).finalYaml
             log.i(RuntimeLog.Type.Launcher, "compiled")
             withContext(Dispatchers.IO) {
+                val managedTun =
+                    if (mode == RunMode.Tun && !spec.passthrough && settings.managedTun.value) {
+                        PersistedJson.encodeToString(TunConfig.serializer(), specFactory.managedTunConfig())
+                    } else null
+                validateRootMode(config, mode, managedTun != null)
                 CoreProcess(context, artifacts, rootDaemonState, rootDaemonProbe)
                     .startRoot(
                         mode.coreArg,
                         config,
                         profileUuid = spec.profileUuid,
+                        managedTun = managedTun,
                         controlChannel = settings.controlChannel.value,
                         passthrough = spec.passthrough,
                     )
@@ -107,6 +116,21 @@ class RootRuntime(
                 log.e(RuntimeLog.Type.Launcher, "root start failed", error)
             }
             throw error
+        }
+    }
+
+    /** Reject incompatible entry points before replacing the serving daemon. */
+    private fun validateRootMode(config: String, mode: RunMode, managed: Boolean) {
+        val root = YamlCodec.loadMap(config)
+        val types = (root["listeners"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.get("type") }.orEmpty()
+        val tun = (root["tun"] as? Map<*, *>)?.get("enable") == true || "tun" in types
+        if (mode == RunMode.Ebpf) {
+            require(!tun) { "eBPF conflicts with an active TUN; disable the profile's TUN first" }
+            require("ebpf" in types) { "eBPF requires a listener of type ebpf in the profile or an enabled override" }
+        } else {
+            require("ebpf" !in types) { "Root Tun conflicts with an eBPF listener" }
+            require(!managed || "tun" !in types) { "Managed Root Tun conflicts with a named TUN listener" }
+            require(managed || tun) { "Enable tun in the profile or select app-managed Root Tun" }
         }
     }
 

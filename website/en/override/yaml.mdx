@@ -50,7 +50,7 @@ dns-force:
 1. YumeBox parses the subscription or local profile. A YAML syntax error stops compilation.
 2. It reads enabled overrides in list order. It skips empty `.yaml` and `.yml` files and logs a message.
 3. It applies each change. In `rules-start`, `rules` identifies the list and `-start` sets the insertion point.
-4. It adjusts DNS, TUN, listeners and provider paths for the current runtime settings.
+4. The compiler expands YAML and applies only enabled overrides. It does not add DNS or sniffing settings or rewrite TUN. Kernel defaults still apply.
 
 See [Examples and troubleshooting](/en/override/yaml/examples) for more cases.
 

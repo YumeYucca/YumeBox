@@ -89,12 +89,13 @@ internal class BackupStoreAdapter(
                 NetworkSettingsBackup(
                     runMode = networkSettings.runMode.value,
                     bypassPrivateNetwork = networkSettings.bypassPrivateNetwork.value,
-                    dnsHijack = networkSettings.dnsHijack.value,
+                    vpnDnsHijack = networkSettings.dnsHijack.value,
                     allowBypass = networkSettings.allowBypass.value,
                     enableIPv6 = networkSettings.enableIPv6.value,
                     systemProxy = networkSettings.systemProxy.value,
                     disableAllOverride = networkSettings.disableAllOverride.value,
                     controlChannel = networkSettings.controlChannel.value,
+                    managedTun = networkSettings.managedTun.value,
                     tunStack = networkSettings.tunStack.value,
                     tunRouteExcludeAddress = networkSettings.tunRouteExcludeAddress.value,
                     tunIfName = networkSettings.tunIfName.value,
@@ -103,9 +104,6 @@ internal class BackupStoreAdapter(
                     tunStrictRoute = networkSettings.tunStrictRoute.value,
                     tunAutoRedirect = networkSettings.tunAutoRedirect.value,
                     tunIncludeAndroidUser = networkSettings.tunIncludeAndroidUser.value,
-                    tunDnsMode = networkSettings.tunDnsMode.value,
-                    tunFakeIpRange = networkSettings.tunFakeIpRange.value,
-                    tunFakeIpRange6 = networkSettings.tunFakeIpRange6.value,
                     accessControlMode = networkSettings.accessControlMode.value,
                     accessControlPackages = networkSettings.accessControlPackages.value,
                     accessControlSelectedFirst = networkSettings.accessControlSelectedFirst.value,
@@ -241,6 +239,7 @@ internal class BackupStoreAdapter(
             networkSettings.systemProxy,
             networkSettings.disableAllOverride,
             networkSettings.controlChannel,
+            networkSettings.managedTun,
             networkSettings.tunStack,
             networkSettings.tunRouteExcludeAddress,
             networkSettings.tunIfName,
@@ -249,9 +248,6 @@ internal class BackupStoreAdapter(
             networkSettings.tunStrictRoute,
             networkSettings.tunAutoRedirect,
             networkSettings.tunIncludeAndroidUser,
-            networkSettings.tunDnsMode,
-            networkSettings.tunFakeIpRange,
-            networkSettings.tunFakeIpRange6,
             networkSettings.accessControlMode,
             networkSettings.accessControlPackages,
             networkSettings.accessControlSelectedFirst,
@@ -342,12 +338,13 @@ internal class BackupStoreAdapter(
     private fun applyNetworkSettings(value: NetworkSettingsBackup) {
         networkSettings.runMode.set(value.runMode)
         networkSettings.bypassPrivateNetwork.set(value.bypassPrivateNetwork)
-        networkSettings.dnsHijack.set(value.dnsHijack)
+        networkSettings.dnsHijack.set(value.vpnDnsHijack)
         networkSettings.allowBypass.set(value.allowBypass)
         networkSettings.enableIPv6.set(value.enableIPv6)
         networkSettings.systemProxy.set(value.systemProxy)
         networkSettings.disableAllOverride.set(value.disableAllOverride)
         networkSettings.controlChannel.set(value.controlChannel)
+        networkSettings.managedTun.set(value.managedTun)
         networkSettings.tunStack.set(value.tunStack)
         networkSettings.tunRouteExcludeAddress.set(value.tunRouteExcludeAddress)
         networkSettings.tunIfName.set(value.tunIfName)
@@ -356,9 +353,6 @@ internal class BackupStoreAdapter(
         networkSettings.tunStrictRoute.set(value.tunStrictRoute)
         networkSettings.tunAutoRedirect.set(value.tunAutoRedirect)
         networkSettings.tunIncludeAndroidUser.set(value.tunIncludeAndroidUser)
-        networkSettings.tunDnsMode.set(value.tunDnsMode)
-        networkSettings.tunFakeIpRange.set(value.tunFakeIpRange)
-        networkSettings.tunFakeIpRange6.set(value.tunFakeIpRange6)
         networkSettings.accessControlMode.set(value.accessControlMode)
         networkSettings.accessControlPackages.set(value.accessControlPackages)
         networkSettings.accessControlSelectedFirst.set(value.accessControlSelectedFirst)

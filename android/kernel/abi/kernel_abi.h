@@ -53,6 +53,7 @@
 #define KERNEL_CAP_UNIX_CONTROLLER (1U << 4)
 #define KERNEL_CAP_HTTP_CONTROLLER (1U << 5)
 #define KERNEL_CAP_CONFIG_PASSTHROUGH (1U << 6)
+#define KERNEL_CAP_PROFILE_POLICY (1U << 7)
 
 #define KERNEL_CONFIG_PASSTHROUGH_FLAG "--config-passthrough"
 
@@ -71,7 +72,7 @@ typedef struct KernelHost {
     const char *controller_sock;
     const char *gateway;
     const char *dns;
-    const char *stack;
+    const char *stack;       /* Reserved ABI v3 slot; stack selection belongs to the profile. */
     const char *mode;        /* "vpn" | "tun" | "ebpf" | "preview" | "test" */
     const char *config_path; /* --config argument, NULL when none */
     int32_t sdk;

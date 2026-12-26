@@ -24,14 +24,10 @@ import (
 	"strings"
 
 	"github.com/metacubex/mihomo/config"
-	C "github.com/metacubex/mihomo/constant"
-	LC "github.com/metacubex/mihomo/listener/config"
 	"github.com/metacubex/mihomo/listener/sing_tun"
 )
 
-// configureTun injects the VpnService TUN fd into the parsed config before ApplyConfig. Routes
-// and the portal address are the VpnService.Builder's business; the core only needs the gateway
-// prefixes and the DNS hijack targets.
+// configureTun attaches Android's device without replacing the profile's TUN policy.
 func configureTun(cfg *config.Config, opts options) error {
 	prefix4, prefix6, err := splitGatewayPrefixes(opts.gateway)
 	if err != nil {
@@ -40,55 +36,30 @@ func configureTun(cfg *config.Config, opts options) error {
 	if len(prefix4) == 0 {
 		return fmt.Errorf("gateway %q has no IPv4 prefix", opts.gateway)
 	}
-	if opts.configPassthrough {
-		// Attach Android's device without replacing DNS hijack, stack, or other profile options.
-		tun := &cfg.General.Tun
-		tun.Enable = true
-		tun.Device = sing_tun.InterfaceName
-		tun.AutoRoute = false
-		tun.AutoDetectInterface = false
-		tun.Inet4Address = prefix4
-		tun.Inet6Address = prefix6
-		tun.MTU = 1500
-		tun.FileDescriptor = opts.tunFd
-		return nil
-	}
-	targets, err := splitDNSHijack(opts.dns)
-	if err != nil {
-		return err
+	tun := &cfg.General.Tun
+	if opts.dns != "" {
+		if !cfg.DNS.Enable {
+			return fmt.Errorf("--dns requires dns.enable in the profile")
+		}
+		targets, err := splitDNSHijack(opts.dns)
+		if err != nil {
+			return err
+		}
+		tun.DNSHijack = targets
 	}
 
-	cfg.General.Tun = LC.Tun{
-		Enable:    true,
-		Device:    sing_tun.InterfaceName,
-		Stack:     vpnTunStack(opts.stack),
-		DNSHijack: targets,
-		AutoRoute: false, // routes are set by the VpnService.Builder
-		// Core sockets are protected through the launcher, so the TUN must not pick an interface.
-		AutoDetectInterface: false,
-		Inet4Address:        prefix4,
-		Inet6Address:        prefix6,
-		MTU:                 1500,
-		FileDescriptor:      opts.tunFd,
-	}
+	tun.Enable = true
+	tun.Device = sing_tun.InterfaceName
+	tun.MTU = 1500 // matches VpnService.Builder
+	tun.Inet4Address = prefix4
+	tun.Inet6Address = prefix6
+	tun.FileDescriptor = opts.tunFd
+	tun.AutoRoute = false
+	tun.AutoRedirect = false
+	tun.AutoDetectInterface = false // VpnService protects outgoing core sockets
+	tun.NoGatewayDNSHijack = true
 
 	return nil
-}
-
-// vpnTunStack maps the launcher --stack flag onto a TUNStack after config.Parse. Unknown names
-// (including mips on a core that has not added it yet) fall back to gVisor so YAML never has
-// to carry a value Parse would reject. System/Mixed need a kernel TUN this fd path does not have.
-func vpnTunStack(name string) C.TUNStack {
-	var stack C.TUNStack
-	if err := stack.UnmarshalText([]byte(strings.TrimSpace(name))); err != nil {
-		return C.TunGvisor
-	}
-	switch stack {
-	case C.TunSystem, C.TunMixed:
-		return C.TunGvisor
-	default:
-		return stack
-	}
 }
 
 // splitGatewayPrefixes parses "172.19.0.1/30" or "172.19.0.1/30,fdfe:dcba:9876::1/126" into

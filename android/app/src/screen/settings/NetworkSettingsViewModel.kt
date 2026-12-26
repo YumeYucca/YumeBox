@@ -24,7 +24,6 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RunMode
-import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.core.util.stateInWhileSubscribed
 import com.github.yumeyucca.yumebox.data.controller.NetworkSettingsController
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
@@ -44,10 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-/**
- * Backs both the run-mode picker ([NetworkSettingsScreen]) and the VpnService options page ([VpnServiceOptionsScreen]).
- * The parallel HTTP run mode is gone, so this exposes the configured mode plus the VpnService knobs.
- */
+/** Backs the run-mode picker and the Android VPN and root TUN settings pages. */
 class NetworkSettingsViewModel(
     application: Application,
     private val settings: NetworkSettingsStore,
@@ -68,11 +64,11 @@ class NetworkSettingsViewModel(
     private val controlChannel: Preference<ControlChannel> = settings.controlChannel
     private val accessControlMode: Preference<AccessControlMode> = settings.accessControlMode
 
+    private val managedTun: Preference<Boolean> = settings.managedTun
     private val tunStack: Preference<TunStack> = settings.tunStack
     private val tunAutoRoute: Preference<Boolean> = settings.tunAutoRoute
     private val tunStrictRoute: Preference<Boolean> = settings.tunStrictRoute
     private val tunAutoRedirect: Preference<Boolean> = settings.tunAutoRedirect
-    private val tunDnsMode: Preference<TunDnsMode> = settings.tunDnsMode
     private val tunIfName: Preference<String> = settings.tunIfName
     private val tunMtu: Preference<Int> = settings.tunMtu
     private val _rootAvailable = MutableStateFlow(false)
@@ -156,6 +152,8 @@ class NetworkSettingsViewModel(
         controller.setAndRestartIfNeeded(systemProxy, enabled)
     }
 
+    fun onManagedTunChange(enabled: Boolean) = controller.setAndRestartIfNeeded(managedTun, enabled)
+
     fun onTunStackChange(value: TunStack) = controller.setAndRestartIfNeeded(tunStack, value)
 
     fun onTunAutoRouteChange(enabled: Boolean) = controller.setAndRestartIfNeeded(tunAutoRoute, enabled)
@@ -163,8 +161,6 @@ class NetworkSettingsViewModel(
     fun onTunStrictRouteChange(enabled: Boolean) = controller.setAndRestartIfNeeded(tunStrictRoute, enabled)
 
     fun onTunAutoRedirectChange(enabled: Boolean) = controller.setAndRestartIfNeeded(tunAutoRedirect, enabled)
-
-    fun onTunDnsModeChange(value: TunDnsMode) = controller.setAndRestartIfNeeded(tunDnsMode, value)
 
     fun onTunIfNameChange(value: String) {
         val trimmed = value.trim()
@@ -249,7 +245,8 @@ class NetworkSettingsViewModel(
                                 KernelAction.Uninstall -> kernelManager.uninstall(getApplication(), id)
                             }
                         }
-                    }.also { refreshInstalledKernels() }
+                    }
+                        .also { refreshInstalledKernels() }
                 } finally {
                     _kernelOperation.value = null
                 }

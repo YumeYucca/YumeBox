@@ -1,22 +1,21 @@
 //! Concord adapter for the YumeBox Shell ABI v3.
 
 use std::collections::{HashMap, VecDeque};
-use std::ffi::{c_char, CStr};
+use std::ffi::{c_char, CStr, OsStr};
 use std::net::SocketAddr;
 use std::os::fd::{FromRawFd, OwnedFd};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use concord::core::Core;
 use concord::platform::PlatformHost;
-use concord_proto::types::{ApplySetup, ApplySource, ConfigApplyParams, HostSettings};
+use concord_proto::types::{ApplySetup, HostSettings};
 use kernel_abi::{
-    close_fd, config_passthrough_requested, descriptor, install_stop_signals,
-    is_privileged_listen_addr, normalize_lexical, provider_path_escapes, reset_stop,
-    run_entrypoint, safe_provider_relative, split_addresses, split_gateway, wait_for_stop, Host,
-    KernelHost, CAP_CONFIG_PASSTHROUGH, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW,
+    close_fd, config_passthrough_requested, descriptor, install_stop_signals, reset_stop,
+    run_entrypoint, split_addresses, split_gateway, wait_for_stop, Host, KernelHost,
+    CAP_CONFIG_PASSTHROUGH, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW, CAP_PROFILE_POLICY,
     CAP_UID_RULES, CAP_UNIX_CONTROLLER,
 };
 
@@ -36,7 +35,8 @@ static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
         | CAP_UID_RULES
         | CAP_HTTP_CONTROLLER
         | CAP_UNIX_CONTROLLER
-        | CAP_CONFIG_PASSTHROUGH,
+        | CAP_CONFIG_PASSTHROUGH
+        | CAP_PROFILE_POLICY,
 );
 
 #[no_mangle]
@@ -214,7 +214,10 @@ impl Session {
                     .unwrap_or_else(|| error.to_string());
                 return Err(format!("{method} failed: {text}"));
             }
-            return Ok(message.get("result").cloned().unwrap_or(serde_json::Value::Null));
+            return Ok(message
+                .get("result")
+                .cloned()
+                .unwrap_or(serde_json::Value::Null));
         }
     }
 }
@@ -270,163 +273,194 @@ fn extract_secret_value(root: &serde_json::Map<String, serde_json::Value>) -> Op
     }
 }
 
-fn should_copy_provider(src: &Path, dest: &Path) -> bool {
-    if !src.is_file() || normalize_lexical(src) == normalize_lexical(dest) {
-        return false;
-    }
-    let Ok(src_meta) = src.metadata() else {
-        return false;
+// Concord confines provider reads and cache writes to its home. Only the
+// app's pre-isolated import paths need mapping; keep the profile UUID and
+// full filename so concurrent profiles cannot reuse each other's cache.
+fn isolated_provider_path<'a>(raw: &'a str, kind: &str) -> Option<&'a Path> {
+    let relative = Path::new(raw).strip_prefix("../imported").ok()?;
+    let mut parts = relative.components();
+    let Some(Component::Normal(profile)) = parts.next() else {
+        return None;
     };
-    let Ok(dest_meta) = dest.metadata() else {
-        return true;
-    };
-    match (src_meta.modified(), dest_meta.modified()) {
-        (Ok(src_time), Ok(dest_time)) => src_time > dest_time,
-        _ => false,
+    let profile = profile.to_str()?;
+    if profile.len() != 36 || !profile.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-') {
+        return None;
     }
+    if parts.next()? != Component::Normal(OsStr::new("providers"))
+        || parts.next()? != Component::Normal(OsStr::new(kind))
+        || parts.as_path().as_os_str().is_empty()
+        || !parts.all(|part| matches!(part, Component::Normal(_)))
+    {
+        return None;
+    }
+    Some(relative)
 }
 
 fn rehome_providers(
-    host: &Host<'_>,
-    home_path: &Path,
-    root: &mut serde_json::Map<String, serde_json::Value>,
+    home: &Path,
+    root: &mut concord_config::Map,
     section: &str,
     kind: &str,
-) -> bool {
+) -> Result<bool, String> {
     let Some(serde_json::Value::Object(providers)) = root.get_mut(section) else {
-        return false;
+        return Ok(false);
     };
     let mut modified = false;
-    for (name, entry) in providers.iter_mut() {
-        let Some(provider) = entry.as_object_mut() else {
-            continue;
-        };
-        let Some(raw_path) = provider
+    for provider in providers
+        .values_mut()
+        .filter_map(serde_json::Value::as_object_mut)
+    {
+        let Some(path) = provider
             .get("path")
-            .and_then(|v| v.as_str())
-            .map(str::to_owned)
+            .and_then(serde_json::Value::as_str)
+            .and_then(|path| isolated_provider_path(path, kind))
         else {
             continue;
         };
-        let trimmed = raw_path.trim();
-        if trimmed.is_empty() || !provider_path_escapes(home_path, trimmed) {
-            continue;
-        }
-        let raw_p = Path::new(trimmed);
-        let src = if raw_p.is_absolute() {
-            PathBuf::from(raw_p)
-        } else {
-            home_path.join(raw_p)
-        };
-        let new_rel = safe_provider_relative(kind, name, trimmed);
-        let dest = home_path.join(&new_rel);
-        if should_copy_provider(&src, &dest) {
-            if let Some(parent) = dest.parent() {
-                if let Err(error) = std::fs::create_dir_all(parent) {
-                    host.log(
-                        2,
-                        &format!("kernel: concord: create provider dir {}: {error}", parent.display()),
-                    );
+        let file_provider =
+            provider.get("type").and_then(serde_json::Value::as_str) == Some("file");
+        let import_root = home.join("../imported");
+        let src = import_root.join(path);
+        let relative = Path::new("providers/isolated").join(path);
+        let dest = home.join(&relative);
+        match src.canonicalize() {
+            Ok(actual) => {
+                let expected = import_root
+                    .canonicalize()
+                    .map_err(|error| format!("resolve imported providers: {error}"))?
+                    .join(path);
+                if actual != expected || !actual.is_file() {
+                    return Err("imported provider path does not identify a scoped file".into());
+                }
+                let parent = dest.parent().expect("provider has a parent");
+                std::fs::create_dir_all(parent)
+                    .map_err(|error| format!("create provider cache directory: {error}"))?;
+                let expected_parent = home
+                    .canonicalize()
+                    .map_err(|error| format!("resolve provider cache root: {error}"))?
+                    .join(relative.parent().expect("provider has a relative parent"));
+                if parent.canonicalize().ok().as_ref() != Some(&expected_parent)
+                    || dest
+                        .symlink_metadata()
+                        .is_ok_and(|metadata| !metadata.is_file())
+                {
+                    return Err("provider cache path is not a scoped regular file".into());
+                }
+                let source_time = actual.metadata().and_then(|metadata| metadata.modified());
+                let dest_time = dest.metadata().and_then(|metadata| metadata.modified());
+                if file_provider
+                    || !matches!((source_time, dest_time), (Ok(src), Ok(dst)) if src <= dst)
+                {
+                    std::fs::copy(actual, dest)
+                        .map_err(|error| format!("copy imported provider: {error}"))?;
                 }
             }
-            if let Err(error) = std::fs::copy(&src, &dest) {
-                host.log(
-                    2,
-                    &format!(
-                        "kernel: concord: copy provider {} -> {}: {error}",
-                        src.display(),
-                        dest.display()
-                    ),
-                );
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                if file_provider {
+                    return Err("imported provider file is missing".into());
+                }
             }
+            Err(error) => return Err(format!("read imported provider: {error}")),
         }
-        provider.insert("path".into(), serde_json::Value::String(new_rel));
+        provider.insert(
+            "path".into(),
+            serde_json::Value::String(relative.to_string_lossy().into_owned()),
+        );
         modified = true;
     }
-    modified
+    Ok(modified)
+}
+
+struct PreparedProfile {
+    bytes: Vec<u8>,
+    secret: Option<String>,
+    dns_enabled: bool,
 }
 
 fn prepare_config(
-    host: &Host<'_>,
-    home_path: &Path,
-    raw: &[u8],
-    mode: &str,
-) -> (Vec<u8>, Option<String>) {
-    let Ok(text) = std::str::from_utf8(raw) else {
-        return (raw.to_vec(), None);
+    home: &Path,
+    bytes: Vec<u8>,
+    preview: bool,
+    passthrough: bool,
+) -> Result<PreparedProfile, String> {
+    let text = std::str::from_utf8(&bytes).map_err(|_| "config is not UTF-8".to_string())?;
+    let mut doc = concord_config::yaml::parse_document(text)
+        .map_err(|_| "invalid Concord profile YAML".to_string())?;
+    let secret = if passthrough {
+        None
+    } else {
+        extract_secret_value(&doc.root)
     };
-    let Ok(mut doc) = concord_config::yaml::parse_document(text) else {
-        return (raw.to_vec(), None);
-    };
-    let secret = extract_secret_value(&doc.root);
+    let dns_enabled = doc
+        .root
+        .get("dns")
+        .and_then(|dns| dns.get("enable"))
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
     let mut modified = false;
-    modified |= rehome_providers(host, home_path, &mut doc.root, "proxy-providers", "proxy");
-    modified |= rehome_providers(host, home_path, &mut doc.root, "rule-providers", "rule");
-    for key in [
-        "external-controller",
-        "external-controller-unix",
-        "external-controller-tls",
-        "external-controller-pipe",
-    ] {
-        modified |= doc.root.remove(key).is_some();
-    }
-    if doc.root.remove("tun").is_some() {
-        // VPN supplies the inherited descriptor through tun.start; preview must
-        // never open a device or route manager from the profile's tun block.
-        modified = true;
-    }
-    if mode == "preview" {
+    if preview {
+        for key in [
+            "port",
+            "http-port",
+            "http_port",
+            "socks-port",
+            "mixed-port",
+            "redir-port",
+            "tproxy-port",
+            "listeners",
+            "tunnels",
+            "inbound-providers",
+            "tun",
+            "ntp",
+            "geo-auto-update",
+        ] {
+            modified |= doc.root.remove(key).is_some();
+        }
         if let Some(serde_json::Value::Object(dns)) = doc.root.get_mut("dns") {
-            if dns.remove("listen").is_some() {
-                modified = true;
-            }
+            modified |= dns.remove("listen").is_some();
         }
-        for key in ["ntp", "geo-auto-update"] {
-            if doc.root.remove(key).is_some() {
-                modified = true;
-            }
-        }
-    } else if mode == "vpn" {
-        if let Some(serde_json::Value::Object(dns)) = doc.root.get_mut("dns") {
-            if dns
-                .get("listen")
-                .and_then(|value| value.as_str())
-                .is_some_and(is_privileged_listen_addr)
-                && dns.remove("listen").is_some()
-            {
-                modified = true;
-            }
-        }
+    } else if doc
+        .root
+        .get("listeners")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|listeners| {
+            listeners.iter().any(|listener| {
+                listener
+                    .get("type")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|kind| kind.eq_ignore_ascii_case("tun"))
+            })
+        })
+    {
+        return Err(
+            "listeners: type tun cannot be combined with the inherited TUN descriptor".into(),
+        );
     }
-    if !modified {
-        return (raw.to_vec(), secret);
+    if !passthrough {
+        modified |= rehome_providers(home, &mut doc.root, "proxy-providers", "proxies")?;
+        modified |= rehome_providers(home, &mut doc.root, "rule-providers", "rules")?;
     }
-    let mut out = String::new();
-    concord_config::yaml::write_map(&mut out, &doc.root);
-    if let Some(rules) = &doc.rules {
-        concord_config::yaml::write_rules(&mut out, "rules", rules);
-    }
-    (out.into_bytes(), secret)
+    Ok(PreparedProfile {
+        bytes: if modified {
+            doc.to_text().into_bytes()
+        } else {
+            bytes
+        },
+        secret,
+        dns_enabled,
+    })
 }
 
-fn validate_tun_args(host: &Host<'_>, passthrough: bool) -> Result<(Vec<String>, Vec<String>), String> {
-    let (v4, v6) = split_gateway(&host.gateway())?;
-    if v4.is_empty() {
+fn tun_addresses(host: &Host<'_>) -> Result<Vec<String>, String> {
+    if host.tun_fd() < 0 {
+        return Err("vpn mode requires a TUN descriptor".into());
+    }
+    let (mut addresses, ipv6) = split_gateway(&host.gateway())?;
+    if addresses.is_empty() {
         return Err("gateway must contain an IPv4 prefix".into());
     }
-    let mut address = v4;
-    address.extend(v6);
-    if passthrough {
-        return Ok((address, Vec::new()));
-    }
-    let dns_strings: Vec<String> = split_addresses(&host.dns())?
-        .into_iter()
-        .map(|ip| ip.to_string())
-        .collect();
-    if dns_strings.is_empty() {
-        return Err("dns must name at least one resolver address".into());
-    }
-    Ok((address, dns_strings))
+    addresses.extend(ipv6);
+    Ok(addresses)
 }
 
 fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
@@ -451,36 +485,13 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
     let controller_sock = host.controller_sock();
     let controller_http = host.controller_http();
     if mode != "test" && controller_sock.is_none() && controller_http.is_none() {
-        return Err(format!("{mode} mode requires a controller socket or HTTP address"));
+        return Err(format!(
+            "{mode} mode requires a controller socket or HTTP address"
+        ));
     }
-    let (config_path, config_secret) = if mode == "test" {
-        // Validate the caller's file directly so a config test never overwrites the
-        // live home's config.yaml or rehomes providers into it.
-        let path = host
-            .config_path()
-            .ok_or_else(|| "test mode requires a config path".to_string())?;
-        (PathBuf::from(path), None)
-    } else {
-        let (prepared_config, config_secret) = if passthrough {
-            (config, None)
-        } else {
-            prepare_config(host, &home_path, &config, &mode)
-        };
-        let config_path = home_path.join("config.yaml");
-        std::fs::write(&config_path, &prepared_config)
-            .map_err(|error| format!("write config: {error}"))?;
-        (config_path, config_secret)
-    };
-    let config_path_text = config_path.to_string_lossy().into_owned();
-
-    let tun_args = if mode == "vpn" {
-        if host.tun_fd() < 0 {
-            return Err("vpn mode requires a TUN descriptor".into());
-        }
-        Some(validate_tun_args(host, passthrough)?)
-    } else {
-        None
-    };
+    let preview = mode == "preview";
+    let passthrough = passthrough && !preview;
+    let addresses = (mode == "vpn").then(|| tun_addresses(host)).transpose()?;
 
     let core = Core::<AndroidHost>::new(None)
         .map_err(|error| format!("failed to start concord core: {error}"))?;
@@ -505,29 +516,15 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
             serde_json::json!({"home": home, "sdkInt": host.sdk()}),
         )?;
 
-        let validate = session.call(
-            "config.validate",
-            serde_json::json!({"profile": {"path": config_path_text}}),
-        )?;
-        if let Some(issues) = validate.get("issues").and_then(|value| value.as_array()) {
-            if !issues.is_empty() {
-                let messages: Vec<String> = issues
-                    .iter()
-                    .map(|issue| {
-                        issue
-                            .get("message")
-                            .and_then(|value| value.as_str())
-                            .map(str::to_owned)
-                            .unwrap_or_else(|| issue.to_string())
-                    })
-                    .collect();
-                return Err(format!("config validation failed: {}", messages.join("; ")));
-            }
-        }
         if mode == "test" {
-            println!("configuration file {config_path_text} test is successful");
+            core.as_ref()
+                .validate_embedded_profile(config)
+                .map_err(|_| "Concord profile validation failed".to_string())?;
+            println!("configuration file test is successful");
             return Ok(());
         }
+
+        let profile = prepare_config(&home_path, config, preview, passthrough)?;
 
         reset_stop();
         install_stop_signals();
@@ -545,7 +542,7 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
                         external_controller: Some(controller_http.unwrap_or_default()),
                         secret: Some(
                             host.controller_secret()
-                                .or(config_secret)
+                                .or(profile.secret)
                                 .unwrap_or_default(),
                         ),
                         ..Default::default()
@@ -553,26 +550,21 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
                     ..Default::default()
                 }
             };
-            let apply = ConfigApplyParams {
-                source: ApplySource::Whole {
-                    path: config_path_text,
-                    sha256: None,
-                    setup,
-                },
-            };
-            let applied = session.call("config.apply", serde_json::json!(apply))?;
-            if passthrough
-                && applied
-                    .get("digest")
-                    .and_then(serde_json::Value::as_str)
-                    .is_none()
-            {
-                return Err("the core did not accept the original profile".into());
-            }
+            core.as_ref()
+                .apply_embedded_profile(profile.bytes, setup)
+                .map_err(|_| "Concord did not accept the profile".to_string())?;
             session.call("engine.start", serde_json::json!({}))?;
             engine_started = true;
 
-            if let Some((address, dns)) = tun_args {
+            if let Some(address) = addresses {
+                let dns: Vec<_> = if profile.dns_enabled {
+                    split_addresses(&host.dns())?
+                        .into_iter()
+                        .map(|ip| ip.to_string())
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 let handle = tun_fd.adopt(core.as_ref().hub());
                 if handle == 0 {
                     return Err("failed to hand TUN descriptor to concord".into());
@@ -585,7 +577,7 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
                         "mtu": 1500,
                         "address": address,
                         "dns": dns,
-                        "use_profile_tun_options": passthrough
+                        "use_profile_tun_options": true
                     }),
                 )?;
                 tun_started = true;

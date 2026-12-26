@@ -27,7 +27,6 @@ package main
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdlib.h>
-#include <string.h>
 #include "kernel_abi.h"
 
 static KernelDescriptor kernel_descriptor_storage;
@@ -40,15 +39,6 @@ static bool kernel_host_has_http_controller(const KernelHost *host) {
     return host != NULL && host->size >= (uint32_t)sizeof(KernelHost);
 }
 
-static bool kernel_config_passthrough(int32_t argc, char **argv) {
-    for (int32_t i = 1; i < argc; i++) {
-        if (strcmp(argv[i], KERNEL_CONFIG_PASSTHROUGH_FLAG) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static const KernelDescriptor *kernel_init_descriptor(
     const char *runtime, const char *version, uint32_t extra_capabilities) {
     kernel_descriptor_storage.abi_version = KERNEL_ABI_VERSION;
@@ -58,7 +48,7 @@ static const KernelDescriptor *kernel_init_descriptor(
     kernel_descriptor_storage.capabilities =
         KERNEL_CAP_PREVIEW | KERNEL_CAP_CONFIG_TEST | KERNEL_CAP_UID_RULES |
         KERNEL_CAP_UNIX_CONTROLLER | KERNEL_CAP_HTTP_CONTROLLER |
-        KERNEL_CAP_CONFIG_PASSTHROUGH |
+        KERNEL_CAP_CONFIG_PASSTHROUGH | KERNEL_CAP_PROFILE_POLICY |
         extra_capabilities;
     return &kernel_descriptor_storage;
 }
@@ -102,7 +92,6 @@ import (
 	"unsafe"
 
 	"github.com/metacubex/mihomo/constant"
-	"github.com/metacubex/mihomo/log"
 )
 
 type options struct {
@@ -114,11 +103,12 @@ type options struct {
 	dns               string
 	mode              string
 	configPath        string
-	stack             string
+	managedTun        string
 	sdk               int
 	tunFd             int
 	test              bool
 	configPassthrough bool
+	hasManagedTun     bool
 }
 
 // hostBindings adapts the C host callbacks into Go closures shared with hooks.go.
@@ -160,11 +150,10 @@ func kernel_run(host *C.KernelHost, argc C.int32_t, argv **C.char) C.int32_t {
 	}
 
 	opts := optionsFromHost(host)
-	opts.configPassthrough = bool(C.kernel_config_passthrough(argc, argv))
+	opts.readArgs(unsafe.Slice(argv, int(argc)))
 	rawConfig := hostConfig(host)
 
 	// SetHomeDir must precede config.Parse: geo paths resolve through constant.Path.
-	log.SetLevel(log.ERROR)
 	if opts.home != "" {
 		cleanHome := filepath.Clean(opts.home)
 		constant.SetHomeDir(cleanHome)
@@ -182,6 +171,26 @@ func kernel_run(host *C.KernelHost, argc C.int32_t, argv **C.char) C.int32_t {
 		return 1
 	}
 	return 0
+}
+
+func (opts *options) readArgs(argv []*C.char) {
+	for i := 1; i < len(argv); i++ {
+		flag := hostString(argv[i])
+		switch flag {
+		case C.KERNEL_CONFIG_PASSTHROUGH_FLAG:
+			opts.configPassthrough = true
+		case "--home", "--controller", "--controller-http", "--controller-secret",
+			"--gateway", "--dns", "--mode", "--config", "--sdk", "--managed-tun", "--host-library", "--profile-dir":
+			i++
+			if i >= len(argv) {
+				return // the shell validates the arguments before calling us
+			}
+			if flag == "--managed-tun" {
+				opts.managedTun = hostString(argv[i])
+				opts.hasManagedTun = true
+			}
+		}
+	}
 }
 
 func hostString(value *C.char) string {
@@ -206,7 +215,6 @@ func optionsFromHost(host *C.KernelHost) options {
 		dns:        hostString(host.dns),
 		mode:       hostString(host.mode),
 		configPath: hostString(host.config_path),
-		stack:      hostString(host.stack),
 		sdk:        int(host.sdk),
 		tunFd:      int(host.tun_fd),
 		test:       hostString(host.mode) == "test",

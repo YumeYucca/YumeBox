@@ -35,6 +35,7 @@ internal val ZhHansYumeStrings_Override: YumeStrings_Override =
                 AddDirectRules = "添加直连规则",
                 PuddingDog = "布丁狗的订阅转换",
                 Acl4ssrOnlineFull = "ACL4SSR Online Full",
+                EbpfCnBypass = "eBPF 监听器与中国大陆 IP 绕过",
                 CopyName = "%s (副本)",
             ),
         Empty =
@@ -146,6 +147,7 @@ internal val ZhYumeStrings_Override: YumeStrings_Override =
                 AddDirectRules = "新增直連規則",
                 PuddingDog = "布丁狗的訂閱轉換",
                 Acl4ssrOnlineFull = "ACL4SSR Online Full",
+                EbpfCnBypass = "eBPF 監聽器與中國大陸 IP 繞過",
                 CopyName = "%s (副本)",
             ),
         Empty =
@@ -257,6 +259,7 @@ internal val EnYumeStrings_Override: YumeStrings_Override =
                 AddDirectRules = "Add Direct Rules",
                 PuddingDog = "Pudding Dog Subscription Conversion",
                 Acl4ssrOnlineFull = "ACL4SSR Online Full",
+                EbpfCnBypass = "eBPF listener with mainland China IP bypass",
                 CopyName = "%s (Copy)",
             ),
         Empty =
@@ -369,6 +372,7 @@ internal val JaYumeStrings_Override: YumeStrings_Override =
                 AddDirectRules = "直通ルールを追加",
                 PuddingDog = "Pudding Dog 購読変換",
                 Acl4ssrOnlineFull = "ACL4SSR Online Full",
+                EbpfCnBypass = "eBPF リスナーと中国本土 IP の除外",
                 CopyName = "%s (コピー)",
             ),
         Empty =
@@ -480,6 +484,7 @@ internal val RuYumeStrings_Override: YumeStrings_Override =
                 AddDirectRules = "Добавить правила прямого доступа",
                 PuddingDog = "Конвертация подписки Pudding Dog",
                 Acl4ssrOnlineFull = "ACL4SSR Online Full",
+                EbpfCnBypass = "Слушатель eBPF с обходом IP материкового Китая",
                 CopyName = "%s (копия)",
             ),
         Empty =

@@ -6221,32 +6221,6 @@ public object YumeTxt {
         }
 
         public object VpnOptions {
-            public val ProtocolSectionTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle
-
-            @androidx.compose.runtime.Composable
-            public fun ProtocolSectionTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionTitle,
-                        *args,
-                    )
-
-            public val ProtocolSectionSummary: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionSummary
-
-            @androidx.compose.runtime.Composable
-            public fun ProtocolSectionSummary(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionSummary
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.ProtocolSectionSummary,
-                        *args,
-                    )
-
             public val NetworkSectionTitle: String
                 get() = YumeLocaleManager.activeStrings.NetworkSettings.VpnOptions.NetworkSectionTitle
 
@@ -6376,6 +6350,32 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.Title,
+                        *args,
+                    )
+
+            public val ManagedTunTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ManagedTunTitle
+
+            @androidx.compose.runtime.Composable
+            public fun ManagedTunTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ManagedTunTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ManagedTunTitle,
+                        *args,
+                    )
+
+            public val ManagedTunSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ManagedTunSummary
+
+            @androidx.compose.runtime.Composable
+            public fun ManagedTunSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ManagedTunSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.ManagedTunSummary,
                         *args,
                     )
 
@@ -6584,45 +6584,6 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.AutoRedirectTitle,
-                        *args,
-                    )
-
-            public val DnsModeTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsModeTitle
-
-            @androidx.compose.runtime.Composable
-            public fun DnsModeTitle(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsModeTitle
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsModeTitle,
-                        *args,
-                    )
-
-            public val DnsRedirHost: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsRedirHost
-
-            @androidx.compose.runtime.Composable
-            public fun DnsRedirHost(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsRedirHost
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsRedirHost,
-                        *args,
-                    )
-
-            public val DnsFakeIp: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsFakeIp
-
-            @androidx.compose.runtime.Composable
-            public fun DnsFakeIp(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsFakeIp
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsFakeIp,
                         *args,
                     )
 
@@ -8116,6 +8077,19 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.Override.BuiltIn.Acl4ssrOnlineFull,
+                        *args,
+                    )
+
+            public val EbpfCnBypass: String
+                get() = YumeLocaleManager.activeStrings.Override.BuiltIn.EbpfCnBypass
+
+            @androidx.compose.runtime.Composable
+            public fun EbpfCnBypass(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.BuiltIn.EbpfCnBypass
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.Override.BuiltIn.EbpfCnBypass,
                         *args,
                     )
 

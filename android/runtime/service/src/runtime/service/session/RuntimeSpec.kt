@@ -21,7 +21,6 @@
 package com.github.yumeyucca.yumebox.runtime.service.session
 
 import com.github.yumeyucca.yumebox.core.model.OverrideSpec
-import com.github.yumeyucca.yumebox.core.model.RunMode
 
 data class RuntimeSpec(
     val profileUuid: String,
@@ -29,10 +28,7 @@ data class RuntimeSpec(
     val profileDir: String,
     val ageSecretKey: String?,
     val overrideSpecs: List<OverrideSpec>,
-    val runMode: RunMode,
     val passthrough: Boolean,
-    /** Compiles an inspect-only core configuration; never expose this as a user run mode. */
-    val preview: Boolean,
 )
 
 /** A spec together with its one compile result; everything downstream reuses this YAML. */

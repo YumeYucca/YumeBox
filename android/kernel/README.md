@@ -7,7 +7,7 @@ Central workspace for all supported proxy kernel runtimes, adapters, patches, an
 - `channels.json`: Registry of all official channels (`alpha`, `meta`, `smart`, `ebpf`, `concord`, `clash-rs`, `meow-rs`), their upstream repos/refs, runtimes, Go build tags, capabilities, source directories, and patch layers.
 - `manifest.schema.json`: JSON Schema for `kernel-index.json` (schemaVersion 4).
 - `abi/`: Shell ABI v3 C header (`kernel_abi.h`) shared by the PIE shell and all adapters.
-- `shell/`: Generic PIE launcher (`libmihomo.so` / `libpreview.so`) supporting Shell ABI v3 and legacy `MihomoMain`.
+- `shell/`: Generic PIE launcher (`libmihomo.so` / `libpreview.so`). Running a profile requires a Shell ABI v3 kernel with `KERNEL_CAP_PROFILE_POLICY`; older kernels can only validate files. Update downloaded kernels alongside the app.
 - `adapters/`: First-party runtime adapters producing `libmihomocore.so`:
   - `mihomo/`: Go CGO adapter (`cfa/native`).
   - `kernel-abi/`: Shared Rust ABI bindings.

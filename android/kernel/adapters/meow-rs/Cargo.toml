@@ -31,7 +31,6 @@ meow_embed = { package = "meow-app", path = "../../sources/meow-rs/crates/meow-a
     "listener-tun",
     "public-suffix",
 ] }
-meow-config = { path = "../../sources/meow-rs/crates/meow-config", default-features = false }
 meow-common = { path = "../../sources/meow-rs/crates/meow-common", default-features = false }
 serde_yaml = { package = "yaml_serde", version = "0.10" }
 kernel-abi = { path = "../kernel-abi" }

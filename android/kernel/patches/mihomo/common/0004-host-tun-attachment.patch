@@ -1,0 +1,106 @@
+diff --git a/config/config.go b/config/config.go
+--- a/config/config.go
++++ b/config/config.go
+@@ -284,7 +284,7 @@ type RawTun struct {
+ 	MTU        uint32 `yaml:"mtu" json:"mtu,omitempty"`
+ 	GSO        bool   `yaml:"gso" json:"gso,omitempty"`
+ 	GSOMaxSize uint32 `yaml:"gso-max-size" json:"gso-max-size,omitempty"`
+-	//Inet4Address           []netip.Prefix `yaml:"inet4-address" json:"inet4-address,omitempty"`
++	Inet4Address                          []netip.Prefix `yaml:"inet4-address" json:"inet4-address,omitempty"`
+ 	Inet6Address                          []netip.Prefix `yaml:"inet6-address" json:"inet6-address,omitempty"`
+ 	IPRoute2TableIndex                    int            `yaml:"iproute2-table-index" json:"iproute2-table-index,omitempty"`
+ 	IPRoute2RuleIndex                     int            `yaml:"iproute2-rule-index" json:"iproute2-rule-index,omitempty"`
+@@ -1693,5 +1693,9 @@ func parseTun(rawTun RawTun, dns *DNS, general *General) error {
+ 		tunAddressPrefix = netip.MustParsePrefix("198.18.0.1/16")
+ 	}
+ 	tunAddressPrefix = netip.PrefixFrom(tunAddressPrefix.Addr(), 30)
++	inet4Address := rawTun.Inet4Address
++	if len(inet4Address) == 0 {
++		inet4Address = []netip.Prefix{tunAddressPrefix}
++	}
+ 
+ 	general.Tun = LC.Tun{
+@@ -1706,7 +1710,7 @@ func parseTun(rawTun RawTun, dns *DNS, general *General) error {
+ 		MTU:                                   rawTun.MTU,
+ 		GSO:                                   rawTun.GSO,
+ 		GSOMaxSize:                            rawTun.GSOMaxSize,
+-		Inet4Address:                          []netip.Prefix{tunAddressPrefix},
++		Inet4Address:                          inet4Address,
+ 		Inet6Address:                          rawTun.Inet6Address,
+ 		IPRoute2TableIndex:                    rawTun.IPRoute2TableIndex,
+ 		IPRoute2RuleIndex:                     rawTun.IPRoute2RuleIndex,
+diff --git a/listener/config/tun.go b/listener/config/tun.go
+--- a/listener/config/tun.go
++++ b/listener/config/tun.go
+@@ -18,6 +18,9 @@ type Tun struct {
+ 	AutoRoute           bool       `yaml:"auto-route" json:"auto-route"`
+ 	AutoDetectInterface bool       `yaml:"auto-detect-interface" json:"auto-detect-interface"`
+ 
++	// The host owns this device's DNS policy; only explicit DNSHijack targets are used.
++	NoGatewayDNSHijack bool `yaml:"-" json:"-"`
++
+ 	MTU                                   uint32         `yaml:"mtu" json:"mtu,omitempty"`
+ 	GSO                                   bool           `yaml:"gso" json:"gso,omitempty"`
+ 	GSOMaxSize                            uint32         `yaml:"gso-max-size" json:"gso-max-size,omitempty"`
+@@ -113,6 +116,9 @@ func (t *Tun) Equal(other Tun) bool {
+ 	if !slices.Equal(t.DNSHijack, other.DNSHijack) {
+ 		return false
+ 	}
++	if t.NoGatewayDNSHijack != other.NoGatewayDNSHijack {
++		return false
++	}
+ 	if t.AutoRoute != other.AutoRoute {
+ 		return false
+ 	}
+diff --git a/listener/sing_tun/server.go b/listener/sing_tun/server.go
+--- a/listener/sing_tun/server.go
++++ b/listener/sing_tun/server.go
+@@ -297,15 +297,21 @@ func New(options LC.Tun, tunnel C.Tunnel, additions ...inbound.Addition) (l *Liste
+ 	}
+ 
+ 	var dnsServerIp []string
+-	for _, a := range options.Inet4Address {
+-		addrPort := netip.AddrPortFrom(a.Addr().Next(), 53)
+-		dnsServerIp = append(dnsServerIp, a.Addr().Next().String())
+-		dnsAdds = append(dnsAdds, addrPort)
+-	}
+-	for _, a := range options.Inet6Address {
+-		addrPort := netip.AddrPortFrom(a.Addr().Next(), 53)
+-		dnsServerIp = append(dnsServerIp, a.Addr().Next().String())
+-		dnsAdds = append(dnsAdds, addrPort)
++	if !options.NoGatewayDNSHijack || len(dnsAdds) != 0 {
++		for _, addresses := range [][]netip.Prefix{options.Inet4Address, options.Inet6Address} {
++			for _, a := range addresses {
++				addr := a.Addr().Next()
++				target := netip.AddrPortFrom(addr, 53)
++				if !options.NoGatewayDNSHijack {
++					dnsAdds = append(dnsAdds, target)
++				} else if !slices.ContainsFunc(dnsAdds, func(configured netip.AddrPort) bool {
++					return configured == target || configured.Addr().IsUnspecified()
++				}) {
++					continue
++				}
++				dnsServerIp = append(dnsServerIp, addr.String())
++			}
++		}
+ 	}
+ 
+ 	h, err := sing.NewListenerHandler(sing.ListenerConfig{
+diff --git a/listener/listener.go b/listener/listener.go
+--- a/listener/listener.go
++++ b/listener/listener.go
+@@ -653,6 +653,14 @@ func PatchInboundListeners(newListenerMap map[string]C.InboundListener, tunnel C.T
+ 	}
+ }
+ 
++// InboundListenerActive reports whether the named listener started successfully.
++func InboundListenerActive(name string) bool {
++	inboundMux.Lock()
++	defer inboundMux.Unlock()
++	_, ok := inboundListeners[name]
++	return ok
++}
++
+ // GetPorts return the ports of proxy servers
+ func GetPorts() *Ports {
+ 	ports := &Ports{}

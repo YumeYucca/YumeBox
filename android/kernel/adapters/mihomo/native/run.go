@@ -27,8 +27,6 @@ import (
 	"github.com/metacubex/mihomo/hub"
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/listener"
-	IN "github.com/metacubex/mihomo/listener/inbound"
-	"github.com/metacubex/mihomo/log"
 )
 
 func parseConfigForTest(rawConfig []byte) (*config.Config, error) {
@@ -65,27 +63,16 @@ func run(opts options, bindings hostBindings, rawConfig []byte) error {
 
 	installHooks(opts.sdk, opts.mode == "vpn", bindings)
 
-	cfg, err := config.Parse(rawConfig)
+	cfg, requiredListeners, err := parseRuntimeConfig(opts, rawConfig)
 	if err != nil {
-		return fmt.Errorf("parse compiled config: %w", err)
+		return fmt.Errorf("prepare compiled config: %w", err)
 	}
-	if opts.tunFd >= 0 {
-		for _, named := range cfg.Listeners {
-			if _, ok := named.(*IN.Tun); ok {
-				return fmt.Errorf("listeners: `type: tun` cannot be combined with the inherited TUN descriptor")
-			}
-		}
-	}
-	if opts.configPassthrough {
+	if opts.configPassthrough && opts.mode != "preview" {
 		// The private host controller is only needed when the profile has no Unix controller.
 		if cfg.Controller.ExternalControllerUnix == "" {
 			cfg.Controller.ExternalControllerUnix = opts.controller
 		}
-	} else {
-		// ApplyConfig re-applies the profile's log level.
-		cfg.General.LogLevel = log.ERROR
-	}
-	if !opts.configPassthrough && (opts.controller != "" || opts.controllerHttp != "") {
+	} else if opts.mode == "preview" || opts.controller != "" || opts.controllerHttp != "" {
 		// The launcher owns controller access; drop every profile-supplied
 		// TCP/TLS/pipe/unix listener so preview and VPN never expose an unauthenticated port.
 		cfg.Controller.ExternalController = ""
@@ -103,20 +90,22 @@ func run(opts options, bindings hostBindings, rawConfig []byte) error {
 		}
 	}
 	if opts.mode == "preview" {
-		// Preview only evaluates the config through the REST controller; the profile must not
-		// open a TUN device, bind DNS listeners, or require root routing.
+		// Preview evaluates policy through its private controller, not through traffic listeners.
+		cfg.General.Port = 0
+		cfg.General.SocksPort = 0
+		cfg.General.MixedPort = 0
+		cfg.General.RedirPort = 0
+		cfg.General.TProxyPort = 0
+		cfg.General.ShadowSocksConfig = ""
+		cfg.General.VmessConfig = ""
+		cfg.General.TuicServer.Enable = false
 		cfg.General.Tun.Enable = false
 		cfg.DNS.Listen = ""
-		for name, named := range cfg.Listeners {
-			if _, ok := named.(*IN.Tun); ok {
-				delete(cfg.Listeners, name)
-			}
-		}
-	}
-	if opts.tunFd >= 0 {
-		if err := configureTun(cfg, opts); err != nil {
-			return fmt.Errorf("configure tun: %w", err)
-		}
+		cfg.Controller.ExternalDohServer = ""
+		cfg.IPTables.Enable = false
+		cfg.NTP.Enable = false
+		cfg.Listeners = nil
+		cfg.Tunnels = nil
 	}
 	if stopped(signals) {
 		return nil
@@ -125,18 +114,25 @@ func run(opts options, bindings hostBindings, rawConfig []byte) error {
 	// Ownership of opts.tunFd passes into sing_tun inside ApplyConfig.
 	tunOwned = false
 	hub.ApplyConfig(cfg)
+	// Unwind listeners and persist selector state on startup failure as well as on SIGTERM.
+	defer func() {
+		// Some Mihomo channels only close the default TUN in executor.Shutdown.
+		listener.PatchInboundListeners(nil, nil, true)
+		executor.Shutdown()
+	}()
 
 	// ReCreateTun reports failure only by logging and flipping Enable off, so a core that asked
 	// for a tun and did not get one would otherwise look healthy to the launcher.
 	if cfg.General.Tun.Enable && !listener.GetTunConf().Enable {
-		executor.Shutdown()
 		return fmt.Errorf("tun listener failed to start; see core.log")
+	}
+	for _, name := range requiredListeners {
+		if !listener.InboundListenerActive(name) {
+			return fmt.Errorf("required %s listener failed to start; see core.log", opts.mode)
+		}
 	}
 
 	<-signals
-	// Unwinds listeners (including root tun ip rules) and the fake-ip pool, each self-guarding.
-	// The VpnService child also arrives here through SIGTERM so selector state can be persisted.
-	executor.Shutdown()
 	return nil
 }
 

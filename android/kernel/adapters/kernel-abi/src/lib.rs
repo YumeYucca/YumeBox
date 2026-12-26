@@ -16,6 +16,7 @@ pub const CAP_UID_RULES: u32 = 1 << 3;
 pub const CAP_UNIX_CONTROLLER: u32 = 1 << 4;
 pub const CAP_HTTP_CONTROLLER: u32 = 1 << 5;
 pub const CAP_CONFIG_PASSTHROUGH: u32 = 1 << 6;
+pub const CAP_PROFILE_POLICY: u32 = 1 << 7;
 
 /// # Safety
 /// The shell must supply `argc` valid C argument strings for the duration of the call.
@@ -88,7 +89,11 @@ fn cstr(ptr: *const c_char) -> Option<String> {
         return None;
     }
     // SAFETY: the shell keeps every string in KernelHost alive for the whole run.
-    Some(unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned())
+    Some(
+        unsafe { CStr::from_ptr(ptr) }
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 impl<'a> Host<'a> {
@@ -120,10 +125,6 @@ impl<'a> Host<'a> {
 
     pub fn dns(&self) -> String {
         cstr(self.0.dns).unwrap_or_default()
-    }
-
-    pub fn stack(&self) -> String {
-        cstr(self.0.stack).unwrap_or_else(|| "gvisor".into())
     }
 
     pub fn mode(&self) -> String {
@@ -210,7 +211,10 @@ impl<'a> Host<'a> {
         if uid < 0 {
             return None;
         }
-        let length = package.iter().position(|byte| *byte == 0).unwrap_or(package.len());
+        let length = package
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(package.len());
         let name = String::from_utf8_lossy(&package[..length]).into_owned();
         Some((uid, name))
     }
@@ -225,7 +229,11 @@ pub fn leak_cstr(value: impl Into<String>) -> &'static CStr {
 }
 
 /// Inserts a descriptor with static strings; returns the struct stored by adapters.
-pub const fn descriptor(runtime: &'static CStr, version: &'static CStr, capabilities: u32) -> KernelDescriptor {
+pub const fn descriptor(
+    runtime: &'static CStr,
+    version: &'static CStr,
+    capabilities: u32,
+) -> KernelDescriptor {
     KernelDescriptor {
         abi_version: ABI_VERSION,
         size: std::mem::size_of::<KernelDescriptor>() as u32,
@@ -260,7 +268,9 @@ pub fn split_gateway(value: &str) -> Result<(Vec<String>, Vec<String>), String> 
             .map_err(|_| format!("gateway entry '{entry}' has an invalid prefix"))?;
         let bits = if ip.is_ipv4() { 32 } else { 128 };
         if prefix > bits {
-            return Err(format!("gateway entry '{entry}' has a prefix longer than {bits}"));
+            return Err(format!(
+                "gateway entry '{entry}' has a prefix longer than {bits}"
+            ));
         }
         let normalized = format!("{}/{}", ip, prefix);
         if ip.is_ipv4() {
@@ -307,7 +317,10 @@ pub fn normalize_lexical(path: &Path) -> PathBuf {
             Component::ParentDir => {
                 if matches!(parts.last(), Some(Component::Normal(_))) {
                     parts.pop();
-                } else if !matches!(parts.last(), Some(Component::RootDir | Component::Prefix(_))) {
+                } else if !matches!(
+                    parts.last(),
+                    Some(Component::RootDir | Component::Prefix(_))
+                ) {
                     parts.push(comp);
                 }
             }
@@ -370,10 +383,7 @@ pub fn safe_provider_relative(kind: &str, name: &str, raw: &str) -> String {
     if sanitized == name {
         format!("providers/{kind}/{sanitized}.{ext}")
     } else {
-        format!(
-            "providers/{kind}/{sanitized}-{}.{ext}",
-            fnv1a_32_hex(name)
-        )
+        format!("providers/{kind}/{sanitized}-{}.{ext}", fnv1a_32_hex(name))
     }
 }
 
@@ -529,11 +539,14 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{is_privileged_listen_addr, safe_provider_relative, BASE_HOST_SIZE, KernelHost};
+    use super::{is_privileged_listen_addr, safe_provider_relative, KernelHost, BASE_HOST_SIZE};
 
     #[test]
     fn kernel_host_extended_fields_trail_base_layout() {
-        assert!(std::mem::offset_of!(KernelHost, controller_http) > std::mem::offset_of!(KernelHost, ctx));
+        assert!(
+            std::mem::offset_of!(KernelHost, controller_http)
+                > std::mem::offset_of!(KernelHost, ctx)
+        );
         assert!(BASE_HOST_SIZE < std::mem::size_of::<KernelHost>());
     }
 
