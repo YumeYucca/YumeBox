@@ -406,12 +406,14 @@ func (a *workspace) proxies(pal *palette) {
 				group := row.section
 				row.surface(pal, layout, height).Children(func() {
 					if row.first == 0 {
-						ui.Watch(group.reveal.Settled, func(done, _ bool) {
-							if done && scrollAfterOpen == group && group.reveal.Peek() > 0 {
-								scrollAfterOpen = nil
-								list.ScrollTo(item.Index()+layout.limit/layout.columns, 0, navMotion)
-							}
-						})
+						if group.reveal != nil {
+							ui.Watch(group.reveal.Settled, func(done, _ bool) {
+								if done && scrollAfterOpen == group && group.reveal.Peek() > 0 {
+									scrollAfterOpen = nil
+									list.ScrollTo(item.Index()+layout.limit/layout.columns, 0, navMotion)
+								}
+							})
+						}
 						a.proxyGroupHeader(pal, state.Proxies[group.name], row, func() {
 							next := maps.Clone(choices.Peek())
 							next[group.name] = !proxyExpanded(next, group.name, term != "")
