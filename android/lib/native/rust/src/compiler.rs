@@ -16,7 +16,6 @@ use std::sync::Mutex;
 use serde_json::Value as JsonValue;
 
 use crate::engine;
-use crate::engine::yaml::YamlToJsonError;
 use crate::io::{load_overrides, write_atomic};
 use crate::model::{CompileRawResult, CompileRequest, CompileResult};
 
@@ -84,8 +83,8 @@ fn compile_request_unlocked(
         .map_err(|err| format!("source yaml is not utf-8: {err}"))?;
     let CompiledRoot { root, warnings } = compile_root_from_source(&request, source_yaml, false)?;
 
-    let final_yaml = serde_yaml::to_string(&normalize::normalize_root(root))
-        .map_err(|err| format!("encode final yaml: {err}"))?;
+    let final_yaml =
+        normalize::encode_root(root).map_err(|err| format!("encode final yaml: {err}"))?;
     let fingerprint = fingerprint_for(request.profile_uuid.as_bytes(), final_yaml.as_bytes());
 
     if write_output {
@@ -139,11 +138,8 @@ fn compile_root_from_source(
     source_yaml: String,
     encrypted: bool,
 ) -> Result<CompiledRoot, String> {
-    let mut root = engine::yaml::yaml_to_json(&source_yaml).map_err(|err| match err {
-        YamlToJsonError::Parse(err) => format!("parse source yaml: {err}"),
-        YamlToJsonError::Merge(err) => format!("apply yaml merge keys: {err}"),
-        YamlToJsonError::Convert(err) => format!("convert source yaml to json: {err}"),
-    })?;
+    let mut root = engine::yaml::yaml_to_json(&source_yaml)
+        .map_err(|err| format!("parse source yaml: {err}"))?;
     drop(source_yaml);
 
     let loaded_overrides = load_overrides(&request.overrides, encrypted)?;

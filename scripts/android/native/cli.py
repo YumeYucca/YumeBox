@@ -32,7 +32,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--go", action="store_true", help="Compatibility alias of --core")
     result.add_argument("--coreexe", action="store_true", help="Compatibility alias of --core")
     result.add_argument("--shell", action="store_true", help="Build only the mihomo PIE shells")
-    result.add_argument("--rust", action="store_true", help="Build Rust config compiler")
+    result.add_argument("--rust", action="store_true", help="Build Rust config compiler and Go YAML library")
     result.add_argument("--loader", action="store_true", help="Build the C/liblzma native payload extractor")
     result.add_argument("--compat", action="store_true", help="Build the out-of-process core bridge")
     result.add_argument("--geo", action="store_true", help="Download and compress Geo databases")
@@ -59,7 +59,7 @@ def clean_build_outputs(root: Path) -> None:
     for name in ("geoip.metadb.xz", "geosite.dat.xz", "ASN.mmdb.xz"):
         (root / "app/assets" / name).unlink(missing_ok=True)
     for abi in ("arm64-v8a",):
-        for name in ("libpreview.so", "libmihomocore.so", "liboverride.so", "libloader.so", "libcompat.so", "core-version.properties", "kernel.properties"):
+        for name in ("libpreview.so", "libmihomocore.so", "liboverride.so", "libprofileyaml.so", "libloader.so", "libcompat.so", "core-version.properties", "kernel.properties"):
             (root / "jniLibs" / abi / name).unlink(missing_ok=True)
     (root / "build/generated/core-version.properties").unlink(missing_ok=True)
     print("[Clean] Done")

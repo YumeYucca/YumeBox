@@ -43,18 +43,16 @@ jobs:
           ninja --version
 
       - uses: actions/setup-go@v7.1.0
-        if: matrix.component == 'core'
         with:
           go-download-base-url: https://github.com/MetaCubeX/go/releases/download/build
           go-version: '1.27'
           cache: false
       - uses: ./.github/actions/shared-cache
-        if: matrix.component == 'core'
         with:
           path: |
             ~/go/pkg/mod
             android/build/go-cache
-          key: android-go-1.27-${{ hashFiles('android/kernel/adapters/mihomo/go.sum', 'android/kernel/patches/**', 'android/kernel.properties') }}
+          key: android-go-1.27-${{ matrix.component }}-${{ hashFiles('android/kernel/adapters/mihomo/go.sum', 'android/lib/native/yaml/go.sum', 'android/kernel/patches/**', 'android/kernel.properties') }}
           restore-keys: android-go-1.27-
       - name: Build Mihomo Alpha and PIE shells
         if: matrix.component == 'core'
@@ -90,7 +88,7 @@ jobs:
         run: |
           if ! command -v cargo-ndk >/dev/null; then cargo install cargo-ndk --locked; fi
           python3 ../scripts/android/native-build.py --rust --compat --loader
-          for file in liboverride.so libcompat.so libloader.so; do test -s "jniLibs/arm64-v8a/$file"; done
+          for file in liboverride.so libprofileyaml.so libcompat.so libloader.so; do test -s "jniLibs/arm64-v8a/$file"; done
 
       - name: Preserve relative paths even for the runtime-only artifact
         run: |

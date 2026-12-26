@@ -26,7 +26,6 @@ import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
 import com.github.yumeyucca.yumebox.core.util.PersistedJson
-import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
@@ -82,14 +81,14 @@ class RootRuntime(
                 RuntimeLog.Type.Launcher,
                 "profile=${spec.profileName} overrides=${spec.overrideSpecs.size}",
             )
-            val config = CompiledConfigPipeline(context).compile(spec).finalYaml
+            val config = RuntimeProfile(CompiledConfigPipeline(context).compile(spec).finalYaml)
             log.i(RuntimeLog.Type.Launcher, "compiled")
             withContext(Dispatchers.IO) {
                 val managedTun =
                     if (mode == RunMode.Tun && !spec.passthrough && settings.managedTun.value) {
                         PersistedJson.encodeToString(TunConfig.serializer(), specFactory.managedTunConfig())
                     } else null
-                validateRootMode(config, mode, managedTun != null)
+                validateRootMode(config.fields, mode, managedTun != null)
                 CoreProcess(context, artifacts, rootDaemonState, rootDaemonProbe)
                     .startRoot(
                         mode.coreArg,
@@ -103,7 +102,7 @@ class RootRuntime(
             awaitReady(context)
             withContext(Dispatchers.IO) { CoreProcess.confirmRootEndpoint(rootDaemonState, rootDaemonProbe) }
             log.i(RuntimeLog.Type.Launcher, "success: root daemon running mode=${mode.name}")
-            return ProfileRuntimeConfig(spec.profileUuid, config)
+            return ProfileRuntimeConfig(spec.profileUuid, config.yaml)
         } catch (error: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) {
                 if (rootDaemonState.load()?.pid != previousPid) {
@@ -120,10 +119,9 @@ class RootRuntime(
     }
 
     /** Reject incompatible entry points before replacing the serving daemon. */
-    private fun validateRootMode(config: String, mode: RunMode, managed: Boolean) {
-        val root = YamlCodec.loadMap(config)
-        val types = (root["listeners"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.get("type") }.orEmpty()
-        val tun = (root["tun"] as? Map<*, *>)?.get("enable") == true || "tun" in types
+    private fun validateRootMode(config: RuntimeProfile.Fields, mode: RunMode, managed: Boolean) {
+        val types = config.listeners.map { it.type }
+        val tun = config.tun?.enable == true || "tun" in types
         if (mode == RunMode.Ebpf) {
             require(!tun) { "eBPF conflicts with an active TUN; disable the profile's TUN first" }
             require("ebpf" in types) { "eBPF requires a listener of type ebpf in the profile or an enabled override" }

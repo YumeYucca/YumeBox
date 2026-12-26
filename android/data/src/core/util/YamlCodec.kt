@@ -22,37 +22,24 @@ package com.github.yumeyucca.yumebox.core.util
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.*
-import org.snakeyaml.engine.v2.api.Dump
-import org.snakeyaml.engine.v2.api.DumpSettings
-import org.snakeyaml.engine.v2.api.Load
-import org.snakeyaml.engine.v2.api.LoadSettings
-import org.snakeyaml.engine.v2.common.FlowStyle
-import org.snakeyaml.engine.v2.schema.CoreSchema
 
 object YamlCodec {
-    // YAML 1.2 keeps "on"/"off" as strings and reads supplementary code points in node names.
-    private val loadSettings = LoadSettings.builder().setSchema(CoreSchema()).build()
-    private val dumpSettings =
-        DumpSettings.builder()
-            .setSchema(CoreSchema())
-            .setDefaultFlowStyle(FlowStyle.BLOCK)
-            .setWidth(160)
-            .setSplitLines(false)
-            .build()
-
-    fun <T> encode(serializer: KSerializer<T>, value: T): String {
-        val element = PrettyPersistedJson.encodeToJsonElement(serializer, value)
-        val tree = toYamlNode(element)
-        return dumpValue(tree)
+    init {
+        System.loadLibrary("override")
     }
 
-    fun <T> decode(serializer: KSerializer<T>, content: String): T {
-        val loaded = loadValue(content)
-        val element = toJsonElement(loaded)
-        return PrettyPersistedJson.decodeFromJsonElement(serializer, element)
-    }
+    /** Same Go parser as the compiler and preview shell. JSON is the interchange format. */
+    private external fun nativeConvert(input: String, marshal: Boolean): String
 
-    fun dumpMap(value: Map<String, Any?>): String = dumpValue(value)
+    fun <T> encode(serializer: KSerializer<T>, value: T): String =
+        fromJson(PrettyPersistedJson.encodeToString(serializer, value))
+
+    fun <T> decode(serializer: KSerializer<T>, content: String): T =
+        PrettyPersistedJson.decodeFromString(serializer, nativeConvert(content, marshal = false))
+
+    fun fromJson(json: String): String = nativeConvert(json, marshal = true)
+
+    fun dumpMap(value: Map<String, Any?>): String = fromJson(toJsonElement(value).toString())
 
     @Suppress("UNCHECKED_CAST")
     fun loadMap(content: String): Map<String, Any?> {
@@ -62,13 +49,12 @@ object YamlCodec {
         return loaded as Map<String, Any?>
     }
 
-    fun dumpValue(value: Any?): String = Dump(dumpSettings).dumpToString(normalizeYamlValue(value))
-
-    fun loadValue(content: String): Any? = normalizeYamlValue(Load(loadSettings).loadFromString(content))
+    fun loadValue(content: String): Any? =
+        toYamlNode(PersistedJson.parseToJsonElement(nativeConvert(content, marshal = false)))
 
     fun validate(content: String) {
         if (content.isBlank()) return
-        Load(loadSettings).loadFromString(content)
+        nativeConvert(content, marshal = false)
     }
 
     private fun toYamlNode(element: JsonElement): Any? =
@@ -107,18 +93,5 @@ object YamlCodec {
             is Double -> JsonPrimitive(value)
             is Number -> JsonPrimitive(value.toDouble())
             else -> JsonPrimitive(value.toString())
-        }
-
-    private fun normalizeYamlValue(value: Any?): Any? =
-        when (value) {
-            null -> null
-            is Map<*, *> ->
-                LinkedHashMap<String, Any?>().apply {
-                    value.forEach { (key, childValue) -> put(key.toString(), normalizeYamlValue(childValue)) }
-                }
-
-            is Iterable<*> -> value.map(::normalizeYamlValue)
-            is Array<*> -> value.map(::normalizeYamlValue)
-            else -> value
         }
 }

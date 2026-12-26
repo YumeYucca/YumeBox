@@ -21,6 +21,10 @@
 package com.github.yumeyucca.yumebox.runtime.service.session
 
 import com.github.yumeyucca.yumebox.core.model.OverrideSpec
+import com.github.yumeyucca.yumebox.core.util.YamlCodec
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
 
 data class RuntimeSpec(
     val profileUuid: String,
@@ -31,10 +35,47 @@ data class RuntimeSpec(
     val passthrough: Boolean,
 )
 
+/** Read the fields needed by Android once. Never serialize this projection back over the profile. */
+class RuntimeProfile(val yaml: String) {
+    val fields = YamlCodec.decode(Fields.serializer(), yaml)
+
+    @Serializable
+    class Fields(
+        val tun: Switch? = null,
+        val dns: Switch? = null,
+        val listeners: List<Listener> = emptyList(),
+        @SerialName("proxy-groups") val groups: List<Group> = emptyList(),
+        @SerialName("proxy-providers") val proxyProviders: Map<String, Provider> = emptyMap(),
+        @SerialName("rule-providers") val ruleProviders: Map<String, Provider> = emptyMap(),
+        @SerialName("external-controller") val controller: String = "",
+        @SerialName("external-controller-unix") val unix: String = "",
+        @SerialName("external-controller-ipc") val ipc: String = "",
+        val secret: String = "",
+        @SerialName("mixed-port") val mixedPort: Int = 0,
+        val port: Int = 0,
+    ) {
+        val httpProxyPort: Int?
+            get() = mixedPort.takeIf { it in 1..65535 } ?: port.takeIf { it in 1..65535 }
+    }
+
+    @Serializable class Switch(val enable: Boolean = false)
+
+    @Serializable class Listener(val type: String = "")
+
+    @Serializable class Group(val name: JsonPrimitive? = null)
+
+    @Serializable
+    class Provider(
+        val type: String = "",
+        val path: String = "",
+        val format: String = "",
+    )
+}
+
 /** A spec together with its one compile result; everything downstream reuses this YAML. */
 class LoadedRuntime(
     val spec: RuntimeSpec,
-    val config: String,
+    val config: RuntimeProfile,
 )
 
 /** Only the document goes to the editor. The launch spec also contains the age identity. */

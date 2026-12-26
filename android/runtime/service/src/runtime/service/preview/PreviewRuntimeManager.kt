@@ -41,6 +41,7 @@ import com.github.yumeyucca.yumebox.runtime.service.core.PreviewCoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.profile.ImportedDao
 import com.github.yumeyucca.yumebox.runtime.service.session.CompiledConfigPipeline
+import com.github.yumeyucca.yumebox.runtime.service.session.RuntimeProfile
 import com.github.yumeyucca.yumebox.runtime.service.session.SessionRuntimeSpecFactory
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
@@ -162,7 +163,7 @@ class PreviewRuntimeManager(
                         requestGeneration = generation.incrementAndGet()
                         delayOverlay.clear()
                         _slot.value = null
-                        process.start(compiled.finalYaml, spec.profileDir, channel)
+                        process.start(RuntimeProfile(compiled.finalYaml), spec.profileDir, channel)
                         if (generation.get() != requestGeneration) {
                             process.stop()
                             return@withLock

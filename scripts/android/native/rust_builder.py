@@ -30,6 +30,30 @@ class RustBuilder:
 
     def build_for_abi(self, abi: str) -> None:
         print(f"[building] Building for {abi} (Rust)...")
+        # Mihomo's common/yaml is a thin wrapper around go.yaml.in/yaml/v3. Keep this
+        # library independent of the selected kernel (including non-Go kernels).
+        yaml_dir = self.root / "build/native/yaml" / abi
+        yaml_dir.mkdir(parents=True, exist_ok=True)
+        yaml_library = yaml_dir / "libprofileyaml.so"
+        result = execute_command(
+            [
+                "go", "build", "-trimpath", "-mod=readonly", "-buildmode=c-shared",
+                # A kernel shell may dlclose liboverride; Go's runtime threads must remain mapped.
+                "-ldflags", "-s -w -extldflags=-Wl,-soname,libprofileyaml.so,-z,nodelete",
+                "-o", str(yaml_library), "./cmd/yaml",
+            ],
+            working_dir=self.root / "lib/native/yaml",
+            environment={
+                "CGO_ENABLED": "1",
+                "GOOS": "android",
+                "GOARCH": "arm64",
+                "CC": str(self.ndk_tools.get_clang_path(abi)),
+                "GOCACHE": str(self.root / "build/go-cache"),
+            },
+            stderr_is_error=False,
+        )
+        if not result.success:
+            raise RuntimeError(f"[YAML] Failed to build {abi}: {command_failure(result)}")
         ndk_dir = str(self.ndk_tools.ndk_dir)
         # Honor the caller-selected toolchain. CI's fixed nightly date is defined in
         # reusable-build-native-abi.yml and updated only after Boa Android validation.
@@ -44,6 +68,7 @@ class RustBuilder:
             working_dir=self.source_dir,
             environment={
                 "RUSTUP_TOOLCHAIN": toolchain,
+                "PROFILE_YAML_LIB_DIR": str(yaml_dir),
                 "RUSTFLAGS": "-Cpanic=unwind -C link-arg=-Wl,-soname,liboverride.so",
                 "ANDROID_NDK_HOME": ndk_dir,
                 "ANDROID_NDK_ROOT": ndk_dir,
@@ -61,4 +86,5 @@ class RustBuilder:
         destination = self.root / "jniLibs" / abi / "liboverride.so"
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(source_lib.read_bytes())
+        destination.with_name(yaml_library.name).write_bytes(yaml_library.read_bytes())
         print(f"[Rust] Copied to {destination}")

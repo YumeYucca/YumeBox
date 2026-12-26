@@ -1,4 +1,4 @@
-//! JNI surface bound to the Kotlin `Compiler` object.
+//! JNI surface for the Kotlin compiler and YAML codec.
 //!
 //! The exported symbol names are part of the app's contract — see
 //! `core/src/core/bridge/Compiler.kt`. Do not rename them.
@@ -15,6 +15,31 @@ use crate::compiler::result::{
 };
 use crate::compiler::{compile_raw_request, compile_request};
 use crate::model::CompileRequest;
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_util_YamlCodec_nativeConvert<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    _codec: JObject<'local>,
+    input: JString<'local>,
+    marshal: jni::sys::jboolean,
+) -> jstring {
+    env.with_env(|env| {
+        let input = input.try_to_string(env)?;
+        match crate::engine::yaml::bridge::convert(&input, marshal != jni::sys::JNI_FALSE) {
+            Ok(output) => Ok::<_, jni::errors::Error>(env.new_string(output)?.into_raw()),
+            Err(message) => {
+                env.throw_new(
+                    jni::jni_str!("java/lang/IllegalArgumentException"),
+                    jni::strings::JNIString::from(message),
+                )?;
+                Ok(std::ptr::null_mut())
+            }
+        }
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
 
 // Full compile (write_output = false): returns CompileResult{finalYaml,...}. This is the compiler
 // seam for the out-of-process core — the app compiles here and streams finalYaml to the core; there

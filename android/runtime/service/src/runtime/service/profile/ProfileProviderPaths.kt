@@ -30,6 +30,7 @@ import com.github.yumeyucca.yumebox.core.runtime.profileProviderScopeDir
 import com.github.yumeyucca.yumebox.core.util.PersistedJson
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.runtime.service.session.CompiledConfigPipeline
+import com.github.yumeyucca.yumebox.runtime.service.session.RuntimeProfile
 import java.io.File
 import java.security.MessageDigest
 import java.util.*
@@ -42,17 +43,9 @@ internal data class ExternalProvider(
     val headers: List<Pair<String, String>>,
 )
 
-internal data class ProviderDiscovery(
-    val providers: List<ExternalProvider>,
-    /** YAML parse failed and text-scan recovered providers (headers may be incomplete). */
-    val usedTextScan: Boolean,
-)
-
 private val providerPathPrefixes = setOf("providers", "provider", "clash", "ruleset", "rules", "proxies")
 
 internal val HTTP_URL_IN_TEXT = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
-
-private val PROVIDER_ENTRY_NAME = Regex("""^([^:#{}\[\]]+)\s*:$""")
 
 /** Resolve provider URLs, headers and cache locations from the same explicit chain as launch. */
 internal fun providerProfile(
@@ -81,31 +74,28 @@ internal fun providerProfile(
     return result.finalYaml
 }
 
-private val FILE_VEHICLE = Regex("""(?i)\btype['"]?\s*:\s*['"]?file\b""")
-
 /** Uploads must resolve to the same private binding as the shell, never an arbitrary profile path. */
-internal fun fileProviderPaths(finalYaml: String, profileDir: File, passthroughHome: File?): Map<String, String> {
-    if (!finalYaml.contains("-providers") || !FILE_VEHICLE.containsMatchIn(finalYaml)) return emptyMap()
-    val root = parseConfigMap(finalYaml) ?: return emptyMap()
+internal fun fileProviderPaths(
+    config: RuntimeProfile.Fields,
+    profileDir: File,
+    passthroughHome: File?,
+): Map<String, String> {
+    if (config.proxyProviders.isEmpty() && config.ruleProviders.isEmpty()) return emptyMap()
     val out = linkedMapOf<String, String>()
     listOf(
-            "proxy-providers" to PROXY_PROVIDER_SCOPE,
-            "rule-providers" to RULE_PROVIDER_SCOPE,
+            config.proxyProviders to PROXY_PROVIDER_SCOPE,
+            config.ruleProviders to RULE_PROVIDER_SCOPE,
         )
-        .forEach { (field, scope) ->
-            val definitions = root[field] as? Map<*, *> ?: return@forEach
-            for ((rawName, rawDefinition) in definitions) {
-                val name = rawName?.toString()?.trim().orEmpty()
-                val definition = rawDefinition as? Map<*, *> ?: continue
-                if (name.isEmpty()) continue
-                if (!definition["type"]?.toString().equals("file", ignoreCase = true)) continue
-                val path = definition["path"]?.toString()?.trim()?.takeIf(String::isNotEmpty) ?: continue
+        .forEach { (definitions, scope) ->
+            for ((name, definition) in definitions) {
+                if (name.isBlank() || !definition.type.equals("file", ignoreCase = true)) continue
+                val path = definition.path.trim().takeIf(String::isNotEmpty) ?: continue
                 val base = profileProviderScopeDir(profileDir, scope)
                 val target =
                     if (passthroughHome != null) {
                         passthroughHome.resolve(path).normalize()
                     } else {
-                        val mrs = scope == RULE_PROVIDER_SCOPE && definition["format"]?.toString().equals("mrs", true)
+                        val mrs = scope == RULE_PROVIDER_SCOPE && definition.format.equals("mrs", true)
                         val format = if (mrs) "mrs" else "yaml"
                         base.resolve(providerRelativePath(path, "", format, base))
                     }
@@ -121,35 +111,12 @@ internal fun collectDownloadableProviders(
     configText: String,
     stagingDir: File,
     profileDir: File,
-): ProviderDiscovery {
-    val root = parseConfigMap(configText)
-    val fromYaml =
-        if (root != null) {
-            collectProvidersFromRoot(root, stagingDir, profileDir)
-        } else {
-            emptyList()
-        }
-    if (fromYaml.isNotEmpty()) {
-        return ProviderDiscovery(
-            providers = fromYaml,
-            usedTextScan = false,
-        )
-    }
-
-    val fromScan = collectProvidersByTextScan(configText, stagingDir, profileDir)
-    if (fromScan.isNotEmpty()) {
-        Timber.w(
-            "YAML map parse found 0 providers; text scan recovered %d downloadable providers",
-            fromScan.size,
-        )
-    }
-    return ProviderDiscovery(
-        providers = fromScan,
-        usedTextScan = fromScan.isNotEmpty(),
-    )
+): List<ExternalProvider> {
+    val root = parseConfigMap(configText) ?: return emptyList()
+    return collectProvidersFromRoot(root, stagingDir, profileDir)
 }
 
-internal fun parseConfigMap(content: String): Map<String, Any?>? = runCatching {
+private fun parseConfigMap(content: String): Map<String, Any?>? = runCatching {
     val loaded = YamlCodec.loadMap(content)
     loaded.takeIf { it.isNotEmpty() }
 }
@@ -218,145 +185,6 @@ private fun buildExternalProvider(
         target = target,
         headers = providerHeaders(definition),
     )
-}
-
-/**
- * Last-resort extractor when SnakeYAML cannot load the document as a map (merge keys / odd tags). Walks proxy-providers
- * / rule-providers blocks and pulls `url:` / simple `header:` entries.
- */
-private fun collectProvidersByTextScan(
-    configText: String,
-    stagingDir: File,
-    profileDir: File,
-): List<ExternalProvider> {
-    val out = linkedMapOf<String, ExternalProvider>()
-    listOf(
-            "proxy-providers" to PROXY_PROVIDER_SCOPE,
-            "rule-providers" to RULE_PROVIDER_SCOPE,
-        )
-        .forEach { (field, scope) ->
-            val section = extractTopLevelSection(configText, field) ?: return@forEach
-            var currentName: String? = null
-            var currentUrl: String? = null
-            var currentPath: String? = null
-            var currentFormat: String? = null
-            var currentType: String? = null
-            var currentHeaders = mutableListOf<Pair<String, String>>()
-            var inHeader = false
-            var headerBaseIndent = -1
-            var headerKey: String? = null
-
-            fun flush() {
-                val name = currentName?.trim().orEmpty()
-                val url = currentUrl.orEmpty().trim().trim('"', '\'').trim()
-                val type = currentType.orEmpty().trim()
-                if (name.isNotEmpty() && url.isHttpUrl() && !type.equals("inline", true)) {
-                    val extension =
-                        if (scope == RULE_PROVIDER_SCOPE && currentFormat?.equals("mrs", ignoreCase = true) == true) {
-                            "mrs"
-                        } else {
-                            "yaml"
-                        }
-                    val relative =
-                        providerRelativePath(
-                            path = currentPath.orEmpty(),
-                            url = url,
-                            extension = extension,
-                            profileProviderDir = profileProviderScopeDir(profileDir, scope),
-                        )
-                    val target = profileProviderScopeDir(stagingDir, scope).resolve(relative)
-                    out["$scope:$name"] =
-                        ExternalProvider(
-                            name = name,
-                            url = url,
-                            target = target,
-                            headers = currentHeaders.toList(),
-                        )
-                }
-                currentUrl = null
-                currentPath = null
-                currentFormat = null
-                currentType = null
-                currentHeaders = mutableListOf()
-                inHeader = false
-                headerBaseIndent = -1
-                headerKey = null
-            }
-
-            section.lineSequence().forEach { rawLine ->
-                val line = rawLine.trimEnd()
-                val indent = line.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) 0 else it }
-                val content = line.trim()
-                if (content.isEmpty() || content.startsWith("#")) return@forEach
-
-                if (inHeader && indent <= headerBaseIndent && !content.startsWith("-")) {
-                    inHeader = false
-                    headerBaseIndent = -1
-                    headerKey = null
-                }
-
-                val nameMatch = PROVIDER_ENTRY_NAME.find(content)
-                if (indent <= 2 && nameMatch != null && !content.contains(": ") && content.endsWith(":")) {
-                    flush()
-                    currentName = nameMatch.groupValues[1].trim().trim('"', '\'')
-                    return@forEach
-                }
-                if (currentName == null) return@forEach
-
-                if (inHeader) {
-                    when {
-                        content.startsWith("-") -> {
-                            val value = content.removePrefix("-").trim().trim('"', '\'')
-                            val key = headerKey
-                            if (!key.isNullOrBlank() && value.isNotBlank()) {
-                                currentHeaders += key to value
-                            }
-                        }
-                        content.contains(':') -> {
-                            val kv = content.split(":", limit = 2)
-                            val key = kv[0].trim().trim('"', '\'')
-                            val value = kv.getOrNull(1)?.trim()?.trim('"', '\'')?.trim().orEmpty()
-                            if (key.isNotBlank()) {
-                                headerKey = key
-                                if (value.isNotBlank()) {
-                                    currentHeaders += key to value
-                                }
-                            }
-                        }
-                    }
-                    return@forEach
-                }
-
-                val kv = content.split(":", limit = 2)
-                if (kv.size != 2) return@forEach
-                val key = kv[0].trim()
-                val value = kv[1].trim().trim('"', '\'')
-                when (key) {
-                    "url" -> currentUrl = value
-                    "path" -> currentPath = value
-                    "format" -> currentFormat = value
-                    "type" -> currentType = value
-                    "header" -> {
-                        inHeader = true
-                        headerBaseIndent = indent
-                        headerKey = null
-                        if (value.isNotBlank() && value != "|" && value != ">") {
-                            Timber.d("text-scan header inline value ignored for %s", currentName)
-                        }
-                    }
-                }
-            }
-            flush()
-        }
-    return out.values.toList()
-}
-
-private fun extractTopLevelSection(configText: String, key: String): String? {
-    val header = Regex("^$key\\s*:\\s*(?:#.*)?$", RegexOption.MULTILINE).find(configText) ?: return null
-    val start = header.range.last + 1
-    val rest = configText.substring(start)
-    val nextTop = Regex("^[A-Za-z0-9_.-]+\\s*:", RegexOption.MULTILINE).find(rest)
-    return if (nextTop == null) rest else rest.substring(0, nextTop.range.first)
 }
 
 @Suppress("UNCHECKED_CAST")

@@ -85,13 +85,12 @@ private suspend fun fetchExternalProvidersInner(
         )
     )
 
-    val discovery =
+    val providers =
         collectDownloadableProviders(
             configText = configText,
             stagingDir = stagingDir,
             profileDir = profileDir,
         )
-    val providers = discovery.providers
 
     if (providers.isEmpty()) {
         val declaresProviders = configText.contains("proxy-providers") || configText.contains("rule-providers")
@@ -116,16 +115,14 @@ private suspend fun fetchExternalProvidersInner(
             attempted = 0,
             failedNames = emptyList(),
             discoveryAnomaly = anomaly,
-            headerDegraded = false,
         )
     }
 
     Timber.i(
-        "Prefetching %d external providers staging=%s profileDir=%s textScan=%s",
+        "Prefetching %d external providers staging=%s profileDir=%s",
         providers.size,
         stagingDir,
         profileDir,
-        discovery.usedTextScan,
     )
 
     val failedNames = mutableListOf<String>()
@@ -177,7 +174,6 @@ private suspend fun fetchExternalProvidersInner(
         attempted = providers.size,
         failedNames = failedNames.toList(),
         discoveryAnomaly = false,
-        headerDegraded = discovery.usedTextScan,
     )
 }
 

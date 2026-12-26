@@ -26,7 +26,6 @@ import android.net.IpPrefix
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
-import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
@@ -70,10 +69,7 @@ class VpnTunTransport(
     private fun openTunnel(runtime: LoadedRuntime): VpnTunnel =
         with(vpnService.Builder()) {
             val passthrough = runtime.spec.passthrough
-            val hijackDns =
-                !passthrough &&
-                    settings.dnsHijack.value &&
-                    (YamlCodec.loadMap(runtime.config)["dns"] as? Map<*, *>)?.get("enable") == true
+            val hijackDns = !passthrough && settings.dnsHijack.value && runtime.config.fields.dns?.enable == true
             val ipv6 = settings.enableIPv6.value
             addAddress(TUN_GATEWAY, TUN_SUBNET_PREFIX)
             if (ipv6) addAddress(TUN_GATEWAY6, TUN_SUBNET_PREFIX6)
@@ -105,7 +101,7 @@ class VpnTunTransport(
             if (settings.allowBypass.value) allowBypass()
             setMetered(false)
             if (!passthrough && settings.systemProxy.value) {
-                httpProxyPort(runtime.config)?.let { port ->
+                runtime.config.fields.httpProxyPort?.let { port ->
                     setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port, httpProxyExclusionList))
                 }
             }
@@ -188,20 +184,6 @@ class VpnTunTransport(
             }
         }
     }
-
-    /** The core's HTTP proxy port from the compiled config (mixed-port preferred, else http port). */
-    private fun httpProxyPort(config: String): Int? =
-        portFromConfig(config, "mixed-port") ?: portFromConfig(config, "port")
-
-    private fun portFromConfig(config: String, key: String): Int? =
-        config
-            .lineSequence()
-            .map(String::trimStart)
-            .firstOrNull { it.startsWith("$key:") }
-            ?.substringAfter("$key:")
-            ?.trim()
-            ?.toIntOrNull()
-            ?.takeIf { it in 1..65535 }
 
     /** Blocking: SIGTERM with a grace period, then SIGKILL. */
     fun stop() {

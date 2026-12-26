@@ -27,6 +27,7 @@ import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.ProxyGroup
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
+import com.github.yumeyucca.yumebox.runtime.service.session.RuntimeProfile
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
 import com.github.yumeyucca.yumebox.runtime.transport.CoreController
 import java.io.File
@@ -46,7 +47,7 @@ class PreviewCoreProcess(
     private var endpoint: CoreEndpoint? = null
 
     fun start(
-        config: String,
+        config: RuntimeProfile,
         profileDir: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
     ): Unit = CoreProcess.withLifecycleLock {
@@ -61,7 +62,7 @@ class PreviewCoreProcess(
             val plan =
                 prepareControllerPlan(
                     sockFile = sockFile,
-                    config = config,
+                    config = config.fields,
                     channel = controlChannel,
                     shellAbi = artifacts.activeKernelShellAbi(context),
                     owner = RuntimeOwner.Preview,
@@ -71,14 +72,14 @@ class PreviewCoreProcess(
                     "--home",
                     home.absolutePath,
                     *plan.args.toTypedArray(),
-                    *artifacts.hostArguments(context, profileDir, config, preview = true),
+                    *artifacts.hostArguments(context, profileDir, config.yaml, preview = true),
                     "--mode",
                     "preview",
                 )
             val proc = spawn(home, workdir, args)
             try {
                 Channel(proc.channelFd).use { channel ->
-                    val bytes = config.toByteArray(Charsets.UTF_8)
+                    val bytes = config.yaml.toByteArray(Charsets.UTF_8)
                     var offset = 0
                     while (offset < bytes.size) {
                         val length = minOf(CHUNK, bytes.size - offset)

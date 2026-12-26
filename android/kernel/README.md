@@ -33,7 +33,7 @@ python ../scripts/android/native-build.py --core --channel concord
 # Full build for one channel (all native libs + Geo)
 python ../scripts/android/native-build.py --all --channel alpha
 
-# Build only non-core components; no kernel selection needed
+# Build only non-core components; --rust also builds the Go YAML library (Go 1.27 and the NDK).
 python ../scripts/android/native-build.py --shell --rust --compat --loader --geo
 
 # Clean build outputs
@@ -45,6 +45,7 @@ python -m unittest discover -s kernel/tests -v
 
 ## Native build layout
 
+- The app, override compiler, and preview shell use `go.yaml.in/yaml/v3`, the same library [Mihomo calls](https://github.com/MetaCubeX/mihomo/blob/Alpha/common/yaml/yaml.go). Keep `lib/native/yaml/go.mod` aligned with the version selected by `go list -m go.yaml.in/yaml/v3` in `kernel/adapters/mihomo`. The [kernel's typed config decoder](https://github.com/MetaCubeX/mihomo/blob/Alpha/config/config.go) still owns defaults and runtime validation.
 - `../scripts/android/native-build.py` is the local entry point; `--channel <id>` selects a channel from `kernel/channels.json`, `--runtime <name>` selects an adapter by runtime (`mihomo`, `concord`, `clash-rs`, `meow-rs`). They are mutually exclusive, and a build that includes `--core` / `--all` / no component flags fails if neither is given.
 - Each channel's built core is staged to `jniLibs/arm64-v8a/libmihomocore.so` (the fixed runtime file name the app loads) and archived separately under `build/native/kernels/<channel id>/` with `arm64-v8a/libmihomocore.so`, `kernel.properties` (`kernel.channel`, `kernel.runtime`, `kernel.library`) and `core-version.properties`. Nothing is implicitly selected among multiple built kernels; the last written core wins unless you replace `jniLibs/arm64-v8a/libmihomocore.so` from the desired archive before packaging.
 - `python ../scripts/android/sync_kernel.py <channel>` also requires an explicit channel id.

@@ -26,7 +26,6 @@ fun buildPresetTemplateYaml(selection: OverridePresetTemplateSelection): String 
     val document = buildPresetTemplateDocument(selection)
     val yamlContent = YamlCodec.dumpMap(document)
     try {
-        YamlCodec.validate(yamlContent)
         YamlCodec.loadMap(yamlContent)
     } catch (error: Throwable) {
         throw IllegalStateException(

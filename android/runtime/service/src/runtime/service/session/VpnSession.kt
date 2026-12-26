@@ -22,7 +22,6 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.net.VpnService
 import android.os.SystemClock
-import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
@@ -55,7 +54,7 @@ internal class VpnSession(
     @Volatile private var loaded: LoadedRuntime? = null
 
     val loadedConfig: ProfileRuntimeConfig?
-        get() = loaded?.let { ProfileRuntimeConfig(it.spec.profileUuid, it.config) }
+        get() = loaded?.let { ProfileRuntimeConfig(it.spec.profileUuid, it.config.yaml) }
 
     val isPassthrough: Boolean
         get() = loaded?.spec?.passthrough == true
@@ -70,14 +69,11 @@ internal class VpnSession(
     }
 
     private suspend fun compileVpn(spec: RuntimeSpec): LoadedRuntime {
-        val config = pipeline.compile(spec).finalYaml
-        if ("listeners" in config) {
-            val listeners = YamlCodec.loadMap(config)["listeners"] as? List<*>
-            listeners?.forEach {
-                when ((it as? Map<*, *>)?.get("type")) {
-                    "tun" -> error("VPN already owns the TUN device; remove the named TUN listener")
-                    "ebpf" -> error("An eBPF listener requires eBPF mode")
-                }
+        val config = RuntimeProfile(pipeline.compile(spec).finalYaml)
+        config.fields.listeners.forEach {
+            when (it.type) {
+                "tun" -> error("VPN already owns the TUN device; remove the named TUN listener")
+                "ebpf" -> error("An eBPF listener requires eBPF mode")
             }
         }
         return LoadedRuntime(spec, config)
@@ -129,7 +125,9 @@ internal class VpnSession(
     }
 
     private suspend fun awaitReady(runtime: LoadedRuntime) {
-        val expectedGroups by lazy { pipeline.extractProxyGroupNames(runtime.config) }
+        val expectedGroups by lazy {
+            runtime.config.fields.groups.mapNotNull { it.name?.content?.trim()?.takeIf(String::isNotEmpty) }
+        }
         var controllerAnswered = false
         ControllerReadiness.await(
             ensureAlive = {

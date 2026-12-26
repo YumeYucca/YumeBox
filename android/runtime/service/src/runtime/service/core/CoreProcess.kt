@@ -34,7 +34,7 @@ import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
-import com.github.yumeyucca.yumebox.core.util.YamlCodec
+import com.github.yumeyucca.yumebox.runtime.service.session.RuntimeProfile
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
@@ -125,7 +125,7 @@ internal class LocalControllerSocketFactory(
 
 internal fun prepareControllerPlan(
     sockFile: File,
-    config: String,
+    config: RuntimeProfile.Fields,
     channel: ControlChannel,
     shellAbi: Int,
     owner: RuntimeOwner,
@@ -134,11 +134,7 @@ internal fun prepareControllerPlan(
     kernelRuntime: String = "mihomo",
 ): ControllerLaunchPlan {
     val allowHttp = shellAbi >= 3 && owner != RuntimeOwner.Preview
-    val rawConfig = if (passthrough) runCatching { YamlCodec.loadMap(config) }.getOrNull() else null
-    val configuredAddress =
-        if (!allowHttp) null
-        else if (passthrough) (rawConfig?.get("external-controller") as? String)?.takeIf(String::isNotBlank)
-        else controllerAddressFromConfig(config)
+    val configuredAddress = config.controller.takeIf { allowHttp && it.isNotBlank() }
     // Keep the fallback ready so a denied IPC connection does not require restarting the root daemon.
     val autoHttp =
         !passthrough &&
@@ -149,23 +145,17 @@ internal fun prepareControllerPlan(
         if (autoHttp) {
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { "127.0.0.1:${it.localPort}" }
         } else configuredAddress
-    val secret =
-        when {
-            autoHttp -> UUID.randomUUID().toString()
-            passthrough -> rawConfig?.get("secret")?.toString().orEmpty()
-            else -> controllerSecretFromConfig(config)
-        }
-    val unixControllerKey =
-        when (kernelRuntime) {
-            "clash-rs" -> "external-controller-ipc"
-            "concord" -> null
-            else -> "external-controller-unix"
-        }
+    val secret = if (autoHttp) UUID.randomUUID().toString() else config.secret
     val configuredSocket =
-        unixControllerKey
-            ?.let { rawConfig?.get(it) as? String }
-            ?.takeIf(String::isNotBlank)
-            ?.let { path -> File(path).let { if (it.isAbsolute) it else sockFile.parentFile?.resolve(path) } }
+        if (passthrough) {
+            when (kernelRuntime) {
+                "clash-rs" -> config.ipc
+                "concord" -> null
+                else -> config.unix
+            }
+                ?.takeIf(String::isNotBlank)
+                ?.let { path -> File(path).let { if (it.isAbsolute) it else sockFile.parentFile?.resolve(path) } }
+        } else null
     val sockPath = (configuredSocket ?: sockFile).absolutePath
 
     val args = buildList {
@@ -241,7 +231,7 @@ class CoreProcess(
      * and this VPN cannot hold a tunnel at the same time.
      */
     fun startVpn(
-        config: String,
+        config: RuntimeProfile,
         profileDir: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
         passthrough: Boolean = false,
@@ -259,7 +249,7 @@ class CoreProcess(
         tunFd: Int,
         gateway: String,
         dns: String,
-        config: String,
+        config: RuntimeProfile,
         profileDir: String,
         controlChannel: ControlChannel,
         passthrough: Boolean,
@@ -269,16 +259,16 @@ class CoreProcess(
             val plan =
                 prepareControllerPlan(
                     sockFile = File(home, SOCK),
-                    config = config,
+                    config = config.fields,
                     channel = controlChannel,
                     shellAbi = artifacts.activeKernelShellAbi(context),
                     owner = RuntimeOwner.VpnService,
-                    fileProviders = fileProviderPaths(config, File(profileDir), home.takeIf { passthrough }),
+                    fileProviders = fileProviderPaths(config.fields, File(profileDir), home.takeIf { passthrough }),
                     passthrough = passthrough,
                     kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
                 )
 
-            val bindings = if (passthrough) emptyArray() else artifacts.hostArguments(context, profileDir, config)
+            val bindings = if (passthrough) emptyArray() else artifacts.hostArguments(context, profileDir, config.yaml)
             val tunOptions = if (dns.isEmpty()) emptyArray() else arrayOf("--dns", dns)
             val args =
                 arrayOf(
@@ -309,7 +299,7 @@ class CoreProcess(
                 var ownershipRpcStarted = false
                 try {
                     val write = writer.submit {
-                        val bytes = config.toByteArray(Charsets.UTF_8)
+                        val bytes = config.yaml.toByteArray(Charsets.UTF_8)
                         var offset = 0
                         while (offset < bytes.size) {
                             val len = minOf(CHUNK, bytes.size - offset)
@@ -554,7 +544,7 @@ class CoreProcess(
      */
     fun startRoot(
         mode: String,
-        config: String,
+        config: RuntimeProfile,
         profileUuid: String,
         managedTun: String?,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
@@ -569,7 +559,7 @@ class CoreProcess(
 
     private fun launchRoot(
         mode: String,
-        config: String,
+        config: RuntimeProfile,
         profileUuid: String,
         managedTun: String?,
         controlChannel: ControlChannel,
@@ -580,11 +570,11 @@ class CoreProcess(
         val plan =
             prepareControllerPlan(
                 sockFile = File(home, SOCK),
-                config = config,
+                config = config.fields,
                 channel = controlChannel,
                 shellAbi = artifacts.activeKernelShellAbi(context),
                 owner = RuntimeOwner.RootDaemon,
-                fileProviders = fileProviderPaths(config, profileDir, home.takeIf { passthrough }),
+                fileProviders = fileProviderPaths(config.fields, profileDir, home.takeIf { passthrough }),
                 passthrough = passthrough,
                 kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
             )
@@ -598,7 +588,7 @@ class CoreProcess(
         val logFile = File(home, CORE_LOG).absolutePath
         val controllerFlags = buildList {
             addAll(plan.args)
-            if (!passthrough) addAll(artifacts.hostArguments(context, profileDir.absolutePath, config))
+            if (!passthrough) addAll(artifacts.hostArguments(context, profileDir.absolutePath, config.yaml))
             if (managedTun != null) {
                 add("--managed-tun")
                 add(managedTun)
@@ -621,7 +611,7 @@ class CoreProcess(
             error("root core launch failed (success=${result.isSuccess} out=${result.out})")
         }
 
-        val configBytes = config.toByteArray(Charsets.UTF_8)
+        val configBytes = config.yaml.toByteArray(Charsets.UTF_8)
         var writeFailure: Throwable? = null
         val writer = Thread {
             runCatching {

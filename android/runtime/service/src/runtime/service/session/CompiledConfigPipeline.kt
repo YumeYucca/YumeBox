@@ -37,7 +37,6 @@ import com.github.yumeyucca.yumebox.runtime.service.profile.isAgeEncryptedSource
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 class CompiledConfigPipeline(private val context: Context) {
@@ -84,19 +83,11 @@ class CompiledConfigPipeline(private val context: Context) {
                 CompileResult(
                     success = true,
                     fingerprint = result.fingerprint,
-                    finalYaml = YamlCodec.dumpValue(YamlCodec.loadValue(result.configRaw)),
+                    finalYaml = YamlCodec.fromJson(result.configRaw),
                     warnings = result.warnings,
                 )
             }
         }
-
-    fun extractProxyGroupNames(finalYaml: String): List<String> = runCatching {
-        YamlCodec.decode(CompiledGroupConfig.serializer(), finalYaml)
-            .proxyGroups
-            .map { it.name.trim() }
-            .filter { it.isNotEmpty() }
-    }
-        .getOrDefault(emptyList())
 
     private fun buildRequest(spec: RuntimeSpec): CompileRequest {
         val profileDir = File(spec.profileDir)
@@ -133,13 +124,6 @@ class CompiledConfigPipeline(private val context: Context) {
         val extension = extension.lowercase().ifBlank { error("Override file missing extension") }
         return OverrideSpec(path = absolutePath, ext = extension)
     }
-
-    @Serializable
-    private data class CompiledGroupConfig(
-        @SerialName("proxy-groups") val proxyGroups: List<CompiledProxyGroup> = emptyList()
-    )
-
-    @Serializable private data class CompiledProxyGroup(val name: String = "")
 
     @Serializable
     private data class MetadataIndexPayload(

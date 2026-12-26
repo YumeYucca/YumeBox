@@ -12,6 +12,11 @@ use serde_yaml::{Mapping as YamlMapping, Value as YamlValue};
 use crate::compiler::schema::ordered_keys;
 use crate::model::SchemaId;
 
+pub(crate) fn encode_root(root: JsonValue) -> Result<String, String> {
+    let ordered = serde_json::to_string(&normalize_root(root)).map_err(|err| err.to_string())?;
+    crate::engine::yaml::stringify_json_to_yaml_string(&ordered)
+}
+
 pub fn normalize_root(value: JsonValue) -> YamlValue {
     normalize_object_with_schema(value, SchemaId::Root)
 }

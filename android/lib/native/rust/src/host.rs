@@ -10,7 +10,7 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 use sha2::{Digest, Sha256};
 
 use crate::compiler::fingerprint::hex_lower;
-use crate::compiler::normalize::normalize_root;
+use crate::compiler::normalize::encode_root;
 use crate::engine::yaml::yaml_to_json;
 use paths::{normalize_path, normalize_provider_path, profile_provider_path, runtime_home_dir};
 
@@ -19,14 +19,14 @@ const PROVIDER_FIELDS: [(&str, &str); 2] =
 
 pub fn prepare(yaml: &str, profile_dir: &Path, preview: bool) -> Result<String, String> {
     // Passthrough preview receives the original YAML, including unexpanded merge keys.
-    let mut root = yaml_to_json(yaml).map_err(|err| err.to_string())?;
+    let mut root = yaml_to_json(yaml)?;
     let object = root.as_object_mut().ok_or("expected a profile mapping")?;
     bind_providers(object, profile_dir);
     validate_provider_paths(object, profile_dir)?;
     if preview {
         isolate_preview(object);
     }
-    serde_yaml::to_string(&normalize_root(root)).map_err(|err| err.to_string())
+    encode_root(root)
 }
 
 /// # Safety

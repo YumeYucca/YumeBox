@@ -175,7 +175,10 @@ private fun packageLocked(
     additions["aboutlibraries.json"] = collectLicenses(root, compiled.runtimeCoordinates, maven)
     val nativeRoot = root.resolve("jniLibs/arm64-v8a")
     val shippedNative =
-        listOf("libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so", "libcompat.so", "libloader.so")
+        listOf(
+            "libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so",
+            "libprofileyaml.so", "libcompat.so", "libloader.so",
+        )
     val kernelChannel = request.getProperty("kernel.channel").orEmpty().trim()
     val kernelArchive = if (kernelChannel.isNotEmpty()) root.resolve("build/native/kernels/$kernelChannel") else null
     if (kernelArchive != null) {

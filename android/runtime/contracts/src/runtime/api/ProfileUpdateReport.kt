@@ -29,8 +29,6 @@ data class ProviderPrefetchReport(
     val failedNames: List<String> = emptyList(),
     /** Config text declares providers + http urls, but collector found zero downloadable items. */
     val discoveryAnomaly: Boolean = false,
-    /** Text-scan / incomplete header parse path; download may miss custom headers. */
-    val headerDegraded: Boolean = false,
 )
 
 /** Result of a successful profile update (main config committed). */
