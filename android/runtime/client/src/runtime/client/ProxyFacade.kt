@@ -166,12 +166,12 @@ class ProxyFacade(
                         }
                     },
                     onGroupTick = { groups.refreshSafely() },
-                    onTrafficTickExtra = { tick ->
+                    onTrafficTickExtra = { tick, nowRead, totalRead ->
                         if (
                             tick % RUNTIME_PAYLOAD_REFRESH_TICKS == 0 &&
                                 session.shouldRefreshRuntimePayload(groups.isGroupsEmpty())
                         ) {
-                            refreshAllSafely()
+                            refreshAllSafely(nowRead, totalRead)
                         }
                     },
                     onClearGroups = { reset -> groups.clear(reset) },
@@ -337,30 +337,38 @@ class ProxyFacade(
     }
 
     suspend fun refreshCurrentProfile() {
+        val snapshot = session.snapshotValue()
         if (isRemoteControllerActive()) {
-            session.setCurrentProfile(null)
+            session.setCurrentProfile(null, snapshot)
             return
         }
         bestEffort("Failed to refresh current profile") {
             session.connectBackend()
-            session.setCurrentProfile(gateway.profile().queryActive())
+            if (session.isCurrent(snapshot)) session.setCurrentProfile(gateway.profile().queryActive(), snapshot)
         }
     }
 
-    suspend fun refreshAll() {
+    suspend fun refreshAll() = refreshRuntimePayload(nowRead = false, totalRead = false)
+
+    private suspend fun refreshProfileAndGroups(snapshot: RuntimeSnapshot) {
         refreshCurrentProfile()
-        refreshProxyGroups()
-        queryTrafficNow()
-        queryTrafficTotal()
+        if (session.isCurrent(snapshot)) refreshProxyGroups()
+    }
+
+    private suspend fun refreshRuntimePayload(nowRead: Boolean, totalRead: Boolean) {
+        val snapshot = session.snapshotValue()
+        refreshProfileAndGroups(snapshot)
+        if (!nowRead && session.isCurrent(snapshot)) queryTrafficNow()
+        if (!totalRead && session.isCurrent(snapshot)) queryTrafficTotal()
     }
 
     private fun launchPreviewWarmup(): Job = scope.launch {
         bestEffort("Warm up proxy groups skipped") { refreshProxyGroups() }
     }
 
-    private suspend fun refreshAllSafely() {
+    private suspend fun refreshAllSafely(nowRead: Boolean = false, totalRead: Boolean = false) {
         if (!session.snapshotValue().servesNodes) return
-        bestEffort("Refresh runtime data skipped") { refreshAll() }
+        bestEffort("Refresh runtime data skipped") { refreshRuntimePayload(nowRead, totalRead) }
     }
 
     private suspend fun refreshPreviewStateSafely() {

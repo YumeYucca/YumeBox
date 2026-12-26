@@ -86,17 +86,22 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
             scope = scope,
             isRunning = { _runtimeSnapshot.value.running },
             onTrafficTick = { tick ->
+                val snapshot = snapshotValue()
+                var nowRead = false
+                var totalRead = false
                 runCatching {
                     queryTrafficNow(deps.queryTrafficNowAction)
-                    if (tick % TRAFFIC_TOTAL_POLL_TICKS == 0) {
+                    nowRead = true
+                    if (tick % TRAFFIC_TOTAL_POLL_TICKS == 0 && isCurrent(snapshot)) {
                         queryTrafficTotal(deps.queryTrafficTotalAction)
+                        totalRead = true
                     }
                 }
                     .onFailure { error ->
                         if (error is CancellationException) throw error
                         Timber.d(error, "Traffic polling skipped")
                     }
-                deps.onTrafficTickExtra(tick)
+                if (isCurrent(snapshot)) deps.onTrafficTickExtra(tick, nowRead, totalRead)
             },
             onGroupTick = { deps.onGroupTick() },
             pollingTimers = deps.pollingTimers,
@@ -150,6 +155,11 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
 
     fun snapshotValue(): RuntimeSnapshot = _runtimeSnapshot.value
 
+    fun isCurrent(snapshot: RuntimeSnapshot): Boolean {
+        val current = snapshotValue()
+        return current.owner == snapshot.owner && current.generation == snapshot.generation
+    }
+
     private fun publishSnapshot(snapshot: RuntimeSnapshot) {
         _runtimeSnapshot.value = snapshot
     }
@@ -173,7 +183,8 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
         _trafficTotal.value = 0L
     }
 
-    suspend fun setCurrentProfile(profile: Profile?) = operationMutex.withLock {
+    suspend fun setCurrentProfile(profile: Profile?, expected: RuntimeSnapshot? = null) = operationMutex.withLock {
+        if (expected != null && !isCurrent(expected)) return@withLock
         if (profile != null && isRemoteControllerActive()) return@withLock
         _currentProfile.value = profile
         _runtimeSnapshot.update { snapshot ->
@@ -360,13 +371,17 @@ internal class RuntimeSession(private val deps: RuntimeSessionDeps) {
         target: MutableStateFlow<Long>,
         query: suspend () -> Long,
     ): Long {
-        if (!_runtimeSnapshot.value.running) {
+        val snapshot = snapshotValue()
+        if (!snapshot.running) {
             target.value = 0L
             return 0L
         }
         val traffic = query()
-        target.value = traffic
-        updateTrafficReady()
+        operationMutex.withLock {
+            if (!isCurrent(snapshot)) return 0L
+            target.value = traffic
+            updateTrafficReady()
+        }
         return traffic
     }
 

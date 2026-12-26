@@ -45,6 +45,6 @@ internal data class RuntimeSessionDeps(
     val onAfterRunning: suspend () -> Unit = {},
     val onAfterIdle: suspend () -> Unit = {},
     val onGroupTick: suspend () -> Unit = {},
-    val onTrafficTickExtra: suspend (tick: Int) -> Unit = {},
+    val onTrafficTickExtra: suspend (tick: Int, nowRead: Boolean, totalRead: Boolean) -> Unit = { _, _, _ -> },
     val onClearGroups: (Boolean) -> Unit = {},
 )
