@@ -1,0 +1,7 @@
+{
+    global:
+        Java_com_github_yumeyucca_yumebox_*;
+        override_compile_raw;
+        override_free_string;
+    local: *;
+};

@@ -1,20 +1,11 @@
 use std::{env, path::PathBuf, process::Command};
 
 fn main() {
-    println!("cargo:rerun-if-changed=../yaml");
+    // Android links this crate into the Go c-shared output in native-build.py.
     if env::var("CARGO_CFG_TARGET_OS").unwrap() == "android" {
-        println!("cargo:rerun-if-env-changed=PROFILE_YAML_LIB_DIR");
-        let dir = env::var("PROFILE_YAML_LIB_DIR")
-            .expect("build with scripts/android/native-build.py --rust");
-        println!("cargo:rustc-link-search=native={dir}");
-        println!("cargo:rustc-link-lib=dylib=profileyaml");
-        // The APK loader can extract liboverride and its dependency outside nativeLibraryDir.
-        println!("cargo:rustc-link-arg-cdylib=-Wl,-rpath,$ORIGIN");
-        // Bionic unloads the entire dlopen group on dlclose. Keep its root mapped:
-        // Go's runtime threads outlive the last call into libprofileyaml.
-        println!("cargo:rustc-link-arg-cdylib=-Wl,-z,nodelete");
         return;
     }
+    println!("cargo:rerun-if-changed=../yaml");
 
     let tool = PathBuf::from(env::var_os("OUT_DIR").unwrap())
         .join(format!("profile-yaml{}", env::consts::EXE_SUFFIX));

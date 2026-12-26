@@ -33,7 +33,7 @@ python ../scripts/android/native-build.py --core --channel concord
 # Full build for one channel (all native libs + Geo)
 python ../scripts/android/native-build.py --all --channel alpha
 
-# Build only non-core components; --rust also builds the Go YAML library (Go 1.27 and the NDK).
+# Build only non-core components; --rust links the Go YAML parser into liboverride.so (Go 1.27 and the NDK).
 python ../scripts/android/native-build.py --shell --rust --compat --loader --geo
 
 # Clean build outputs

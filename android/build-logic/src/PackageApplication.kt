@@ -177,7 +177,7 @@ private fun packageLocked(
     val shippedNative =
         listOf(
             "libmihomo.so", "libpreview.so", "libmihomocore.so", "liboverride.so",
-            "libprofileyaml.so", "libcompat.so", "libloader.so",
+            "libcompat.so", "libloader.so",
         )
     val kernelChannel = request.getProperty("kernel.channel").orEmpty().trim()
     val kernelArchive = if (kernelChannel.isNotEmpty()) root.resolve("build/native/kernels/$kernelChannel") else null

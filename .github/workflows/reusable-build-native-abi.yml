@@ -88,7 +88,7 @@ jobs:
         run: |
           if ! command -v cargo-ndk >/dev/null; then cargo install cargo-ndk --locked; fi
           python3 ../scripts/android/native-build.py --rust --compat --loader
-          for file in liboverride.so libprofileyaml.so libcompat.so libloader.so; do test -s "jniLibs/arm64-v8a/$file"; done
+          for file in liboverride.so libcompat.so libloader.so; do test -s "jniLibs/arm64-v8a/$file"; done
 
       - name: Preserve relative paths even for the runtime-only artifact
         run: |
