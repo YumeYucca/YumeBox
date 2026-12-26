@@ -173,6 +173,9 @@ jobs:
           cache: false
       - name: Compile pinned Mihomo for Linux
         run: python3 scripts/build.py openwrt-mihomo-${{ matrix.goarch }}
+      - name: Verify OpenWrt profile passthrough
+        if: matrix.goarch == 'amd64'
+        run: sh openwrt/tests/profile.sh openwrt/dist/bin/mihomo
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: openwrt-mihomo-${{ matrix.goarch }}

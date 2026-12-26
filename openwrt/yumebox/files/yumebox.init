@@ -5,7 +5,6 @@ STOP=10
 USE_PROCD=1
 
 CORE=/usr/libexec/yumebox/mihomo
-SHARE=/usr/share/yumebox
 DATA=/etc/yumebox
 RUN=/var/run/yumebox
 MAX_SIZE=8388608
@@ -23,7 +22,6 @@ load_settings() {
 	umask 077
 	config_load yumebox || return 1
 	config_get_bool enabled main enabled 0
-	config_get_bool tun main tun 0
 	mkdir -p "$RUN/home" && chmod 0700 "$DATA" "$RUN"
 }
 
@@ -32,13 +30,15 @@ check_size() {
 		fail 'Missing profile or profile exceeds 8 MiB.'
 }
 
-# Keep the stored YAML untouched. Only the runtime copy may need a TUN default.
+# Validate the exact bytes that will be activated. Mihomo owns all defaults.
 prepare_profile() {
 	local source="$1"
 	check_size "$source" || return 1
-	YB_TUN="$tun" "$CORE" yq eval-all --yaml-fix-merge-anchor-to-spec -e -p=yaml -o=yaml \
-		--from-file "$SHARE/profile.yq" "$source" > "$RUN/next.yaml" 2>/dev/null &&
-		"$CORE" -t -d "$RUN/home" -f "$RUN/next.yaml" >/dev/null 2>&1 || {
+	cp "$source" "$RUN/next.yaml" || {
+		rm -f "$RUN/next.yaml"
+		fail 'Failed to stage the Mihomo profile.'; return 1
+	}
+	"$CORE" -t -d "$RUN/home" -f "$RUN/next.yaml" >/dev/null 2>&1 || {
 		rm -f "$RUN/next.yaml"
 		fail 'Invalid Mihomo profile. Check the YAML, providers and proxy groups.'; return 1
 	}

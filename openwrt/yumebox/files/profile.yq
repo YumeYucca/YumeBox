@@ -1,6 +1,0 @@
-# Resolve inherited values before checking for a missing key. Never use //
-# for boolean defaults: it treats an explicit false like a missing value.
-[.] | select(length == 1) | .[0] | select(kind == "map") | explode(.) |
-select((.proxies | length) > 0 or (.proxy-providers | length) > 0 or (.rules | length) > 0) |
-with(select(has("tun") | not); .tun = {}) |
-with(.tun | select(kind == "map" and (has("enable") | not)); .enable = (strenv(YB_TUN) == "1"))

@@ -43,7 +43,7 @@ func init() {
 func routerPanel(router js.Value) func() {
 	view := ui.Current()
 	status, message := ui.NewSignal("正在读取…"), ui.NewSignal("")
-	enabled, tun, subscription := ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal("")
+	enabled, subscription := ui.NewSignal(false), ui.NewSignal("")
 	writable, busy, failed := ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal(false)
 	locked := func() bool { return busy.Get() || !writable.Get() }
 	run := func(action, success, failure string) {
@@ -85,7 +85,6 @@ func routerPanel(router js.Value) func() {
 				}
 				if action == "status" || action == "save" {
 					enabled.Set(result.Get("enabled").Bool())
-					tun.Set(result.Get("tun").Bool())
 					subscription.Set(result.Get("subscription").String())
 				}
 				message.Set(success)
@@ -99,7 +98,7 @@ func routerPanel(router js.Value) func() {
 			finish(js.Undefined(), true)
 			return nil
 		})
-		router.Invoke(action, enabled.Peek(), tun.Peek(), link).Call("then", done, reject)
+		router.Invoke(action, enabled.Peek(), link).Call("then", done, reject)
 	}
 	refresh := func() { run("status", "", "无法读取路由器状态，请重新登录 LuCI。") }
 	row := s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Wrap(true))
@@ -113,9 +112,8 @@ func routerPanel(router js.Value) func() {
 		})
 		ui.Row().Style(row).Children(func() {
 			ui.Toggle(enabled, "启用服务").Disabled(locked)
-			ui.Toggle(tun, "TUN 兜底").Disabled(locked)
 		})
-		ui.Text("仅在配置缺少 tun.enable 时使用兜底开关。端口、密钥和路由均由原配置决定。").Style(muted)
+		ui.Text("配置原样交给 Mihomo，TUN、DNS 和路由由内核按配置处理。").Style(muted)
 		ui.TextInput(subscription).Password(true).Label("订阅链接").Placeholder("HTTPS 订阅链接（可选）").Disabled(locked).Style(s.Width(s.Fill), s.Height(38))
 		ui.Row().Style(row).Children(func() {
 			ui.PrimaryButton("保存并应用").Disabled(locked).OnClick(func() {
