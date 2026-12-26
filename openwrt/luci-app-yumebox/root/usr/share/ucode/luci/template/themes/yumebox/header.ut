@@ -1,0 +1,19 @@
+{% http.prepare_content('text/html; charset=UTF-8') -%}
+<!doctype html>
+<html lang="{{ dispatcher.lang }}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>YumeBox · OpenWrt</title>
+	<link rel="icon" href="/yumebox/icon.png">
+	<style>
+		:root { color-scheme: light dark }
+		html, body, #maincontent, #view, #view > iframe {
+			display: block; width: 100%; height: 100%; margin: 0; border: 0; overflow: hidden;
+		}
+	</style>
+	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+	<script src="{{ resource }}/cbi.js?v={{ pkgs_update_time }}"></script>
+</head>
+<body>
+<main id="maincontent">

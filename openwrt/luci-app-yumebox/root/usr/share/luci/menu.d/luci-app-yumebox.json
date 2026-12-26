@@ -3,8 +3,8 @@
 		"title": "YumeBox",
 		"order": 60,
 		"action": {
-			"type": "view",
-			"path": "yumebox/overview"
+			"type": "template",
+			"path": "yumebox/entry"
 		},
 		"depends": {
 			"acl": [ "luci-app-yumebox" ]

@@ -38,7 +38,9 @@ func init() {
 			return func() {
 				ui.Text("路由器服务").Style(s.FontWeight(650), s.FontSize(16))
 				ui.Text("在 LuCI 中管理启停、订阅、TUN 和局域网访问。").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
-				ui.Button("打开 LuCI 管理").OnClick(func() { location.Call("assign", "/cgi-bin/luci/admin/services/yumebox?panel=1") })
+				ui.Button("打开 LuCI 管理").OnClick(func() {
+					js.Global().Call("open", "/cgi-bin/luci/admin/services/yumebox?panel=1", "_blank", "noopener,noreferrer")
+				})
 			}
 		}
 	}

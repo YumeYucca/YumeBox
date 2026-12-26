@@ -72,20 +72,7 @@ return view.extend({
 	handleReset: null,
 
 	render: function() {
-		const url = new URL(location.href);
-		if (!url.searchParams.has('panel')) {
-			url.searchParams.set('panel', '1');
-			return E('a', {
-				class: 'btn cbi-button cbi-button-action', href: url.href,
-				target: '_blank', rel: 'noopener noreferrer'
-			}, _('打开 YumeBox 面板'));
-		}
-
 		window.yumeboxRouter = router;
-		document.title = 'YumeBox · OpenWrt';
-		return E('iframe', {
-			src: '/yumebox/', title: 'YumeBox',
-			style: 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:Canvas'
-		});
+		return E('iframe', { src: '/yumebox/', title: 'YumeBox' });
 	}
 });
