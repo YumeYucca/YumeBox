@@ -37,13 +37,16 @@ async function upload() {
 
 // Keep the LuCI session in this window. Only the local, same-origin MyGo
 // frame uses this bridge; no credentials are passed in the panel URL.
-async function router(action, enabled, subscription) {
+async function router(action, enabled, subscription, network) {
 	const writable = L.hasViewPermission();
 	if (action !== 'status' && !writable)
 		throw new Error('Read only');
 
 	if (action === 'save') {
-		await set(service, 'main', { enabled: enabled ? '1' : '0', subscription });
+		await set(service, 'main', {
+			enabled: enabled ? '1' : '0', subscription,
+			tun_enabled: network.tun, allow_lan: network.allowLAN, mixed_port: network.port
+		});
 		await commit(service);
 		action = 'reload';
 	}
@@ -58,7 +61,8 @@ async function router(action, enabled, subscription) {
 	const [ { values }, services ] = await Promise.all([ get(service, 'main'), list(service) ]);
 	return {
 		writable, running: services[service].running,
-		enabled: values.enabled === '1', subscription: values.subscription || ''
+		enabled: values.enabled === '1', subscription: values.subscription || '',
+		tun: values.tun_enabled || 'auto', allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
 	};
 }
 

@@ -30,11 +30,37 @@ check_size() {
 		fail 'Missing profile or profile exceeds 8 MiB.'
 }
 
-# Validate the exact bytes that will be activated. Mihomo owns all defaults.
+# Only explicit choices affect the runtime copy. Never re-encode a profile
+# when all controls follow the profile, or edit the stored subscription.
+stage_profile() {
+	local tun_enabled allow_lan mixed_port
+	config_get tun_enabled main tun_enabled auto
+	config_get allow_lan main allow_lan auto
+	config_get mixed_port main mixed_port ""
+	if [ "$tun_enabled" = auto ] && [ "$allow_lan" = auto ] && [ -z "$mixed_port" ]; then
+		cp "$1" "$RUN/next.yaml"
+		return
+	fi
+	case "$tun_enabled" in auto|1|0) ;; *) return 1 ;; esac
+	case "$allow_lan" in auto|1|0) ;; *) return 1 ;; esac
+	case "$mixed_port" in
+		"") ;;
+		0*|*[!0-9]*|??????*) return 1 ;;
+		*) [ "$mixed_port" -le 65535 ] || return 1 ;;
+	esac
+	YB_TUN="$tun_enabled" YB_LAN="$allow_lan" YB_PORT="$mixed_port" \
+		"$CORE" yq eval-all --yaml-fix-merge-anchor-to-spec -e -p=yaml -o=yaml '
+			[.] | select(length == 1) | .[0] | select(kind == "map") | explode(.) |
+			with(select(strenv(YB_TUN) != "auto"); .tun.enable = (strenv(YB_TUN) == "1")) |
+			with(select(strenv(YB_LAN) != "auto"); .allow-lan = (strenv(YB_LAN) == "1")) |
+			with(select(strenv(YB_PORT) != ""); .mixed-port = (strenv(YB_PORT) | tonumber))
+		' "$1" > "$RUN/next.yaml" 2>/dev/null
+}
+
 prepare_profile() {
 	local source="$1"
 	check_size "$source" || return 1
-	cp "$source" "$RUN/next.yaml" || {
+	stage_profile "$source" || {
 		rm -f "$RUN/next.yaml"
 		fail 'Failed to stage the Mihomo profile.'; return 1
 	}

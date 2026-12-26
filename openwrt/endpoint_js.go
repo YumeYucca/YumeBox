@@ -19,6 +19,7 @@ package main
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"syscall/js"
 
@@ -44,6 +45,7 @@ func routerPanel(router js.Value) func() {
 	view := ui.Current()
 	status, message := ui.NewSignal("正在读取…"), ui.NewSignal("")
 	enabled, subscription := ui.NewSignal(false), ui.NewSignal("")
+	tun, allowLAN, port := ui.NewSignal("auto"), ui.NewSignal("auto"), ui.NewSignal("")
 	writable, busy, failed := ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal(false)
 	locked := func() bool { return busy.Get() || !writable.Get() }
 	run := func(action, success, failure string) {
@@ -51,6 +53,16 @@ func routerPanel(router js.Value) func() {
 			return
 		}
 		link := subscription.Peek()
+		mixedPort := strings.TrimSpace(port.Peek())
+		if action == "save" && mixedPort != "" {
+			n, err := strconv.ParseUint(mixedPort, 10, 16)
+			if err != nil || n == 0 {
+				failed.Set(true)
+				message.Set("混合端口请填 1–65535，留空跟随配置。")
+				return
+			}
+			mixedPort = strconv.FormatUint(n, 10)
+		}
 		if action == "save" && link != "" {
 			u, err := url.Parse(link)
 			if err != nil || !strings.HasPrefix(link, "https://") || u.Hostname() == "" || strings.ContainsAny(link, "\"\\ \t\r\n") {
@@ -85,6 +97,9 @@ func routerPanel(router js.Value) func() {
 				}
 				if action == "status" || action == "save" {
 					enabled.Set(result.Get("enabled").Bool())
+					tun.Set(result.Get("tun").String())
+					allowLAN.Set(result.Get("allowLAN").String())
+					port.Set(result.Get("port").String())
 					subscription.Set(result.Get("subscription").String())
 				}
 				message.Set(success)
@@ -98,11 +113,27 @@ func routerPanel(router js.Value) func() {
 			finish(js.Undefined(), true)
 			return nil
 		})
-		router.Invoke(action, enabled.Peek(), link).Call("then", done, reject)
+		network := map[string]any{"tun": tun.Peek(), "allowLAN": allowLAN.Peek(), "port": mixedPort}
+		router.Invoke(action, enabled.Peek(), link, network).Call("then", done, reject)
 	}
 	refresh := func() { run("status", "", "无法读取路由器状态，请重新登录 LuCI。") }
 	row := s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Wrap(true))
 	muted := s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+	choice := func(label string, value *ui.Signal[string]) {
+		ui.Row().Style(row).Children(func() {
+			ui.Text(label).Style(s.Grow(1))
+			ui.SelectNamed(value, []string{"auto", "1", "0"}, func(v string) string {
+				switch v {
+				case "1":
+					return "开启"
+				case "0":
+					return "关闭"
+				default:
+					return "跟随配置"
+				}
+			}).Label(label).Disabled(locked).Style(s.MinWidth(124), s.Width(124))
+		})
+	}
 	refresh()
 	return func() {
 		ui.Row().Style(row).Children(func() {
@@ -113,7 +144,16 @@ func routerPanel(router js.Value) func() {
 		ui.Row().Style(row).Children(func() {
 			ui.Toggle(enabled, "启用服务").Disabled(locked)
 		})
-		ui.Text("配置原样交给 Mihomo，TUN、DNS 和路由由内核按配置处理。").Style(muted)
+		choice("虚拟网卡 (TUN)", tun)
+		choice("允许局域网连接", allowLAN)
+		ui.Row().Style(row).Children(func() {
+			ui.Text("混合端口").Style(s.Grow(1))
+			ui.TextInput(port).Label("混合端口").Placeholder("跟随配置").Disabled(locked).Style(s.Width(124), s.Height(36))
+		})
+		ui.Text("只修改运行副本。端口留空时跟随配置。").Style(muted)
+		ui.Show(func() bool { return allowLAN.Get() == "1" }, func() {
+			ui.Text("请用防火墙限制代理端口的访问范围，避免从公网访问。").Style(muted)
+		})
 		ui.TextInput(subscription).Password(true).Label("订阅链接").Placeholder("HTTPS 订阅链接（可选）").Disabled(locked).Style(s.Width(s.Fill), s.Height(38))
 		ui.Row().Style(row).Children(func() {
 			ui.PrimaryButton("保存并应用").Disabled(locked).OnClick(func() {
