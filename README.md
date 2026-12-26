@@ -5,8 +5,7 @@
 
 **High performance. Clean design.**
 
-[![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/731d810dd0f6423bb61b7c140653bc32)](https://app.codacy.com/gh/YumeYucca/YumeBox/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
+<a href="https://awesomemygo.dev/apps/yumebox"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="Listed on Awesome MyGo"></a>&nbsp;<a href="https://app.codacy.com/gh/YumeYucca/YumeBox/dashboard?utm_source=gh&amp;utm_medium=referral&amp;utm_content=&amp;utm_campaign=Badge_grade"><img src="https://app.codacy.com/project/badge/Grade/731d810dd0f6423bb61b7c140653bc32" height="20" alt="Codacy Badge"></a>
 
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 
