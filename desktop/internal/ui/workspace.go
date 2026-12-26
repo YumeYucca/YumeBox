@@ -40,6 +40,7 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/process"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/service"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
@@ -116,8 +117,8 @@ type workspace struct {
 type monitor struct {
 	ruleKind                         *Signal[int]
 	ruleQuery                        *Signal[string]
-	ruleOrder                        *Signal[ruleOrder]
-	ruleSetOrder                     *Signal[ruleOrder]
+	ruleOrder                        *Signal[panel.RuleOrder]
+	ruleSetOrder                     *Signal[panel.RuleOrder]
 	inspectionRev                    *Signal[uint64]
 	hideExit                         *Signal[bool]
 	lastChecks                       *Signal[serviceHistory]
@@ -134,7 +135,7 @@ type monitor struct {
 	logsLevel, logsFilter, logsQuery *Signal[string]
 	logsFrozen                       *Signal[*logSnapshot]
 	events                           *Signal[[]engine.Event]
-	pendingLogs                      *logBuffer
+	pendingLogs                      *panel.LogBuffer
 }
 
 func newMonitor(cfg model.Settings) *monitor {
@@ -145,8 +146,8 @@ func newMonitor(cfg model.Settings) *monitor {
 	return &monitor{
 		ruleKind:      NewSignal(min(max(cfg.RuleTab, 0), len(ruleTabs)-1)),
 		ruleQuery:     NewSignal(""),
-		ruleOrder:     NewSignal(ruleOrder{}),
-		ruleSetOrder:  NewSignal(ruleOrder{}),
+		ruleOrder:     NewSignal(panel.RuleOrder{}),
+		ruleSetOrder:  NewSignal(panel.RuleOrder{}),
 		inspectionRev: NewSignal(uint64(0)),
 		hideExit:      NewSignal(cfg.HideExit),
 		lastChecks:    NewSignal(serviceHistory{}),

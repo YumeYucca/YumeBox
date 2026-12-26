@@ -1,0 +1,231 @@
+// This file is part of YumeBox.
+//
+// YumeBox is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// Copyright (c)  YumeYucca 2025 - Present
+
+package pages
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func connectionTestRecord(id, start, host string, download int64) connection.Record {
+	c := connection.Record{ID: id, Start: start, Download: download}
+	c.Metadata.Host = host
+	return c
+}
+
+func connectionTestView(t *testing.T, a *session, width float32) *ui.Tester {
+	t.Helper()
+	view := ui.NewTester(func() {
+		ui.Column().Style(body, s.Padding(16), s.Align(s.Center)).Children(func() {
+			ui.Column().Style(body, s.MaxWidth(880)).Children(a.connectionsPage)
+		})
+	}, width, 768)
+	t.Cleanup(view.Close)
+	t.Cleanup(a.cancel)
+	return view
+}
+
+func connectionTestFind(t *testing.T, view *ui.Tester, label string) ui.Rect {
+	t.Helper()
+	box, ok := view.Find(label)
+	if !ok || box.W <= 0 || box.H <= 0 {
+		t.Fatalf("missing or empty %q: %+v", label, box)
+	}
+	return box
+}
+
+func connectionTestAbsent(t *testing.T, view *ui.Tester, label string) {
+	t.Helper()
+	if _, ok := view.Find(label); ok {
+		t.Fatalf("unexpected %q", label)
+	}
+}
+
+func TestConnectionsPageWidthsSortingAndCurrentDetails(t *testing.T) {
+	a := newSession(nil)
+	alpha := connectionTestRecord("a", "start-a", "alpha.example", 10)
+	alpha.Metadata.Process = strings.Repeat("long process name ", 12)
+	alpha.Metadata.DNSMode = "fake-ip"
+	beta := connectionTestRecord("b", "start-b", "beta.example", 20)
+	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{alpha, beta}})
+	view := connectionTestView(t, a, 390)
+
+	for _, label := range []string{"主机", "上传", "下载", "alpha.example", "beta.example"} {
+		if box := connectionTestFind(t, view, label); box.X < 16 || box.X+box.W > 374.5 {
+			t.Fatalf("%q exceeds narrow content bounds: %+v", label, box)
+		}
+	}
+	for _, label := range []string{"进程", "协议", "代理链路"} {
+		connectionTestAbsent(t, view, label)
+	}
+	if connectionTestFind(t, view, "beta.example").Y >= connectionTestFind(t, view, "alpha.example").Y {
+		t.Fatal("initial order is not download descending")
+	}
+	panelClick(t, view, "下载")
+	if connectionTestFind(t, view, "alpha.example").Y >= connectionTestFind(t, view, "beta.example").Y {
+		t.Fatal("clicking download did not reverse the sort")
+	}
+
+	panelClick(t, view, "alpha.example")
+	connectionTestFind(t, view, "fake-ip")
+	connectionTestAbsent(t, view, "搜索连接")
+	alpha.Metadata.DNSMode = "redir-host"
+	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{alpha, beta}})
+	view.Advance(150 * time.Millisecond)
+	connectionTestFind(t, view, "redir-host")
+	connectionTestAbsent(t, view, "fake-ip")
+
+	view.Resize(1024, 768)
+	view.Advance(150 * time.Millisecond)
+	connectionTestFind(t, view, "搜索连接")
+	connectionTestFind(t, view, "redir-host")
+	for _, label := range []string{"进程", "协议", "代理链路", "下载", alpha.Metadata.Process} {
+		if box := connectionTestFind(t, view, label); box.X < 72 || box.X+box.W > 952.5 {
+			t.Fatalf("%q exceeds wide content bounds: %+v", label, box)
+		}
+	}
+	panelClick(t, view, "返回")
+	connectionTestAbsent(t, view, "连接详情")
+	panelClick(t, view, "搜索连接")
+	view.Type("not in snapshot")
+	view.Advance(150 * time.Millisecond)
+	connectionTestFind(t, view, "没有匹配的连接")
+}
+
+func TestConnectionsPageGuardsCloseAgainstCurrentSnapshot(t *testing.T) {
+	type request struct{ method, path string }
+	requests := make(chan request, 1)
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case requests <- request{r.Method, r.URL.EscapedPath()}:
+		case <-r.Context().Done():
+			return
+		}
+		select {
+		case <-release:
+			w.WriteHeader(http.StatusNoContent)
+		case <-r.Context().Done():
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+	client, err := controller.New(srv.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newSession(client)
+	publish := func(records ...connection.Record) { a.metrics.Set(&traffic.Metrics{Connections: records}) }
+	original := connectionTestRecord("conn/reused", "old-start", "old.example", 0)
+	publish(original)
+	view := connectionTestView(t, a, 390)
+	assertNoDelete := func(box ui.Rect) {
+		t.Helper()
+		view.ClickAt(box.Center())
+		view.Advance(150 * time.Millisecond)
+		// A submitted write sets busy before launching its goroutine. The
+		// server holds any response, so no timing guess is needed here.
+		if a.busy.Peek() {
+			t.Fatal("guarded click submitted a controller write")
+		}
+		select {
+		case req := <-requests:
+			t.Fatalf("guarded click sent %+v", req)
+		default:
+		}
+	}
+
+	panelClick(t, view, "old.example")
+	panelClick(t, view, "暂停")
+	publish()
+	view.Advance(150 * time.Millisecond)
+	connectionTestFind(t, view, "old.example")
+	assertNoDelete(connectionTestFind(t, view, "打断连接"))
+
+	reused := connectionTestRecord(original.ID, "new-start", "new.example", 0)
+	publish(reused)
+	view.Advance(150 * time.Millisecond)
+	assertNoDelete(connectionTestFind(t, view, "打断连接"))
+	panelClick(t, view, "恢复")
+	connectionTestAbsent(t, view, "连接详情")
+	connectionTestFind(t, view, "new.example")
+
+	missingID := connectionTestRecord("", "empty-id-start", "empty-id.example", 0)
+	publish(missingID)
+	view.Advance(150 * time.Millisecond)
+	panelClick(t, view, "empty-id.example")
+	assertNoDelete(connectionTestFind(t, view, "打断连接"))
+
+	publish(reused)
+	view.Advance(150 * time.Millisecond)
+	panelClick(t, view, "new.example")
+	a.pollError.Set("连接数据已过期：获取失败")
+	view.Advance(150 * time.Millisecond)
+	connectionTestFind(t, view, "连接数据已过期：获取失败")
+	assertNoDelete(connectionTestFind(t, view, "打断连接"))
+	a.pollError.Set("")
+	view.Advance(150 * time.Millisecond)
+
+	panelClick(t, view, "打断连接")
+	select {
+	case req := <-requests:
+		if want := (request{http.MethodDelete, "/connections/conn%2Freused"}); req != want {
+			t.Fatalf("request = %+v, want %+v", req, want)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("closing the current connection did not send DELETE")
+	}
+	connectionTestFind(t, view, "new.example")
+	publish()
+	view.Advance(150 * time.Millisecond)
+	connectionTestAbsent(t, view, "连接详情")
+	connectionTestFind(t, view, "暂无活动连接")
+}
+
+func TestConnectionsPageKeepsDuplicateClosedRowsDistinct(t *testing.T) {
+	a := newSession(nil)
+	first := connectionTestRecord("reused", "same-start", "first.example", 3)
+	second := connectionTestRecord("reused", "same-start", "second.example", 2)
+	second.Metadata.ProcessPath = "/path/second"
+	third := connectionTestRecord("reused", "other-start", "third.example", 1)
+	a.metrics.Set(&traffic.Metrics{Closed: []connection.Record{first, second, third}})
+	view := connectionTestView(t, a, 1024)
+	panelClick(t, view, "已关闭")
+	for _, label := range []string{"first.example", "second.example", "third.example"} {
+		connectionTestFind(t, view, label)
+	}
+	panelClick(t, view, "second.example")
+	connectionTestFind(t, view, "/path/second")
+	connectionTestAbsent(t, view, "打断连接")
+	panelClick(t, view, "下载")
+	connectionTestFind(t, view, "/path/second")
+	newer := connectionTestRecord("reused", "same-start", "newest.example", 4)
+	a.metrics.Set(&traffic.Metrics{Closed: []connection.Record{newer, first, second, third}})
+	view.Advance(150 * time.Millisecond)
+	connectionTestFind(t, view, "newest.example")
+	connectionTestFind(t, view, "/path/second")
+}

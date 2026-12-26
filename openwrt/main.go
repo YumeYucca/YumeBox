@@ -20,7 +20,7 @@ package main
 import "github.com/YumeYucca/YumeBox/desktop/pages"
 
 var endpoint = "http://openwrt.lan:9090"
-var management func()
+var management func() func()
 
 func main() {
 	pages.Run("OpenWrt", endpoint, management)

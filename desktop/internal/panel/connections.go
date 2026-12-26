@@ -1,0 +1,134 @@
+// This file is part of YumeBox.
+//
+// YumeBox is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// Copyright (c)  YumeYucca 2025 - Present
+
+package panel
+
+import (
+	"net"
+	"strings"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+type ConnectionField struct {
+	ID               connection.Column
+	Title            string
+	Weight, MinWidth float32
+}
+
+var ConnectionFields = [...]ConnectionField{
+	{connection.Process, "进程", 1.65, 0},
+	{connection.Host, "主机", 2.25, 0},
+	{connection.Network, "协议", .85, 750},
+	{connection.Chain, "代理链路", 1.7, 560},
+	{connection.Rule, "规则", 1.25, 920},
+	{connection.Upload, "上传", 1.12, 0},
+	{connection.Download, "下载", 1.12, 0},
+}
+
+func (f ConnectionField) Numeric() bool {
+	return f.ID == connection.Upload || f.ID == connection.Download
+}
+
+func (f ConnectionField) Value(c *connection.Record) string {
+	switch f.ID {
+	case connection.Host:
+		return c.Host()
+	case connection.Process:
+		return ProcessName(c.Metadata.Process)
+	case connection.Network:
+		return strings.ToUpper(c.Metadata.Network)
+	case connection.Chain:
+		return strings.Join(c.Chains, " → ")
+	case connection.Rule:
+		return c.Rule
+	case connection.Upload:
+		return traffic.FormatBytes(c.Upload)
+	default:
+		return traffic.FormatBytes(c.Download)
+	}
+}
+
+func ProcessName(name string) string {
+	if len(name) > 4 && strings.EqualFold(name[len(name)-4:], ".exe") {
+		return name[:len(name)-4]
+	}
+	return name
+}
+
+func ConnectionCell(st Style, f ConnectionField, c *connection.Record, glyph func()) {
+	value := f.Value(c)
+	cell := s.Of(s.Basis(0), s.Grow(f.Weight), s.MinWidth(0), s.Padding(0, 8))
+	text := s.Of(s.FontSize(st.Px(13)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+	if f.ID == connection.Process {
+		if value == "" {
+			ui.Box().Style(cell)
+			return
+		}
+		ui.Row().Style(cell, s.Align(s.Center), s.Gap(7)).Children(func() {
+			if glyph != nil {
+				glyph()
+			}
+			name := ui.Text(value).Style(text, s.FontWeight(500))
+			if path := c.Metadata.ProcessPath; path != "" {
+				name.Tooltip(path)
+			} else {
+				name.TooltipTruncated()
+			}
+		})
+		return
+	}
+	if value == "" {
+		value = "—"
+	}
+	label := ui.Text(value).Style(cell, text).TooltipTruncated()
+	if f.Numeric() {
+		label.Style(s.TextAlign(s.End), s.FontFeatures("tnum"))
+	} else if f.ID != connection.Host {
+		label.Style(s.TextColor(st.Muted))
+	}
+}
+
+type Field struct{ Label, Value string }
+
+func ConnectionDetails(c *connection.Record, chain func([]string) string) (left, right []Field) {
+	m := &c.Metadata
+	endpoint := func(host, port string) string {
+		if host != "" && port != "" {
+			return net.JoinHostPort(host, port)
+		}
+		return host
+	}
+	return []Field{
+		{"协议", strings.TrimSpace(strings.ToUpper(m.Network) + "  " + m.Type)},
+		{"代理链路", chain(c.Chains)},
+		{"规则", strings.TrimSpace(c.Rule + "  " + c.RulePayload)},
+		{"进程路径", m.ProcessPath},
+		{"来源", endpoint(m.SourceIP, m.SourcePort)},
+		{"入站", strings.TrimSpace(m.InboundName + "  " + endpoint(m.InboundIP, m.InboundPort))},
+	}, []Field{
+		{"目的地", c.Destination()},
+		{"远端地址", m.RemoteDestination},
+		{"嗅探域名", m.SniffHost},
+		{"DNS 模式", m.DNSMode},
+		{"目标地区", strings.Join(m.DestinationGeoIP, ", ")},
+		{"ASN", m.DestinationIPASN},
+	}
+}

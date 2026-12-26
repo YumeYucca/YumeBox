@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 
 	s "github.com/egoist/mygo/style"
@@ -56,7 +57,7 @@ func (a *workspace) proxyControls(pal *palette, width func() float32) {
 			term, limit := strings.TrimSpace(a.search.Get()), grid.Get().limit
 			var groups []string
 			for _, name := range state.Groups {
-				if len(proxyMembers(state, name, term, "原始顺序")) > limit {
+				if len(panel.Members(state, name, term, "原始顺序")) > limit {
 					groups = append(groups, name)
 				}
 			}

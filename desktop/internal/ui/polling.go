@@ -33,7 +33,7 @@ func (a *workspace) tick(now time.Time) {
 	if a.background.Err() == nil {
 		a.clock.Set(now.Truncate(time.Second))
 		if a.pendingLogs != nil {
-			a.coreLogs.Set(a.pendingLogs.drain(a.coreLogs.Peek()))
+			a.coreLogs.Set(a.pendingLogs.Drain(a.coreLogs.Peek()))
 		}
 		a.refreshTray()
 		a.refreshServiceIfStale()

@@ -108,6 +108,17 @@ func Open(address, secret string) (*Client, error) {
 	return New(address, secret)
 }
 
+func (c *Client) authorize(req *http.Request) {
+	if runtime.GOOS == "js" {
+		// Fetch follows redirects before http.Client can apply CheckRedirect.
+		req.Header.Set("js.fetch:redirect", "error")
+		req.Header.Set("js.fetch:credentials", "omit")
+	}
+	if c.secret != "" {
+		req.Header.Set("Authorization", "Bearer "+c.secret)
+	}
+}
+
 func (c *Client) request(ctx context.Context, method, path string, body []byte, out any) error {
 	// Respect longer caller deadlines (e.g. 30-45s reloads/provider updates),
 	// while bounding calls that pass a context without a deadline.
@@ -120,14 +131,7 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 	if err != nil {
 		return errors.New("控制器地址无效")
 	}
-	if runtime.GOOS == "js" {
-		// Fetch follows redirects before http.Client can apply CheckRedirect.
-		req.Header.Set("js.fetch:redirect", "error")
-		req.Header.Set("js.fetch:credentials", "omit")
-	}
-	if c.secret != "" {
-		req.Header.Set("Authorization", "Bearer "+c.secret)
-	}
+	c.authorize(req)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -170,9 +174,7 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 	if err != nil {
 		return errors.New("控制器地址无效")
 	}
-	if c.secret != "" {
-		req.Header.Set("Authorization", "Bearer "+c.secret)
-	}
+	c.authorize(req)
 	client := &http.Client{Transport: streamTransport, CheckRedirect: c.client.CheckRedirect}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -182,6 +184,12 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 		return errors.New("无法连接控制器数据流")
 	}
 	defer resp.Body.Close()
+	if runtime.GOOS == "js" {
+		// Fetch stops observing req.Context once it delivers the headers.
+		// Cancel the body reader too, even when no more lines arrive.
+		stop := context.AfterFunc(ctx, func() { resp.Body.Close() })
+		defer stop()
+	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return errors.New("控制器拒绝访问，请检查密钥和权限")
 	}
@@ -207,7 +215,7 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return err
+		return errors.New("无法读取控制器数据流")
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()

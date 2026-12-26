@@ -27,6 +27,7 @@ import (
 
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 
 	s "github.com/egoist/mygo/style"
@@ -159,20 +160,10 @@ type proxyRow struct {
 	last, endOfList bool
 }
 
-func proxyMembers(state *proxy.Snapshot, name, term, order string) []proxy.Member {
-	if term != "" && containsFold(name, term) {
-		term = ""
-	}
-	if term == "" && order == "原始顺序" {
-		return state.Proxies[name].All
-	}
-	return state.Members(name, term, order)
-}
-
 func proxySections(state *proxy.Snapshot, term, order string) []*proxySection {
 	groups := make([]*proxySection, 0, len(state.Groups))
 	for _, name := range state.Groups {
-		members := proxyMembers(state, name, term, order)
+		members := panel.Members(state, name, term, order)
 		if len(members) == 0 && term != "" && !containsFold(name, term) {
 			continue
 		}
@@ -488,11 +479,6 @@ func (a *workspace) proxyEmpty(pal *palette, offline bool) {
 func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group string, member proxy.Member, listMode bool) {
 	node := string(member)
 	p := state.Proxies[node]
-	parent := state.Proxies[group]
-	active := ui.NewMemo(func() bool {
-		snap := a.data.Get()
-		return snap != nil && snap.Proxies[group].Now == node
-	})
 	var info displayPresentation
 	var detail string
 	if p.All == nil {
@@ -502,70 +488,33 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 		info.displayName = proxyGroupLabel(node)
 		detail = a.proxyGroupType(p.Type)
 	}
-	var card ui.Element
-	if listMode {
-		card = ui.Row().Style(s.Align(s.Center))
-	} else {
-		card = ui.Column().Style(s.Justify(s.Center))
-	}
-	card.Key(fmt.Sprintf("node-%q-%q", group, node)).Label(node).Checked(active.Get).Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.Gap(5),
-		s.Padding(0, 12), s.Radius(listCardRadius),
-	)
-	surface := cardSurface{fill: pal.node}
-	if strings.EqualFold(parent.Type, "Selector") {
-		surface.hover, surface.pressed = pal.nodeHover, pal.nodePressed
-		card.Focusable().Role(ui.RoleButton).OnClick(func() {
-			if active.Peek() {
-				return
-			}
-			a.switchNode(group, node)
-		})
-	}
-	var chip ui.Element
-	card.Children(func() {
-		top := ui.Row().Style(s.Align(s.Center), s.Gap(8), s.MinWidth(0))
-		if listMode {
-			top.Style(s.Grow(1), s.Basis(0))
-		} else {
-			top.Style(s.Width(s.Fill))
-		}
-		top.Children(func() {
-			if p.All == nil {
-				ui.Image(flagSVG(info.countryCode)).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(pal.textMuted))
-			} else {
-				groupGlyph(pal, node, p, 18)
-			}
-			ui.Text(info.displayName).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(14)), s.FontWeight(600), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-		})
-		bottom := ui.Row().Style(s.Align(s.Center), s.Gap(8), s.MinWidth(0))
-		if listMode {
-			bottom.Style(s.Grow(1), s.Basis(0))
-		} else {
-			bottom.Style(s.Width(s.Fill))
-		}
-		bottom.Children(func() {
-			ui.Text(func() string {
-				if p.All == nil {
-					return detail
-				}
-				snap := a.data.Get()
-				if snap == nil {
-					return detail
-				}
+	card, chip := panel.NodeCard(a.panelStyle(pal), a.data, group, member, listMode, info.displayName, func() string {
+		if p.All != nil {
+			if snap := a.data.Get(); snap != nil {
 				if exit := snap.ExitNode(node); exit != "" {
 					return detail + " → " + extractFlaggedName(exit).name
 				}
-				return detail
-			}).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-			chip = a.nodeLatencyChip(pal, group, member)
-		})
-	})
-	// mygo also hovers the button's ancestors. Only the chip should react here.
+			}
+		}
+		return detail
+	}, func() {
+		if p.All == nil {
+			ui.Image(flagSVG(info.countryCode)).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(pal.textMuted))
+		} else {
+			groupGlyph(pal, node, p, 18)
+		}
+	}, func() ui.Element {
+		return a.nodeLatencyChip(pal, group, member)
+	}, a.switchNode)
+	surface := cardSurface{fill: pal.node}
+	if strings.EqualFold(state.Proxies[group].Type, "Selector") {
+		surface.hover, surface.pressed = pal.nodeHover, pal.nodePressed
+	}
+	// MyGo also hovers the button's ancestors. Only the chip should react here.
 	overChip := ui.NewSignal(false)
 	chip.OnHover(overChip.Set)
 	card.MaterialFunc(func() ui.Material {
-		if active.Get() {
+		if snap := a.data.Get(); snap != nil && snap.Proxies[group].Now == node {
 			return cardSurface{fill: pal.node, outline: pal.text, outlinePx: .75}
 		}
 		if overChip.Get() {

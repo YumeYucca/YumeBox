@@ -29,45 +29,54 @@ import (
 
 // A session owns all requests to one endpoint, including the initial read.
 type session struct {
-	ctx    context.Context
-	cancel context.CancelFunc
-	client *controller.Client
-	data   *ui.Signal[*proxy.Snapshot]
-	busy   *ui.Signal[bool]
-	err    *ui.Signal[string]
+	ctx            context.Context
+	cancel         context.CancelFunc
+	client         *controller.Client
+	data           *ui.Signal[*proxy.Snapshot]
+	busy           *ui.Signal[bool]
+	err            *ui.Signal[string]
+	metrics        *ui.Signal[*traffic.Metrics]
+	pollError      *ui.Signal[string]
+	active         *ui.Signal[int]
+	inspectionRev  *ui.Signal[uint64]
+	providerItems  *ui.Signal[map[string]providerState]
+	providerReads  map[string]context.CancelFunc
+	providerWrites map[string]bool
+}
+
+func newSession(client *controller.Client) *session {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &session{
+		ctx: ctx, cancel: cancel, client: client,
+		data: ui.NewSignal[*proxy.Snapshot](nil), busy: ui.NewSignal(false), err: ui.NewSignal(""),
+		metrics: ui.NewSignal(new(traffic.Metrics)), pollError: ui.NewSignal(""), active: ui.NewSignal(homeTab),
+		inspectionRev: ui.NewSignal(uint64(0)),
+		providerItems: ui.NewSignalFunc(make(map[string]providerState), nil),
+		providerReads: make(map[string]context.CancelFunc), providerWrites: make(map[string]bool),
+	}
 }
 
 func (s *session) refresh(change func(context.Context) error) {
-	if s.busy.Peek() {
-		return
-	}
-	s.busy.Set(true)
-	s.err.Set("")
-	view := ui.Current()
-	go func() {
-		var next *proxy.Snapshot
-		var err error
+	var next *proxy.Snapshot
+	s.write(func(ctx context.Context) error {
 		if change != nil {
-			err = change(s.ctx)
-		}
-		if err == nil {
-			next, err = s.client.Read(s.ctx)
-		}
-		view.Post(func() {
-			if s.ctx.Err() != nil {
-				return
+			if err := change(ctx); err != nil {
+				return err
 			}
-			s.busy.Set(false)
-			if err != nil {
-				s.err.Set(err.Error())
-				return
-			}
-			s.data.Set(next)
-		})
-	}()
+		}
+		var err error
+		next, err = s.client.Read(ctx)
+		return err
+	}, func(err error) {
+		if err != nil {
+			s.err.Set(err.Error())
+			return
+		}
+		s.data.Set(next)
+	})
 }
 
-func (s *session) poll(view *ui.Context, metrics *ui.Signal[*traffic.Metrics], problem *ui.Signal[string]) {
+func (s *session) poll(view *ui.Context) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	var previous *traffic.Metrics
@@ -83,11 +92,11 @@ func (s *session) poll(view *ui.Context, metrics *ui.Signal[*traffic.Metrics], p
 				return
 			}
 			if err != nil {
-				problem.Set(err.Error())
+				s.pollError.Set("连接数据已过期：" + err.Error())
 				return
 			}
-			problem.Set("")
-			metrics.Set(next)
+			s.pollError.Set("")
+			s.metrics.Set(next)
 		})
 		select {
 		case <-s.ctx.Done():

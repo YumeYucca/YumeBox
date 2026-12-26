@@ -24,6 +24,7 @@ import (
 	"slices"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/geo"
+	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 
 	s "github.com/egoist/mygo/style"
@@ -63,12 +64,9 @@ func (a *workspace) resourceToolbar(pal *palette, layout ui.Reader[dashboardLayo
 }
 
 type resourceEntry struct {
-	scope             taskScope
-	key, name, detail string
-	vehicle           string
-	value, note       string
-	warning           bool
-	update            func()
+	panel.Resource
+	scope  taskScope
+	update func()
 }
 
 type resourceGroup struct {
@@ -106,7 +104,7 @@ func (a *workspace) resourcesPage(pal *palette) {
 	ui.Dynamic(func() {
 		groups := []resourceGroup{a.geoGroup(manager, files.Get())}
 		if list := a.providerItems.Get(); list.items != nil {
-			groups = append(groups, a.providerGroups(list)...)
+			groups = append(groups, a.providerGroups(pal, list)...)
 		}
 		ui.DynamicOn(query.Get, func(term string) {
 			visible := filterResources(groups, term)
@@ -139,8 +137,8 @@ func filterResources(groups []resourceGroup, term string) []resourceRow {
 		}
 		for j := range group.entries {
 			entry := &group.entries[j]
-			if all || containsFold(entry.name, term) || containsFold(entry.detail, term) || containsFold(entry.vehicle, term) ||
-				containsFold(entry.value, term) || containsFold(entry.note, term) {
+			if all || containsFold(entry.Name, term) || containsFold(entry.Detail, term) || containsFold(entry.Vehicle, term) ||
+				containsFold(entry.Value, term) || containsFold(entry.Note, term) {
 				rows = append(rows, resourceRow{group, entry})
 			}
 		}
@@ -152,7 +150,7 @@ func (row resourceRow) key() string {
 	if row.entry == nil {
 		return row.group.key
 	}
-	return row.entry.key
+	return row.entry.Key
 }
 
 func (a *workspace) resourceTable(pal *palette, scroll *ui.ScrollState, rows []resourceRow, wide bool) {
@@ -162,11 +160,10 @@ func (a *workspace) resourceTable(pal *palette, scroll *ui.ScrollState, rows []r
 		height = max(52, fontPx(46))
 	}
 	const actionWidth = 30
+	st := a.panelStyle(pal)
 	name := s.Of(s.Grow(1.3), s.Basis(0), s.MinWidth(0))
-	kind := s.Of(s.Width(fontPx(112)), s.NoShrink(true))
 	detail := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
 	value := s.Of(s.Width(fontPx(112)), s.NoShrink(true))
-	note := s.Of(s.Width(fontPx(174)), s.NoShrink(true))
 	if !wide {
 		value = detail
 	}
@@ -180,13 +177,13 @@ func (a *workspace) resourceTable(pal *palette, scroll *ui.ScrollState, rows []r
 	ui.Row().Style(s.Height(header), s.NoShrink(true), s.Padding(0, tableInset+4), s.Align(s.Center), s.TextColor(pal.textMuted)).Children(func() {
 		heading := s.Of(s.FontSize(fontPx(12.5)), s.FontWeight(550))
 		cell(a.tr("名称")).Style(name, heading)
-		cell(a.tr("类型")).Style(kind, heading)
 		if wide {
+			cell(a.tr("类型")).Style(s.Width(fontPx(112)), s.NoShrink(true), heading)
 			cell(a.tr("详情")).Style(detail, heading)
 		}
 		cell(a.tr("大小 / 数量")).Style(value, heading, s.TextAlign(s.End))
 		if wide {
-			cell(a.tr("来源 / 更新时间")).Style(note, heading, s.TextAlign(s.End))
+			cell(a.tr("来源 / 更新时间")).Style(s.Width(fontPx(174)), s.NoShrink(true), heading, s.TextAlign(s.End))
 		}
 		ui.Box().Style(s.Width(actionWidth), s.NoShrink(true))
 	})
@@ -200,30 +197,9 @@ func (a *workspace) resourceTable(pal *palette, scroll *ui.ScrollState, rows []r
 						OnClick(func() { a.refreshProviders(nil) })
 					return
 				}
-				color := pal.text
-				if entry.warning {
-					color = pal.danger
-				}
-				if wide {
-					cell(entry.name).Style(name)
-					cell(row.group.title).Style(kind)
-					cell(entry.detail).Style(detail)
-					cell(entry.value).Style(value, s.TextAlign(s.End), s.TextColor(color))
-					cell(entry.note).Style(note, s.TextAlign(s.End))
-				} else {
-					secondary := s.Of(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
-					ui.Column().Style(name, s.Gap(2)).Children(func() {
-						cell(entry.name)
-						cell(entry.detail).Style(secondary)
-					})
-					cell(row.group.title).Style(kind)
-					ui.Column().Style(value, s.Gap(2)).Children(func() {
-						cell(entry.value).Style(s.TextAlign(s.End), s.TextColor(color))
-						cell(entry.note).Style(secondary, s.TextAlign(s.End))
-					})
-				}
+				panel.ResourceCells(st, entry.Resource, row.group.title, wide)
 				if entry.update != nil {
-					roundAction(pal, "update-"+entry.key, "download", a.tr("更新")+" · "+entry.name).
+					roundAction(pal, "update-"+entry.Key, "download", a.tr("更新")+" · "+entry.Name).
 						Style(s.NoShrink(true)).Disabled(a.blocked(entry.scope)).OnClick(entry.update)
 				} else {
 					ui.Box().Style(s.Width(actionWidth), s.NoShrink(true))
@@ -257,15 +233,18 @@ func (a *workspace) geoGroup(manager geo.Manager, files []geoFile) resourceGroup
 	for i, file := range files {
 		scope := geoTask << i
 		entry := resourceEntry{
-			scope: scope, key: "geo-" + file.name, name: a.geoLabel(file.name), detail: geo.RuntimeName(file.name),
-			value: file.size, note: a.tr("内置"),
+			scope: scope,
+			Resource: panel.Resource{
+				Key: "geo-" + file.name, Name: a.geoLabel(file.name), Detail: geo.RuntimeName(file.name),
+				Value: file.size, Note: a.tr("内置"),
+			},
 			update: func() { a.updateGeo(scope, manager, file.name) },
 		}
 		if file.local {
-			entry.note = a.tr("本地更新")
+			entry.Note = a.tr("本地更新")
 		}
 		if file.problem != "" {
-			entry.value, entry.note, entry.warning = a.tr(file.problem), "", true
+			entry.Value, entry.Note, entry.Warning = a.tr(file.problem), "", true
 		}
 		group.entries = append(group.entries, entry)
 	}

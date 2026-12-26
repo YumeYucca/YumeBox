@@ -35,12 +35,12 @@ func init() {
 	if js.Global().Get("frameElement").Truthy() {
 		router := js.Global().Get("parent").Get("yumeboxRouter")
 		if router.Type() == js.TypeFunction {
-			management = func() { routerPanel(router) }
+			management = func() func() { return routerPanel(router) }
 		}
 	}
 }
 
-func routerPanel(router js.Value) {
+func routerPanel(router js.Value) func() {
 	view := ui.Current()
 	status, message := ui.NewSignal("正在读取…"), ui.NewSignal("")
 	enabled, tun, subscription := ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal("")
@@ -104,35 +104,37 @@ func routerPanel(router js.Value) {
 	refresh := func() { run("status", "", "无法读取路由器状态，请重新登录 LuCI。") }
 	row := s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Wrap(true))
 	muted := s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
-	ui.Row().Style(row).Children(func() {
-		ui.Text("路由器服务").Style(s.FontWeight(650), s.FontSize(16))
-		ui.Text(status).Style(muted, s.Grow(1))
-		ui.Button("刷新").Disabled(busy).OnClick(refresh)
-	})
-	ui.Row().Style(row).Children(func() {
-		ui.Toggle(enabled, "启用服务").Disabled(locked)
-		ui.Toggle(tun, "TUN 兜底").Disabled(locked)
-	})
-	ui.Text("仅在配置缺少 tun.enable 时使用兜底开关。端口、密钥和路由均由原配置决定。").Style(muted)
-	ui.TextInput(subscription).Password(true).Label("订阅链接").Placeholder("HTTPS 订阅链接（可选）").Disabled(locked).Style(s.Width(s.Fill), s.Height(38))
-	ui.Row().Style(row).Children(func() {
-		ui.PrimaryButton("保存并应用").Disabled(locked).OnClick(func() {
-			run("save", "已应用服务设置。", "应用失败，请检查配置文件和服务状态。")
-		})
-		ui.Button("上传配置").Disabled(locked).OnClick(func() {
-			run("import_profile", "配置已导入。", "导入失败，请检查 YAML 格式和大小（不超过 8 MiB）。")
-		})
-		ui.Button("更新订阅").Disabled(locked).OnClick(func() {
-			run("update_subscription", "订阅已更新。", "更新失败，请检查已保存的订阅和网络。")
-		})
-	})
-	ui.Text("先导入可信配置，再启用服务。更新订阅使用已保存的链接。").Style(muted)
-	ui.Show(func() bool { return message.Get() != "" }, func() {
-		ui.Show(failed, func() {
-			ui.Text(message).Style(s.TextColor(s.Palette.Danger))
-		}, func() {
-			ui.Text(message).Style(muted)
-		})
-	})
 	refresh()
+	return func() {
+		ui.Row().Style(row).Children(func() {
+			ui.Text("路由器服务").Style(s.FontWeight(650), s.FontSize(16))
+			ui.Text(status).Style(muted, s.Grow(1))
+			ui.Button("刷新").Disabled(busy).OnClick(refresh)
+		})
+		ui.Row().Style(row).Children(func() {
+			ui.Toggle(enabled, "启用服务").Disabled(locked)
+			ui.Toggle(tun, "TUN 兜底").Disabled(locked)
+		})
+		ui.Text("仅在配置缺少 tun.enable 时使用兜底开关。端口、密钥和路由均由原配置决定。").Style(muted)
+		ui.TextInput(subscription).Password(true).Label("订阅链接").Placeholder("HTTPS 订阅链接（可选）").Disabled(locked).Style(s.Width(s.Fill), s.Height(38))
+		ui.Row().Style(row).Children(func() {
+			ui.PrimaryButton("保存并应用").Disabled(locked).OnClick(func() {
+				run("save", "已应用服务设置。", "应用失败，请检查配置文件和服务状态。")
+			})
+			ui.Button("上传配置").Disabled(locked).OnClick(func() {
+				run("import_profile", "配置已导入。", "导入失败，请检查 YAML 格式和大小（不超过 8 MiB）。")
+			})
+			ui.Button("更新订阅").Disabled(locked).OnClick(func() {
+				run("update_subscription", "订阅已更新。", "更新失败，请检查已保存的订阅和网络。")
+			})
+		})
+		ui.Text("先导入可信配置，再启用服务。更新订阅使用已保存的链接。").Style(muted)
+		ui.Show(func() bool { return message.Get() != "" }, func() {
+			ui.Show(failed, func() {
+				ui.Text(message).Style(s.TextColor(s.Palette.Danger))
+			}, func() {
+				ui.Text(message).Style(muted)
+			})
+		})
+	}
 }

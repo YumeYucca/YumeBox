@@ -20,6 +20,7 @@ package ui
 import (
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -55,7 +56,7 @@ func (a *workspace) dashboardView() {
 func (a *workspace) mountDashboard() {
 	pal := paletteFor()
 	hero := a.newHeroState(pal)
-	selectedRule := ui.NewSignal[*ruleRow](nil)
+	selectedRule := ui.NewSignal[*panel.RuleRow](nil)
 	panes := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	windowDragStrip()
 	panes.Children(func() {

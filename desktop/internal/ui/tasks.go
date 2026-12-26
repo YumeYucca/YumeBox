@@ -204,7 +204,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	a.connFrozen.Set(nil)
 	a.connFocus.Set("")
 	if a.pendingLogs != nil {
-		a.coreLogs.Set(a.pendingLogs.drain(a.coreLogs.Peek()))
+		a.coreLogs.Set(a.pendingLogs.Drain(a.coreLogs.Peek()))
 	}
 	a.pendingLogs = nil
 	if c != nil || remote || a.remote.Peek() {

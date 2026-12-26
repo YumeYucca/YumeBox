@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -40,27 +41,11 @@ func (a *workspace) trafficStats(pal *palette) {
 	rateWidth := ui.Current().ShapeText("1024.0 MiB/s", number, 0).Width
 	homeSectionHeader().Style(s.Wrap(true)).Children(func() {
 		for _, down := range []bool{true, false} {
-			trafficReading(pal, down, func() string {
-				total := "累计上传"
-				m := a.metrics.Get()
-				value := m.UploadTotal
-				if down {
-					total = "累计下载"
-					value = m.DownloadTotal
-				}
-				return a.tr(total) + "  " + traffic.FormatBytes(value)
-			}, func() {
-				rate := ui.Text(func() string {
-					m := a.metrics.Get()
-					if down {
-						return traffic.FormatBytes(m.Down) + "/s"
-					}
-					return traffic.FormatBytes(m.Up) + "/s"
-				}).ContentTransition(reading).Style(number)
-				if down {
-					rate.Style(s.MinWidth(rateWidth))
-				}
-			})
+			style := number
+			if down {
+				style = s.Of(number, s.MinWidth(rateWidth))
+			}
+			panel.TrafficReading(a.panelStyle(pal), a.metrics, down, style, func() { trafficArrow(pal, down) }, false)
 		}
 		today := ui.NewMemo(func() [2]int64 {
 			history := a.metrics.Get().History
@@ -80,14 +65,18 @@ func (a *workspace) trafficStats(pal *palette) {
 }
 
 func trafficReading(pal *palette, down bool, hint func() string, content func()) ui.Element {
+	row := ui.Row().Style(s.Gap(4), s.Align(s.Center)).Tooltip(hint)
+	row.Children(func() {
+		trafficArrow(pal, down)
+		content()
+	})
+	return row
+}
+
+func trafficArrow(pal *palette, down bool) {
 	icon, tone := "up", pal.textMuted
 	if down {
 		icon, tone = "down", pal.success
 	}
-	row := ui.Row().Style(s.Gap(4), s.Align(s.Center)).Tooltip(hint)
-	row.Children(func() {
-		symbol(icon, 18).Style(s.TextColor(tone), s.NoShrink(true))
-		content()
-	})
-	return row
+	symbol(icon, 18).Style(s.TextColor(tone), s.NoShrink(true))
 }

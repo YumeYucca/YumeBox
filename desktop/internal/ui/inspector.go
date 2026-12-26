@@ -19,7 +19,6 @@ package ui
 
 import (
 	"context"
-	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	s "github.com/egoist/mygo/style"
@@ -138,20 +137,6 @@ func keepSelectionVisible[T comparable, K comparable](list *ui.ListElement[T, K]
 			}
 		}
 	})
-}
-
-func displayTime(raw string) string {
-	if raw == "" {
-		return ""
-	}
-	t, err := time.Parse(time.RFC3339Nano, raw)
-	if err != nil {
-		return raw
-	}
-	if t.IsZero() {
-		return ""
-	}
-	return t.Local().Format(time.DateTime)
 }
 
 func (a *workspace) refreshInspection() {
