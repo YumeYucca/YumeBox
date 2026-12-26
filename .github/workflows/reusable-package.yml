@@ -74,6 +74,7 @@ jobs:
           grep -Fxq 'abi.app.list=arm64-v8a' android/kernel.properties
 
   geo:
+    if: inputs.scope != 'pages'
     name: Geo
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -98,6 +99,56 @@ jobs:
     if: inputs.scope == 'all' || inputs.scope == 'android'
     needs: plan
     uses: ./.github/workflows/reusable-build-native-abi.yml
+
+  pages:
+    name: OpenWrt and Web pages
+    if: inputs.scope == 'all' || inputs.scope == 'desktop' || inputs.scope == 'pages'
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      GOWORK: 'off'
+      YUME_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/shared-cache
+        with:
+          path: |
+            ${{ steps.go.outputs.GOMODCACHE }}
+            ${{ steps.go.outputs.GOCACHE }}
+          key: pages-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
+          restore-keys: pages-${{ steps.go.outputs.go-version }}-
+      - name: Build and verify static MyGo sites
+        shell: bash
+        run: |
+          for target in openwrt webpage; do
+            python3 scripts/build.py "$target"
+            site="$target/dist/web"
+            test -s "$site/index.html"
+            test -s "$site/wasm_exec.js"
+            wasm=("$site"/*.wasm)
+            test -s "${wasm[0]}"
+            grep -Fq "${wasm[0]##*/}" "$site/index.html"
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: openwrt
+          path: openwrt/dist/web/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: webpage
+          path: webpage/dist/web/
+          if-no-files-found: error
 
   desktop:
     if: inputs.scope == 'all' || inputs.scope == 'desktop'
@@ -223,7 +274,7 @@ jobs:
 
   macos:
     name: macOS
-    if: inputs.scope != 'android'
+    if: inputs.scope != 'android' && inputs.scope != 'pages'
     needs: [plan, geo]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 70
@@ -308,7 +359,7 @@ jobs:
 
   bot-api:
     name: Telegram
-    if: inputs.channel != 'pr' && github.event_name != 'pull_request'
+    if: inputs.scope != 'pages' && inputs.channel != 'pr' && github.event_name != 'pull_request'
     needs: plan
     uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
 

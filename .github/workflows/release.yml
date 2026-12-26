@@ -37,7 +37,7 @@ jobs:
     secrets: inherit
 
   pages:
-    name: Publish signed APT and RPM repositories
+    name: Publish OpenWrt, Web and signed APT/RPM repositories
     needs: [packages, release]
     if: vars.PUBLISH_LINUX_REPO == 'true'
     runs-on: ubuntu-24.04
@@ -58,7 +58,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pages" |
             jq -e '.build_type == "workflow" and .html_url == "https://yumeyucca.github.io/YumeBox/"'
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" != "$TAG" ]]; then
-            echo '::error::Refusing to replace the package site with an older release'
+            echo '::error::Refusing to replace the Pages site with an older release'
             exit 1
           fi
       - id: deploy

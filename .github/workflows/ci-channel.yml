@@ -37,7 +37,7 @@ jobs:
 
   update:
     needs: [changes, packages]
-    if: ${{ !inputs.macos_only && needs.changes.outputs.scope != 'desktop' }}
+    if: ${{ !inputs.macos_only && (needs.changes.outputs.scope == 'all' || needs.changes.outputs.scope == 'android') }}
     uses: ./.github/workflows/reusable-publish-r2.yml
     with:
       channel: nightly

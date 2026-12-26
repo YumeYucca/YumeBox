@@ -89,9 +89,18 @@ jobs:
           path: aur/
           include-hidden-files: true
           if-no-files-found: error
-      - name: Prepare the GitHub Pages package site
+      - name: Add both dashboards to the signed package site
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: '{openwrt,webpage}'
+          path: repository/
+          merge-multiple: false
+      - name: Prepare the complete GitHub Pages site
         run: |
           cp desktop/packaging/linux/{index.html,yumebox.sources,yumebox.repo} repository/
+          for target in openwrt webpage; do
+            test -s "repository/$target/index.html"
+          done
           for arch in amd64 arm64; do
             test -s "repository/apt/pool/$arch/YumeBox-linux-$arch-$TAG.deb"
             test -s "repository/apt/dists/stable/main/binary-$arch/Packages.gz"
@@ -103,9 +112,9 @@ jobs:
           test -s repository/apt/dists/stable/InRelease
           test -s repository/yumebox-archive-key.asc
           bytes=$(du -sb repository | cut -f1)
-          echo "Linux package site: $bytes bytes"
+          echo "Combined Pages site: $bytes bytes"
           if (( bytes > 1000000000 )); then
-            echo '::error::Linux package site exceeds the 1 GB GitHub Pages limit'
+            echo '::error::Combined site exceeds the 1 GB GitHub Pages limit'
             exit 1
           fi
       - uses: actions/upload-artifact@v7.0.2

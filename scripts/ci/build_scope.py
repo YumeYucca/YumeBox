@@ -26,12 +26,17 @@ def classify(paths):
             continue
         if path.startswith(('android/', 'scripts/android/')) or path in ANDROID_FILES:
             targets.add('android')
+        elif path.startswith(('openwrt/', 'webpage/', 'desktop/pages/')) or path in ('go.mod', 'go.sum'):
+            targets.add('pages')
         elif path.startswith(('desktop/', 'scripts/desktop/')) or path in DESKTOP_FILES:
             targets.add('desktop')
         else:
-            # Shared scripts, product.properties and unknown inputs can affect both builds.
+            # Shared scripts, product.properties and unknown inputs can affect every build.
             return 'all'
-    if len(targets) == 2:
+    # Desktop builds include the pages that share its Go packages.
+    if 'desktop' in targets:
+        targets.discard('pages')
+    if len(targets) > 1:
         return 'all'
     return next(iter(targets), 'none')
 
@@ -49,7 +54,7 @@ def build_scope(event, payload):
     diff = subprocess.run(['git', 'diff', '--name-only', '-z', '--no-renames', *revisions, '--'],
                           stdout=subprocess.PIPE)
     if diff.returncode:
-        print('::warning::Cannot compare revisions, building both platforms')
+        print('::warning::Cannot compare revisions, building all platforms')
         return 'all'
     return classify(os.fsdecode(diff.stdout).split('\0')[:-1])
 
