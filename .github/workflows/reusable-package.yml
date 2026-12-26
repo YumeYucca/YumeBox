@@ -68,7 +68,7 @@ jobs:
             exit 1
           fi
       - name: Check Android module boundaries and ABI contract
-        if: inputs.scope != 'desktop'
+        if: inputs.scope == 'all' || inputs.scope == 'android'
         run: |
           python3 scripts/android/check_architecture.py
           grep -Fxq 'abi.app.list=arm64-v8a' android/kernel.properties
@@ -95,12 +95,12 @@ jobs:
         with: {path: build/geo/GeoLite2-ASN.mmdb, retention-days: 1}
 
   native:
-    if: inputs.scope != 'desktop'
+    if: inputs.scope == 'all' || inputs.scope == 'android'
     needs: plan
     uses: ./.github/workflows/reusable-build-native-abi.yml
 
   desktop:
-    if: inputs.scope != 'android'
+    if: inputs.scope == 'all' || inputs.scope == 'desktop'
     needs: [plan, geo]
     name: ${{ matrix.label }}
     permissions:
@@ -113,7 +113,6 @@ jobs:
           - {target: windows-arm64, label: Windows arm64, runner: windows-2025}
           - {target: linux-amd64, label: Linux amd64, runner: ubuntu-24.04}
           - {target: linux-arm64, label: Linux arm64, runner: ubuntu-24.04-arm}
-          - {target: macos, label: macOS, runner: macos-26}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
     env:
@@ -196,27 +195,9 @@ jobs:
           $uninstaller = Join-Path $app.InstallLocation 'uninstall.exe'
           $proc = Start-Process -FilePath $uninstaller -ArgumentList '/CurrentUser /S' -Wait -PassThru -WindowStyle Hidden
           if ($proc.ExitCode -or (Test-Path -LiteralPath $key)) { throw 'Silent removal failed' }
-      - name: Verify macOS signatures, versions and architectures
-        if: runner.os == 'macOS'
-        env:
-          BASE: ${{ fromJSON(needs.plan.outputs.version).base }}
-          CODE: ${{ fromJSON(needs.plan.outputs.version).code }}
-        run: |
-          for arch in amd64 arm64; do
-            app="desktop/dist/darwin-$arch/YumeBox.app"
-            codesign --verify --strict --deep "$app"
-            test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$CODE"
-            test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$BASE"
-            cpu="${arch/amd64/x86_64}"
-            for file in "$app/Contents/MacOS/YumeBox" "$app/Contents/Resources/"{mihomo-alpha,yumebox-network}; do
-              test "$(lipo -archs "$file")" = "$cpu"
-            done
-            pkgutil --expand "desktop/dist/darwin-$arch/"*.pkg "$RUNNER_TEMP/pkg-$arch"
-            test "$(xmllint --xpath 'count(/pkg-info/relocate/*)' "$RUNNER_TEMP/pkg-$arch/"*.pkg/PackageInfo)" = 0
-          done
       - name: Select only final packages
         run: python scripts/release/assets.py ${{ matrix.target }}
-      # Raw uploads require one file per step. Windows produces two, Linux four and macOS six.
+      # Raw uploads require one file per step.
       - name: Collect original package paths
         id: files
         shell: bash
@@ -226,7 +207,6 @@ jobs:
           case "$RUNNER_OS" in
             Windows) expected=2 ;;
             Linux) expected=4 ;;
-            macOS) expected=6 ;;
           esac
           test "${#files[@]}" -eq "$expected"
           for i in "${!files[@]}"; do echo "file$i=${files[i]}" >> "$GITHUB_OUTPUT"; done
@@ -240,15 +220,85 @@ jobs:
       - uses: ./.github/actions/upload-file
         if: steps.files.outputs.file3
         with: {path: '${{ steps.files.outputs.file3 }}'}
+
+  macos:
+    name: macOS
+    if: inputs.scope != 'android'
+    needs: [plan, geo]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 70
+    permissions:
+      contents: read
+    env:
+      GOWORK: 'off'
+      YUME_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        id: go
+        with:
+          go-version-file: desktop/go.mod
+          cache: false
+      - uses: ./.github/actions/shared-cache
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: desktop-mod-Linux-${{ hashFiles('desktop/go.mod', 'desktop/go.sum', 'scripts/desktop/alpha.py') }}
+          restore-keys: desktop-mod-Linux-
+          writer: 'false'
+      - uses: ./.github/actions/shared-cache
+        with:
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: desktop-build-macos-linux-${{ steps.go.outputs.go-version }}-${{ hashFiles('desktop/go.mod', 'desktop/go.sum', 'scripts/desktop/alpha.py') }}
+          restore-keys: desktop-build-macos-linux-${{ steps.go.outputs.go-version }}-
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: '{geoip.metadb,geosite.dat,GeoLite2-ASN.mmdb}'
+          merge-multiple: true
+          skip-decompress: true
+          path: desktop/build/geo
+      - name: Provision Xcode for the Swift network helper
+        id: xcode
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@77bd7c74a290c1eebfb6f4f64ed63a7158b561f1
+        with:
+          enable-network: 'false'
+          toolchain-extras-asset: ''
+      - name: Install macOS packaging tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/mac-tools"
+          cd "$RUNNER_TEMP/mac-tools"
+          curl -fsSL --retry 2 https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-aarch64-unknown-linux-musl.tar.gz -o rcodesign.tar.gz
+          curl -fsSL --retry 2 https://github.com/deploymenttheory/go-macos-pkg/releases/download/v0.8.0/macospkg_0.8.0_linux_arm64.tar.gz -o macospkg.tar.gz
+          echo '4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f  rcodesign.tar.gz' | sha256sum -c -
+          echo '88f5947516eb5cec2056dfc851f8c8d2eb37f6037ab0d715523c274ce0350219  macospkg.tar.gz' | sha256sum -c -
+          tar -xzf rcodesign.tar.gz --strip-components=1 --wildcards '*/rcodesign'
+          tar -xzf macospkg.tar.gz macospkg
+          GOBIN="$PWD" go install github.com/leaanthony/dmg/cmd/mkdmg@3d3581c3dfa304a59b0a91915229285805b43ff6
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Build, sign and verify Intel and Apple Silicon packages
+        env:
+          IDROID_ROOT: ${{ steps.xcode.outputs.root }}
+          IDROID_RUNNER: ${{ steps.xcode.outputs.runner }}
+          IDROID_IKERNEL: ${{ steps.xcode.outputs.ikernel }}
+        run: |
+          python3 scripts/build.py macos
+          python3 scripts/release/assets.py macos
       - uses: ./.github/actions/upload-file
-        if: steps.files.outputs.file4
-        with: {path: '${{ steps.files.outputs.file4 }}'}
+        with: {path: 'publish/YumeBox-macos-amd64-*.dmg'}
       - uses: ./.github/actions/upload-file
-        if: steps.files.outputs.file5
-        with: {path: '${{ steps.files.outputs.file5 }}'}
+        with: {path: 'publish/YumeBox-macos-amd64-*.pkg'}
+      - uses: ./.github/actions/upload-file
+        with: {path: 'publish/YumeBox-macos-amd64-*.zip'}
+      - uses: ./.github/actions/upload-file
+        with: {path: 'publish/YumeBox-macos-arm64-*.dmg'}
+      - uses: ./.github/actions/upload-file
+        with: {path: 'publish/YumeBox-macos-arm64-*.pkg'}
+      - uses: ./.github/actions/upload-file
+        with: {path: 'publish/YumeBox-macos-arm64-*.zip'}
 
   android:
-    if: inputs.scope != 'desktop'
+    if: inputs.scope == 'all' || inputs.scope == 'android'
     needs: [plan, native, geo]
     uses: ./.github/workflows/reusable-build-apk-only.yml
     with:
@@ -268,8 +318,8 @@ jobs:
       !cancelled() && inputs.channel != 'pr' && github.event_name != 'pull_request' &&
       needs.bot-api.result == 'success' &&
       (inputs.scope == 'desktop' || needs.android.result == 'success') &&
-      (inputs.scope == 'android' || needs.desktop.result == 'success')
-    needs: [plan, bot-api, android, desktop]
+      (inputs.scope == 'android' || (needs.desktop.result == 'success' && needs.macos.result == 'success'))
+    needs: [plan, bot-api, android, desktop, macos]
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
       channel: ${{ inputs.channel }}

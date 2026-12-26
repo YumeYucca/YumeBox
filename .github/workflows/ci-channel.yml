@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '0 18 * * 0'
   workflow_dispatch:
+    inputs:
+      macos_only:
+        description: Build and verify macOS packages without publishing or notifying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,17 +27,17 @@ jobs:
     if: needs.changes.outputs.scope != 'none'
     concurrency:
       # A desktop-only push must not cancel a pending Android update, or vice versa.
-      group: nightly-${{ github.ref }}-${{ needs.changes.outputs.scope }}
+      group: nightly-${{ github.ref }}-${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
       cancel-in-progress: true
     uses: ./.github/workflows/reusable-package.yml
     with:
-      channel: nightly
-      scope: ${{ needs.changes.outputs.scope }}
+      channel: ${{ inputs.macos_only && 'pr' || 'nightly' }}
+      scope: ${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
     secrets: inherit
 
   update:
     needs: [changes, packages]
-    if: needs.changes.outputs.scope != 'desktop'
+    if: ${{ !inputs.macos_only && needs.changes.outputs.scope != 'desktop' }}
     uses: ./.github/workflows/reusable-publish-r2.yml
     with:
       channel: nightly

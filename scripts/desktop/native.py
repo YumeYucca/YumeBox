@@ -6,7 +6,7 @@ Targets are mygo GOOS/GOARCH pairs:
   linux/amd64, linux/arm64
   windows/amd64, windows/arm64
 
-macOS targets need a macOS host (Swift helper, signing, disk image).
+macOS targets need a macOS host or the ARM64 Linux iDroid CI toolchain.
 Linux packages need squashfs-tools. Windows builds produce NSIS and a
 portable ZIP; cross-building on Linux amd64 produces only the ZIP.
 """
@@ -80,8 +80,10 @@ def parse_targets(raw):
 def host_problem(system, arch, host):
     hsystem = host[0]
     if system == 'darwin':
+        if host == ('linux', 'arm64') and os.environ.get('IDROID_RUNNER'):
+            return None
         if hsystem != 'darwin':
-            return 'macOS targets need a macOS host (Swift helper, signing, DMG)'
+            return 'macOS targets need macOS or the ARM64 Linux iDroid toolchain'
         if shutil.which('xcrun') is None:
             return 'macOS targets need xcrun (Xcode Command Line Tools)'
         return None
@@ -121,8 +123,13 @@ def build_network_helper(arch):
     binary = ROOT / 'build' / f'darwin-{arch}' / 'yumebox-network'
     binary.parent.mkdir(parents=True, exist_ok=True)
     cpu = 'x86_64' if arch == 'amd64' else arch
-    run('xcrun', '--sdk', 'macosx', 'swiftc', '-O', '-target', f'{cpu}-apple-macos{MACOS_MIN}',
-        'packaging/darwin/Network.swift', '-o', str(binary))
+    command = ('xcrun', '--sdk', 'macosx', 'swiftc', '-O', '-target', f'{cpu}-apple-macos{MACOS_MIN}',
+               'packaging/darwin/Network.swift', '-o', str(binary.relative_to(ROOT)))
+    if os.environ.get('IDROID_RUNNER'):
+        from idroid import guest
+        guest(*command)
+    else:
+        run(*command)
     return binary
 
 
@@ -581,6 +588,10 @@ def main():
                 package(folder, arch, staged_version(config))
             elif system == 'darwin':
                 app = folder / f"{config['name']}.app"
+                if host[0] == 'linux':
+                    from idroid import package_macos
+                    package_macos(app, arch, config, staged_version(config))
+                    continue
                 pin_pkg(folder / f"{config['slug']}-{staged_version(config)}-{arch}.pkg")
                 archive = folder / f"{config['slug']}-{staged_version(config)}-macos-{arch}.zip"
                 run('ditto', '-c', '-k', '--keepParent', app, archive)
