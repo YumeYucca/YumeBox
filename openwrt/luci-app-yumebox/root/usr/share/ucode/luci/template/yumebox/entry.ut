@@ -1,14 +1,5 @@
-{#
- Keep the system theme on the launcher only. The panel needs LuCI's session
- and RPC bootstrap, but no theme navigation or layout around the app.
--#}
 {% if (http.formvalue('api') == '1'): -%}
 	{% include('yumebox/api') -%}
-{% elif (http.formvalue('panel') == '1'): %}
-	{% include('view', { view: 'yumebox/overview', theme: 'yumebox' }) %}
 {% else %}
-	{% include('header') %}
-	<a class="btn cbi-button cbi-button-action" target="_blank" rel="noopener noreferrer"
-	   href="{{ dispatcher.build_url('admin/services/yumebox') }}?panel=1">{{ _('打开 YumeBox 面板') }}</a>
-	{% include('footer') %}
+	{% include('view', { view: 'yumebox/overview', theme: 'yumebox' }) %}
 {% endif %}
