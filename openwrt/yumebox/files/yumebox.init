@@ -12,6 +12,7 @@ MAX_SIZE=8388608
 extra_command 'validate_candidate' 'Check a library candidate without changing the active profile'
 extra_command 'import_profile' 'Validate and activate the profile uploaded from YumeBox'
 extra_command 'update_subscription' 'Fetch and validate the configured HTTPS subscription'
+extra_command 'routing_ready' 'Check the live LAN interception rules'
 
 fail() {
 	logger -t yumebox "$1"
@@ -43,6 +44,32 @@ check_size() {
 
 lan_device() {
 	ubus call network.interface.lan status | jsonfilter -e '@.l3_device'
+}
+
+# A running controller can outlive a firewall flush. Check the live device,
+# policy table and both sides of the fw4 forward chain before reporting ready.
+routing_ready() {
+	local config tun table lan forward family
+	config=$(curl -qfsS --max-time 2 --noproxy '*' --unix-socket "$RUN/api.sock" http://localhost/configs |
+		jsonfilter -e '@.tun') || return 1
+	tun=$(jsonfilter -s "$config" -e '@.device') || return 1
+	table=$(jsonfilter -s "$config" -e '@["iproute2-table-index"]') || table=""
+	lan=$(lan_device) || return 1
+	[ -n "$tun" ] && [ -n "$lan" ] || return 1
+	jsonfilter -s "$config" -e '@["include-interface"][*]' | grep -Fxq -- "$lan" || return 1
+	ip link show up dev "$tun" | grep -q . || return 1
+	# A fallback after the main table alone cannot intercept forwarded traffic.
+	for family in 4 6; do
+		if [ "$family" = 6 ] && ! jsonfilter -s "$config" -e '@["inet6-address"][0]' >/dev/null; then
+			continue
+		fi
+		ip "-$family" rule show | grep -Eq "(fwmark|iif) .*lookup ${table:-2022}([[:space:]]|$)" || return 1
+		ip "-$family" route show table "${table:-2022}" dev "$tun" | grep -q . || return 1
+	done
+	nft list chain inet mihomo prerouting | grep -q 'redirect to' || return 1
+	forward=$(nft list chain inet fw4 forward) || return 1
+	printf '%s\n' "$forward" | grep -F "iifname \"$tun\"" | grep -q 'accept' &&
+		printf '%s\n' "$forward" | grep -F "oifname \"$tun\"" | grep -q 'accept'
 }
 
 # Only explicit choices affect the runtime copy. Never re-encode a profile
@@ -80,6 +107,25 @@ stage_profile() {
 				.tun.auto-detect-interface = true |
 				.tun.include-interface = ["lo", strenv(YB_DEVICE)] |
 				del(.tun.exclude-interface) |
+				with(select(.dns.enable == null and .dns.listen == null); .dns.enable = true) |
+				# Address sets are evaluated AFTER LAN DNS redirection. Plain
+				# route-exclude-address would also bypass DNS to the gateway.
+				# Leave custom fake IP ranges and routing marks to their owner.
+				with(select((.routing-mark // 0) == 0 and
+					.rule-providers.YumeBox-LAN == null and
+					((.dns.fake-ip-range // "198.18.0.1/16") | test("^198[.]1[89][.]")) and
+					(.dns.fake-ip-range6 // "") == "");
+					.rule-providers.YumeBox-LAN = {
+						"type": "inline", "behavior": "ipcidr",
+						"payload": [
+							"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+							"169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+							"224.0.0.0/4", "240.0.0.0/4", "::/128", "::1/128",
+							"fc00::/7", "fe80::/10", "ff00::/8"
+						]
+					} |
+					.tun.route-exclude-address-set += ["YumeBox-LAN"]
+				) |
 				with(select(.tun.dns-mode == null);
 					.tun.dns-mode = "disabled" |
 					with(select(.dns.enable == true); .tun.dns-mode = "hijack")
@@ -131,7 +177,16 @@ reload_service() {
 		start
 		return
 	fi
-	prepare_profile "${PROFILE:-$DATA/profile.yaml}" && activate_profile
+	prepare_profile "${PROFILE:-$DATA/profile.yaml}" || return 1
+	# procd ignores identical configurations. Recreate the core-owned rules
+	# when reapplying the switch after a firewall or policy routing flush.
+	local tun_enabled
+	config_get tun_enabled main tun_enabled auto
+	if [ "$tun_enabled" = 1 ] && cmp -s "$RUN/next.yaml" "$RUN/config.yaml" &&
+		running && ! routing_ready >/dev/null 2>&1; then
+		stop
+	fi
+	activate_profile
 }
 
 activate_profile() {

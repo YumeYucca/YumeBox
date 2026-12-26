@@ -53,6 +53,10 @@
 			http.write_json(sizes);
 			return;
 		}
+		if (method == 'GET' && path == '/routing') {
+			http.write_json({ ready: system('/etc/init.d/yumebox routing_ready >/dev/null 2>&1') == 0 });
+			return;
+		}
 		if (method == 'GET' && path == '/status') {
 			include('yumebox/library', { operation: 'list' });
 			return;

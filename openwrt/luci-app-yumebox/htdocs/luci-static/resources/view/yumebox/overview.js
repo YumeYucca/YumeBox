@@ -74,8 +74,11 @@ async function profileAction(action, settings) {
 }
 
 // A desktop profile may create the device without installing OpenWrt forwarding rules.
-function tunRouting(tun) {
-	return !!(tun?.enable && tun['auto-route'] && tun['auto-redirect']);
+async function tunRouting(tun, setting) {
+	if (!tun?.enable || !tun['auto-route'] || !tun['auto-redirect'])
+		return false;
+	// Profiles in pass-through mode may manage their own interfaces and tables.
+	return setting !== '1' || (await api('/routing')).ready === true;
 }
 
 async function state() {
@@ -83,7 +86,7 @@ async function state() {
 	const running = !!services[service]?.running;
 	const config = running ? await api('/configs').catch(() => null) : null;
 	return {
-		tunActive: tunRouting(config?.tun),
+		tunActive: await tunRouting(config?.tun, values.tun_enabled).catch(() => false),
 		writable: !!L.hasViewPermission(), running,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
 		tun: values.tun_enabled || 'auto', allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
@@ -108,7 +111,8 @@ async function waitForService(enabled, tun) {
 				// procd can still be serving the previous instance during a reload.
 				if (tun === '1' || tun === '0') {
 					const config = await api('/configs');
-					if (tun === '1' ? !tunRouting(config.tun) : config.tun?.enable !== false)
+					const applied = tun === '1' ? await tunRouting(config.tun, tun) : config.tun?.enable === false;
+					if (!applied)
 						continue;
 				}
 			} catch (_) { continue; }

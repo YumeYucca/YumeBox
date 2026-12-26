@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [];
@@ -41,6 +41,8 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			assert.equal(options.credentials, 'same-origin');
 			assert.equal(options.body.get('token'), 'fixture');
 			const path = options.body.get('path');
+			if (path === '/routing')
+				return { ok: true, json: () => ({ ready: routing }) };
 			if (path === '/configs') {
 				const managed = values.tun_enabled === '1';
 				const enable = managed || (profileTun && values.tun_enabled === 'auto');
@@ -88,6 +90,15 @@ test('TUN rolls back when the API is ready but automatic redirection is missing'
 	await assert.rejects(call('tun', { tun: '1' }), /not ready/);
 	assert.equal(values.tun_enabled, 'auto');
 	assert.deepEqual(actions, ['reload', 'reload', 'reload']);
+});
+
+test('missing forwarding rules keep the switch off even if the core flags are enabled', async () => {
+	const { call, values } = fixture({ routing: false });
+	await call('start');
+	await assert.rejects(call('tun', { tun: '1' }), /not ready/);
+	assert.equal(values.tun_enabled, 'auto');
+	values.tun_enabled = '1';
+	assert.equal((await call('status')).tunActive, false);
 });
 
 test('a running process without a ready local API rolls back', async () => {

@@ -12,7 +12,10 @@ trap 'rm -rf "$work"' EXIT
 DATA="$work/data"
 RUN="$work/run"
 mkdir -p "$DATA" "$RUN/home"
-rc_procd() { :; }
+rc_procd() { registered=1; }
+running() { [ "${service_running:-0}" = 1 ]; }
+stop() { stopped=1; rm -f "$RUN/config.yaml"; }
+routing_ready() { [ "${healthy:-1}" = 1 ]; }
 logger() { :; }
 lan_device() { printf '%s\n' "${test_device-br-home.20}"; }
 config_get() {
@@ -43,17 +46,34 @@ reload_service
 "$CORE" yq -e '
 	.tun.enable == true and .tun.auto-route == true and .tun.auto-redirect == true and
 	.tun.auto-detect-interface == true and (.tun.include-interface | join(",")) == "lo,br-home.20" and
-	.tun.dns-mode == "disabled" and .mixed-port == 7890 and (has("allow-lan") | not)
+	.dns.enable == true and .tun.dns-mode == "hijack" and
+	.tun.route-exclude-address-set[0] == "YumeBox-LAN" and
+	.rule-providers.YumeBox-LAN.behavior == "ipcidr" and
+	.mixed-port == 7890 and (has("allow-lan") | not)
 ' "$RUN/config.yaml" >/dev/null
 cmp "$work/original" "$DATA/profile.yaml"
 
 # Do not accidentally redirect every interface if netifd has no LAN device.
 cp "$RUN/config.yaml" "$work/previous"
+service_running=1
+stopped=0
 if test_device='' reload_service 2>/dev/null; then
 	echo 'Accepted an empty LAN device' >&2
 	exit 1
 fi
 cmp "$work/previous" "$RUN/config.yaml"
+test "$stopped" = 0
+
+# Reapplying unchanged YAML restarts a damaged firewall, but leaves a
+# healthy instance alone. A failed validation above must never stop it.
+reload_service
+test "$stopped" = 0
+registered=0
+healthy=0 reload_service
+test "$stopped" = 1
+test "$registered" = 1
+cmp "$work/previous" "$RUN/config.yaml"
+service_running=0
 
 # Override desktop routing options on the runtime copy only. Keep the
 # subscription's resolver, stack, bypasses and proxy port access policy.
@@ -79,6 +99,30 @@ cmp "$work/original" "$DATA/profile.yaml"
 	.tun.stack == "system" and .tun.route-exclude-address[0] == "10.0.0.0/8" and
 	.tun.dns-mode == "hijack" and .dns.enhanced-mode == "fake-ip" and .allow-lan == false
 ' "$RUN/config.yaml" >/dev/null
+
+# A nonzero routing mark conflicts with Mihomo's automatic mark mode.
+# A private fake IP pool must not accidentally be sent to the real LAN.
+for custom in 'routing-mark: 123' 'dns: {enable: true, fake-ip-range: 10.1.0.1/16}'; do
+	printf '%s\n' "$custom" > "$work/custom"
+	prepare_profile "$work/custom"
+	"$CORE" yq -e '.tun.route-exclude-address-set == null and .tun.auto-redirect' "$RUN/next.yaml" >/dev/null
+done
+printf 'dns: {enable: false}\n' > "$work/custom"
+prepare_profile "$work/custom"
+"$CORE" yq -e '.dns.enable == false and .tun.dns-mode == "disabled"' "$RUN/next.yaml" >/dev/null
+printf 'dns: {listen: "0.0.0.0:1053"}\n' > "$work/custom"
+prepare_profile "$work/custom"
+"$CORE" yq -e '.dns.enable == null and .tun.dns-mode == "disabled"' "$RUN/next.yaml" >/dev/null
+
+# A user's inline set with the same name belongs to the profile.
+cat > "$work/custom" <<'EOF'
+rule-providers:
+  YumeBox-LAN: {type: inline, behavior: ipcidr, payload: [10.1.0.0/16]}
+EOF
+prepare_profile "$work/custom"
+"$CORE" yq -e '
+	.rule-providers.YumeBox-LAN.payload[0] == "10.1.0.0/16" and .tun.route-exclude-address-set == null
+' "$RUN/next.yaml" >/dev/null
 test_tun=auto
 
 # A subscription must preserve anchors, explicit booleans and the final byte.
