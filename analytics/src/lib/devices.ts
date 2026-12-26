@@ -1,11 +1,6 @@
 import type { AnalyticsEvent } from "../events";
+import type { Distribution } from "../metrics";
 import { baseVersion } from "./analytics";
-
-export type DeviceDistributionRow = {
-  value: string;
-  devices: number;
-  launches: number;
-};
 
 const deviceColumns = {
   appVersion: "app_version",
@@ -13,23 +8,23 @@ const deviceColumns = {
   manufacturer: "manufacturer",
 } as const;
 
-export type DeviceDimension = keyof typeof deviceColumns;
+type DeviceDimension = keyof typeof deviceColumns;
 
 /**
  * One device contributes exactly one row, so per-dimension device counts can never
  * exceed the number of devices seen in the same window.
  */
-export async function queryDeviceDistribution(
+export function prepareDeviceDistribution(
   db: D1Database,
   dimension: DeviceDimension,
   sinceSeconds: number,
-): Promise<DeviceDistributionRow[]> {
+): D1PreparedStatement {
   const column = deviceColumns[dimension];
   const filter =
     dimension === "manufacturer"
       ? " AND trim(manufacturer) != '' AND lower(manufacturer) != 'unknown'"
       : "";
-  const { results } = await db
+  return db
     .prepare(
       `SELECT ${column} AS value, COUNT(*) AS devices, SUM(launch_count) AS launches
        FROM devices
@@ -38,17 +33,12 @@ export async function queryDeviceDistribution(
        ORDER BY devices DESC
        LIMIT 50`,
     )
-    .bind(sinceSeconds)
-    .all<DeviceDistributionRow>();
-  return results ?? [];
+    .bind(sinceSeconds);
 }
 
-export async function queryDeviceVersions(
-  db: D1Database,
-  sinceSeconds: number,
-): Promise<DeviceDistributionRow[]> {
-  const merged = new Map<string, DeviceDistributionRow>();
-  for (const row of await queryDeviceDistribution(db, "appVersion", sinceSeconds)) {
+export function mergeDeviceVersions(rows: Distribution[]): Distribution[] {
+  const merged = new Map<string, Distribution>();
+  for (const row of rows) {
     const version = baseVersion(String(row.value ?? ""));
     if (!version) continue;
     const devices = Number(row.devices) || 0;

@@ -7,6 +7,8 @@ import {
   Icon,
 } from "@mintlify/components";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { TrendPoint } from "../../src/metrics";
+import { usePublicMetrics } from "./usePublicMetrics";
 import backgroundImage from "./assets/background.png";
 import androidLogo from "./assets/brands/android.svg";
 import asusLogo from "./assets/brands/asus.svg";
@@ -34,44 +36,6 @@ import activityIcon from "./assets/icons/activity.svg";
 import calendarIcon from "./assets/icons/calendar.svg";
 import usersIcon from "./assets/icons/users.svg";
 import zapIcon from "./assets/icons/zap.svg";
-
-type Distribution = {
-  value: string;
-  devices: number;
-  launches: number;
-};
-
-type VersionDistribution = {
-  version: string;
-  versionCode: string;
-  devices: number;
-  launches: number;
-};
-
-type TrendPoint = {
-  date: string;
-  launches: number;
-  activeDevices: number;
-  newDevices: number;
-};
-
-type PublicMetrics = {
-  generatedAt: string;
-  days: number;
-  overview: {
-    totalDevices: number;
-    totalLaunches: number;
-    activeToday: number;
-    activeThisWeek: number;
-    newToday: number;
-  };
-  trend: TrendPoint[];
-  distributions: {
-    versions: VersionDistribution[];
-    androidVersion: Distribution[];
-    manufacturer: Distribution[];
-  };
-};
 
 const RANGE_OPTIONS = [
   { days: 7, label: "最近 7 天", description: "本周活跃趋势", icon: "calendar-days" },
@@ -304,41 +268,7 @@ function DistributionRows<T extends { devices: number }>({
 
 function App() {
   const [days, setDays] = useState<RangeDays>(7);
-  const [data, setData] = useState<PublicMetrics | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    let request: AbortController | null = null;
-
-    const load = async () => {
-      request?.abort();
-      request = new AbortController();
-      try {
-        const response = await fetch(`/api/v1/public/metrics?days=${Math.max(days, 14)}`, {
-          signal: request.signal,
-        });
-        if (!response.ok) throw new Error("统计服务暂时不可用");
-        const next = (await response.json()) as PublicMetrics;
-        if (active) {
-          setData(next);
-          setError("");
-        }
-      } catch (reason) {
-        if (active && !(reason instanceof DOMException && reason.name === "AbortError")) {
-          setError(reason instanceof Error ? reason.message : "加载失败");
-        }
-      }
-    };
-
-    void load();
-    const timer = window.setInterval(() => void load(), 60_000);
-    return () => {
-      active = false;
-      request?.abort();
-      window.clearInterval(timer);
-    };
-  }, [days]);
+  const { data, error } = usePublicMetrics(days);
 
   const points = useMemo(() => (data ? fillDays(days, data.trend) : []), [data, days]);
 

@@ -20,8 +20,9 @@ function mocks() {
     first: vi.fn().mockResolvedValue(null),
     all: vi.fn().mockResolvedValue({ results: [] }),
   };
+  const batch = vi.fn().mockResolvedValue(Array.from({ length: 5 }, () => ({ success: true, results: [] })));
   const env = {
-    DB: { prepare: vi.fn().mockReturnValue(prepared) },
+    DB: { prepare: vi.fn().mockReturnValue(prepared), batch },
     ANALYTICS: { writeDataPoint: vi.fn() },
     ANALYTICS_SQL: { query: vi.fn().mockResolvedValue({ data: [] }) },
     DEVICE_HASH_SECRET: "test-device-secret-that-is-long-enough",
@@ -32,7 +33,7 @@ function mocks() {
     waitUntil: vi.fn((promise: Promise<unknown>) => pending.push(promise)),
     passThroughOnException: vi.fn(),
   } as unknown as ExecutionContext;
-  return { env, prepared, context, pending };
+  return { env, prepared, batch, context, pending };
 }
 
 function request(path: string, init?: RequestInit): Request {
@@ -138,6 +139,9 @@ describe("Worker API", () => {
       context,
     );
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(env.DB.batch).not.toHaveBeenCalled();
+    expect(env.ANALYTICS_SQL.query).not.toHaveBeenCalled();
     await expect(response.json()).resolves.toMatchObject({
       totalDevices: 12,
       totalLaunches: 80,
@@ -194,6 +198,67 @@ describe("Worker API", () => {
       .mock.calls.map((call) => String(call[0]))
       .join("\n");
     expect(deviceQueries).toContain("lower(manufacturer) != 'unknown'");
+  });
+
+  it("merges disjoint activity and registration days and folds version variants", async () => {
+    const { env, batch, context } = mocks();
+    const overview = { totalDevices: 3, totalLaunches: 9, activeToday: 1, activeThisWeek: 3, newToday: 1 };
+    batch.mockResolvedValue([
+      [overview],
+      [{ date: "2026-01-01", newDevices: 2 }, { date: "2026-01-03", newDevices: 1 }],
+      [{ value: "0.6.5-dev", devices: 2, launches: 7 }, { value: "0.6.5", devices: 1, launches: 2 }],
+      [{ value: "15", devices: 3, launches: 9 }],
+      [{ value: "Example", devices: 1, launches: 2 }],
+    ].map((results) => ({ success: true, results })));
+    vi.mocked(env.ANALYTICS_SQL.query).mockResolvedValue({
+      data: [
+        { date: "2026-01-03", launches: "3", activeDevices: "1" },
+        { date: "2026-01-02", launches: "6", activeDevices: "2" },
+      ],
+    } as never);
+    const response = await createApp().fetch(request("/api/v1/public/metrics?days=14"), env, context);
+    expect(batch).toHaveBeenCalledTimes(1);
+    await expect(response.json()).resolves.toEqual({
+      generatedAt: expect.any(String),
+      days: 14,
+      overview: { ...overview, generatedAt: expect.any(String) },
+      trend: [
+        { date: "2026-01-01", launches: 0, activeDevices: 0, newDevices: 2 },
+        { date: "2026-01-02", launches: 6, activeDevices: 2, newDevices: 0 },
+        { date: "2026-01-03", launches: 3, activeDevices: 1, newDevices: 1 },
+      ],
+      distributions: {
+        versions: [{ version: "0.6.5", versionCode: "", devices: 3, launches: 9 }],
+        androidVersion: [{ value: "15", devices: 3, launches: 9 }],
+        manufacturer: [{ value: "Example", devices: 1, launches: 2 }],
+      },
+    });
+  });
+
+  it.each(["0", "91", "1.5", "invalid"])("rejects days=%s before querying", async (days) => {
+    const { env, context } = mocks();
+    const response = await createApp().fetch(request(`/api/v1/public/metrics?days=${days}`), env, context);
+    expect(response.status).toBe(400);
+    expect(env.DB.batch).not.toHaveBeenCalled();
+    expect(env.ANALYTICS_SQL.query).not.toHaveBeenCalled();
+  });
+
+  it.each(["D1", "AE", "private"])("does not cache or zero-fill %s failures", async (source) => {
+    const { env, prepared, batch, context } = mocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("backend unavailable");
+    if (source === "D1") batch.mockRejectedValue(failure);
+    if (source === "AE") vi.mocked(env.ANALYTICS_SQL.query).mockRejectedValue(failure);
+    if (source === "private") prepared.first.mockRejectedValue(failure);
+    const path = source === "private" ? "stats/overview" : "public/metrics";
+    const response = await createApp().fetch(
+      request(`/api/v1/${path}`, { headers: { Authorization: "Bearer test-stats-token" } }),
+      env,
+      context,
+    );
+    expect(response.status).toBe(502);
+    expect(response.headers.get("Cache-Control")).toBe(source === "private" ? "no-store" : null);
+    await expect(response.json()).resolves.toEqual({ error: "stats_query_failed" });
   });
 
   describe("baseVersion", () => {

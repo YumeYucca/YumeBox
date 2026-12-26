@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p dashboard/tsconfig.json",
     "cf-typegen": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply yumebox-analytics --local",
     "db:migrate:remote": "wrangler d1 migrations apply yumebox-analytics --remote",

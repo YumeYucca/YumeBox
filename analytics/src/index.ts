@@ -4,107 +4,16 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { Bindings } from "./env";
 import { analyticsEventSchema } from "./events";
-import { isDistributionDimension, queryActivityTrend, queryDistribution } from "./lib/analytics";
+import { isDistributionDimension, queryDistribution } from "./lib/analytics";
 import { hashDeviceId, tokensEqual } from "./lib/crypto";
-import { queryDeviceDistribution, queryDeviceVersions, upsertDevice } from "./lib/devices";
+import { upsertDevice } from "./lib/devices";
+import { distributionValues, loadOverview, loadPublicMetrics, loadTrend } from "./lib/metrics";
 
 const daysSchema = z.coerce.number().int().min(1).max(90);
-
-interface OverviewRow {
-  totalDevices: number;
-  totalLaunches: number;
-  activeToday: number;
-  activeThisWeek: number;
-  newToday: number;
-}
-
-interface NewDeviceRow {
-  date: string;
-  newDevices: number;
-}
-
-function startOfUtcDaySeconds(date: Date): number {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 1000;
-}
 
 function parseDays(value: string | undefined): number | null {
   const result = daysSchema.safeParse(value ?? "30");
   return result.success ? result.data : null;
-}
-
-async function loadOverview(env: Bindings) {
-  const now = new Date();
-  const todayStart = startOfUtcDaySeconds(now);
-  const weekStart = Math.floor(now.getTime() / 1000) - 7 * 24 * 60 * 60;
-  const row = await env.DB.prepare(
-    `SELECT
-      COUNT(*) AS totalDevices,
-      COALESCE(SUM(launch_count), 0) AS totalLaunches,
-      COALESCE(SUM(CASE WHEN last_seen_at >= ?1 THEN 1 ELSE 0 END), 0) AS activeToday,
-      COALESCE(SUM(CASE WHEN last_seen_at >= ?2 THEN 1 ELSE 0 END), 0) AS activeThisWeek,
-      COALESCE(SUM(CASE WHEN first_seen_at >= ?1 THEN 1 ELSE 0 END), 0) AS newToday
-    FROM devices`,
-  )
-    .bind(todayStart, weekStart)
-    .first<OverviewRow>();
-
-  return {
-    generatedAt: now.toISOString(),
-    totalDevices: Number(row?.totalDevices ?? 0),
-    totalLaunches: Number(row?.totalLaunches ?? 0),
-    activeToday: Number(row?.activeToday ?? 0),
-    activeThisWeek: Number(row?.activeThisWeek ?? 0),
-    newToday: Number(row?.newToday ?? 0),
-  };
-}
-
-async function loadTrend(env: Bindings, days: number) {
-  const since = Math.floor(Date.now() / 1000) - days * 24 * 60 * 60;
-  const [activity, registrations] = await Promise.all([
-    queryActivityTrend(env, days),
-    env.DB.prepare(
-      `SELECT date(first_seen_at, 'unixepoch') AS date, COUNT(*) AS newDevices
-      FROM devices
-      WHERE first_seen_at >= ?1
-      GROUP BY date
-      ORDER BY date`,
-    )
-      .bind(since)
-      .all<NewDeviceRow>(),
-  ]);
-
-  const trend = new Map<
-    string,
-    { date: string; launches: number; activeDevices: number; newDevices: number }
-  >();
-  for (const row of activity) {
-    trend.set(row.date, {
-      date: row.date,
-      launches: Number(row.launches),
-      activeDevices: Number(row.activeDevices),
-      newDevices: 0,
-    });
-  }
-  for (const row of registrations.results) {
-    const current = trend.get(row.date) ?? {
-      date: row.date,
-      launches: 0,
-      activeDevices: 0,
-      newDevices: 0,
-    };
-    current.newDevices = Number(row.newDevices);
-    trend.set(row.date, current);
-  }
-
-  return [...trend.values()].sort((left, right) => left.date.localeCompare(right.date));
-}
-
-function distributionValues(rows: Awaited<ReturnType<typeof queryDistribution>>) {
-  return rows.map((row) => ({
-    value: row.value,
-    devices: Number(row.devices),
-    launches: Number(row.launches),
-  }));
 }
 
 export function createApp() {
@@ -165,15 +74,6 @@ export function createApp() {
     await next();
   });
 
-  app.use("/api/v1/stats/*", async (c, next) => {
-    try {
-      await next();
-    } catch (error) {
-      console.error("Stats query failed", error);
-      return c.json({ error: "stats_query_failed" }, 502);
-    }
-  });
-
   app.get("/api/v1/stats/overview", async (c) => {
     return c.json(await loadOverview(c.env));
   });
@@ -206,41 +106,17 @@ export function createApp() {
     const days = parseDays(c.req.query("days"));
     if (!days) return c.json({ error: "days_must_be_between_1_and_90" }, 400);
 
-    try {
-      const since = Math.floor(Date.now() / 1000) - days * 86_400;
-      const [overview, trend, versions, androidVersion, manufacturer] = await Promise.all([
-        loadOverview(c.env),
-        loadTrend(c.env, days),
-        queryDeviceVersions(c.env.DB, since),
-        queryDeviceDistribution(c.env.DB, "androidVersion", since),
-        queryDeviceDistribution(c.env.DB, "manufacturer", since),
-      ]);
-
-      c.header("Cache-Control", "public, max-age=60");
-      return c.json({
-        generatedAt: new Date().toISOString(),
-        days,
-        overview,
-        trend,
-        distributions: {
-          versions: versions.map((row) => ({
-            version: row.value,
-            versionCode: "",
-            devices: Number(row.devices),
-            launches: Number(row.launches),
-          })),
-          androidVersion: distributionValues(androidVersion),
-          manufacturer: distributionValues(manufacturer),
-        },
-      });
-    } catch (error) {
-      console.error("Public stats query failed", error);
-      return c.json({ error: "stats_query_failed" }, 502);
-    }
+    const metrics = await loadPublicMetrics(c.env, days);
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json(metrics);
   });
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((error, c) => {
+    if (c.req.path.startsWith("/api/v1/stats/") || c.req.path === "/api/v1/public/metrics") {
+      console.error("Stats query failed", error);
+      return c.json({ error: "stats_query_failed" }, 502);
+    }
     console.error("Unhandled request failure", error);
     return c.json({ error: "internal_error" }, 500);
   });
