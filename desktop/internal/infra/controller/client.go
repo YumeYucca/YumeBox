@@ -380,3 +380,21 @@ func (c *Client) CloseConnection(ctx context.Context, id string) error {
 	}
 	return c.request(ctx, http.MethodDelete, path, nil, nil)
 }
+
+func (c *Client) IsLuCI() bool { return c.csrf != "" }
+
+// GeoSizes is a LuCI extension. Stock controllers do not expose file metadata.
+func (c *Client) GeoSizes(ctx context.Context) (map[string]int64, error) {
+	if !c.IsLuCI() {
+		return nil, nil
+	}
+	var sizes map[string]int64
+	err := c.request(ctx, http.MethodGet, "/geo", nil, &sizes)
+	return sizes, err
+}
+
+func (c *Client) UpdateGeo(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 95*time.Second)
+	defer cancel()
+	return c.request(ctx, http.MethodPost, "/configs/geo", nil, nil)
+}

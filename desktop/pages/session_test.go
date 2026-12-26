@@ -201,7 +201,9 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	v.Advance(time.Second)
 	click("代理")
 	v.Advance(time.Second)
-	awaitPanelText(t, v, "暂无代理组")
+	awaitPanelText(t, v, "当前配置没有代理组")
+	click("代理")
+	v.Advance(time.Second)
 	click("配置")
 	v.Advance(time.Second)
 	awaitPanelText(t, v, "外部控制器")
@@ -299,4 +301,79 @@ func TestLateControllerResults(t *testing.T) {
 			t.Fatal(result.Peek())
 		}
 	})
+}
+
+// Exercise the same Desktop toolbar, page and inspector tree as the browser.
+func (a *session) testPage(name string) func() {
+	return func() {
+		page := ui.NewSignal(name)
+		a.mount(page)
+		ui.Column().Style(body).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(44), s.Align(s.Center)).Children(func() { a.monitor.Toolbar(name, contentWidth) })
+			ui.Show(func() bool { return a.pollError.Get() != "" }, func() { ui.Text(a.pollError.Get) })
+			a.monitor.Body(func(string) { panic("unexpected fallback") })
+		})
+		a.monitor.Inspectors()
+	}
+}
+
+func TestRouterDesktopPages(t *testing.T) {
+	var geoUpdates atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.FormValue("token") != "fixture" {
+			t.Error("unauthenticated request")
+			w.WriteHeader(403)
+			return
+		}
+		switch r.FormValue("path") {
+		case "/configs":
+			fmt.Fprint(w, `{"mode":"rule"}`)
+		case "/proxies":
+			fmt.Fprint(w, `{"proxies":{}}`)
+		case "/geo":
+			fmt.Fprint(w, `{"ASN.mmdb":1048576}`)
+		case "/providers/rules":
+			fmt.Fprint(w, `{"providers":{"example":{"vehicleType":"HTTP","ruleCount":23}}}`)
+		case "/configs/geo":
+			if r.FormValue("method") != "POST" || r.FormValue("body") != "" {
+				t.Error("unexpected geo update request")
+			}
+			geoUpdates.Add(1)
+			w.WriteHeader(204)
+		default:
+			fmt.Fprint(w, "{}")
+		}
+	}))
+	defer server.Close()
+	host := &Router{Endpoint: server.URL, Token: "fixture", Call: func(_ string, _ Settings, done func(*RouterStatus, bool)) {
+		done(&RouterStatus{Running: true, Configured: true, Writable: true}, false)
+	}}
+	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1600, 900)
+	defer v.Close()
+	awaitPanelText(t, v, "停止")
+	previous := "首页"
+	for _, tc := range []struct{ page, search string }{{"代理", "搜索代理组或节点"}, {"资源", "搜索资源"}, {"规则", "搜索规则或策略"}, {"连接", "搜索主机、进程或代理链"}, {"日志", "搜索日志"}} {
+		panelClick(t, v, previous)
+		panelClick(t, v, tc.page)
+		v.Advance(time.Second)
+		awaitPanelText(t, v, tc.search)
+		if _, found := v.Find("停止"); found {
+			t.Fatalf("home controls leaked onto %s", tc.page)
+		}
+		if tc.page == "资源" {
+			for _, label := range []string{"名称", "类型", "详情", "大小 / 数量", "来源 / 更新时间", "1.0 MiB", "example", "更新全部在线集合"} {
+				awaitPanelText(t, v, label)
+			}
+			if v.HasText("暂无代理集合") {
+				t.Fatal("empty provider category inserted into desktop table")
+			}
+			panelClick(t, v, "更新 · 地理数据 · ASN 数据库")
+			if geoUpdates.Load() != 0 {
+				t.Fatal("updated without confirmation")
+			}
+			panelClick(t, v, "更新")
+			awaitPanel(t, v, func() bool { return geoUpdates.Load() == 1 })
+		}
+		previous = tc.page
+	}
 }

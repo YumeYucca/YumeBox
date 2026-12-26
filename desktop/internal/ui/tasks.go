@@ -165,6 +165,13 @@ func (a *workspace) runJob(j *job, work func(context.Context) (completion, error
 				return // The client owning these results has been replaced.
 			}
 			a.removeJob(j)
+			if a.browser != nil && ctx.Err() == nil {
+				if err != nil {
+					a.recordEvent("异常", title+" · "+err.Error())
+				} else {
+					a.recordEvent("内核", title)
+				}
+			}
 			// Publish committed writes and recovery even when cancellation raced completion.
 			if apply != nil {
 				apply()
@@ -187,6 +194,14 @@ func (a *workspace) runJob(j *job, work func(context.Context) (completion, error
 	}()
 }
 
+func newProxyTests(ctx context.Context) *proxyTests {
+	return &proxyTests{
+		ctx: ctx, running: ui.NewSet[proxy.Member](),
+		sources: ui.NewSet[probeSource](), pending: make(map[probeSource]map[proxy.Member]bool),
+		ordered: NewSignal[*proxy.Snapshot](nil), readings: make(map[proxy.Member]*Signal[*proxy.Measurement]),
+	}
+}
+
 func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engine.State, remote bool) {
 	a.changed++
 	for _, j := range a.jobs.Peek() {
@@ -201,7 +216,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 		a.streamCancel = nil
 	}
 	a.connFrozen.Set(nil)
-	a.connFocus.Set("")
+	a.connFocus.Set(connectionKey{})
 	if a.pendingLogs != nil {
 		a.coreLogs.Set(a.pendingLogs.Drain(a.coreLogs.Peek()))
 	}
@@ -225,11 +240,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 	if c != nil {
 		ctx, cancel := context.WithCancel(a.background)
 		a.streamCancel = cancel
-		a.latencyTests = &proxyTests{
-			ctx: ctx, running: ui.NewSet[proxy.Member](),
-			sources: ui.NewSet[probeSource](), pending: make(map[probeSource]map[proxy.Member]bool),
-			ordered: NewSignal[*proxy.Snapshot](nil), readings: make(map[proxy.Member]*Signal[*proxy.Measurement]),
-		}
+		a.latencyTests = newProxyTests(ctx)
 		a.startLogs(ctx, c)
 	}
 	if remote && c != nil {

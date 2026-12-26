@@ -81,16 +81,18 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 		})
 	}
 	toolbar := func() {
-		if router == nil {
-			networkToolbar()
-			return
-		}
 		ui.DynamicOn(page.Get, func(name string) {
 			switch name {
+			case "首页":
+				networkToolbar()
 			case "配置":
+				if router == nil {
+					networkToolbar()
+					return
+				}
 				router.profileToolbar(pal, tr, func() float32 {
 					if compact() {
-						return paneWidth() - 116
+						return paneWidth() - 134
 					}
 					return layout.Get().Tools
 				})
@@ -98,7 +100,18 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 				ui.Spacer()
 				dashboard.Action(pal, "back-home", "house", "首页", pal.ToolIcon, func() bool { return false }, func() { page.Set("首页") })
 			default:
-				networkToolbar()
+				ui.DynamicOn(current.Get, func(a *session) {
+					if a == nil {
+						ui.Spacer()
+						return
+					}
+					a.monitor.Toolbar(name, func() float32 {
+						if compact() {
+							return paneWidth() - 134
+						}
+						return layout.Get().Tools
+					})
+				})
 			}
 		})
 	}
@@ -119,22 +132,4 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 			toolbar()
 		})
 	}, func() { nav.Header(pal, layout, false) })
-}
-
-// The page owns its filters and scroll position even when details replace the list.
-func splitDetails(selected func() bool, list, details func()) {
-	pane := ui.Column().Style(body, s.Gap(8))
-	size := pane.Size()
-	pane.Children(func() {
-		ui.Show(func() bool { return !narrow() || !selected() }, list)
-		ui.Show(selected, func() {
-			ui.ScrollView().Style(s.Width(s.Fill), s.Height(func() float32 {
-				h := size.Get().Height
-				if narrow() {
-					return h
-				}
-				return h / 2
-			}), s.NoShrink(true), s.Gap(8), s.Padding(8), s.Background(s.Palette.Surface), s.Radius(12)).Children(details)
-		})
-	})
 }

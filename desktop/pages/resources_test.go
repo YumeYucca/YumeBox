@@ -27,7 +27,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/features/providers"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -72,7 +71,7 @@ func TestResourcesUpdateTheSelectedKindAndKeepPartialResults(t *testing.T) {
 	}))
 	defer server.Close()
 	a := panelTestSession(t, server.URL)
-	view := ui.NewTester(a.resourcesPage, 390, 680)
+	view := ui.NewTester(a.testPage("资源"), 390, 680)
 	defer view.Close()
 
 	awaitPanel(t, view, func() bool {
@@ -82,10 +81,10 @@ func TestResourcesUpdateTheSelectedKindAndKeepPartialResults(t *testing.T) {
 		t.Fatalf("unexpected partial resource display: %v", view.Texts())
 	}
 	_ = view.Click("更新全部在线集合")
-	if a.busy.Peek() {
+	if a.monitor.Busy() {
 		t.Fatal("batch update started before both lists loaded")
 	}
-	panelClick(t, view, "重试 · 规则集合")
+	panelClick(t, view, "重试")
 	awaitPanel(t, view, func() bool {
 		return view.HasExactText("LocalInline") && view.HasExactText("更新 · 规则集合 · shared")
 	})
@@ -94,12 +93,9 @@ func TestResourcesUpdateTheSelectedKindAndKeepPartialResults(t *testing.T) {
 	}
 
 	panelClick(t, view, "更新 · 规则集合 · shared")
-	awaitPanel(t, view, func() bool { return view.HasText("规则集合 · 更新失败") })
+	awaitPanel(t, view, func() bool { return view.HasText("HTTP 502") })
 	if view.HasText("列表已过期") || !view.HasExactText("LocalInline") || !view.HasExactText("更新 · 规则集合 · shared") {
 		t.Fatalf("failed update dropped the successful re-list: %v", view.Texts())
-	}
-	if rev := a.inspectionRev.Peek(); rev != 1 {
-		t.Errorf("规则集合 update did not invalidate cached rules: revision %d", rev)
 	}
 
 	view.Resize(1024, 680)
@@ -111,14 +107,13 @@ func TestResourcesUpdateTheSelectedKindAndKeepPartialResults(t *testing.T) {
 	if !view.HasExactText("LocalFile") || view.HasExactText("shared") {
 		t.Fatalf("resource search did not narrow results: %v", view.Texts())
 	}
+	panelClick(t, view, "清空搜索")
 	breakRuleRelist.Store(true)
 	panelClick(t, view, "更新全部在线集合")
 	awaitPanel(t, view, func() bool { return view.HasText("列表已过期") })
-	if state := a.providerItems.Peek()[providers.Rules]; !state.Stale || len(state.Items) != 2 {
-		t.Fatalf("failed listing did not preserve the last rule providers: %+v", state)
-	}
+	awaitPanelText(t, view, "LocalInline")
 	_ = view.Click("更新全部在线集合")
-	if a.busy.Peek() {
+	if a.monitor.Busy() {
 		t.Fatal("batch update started with an expired list")
 	}
 	mu.Lock()
@@ -126,8 +121,8 @@ func TestResourcesUpdateTheSelectedKindAndKeepPartialResults(t *testing.T) {
 	if want := []string{"/providers/rules/shared", "/providers/proxies/shared", "/providers/rules/shared"}; !slices.Equal(writes, want) {
 		t.Errorf("provider writes = %v, want %v", writes, want)
 	}
-	if p, r, snap := proxyReads.Load(), ruleReads.Load(), snapshotReads.Load(); p != 2 || r != 4 || snap != 2 {
-		t.Errorf("provider proxy/rule and snapshot reads = %d/%d and %d, want 2/4 and 2", p, r, snap)
+	if p, r, snap := proxyReads.Load(), ruleReads.Load(), snapshotReads.Load(); p != 4 || r != 4 || snap != 2 {
+		t.Errorf("provider proxy/rule and snapshot reads = %d/%d and %d, want 4/4 and 2", p, r, snap)
 	}
 }
 
@@ -167,7 +162,7 @@ func TestResourcesDiscardOldPageAndSessionReads(t *testing.T) {
 			current := ui.NewSignal(previous)
 			show := ui.NewSignal(true)
 			view := ui.NewTester(func() {
-				ui.Show(show, func() { current.Peek().resourcesPage() })
+				ui.Show(show, func() { current.Peek().testPage("资源")() })
 			}, 1024, 680)
 			defer view.Close()
 			resourceTestReceive(t, started)

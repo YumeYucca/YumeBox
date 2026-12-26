@@ -41,9 +41,10 @@ func connectionTestView(t *testing.T, a *session, width float32) *ui.Tester {
 	t.Helper()
 	view := ui.NewTester(func() {
 		ui.Column().Style(body, s.Padding(16), s.Align(s.Center)).Children(func() {
-			ui.Column().Style(body, s.MaxWidth(880)).Children(a.connectionsPage)
+			ui.Column().Style(body, s.MaxWidth(880)).Children(a.testPage("连接"))
 		})
 	}, width, 768)
+	view.Advance(time.Second)
 	t.Cleanup(view.Close)
 	t.Cleanup(a.cancel)
 	return view
@@ -74,12 +75,12 @@ func TestConnectionsPageWidthsSortingAndCurrentDetails(t *testing.T) {
 	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{alpha, beta}})
 	view := connectionTestView(t, a, 390)
 
-	for _, label := range []string{"主机", "上传", "下载", "alpha.example", "beta.example"} {
+	for _, label := range []string{"进程", "主机", "上传", "下载", "alpha.example", "beta.example"} {
 		if box := connectionTestFind(t, view, label); box.X < 16 || box.X+box.W > 374.5 {
 			t.Fatalf("%q exceeds narrow content bounds: %+v", label, box)
 		}
 	}
-	for _, label := range []string{"进程", "协议", "代理链路"} {
+	for _, label := range []string{"协议", "代理链路"} {
 		connectionTestAbsent(t, view, label)
 	}
 	if connectionTestFind(t, view, "beta.example").Y >= connectionTestFind(t, view, "alpha.example").Y {
@@ -92,7 +93,7 @@ func TestConnectionsPageWidthsSortingAndCurrentDetails(t *testing.T) {
 
 	panelClick(t, view, "alpha.example")
 	connectionTestFind(t, view, "fake-ip")
-	connectionTestAbsent(t, view, "搜索连接")
+	connectionTestFind(t, view, "搜索主机、进程或代理链")
 	alpha.Metadata.DNSMode = "redir-host"
 	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{alpha, beta}})
 	view.Advance(150 * time.Millisecond)
@@ -101,16 +102,16 @@ func TestConnectionsPageWidthsSortingAndCurrentDetails(t *testing.T) {
 
 	view.Resize(1024, 768)
 	view.Advance(150 * time.Millisecond)
-	connectionTestFind(t, view, "搜索连接")
+	connectionTestFind(t, view, "搜索主机、进程或代理链")
 	connectionTestFind(t, view, "redir-host")
 	for _, label := range []string{"进程", "协议", "代理链路", "下载", alpha.Metadata.Process} {
 		if box := connectionTestFind(t, view, label); box.X < 72 || box.X+box.W > 952.5 {
 			t.Fatalf("%q exceeds wide content bounds: %+v", label, box)
 		}
 	}
-	panelClick(t, view, "返回")
+	panelClick(t, view, "关闭")
 	connectionTestAbsent(t, view, "连接详情")
-	panelClick(t, view, "搜索连接")
+	panelClick(t, view, "搜索主机、进程或代理链")
 	view.Type("not in snapshot")
 	view.Advance(150 * time.Millisecond)
 	connectionTestFind(t, view, "没有匹配的连接")
@@ -149,7 +150,7 @@ func TestConnectionsPageGuardsCloseAgainstCurrentSnapshot(t *testing.T) {
 		view.Advance(150 * time.Millisecond)
 		// A submitted write sets busy before launching its goroutine. The
 		// server holds any response, so no timing guess is needed here.
-		if a.busy.Peek() {
+		if a.monitor.Busy() {
 			t.Fatal("guarded click submitted a controller write")
 		}
 		select {
@@ -170,7 +171,7 @@ func TestConnectionsPageGuardsCloseAgainstCurrentSnapshot(t *testing.T) {
 	publish(reused)
 	view.Advance(150 * time.Millisecond)
 	assertNoDelete(connectionTestFind(t, view, "打断连接"))
-	panelClick(t, view, "恢复")
+	panelClick(t, view, "继续")
 	connectionTestAbsent(t, view, "连接详情")
 	connectionTestFind(t, view, "new.example")
 
@@ -218,19 +219,19 @@ func TestBatchCloseConfirmsAndRechecksFilteredConnections(t *testing.T) {
 	second := connectionTestRecord("b", "start", "match.example", 0)
 	other := connectionTestRecord("c", "start", "other.example", 0)
 	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{first, second, other}})
-	view := connectionTestView(t, a, 390)
-	panelClick(t, view, "全部断开")
+	view := connectionTestView(t, a, 1024)
+	panelClick(t, view, "关闭全部")
 	panelClick(t, view, "取消")
-	if a.busy.Peek() || len(requests) != 0 {
+	if a.monitor.Busy() || len(requests) != 0 {
 		t.Fatal("cancel submitted a write")
 	}
-	panelClick(t, view, "全部断开")
-	panelClick(t, view, "确认断开")
-	awaitPanel(t, view, func() bool { return !a.busy.Peek() })
+	panelClick(t, view, "关闭全部")
+	panelClick(t, view, "确认关闭")
+	awaitPanel(t, view, func() bool { return !a.monitor.Busy() })
 	if got := proxyPageReceive(t, requests); got != "DELETE /connections" {
 		t.Fatal(got)
 	}
-	panelClick(t, view, "搜索连接")
+	panelClick(t, view, "搜索主机、进程或代理链")
 	view.Type("match")
 	panelClick(t, view, "断开匹配项")
 	connectionTestFind(t, view, "断开选中的 2 个连接？")
@@ -238,8 +239,8 @@ func TestBatchCloseConfirmsAndRechecksFilteredConnections(t *testing.T) {
 	late := connectionTestRecord("d", "late", "match.example", 0)
 	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{first, second, other, late}})
 	view.Frame()
-	panelClick(t, view, "确认断开")
-	awaitPanel(t, view, func() bool { return !a.busy.Peek() })
+	panelClick(t, view, "确认关闭")
+	awaitPanel(t, view, func() bool { return !a.monitor.Busy() })
 	if got := proxyPageReceive(t, requests); got != "DELETE /connections/a%2F1" || len(requests) != 0 {
 		t.Fatalf("unexpected filtered delete %s, extra=%d", got, len(requests))
 	}

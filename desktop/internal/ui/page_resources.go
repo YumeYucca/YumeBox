@@ -78,6 +78,10 @@ type resourceGroup struct {
 func (a *workspace) resourcesPage(pal *palette) {
 	manager := a.geo
 	files := ui.NewAsync(a.geoRev.Get, func(ctx context.Context, _ int) ([]geoFile, error) {
+		if a.browser != nil {
+			sizes, err := a.client.GeoSizes(ctx)
+			return controllerGeoFiles(sizes, err), nil
+		}
 		var files []geoFile
 		for _, name := range geo.Names {
 			if err := ctx.Err(); err != nil {
@@ -129,11 +133,8 @@ func filterResources(groups []resourceGroup, term string) []resourceRow {
 	for i := range groups {
 		group := &groups[i]
 		all := term == "" || containsFold(group.title, term) || containsFold(group.countLabel, term)
-		if group.failed {
-			if all {
-				rows = append(rows, resourceRow{group: group})
-			}
-			continue
+		if group.failed && all {
+			rows = append(rows, resourceRow{group: group})
 		}
 		for j := range group.entries {
 			entry := &group.entries[j]
@@ -192,14 +193,18 @@ func (a *workspace) resourceTable(pal *palette, scroll *ui.ScrollState, rows []r
 			ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, state)).Children(func() {
 				entry := row.entry
 				if entry == nil {
-					cell(row.group.title+" · "+a.tr("读取失败")).Style(name, s.TextColor(pal.danger))
+					message := row.group.title + " · " + a.tr("读取失败")
+					if a.browser != nil && len(row.group.entries) > 0 {
+						message += " · 列表已过期"
+					}
+					cell(message).Style(name, s.TextColor(pal.danger))
 					actionBtn("retry-"+row.group.key, a.tr("重试"), pal).Disabled(a.blocked(providerTask)).
 						OnClick(func() { a.refreshProviders(nil) })
 					return
 				}
 				panel.ResourceCells(st, entry.Resource, row.group.title, wide)
 				if entry.update != nil {
-					roundAction(pal, "update-"+entry.Key, "download", a.tr("更新")+" · "+entry.Name).
+					roundAction(pal, "update-"+entry.Key, "download", a.tr("更新")+" · "+row.group.title+" · "+entry.Name).
 						Style(s.NoShrink(true)).Disabled(a.blocked(entry.scope)).OnClick(entry.update)
 				} else {
 					ui.Box().Style(s.Width(actionWidth), s.NoShrink(true))
@@ -213,6 +218,7 @@ func (a *workspace) resourceTable(pal *palette, scroll *ui.ScrollState, rows []r
 
 type geoFile struct {
 	name, size, problem string
+	runtimeName         string
 	local               bool
 }
 
@@ -240,6 +246,12 @@ func (a *workspace) geoGroup(manager geo.Manager, files []geoFile) resourceGroup
 			},
 			update: func() { a.updateGeo(scope, manager, file.name) },
 		}
+		if a.browser != nil {
+			entry.Detail = file.runtimeName
+			entry.Note = a.tr("内核")
+			entry.scope = geoTask
+			entry.update = a.confirmGeoUpdate
+		}
 		if file.local {
 			entry.Note = a.tr("本地更新")
 		}
@@ -262,4 +274,41 @@ func (a *workspace) updateGeo(scope taskScope, manager geo.Manager, name string)
 			a.notice.Set(label + " · " + a.tr("重启内核后生效"))
 		}, nil
 	})
+}
+
+func controllerGeoFiles(sizes map[string]int64, err error) []geoFile {
+	files := make([]geoFile, 0, len(geo.Names))
+	for _, name := range geo.Names {
+		f := geoFile{name: name, runtimeName: geo.RuntimeName(name)}
+		if name == "geoip.metadb" {
+			for _, candidate := range []string{"country.mmdb", "Country.mmdb", "geoip.dat", "geoip.metadb"} {
+				if sizes[candidate] > 0 {
+					f.runtimeName = candidate
+					break
+				}
+			}
+		}
+		switch {
+		case err != nil:
+			f.problem = "读取失败"
+		case sizes == nil:
+			f.runtimeName = ""
+		case sizes[f.runtimeName] > 0:
+			f.size = traffic.FormatBytes(sizes[f.runtimeName])
+		default:
+			f.problem = "缺失"
+		}
+		files = append(files, f)
+	}
+	return files
+}
+
+func (a *workspace) confirmGeoUpdate() {
+	a.confirm = &confirmation{open: true, title: "更新地理数据", detail: "Mihomo 将一起更新当前配置启用的地理数据库。", action: "更新", run: func() {
+		a.run(geoTask, "更新地理数据", func(ctx context.Context) (completion, error) {
+			err := a.client.UpdateGeo(ctx)
+			return func() { a.geoRev.Update(func(n int) int { return n + 1 }) }, err
+		})
+	}}
+	a.invalidate()
 }

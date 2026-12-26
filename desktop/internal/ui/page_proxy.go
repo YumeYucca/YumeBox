@@ -116,6 +116,9 @@ func (a *workspace) startProbes(t *proxyTests) {
 				if next := t.queue.Finish(name, result, t.ordered.Peek()); next != nil {
 					// Only a delay-sorted list needs to lay out again after a batch.
 					t.ordered.Set(next)
+					if a.browser != nil {
+						a.data.Set(next)
+					}
 					return
 				}
 				a.startProbes(t)
@@ -368,6 +371,15 @@ func (a *workspace) proxies(pal *palette) {
 		}
 		term := strings.TrimSpace(a.search.Get())
 		groups := proxySections(state, term, view.order)
+		if a.browser != nil && a.browser.hideTimeout.Get() {
+			state = a.data.Get()
+			for _, g := range groups {
+				g.members = slices.DeleteFunc(slices.Clone(g.members), func(n proxy.Member) bool {
+					node := state.Proxies[string(n)]
+					return len(node.History) > 0 && node.Delay() == 0
+				})
+			}
+		}
 		if len(groups) == 0 {
 			a.emptyStateFill(pal, pal.card, "proxy-search", emptySceneSearch, a.tr("无结果"), "", func() ui.Element {
 				return actionBtn("clear-node-search", a.tr("清空搜索"), pal).OnClick(func() { a.search.Set("") })
@@ -530,7 +542,11 @@ func (a *workspace) nodeLatencyChip(pal *palette, group string, member proxy.Mem
 	})
 	source := probeSource{group: group, member: member}
 	running := func() bool { return tests.measuring(source) }
-	return dashboard.LatencyChip(dashboard.Colors(pal.dark), group, member, a.tr("测试"), value, running, func() { a.measure(source, []proxy.Member{member}) })
+	chip := dashboard.LatencyChip(dashboard.Colors(pal.dark), group, member, a.tr("测试"), value, running, func() { a.measure(source, []proxy.Member{member}) })
+	if a.browser != nil {
+		chip.Label("测速 · " + group + " / " + node)
+	}
+	return chip
 }
 
 func (a *workspace) switchNode(group, node string) {

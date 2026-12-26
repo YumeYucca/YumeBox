@@ -216,7 +216,7 @@ func (a *workspace) ruleAction(pal *palette, row *panel.RuleRow) {
 	ui.Text(label).Style(s.NoShrink(true), s.FontSize(fontPx(13)), s.TextColor(pal.textMuted))
 	enabled := row.EnabledSignal()
 	delete(a.switches, "toggle-rule")
-	sw := a.switchSignal("toggle-rule", enabled, label, func(on bool) {
+	sw := a.switchSignal("toggle-rule", enabled, label+" · "+row.Content, func(on bool) {
 		// SwitchBase toggles first; publish only the controller-confirmed state.
 		enabled.Set(!on)
 		client := a.client
@@ -236,7 +236,12 @@ func (a *workspace) ruleAction(pal *palette, row *panel.RuleRow) {
 			if err != nil {
 				return nil, err
 			}
-			return func() { enabled.Set(on) }, nil
+			return func() {
+				enabled.Set(on)
+				if a.browser != nil {
+					a.refreshInspection()
+				}
+			}, nil
 		})
 	})
 	sw.Disabled(a.blocked(ruleTask))

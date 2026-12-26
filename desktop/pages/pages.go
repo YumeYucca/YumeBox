@@ -44,8 +44,6 @@ func Run(platform, endpoint string, management *Router) {
 }
 
 var (
-	card = s.Of(s.Width(s.Fill), s.NoShrink(true), s.Padding(18), s.Gap(14), s.Radius(16),
-		s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1))
 	row     = s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Wrap(true))
 	heading = s.Of(s.FontWeight(650), s.FontSize(16))
 	muted   = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
@@ -60,7 +58,7 @@ func page(platform, endpoint string, management *Router) {
 	invalid := ui.NewSignal("")
 	busy := func() bool {
 		a := current.Get()
-		return a != nil && a.busy.Get()
+		return a != nil && (a.busy.Get() || a.monitor.Busy())
 	}
 	problem := func() string {
 		if router != nil && router.failure.Get() != "" {
@@ -100,6 +98,7 @@ func page(platform, endpoint string, management *Router) {
 			return
 		}
 		a := newSession(client)
+		a.mount(pageName)
 		current.Set(a)
 		a.refresh(nil)
 	}
@@ -151,6 +150,9 @@ func page(platform, endpoint string, management *Router) {
 		return empty
 	})
 	tr := func(k string) string {
+		if router != nil && k == "外部控制器" {
+			return "Mihomo Alpha · OpenWrt"
+		}
 		if router != nil && k == "请先启动内核、预览节点或连接远程控制器" {
 			return "请先启动内核"
 		}
@@ -204,29 +206,29 @@ func page(platform, endpoint string, management *Router) {
 			}
 			ui.Show(online, func() {
 				a := confirmed.Peek()
-				ui.Row().Style(row).Children(func() {
-					ui.Text("外部控制器").Style(heading)
-					ui.Spacer()
-					ui.Button("断开").OnClick(disconnect)
+				dashboard.SettingsGroup(pal, "外部控制器", "", func() {
+					dashboard.SettingRow(pal, false, "控制器地址", a.client.Endpoint(), func() {
+						ui.Button("断开").OnClick(disconnect)
+					})
 				})
 				a.coreTools()
 			}, func() {
-				ui.Column().Style(card).Children(func() {
-					ui.Text("连接外部控制器").Style(heading)
-					ui.Text("Mihomo 控制器地址").Style(muted)
-					ui.TextInput(address).Label("控制器地址").Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
-					ui.Text("访问密钥").Style(muted)
-					ui.TextInput(secret).Password(true).Placeholder("未设置密钥时留空").OnSubmit(connect).Label("访问密钥").Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
-					ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
-						ui.Text("HTTP 会明文传输密钥，请仅在可信网络使用。").Style(s.TextColor(s.Palette.Warning))
-					})
-					ui.Show(busy, func() {
-						ui.Button("取消连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
-					}, func() {
-						ui.PrimaryButton("连接控制器").Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
+				dashboard.SettingsGroup(pal, "连接外部控制器", "密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。", func() {
+					ui.Column().Style(s.Padding(12, 0), s.Gap(10)).Children(func() {
+						ui.Text("Mihomo 控制器地址").Style(muted)
+						ui.TextInput(address).Label("控制器地址").Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
+						ui.Text("访问密钥").Style(muted)
+						ui.TextInput(secret).Password(true).Placeholder("未设置密钥时留空").OnSubmit(connect).Label("访问密钥").Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
+						ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
+							ui.Text("HTTP 会明文传输密钥，请仅在可信网络使用。").Style(s.TextColor(s.Palette.Warning))
+						})
+						ui.Show(busy, func() {
+							ui.Button("取消连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
+						}, func() {
+							ui.PrimaryButton("连接控制器").Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
+						})
 					})
 				})
-				ui.Text("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。").Style(muted)
 			})
 		})
 	}
@@ -244,46 +246,38 @@ func page(platform, endpoint string, management *Router) {
 					return ""
 				}).Style(s.TextColor(pal.Attention), s.Padding(4, 18))
 			})
-			ui.Column().Style(body, s.MaxWidth(1200), s.AlignSelf(s.Center)).Children(func() {
-				ui.DynamicOn(pageName.Get, func(name string) {
-					if name == "首页" {
+			ui.DynamicOn(confirmed.Get, func(a *session) {
+				render := func(name string) {
+					switch name {
+					case "首页":
 						scrollPage(homeView)
-						return
-					}
-					if name == "配置" && router != nil {
-						ui.Column().Style(body, s.Padding(0, 18, 18, 18)).Children(func() { router.profiles(pal, tr) })
-						return
-					}
-					ui.Column().Style(body, s.Padding(10, 18, 18, 18), s.Gap(10)).Children(func() {
-						if name == "配置" || name == "设置" {
-							config()
-							return
-						}
-						ui.DynamicOn(confirmed.Get, func(a *session) {
-							if a == nil {
-								if router != nil {
-									router.offline(pal, name, configure)
-									return
-								}
-								config()
+					case "配置", "设置":
+						ui.Column().Style(body, s.Padding(0, 18, 18, 18)).Children(func() {
+							if name == "配置" && router != nil {
+								router.profiles(pal, tr)
 								return
 							}
-							switch name {
-							case "代理":
-								a.proxiesPage()
-							case "资源":
-								a.resourcesPage()
-							case "规则":
-								a.rulesPage()
-							case "连接":
-								a.connectionsPage()
-							case "日志":
-								a.logsPage()
-							}
+							config()
 						})
-					})
-				})
+					default:
+						if router != nil {
+							router.offline(pal, name, configure)
+						} else {
+							config()
+						}
+					}
+				}
+				if a != nil {
+					a.monitor.Body(render)
+					return
+				}
+				ui.Column().Style(body, s.MaxWidth(1200), s.AlignSelf(s.Center)).Children(func() { ui.DynamicOn(pageName.Get, render) })
 			})
+		})
+		ui.DynamicOn(confirmed.Get, func(a *session) {
+			if a != nil {
+				a.monitor.Inspectors()
+			}
 		})
 	})
 	if router != nil {

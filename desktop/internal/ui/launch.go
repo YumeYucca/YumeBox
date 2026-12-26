@@ -23,8 +23,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/infra/store"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 	"github.com/YumeYucca/YumeBox/desktop/resources"
 
 	"github.com/egoist/mygo"
@@ -32,17 +32,13 @@ import (
 )
 
 // Launch binds the application lifecycle to the MyGo event loop.
-func Launch() error {
+func Launch(openStore func() (ports.Store, error)) error {
 	app := mygo.App
 	app.SetName("YumeBox")
 	if !app.RequestSingleInstanceLock() {
 		return nil
 	}
-	root, err := store.Directory()
-	if err != nil {
-		return err
-	}
-	db, err := store.Open(root)
+	db, err := openStore()
 	if err != nil {
 		return err
 	}

@@ -90,7 +90,7 @@ func TestBrowserRuleWriteAfterSort(t *testing.T) {
 			t.Cleanup(srv.Close)
 			t.Cleanup(release)
 			app := panelTestSession(t, srv.URL)
-			view := rulesTestView(t, app.rulesPage, tc.width)
+			view := rulesTestView(t, app.testPage("规则"), tc.width)
 			awaitPanel(t, view, func() bool { return view.HasExactText("a.example") })
 			if _, shown := view.Find("命中 / 未命中"); shown != (tc.width >= 610) {
 				t.Fatalf("hits column visible = %v at width %v", shown, tc.width)
@@ -99,11 +99,7 @@ func TestBrowserRuleWriteAfterSort(t *testing.T) {
 			if _, ok := view.Find("启用规则"); ok {
 				t.Fatal("read-only rule has an enable switch")
 			}
-			if tc.width == 390 {
-				panelClick(t, view, "返回")
-			} else {
-				panelClick(t, view, "关闭详情")
-			}
+			panelClick(t, view, "关闭")
 			panelClick(t, view, "内容")
 			first, firstShown := view.Find("a.example")
 			last, lastShown := view.Find("z.example")
@@ -111,13 +107,13 @@ func TestBrowserRuleWriteAfterSort(t *testing.T) {
 				t.Fatalf("alphabetically sorted rows out of order: a=%+v, z=%+v", first, last)
 			}
 			panelClick(t, view, "a.example")
-			if !view.HasExactText("规则数量：5") || !view.Checked("启用规则") {
+			if !view.HasExactText("规则数量") || !view.HasExactText("5") || !view.Checked("启用规则 · a.example") {
 				t.Fatalf("missing selected rule's count or confirmed state: %v", view.Texts())
 			}
-			panelClick(t, view, "启用规则")
+			panelClick(t, view, "启用规则 · a.example")
 			if tc.stale {
 				awaitPanel(t, view, func() bool {
-					return view.HasExactText(controller.ErrRuleChanged.Error()) && view.HasExactText("replacement")
+					return view.HasText(controller.ErrRuleChanged.Error()) && view.HasExactText("replacement")
 				})
 				if writes.Load() != 0 || view.HasExactText("启用规则") {
 					t.Fatal("stale rule was written or its selection remained open")
@@ -132,11 +128,13 @@ func TestBrowserRuleWriteAfterSort(t *testing.T) {
 			case <-time.After(2 * time.Second):
 				t.Fatal("no rule PATCH received")
 			}
-			if !view.Checked("启用规则") {
+			if !view.Checked("启用规则 · a.example") {
 				t.Fatal("switch changed before PATCH completed")
 			}
 			release()
-			awaitPanel(t, view, func() bool { return view.HasExactText("停") && !view.HasExactText("启用规则") })
+			awaitPanel(t, view, func() bool {
+				return reads.Load() == 3 && view.HasExactText("a.example") && !view.HasExactText("启用规则")
+			})
 			if reads.Load() != 3 || writes.Load() != 1 {
 				t.Fatalf("expected load, revalidation, one PATCH and refresh; got %d GET, %d PATCH", reads.Load(), writes.Load())
 			}
@@ -165,7 +163,7 @@ func TestBrowserRulesCancelRequestOnSessionReplacement(t *testing.T) {
 	b := panelTestSession(t, fresh.URL)
 	current := ui.NewSignal(a)
 	view := rulesTestView(t, func() {
-		ui.DynamicOn(current.Get, func(active *session) { active.rulesPage() })
+		ui.DynamicOn(current.Get, func(active *session) { active.testPage("规则")() })
 	}, 390)
 	rulesTestSignal(t, started, "old controller never received the rules request")
 	a.cancel()

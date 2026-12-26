@@ -18,12 +18,19 @@
 package pages
 
 import (
-	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
-	s "github.com/egoist/mygo/style"
+	"syscall/js"
+	"time"
 )
 
-var browserStyle = panel.Style{
-	Text: s.Palette.Text, Muted: s.Palette.TextMuted, Accent: s.Palette.Accent, Info: s.Palette.Accent,
-	Success: s.Palette.Success, Warning: s.Palette.Warning, Danger: s.Palette.Danger,
-	Px: func(v float32) float32 { return v }, Tr: func(v string) string { return v },
+func init() {
+	downloadLog = func(text string) {
+		win := js.Global()
+		blob := win.Get("Blob").New([]any{text}, map[string]any{"type": "text/plain;charset=utf-8"})
+		url := win.Get("URL").Call("createObjectURL", blob)
+		link := win.Get("document").Call("createElement", "a")
+		link.Set("href", url)
+		link.Set("download", "YumeBox.log")
+		link.Call("click")
+		time.AfterFunc(time.Second, func() { win.Get("URL").Call("revokeObjectURL", url) })
+	}
 }

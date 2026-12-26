@@ -32,9 +32,7 @@ const offlineAfterMisses = 4
 func (a *workspace) tick(now time.Time) {
 	if a.background.Err() == nil {
 		a.clock.Set(now.Truncate(time.Second))
-		if a.pendingLogs != nil {
-			a.coreLogs.Set(a.pendingLogs.Drain(a.coreLogs.Peek()))
-		}
+		a.drainLogs()
 		a.refreshTray()
 		a.refreshServiceIfStale()
 		a.applyPendingNetwork()
@@ -171,7 +169,7 @@ func (a *workspace) tryAutoUpdateEncrypted(p profile.Profile) {
 
 func (a *workspace) closeConnection(id string) {
 	c := a.client
-	if c == nil || a.connFrozen.Peek() != nil || a.connKind.Peek() != 0 {
+	if c == nil || a.connectionsStale() || a.connFrozen.Peek() != nil || a.connKind.Peek() != 0 {
 		return
 	}
 	a.run(connectionTask, "关闭连接", func(ctx context.Context) (completion, error) {

@@ -104,6 +104,11 @@ func (a *workspace) proxyExpandAction(pal *palette, large []string) {
 func (a *workspace) proxyDisplayOptions(pal *palette) {
 	options := toolbarAction(pal, "proxy-options", "settings-2", a.tr("显示选项"))
 	actionMenu(options, pal, s.End, 205, func(m *ui.MenuParts) {
+		if a.browser != nil {
+			hide := a.browser.hideTimeout
+			menuRow(m.Item().OnClick(func() { hide.Set(!hide.Peek()) }), "隐藏超时", hide.Peek(), pal)
+			workspaceRule(pal)
+		}
 		for i, part := range []struct {
 			value  *Signal[string]
 			labels []string
@@ -146,7 +151,7 @@ func (a *workspace) proxyGroupHeader(pal *palette, group proxy.Node, row proxyRo
 		}
 		tests := a.latencyTests
 		source := probeSource{group: name}
-		roundButton(pal, "measure-group-"+name, a.tr("本组测速")).Style(s.Width(32), s.Height(32), s.Radius(16), s.NoShrink(true)).
+		roundButton(pal, "measure-group-"+name, a.tr("本组测速")).Label(a.tr("本组测速")+" · "+name).Style(s.Width(32), s.Height(32), s.Radius(16), s.NoShrink(true)).
 			Disabled(len(group.All) == 0).Children(func() {
 			latencyOverlay(symbol("zap", 16), func() bool { return tests.sources.Has(source) }, 16)
 		}).OnClick(func() { a.measure(source, group.All) })

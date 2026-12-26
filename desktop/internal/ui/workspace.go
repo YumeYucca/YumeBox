@@ -50,6 +50,7 @@ import (
 )
 
 type workspace struct {
+	browser   *browserHost
 	clock     *Signal[time.Time]
 	connected *Signal[string]
 	*session
@@ -94,25 +95,25 @@ type workspace struct {
 	kernelProgress       *Signal[kernelDownloadState]
 	kernelProbeScheduled bool
 	subscriptionURL      *Signal[string]
-	resourceQuery     *Signal[string]
-	providerItems     *Signal[providerList]
-	profileDialogOpen *Signal[bool]
-	controllerGen     uint64
-	scrolls           pageScrolls
-	settings          settingsWindowState
-	workers           sync.WaitGroup
-	polling           bool
-	failures          int
-	tray              *mygo.Tray
-	showWindow        func()
-	trayState         trayState
-	restartAt         time.Time
-	restartAttempts   int
-	nextCheck         map[string]time.Time
-	missingKey        map[string]bool
-	secretEdited      bool
-	secretLoaded      string
-	emptyAnims        map[string]*emptyAnim
+	resourceQuery        *Signal[string]
+	providerItems        *Signal[providerList]
+	profileDialogOpen    *Signal[bool]
+	controllerGen        uint64
+	scrolls              pageScrolls
+	settings             settingsWindowState
+	workers              sync.WaitGroup
+	polling              bool
+	failures             int
+	tray                 *mygo.Tray
+	showWindow           func()
+	trayState            trayState
+	restartAt            time.Time
+	restartAttempts      int
+	nextCheck            map[string]time.Time
+	missingKey           map[string]bool
+	secretEdited         bool
+	secretLoaded         string
+	emptyAnims           map[string]*emptyAnim
 }
 
 type monitor struct {
@@ -131,7 +132,8 @@ type monitor struct {
 	connOrder                        *Signal[connection.Order]
 	connSelected                     *Signal[*connection.Record]
 	processIcons                     processIconCache
-	connFocus, connQuery             *Signal[string]
+	connFocus                        *Signal[connectionKey]
+	connQuery                        *Signal[string]
 	logsSource                       *Signal[int]
 	logsLevel, logsFilter, logsQuery *Signal[string]
 	logsFrozen                       *Signal[*logSnapshot]
@@ -159,7 +161,7 @@ func newMonitor(cfg model.Settings) *monitor {
 		connKind:      NewSignal(min(max(cfg.ConnectionTab, 0), len(connectionTabs)-1)),
 		connOrder:     NewSignal(connection.Order{Column: column, Desc: cfg.ConnectionDesc}),
 		connSelected:  NewSignal[*connection.Record](nil),
-		connFocus:     NewSignal(""),
+		connFocus:     NewSignal(connectionKey{}),
 		connQuery:     NewSignal(""),
 		logsSource:    NewSignal(min(max(cfg.LogTab, 0), len(logTabs)-1)),
 		logsLevel:     NewSignal(cfg.LogLevel),
@@ -330,7 +332,9 @@ func (a *workspace) update(fn func()) {
 			a.settings.pacWin.Update(func() {})
 		}
 	}
-	if w := a.win.Load(); w != nil && !w.IsDestroyed() {
+	if a.browser != nil {
+		a.browser.view.Post(run)
+	} else if w := a.win.Load(); w != nil && !w.IsDestroyed() {
 		w.Update(run)
 	} else {
 		mygo.RunOnMain(run)

@@ -24,24 +24,22 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
+	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
 	"github.com/egoist/mygo/ui"
 )
 
 // A session owns all requests to one endpoint, including the initial read.
 type session struct {
-	ctx            context.Context
-	cancel         context.CancelFunc
-	client         *controller.Client
-	data           *ui.Signal[*proxy.Snapshot]
-	busy           *ui.Signal[bool]
-	err            *ui.Signal[string]
-	metrics        *ui.Signal[*traffic.Metrics]
-	pollError      *ui.Signal[string]
-	group          *ui.Signal[string]
-	inspectionRev  *ui.Signal[uint64]
-	providerItems  *ui.Signal[map[string]providerState]
-	providerReads  map[string]context.CancelFunc
-	providerWrites map[string]bool
+	ctx       context.Context
+	cancel    context.CancelFunc
+	client    *controller.Client
+	data      *ui.Signal[*proxy.Snapshot]
+	busy      *ui.Signal[bool]
+	err       *ui.Signal[string]
+	metrics   *ui.Signal[*traffic.Metrics]
+	pollError *ui.Signal[string]
+	group     *ui.Signal[string]
+	monitor   *desktop.Browser
 }
 
 func newSession(client *controller.Client) *session {
@@ -50,10 +48,14 @@ func newSession(client *controller.Client) *session {
 		ctx: ctx, cancel: cancel, client: client,
 		data: ui.NewSignal[*proxy.Snapshot](nil), busy: ui.NewSignal(false), err: ui.NewSignal(""),
 		metrics: ui.NewSignal(new(traffic.Metrics)), pollError: ui.NewSignal(""), group: ui.NewSignal(""),
-		inspectionRev: ui.NewSignal(uint64(0)),
-		providerItems: ui.NewSignalFunc(make(map[string]providerState), nil),
-		providerReads: make(map[string]context.CancelFunc), providerWrites: make(map[string]bool),
 	}
+}
+
+var downloadLog func(string)
+
+func (s *session) mount(page *ui.Signal[string]) {
+	s.monitor = desktop.NewBrowser(s.ctx, s.client, page, s.data, s.group, s.metrics, s.pollError)
+	s.monitor.SetDownload(downloadLog)
 }
 
 func (s *session) refresh(change func(context.Context) error) {
@@ -72,8 +74,7 @@ func (s *session) refresh(change func(context.Context) error) {
 			s.err.Set(err.Error())
 			return
 		}
-		s.group.Set(next.PreferredGroup(s.group.Peek()))
-		s.data.Set(next)
+		s.monitor.Publish(next)
 	})
 }
 
@@ -92,6 +93,7 @@ func (s *session) poll(view *ui.Context) {
 			if s.ctx.Err() != nil {
 				return
 			}
+			s.monitor.Tick(time.Now())
 			if err != nil {
 				s.pollError.Set("连接数据已过期：" + err.Error())
 				return

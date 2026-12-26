@@ -42,6 +42,7 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 		a.problem.Set("请先启动内核、预览节点或连接远程控制器")
 		return
 	}
+	prev := a.providerItems.Peek()
 	updated := map[string][]string{}
 	for _, target := range targets {
 		updated[target.kind] = append(updated[target.kind], target.name)
@@ -70,6 +71,13 @@ func (a *workspace) refreshProviders(targets []providerTarget) {
 				list.proxiesFailed = part == nil
 			} else {
 				list.rulesFailed = part == nil
+			}
+			if a.browser != nil && part == nil {
+				for _, item := range prev.items {
+					if item.Kind == kind {
+						list.items = append(list.items, item)
+					}
+				}
 			}
 			list.items = append(list.items, part...)
 			errs = errors.Join(errs, err)
@@ -122,7 +130,7 @@ func (a *workspace) providerGroups(pal *palette, list providerList) []resourceGr
 			group = &rules
 		}
 		entry := resourceEntry{scope: providerTask | snapshotTask, Resource: panel.ProviderResource(st, item)}
-		if target, ok := providerUpdateTarget(item); ok {
+		if target, ok := providerUpdateTarget(item); ok && !group.failed {
 			entry.update = func() { a.refreshProviders([]providerTarget{target}) }
 		}
 		group.entries = append(group.entries, entry)

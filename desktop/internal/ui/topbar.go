@@ -86,7 +86,16 @@ func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
 
 func (a *workspace) mainHeader(pal *palette, layout ui.Reader[dashboardLayout]) {
 	nav := dashboard.Navigator{Page: a.page, Tr: a.tr, Hint: a.pageHint, Navigate: a.navigate, Toolbar: func() {
-		ui.DynamicOn(a.page.Get, func(page string) { a.monitorToolbar(pal, page, layout) })
+		ui.DynamicOn(a.page.Get, func(page string) {
+			switch page {
+			case "首页":
+				a.homeToolbar(pal, layout)
+			case "配置":
+				a.profileToolbar(pal, layout)
+			default:
+				a.monitorToolbar(pal, page, layout)
+			}
+		})
 	}}
 	nav.Header(dashboard.Colors(pal.dark), ui.NewMemo(func() dashboard.Layout {
 		d := layout.Get()

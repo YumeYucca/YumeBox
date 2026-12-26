@@ -26,47 +26,8 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/desktop/internal/model"
-	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/egoist/mygo/ui"
 )
-
-func TestPausedLogList(t *testing.T) {
-	var b panel.LogBuffer
-	add := func(msg string) { b.Add(model.LogEntry{Level: "info", Message: msg}) }
-	add("before")
-	v := ui.NewTester(func() { ui.Column().Style(body).Children(func() { logList(&b) }) }, 390, 844)
-	defer v.Close()
-	click := func(label string) {
-		t.Helper()
-		if err := v.Click(label); err != nil {
-			t.Fatal(err)
-		}
-	}
-	visible := func(label string, want bool) {
-		t.Helper()
-		if _, ok := v.Find(label); ok != want {
-			t.Fatalf("%q visible=%t, texts: %v", label, ok, v.Texts())
-		}
-	}
-	click("暂停")
-	add("during")
-	v.Advance(2 * time.Second)
-	visible("before", true)
-	visible("during", false)
-	click("恢复")
-	visible("during", true)
-	click("暂停")
-	add("pending")
-	click("清空")
-	v.Advance(time.Second)
-	visible("暂无内核日志", true)
-	visible("pending", false)
-	visible("暂停", true)
-	add("<strong>plain</strong>")
-	v.Advance(time.Second)
-	visible("<strong>plain</strong>", true)
-}
 
 func TestLogStreamRetryAndUnmount(t *testing.T) {
 	var requests, redirects atomic.Int32
@@ -101,15 +62,11 @@ func TestLogStreamRetryAndUnmount(t *testing.T) {
 		ui.Column().Style(body).Children(func() {
 			visible := ui.NewSignal(true)
 			ui.Button("离开").OnClick(func() { visible.Set(false) })
-			ui.Show(visible, a.logsPage)
+			ui.Show(visible, a.testPage("日志"))
 		})
 	}, 390, 844)
 	defer v.Close()
-	awaitPanelText(t, v, "重试")
-	if err := v.Click("重试"); err != nil {
-		t.Fatal(err)
-	}
-	awaitPanelText(t, v, "recovered")
+	awaitPanel(t, v, func() bool { a.monitor.Tick(time.Now()); return v.HasText("recovered") })
 	if err := v.Click("离开"); err != nil {
 		t.Fatal(err)
 	}

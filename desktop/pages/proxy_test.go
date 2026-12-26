@@ -89,9 +89,13 @@ func TestProxyPageFoldAndSearchAtBothWidths(t *testing.T) {
 	a := newSession(nil)
 	defer a.cancel()
 	a.data.Set(proxyPageSnapshot("old"))
-	view := proxyPageView(a.proxiesPage)
+	view := proxyPageView(a.testPage("代理"))
 	defer view.Close()
 	for _, width := range []float32{390, 1024} {
+		if width == 1024 {
+			panelClick(t, view, "显示选项")
+			panelClick(t, view, "列表")
+		}
 		view.Resize(width, 844)
 		if _, ok := view.Find("third"); ok {
 			t.Fatal("third member visible before group expansion")
@@ -112,12 +116,12 @@ func TestProxyPageFoldAndSearchAtBothWidths(t *testing.T) {
 		t.Fatal("group search retained unrelated members")
 	}
 	view.Type(" missing")
-	if _, ok := view.Find("没有匹配的节点"); !ok {
+	if _, ok := view.Find("无结果"); !ok {
 		t.Fatal("missing search empty state")
 	}
 	a.data.Set(&proxy.Snapshot{})
 	view.Frame()
-	if _, ok := view.Find("暂无代理组"); !ok {
+	if _, ok := view.Find("当前配置没有代理组"); !ok {
 		t.Fatal("missing no-groups state")
 	}
 }
@@ -128,19 +132,22 @@ func TestProxyGroupActionsKeepUntestedMembers(t *testing.T) {
 	snap := proxyPageSnapshot("old")
 	snap.Proxies["third"] = proxy.Node{History: []struct{ Delay int }{{0}}}
 	a.data.Set(snap)
-	view := proxyPageView(a.proxiesPage)
+	view := proxyPageView(a.testPage("代理"))
 	defer view.Close()
-	awaitPanelText(t, view, "Nested → old")
+	awaitPanelText(t, view, "Nested")
 	panelClick(t, view, "全部展开")
 	awaitPanelText(t, view, "third")
+	panelClick(t, view, "显示选项")
 	panelClick(t, view, "隐藏超时")
 	if _, ok := view.Find("third"); ok {
 		t.Fatal("timed-out member still visible")
 	}
 	awaitPanelText(t, view, "other")
+	panelClick(t, view, "显示选项")
 	panelClick(t, view, "隐藏超时")
 	awaitPanelText(t, view, "third")
-	panelClick(t, view, "全部收起")
+	panelClick(t, view, "全部精简")
+	view.Advance(time.Second)
 	if _, ok := view.Find("third"); ok {
 		t.Fatal("third member still visible after collapsing")
 	}
@@ -198,13 +205,15 @@ func TestProxyPageProbesDeduplicateAndKeepConfirmedExit(t *testing.T) {
 	a := newSession(client)
 	defer a.cancel()
 	a.data.Set(proxyPageSnapshot("old"))
-	view := proxyPageView(a.proxiesPage)
+	view := proxyPageView(a.testPage("代理"))
 	defer view.Close()
 
+	panelClick(t, view, "全部展开")
+	view.Advance(time.Second)
 	proxyPageClick(t, view, "other")     // Already selected.
 	proxyPageClick(t, view, "auto-only") // Not a selector.
 	proxyPageClick(t, view, "测速 · Choice / Nested")
-	if a.busy.Peek() {
+	if a.monitor.Busy() {
 		t.Fatal("a selected member, a non-selector member, or a chip issued a write")
 	}
 	if path := proxyPageReceive(t, probeStarted); path != "/proxies/Nested/delay" {
@@ -247,7 +256,6 @@ func TestProxyPageProbesDeduplicateAndKeepConfirmedExit(t *testing.T) {
 		t.Fatalf("duplicate probe: %q", extra)
 	default:
 	}
-	proxyPageClick(t, view, "Choice")
 	if _, ok := view.Find("超时"); !ok {
 		t.Fatal("completed zero delay is not displayed as a timeout")
 	}
@@ -280,8 +288,10 @@ func TestProxyPageCancelsProbesOnTabChange(t *testing.T) {
 	defer a.cancel()
 	a.data.Set(proxyPageSnapshot("old"))
 	tab := ui.NewSignal(0)
-	view := proxyPageView(func() { ui.TabPanels(tab, a.proxiesPage, func() { ui.Text("另一页") }) })
+	view := proxyPageView(func() { ui.TabPanels(tab, a.testPage("代理"), func() { ui.Text("另一页") }) })
 	defer view.Close()
+	panelClick(t, view, "全部展开")
+	view.Advance(time.Second)
 	proxyPageClick(t, view, "测速 · Choice / other")
 	proxyPageReceive(t, started)
 	tab.Set(1)
@@ -292,6 +302,8 @@ func TestProxyPageCancelsProbesOnTabChange(t *testing.T) {
 	}
 	tab.Set(0)
 	view.Frame()
+	panelClick(t, view, "全部展开")
+	view.Advance(time.Second)
 	proxyPageClick(t, view, "测速 · Choice / other")
 	proxyPageAwait(t, view, func() bool { return a.data.Peek().Proxies["other"].Delay() == 42 })
 }

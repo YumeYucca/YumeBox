@@ -15,6 +15,8 @@
 		switch (method) {
 		case 'GET':
 			return match(path, /^\/(configs|proxies|connections|version|rules|providers\/(proxies|rules)|dns\/query\?[^#]+|proxies\/[^/?]+\/delay\?[^#]+|logs\?level=[a-z]+)$/);
+		case 'POST':
+			return path === '/configs/geo' && !length(body);
 		case 'PATCH':
 			if (path == '/configs') {
 				let obj;
@@ -40,6 +42,17 @@
 			http.status(403, 'Forbidden');
 			return;
 		}
+		if (method === 'GET' && path === '/geo') {
+			// Only report sizes of known Mihomo data files in the runtime home.
+			let sizes = {};
+			for (let file in ['geoip.metadb', 'country.mmdb', 'Country.mmdb', 'geoip.dat', 'geosite.dat', 'ASN.mmdb']) {
+				let info = fs.lstat('/var/run/yumebox/home/' + file);
+				if (info?.type === 'file')
+					sizes[file] = info.size;
+			}
+			http.write_json(sizes);
+			return;
+		}
 		if (method == 'GET' && path == '/status') {
 			include('yumebox/library', { operation: 'list' });
 			return;
@@ -55,7 +68,7 @@
 
 		const stream = index(path, '/logs?') == 0;
 		let cmd = 'curl -q -sNgi --noproxy "*" --unix-socket /var/run/yumebox/api.sock ' +
-			'--max-time ' + (stream ? 5 : 25) + ' -X ' + method +
+			'--max-time ' + (stream ? 5 : (path === '/configs/geo' ? 90 : 25)) + ' -X ' + method +
 			' -H "Content-Type: application/json" ';
 		if (length(body))
 			cmd += '--data-raw ' + quote(body) + ' ';

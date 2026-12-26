@@ -206,6 +206,14 @@ func (a *workspace) logsPage(pal *palette, source int) {
 }
 
 func (a *workspace) exportEvents(list []panel.LogRow) {
+	if a.browser != nil && a.browser.download != nil {
+		var buf strings.Builder
+		for _, item := range slices.Backward(list) {
+			fmt.Fprintln(&buf, item.Time.Format(time.DateTime), item.Source, item.Level, item.Message)
+		}
+		a.browser.download(buf.String())
+		return
+	}
 	title := a.tr("导出本次会话事件")
 	a.run(dialogTask, "导出日志", func(ctx context.Context) (completion, error) {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: title, DefaultPath: "YumeBox.log"})

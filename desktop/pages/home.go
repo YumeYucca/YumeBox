@@ -21,6 +21,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
@@ -29,7 +30,6 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"time"
 )
 
 func (a *session) coreTools() {
@@ -55,18 +55,23 @@ func (a *session) coreTools() {
 		})
 	}
 	readVersion()
-	ui.Row().Style(row).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
-			ui.Show(func() bool { return version.Get() != "" }, func() {
-				ui.Text(func() string { return "内核版本  " + version.Get() }).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+	pal := dashboard.Colors(ui.Current().Theme().Dark)
+	dashboard.SettingsGroup(pal, "运行状态", "", func() {
+		ui.Column().Style(s.Padding(12, 0), s.Gap(8)).Children(func() {
+			ui.Row().Style(row).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+					ui.Show(func() bool { return version.Get() != "" }, func() {
+						ui.Text(func() string { return "内核版本  " + version.Get() }).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+					})
+					ui.Text(a.client.Endpoint()).Style(muted, s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+				})
+				ui.Button("刷新").Disabled(a.busy).OnClick(func() { a.refresh(nil); readVersion() })
 			})
-			ui.Text(a.client.Endpoint()).Style(muted, s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			ui.Row().Style(row).Children(func() {
+				ui.Text(func() string { return "内存 " + traffic.FormatBytes(a.metrics.Get().Memory) }).Style(muted)
+				ui.Text(func() string { return fmt.Sprintf("%d 个活动连接", len(a.metrics.Get().Connections)) }).Style(muted)
+			})
 		})
-		ui.Button("刷新").Disabled(a.busy).OnClick(func() { a.refresh(nil); readVersion() })
-	})
-	ui.Row().Style(row).Children(func() {
-		ui.Text(func() string { return "内存 " + traffic.FormatBytes(a.metrics.Get().Memory) }).Style(muted)
-		ui.Text(func() string { return fmt.Sprintf("%d 个活动连接", len(a.metrics.Get().Connections)) }).Style(muted)
 	})
 	a.dnsLookup(ctx)
 }
@@ -112,25 +117,26 @@ func (a *session) dnsLookup(ctx context.Context) {
 			result.Set(strings.Join(lines, "\n"))
 		})
 	}
-	ui.Column().Style(card).Children(func() {
-		ui.Text("DNS 查询").Style(heading)
-		ui.Row().Style(row).Children(func() {
-			ui.TextInput(name).Placeholder("example.org").OnSubmit(lookup).Label("查询域名").Disabled(loading).Style(s.Grow(1), s.MinWidth(125), s.Height(36))
-			ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-				ui.Select(kind, []string{"A", "AAAA", "CNAME", "MX", "TXT", "NS"}).Label("记录类型").Disabled(loading).Style(s.MinWidth(100), s.Width(100), s.Height(36))
-				ui.PrimaryButton(func() string {
-					if loading.Get() {
-						return "查询中"
-					}
-					return "查询"
-				}).Disabled(loading).OnClick(lookup).Style(s.Width(72), s.Height(36))
+	dashboard.SettingsGroup(dashboard.Colors(ui.Current().Theme().Dark), "DNS 查询", "", func() {
+		ui.Column().Style(s.Padding(12, 0), s.Gap(8)).Children(func() {
+			ui.Row().Style(row).Children(func() {
+				ui.TextInput(name).Placeholder("example.org").OnSubmit(lookup).Label("查询域名").Disabled(loading).Style(s.Grow(1), s.MinWidth(125), s.Height(36))
+				ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+					ui.Select(kind, []string{"A", "AAAA", "CNAME", "MX", "TXT", "NS"}).Label("记录类型").Disabled(loading).Style(s.MinWidth(100), s.Width(100), s.Height(36))
+					ui.PrimaryButton(func() string {
+						if loading.Get() {
+							return "查询中"
+						}
+						return "查询"
+					}).Disabled(loading).OnClick(lookup).Style(s.Width(72), s.Height(36))
+				})
 			})
-		})
-		ui.Show(func() bool { return problem.Get() != "" }, func() {
-			ui.Text(problem).Style(s.TextColor(s.Palette.Danger))
-		})
-		ui.Show(func() bool { return result.Get() != "" }, func() {
-			ui.Text(result).Style(s.Width(s.Fill), s.FontSize(13))
+			ui.Show(func() bool { return problem.Get() != "" }, func() {
+				ui.Text(problem).Style(s.TextColor(s.Palette.Danger))
+			})
+			ui.Show(func() bool { return result.Get() != "" }, func() {
+				ui.Text(result).Style(s.Width(s.Fill), s.FontSize(13))
+			})
 		})
 	})
 }

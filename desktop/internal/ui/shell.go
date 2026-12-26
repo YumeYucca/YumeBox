@@ -72,21 +72,12 @@ func (a *workspace) mountDashboard() {
 				ui.Row().Style(style.Position(style.Absolute), style.Bottom(18), style.Left(18), style.Right(18), style.Justify(style.Center), style.ZIndex(2)).Children(func() { a.feedback(pal, message, danger, label, dismiss) })
 			})
 			pageBody(pageMaxWidth, a.dashboardLocation, dashboardBackward, func(loc dashboardLocation) {
-				switch loc.page {
-				case "配置":
-					a.profiles(pal)
-				case "代理":
-					a.proxies(pal)
-				case "资源":
-					a.resourcesPage(pal)
-				case "规则":
-					a.rulesPage(pal, loc.tab, selectedRule)
-				case "连接":
-					a.connections(pal, loc.tab)
-				case "日志":
-					a.logsPage(pal, loc.tab)
-				default:
-					pageScrollView("home", a.scrolls.forPage("home"), home)
+				if !a.monitorPage(pal, loc, selectedRule) {
+					if loc.page == "配置" {
+						a.profiles(pal)
+					} else {
+						pageScrollView("home", a.scrolls.forPage("home"), home)
+					}
 				}
 			})
 		})
@@ -192,4 +183,22 @@ func (a *workspace) status() string {
 	}
 	st := a.local.Get()
 	return string(st.Phase)
+}
+
+func (a *workspace) monitorPage(pal *palette, loc dashboardLocation, selectedRule *ui.Signal[*panel.RuleRow]) bool {
+	switch loc.page {
+	case "代理":
+		a.proxies(pal)
+	case "资源":
+		a.resourcesPage(pal)
+	case "规则":
+		a.rulesPage(pal, loc.tab, selectedRule)
+	case "连接":
+		a.connections(pal, loc.tab)
+	case "日志":
+		a.logsPage(pal, loc.tab)
+	default:
+		return false
+	}
+	return true
 }

@@ -27,12 +27,23 @@ import (
 	"os"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/service"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/store"
+	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 	"github.com/YumeYucca/YumeBox/desktop/internal/ui"
 	"github.com/egoist/mygo"
 )
 
 //go:embed mygo.json
 var manifest []byte
+
+// Only the native entry point opens SQLite, after acquiring the instance lock.
+func openStore() (ports.Store, error) {
+	root, err := store.Directory()
+	if err != nil {
+		return nil, err
+	}
+	return store.Open(root)
+}
 
 func main() {
 	if service.Dispatch(os.Args[1:]) {
@@ -46,7 +57,7 @@ func main() {
 		log.Fatal(err)
 	}
 	mygo.App.SetVersion(fmt.Sprintf("%s (%d)", info.VersionName, info.VersionCode))
-	if err := ui.Launch(); err != nil {
+	if err := ui.Launch(openStore); err != nil {
 		log.Fatal(err)
 	}
 }

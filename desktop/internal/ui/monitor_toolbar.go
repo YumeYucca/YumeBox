@@ -19,6 +19,7 @@ package ui
 
 import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 
@@ -47,14 +48,8 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 	var query *Signal[string]
 	var hint string
 	switch page {
-	case "首页":
-		a.homeToolbar(pal, dashboard)
-		return
 	case "代理":
 		a.proxyToolbar(pal, dashboard)
-		return
-	case "配置":
-		a.profileToolbar(pal, dashboard)
 		return
 	case "资源":
 		a.resourceToolbar(pal, dashboard)
@@ -68,6 +63,8 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 	case "日志":
 		items, active = logTabs, a.logsSource
 		query, hint = a.logsQuery, a.tr("搜索日志")
+	default:
+		return
 	}
 	width := func() float32 { return dashboard.Get().tools }
 	var fixed float32
@@ -106,8 +103,13 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 		ui.Dynamic(func() { a.tabBar(pal, page, items, active, layout.Get()) })
 		switch page {
 		case "连接":
-			toolbarAction(pal, "conn-close-all", "x", a.tr("关闭全部")).Disabled(func() bool {
-				return a.connKind.Get() != 0 || a.running(connectionTask) || a.connFrozen.Get() != nil || len(a.metrics.Get().Connections) == 0
+			toolbarAction(pal, "conn-close-all", "x", a.tr("关闭全部")).Label(func() string {
+				if a.browser != nil && strings.TrimSpace(a.connQuery.Get()) != "" {
+					return "断开匹配项"
+				}
+				return a.tr("关闭全部")
+			}).Disabled(func() bool {
+				return a.connectionsStale() || a.connKind.Get() != 0 || a.running(connectionTask) || a.connFrozen.Get() != nil || len(a.metrics.Get().Connections) == 0
 			}).OnClick(a.confirmCloseAll)
 			ui.Dynamic(func() { a.pauseMetrics(pal, a.connFrozen) })
 		case "日志":

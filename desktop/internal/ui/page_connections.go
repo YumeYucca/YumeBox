@@ -18,8 +18,11 @@
 package ui
 
 import (
+	"context"
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
@@ -52,6 +55,34 @@ func (a *workspace) connectionData() *traffic.Metrics {
 	return a.metrics.Get()
 }
 
+// A controller may reuse an ID. Count closed rows from the oldest end so
+// prepending new history cannot change the selection of an older duplicate.
+type connectionKey struct {
+	id, start string
+	ordinal   int
+}
+
+func connectionKeys(records []connection.Record, closed bool) map[*connection.Record]connectionKey {
+	keys := make(map[*connection.Record]connectionKey, len(records))
+	counts := map[connectionKey]int{}
+	for i := len(records) - 1; i >= 0; i-- {
+		c := &records[i]
+		key := connectionKey{id: c.ID, start: c.Start}
+		if closed {
+			counts[key]++
+			key.ordinal = counts[key]
+		} else {
+			key.ordinal = 1
+		}
+		keys[c] = key
+	}
+	return keys
+}
+
+func (a *workspace) connectionsStale() bool {
+	return a.browser != nil && a.browser.stale.Get() != ""
+}
+
 func (a *workspace) connections(pal *palette, tab int) {
 	st := a.panelStyle(pal)
 	records := func() []connection.Record {
@@ -61,13 +92,14 @@ func (a *workspace) connections(pal *palette, tab int) {
 		}
 		return m.Connections
 	}
+	keys := ui.NewMemoFunc(func() map[*connection.Record]connectionKey { return connectionKeys(records(), tab == 1) }, nil)
 	rows := ui.NewMemoFunc(func() []*connection.Record { return connection.View(records(), a.connQuery.Get(), a.connOrder.Get()) }, slices.Equal)
 	ui.OnCleanup(func() { a.connSelected.Set(nil) })
 	ui.Watch(func() *connection.Record {
 		id := a.connFocus.Get()
-		if id != "" {
+		if id.ordinal != 0 {
 			for _, c := range rows.Get() {
-				if c.ID == id {
+				if keys.Get()[c] == id {
 					return c
 				}
 			}
@@ -75,8 +107,8 @@ func (a *workspace) connections(pal *palette, tab int) {
 		return nil
 	}, func(c, _ *connection.Record) {
 		a.connSelected.Set(c)
-		if c == nil && a.connFocus.Peek() != "" {
-			a.connFocus.Set("")
+		if c == nil && a.connFocus.Peek().ordinal != 0 {
+			a.connFocus.Set(connectionKey{})
 		}
 	})
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
@@ -114,7 +146,7 @@ func (a *workspace) connections(pal *palette, tab int) {
 				ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 					height := max(34, fontPx(28))
 					scrollViewport(scroll, func() ui.Element {
-						list := ui.List(rows, func(c *connection.Record) string { return c.ID }, func(c *connection.Record, r ui.ListRow) {
+						list := ui.List(rows, func(c *connection.Record) connectionKey { return keys.Peek()[c] }, func(c *connection.Record, r ui.ListRow) {
 							ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, r)).Children(func() {
 								glyph := func() { a.processGlyph(pal, c.Metadata.ProcessPath, max(16, fontPx(15))) }
 								for _, f := range cols {
@@ -135,6 +167,8 @@ func (a *workspace) connections(pal *palette, tab int) {
 							title, detail, scene = "没有匹配的连接", "尝试更换主机、进程或代理链关键词。", emptySceneSearch
 						case tab == 1:
 							title, detail, scene = "暂无已关闭连接", "关闭连接后，记录会显示在这里。", emptySceneDone
+						case a.browser != nil && a.client != nil && a.client.IsLuCI():
+							detail = "当前没有活动连接。"
 						case a.remote.Get():
 							detail = "外部控制器当前没有活动连接。"
 						case a.local.Get().Phase != engine.Running:
@@ -168,21 +202,21 @@ func (a *workspace) connectionHeader(pal *palette, cols []panel.ConnectionField,
 }
 
 func (a *workspace) connectionPanel(pal *palette) {
-	closePanel := func() { a.connFocus.Set("") }
+	closePanel := func() { a.connFocus.Set(connectionKey{}) }
 	ui.Show(func() bool { return a.connSelected.Get() != nil }, func() {
 		bodyHeight := 20 + 7*(10+fontPx(16))
 		a.detailPane(pal, "connection", "连接详情", bodyHeight, closePanel, func() {
 			type identity struct {
-				id, start, process, path, host string
-				active                         bool
+				id, start, process, path, host, dns string
+				active                              bool
 			}
 			ui.DynamicOn(func() identity {
 				if c := a.connSelected.Get(); c != nil {
-					return identity{c.ID, c.Start, c.Metadata.Process, c.Metadata.ProcessPath, c.Host(), a.connKind.Get() == 0}
+					return identity{c.ID, c.Start, c.Metadata.Process, c.Metadata.ProcessPath, c.Host(), c.Metadata.DNSMode, a.connKind.Get() == 0}
 				}
 				return identity{}
 			}, func(key identity) {
-				if key.id == "" {
+				if a.connSelected.Peek() == nil {
 					return
 				}
 				c := a.connSelected.Peek()
@@ -198,8 +232,12 @@ func (a *workspace) connectionPanel(pal *palette) {
 						label := a.tr("打断连接")
 						button := toolbarControl(pal, "conn-close", label).Style(s.Width(s.Auto), s.Padding(0, 12), s.NoShrink(true))
 						tabContent(pal, button, label, "", tabFull).Disabled(func() bool {
-							return a.running(connectionTask) || a.connFrozen.Get() != nil
-						}).OnClick(func() { a.closeConnection(key.id) })
+							return key.id == "" || a.connectionsStale() || a.running(connectionTask) || a.connFrozen.Get() != nil
+						}).OnClick(func() {
+							if c := a.connSelected.Peek(); c != nil && c.ID == key.id && c.Start == key.start && c.ID != "" {
+								a.closeConnection(key.id)
+							}
+						})
 					}
 				})
 				a.connectionDetails(pal, c)
@@ -306,10 +344,57 @@ func (a *workspace) connectionTraffic(pal *palette, active bool) {
 
 func (a *workspace) confirmCloseAll() {
 	c := a.client
+	if a.browser != nil && strings.TrimSpace(a.connQuery.Peek()) != "" {
+		a.confirmMatchingConnections()
+		return
+	}
 	a.confirm = &confirmation{open: true, title: a.tr("关闭全部"), detail: a.tr("关闭所有活动连接，包括未显示的连接？"), action: a.tr("确认关闭"), run: func() {
 		if c != nil && c == a.client {
 			a.closeConnection("")
 		}
+	}}
+	a.invalidate()
+}
+
+func (a *workspace) confirmMatchingConnections() {
+	query := a.connQuery.Peek()
+	current := func() []*connection.Record {
+		return connection.View(a.metrics.Peek().Connections, query, a.connOrder.Peek())
+	}
+	selected := map[connectionKey]bool{}
+	for _, c := range current() {
+		if c.ID != "" {
+			selected[connectionKey{id: c.ID, start: c.Start}] = true
+		}
+	}
+	if len(selected) == 0 {
+		return
+	}
+	client := a.client
+	a.confirm = &confirmation{open: true, title: "断开匹配项", detail: fmt.Sprintf("断开选中的 %d 个连接？", len(selected)), action: a.tr("确认关闭"), run: func() {
+		if client == nil || a.client != client || a.connectionsStale() || a.connFrozen.Peek() != nil || a.connKind.Peek() != 0 || query != a.connQuery.Peek() {
+			return
+		}
+		var ids []string
+		for _, c := range current() {
+			if selected[connectionKey{id: c.ID, start: c.Start}] {
+				ids = append(ids, c.ID)
+			}
+		}
+		if len(ids) == 0 {
+			a.problem.Set("所选连接已结束")
+			return
+		}
+		a.run(connectionTask, "断开匹配项", func(ctx context.Context) (completion, error) {
+			ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			for i, id := range ids {
+				if err := client.CloseConnection(ctx, id); err != nil {
+					return nil, fmt.Errorf("已断开 %d/%d 个连接，%w", i, len(ids), err)
+				}
+			}
+			return nil, nil
+		})
 	}}
 	a.invalidate()
 }
