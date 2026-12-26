@@ -29,14 +29,17 @@ import com.github.yumeyucca.yumebox.presentation.base.ContractStateViewModel
 import com.github.yumeyucca.yumebox.presentation.base.LoadableState
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeSnapshot
 import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The one identity of a provider: type plus name. The list key and the "being updated" set must agree, so both are
@@ -48,40 +51,53 @@ class ProvidersViewModel(
     private val proxyFacade: ProxyFacade,
     private val providersRepository: ProvidersController,
 ) : ContractStateViewModel<ProvidersViewModel.ProvidersUiState, Unit>(ProvidersUiState()) {
-    private val _providers = MutableStateFlow<List<Provider>>(emptyList())
-
     private val runtime = proxyFacade.runtimeSnapshot
 
-    /** Providers, runtime snapshot, and the base feedback state as one screen state. */
+    private fun RuntimeSnapshot.sameProviderSession(other: RuntimeSnapshot): Boolean =
+        running == other.running &&
+            owner == other.owner &&
+            generation == other.generation &&
+            profileUuid == other.profileUuid
+
+    private suspend fun isCurrent(requested: RuntimeSnapshot): Boolean =
+        currentCoroutineContext().isActive && requested.sameProviderSession(runtime.value)
+
+    // Don't show the previous session's rows while the page schedules its next refresh.
     override val uiState: StateFlow<ProvidersUiState> =
-        combine(_uiState, _providers, runtime) { base, providers, snapshot ->
-                base.copy(providers = providers, runtime = snapshot)
+        combine(_uiState, runtime) { base, snapshot ->
+                if (base.runtime.sameProviderSession(snapshot)) base.copy(runtime = snapshot)
+                else ProvidersUiState(runtime = snapshot)
             }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5_000),
-                ProvidersUiState(providers = _providers.value, runtime = runtime.value),
+                ProvidersUiState(runtime = runtime.value),
             )
 
     private var refreshJob: Job? = null
 
     fun refreshProviders() {
         refreshJob?.cancel()
+        val requested = runtime.value
         refreshJob = viewModelScope.launch {
-            if (!runtime.value.running) {
-                _providers.value = emptyList()
-                _uiState.update { it.copy(hasLoaded = false, isLoading = false) }
-                return@launch
+            if (!isCurrent(requested)) return@launch
+            if (!requested.running || !requested.sameProviderSession(_uiState.value.runtime)) {
+                _uiState.value = ProvidersUiState(runtime = requested)
             }
+            if (!requested.running) return@launch
 
-            val firstLoad = _providers.value.isEmpty()
+            val firstLoad = _uiState.value.providers.isEmpty()
             if (firstLoad) _uiState.update { it.copy(isLoading = true) }
             try {
-                providersRepository
-                    .queryProviders()
+                val result = providersRepository.queryProviders()
+                if (!isCurrent(requested)) return@launch
+                result
                     .onSuccess { providerList ->
-                        _providers.value = providerList.sorted()
-                        _uiState.update { it.copy(hasLoaded = true) }
+                        val sorted =
+                            if (providerList.size < 2) providerList
+                            else withContext(Dispatchers.Default) { providerList.sorted() }
+                        if (!isCurrent(requested)) return@launch
+                        _uiState.update { it.copy(providers = sorted, hasLoaded = true) }
                     }
                     .onFailure { error ->
                         _uiState.update {
@@ -95,7 +111,7 @@ class ProvidersViewModel(
                         }
                     }
             } finally {
-                if (firstLoad) _uiState.update { it.copy(isLoading = false) }
+                if (firstLoad && isCurrent(requested)) _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -112,11 +128,15 @@ class ProvidersViewModel(
         request: suspend () -> Result<Unit>,
     ) {
         val key = providerKey(provider)
+        val requested = _uiState.value.runtime
+        if (!requested.sameProviderSession(runtime.value)) return
         if (key in _uiState.value.updatingProviders) return
         viewModelScope.launch {
             _uiState.update { it.copy(updatingProviders = it.updatingProviders + key) }
             try {
-                request()
+                val result = request()
+                if (!isCurrent(requested)) return@launch
+                result
                     .onSuccess {
                         refreshProviders()
                         _uiState.update { it.copy(message = successMessage()) }
@@ -127,7 +147,10 @@ class ProvidersViewModel(
                         }
                     }
             } finally {
-                _uiState.update { it.copy(updatingProviders = it.updatingProviders - key) }
+                _uiState.update {
+                    if (requested.sameProviderSession(it.runtime)) it.copy(updatingProviders = it.updatingProviders - key)
+                    else it
+                }
             }
         }
     }
@@ -142,9 +165,11 @@ class ProvidersViewModel(
     }
 
     fun updateAllProviders() {
-        if (_uiState.value.updatingProviders.isNotEmpty()) return
+        val state = _uiState.value
+        val requested = state.runtime
+        if (state.updatingProviders.isNotEmpty() || !requested.sameProviderSession(runtime.value)) return
         viewModelScope.launch {
-            val httpProviders = _providers.value.filter { it.vehicleType == Provider.VehicleType.HTTP }
+            val httpProviders = state.providers.filter { it.vehicleType == Provider.VehicleType.HTTP }
             if (httpProviders.isEmpty()) return@launch
 
             val providerKeys = httpProviders.map(::providerKey).toSet()
@@ -155,39 +180,28 @@ class ProvidersViewModel(
                 )
             }
 
-            val result = providersRepository.updateAllProviders(httpProviders)
-            result
-                .onSuccess { updateResult ->
-                    refreshProviders()
-                    if (updateResult.failedProviders.isEmpty()) {
-                        _uiState.update { it.copy(message = YumeTxt.Providers.Message.AllUpdated) }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                error =
-                                    YumeTxt.Providers.Message.UpdateFailed.format(
-                                        updateResult.failedProviders.joinToString(", ")
-                                    )
-                            )
+            try {
+                val result = providersRepository.updateAllProviders(httpProviders)
+                if (!isCurrent(requested)) return@launch
+                result
+                    .onSuccess { updateResult ->
+                        refreshProviders()
+                        if (updateResult.failedProviders.isEmpty()) {
+                            _uiState.update { it.copy(message = YumeTxt.Providers.Message.AllUpdated) }
+                        } else {
+                            val failed = updateResult.failedProviders.joinToString(", ")
+                            _uiState.update { it.copy(error = YumeTxt.Providers.Message.UpdateFailed.format(failed)) }
                         }
                     }
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            error =
-                                YumeTxt.Providers.Message.UpdateFailed.format(
-                                    error.message ?: YumeTxt.Util.Error.UnknownError
-                                )
-                        )
+                    .onFailure { error ->
+                        val reason = error.message ?: YumeTxt.Util.Error.UnknownError
+                        _uiState.update { it.copy(error = YumeTxt.Providers.Message.UpdateFailed.format(reason)) }
                     }
+            } finally {
+                _uiState.update {
+                    if (!requested.sameProviderSession(it.runtime)) return@update it
+                    it.copy(isUpdatingAll = false, updatingProviders = it.updatingProviders - providerKeys)
                 }
-
-            _uiState.update {
-                it.copy(
-                    isUpdatingAll = false,
-                    updatingProviders = it.updatingProviders - providerKeys,
-                )
             }
         }
     }

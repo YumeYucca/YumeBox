@@ -64,44 +64,26 @@ internal class ProxyGroupSorter {
         proxies: List<Proxy>,
         sortMode: ProxySortMode,
         originalOrder: List<String>,
-    ): List<Proxy> =
-        when (sortMode) {
-            ProxySortMode.DEFAULT -> reorderByNameSequence(proxies, originalOrder)
-            ProxySortMode.BY_NAME -> {
-                val originalIndex = originalOrder.withIndex().associate { (index, name) -> name to index }
-                proxies
-                    .sortedWith(
-                        compareBy<Proxy, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
-                            .thenBy { originalIndex[it.name] ?: Int.MAX_VALUE }
-                    )
-                    .takeUnless { it.hasSameProxyOrderAs(proxies) } ?: proxies
+    ): List<Proxy> {
+        val comparator =
+            when (sortMode) {
+                ProxySortMode.DEFAULT -> return reorderByNameSequence(proxies, originalOrder)
+                ProxySortMode.BY_NAME -> compareBy<Proxy, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+                ProxySortMode.BY_LATENCY ->
+                    compareBy<Proxy> {
+                            when {
+                                it.delay > 0 -> 0
+                                it.delay == 0 -> 1
+                                else -> 2
+                            }
+                        }
+                        .thenBy { it.delay.coerceAtLeast(0) }
             }
-
-            ProxySortMode.BY_LATENCY -> {
-                val originalIndex = originalOrder.withIndex().associate { (index, name) -> name to index }
-                proxies
-                    .sortedWith(
-                        compareBy<Proxy>(
-                            { proxy ->
-                                when {
-                                    proxy.delay > 0 -> 0
-                                    proxy.delay < 0 -> 2
-                                    else -> 1
-                                }
-                            },
-                            { proxy ->
-                                when {
-                                    proxy.delay > 0 -> proxy.delay
-                                    proxy.delay < 0 -> Int.MAX_VALUE - 1
-                                    else -> Int.MAX_VALUE
-                                }
-                            },
-                            { proxy -> originalIndex[proxy.name] ?: Int.MAX_VALUE },
-                        )
-                    )
-                    .takeUnless { it.hasSameProxyOrderAs(proxies) } ?: proxies
-            }
-        }
+        val originalIndex = originalOrder.withIndex().associate { (index, name) -> name to index }
+        return proxies
+            .sortedWith(comparator.thenBy { originalIndex[it.name] ?: Int.MAX_VALUE })
+            .takeUnless { it.hasSameProxyOrderAs(proxies) } ?: proxies
+    }
 
     private fun reorderByNameSequence(
         proxies: List<Proxy>,
