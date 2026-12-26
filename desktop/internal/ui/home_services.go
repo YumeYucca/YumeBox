@@ -24,6 +24,7 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/webstate"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/egoist/mygo/ui"
 )
@@ -131,15 +132,13 @@ func (a *workspace) checkService(route serviceRoute, i int) {
 		}
 		// Cross-origin HEAD requests are restricted in browsers. Keep using
 		// the controller for service timings, independently of the local IP.
-		for n := range connectivity.SampleCount {
-			if n > 0 {
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(750 * time.Millisecond):
-				}
+		var delay time.Duration
+		for range connectivity.SampleCount {
+			if _, ok := webstate.Page.Wait(ctx, delay); !ok {
+				return
 			}
 			report(a.client.ProbeService(ctx, proxy.Member(route.Node), i))
+			delay = 750 * time.Millisecond
 		}
 	})
 }
@@ -155,6 +154,11 @@ func (a *workspace) checkHomeNode(route serviceRoute) {
 	a.workers.Go(func() {
 		first := true
 		for ctx.Err() == nil {
+			if a.browser != nil {
+				if _, ok := webstate.Page.Wait(ctx, 0); !ok {
+					return
+				}
+			}
 			if first || a.onHome.Load() {
 				first = false
 				probe, stop := context.WithTimeout(ctx, connectivity.CheckTimeout)

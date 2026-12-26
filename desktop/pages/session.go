@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/webstate"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
@@ -79,18 +80,35 @@ func (s *session) refresh(change func(context.Context) error) {
 }
 
 func (s *session) poll(view *ui.Context) {
-	tick := time.NewTicker(time.Second)
-	defer tick.Stop()
 	var previous *traffic.Metrics
+	var last uint64
+	var delay time.Duration
 	for {
+		generation, ok := webstate.Page.Wait(s.ctx, delay)
+		if !ok {
+			return
+		}
+		start := time.Now()
 		next := new(traffic.Metrics)
 		err := s.client.Connections(s.ctx, next)
+		if generation != webstate.Page.Generation() {
+			delay = 0
+			continue
+		}
 		if err == nil {
-			next.Compare(previous, time.Now())
+			now := time.Now()
+			if previous != nil && last != generation {
+				// Preserve the graph and closed rows, but leave a sampling gap.
+				baseline := *previous
+				baseline.Sampled = now
+				previous = &baseline
+			}
+			next.Compare(previous, now)
+			last = generation
 			previous = next
 		}
 		view.Post(func() {
-			if s.ctx.Err() != nil {
+			if s.ctx.Err() != nil || generation != webstate.Page.Generation() {
 				return
 			}
 			s.monitor.Tick(time.Now())
@@ -101,10 +119,6 @@ func (s *session) poll(view *ui.Context) {
 			s.pollError.Set("")
 			s.metrics.Set(next)
 		})
-		select {
-		case <-s.ctx.Done():
-			return
-		case <-tick.C:
-		}
+		delay = max(250*time.Millisecond, time.Second-time.Since(start))
 	}
 }

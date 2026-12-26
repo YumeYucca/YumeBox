@@ -203,7 +203,15 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		return nil
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20+1))
-	if err != nil || len(data) > 16<<20 || json.Unmarshal(data, out) != nil {
+	if err != nil || len(data) > 16<<20 {
+		return errors.New("无法读取控制器响应，请检查接口地址")
+	}
+	if metrics, ok := out.(*traffic.Metrics); runtime.GOOS == "js" && ok && len(data) >= 32<<10 {
+		err = decodeConnections(ctx, data, metrics)
+	} else {
+		err = json.Unmarshal(data, out)
+	}
+	if err != nil {
 		return errors.New("无法读取控制器响应，请检查接口地址")
 	}
 	return nil
