@@ -51,6 +51,7 @@ fn no_override_preserves_the_entire_document_in_yaml_and_raw_modes() {
         "dns: {enable: true}\nprofile: {store-selected: false, store-fake-ip: false}\n",
         "dns: {enable: false, nameserver: [system://]}\nglobal-ua: user\nrouting-mark: 17\ninterface-name: wlan0\n",
         "tun: {enable: true, stack: mixed, auto-route: true}\nlisteners: [{type: tun}, {type: redir}]\n",
+        "listeners: [{name: custom, type: ebpf, dns-mode: 'off'}]\n",
         "external-controller: '127.0.0.1:9090'\nexternal-ui: custom\nunknown-key: {a: b}\n",
         "proxy-providers: {remote: {type: http, url: 'https://example.com/config'}}\n",
     ] {
@@ -98,68 +99,4 @@ fn only_explicit_yaml_and_js_changes_are_applied() {
         })
     );
     std::fs::remove_dir_all(dir).unwrap();
-}
-
-#[test]
-fn ebpf_cn_override_preserves_profile_providers_and_listeners() {
-    let temp_dir = temp_dir("compiler-test-ebpf-cn-merge");
-    let profile_path = temp_dir.join("config.yaml");
-    std::fs::write(
-        &profile_path,
-        r#"
-mode: rule
-listeners:
-  - name: existing-in
-    type: mixed
-    port: 7890
-rules:
-  - RULE-SET,hijacking,REJECT,no-resolve
-rule-providers:
-  hijacking:
-    type: inline
-    behavior: domain
-    payload:
-      - +.example.com
-"#,
-    )
-    .expect("write profile yaml");
-
-    let override_path = temp_dir.join("cn-bypass.yaml");
-    std::fs::write(
-        &override_path,
-        include_str!("../../../../data/assets/overrides/builtin/ebpf_cn_bypass.yaml"),
-    )
-    .expect("write eBPF override");
-
-    let mut request = test_request(&temp_dir, &profile_path);
-    request.overrides = vec![override_spec(&override_path, "yaml")];
-    let result = r#override::compile_request(request, false).expect("compile should succeed");
-    assert!(result.success, "compile failed: {:?}", result.error);
-    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
-
-    let providers = root["rule-providers"]
-        .as_object()
-        .expect("rule providers object");
-    assert!(providers.contains_key("hijacking"));
-    assert!(providers.contains_key("CN-IP"));
-
-    let listeners = root["listeners"].as_array().expect("listeners array");
-    assert!(
-        listeners
-            .iter()
-            .any(|listener| listener["name"] == "existing-in")
-    );
-    assert!(
-        listeners
-            .iter()
-            .any(|listener| listener["name"] == "ebpf-in" && listener["dns-mode"] == "off")
-    );
-    assert!(root.get("dns").is_none());
-    assert!(root.get("sniffer").is_none());
-    assert_eq!(
-        root["rules"][0],
-        JsonValue::String("RULE-SET,hijacking,REJECT,no-resolve".to_string())
-    );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }

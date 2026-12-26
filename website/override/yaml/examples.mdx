@@ -267,7 +267,7 @@ geosite-matcher must be one of: mph, succinct
 | --- | --- |
 | VPN Service | Android 创建虚拟网卡、管理路由，内核接收网卡描述符。不能同时声明 `type: tun` 监听器。只有配置启用 DNS 且用户开启 VPN DNS 劫持时，应用才为 VPN 指定 DNS。 |
 | Root Tun | 默认要求配置启用 TUN 或提供 TUN 监听器。也可以在设置中明确选择由应用管理网卡和路由；此时不能再声明 TUN 监听器。 |
-| eBPF | 需要 `type: ebpf` 监听器，不能同时启用 TUN。需要中国大陆 IP 绕过时，可为没有该监听器的订阅勾选对应的内置覆写。 |
+| eBPF | 配置中必须有 `type: ebpf` 监听器，不能同时启用 TUN。 |
 | 节点预览 | 使用单独的副本，关闭流量端口、监听器、DNS 监听和 TUN，不影响正式配置。 |
 
 运行时配置显示启动时传入的文档，不包含 Android 网卡、内部控制通道或按订阅隔离的 Provider 缓存路径。旧版下载内核提示不兼容时，请更新内核。

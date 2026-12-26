@@ -50,7 +50,11 @@ class CompiledConfigPipeline(private val context: Context) {
             ?.overrideIds
             .orEmpty()
             .filterNot(disabledOverrideIds::contains)
-            .filterNot { it.startsWith(LEGACY_PRESET_PREFIX) || it.startsWith(INTERNAL_RUNTIME_PREFIX) }
+            .filterNot {
+                it.startsWith(LEGACY_PRESET_PREFIX) ||
+                    it.startsWith(INTERNAL_RUNTIME_PREFIX) ||
+                    BuiltInOverrideCatalog.isRetired(it)
+            }
             .distinct()
             .map { overrideId ->
                 val file =
@@ -126,7 +130,7 @@ class CompiledConfigPipeline(private val context: Context) {
         metadataIndex: MetadataIndexPayload,
         builtIns: BuiltInOverrideFileStore,
     ): File? {
-        if (BuiltInOverrideCatalog.find(overrideId) != null) {
+        if (BuiltInOverrideCatalog.isBuiltIn(overrideId)) {
             builtIns.sync(overrideId)?.let {
                 return it
             }

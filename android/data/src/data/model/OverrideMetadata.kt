@@ -71,15 +71,14 @@ data class MetadataIndex(
         copy(profileChains = profileChains.mapValues { (_, binding) -> binding.removeOverride(overrideId) })
 
     /**
-     * Drops override references [against] cannot satisfy: legacy preset leftovers and ids whose config is gone. A stale
-     * id must never survive a metadata write, and both metadata owners (configs and profile bindings) must agree on
-     * that filter.
+     * Both metadata owners drop legacy presets, retired built-ins and missing user configs before saving.
      */
     fun withSanitizedBindings(against: Map<String, OverrideMetadata> = configs): MetadataIndex {
         val sanitized = profileChains.mapValues { (_, binding) ->
             val sanitizedIds =
                 binding.overrideIds.filterNot { overrideId ->
                     OverrideMetadata.isLegacyPresetId(overrideId) ||
+                        BuiltInOverrideCatalog.isRetired(overrideId) ||
                         (overrideId.startsWith(OverrideMetadata.ID_PREFIX) && overrideId !in against)
                 }
             val attachedIds = sanitizedIds.toSet()

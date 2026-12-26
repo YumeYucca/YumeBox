@@ -267,7 +267,7 @@ With no enabled overrides, only YAML expansion and formatting may change. YumeBo
 | --- | --- |
 | VPN Service | Android owns the interface and routes. Do not add a `type: tun` listener. The app advertises VPN DNS only when both profile DNS and VPN DNS hijacking are enabled. |
 | Root Tun | Enable TUN or supply a TUN listener in the profile, or explicitly select app-managed TUN without a separate TUN listener. |
-| eBPF | Requires an eBPF listener and no active TUN. Profiles without that listener can opt into the built-in mainland China IP bypass override. |
+| eBPF | The configuration must include a `type: ebpf` listener and must not enable TUN. |
 | Node preview | Disables traffic ports, listeners, DNS listening and TUN in an isolated copy. |
 
 Runtime configuration shows the document sent at launch, not the Android interface, private controller or per-profile provider cache bindings. Update older downloaded kernels if the app reports incompatibility.

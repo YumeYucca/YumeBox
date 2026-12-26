@@ -1099,7 +1099,6 @@ public data class YumeStrings_Override_BuiltIn(
     public val AddDirectRules: String,
     public val PuddingDog: String,
     public val Acl4ssrOnlineFull: String,
-    public val EbpfCnBypass: String,
     public val CopyName: String,
 )
 

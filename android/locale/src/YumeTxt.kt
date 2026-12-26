@@ -8080,19 +8080,6 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val EbpfCnBypass: String
-                get() = YumeLocaleManager.activeStrings.Override.BuiltIn.EbpfCnBypass
-
-            @androidx.compose.runtime.Composable
-            public fun EbpfCnBypass(vararg args: Any?): String =
-                if (args.isEmpty()) YumeLocaleManager.activeStrings.Override.BuiltIn.EbpfCnBypass
-                else
-                    String.format(
-                        java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.Override.BuiltIn.EbpfCnBypass,
-                        *args,
-                    )
-
             public val CopyName: String
                 get() = YumeLocaleManager.activeStrings.Override.BuiltIn.CopyName
 
