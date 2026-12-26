@@ -20,9 +20,15 @@ jobs:
           persist-credentials: false
       - uses: actions/dependency-review-action@v5.0.1
 
+  changes:
+    if: contains(fromJSON('["Yume","Moe","Dev"]'), github.base_ref)
+    uses: ./.github/workflows/reusable-changes.yml
+
   packages:
     name: CI
-    if: contains(fromJSON('["Yume","Moe","Dev"]'), github.base_ref)
+    needs: changes
+    if: needs.changes.outputs.scope != 'none'
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: pr
+      scope: ${{ needs.changes.outputs.scope }}
