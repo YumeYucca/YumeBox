@@ -1,0 +1,26 @@
+name: Select build platforms
+
+on:
+  workflow_call:
+    outputs:
+      scope:
+        value: ${{ jobs.changes.outputs.scope }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.select.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - name: Select platforms from the push or full pull request
+        id: select
+        run: python3 scripts/ci/build_scope.py
