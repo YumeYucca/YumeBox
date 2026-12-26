@@ -409,13 +409,16 @@ fn prepare_config(
     (out.into_bytes(), secret)
 }
 
-fn validate_tun_args(host: &Host<'_>) -> Result<(Vec<String>, Vec<String>), String> {
+fn validate_tun_args(host: &Host<'_>, passthrough: bool) -> Result<(Vec<String>, Vec<String>), String> {
     let (v4, v6) = split_gateway(&host.gateway())?;
     if v4.is_empty() {
         return Err("gateway must contain an IPv4 prefix".into());
     }
     let mut address = v4;
     address.extend(v6);
+    if passthrough {
+        return Ok((address, Vec::new()));
+    }
     let dns_strings: Vec<String> = split_addresses(&host.dns())?
         .into_iter()
         .map(|ip| ip.to_string())
@@ -474,7 +477,7 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
         if host.tun_fd() < 0 {
             return Err("vpn mode requires a TUN descriptor".into());
         }
-        Some(validate_tun_args(host)?)
+        Some(validate_tun_args(host, passthrough)?)
     } else {
         None
     };
@@ -581,7 +584,8 @@ fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
                         "source": {"kind": "inherited", "handle": handle},
                         "mtu": 1500,
                         "address": address,
-                        "dns": dns
+                        "dns": dns,
+                        "use_profile_tun_options": passthrough
                     }),
                 )?;
                 tun_started = true;

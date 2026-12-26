@@ -31,6 +31,7 @@ import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
 import com.github.yumeyucca.yumebox.core.model.ProxySort
 import com.github.yumeyucca.yumebox.core.model.RunMode
+import com.github.yumeyucca.yumebox.core.runtime.StartupTaskCoordinator
 import com.github.yumeyucca.yumebox.core.runtime.requireBuiltinGeoAssets
 import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
@@ -109,6 +110,7 @@ class RuntimeCoordinator(
     private val rootDaemonState: RootDaemonState,
     private val rootDaemonProbe: RootDaemonProbe,
     private val failureRecord: RuntimeFailureRecord,
+    private val startupTasks: StartupTaskCoordinator,
 ) : RuntimeControl, PreviewRuntimeControl {
     private val TAG = "RuntimeCoordinator"
     private val VPN_ATTACH_TIMEOUT_MS = 10_000L
@@ -147,7 +149,7 @@ class RuntimeCoordinator(
     /** The instance whose session currently carries the VPN core. */
     @Volatile private var activeVpn: TunService? = null
 
-    /** A reattached daemon has no in-memory launch document. Never persist one just for inspection. */
+    /** The startup document is kept in memory, including any verified original recovered on reattach. */
     private var rootConfig: ProfileRuntimeConfig? = null
 
     @Volatile private var vpnAttach: CompletableDeferred<TunService>? = null
@@ -223,6 +225,7 @@ class RuntimeCoordinator(
         remoteControllerStore.takePausedLocal()
         scope.launch { operationLoop() }
         scope.launch { reloadLoop() }
+        scope.launch { observeOverridePolicy() }
         scope.launch { observePreviewRuntime() }
         scope.launch {
             preview.slot.collect { slot ->
@@ -393,6 +396,32 @@ class RuntimeCoordinator(
         }
     }
 
+    private suspend fun observeOverridePolicy() {
+        networkSettingsStore.disableAllOverride.state.collect {
+            if (!bootstrapRequested.get()) return@collect
+            runCatching {
+                runOp {
+                    val current = publicState.value
+                    if (current.phase != RuntimePhase.Running) return@runOp
+                    val passthrough =
+                        when (current.owner) {
+                            RuntimeOwner.VpnService -> activeVpn?.session?.isPassthrough
+                            RuntimeOwner.RootDaemon ->
+                                withContext(Dispatchers.IO) { rootDaemonState.load()?.passthrough }
+                            else -> null
+                        }
+                    if (passthrough != null && passthrough != networkSettingsStore.disableAllOverride.value) {
+                        reloadOperation(changedAt = null)
+                    }
+                }
+            }
+                .onFailure { error ->
+                    if (error is CancellationException) currentCoroutineContext().ensureActive()
+                    Timber.tag(TAG).w(error, "Reload after override policy changed failed")
+                }
+        }
+    }
+
     private class Operation<T>(
         val block: suspend () -> T,
         val result: CompletableDeferred<T>,
@@ -466,7 +495,14 @@ class RuntimeCoordinator(
         val rootMode =
             try {
                 withContext(Dispatchers.IO) {
-                        runCatching { CoreProcess.reconnectRoot(context, rootDaemonState, rootDaemonProbe) }
+                        runCatching {
+                            CoreProcess.reconnectRoot(
+                                context,
+                                rootDaemonState,
+                                rootDaemonProbe,
+                                requirePassthrough = networkSettingsStore.disableAllOverride.value,
+                            )
+                        }
                             .onFailure { error ->
                                 if (error is CancellationException) throw error
                                 Timber.tag(TAG).w(error, "Root daemon reconnect probe failed")
@@ -479,13 +515,15 @@ class RuntimeCoordinator(
                 throw error
             }
         if (rootMode != null) {
+            val record = rootDaemonState.load()
+            rootConfig = recoverRootConfig(record)
             runtimeStatus.currentProfile =
                 withContext(Dispatchers.IO) {
                     serviceStore.activeProfile?.let { uuid ->
                         importedDao.queryByUUID(uuid)?.let { ProfileNameUtils.resolveDisplayName(it.name, it.source) }
                     }
                 }
-            val launchedAt = rootDaemonState.load()?.launchedAt?.takeIf { it > 0L }
+            val launchedAt = record?.launchedAt?.takeIf { it > 0L }
             publish(RuntimeOwner.RootDaemon, rootMode, RuntimePhase.Running, startedAt = launchedAt)
             try {
                 RootForegroundService.start(context)
@@ -503,6 +541,22 @@ class RuntimeCoordinator(
         }
     }
 
+    private suspend fun recoverRootConfig(record: RootDaemonState.Record?): ProfileRuntimeConfig? {
+        if (record?.passthrough != true) return null
+        val profileUuid = record.profileUuid ?: return null
+        val digest = record.configDigest ?: return null
+        val original =
+            try {
+                specFactory.compileForDisplay(UUID.fromString(profileUuid), passthrough = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                return null
+            }
+        if (RootDaemonState.configDigest(original.yaml.toByteArray(Charsets.UTF_8)) != digest) return null
+        return ProfileRuntimeConfig(original.profileUuid, original.yaml)
+    }
+
     private suspend fun startOperation(
         mode: RunMode,
         source: RuntimeStartSource,
@@ -517,7 +571,8 @@ class RuntimeCoordinator(
         if (mode == RunMode.VpnService) {
             VpnService.prepare(context)?.let { throw VpnPermissionRequired(it) }
         }
-        context.requireBuiltinGeoAssets()
+        startupTasks.awaitWarmup()
+        if (!networkSettingsStore.disableAllOverride.value) context.requireBuiltinGeoAssets()
         if (routeNow() == RuntimeRoute.Remote && source != RuntimeStartSource.ControllerFallback) return
 
         val owner = ownerOf(mode)
@@ -615,9 +670,14 @@ class RuntimeCoordinator(
         previous: RuntimeState,
         lastError: String?,
     ): Boolean {
-        if (!swapsRoot || !withContext(Dispatchers.IO) { rootDaemonProbe.trackedAlive() }) {
-            return false
-        }
+        if (!swapsRoot) return false
+        val canKeepServing =
+            withContext(Dispatchers.IO) {
+                val allowed =
+                    !networkSettingsStore.disableAllOverride.value || rootDaemonState.load()?.passthrough == true
+                allowed && rootDaemonProbe.trackedAlive()
+            }
+        if (!canKeepServing) return false
         publish(
             RuntimeOwner.RootDaemon,
             previous.mode,
@@ -734,10 +794,20 @@ class RuntimeCoordinator(
         startJob = currentCoroutineContext()[Job]
         try {
             val spec = withContext(Dispatchers.IO) { specFactory.createVpnSpec() }
+            if (!spec.passthrough) startupTasks.awaitWarmup()
             service.session.reload(spec)
             runtimeStatus.currentProfile = spec.profileName
             publish(current.copy(reloading = false, real = current.real.copy(lastError = null)))
         } catch (error: ReloadRejectedException) {
+            if (networkSettingsStore.disableAllOverride.value && !error.restored.passthrough) {
+                val tornDown = teardownQuietly(RuntimeOwner.VpnService)
+                fail(
+                    mode,
+                    error.message ?: "runtime reload failed",
+                    if (tornDown) RuntimeOwner.None else RuntimeOwner.VpnService,
+                )
+                return
+            }
             serviceStore.activeProfile = UUID.fromString(error.restored.profileUuid)
             runtimeStatus.currentProfile = error.restored.profileName
             publish(current.copy(reloading = false, real = current.real.copy(lastError = error.message)))

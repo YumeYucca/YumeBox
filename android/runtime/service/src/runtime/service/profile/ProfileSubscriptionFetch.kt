@@ -22,6 +22,7 @@ package com.github.yumeyucca.yumebox.runtime.service.profile
 
 import com.github.yumeyucca.yumebox.core.model.FetchStatus
 import io.ktor.client.*
+import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.*
 import io.ktor.client.request.*
@@ -48,6 +49,7 @@ internal data class SubscriptionInfo(
 internal suspend fun fetchSubscription(
     stagingDir: File,
     url: String,
+    passthrough: Boolean,
     onStatus: (FetchStatus) -> Unit,
 ) {
     onStatus(FetchStatus(FetchStatus.Action.FetchConfiguration, listOf(url), 0, 1))
@@ -58,9 +60,9 @@ internal suspend fun fetchSubscription(
         .use { client ->
             val response = client.get(url) { header(HttpHeaders.UserAgent, SubscriptionUserAgent.resolve()) }
             check(response.status.isSuccess()) { "HTTP ${response.status.value}" }
-            val body = response.bodyAsText()
             stagingDir.mkdirs()
-            File(stagingDir, "config.yaml").writeText(body)
+            val config = File(stagingDir, "config.yaml")
+            if (passthrough) config.writeBytes(response.body<ByteArray>()) else config.writeText(response.bodyAsText())
             onStatus(FetchStatus(FetchStatus.Action.Verifying, emptyList(), 1, 1))
 
             val headers = response.headers

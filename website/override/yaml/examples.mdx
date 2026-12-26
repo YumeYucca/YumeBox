@@ -272,4 +272,6 @@ geosite-matcher must be one of: mph, succinct
 
 在 Vpn Service 和默认的 Tun 设置下，如果 DNS 未启用，YumeBox 会补充默认 DNS、`fake-ip` 和过滤项。YumeBox 还会从 `listeners` 中移除 `redir` 和 `tun` 类型的监听器。
 
-开启「禁用所有覆写」后，VPN Service、Root Tun 和 eBPF 均直接使用原始配置，由配置自行指定所需的 DNS 和监听器。Android VPN 仍会将系统创建的虚拟网卡交给内核。运行中的订阅可从卡片菜单的「预览」查看启动时交给内核的配置。
+开启「禁用所有覆写」后，VPN Service、Root Tun 和 eBPF 会把原始配置直接交给内核。YumeBox 跳过配置覆写、Provider 预下载和内置 Geo 数据的自动解包，Android VPN 也会跳过 YumeBox 添加的 DNS 和系统 HTTP 代理。内核仍按原始配置和自身默认值运行，Android VPN 的虚拟网卡、路由和应用访问控制仍由系统建立。
+
+运行中的订阅可在卡片菜单的「预览」查看启动时交给内核的配置。应用重连 Root 守护进程后，原始配置与启动时一致才会标为运行时配置。

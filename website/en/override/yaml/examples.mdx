@@ -272,4 +272,6 @@ When overrides are enabled, YumeBox applies these settings after your overrides.
 
 With Vpn Service or the default Tun settings, YumeBox supplies default DNS settings, `fake-ip` and filters if DNS is off. It also removes entries of type `redir` and `tun` from `listeners`.
 
-With **Disable All Overrides** enabled, VPN Service, Root Tun and eBPF pass the original configuration to the kernel. The profile supplies DNS and listeners, and Android VPN still hands its system-created network interface to the kernel. Open **Preview** from the running profile’s menu to see the configuration handed off at startup.
+With **Disable All Overrides** enabled, VPN Service, Root Tun and eBPF pass the original configuration to the kernel. YumeBox skips configuration overrides, provider prefetching, bundled Geo database extraction, and the DNS and system HTTP proxy settings it normally supplies for Android VPN. The kernel uses the original configuration and its own defaults. Android still sets up the VPN interface, routes and per-app access controls.
+
+Open **Preview** from the running profile’s menu to see the configuration handed off at startup. After reconnecting to a Root daemon, the app labels the original as runtime configuration only if it matches what was handed off.

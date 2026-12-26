@@ -134,7 +134,7 @@ val appFoundationModule = module {
     single { KernelManager() }
     single { CoreArtifacts(get()) }
     single { ProfileConfigTester(get()) }
-    single { ProfileProcessor(get(), get(), get(), get()) }
+    single { ProfileProcessor(get(), get(), get(), get(), get()) }
     single { ProfileService(androidContext(), get(), get(), get(), get(), get()) }
     single { SessionRuntimeSpecFactory(androidContext(), get(), get(), get(), get()) }
     single { RootRuntime(get(), get(), get(), get(), get(), get(), get()) }
@@ -154,6 +154,7 @@ val appFoundationModule = module {
             get(),
             get(),
             get(),
+            startupTasks = get(),
         )
     }
     single { ProxyDelayStore() }

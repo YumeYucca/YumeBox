@@ -24,16 +24,16 @@ import kotlinx.coroutines.*
 import timber.log.Timber
 
 class StartupTaskCoordinator {
-    private val fallback = CompletableDeferred(Unit)
+    private data class Warmup(val enabled: () -> Boolean, val task: Deferred<Unit>)
 
-    @Volatile private var warmup: Deferred<Unit>? = null
+    @Volatile private var warmup: Warmup? = null
 
     @Suppress("TooGenericExceptionCaught")
-    fun startWarmup(scope: CoroutineScope, block: suspend () -> Unit) {
+    fun prepareWarmup(scope: CoroutineScope, enabled: () -> Boolean, block: suspend () -> Unit) {
         if (warmup != null) return
         synchronized(this) {
             if (warmup != null) return
-            warmup = scope.async {
+            val task = scope.async(start = CoroutineStart.LAZY) {
                 try {
                     block()
                 } catch (error: Throwable) {
@@ -42,10 +42,13 @@ class StartupTaskCoordinator {
                     throw error
                 }
             }
+            warmup = Warmup(enabled, task)
+            if (enabled()) task.start()
         }
     }
 
     suspend fun awaitWarmup() {
-        (warmup ?: fallback).await()
+        val (enabled, task) = warmup ?: return
+        if (enabled()) task.await()
     }
 }

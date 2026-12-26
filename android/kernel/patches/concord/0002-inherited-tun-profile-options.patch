@@ -1,0 +1,233 @@
+diff --git a/crates/api/src/control/tun.rs b/crates/api/src/control/tun.rs
+index 946b2c7..2667217 100644
+--- a/crates/api/src/control/tun.rs
++++ b/crates/api/src/control/tun.rs
+@@ -44,6 +44,7 @@ impl Control {
+                                 mtu: params.mtu,
+                                 address: params.address,
+                                 dns: params.dns,
++                                use_profile_tun_options: params.use_profile_tun_options,
+                                 congestion_controller: params.congestion_controller,
+                             },
+                         )
+diff --git a/crates/api/tests/behaviour.rs b/crates/api/tests/behaviour.rs
+index 5f0bb64..6f29dd1 100644
+--- a/crates/api/tests/behaviour.rs
++++ b/crates/api/tests/behaviour.rs
+@@ -2931,6 +2931,7 @@ async fn a_service_with_a_capability_it_lacks_answers_unsupported() {
+             mtu: None,
+             address: vec![],
+             dns: vec![],
++            use_profile_tun_options: false,
+             congestion_controller: None,
+         })
+         .await
+@@ -2959,6 +2960,7 @@ async fn failed_fd_replacements_clear_the_old_tun_fault_in_events_and_new_snapsh
+         mtu: None,
+         address: vec![address.to_owned()],
+         dns: vec![],
++        use_profile_tun_options: false,
+         congestion_controller: None,
+     };
+     let state = || rig.control.engine_state(EngineStateParams::default());
+@@ -3010,6 +3012,7 @@ async fn an_inherited_tun_that_cannot_start_tells_the_host_why() {
+             mtu: None,
+             address: vec!["nonsense".to_string()],
+             dns: vec![],
++            use_profile_tun_options: false,
+             congestion_controller: None,
+         })
+         .await
+diff --git a/crates/api/tests/host_profile.rs b/crates/api/tests/host_profile.rs
+index fb44fc8..2e7d39a 100644
+--- a/crates/api/tests/host_profile.rs
++++ b/crates/api/tests/host_profile.rs
+@@ -56,6 +56,7 @@ async fn a_host_owned_tun_takes_no_device_name() {
+                 mtu: None,
+                 address: vec![],
+                 dns: vec![],
++                use_profile_tun_options: false,
+                 congestion_controller: None,
+             })
+             .await
+diff --git a/crates/engine/src/engine/tun.rs b/crates/engine/src/engine/tun.rs
+index c05917d..ea6b9b0 100644
+--- a/crates/engine/src/engine/tun.rs
++++ b/crates/engine/src/engine/tun.rs
+@@ -252,9 +252,10 @@ impl Engine {
+         tun: &mut TunDevice,
+         fd: OwnedFd,
+         inherited: InheritedTun,
++        profile: Option<&TunConfig>,
+     ) -> Result<(), TunStartError> {
+         tun.close().await;
+-        let (options, congestion) = vpn_options(&inherited, &self.env.host.resources)?;
++        let (options, congestion) = vpn_options(&inherited, &self.env.host.resources, profile)?;
+         let starting = self.begin_tun(
+             &options,
+             DeviceSource::Adopt(fd),
+@@ -283,7 +284,14 @@ impl Engine {
+         let mut state = self.admitted(ticket).await.map_err(refused)?;
+         let engine = Arc::clone(self);
+         let started = self.own.spawn_to_end_join(async move {
+-            let result = engine.replace_inherited_tun(&mut state.tun, fd, tun).await;
++            let profile = if tun.use_profile_tun_options {
++                state.applied.as_ref().map(|applied| applied.tun.clone())
++            } else {
++                None
++            };
++            let result = engine
++                .replace_inherited_tun(&mut state.tun, fd, tun, profile.as_ref())
++                .await;
+             if result.is_ok() {
+                 if !engine.is_running() {
+                     engine.start_admitted(&mut state).await;
+diff --git a/crates/engine/src/engine/tun_tests.rs b/crates/engine/src/engine/tun_tests.rs
+index f84c925..0521b5f 100644
+--- a/crates/engine/src/engine/tun_tests.rs
++++ b/crates/engine/src/engine/tun_tests.rs
+@@ -223,6 +223,7 @@ fn inherited() -> InheritedTun {
+         mtu: None,
+         address: vec!["172.19.0.1/30".into()],
+         dns: Vec::new(),
++        use_profile_tun_options: false,
+         congestion_controller: None,
+     }
+ }
+diff --git a/crates/engine/src/tun.rs b/crates/engine/src/tun.rs
+index 73d2eb0..eea81a5 100644
+--- a/crates/engine/src/tun.rs
++++ b/crates/engine/src/tun.rs
+@@ -206,6 +206,7 @@ pub(crate) fn options_of(
+ pub(crate) fn vpn_options(
+     tun: &InheritedTun,
+     resources: &ResourceProfile,
++    profile: Option<&TunConfig>,
+ ) -> Result<(TunOptions, Congestion), InheritedTunError> {
+     let mut options = TunOptions {
+         limits: resources.stack_limits(),
+@@ -226,6 +227,13 @@ pub(crate) fn vpn_options(
+             options.inet6_address.push(prefix);
+         }
+     }
++    if let Some(profile) = profile {
++        let parsed = options_of(profile, None, false, resources);
++        options.dns_hijack = parsed.dns_hijack;
++        options.udp_timeout = parsed.udp_timeout;
++        options.disable_icmp_forwarding = parsed.disable_icmp_forwarding;
++        return Ok((options, congestion_of(&profile.congestion_controller)));
++    }
+     for server in tun.dns.iter().map(|server| server.trim()) {
+         if server.is_empty() {
+             continue;
+@@ -333,6 +341,7 @@ pub struct InheritedTun {
+     pub mtu: Option<u32>,
+     pub address: Vec<String>,
+     pub dns: Vec<String>,
++    pub use_profile_tun_options: bool,
+     pub congestion_controller: Option<String>,
+ }
+
+@@ -471,9 +480,10 @@ mod tests {
+             mtu: Some(1480),
+             address: vec!["172.19.0.1/30".into(), " fdfe:dcba:9876::1/126".into()],
+             dns: vec!["172.19.0.2".into()],
++            use_profile_tun_options: false,
+             congestion_controller: Some("bbr".into()),
+         };
+-        let (options, _) = vpn_options(&tun, &ResourceProfile::default()).unwrap();
++        let (options, _) = vpn_options(&tun, &ResourceProfile::default(), None).unwrap();
+         assert_eq!(options.mtu, 1480);
+         assert_eq!(
+             options.inet4_address,
+@@ -486,6 +496,39 @@ mod tests {
+         assert!(!options.auto_route);
+     }
+
++    #[cfg(unix)]
++    #[test]
++    fn inherited_tun_uses_profile_packet_options_when_requested() {
++        let tun = InheritedTun {
++            mtu: Some(1480),
++            address: vec!["172.19.0.1/30".into()],
++            dns: vec!["172.19.0.2".into()],
++            use_profile_tun_options: true,
++            congestion_controller: None,
++        };
++        let profile = TunConfig {
++            mtu: 9000,
++            auto_route: true,
++            dns_hijack: vec!["any:53".into(), "tcp://1.1.1.1:5353".into()],
++            udp_timeout: 42,
++            disable_icmp_forwarding: true,
++            ..TunConfig::default()
++        };
++        let resources = ResourceProfile::default();
++        let (options, _) = vpn_options(&tun, &resources, Some(&profile)).unwrap();
++        assert_eq!(options.mtu, 1480);
++        assert_eq!(
++            options.inet4_address,
++            [Prefix::parse("172.19.0.1/30").unwrap()]
++        );
++        assert!(!options.auto_route);
++        assert_eq!(options.dns_hijack, profile.dns_hijack);
++        assert_eq!(options.udp_timeout, Duration::from_secs(42));
++        assert!(options.disable_icmp_forwarding);
++        let (options, _) = vpn_options(&tun, &resources, Some(&TunConfig::default())).unwrap();
++        assert!(options.dns_hijack.is_empty());
++    }
++
+     #[test]
+     fn a_device_gets_the_hosts_stack_limits() {
+         let tcp_buffers = Some(concord_tun::TcpBufferCeilings {
+@@ -513,9 +556,10 @@ mod tests {
+                 mtu: None,
+                 address: Vec::new(),
+                 dns: Vec::new(),
++                use_profile_tun_options: false,
+                 congestion_controller: None,
+             };
+-            let (handed, _) = vpn_options(&tun, &resources).unwrap();
++            let (handed, _) = vpn_options(&tun, &resources, None).unwrap();
+             assert_eq!(handed.limits, limits);
+         }
+     }
+@@ -528,9 +572,10 @@ mod tests {
+                 mtu: None,
+                 address: vec![address.into()],
+                 dns: vec![dns.into()],
++                use_profile_tun_options: false,
+                 congestion_controller: None,
+             };
+-            vpn_options(&tun, &ResourceProfile::default()).is_err()
++            vpn_options(&tun, &ResourceProfile::default(), None).is_err()
+         };
+         assert!(bad("nonsense", ""));
+         assert!(bad("172.19.0.1/30", "nonsense"));
+@@ -545,10 +590,11 @@ mod tests {
+                 mtu,
+                 address: Vec::new(),
+                 dns: Vec::new(),
++                use_profile_tun_options: false,
+                 congestion_controller: None,
+             };
+             assert_eq!(
+-                vpn_options(&tun, &ResourceProfile::default())
++                vpn_options(&tun, &ResourceProfile::default(), None)
+                     .unwrap()
+                     .0
+                     .mtu,
+diff --git a/crates/proto/src/types/live.rs b/crates/proto/src/types/live.rs
+index 0044c3e..bf06bd0 100644
+--- a/crates/proto/src/types/live.rs
++++ b/crates/proto/src/types/live.rs
+@@ -400,6 +400,9 @@ dto! {
+         pub address: Vec<String>,
+         #[serde(default)]
+         pub dns: Vec<String>,
++        /// Use the applied profile's packet handling on an inherited device.
++        #[serde(default)]
++        pub use_profile_tun_options: bool,
+         #[serde(default, skip_serializing_if = "Option::is_none")]
+         pub congestion_controller: Option<String>,
+     }

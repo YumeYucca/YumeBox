@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.runtime.service.profile
 
 import android.content.Context
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.runtime.api.FetchObserver
 import com.github.yumeyucca.yumebox.runtime.api.Profile
 import com.github.yumeyucca.yumebox.runtime.api.ProfileUpdateReport
@@ -46,6 +47,7 @@ class ProfileProcessor(
     private val serviceStore: ServiceStore,
     private val runtimeStatus: RuntimeStatus,
     private val configTester: ProfileConfigTester,
+    private val networkSettings: NetworkSettingsStore,
 ) {
     /** Serializes every profile list read-modify-write, including [ProfileService]'s create/clone/patch. */
     internal val profileLock = Mutex()
@@ -95,13 +97,13 @@ class ProfileProcessor(
 
                 var cb = callback
                 var subInfo: SubscriptionInfo? = null
-                var providerReport = ProviderPrefetchReport()
 
                 val isFirstImport = !snapshot.hasCommittedConfig
+                val passthrough = networkSettings.disableAllOverride.value
 
                 try {
                     if (snapshot.imported.type == Profile.Type.Url) {
-                        fetchSubscription(stagingDir, snapshot.imported.source) { status ->
+                        fetchSubscription(stagingDir, snapshot.imported.source, passthrough = passthrough) { status ->
                             val fetchedSubInfo = status.toSubscriptionInfo()
                             if (fetchedSubInfo != null) {
                                 subInfo = fetchedSubInfo
@@ -126,19 +128,25 @@ class ProfileProcessor(
                         configTester.validateMainConfigOrThrow(context, stagedMain)
                     }
 
-                    providerReport =
-                        fetchExternalProviders(
-                            context = context,
-                            uuid = snapshot.imported.uuid,
-                            stagingDir = stagingDir,
-                            profileDir = targetDir,
-                            ageSecretKey = snapshot.imported.ageSecretKey,
-                        ) { status ->
-                            try {
-                                cb?.updateStatus(status)
-                            } catch (error: Exception) {
-                                cb = null
-                                Timber.w(error, "Report provider fetch status: %s", error.message)
+                    // Prefetch executes the override chain and stages providers at compiled paths.
+                    // With passthrough, the kernel manages them using the original paths and headers.
+                    val providerReport =
+                        if (passthrough || networkSettings.disableAllOverride.value) {
+                            ProviderPrefetchReport()
+                        } else {
+                            fetchExternalProviders(
+                                context = context,
+                                uuid = snapshot.imported.uuid,
+                                stagingDir = stagingDir,
+                                profileDir = targetDir,
+                                ageSecretKey = snapshot.imported.ageSecretKey,
+                            ) { status ->
+                                try {
+                                    cb?.updateStatus(status)
+                                } catch (error: Exception) {
+                                    cb = null
+                                    Timber.w(error, "Report provider fetch status: %s", error.message)
+                                }
                             }
                         }
                     val stagedConfig = stagingDir.resolve("config.yaml")

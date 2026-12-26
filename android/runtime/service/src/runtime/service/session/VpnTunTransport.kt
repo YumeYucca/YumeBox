@@ -61,25 +61,28 @@ class VpnTunTransport(
             stack = settings.tunStack.value.forVpnService().toCoreStack(),
             controlChannel = settings.controlChannel.value,
             passthrough = runtime.spec.passthrough,
-            openTunnel = { openTunnel(runtime.config) },
+            openTunnel = { openTunnel(runtime) },
         )
         log.i(RuntimeLog.Type.Transport, "success: tun attached and core launched")
     }
 
-    private fun openTunnel(config: String): VpnTunnel =
+    private fun openTunnel(runtime: LoadedRuntime): VpnTunnel =
         with(vpnService.Builder()) {
+            val passthrough = runtime.spec.passthrough
             val ipv6 = settings.enableIPv6.value
             addAddress(TUN_GATEWAY, TUN_SUBNET_PREFIX)
             if (ipv6) addAddress(TUN_GATEWAY6, TUN_SUBNET_PREFIX6)
 
-            configureRoutes(ipv6)
+            configureRoutes(ipv6, pinVpnDns = !passthrough)
             configurePerAppRouting()
 
             setBlocking(false)
             setMtu(TUN_MTU)
             setSession("YumeBox")
-            addDnsServer(TUN_DNS)
-            if (ipv6) addDnsServer(TUN_DNS6)
+            if (!passthrough) {
+                addDnsServer(TUN_DNS)
+                if (ipv6) addDnsServer(TUN_DNS6)
+            }
             setConfigureIntent(
                 PendingIntent.getActivity(
                     vpnService,
@@ -96,8 +99,8 @@ class VpnTunTransport(
             )
             if (settings.allowBypass.value) allowBypass()
             setMetered(false)
-            if (settings.systemProxy.value) {
-                httpProxyPort(config)?.let { port ->
+            if (!passthrough && settings.systemProxy.value) {
+                httpProxyPort(runtime.config)?.let { port ->
                     setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port, httpProxyExclusionList))
                 }
             }
@@ -105,16 +108,22 @@ class VpnTunTransport(
             VpnTunnel(
                 fd = establish()?.detachFd() ?: error("Establish VPN rejected by system"),
                 gateway = "$TUN_GATEWAY/$TUN_SUBNET_PREFIX" + if (ipv6) ",$TUN_GATEWAY6/$TUN_SUBNET_PREFIX6" else "",
-                dns = if (settings.dnsHijack.value) NET_ANY else TUN_DNS + if (ipv6) ",$TUN_DNS6" else "",
+                dns =
+                    when {
+                        passthrough -> ""
+                        settings.dnsHijack.value -> NET_ANY
+                        ipv6 -> "$TUN_DNS,$TUN_DNS6"
+                        else -> TUN_DNS
+                    },
             )
         }
 
     /**
      * Route table: explicit config route excludes win (native excludeRoute on API 33+, computed included routes below),
-     * then the private-network bypass list, otherwise route everything. Every partial table also routes the tun DNS
-     * address.
+     * then the private-network bypass list, otherwise route everything. Partial tables also route the App DNS address
+     * when the App advertises one.
      */
-    private fun VpnService.Builder.configureRoutes(ipv6: Boolean) {
+    private fun VpnService.Builder.configureRoutes(ipv6: Boolean, pinVpnDns: Boolean) {
         val excludes = settings.tunRouteExcludeAddress.value.map(String::trim).filter(String::isNotEmpty)
         when {
             excludes.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
@@ -141,8 +150,10 @@ class VpnTunTransport(
                 return
             }
         }
-        addRoute(TUN_DNS, 32)
-        if (ipv6) addRoute(TUN_DNS6, 128)
+        if (pinVpnDns) {
+            addRoute(TUN_DNS, 32)
+            if (ipv6) addRoute(TUN_DNS6, 128)
+        }
     }
 
     private fun VpnService.Builder.addRoutes(cidrArray: Int) {

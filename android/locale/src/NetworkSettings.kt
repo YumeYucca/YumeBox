@@ -35,7 +35,7 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "禁用所有覆写",
                 DisableOverrideSummary =
-                    "除非你清楚自己在做什么，否则请绝对不要开启。跳过所有覆写并不再兜底配置，所有配置将原样透传内核。",
+                    "除非你清楚自己在做什么，否则请绝对不要开启。跳过 YumeBox 的覆写与兜底、Provider 预下载和 VPN 的 DNS、HTTP 代理注入。原始配置直接交给内核，内核自身默认值仍生效。",
                 ServiceOptionsSummary = "当前运行模式对应的服务参数",
             ),
         RunMode =
@@ -186,7 +186,7 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "停用所有覆寫",
                 DisableOverrideSummary =
-                    "除非你清楚自己在做什麼，否則請絕對不要開啟。開啟後會略過所有覆寫，不再自動補齊設定，並將所有設定原樣傳給核心。",
+                    "除非你清楚自己在做什麼，否則請絕對不要開啟。略過 YumeBox 的設定覆寫與補齊、Provider 預先下載和 VPN 的 DNS、HTTP 代理注入。原始設定會直接交給核心，核心自身的預設值仍會生效。",
                 ServiceOptionsSummary = "目前執行模式對應的服務參數",
             ),
         RunMode =
@@ -337,7 +337,7 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "Disable All Overrides",
                 DisableOverrideSummary =
-                    "Do not enable this unless you know exactly what you’re doing. YumeBox skips all overrides and passes the entire configuration to the kernel as-is, with no fallback settings.",
+                    "Do not enable this unless you know exactly what you’re doing. YumeBox passes the original configuration to the kernel and skips its overrides, fallback settings, provider prefetching, and VPN DNS and HTTP proxy injection. Kernel defaults still apply.",
                 ServiceOptionsSummary = "Service parameters for the current run mode",
             ),
         RunMode =
@@ -491,7 +491,7 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "すべての上書きを無効化",
                 DisableOverrideSummary =
-                    "仕組みを十分に理解していない場合は、絶対に有効にしないでください。すべての上書きをスキップし、不足する設定を補わずに、設定全体をそのままカーネルに渡します。",
+                    "仕組みを十分に理解していない場合は、絶対に有効にしないでください。設定をコアにそのまま渡し、YumeBox による設定の上書きや補完、プロバイダーの事前取得、VPN の DNS と HTTP プロキシの設定を省略します。コア自身の既定値は引き続き適用されます。",
                 ServiceOptionsSummary = "現在の実行モードに対応するサービス設定",
             ),
         RunMode =
@@ -643,7 +643,7 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
             YumeStrings_NetworkSettings_Advanced(
                 DisableOverrideTitle = "Отключить все переопределения",
                 DisableOverrideSummary =
-                    "Не включайте эту опцию, если не уверены, что делаете. YumeBox пропустит все переопределения и передаст ядру всю конфигурацию без изменений, не подставляя недостающие параметры.",
+                    "Не включайте эту опцию, если не уверены, что делаете. YumeBox передаёт ядру исходную конфигурацию, пропуская свои переопределения, подстановку недостающих настроек, предварительную загрузку провайдеров и настройку DNS и HTTP-прокси для VPN. Значения ядра по умолчанию по-прежнему действуют.",
                 ServiceOptionsSummary = "Параметры службы для текущего режима работы",
             ),
         RunMode =

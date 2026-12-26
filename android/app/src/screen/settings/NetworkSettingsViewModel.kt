@@ -180,7 +180,7 @@ class NetworkSettingsViewModel(
     }
 
     fun onDisableAllOverrideChange(enabled: Boolean) {
-        controller.setAndRestartIfNeeded(disableAllOverride, enabled)
+        disableAllOverride.set(enabled)
     }
 
     fun onControlChannelChange(channel: ControlChannel) {

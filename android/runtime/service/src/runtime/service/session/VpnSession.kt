@@ -56,6 +56,9 @@ internal class VpnSession(
     val loadedConfig: ProfileRuntimeConfig?
         get() = loaded?.let { ProfileRuntimeConfig(it.spec.profileUuid, it.config) }
 
+    val isPassthrough: Boolean
+        get() = loaded?.spec?.passthrough == true
+
     suspend fun start(spec: RuntimeSpec) {
         val startedAt = SystemClock.elapsedRealtime()
         log.i(RuntimeLog.Type.Session, "start begin profile=${spec.profileName}")
@@ -66,12 +69,16 @@ internal class VpnSession(
     }
 
     /**
-     * Swaps the running config. A compile rejection leaves the current core untouched; a failed launch relaunches the
-     * previous one. Either way [ReloadRejectedException] reports the rejected config; any other throw means nothing is
-     * serving any more.
+     * Swaps the running config. [ReloadRejectedException] reports a rejection that left the previous config serving
+     * because it satisfies the new override policy.
      */
     suspend fun reload(spec: RuntimeSpec) {
         val previous = checkNotNull(loaded) { "runtime not started" }
+        if (spec.passthrough && !previous.spec.passthrough) {
+            withContext(Dispatchers.IO) { transport.stop() }
+            loaded = null
+            return start(spec)
+        }
         log.i(RuntimeLog.Type.Reload, "begin profile=${spec.profileName}")
         val runtime =
             try {

@@ -31,6 +31,7 @@ import com.github.yumeyucca.yumebox.data.analytics.AnonymousAnalyticsReporter
 import com.github.yumeyucca.yumebox.data.controller.AppTrafficStatisticsCollector
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.data.store.FeatureStore
+import com.github.yumeyucca.yumebox.data.store.NetworkSettingsStore
 import com.github.yumeyucca.yumebox.data.store.RemoteControllerStore
 import com.github.yumeyucca.yumebox.di.AppGraph
 import com.github.yumeyucca.yumebox.feature.meta.presentation.util.CustomRoutingBootstrapper
@@ -140,7 +141,7 @@ class App : Application() {
 
         val featureStore: FeatureStore = koin.get()
         featureStore.syncAppVersion(BuildInfo.VERSION_CODE)
-        startGeoExtraction(koin.get())
+        prepareGeoExtraction(koin.get(), koin.get())
         scheduleDeferredStartupTasks(koin, featureStore, appSettingsStorage)
 
         PlatformIdentifier.getPlatformIdentifier()
@@ -155,12 +156,12 @@ class App : Application() {
      * Unpacks the bundled geo databases as startup warmup instead of doing it inline: a first run decompresses
      * megabytes of xz on whatever thread got here, and this runs on the main thread.
      *
-     * Every path that starts the runtime awaits the warmup first, so extraction is still guaranteed to finish before
-     * the core can read these files — that guarantee is the coordinator's job, not this method's. It stays idempotent:
-     * existing files are left alone, so the work after a first run is three `exists()` calls.
+     * The normal runtime waits for extraction. Passthrough can start without the bundled databases.
      */
-    private fun startGeoExtraction(coordinator: StartupTaskCoordinator) {
-        coordinator.startWarmup(startupScope) { withContext(Dispatchers.IO) { extractGeoFiles() } }
+    private fun prepareGeoExtraction(coordinator: StartupTaskCoordinator, settings: NetworkSettingsStore) {
+        coordinator.prepareWarmup(startupScope, enabled = { !settings.disableAllOverride.value }) {
+            withContext(Dispatchers.IO) { extractGeoFiles() }
+        }
     }
 
     private fun extractGeoFiles() {

@@ -277,6 +277,7 @@ class CoreProcess(
                     kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
                 )
 
+            val tunOptions = if (passthrough) emptyArray() else arrayOf("--dns", dns, "--stack", stack)
             val args =
                 arrayOf(
                     "--home",
@@ -284,10 +285,7 @@ class CoreProcess(
                     *plan.args.toTypedArray(),
                     "--gateway",
                     gateway,
-                    "--dns",
-                    dns,
-                    "--stack",
-                    stack,
+                    *tunOptions,
                     "--mode",
                     "vpn",
                     "--sdk",
@@ -554,6 +552,7 @@ class CoreProcess(
     fun startRoot(
         mode: String,
         config: String,
+        profileUuid: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
         passthrough: Boolean = false,
     ): CoreEndpoint = withLifecycleLock {
@@ -561,12 +560,13 @@ class CoreProcess(
             "Update the kernel to use config passthrough"
         }
         reapBeforeLaunch()
-        launchRoot(mode, config, controlChannel, passthrough)
+        launchRoot(mode, config, profileUuid, controlChannel, passthrough)
     }
 
     private fun launchRoot(
         mode: String,
         config: String,
+        profileUuid: String,
         controlChannel: ControlChannel,
         passthrough: Boolean,
     ): CoreEndpoint {
@@ -607,11 +607,16 @@ class CoreProcess(
             error("root core launch failed (success=${result.isSuccess} out=${result.out})")
         }
 
+        val configBytes = config.toByteArray(Charsets.UTF_8)
+        var writeFailure: Throwable? = null
         val writer = Thread {
             runCatching {
-                FileOutputStream(fifo).use { it.write(config.toByteArray(Charsets.UTF_8)) }
+                FileOutputStream(fifo).use { it.write(configBytes) }
             }
-                .onFailure { Timber.tag(TAG).w(it, "root config pipe write failed") }
+                .onFailure {
+                    writeFailure = it
+                    Timber.tag(TAG).w(it, "root config pipe write failed")
+                }
         }
             .apply {
                 isDaemon = true
@@ -628,6 +633,12 @@ class CoreProcess(
             error("root core config handoff timed out; pid $pid did not read its config")
         }
         fifo.delete()
+        if (passthrough) {
+            writeFailure?.let { error ->
+                runCatching { Shell.cmd("kill -KILL $pid").exec() }
+                throw IllegalStateException("root config handoff failed", error)
+            }
+        }
 
         val record =
             RootDaemonState.Record(
@@ -639,6 +650,9 @@ class CoreProcess(
                 controllerHttp = plan.endpoint.httpAddress.orEmpty(),
                 useHttp = plan.endpoint.useHttp,
                 controllerSock = plan.endpoint.sock,
+                passthrough = passthrough,
+                profileUuid = profileUuid.takeIf { passthrough },
+                configDigest = if (passthrough) RootDaemonState.configDigest(configBytes) else null,
             )
         rootDaemonState.saveFileProviders(plan.endpoint.fileProviders)
         rootDaemonProbe.commit(record)
@@ -887,6 +901,7 @@ class CoreProcess(
             context: Context,
             rootDaemonState: RootDaemonState,
             rootDaemonProbe: RootDaemonProbe,
+            requirePassthrough: Boolean,
         ): String? = withLifecycleLock {
             val record = rootDaemonState.load() ?: return@withLifecycleLock null
             when (rootDaemonProbe.identity(record)) {
@@ -900,6 +915,10 @@ class CoreProcess(
                 }
 
                 true -> {
+                    if (requirePassthrough && !record.passthrough) {
+                        reapRootDaemonForStop(rootDaemonState, rootDaemonProbe)
+                        return@withLifecycleLock null
+                    }
                     rootDaemonProbe.commit(record)
                     val httpAddress = record.controllerHttp.ifEmpty { null }
                     current =

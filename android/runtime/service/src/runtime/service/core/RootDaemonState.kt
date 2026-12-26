@@ -22,6 +22,7 @@ package com.github.yumeyucca.yumebox.runtime.service.core
 
 import com.github.yumeyucca.yumebox.core.util.PersistedJson
 import com.tencent.mmkv.MMKV
+import java.security.MessageDigest
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import timber.log.Timber
@@ -42,6 +43,9 @@ class RootDaemonState(private val mmkv: MMKV) {
     private val KEY_START_TIME_TICKS = "root_daemon_start_time_ticks"
     private val KEY_LAUNCHED_AT = "root_daemon_launched_at"
     private val KEY_FILE_PROVIDERS = "root_daemon_file_providers"
+    private val KEY_PASSTHROUGH = "root_daemon_passthrough"
+    private val KEY_PROFILE_UUID = "root_daemon_profile_uuid"
+    private val KEY_CONFIG_DIGEST = "root_daemon_config_digest"
 
     /** [mode] is the launch `--mode` value: "tun" or "ebpf". */
     data class Record(
@@ -54,6 +58,9 @@ class RootDaemonState(private val mmkv: MMKV) {
         val controllerHttp: String = "",
         val useHttp: Boolean = controllerHttp.isNotEmpty(),
         val controllerSock: String = "",
+        val passthrough: Boolean = false,
+        val profileUuid: String? = null,
+        val configDigest: String? = null,
     )
 
     internal fun saveFileProviders(paths: Map<String, String>) {
@@ -81,6 +88,9 @@ class RootDaemonState(private val mmkv: MMKV) {
             encode(KEY_USE_HTTP, record.useHttp)
             encode(KEY_START_TIME_TICKS, record.startTimeTicks)
             encode(KEY_LAUNCHED_AT, record.launchedAt)
+            encode(KEY_PASSTHROUGH, record.passthrough)
+            encode(KEY_PROFILE_UUID, record.profileUuid)
+            encode(KEY_CONFIG_DIGEST, record.configDigest)
         }
     }
 
@@ -101,6 +111,9 @@ class RootDaemonState(private val mmkv: MMKV) {
             controllerHttp = controllerHttp,
             useHttp = mmkv.decodeBool(KEY_USE_HTTP, controllerHttp.isNotEmpty()),
             controllerSock = mmkv.decodeString(KEY_CONTROLLER_SOCK).orEmpty(),
+            passthrough = mmkv.decodeBool(KEY_PASSTHROUGH, false),
+            profileUuid = mmkv.decodeString(KEY_PROFILE_UUID),
+            configDigest = mmkv.decodeString(KEY_CONFIG_DIGEST),
         )
     }
 
@@ -115,9 +128,17 @@ class RootDaemonState(private val mmkv: MMKV) {
             removeValueForKey(KEY_START_TIME_TICKS)
             removeValueForKey(KEY_LAUNCHED_AT)
             removeValueForKey(KEY_FILE_PROVIDERS)
+            removeValueForKey(KEY_PASSTHROUGH)
+            removeValueForKey(KEY_PROFILE_UUID)
+            removeValueForKey(KEY_CONFIG_DIGEST)
             removeValueForKey("root_bridge_pid")
             removeValueForKey("root_bridge_start_time_ticks")
             removeValueForKey("root_ebpf_cgroup_path")
         }
+    }
+
+    companion object {
+        internal fun configDigest(bytes: ByteArray): String =
+            MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
     }
 }

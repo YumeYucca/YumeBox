@@ -64,12 +64,21 @@ class SessionRuntimeSpecFactory(
      * Compile the selected profile as it would launch. The node preview strips listeners and ports. Stage generated
      * overrides outside importedDir so opening the editor cannot change the profile's update time.
      */
-    internal suspend fun compileForDisplay(uuid: UUID): ProfileRuntimeConfig =
+    internal suspend fun compileForDisplay(
+        uuid: UUID,
+        passthrough: Boolean = networkSettings.disableAllOverride.value,
+    ): ProfileRuntimeConfig =
         withContext(Dispatchers.IO) {
             val profile = importedDao.queryByUUID(uuid) ?: error("Profile not found: $uuid")
             val scratchDir = Files.createTempDirectory(context.cacheDir.toPath(), "runtime-config-").toFile()
             try {
-                val spec = createSpec(networkSettings.runMode.value, profile = profile, scratchDir = scratchDir)
+                val spec =
+                    createSpec(
+                        networkSettings.runMode.value,
+                        profile = profile,
+                        scratchDir = scratchDir,
+                        passthrough = passthrough,
+                    )
                 ProfileRuntimeConfig(spec.profileUuid, compiledConfigPipeline.compile(spec).finalYaml, isPreview = true)
             } finally {
                 scratchDir.deleteRecursively()
@@ -81,10 +90,10 @@ class SessionRuntimeSpecFactory(
         preview: Boolean = false,
         profile: Imported = requireActiveProfile(),
         scratchDir: File? = null,
+        passthrough: Boolean = networkSettings.disableAllOverride.value,
     ): RuntimeSpec {
         val profileDir = context.importedDir.resolve(profile.uuid.toString())
         val generatedDir = scratchDir ?: profileDir
-        val passthrough = networkSettings.disableAllOverride.value
         val overrideSpecs =
             if (passthrough) {
                 emptyList()
