@@ -41,10 +41,14 @@ check_size() {
 		fail 'Missing profile or profile exceeds 8 MiB.'
 }
 
+lan_device() {
+	ubus call network.interface.lan status | jsonfilter -e '@.l3_device'
+}
+
 # Only explicit choices affect the runtime copy. Never re-encode a profile
 # when all controls follow the profile, or edit the stored subscription.
 stage_profile() {
-	local tun_enabled allow_lan mixed_port
+	local tun_enabled allow_lan mixed_port device=""
 	config_get tun_enabled main tun_enabled auto
 	config_get allow_lan main allow_lan auto
 	config_get mixed_port main mixed_port ""
@@ -59,10 +63,28 @@ stage_profile() {
 		0*|*[!0-9]*|??????*) return 1 ;;
 		*) [ "$mixed_port" -le 65535 ] || return 1 ;;
 	esac
-	YB_TUN="$tun_enabled" YB_LAN="$allow_lan" YB_PORT="$mixed_port" \
+	# Mihomo's auto-redirect owns the nftables and fw4 rules for the life
+	# of the TUN. Restrict both routing and redirection to this router and LAN.
+	if [ "$tun_enabled" = 1 ]; then
+		device=$(lan_device) && [ -n "$device" ] && [ "$device" != lo ] || {
+			fail 'Cannot determine the OpenWrt LAN device for TUN.'; return 1
+		}
+	fi
+	YB_TUN="$tun_enabled" YB_DEVICE="$device" YB_LAN="$allow_lan" YB_PORT="$mixed_port" \
 		"$CORE" yq eval-all --yaml-fix-merge-anchor-to-spec -e -p=yaml -o=yaml '
 			[.] | select(length == 1) | .[0] | select(kind == "map") | explode(.) |
 			with(select(strenv(YB_TUN) != "auto"); .tun.enable = (strenv(YB_TUN) == "1")) |
+			with(select(strenv(YB_TUN) == "1");
+				.tun.auto-route = true |
+				.tun.auto-redirect = true |
+				.tun.auto-detect-interface = true |
+				.tun.include-interface = ["lo", strenv(YB_DEVICE)] |
+				del(.tun.exclude-interface) |
+				with(select(.tun.dns-mode == null);
+					.tun.dns-mode = "disabled" |
+					with(select(.dns.enable == true); .tun.dns-mode = "hijack")
+				)
+			) |
 			with(select(strenv(YB_LAN) != "auto"); .allow-lan = (strenv(YB_LAN) == "1")) |
 			with(select(strenv(YB_PORT) != ""); .mixed-port = (strenv(YB_PORT) | tonumber))
 		' "$1" > "$RUN/next.yaml" 2>/dev/null
@@ -117,7 +139,12 @@ activate_profile() {
 }
 
 service_triggers() {
+	local tun_enabled
 	procd_add_reload_trigger yumebox
+	config_get tun_enabled main tun_enabled auto
+	if [ "$tun_enabled" = 1 ]; then
+		procd_add_interface_trigger 'interface.*' lan /etc/init.d/yumebox reload
+	fi
 }
 
 stop_service() {

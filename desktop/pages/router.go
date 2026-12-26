@@ -137,7 +137,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, configure func()) {
 	importing := func() bool { return !running() && !r.state.Get().Configured }
 	ui.Show(func() bool { return running() && paneWidth() >= 435 }, func() {
 		dashboard.NetworkControls(pal, "出站网络", []dashboard.NetworkSwitch{{
-			ID: "tun", Title: "TUN", Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") },
+			ID: "tun", Title: "TUN 接管", Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") },
 		}}, s.Of(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true)), false, r.locked)
 	})
 	title := func() string {
@@ -196,8 +196,8 @@ func (r *routerView) settings(pal *dashboard.Palette) {
 		})
 	})
 	dashboard.SettingsGroup(pal, "网络", "仅修改运行副本，留空的端口跟随配置。", func() {
-		choice := func(divider bool, label string, value *ui.Signal[string]) {
-			dashboard.SettingRow(pal, divider, label, "", func() {
+		choice := func(divider bool, label, detail string, value *ui.Signal[string]) {
+			dashboard.SettingRow(pal, divider, label, detail, func() {
 				ui.SelectNamed(value, []string{"auto", "1", "0"}, func(v string) string {
 					switch v {
 					case "1":
@@ -210,8 +210,8 @@ func (r *routerView) settings(pal *dashboard.Palette) {
 				}).Label(label).Disabled(r.locked).Style(s.Width(132))
 			})
 		}
-		choice(false, "虚拟网卡 (TUN)", r.tun)
-		choice(true, "允许局域网连接", r.lan)
+		choice(false, "虚拟网卡 (TUN)", "开启后，路由器本机和以它为网关的 LAN 设备按配置分流。", r.tun)
+		choice(true, "允许局域网连接", "允许局域网设备手动连接代理端口。", r.lan)
 		dashboard.SettingRow(pal, true, "混合端口", "", func() {
 			ui.TextInput(r.port).Label("混合端口").Placeholder("跟随配置").Disabled(r.locked).Style(s.Width(132), s.Height(32))
 		})

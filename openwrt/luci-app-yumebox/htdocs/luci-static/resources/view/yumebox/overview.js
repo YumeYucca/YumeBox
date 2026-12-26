@@ -67,10 +67,15 @@ async function profileAction(action, settings) {
 		const { values } = await get(service, 'main');
 		if (values.enabled === '1') {
 			await reload('reload');
-			await waitForService(true);
+			await waitForService(true, values.tun_enabled);
 		}
 	}
 	return state();
+}
+
+// A desktop profile may create the device without installing OpenWrt forwarding rules.
+function tunRouting(tun) {
+	return !!(tun?.enable && tun['auto-route'] && tun['auto-redirect']);
 }
 
 async function state() {
@@ -78,7 +83,7 @@ async function state() {
 	const running = !!services[service]?.running;
 	const config = running ? await api('/configs').catch(() => null) : null;
 	return {
-		tunActive: !!config?.tun?.enable,
+		tunActive: tunRouting(config?.tun),
 		writable: !!L.hasViewPermission(), running,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
 		tun: values.tun_enabled || 'auto', allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
@@ -91,14 +96,22 @@ async function reload(action) {
 		throw new Error('Service action failed');
 }
 
-async function waitForService(enabled) {
+async function waitForService(enabled, tun) {
 	for (let i = 0; i < 24; i++) {
 		await new Promise(resolve => setTimeout(resolve, 250));
 		const services = await list(service);
 		if (!!services[service]?.running !== enabled)
 			continue;
 		if (enabled) {
-			try { await api('/version'); } catch (_) { continue; }
+			try {
+				await api('/version');
+				// procd can still be serving the previous instance during a reload.
+				if (tun === '1' || tun === '0') {
+					const config = await api('/configs');
+					if (tun === '1' ? !tunRouting(config.tun) : config.tun?.enable !== false)
+						continue;
+				}
+			} catch (_) { continue; }
 		}
 		return;
 	}
@@ -127,7 +140,7 @@ async function router(action, settings) {
 	await commit(service);
 	try {
 		await reload('reload');
-		await waitForService(enabled);
+		await waitForService(enabled, values.tun_enabled ?? before.tun);
 	} catch (err) {
 		const restore = action === 'tun' ? { tun_enabled: before.tun } : action === 'save' ? {
 			tun_enabled: before.tun, allow_lan: before.allowLAN,

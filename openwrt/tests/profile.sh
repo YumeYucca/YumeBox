@@ -14,6 +14,7 @@ RUN="$work/run"
 mkdir -p "$DATA" "$RUN/home"
 rc_procd() { :; }
 logger() { :; }
+lan_device() { printf '%s\n' "${test_device-br-home.20}"; }
 config_get() {
 	case "$3" in
 		tun_enabled) tun_enabled=${test_tun:-$4} ;;
@@ -39,8 +40,45 @@ cmp "$work/original" "$RUN/config.yaml"
 # Enabling TUN must also work when the key is absent.
 test_tun=1
 reload_service
-"$CORE" yq -e '.tun.enable == true and .mixed-port == 7890 and (has("allow-lan") | not)' "$RUN/config.yaml" >/dev/null
+"$CORE" yq -e '
+	.tun.enable == true and .tun.auto-route == true and .tun.auto-redirect == true and
+	.tun.auto-detect-interface == true and (.tun.include-interface | join(",")) == "lo,br-home.20" and
+	.tun.dns-mode == "disabled" and .mixed-port == 7890 and (has("allow-lan") | not)
+' "$RUN/config.yaml" >/dev/null
 cmp "$work/original" "$DATA/profile.yaml"
+
+# Do not accidentally redirect every interface if netifd has no LAN device.
+cp "$RUN/config.yaml" "$work/previous"
+if test_device='' reload_service 2>/dev/null; then
+	echo 'Accepted an empty LAN device' >&2
+	exit 1
+fi
+cmp "$work/previous" "$RUN/config.yaml"
+
+# Override desktop routing options on the runtime copy only. Keep the
+# subscription's resolver, stack, bypasses and proxy port access policy.
+cat > "$work/original" <<'EOF'
+tun:
+  enable: true
+  auto-route: false
+  auto-redirect: false
+  auto-detect-interface: false
+  exclude-interface: [br-lan]
+  stack: system
+  route-exclude-address: [10.0.0.0/8]
+dns: {enable: true, enhanced-mode: fake-ip}
+allow-lan: false
+EOF
+test_device=br-lan
+cp "$work/original" "$RUN/download.yaml"
+replace_profile "$RUN/download.yaml"
+cmp "$work/original" "$DATA/profile.yaml"
+"$CORE" yq -e '
+	.tun.auto-route and .tun.auto-redirect and .tun.auto-detect-interface and
+	(.tun.include-interface | join(",")) == "lo,br-lan" and .tun.exclude-interface == null and
+	.tun.stack == "system" and .tun.route-exclude-address[0] == "10.0.0.0/8" and
+	.tun.dns-mode == "hijack" and .dns.enhanced-mode == "fake-ip" and .allow-lan == false
+' "$RUN/config.yaml" >/dev/null
 test_tun=auto
 
 # A subscription must preserve anchors, explicit booleans and the final byte.
@@ -69,6 +107,7 @@ replace_profile "$RUN/download.yaml"
 cmp "$work/original" "$DATA/profile.yaml"
 "$CORE" yq -e '
 	.tun.enable == false and .base.enable == true and .tun.auto-route == false and
+	(.tun | has("auto-redirect") | not) and (.tun | has("include-interface") | not) and
 	.dns.enable == false and .allow-lan == true and .mixed-port == 7891 and
 	.bind-address == "192.168.1.1"
 ' "$RUN/config.yaml" >/dev/null

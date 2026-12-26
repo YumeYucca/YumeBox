@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [];
@@ -41,6 +41,11 @@ function fixture({ ready = true, writable = true } = {}) {
 			assert.equal(options.credentials, 'same-origin');
 			assert.equal(options.body.get('token'), 'fixture');
 			const path = options.body.get('path');
+			if (path === '/configs') {
+				const managed = values.tun_enabled === '1';
+				const enable = managed || (profileTun && values.tun_enabled === 'auto');
+				return { ok: true, json: () => ({ tun: { enable, 'auto-route': enable, 'auto-redirect': managed && redirect } }) };
+			}
 			if (path === '/library') {
 				assert.equal(options.body.get('method'), 'PROFILE');
 				profiles.push([options.body.get('action'), options.body.get('id')]);
@@ -60,6 +65,29 @@ test('power controls start and stop the local core without saving a draft', asyn
 	assert.equal(values.tun_enabled, 'auto');
 	assert.equal((await call('stop')).running, false);
 	assert.deepEqual(actions, ['reload', 'reload']);
+});
+
+test('a profile with a TUN device alone does not light up the routing switch', async () => {
+	const { call } = fixture({ profileTun: true });
+	assert.equal((await call('start')).tunActive, false);
+	assert.equal((await call('tun', { tun: '1' })).tunActive, true);
+});
+
+test('TUN applies LAN routing without opening proxy ports or saving drafts', async () => {
+	const { call, values } = fixture();
+	await call('start');
+	assert.equal((await call('tun', { tun: '1', allowLAN: '1', port: '7890' })).tunActive, true);
+	assert.equal(values.allow_lan, undefined);
+	assert.equal(values.mixed_port, undefined);
+	assert.equal((await call('tun', { tun: '0' })).tunActive, false);
+});
+
+test('TUN rolls back when the API is ready but automatic redirection is missing', async () => {
+	const { call, values, actions } = fixture({ redirect: false });
+	await call('start');
+	await assert.rejects(call('tun', { tun: '1' }), /not ready/);
+	assert.equal(values.tun_enabled, 'auto');
+	assert.deepEqual(actions, ['reload', 'reload', 'reload']);
 });
 
 test('a running process without a ready local API rolls back', async () => {
