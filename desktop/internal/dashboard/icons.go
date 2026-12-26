@@ -39,12 +39,14 @@ func glyph(name string) *ui.SVG {
 	return ui.MustParseSVG(raw)
 }
 
+var decodeScene = mustDecodeBitmap
+
 func loadBitmap(name string) *ui.Bitmap {
 	data, err := resources.Files.ReadFile(name)
 	if err != nil {
 		panic(err)
 	}
-	return mustDecodeBitmap(data)
+	return decodeScene(data)
 }
 
 func mustDecodeBitmap(data []byte) *ui.Bitmap {

@@ -18,6 +18,7 @@
 package dashboard
 
 import (
+	"runtime"
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
@@ -29,7 +30,16 @@ import (
 func (a *Home) homeDashboard(pal *Palette, width func() float32) {
 	ui.Column().Key("traffic").Style(s.MinWidth(0), s.Gap(homeSectionGap), s.Padding(homeSectionPadding, 0, 0, 0)).Children(func() {
 		a.trafficStats(pal)
-		TrafficPlot(a.Metrics, width, fontPx(12), a.Tr("实时流量"), a.Tr("暂无流量数据"))
+		plot := func() {
+			TrafficPlot(a.Metrics, width, fontPx(12), a.Tr("实时流量"), a.Tr("暂无流量数据"))
+		}
+		if runtime.GOOS == "js" {
+			// Keep the dot grid off the WASM draw path between samples. Cache
+			// its parent so the grid's own hover and data repaints invalidate it.
+			ui.Box().Style(s.Width(s.Fill)).Cache().Children(plot)
+		} else {
+			plot()
+		}
 	})
 }
 
