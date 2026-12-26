@@ -11,13 +11,15 @@ use sha2::{Digest, Sha256};
 
 use crate::compiler::fingerprint::hex_lower;
 use crate::compiler::normalize::normalize_root;
+use crate::engine::yaml::yaml_to_json;
 use paths::{normalize_path, normalize_provider_path, profile_provider_path, runtime_home_dir};
 
 const PROVIDER_FIELDS: [(&str, &str); 2] =
     [("proxy-providers", "proxies"), ("rule-providers", "rules")];
 
 pub fn prepare(yaml: &str, profile_dir: &Path, preview: bool) -> Result<String, String> {
-    let mut root: JsonValue = serde_yaml::from_str(yaml).map_err(|err| err.to_string())?;
+    // Passthrough preview receives the original YAML, including unexpanded merge keys.
+    let mut root = yaml_to_json(yaml).map_err(|err| err.to_string())?;
     let object = root.as_object_mut().ok_or("expected a profile mapping")?;
     bind_providers(object, profile_dir);
     validate_provider_paths(object, profile_dir)?;

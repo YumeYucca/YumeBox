@@ -40,7 +40,7 @@ biometric = "1.4.0"
 appcompat = "1.7.1"
 xz = "1.12"
 shapes = "1.2.1"
-snakeYaml = "v1.18-android"
+snakeYaml = "3.2"
 libsu = "6.0.0"
 shizuku = "13.1.5"
 animation = "1.13.1"
@@ -118,7 +118,7 @@ aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref
 aboutlibraries-compose = { module = "com.mikepenz:aboutlibraries-compose", version.ref = "aboutLibraries" }
 hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenApiBypass" }
 shapes = { module = "io.github.kyant0:shapes", version.ref = "shapes" }
-snake-yaml = { module = "com.github.bmoliveira:snake-yaml", version.ref = "snakeYaml" }
+snake-yaml = { module = "org.snakeyaml:snakeyaml-engine", version.ref = "snakeYaml" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
 javet-node-android = { module = "com.caoccao.javet:javet-node-android", version.ref = "javetNodeAndroid" }

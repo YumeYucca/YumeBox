@@ -276,23 +276,18 @@ class RuntimeCoordinator(
 
     /** Whether the node list should be served by the inspect-only process. */
     override suspend fun usePreviewForNodes(): Boolean =
-        !networkSettingsStore.disableAllOverride.value &&
-            routeNow() == RuntimeRoute.Idle &&
-            withContext(Dispatchers.IO) { preview.hasActiveProfile() }
+        routeNow() == RuntimeRoute.Idle && withContext(Dispatchers.IO) { preview.hasActiveProfile() }
 
     private fun observePreviewRuntime() {
         scope.launch {
+            // A policy change must recompile the preview, not disable it.
             combine(appVisibilityTracker.isForeground, route, networkSettingsStore.disableAllOverride.state) {
-                    foreground,
-                    current,
-                    passthrough ->
-                    Triple(foreground, current, passthrough)
+                    foreground, current, _ ->
+                    foreground && current == RuntimeRoute.Idle
                 }
-                .collectLatest { (foreground, currentRoute, passthrough) ->
+                .collectLatest { eligible ->
                     when {
-                        passthrough -> withContext(Dispatchers.IO) { preview.reset() }
-                        !foreground || currentRoute != RuntimeRoute.Idle ->
-                            withContext(Dispatchers.IO) { preview.stop() }
+                        !eligible -> withContext(Dispatchers.IO) { preview.stop() }
                         !withContext(Dispatchers.IO) { preview.hasActiveProfile() } ->
                             withContext(Dispatchers.IO) { preview.reset() }
                         else ->
@@ -900,7 +895,6 @@ class RuntimeCoordinator(
                     withContext(Dispatchers.IO) { CoreProcess.stopRoot(rootDaemonState, rootDaemonProbe) }
                 } finally {
                     rootConfig = null
-                    RootForegroundService.stop(context)
                 }
             }
 

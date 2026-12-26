@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
+import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeRoute
 import com.github.yumeyucca.yumebox.runtime.api.appContextOrSelf
 import com.github.yumeyucca.yumebox.runtime.service.notification.ServiceNotificationManager
@@ -23,6 +24,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.github.yumeyucca.yumebox.data.store.AppSettingsStore
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeComponents
 import com.github.yumeyucca.yumebox.runtime.service.config.ServiceStore
@@ -61,8 +64,7 @@ class RootForegroundService :
         )
     }
     private var notificationJob: Job? = null
-
-    private var remoteStartRejected = false
+    private var ownerJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -71,18 +73,20 @@ class RootForegroundService :
             ServiceNotificationManager.rootConfig.notificationId,
             notificationManager.createInitialNotification(),
         )
-        if (coordinator.routeNow() == RuntimeRoute.Remote) {
-            remoteStartRejected = true
-            stopSelf()
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (remoteStartRejected && coordinator.routeNow() == RuntimeRoute.Remote) {
+        ownerJob?.cancel()
+        if (coordinator.routeNow() == RuntimeRoute.Remote) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        remoteStartRejected = false
+        // A failed or cancelled launch can finish before Android even creates this service.
+        // Only stop after promotion, and never let an old command stop a newer start.
+        ownerJob = launch {
+            coordinator.state.first { it.owner != RuntimeOwner.RootDaemon || !it.phase.isActiveOrStopping }
+            stopSelf(startId)
+        }
         if (notificationJob?.isActive != true) {
             notificationJob = notificationManager.startTrafficUpdate(this)
         }
@@ -105,11 +109,6 @@ class RootForegroundService :
         fun start(context: Context) {
             val appContext = context.appContextOrSelf
             appContext.startForegroundService(Intent(appContext, RootForegroundService::class.java))
-        }
-
-        fun stop(context: Context) {
-            val appContext = context.appContextOrSelf
-            appContext.stopService(Intent(appContext, RootForegroundService::class.java))
         }
     }
 }

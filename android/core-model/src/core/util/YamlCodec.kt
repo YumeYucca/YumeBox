@@ -20,30 +20,25 @@
 
 package com.github.yumeyucca.yumebox.core.util
 
-import java.util.regex.Pattern
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.*
-import org.yaml.snakeyaml.DumperOptions
-import org.yaml.snakeyaml.Yaml
-import org.yaml.snakeyaml.constructor.SafeConstructor
-import org.yaml.snakeyaml.nodes.Tag
-import org.yaml.snakeyaml.representer.Representer
-import org.yaml.snakeyaml.resolver.Resolver
+import org.snakeyaml.engine.v2.api.Dump
+import org.snakeyaml.engine.v2.api.DumpSettings
+import org.snakeyaml.engine.v2.api.Load
+import org.snakeyaml.engine.v2.api.LoadSettings
+import org.snakeyaml.engine.v2.common.FlowStyle
+import org.snakeyaml.engine.v2.schema.CoreSchema
 
 object YamlCodec {
-    private fun newYaml(): Yaml {
-        val options =
-            DumperOptions().apply {
-                defaultFlowStyle = DumperOptions.FlowStyle.BLOCK
-                defaultScalarStyle = DumperOptions.ScalarStyle.PLAIN
-                isPrettyFlow = true
-                indent = 2
-                indicatorIndent = 0
-                width = 160
-                splitLines = false
-            }
-        return Yaml(SafeConstructor(), Representer(), options, JsonBooleanResolver())
-    }
+    // YAML 1.2 keeps "on"/"off" as strings and reads supplementary code points in node names.
+    private val loadSettings = LoadSettings.builder().setSchema(CoreSchema()).build()
+    private val dumpSettings =
+        DumpSettings.builder()
+            .setSchema(CoreSchema())
+            .setDefaultFlowStyle(FlowStyle.BLOCK)
+            .setWidth(160)
+            .setSplitLines(false)
+            .build()
 
     fun <T> encode(serializer: KSerializer<T>, value: T): String {
         val element = PrettyPersistedJson.encodeToJsonElement(serializer, value)
@@ -67,13 +62,13 @@ object YamlCodec {
         return loaded as Map<String, Any?>
     }
 
-    fun dumpValue(value: Any?): String = newYaml().dump(normalizeYamlValue(value))
+    fun dumpValue(value: Any?): String = Dump(dumpSettings).dumpToString(normalizeYamlValue(value))
 
-    fun loadValue(content: String): Any? = normalizeYamlValue(newYaml().load(content))
+    fun loadValue(content: String): Any? = normalizeYamlValue(Load(loadSettings).loadFromString(content))
 
     fun validate(content: String) {
         if (content.isBlank()) return
-        newYaml().load(content)
+        Load(loadSettings).loadFromString(content)
     }
 
     private fun toYamlNode(element: JsonElement): Any? =
@@ -126,21 +121,4 @@ object YamlCodec {
             is Array<*> -> value.map(::normalizeYamlValue)
             else -> value
         }
-
-    private class JsonBooleanResolver : Resolver() {
-        override fun addImplicitResolvers() {
-            addImplicitResolver(Tag.BOOL, JSON_BOOLEAN, "tTfF")
-            addImplicitResolver(Tag.INT, INT, "-+0123456789")
-            addImplicitResolver(Tag.FLOAT, FLOAT, "-+0123456789.")
-            addImplicitResolver(Tag.MERGE, MERGE, "<")
-            addImplicitResolver(Tag.NULL, NULL, "~nN\u0000")
-            addImplicitResolver(Tag.NULL, EMPTY, null)
-            addImplicitResolver(Tag.TIMESTAMP, TIMESTAMP, "0123456789")
-            addImplicitResolver(Tag.YAML, YAML, "!&*")
-        }
-
-        private companion object {
-            val JSON_BOOLEAN: Pattern = Pattern.compile("^(?:true|True|TRUE|false|False|FALSE)$")
-        }
-    }
 }

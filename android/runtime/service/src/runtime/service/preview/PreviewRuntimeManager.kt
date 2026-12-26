@@ -149,12 +149,7 @@ class PreviewRuntimeManager(
                 try {
                     if (generation.get() != requestGeneration) return@withLock
                     val spec = factory.createActiveSpec()
-                    // An unmodified profile may open listeners or take over routes. Use only the
-                    // document preview while passthrough is enabled.
-                    if (spec.passthrough) {
-                        reset()
-                        return@withLock
-                    }
+                    // Even an unmodified source goes through the preview shell's isolated host copy.
                     val compiled = pipeline.compile(spec)
                     val channel = networkSettings.controlChannel.value
                     val runtimeFingerprint = "${compiled.fingerprint}:${channel.name}"

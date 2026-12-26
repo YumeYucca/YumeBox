@@ -21,6 +21,36 @@ fn passthrough_preserves_the_source_and_skips_all_overrides() {
 }
 
 #[test]
+fn passthrough_preview_expands_groups_without_activating_profile_listeners() {
+    let dir = temp_dir("passthrough-preview");
+    let path = dir.join("config.yaml");
+    let source = "\
+group: &group {type: select, proxies: [DIRECT]}
+proxy-groups: [{<<: *group, name: '\u{1f1ef}\u{1f1f5}'}]
+tun: {enable: true, auto-route: true}
+mixed-port: 7890
+listeners: [{type: ebpf}]
+dns: {listen: '0.0.0.0:5353'}
+";
+    std::fs::write(&path, source).unwrap();
+    let mut request = test_request(&dir, &path);
+    request.passthrough = true;
+    request.overrides = vec![override_spec(&dir.join("missing.yaml"), "yaml")];
+
+    let compiled = r#override::compile_request(request, false).unwrap();
+    let preview = r#override::host::prepare(&compiled.final_yaml, &dir, true).unwrap();
+    let root: JsonValue = serde_yaml::from_str(&preview).unwrap();
+    assert_eq!(root["proxy-groups"][0]["name"], "\u{1f1ef}\u{1f1f5}");
+    assert_eq!(root["proxy-groups"][0]["proxies"][0], "DIRECT");
+    assert_eq!(root["tun"]["enable"], false);
+    assert_eq!(root["mixed-port"], 0);
+    assert_eq!(root["listeners"], serde_json::json!([]));
+    assert!(root["dns"].get("listen").is_none());
+    assert_eq!(compiled.final_yaml, source);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn compile_request_emits_warning_for_empty_override_file() {
     let temp_dir = temp_dir("empty-override-test");
 

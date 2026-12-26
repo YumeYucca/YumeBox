@@ -20,7 +20,7 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.core
 
-/** Read only the compiled top-level scalar. Android SnakeYAML rejects emoji elsewhere in the profile. */
+/** Read only the compiled top-level scalar without loading the entire profile again. */
 internal fun controllerAddressFromConfig(yaml: String): String? {
     return yaml.lineSequence()
         .firstOrNull { it.startsWith("external-controller:") }

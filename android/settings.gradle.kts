@@ -33,7 +33,6 @@ dependencyResolutionManagement {
         mavenCentral {
             content {
                 excludeGroup("com.github.topjohnwu.libsu")
-                excludeGroup("com.github.bmoliveira")
                 excludeGroup("io.github.YumeYucca")
             }
         }
