@@ -18,7 +18,7 @@
 package ui
 
 import (
-	"strings"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 
@@ -35,69 +35,10 @@ const (
 
 func miniTabsWidth(count int) float32 { return 4 + miniTabW*float32(count) }
 
-var routingModes = [...]struct{ id, key, icon string }{
-	{"rule", "规则", "list"}, {"global", "全局", "globe"}, {"direct", "直连", "arrow-up-right"},
-}
-
-type toolbarTabWidths struct{ full, tight float32 }
-
-func (a *workspace) measureToolbarTabs(items []navigationItem) toolbarTabWidths {
-	text := float32(4)
-	font := tabFont()
-	for _, item := range items {
-		text += ui.Current().ShapeText(a.tr(item.title), font, 0).Width + 2
-	}
-	n := float32(len(items))
-	return toolbarTabWidths{full: text + 24*n, tight: text + 12*n}
-}
-
-func (w toolbarTabWidths) layout(available float32) tabLayout {
-	switch {
-	case available >= w.full:
-		return tabFull
-	case available >= w.tight:
-		return tabTight
-	default:
-		return tabMini
-	}
-}
+var routingModes = dashboard.RoutingModes
 
 func (a *workspace) routingControl(pal *palette, available func() float32) {
-	var items [len(routingModes)]navigationItem
-	for i, mode := range routingModes {
-		items[i] = navigationItem{title: mode.key, icon: mode.icon}
-	}
-	widths := a.measureToolbarTabs(items[:])
-	layout := ui.NewMemo(func() tabLayout { return widths.layout(available()) })
-	confirmed := func() int {
-		if snap := a.data.Get(); snap != nil {
-			for i, mode := range routingModes {
-				if strings.EqualFold(mode.id, snap.Mode) {
-					return i
-				}
-			}
-		}
-		return -1
-	}
-	selected := ui.NewSignal(-1)
-	ui.Watch(confirmed, func(i, _ int) { selected.Set(i) })
-	ui.Dynamic(func() {
-		bar := a.tabBar(pal, "运行模式", items[:], selected, layout.Get())
-		bar.Disabled(func() bool { return a.data.Get() == nil || a.running(snapshotTask) })
-		bar.Tooltip(func() string {
-			if a.data.Get() == nil {
-				return a.tr("请先启动内核、预览节点或连接远程控制器")
-			}
-			return ""
-		})
-		// TabsBase writes the user's choice before OnChange. Keep the thumb
-		// on the confirmed mode until the controller publishes its response.
-		bar.OnChange(func() {
-			requested := selected.Peek()
-			selected.Set(confirmed())
-			a.mode(routingModes[requested].id)
-		})
-	})
+	a.tabs().Modes(dashboard.Colors(pal.dark), available, a.data.Get, func() bool { return a.running(snapshotTask) }, a.mode)
 }
 
 func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reader[dashboardLayout]) {
@@ -134,10 +75,10 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 		fixed = pauseWidth + toolbarH + 2*toolbarGap
 	}
 	minimum := fixed + toolbarH + toolbarGap + miniTabsWidth(len(items))
-	widths := a.measureToolbarTabs(items)
+	widths := a.tabs().Measure(tabItems(items))
 	// Search has priority over full-size filters. Keep its input mounted while
 	// the window resizes; only crossing the compact breakpoint changes focus.
-	searchRoom := func() float32 { return width() - fixed - widths.full - toolbarGap }
+	searchRoom := func() float32 { return width() - fixed - widths.Full - toolbarGap }
 	expanded := ui.NewMemo(func() bool { return searchRoom() >= max(128, fontPx(100)) })
 	wideFilters := ui.NewMemo(func() bool {
 		return page == "日志" && searchRoom() >= logFilterWidth()+toolbarGap+max(180, fontPx(100))
@@ -150,7 +91,7 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 		return min(248, w)
 	}
 	layout := ui.NewMemo(func() tabLayout {
-		return widths.layout(max(minimum, width()) - fixed - toolbarH - toolbarGap)
+		return widths.Fit(max(minimum, width()) - fixed - toolbarH - toolbarGap)
 	})
 	slot := ui.Row().Key("monitor-toolbar").Style(s.Grow(1), s.Basis(0), s.MinWidth(minimum), s.Height(toolbarH), s.Align(s.Center), s.Justify(s.End), s.Gap(toolbarGap))
 	slot.Children(func() {

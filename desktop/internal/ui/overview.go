@@ -18,43 +18,55 @@
 package ui
 
 import (
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-const (
-	homeSectionPadding = 14
-	homeSectionGap     = 10
-)
-
-func homeSectionHeader() ui.Element {
-	return ui.Row().Style(s.Width(s.Fill), s.MinHeight(max(28, fontPx(20))), s.NoShrink(true), s.Align(s.Center), s.Gap(16))
-}
-
-func homeMetricStyle(pal *palette) s.Attr {
-	return s.Of(s.FontSize(fontPx(15)), s.LineHeight(1.4), s.FontWeight(550), s.FontFeatures("tnum"), s.SingleLine(true), s.TextColor(pal.text))
-}
-
-func homeSummaryStyle(pal *palette) s.Attr {
-	return s.Of(s.FontSize(fontPx(14)), s.LineHeight(1.4), s.FontWeight(550), s.FontFeatures("tnum"), s.SingleLine(true), s.TextColor(pal.textMuted))
-}
-
-func (a *workspace) overview(pal *palette, hero heroState) {
-	inset := func() float32 {
-		w := a.paneWidth()
-		return max(pageInset, min(48, w*.043))
+func (a *workspace) home(pal *palette) func() {
+	h := dashboard.Home{
+		Tr: a.tr, PaneWidth: a.paneWidth, Route: a.currentRoute, Clock: a.clock.Get,
+		Online: func() bool { return a.remote.Get() || a.local.Get().Phase == engine.Running },
+		Source: a.heroSource, Problem: func() string {
+			if a.remote.Get() {
+				return a.controllerError.Get()
+			}
+			return ""
+		},
+		Configure: func() { a.openSettings("controller") },
+		Data:      a.data, Metrics: a.metrics, LastChecks: a.lastChecks, HomeDelay: a.homeDelay, HideExit: a.hideExit, CheckRev: a.checkRev, NodeRev: a.nodeRev,
 	}
-	width := func() float32 { return a.paneWidth() - 2*inset() }
-	compact := ui.NewMemo(func() bool { return width() < max(590, fontPx(620)) })
-	pageScrollView("home", a.scrolls.forPage("home"), func() {
-		ui.Column().Key("dashboard").Style(s.Width(s.Fill), s.MinWidth(0), s.Padding(func() s.Edges {
-			return s.Pad(0, inset(), min(66, ui.Current().Size().Get().Height*.04), inset())
-		})).Children(func() {
-			a.homeHero(pal, width, compact, hero)
-			workspaceRule(pal)
-			a.homeServices(pal, width, compact)
-			workspaceRule(pal)
-			a.homeDashboard(pal, width)
-		})
+	return h.Mount(dashboard.Colors(pal.dark))
+}
+
+func (a *workspace) heroSource() dashboard.Source {
+	if a.remote.Get() {
+		endpoint := a.connected.Get()
+		if endpoint == "" {
+			endpoint = a.tr("外部控制器")
+		}
+		return dashboard.Source{Icon: "server", Label: endpoint, Configured: true}
+	}
+	if p, ok := a.library.Get().Current(); ok {
+		return dashboard.Source{Icon: "folder", Label: p.Name, Configured: true}
+	}
+	return dashboard.Source{Icon: "folder", Label: a.tr("拖入 YAML 文件，或添加订阅链接。"), Configured: false}
+}
+
+func trafficReading(pal *palette, down bool, hint func() string, content func()) ui.Element {
+	row := ui.Row().Style(s.Gap(4), s.Align(s.Center)).Tooltip(hint)
+	row.Children(func() {
+		trafficArrow(pal, down)
+		content()
 	})
+	return row
+}
+
+func trafficArrow(pal *palette, down bool) {
+	icon, tone := "up", pal.textMuted
+	if down {
+		icon, tone = "down", pal.success
+	}
+	symbol(icon, 18).Style(s.TextColor(tone), s.NoShrink(true))
 }

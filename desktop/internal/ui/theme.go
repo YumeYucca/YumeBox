@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"runtime"
 	"sync/atomic"
 
@@ -33,14 +34,6 @@ var (
 	iconPNG, _ = resources.Files.ReadFile("icon.png")
 	icon       = mustDecodeBitmap(iconPNG)
 )
-
-func loadBitmap(name string) *ui.Bitmap {
-	data, err := resources.Files.ReadFile(name)
-	if err != nil {
-		panic(err)
-	}
-	return mustDecodeBitmap(data)
-}
 
 func mustDecodeBitmap(data []byte) *ui.Bitmap {
 	bitmap, err := ui.DecodeBitmap(data)
@@ -111,7 +104,7 @@ type palette struct {
 var (
 	fontChoice       atomic.Value
 	fontWeightChoice atomic.Int64
-	fontSizeChoice   atomic.Int64
+	fontSizeChoice   = &dashboard.FontSize
 )
 
 // rememberTheme keeps the font choices the settings name.
@@ -168,43 +161,15 @@ func (pal *palette) badgeFill(ink s.Color) s.Color {
 	return pal.panel.Mix(ink, .10)
 }
 
-// Built-in controls, tooltips and text selection follow the same palette.
 func borderless(pal *palette) *ui.Theme {
-	base := ui.LightTheme()
-	if pal.dark {
-		base = ui.DarkTheme()
-	}
-	t := *base
-	t.DisableAutoDimming = true
-	t.Background = pal.frame
-	t.Surface = pal.control
-	t.SurfaceHover = pal.controlHover
-	t.SurfacePressed = pal.controlPressed
-	t.Border = pal.cardBorder
-	t.BorderStrong = pal.borderHover
-	t.Text = pal.text
-	t.TextMuted = pal.textMuted
-	t.Accent = pal.accentFill
-	t.AccentHover = pal.accentHover
-	t.AccentPressed = pal.accentPressed
-	t.AccentText = pal.onAccent
-	t.InactiveAccent = pal.textFaint
-	t.Danger = pal.danger
-	t.Warning = pal.attention
-	t.Success = pal.success
-	t.Selection = pal.text.Alpha(.18)
-	t.Focus = pal.accent
-	t.Scrollbar = s.Transparent
-	t.Inverse = pal.text
-	t.InverseText = pal.card
-	t.Radius = 8
+	t := dashboard.Colors(pal.dark).Theme()
 	if family, _ := fontChoice.Load().(string); family != "" {
 		t.Font = family
 	} else if runtime.GOOS == "windows" {
 		t.Font = "Segoe UI, Microsoft YaHei UI, Noto Sans SC"
 	}
 	t.FontSize = model.DefaultFontSize * fontScale()
-	return &t
+	return t
 }
 
 type themeKey struct {

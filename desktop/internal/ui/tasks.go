@@ -22,7 +22,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
@@ -262,22 +261,7 @@ func (a *workspace) bind(c *controller.Client, next *proxy.Snapshot, local engin
 }
 
 func (a *workspace) publish(next *proxy.Snapshot) {
-	keepGroup := next != nil && slices.Contains(next.Groups, a.group.Peek())
-	if next == nil {
-		a.group.Set("")
-	} else if !keepGroup {
-		chosen := ""
-		if len(next.Groups) > 0 {
-			chosen = next.Groups[0]
-		}
-		for _, name := range next.Groups {
-			if strings.EqualFold(next.Proxies[name].Type, "Selector") && name != "GLOBAL" {
-				chosen = name
-				break
-			}
-		}
-		a.group.Set(chosen)
-	}
+	a.group.Set(next.PreferredGroup(a.group.Peek()))
 	if t := a.latencyTests; t != nil {
 		ordered := next
 		if t.running.PeekLen() == 0 {

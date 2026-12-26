@@ -19,7 +19,7 @@ package pages
 
 import (
 	"context"
-	"fmt"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"slices"
 	"strings"
 
@@ -187,7 +187,9 @@ func (a *session) proxyPageHeading(item proxyPageRow, expanded *ui.Set[string], 
 func (a *session) proxyPageNode(item proxyPageRow, probes *proxyPageProbes) {
 	group, member := item.key.group, item.key.member
 	node := string(member)
-	card, chip := panel.NodeCard(browserStyle, a.data, group, member, true, node, func() string {
+	pal := dashboard.Colors(ui.Current().Theme().Dark)
+	name := dashboard.ExtractName(node)
+	card, chip := panel.NodeCard(browserStyle, a.data, group, member, true, name.Name, func() string {
 		snap := a.data.Get()
 		kind := snap.Proxies[node].Type
 		switch strings.ToLower(kind) {
@@ -200,36 +202,27 @@ func (a *session) proxyPageNode(item proxyPageRow, probes *proxyPageProbes) {
 			return kind + " → " + exit
 		}
 		return kind
-	}, nil, func() ui.Element {
-		return ui.Button(func() string {
-			if probes.pending.Has(member) {
-				return "测速中"
-			}
+	}, func() {
+		if name.Code != "" || a.data.Peek().Proxies[node].All == nil {
+			ui.Image(dashboard.FlagSVG(name.Code)).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(pal.TextMuted))
+		} else {
+			dashboard.Symbol("folder", 18).Style(s.TextColor(pal.TextMuted))
+		}
+	}, func() ui.Element {
+		value := ui.NewMemo(func() dashboard.Reading {
 			p := a.data.Get().Proxies[node]
 			if len(p.History) == 0 {
-				return "测试"
+				return dashboard.Reading{Label: "Ping", Tone: dashboard.LatencyPing}
 			}
-			if delay := p.Delay(); delay > 0 {
-				return fmt.Sprintf("%d ms", delay)
-			}
-			return "超时"
-		}).Label("测速 · "+group+" / "+node).Style(s.Height(28), s.NoShrink(true)).OnClick(func() {
-			probes.enqueue([]proxy.Member{member})
+			label, tone := dashboard.MeasuredLatencyLabel(p.Delay())
+			return dashboard.Reading{Label: label, Tone: tone}
 		})
+		return dashboard.LatencyChip(pal, group, member, "测试", value, func() bool { return probes.pending.Has(member) }, func() { probes.enqueue([]proxy.Member{member}) }).Label("测速 · " + group + " / " + node)
 	}, func(group, node string) {
+		a.group.Set(group)
 		a.refresh(func(ctx context.Context) error { return a.client.SelectProxy(ctx, group, node) })
 	})
-	card.Style(s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Checked(s.BorderColor(s.Palette.Accent)))
-	if strings.EqualFold(item.kind, "Selector") {
-		overChip := ui.NewSignal(false)
-		chip.OnHover(overChip.Set)
-		card.Style(s.Dynamic(func() s.Attr {
-			if overChip.Get() {
-				return s.Attr{}
-			}
-			return s.Of(s.Hover(s.Background(s.Palette.SurfaceHover)), s.Pressed(s.Background(s.Palette.SurfacePressed)))
-		}))
-	}
+	dashboard.StyleNode(pal, card, chip, a.data, group, node)
 }
 
 // Only the mounted proxy page owns this queue. Network workers never access it.

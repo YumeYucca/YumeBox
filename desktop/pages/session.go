@@ -37,7 +37,7 @@ type session struct {
 	err            *ui.Signal[string]
 	metrics        *ui.Signal[*traffic.Metrics]
 	pollError      *ui.Signal[string]
-	active         *ui.Signal[int]
+	group          *ui.Signal[string]
 	inspectionRev  *ui.Signal[uint64]
 	providerItems  *ui.Signal[map[string]providerState]
 	providerReads  map[string]context.CancelFunc
@@ -49,7 +49,7 @@ func newSession(client *controller.Client) *session {
 	return &session{
 		ctx: ctx, cancel: cancel, client: client,
 		data: ui.NewSignal[*proxy.Snapshot](nil), busy: ui.NewSignal(false), err: ui.NewSignal(""),
-		metrics: ui.NewSignal(new(traffic.Metrics)), pollError: ui.NewSignal(""), active: ui.NewSignal(homeTab),
+		metrics: ui.NewSignal(new(traffic.Metrics)), pollError: ui.NewSignal(""), group: ui.NewSignal(""),
 		inspectionRev: ui.NewSignal(uint64(0)),
 		providerItems: ui.NewSignalFunc(make(map[string]providerState), nil),
 		providerReads: make(map[string]context.CancelFunc), providerWrites: make(map[string]bool),
@@ -72,6 +72,7 @@ func (s *session) refresh(change func(context.Context) error) {
 			s.err.Set(err.Error())
 			return
 		}
+		s.group.Set(next.PreferredGroup(s.group.Peek()))
 		s.data.Set(next)
 	})
 }

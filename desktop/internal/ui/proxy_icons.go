@@ -19,6 +19,7 @@ package ui
 
 import (
 	"errors"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"net"
 	"net/http"
 	"net/netip"
@@ -26,15 +27,12 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 	"unicode"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
-	"github.com/YumeYucca/YumeBox/desktop/internal/lucide"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
-	"github.com/YumeYucca/YumeBox/desktop/resources"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -129,13 +127,13 @@ func groupGlyph(pal *palette, name string, group proxy.Node, size float32) {
 
 func localGroupIcon(name, path string) *ui.SVG {
 	if path == "Proxy.svg" || strings.HasPrefix(path, "flag/") {
-		if code := extractFlaggedName(name).code; code != "" {
+		if code := dashboard.ExtractName(name).Code; code != "" {
 			return flagSVG(code)
 		}
 	}
 	for i, service := range connectivity.Services {
 		if strings.EqualFold(path, service.Name+".svg") {
-			return serviceIcons[i]
+			return dashboard.ServiceIcons[i]
 		}
 	}
 	switch path {
@@ -373,49 +371,4 @@ var (
 	controlHanKeys  = sortedHanKeys(controlAliases)
 )
 
-// flagCache holds parsed circle-flag SVGs by entry name. Only the requested
-// country's SVG is decoded; unknown codes fall back to other/earth.svg, as
-// in YumeBox.
-var flagCache sync.Map
-
-func flagSVG(countryCode string) *ui.SVG {
-	entry := "other/earth.svg"
-	code := strings.TrimSpace(countryCode)
-	letters := code != ""
-	for _, r := range code {
-		if !unicode.IsLetter(r) {
-			letters = false
-			break
-		}
-	}
-	if letters && !strings.EqualFold(code, "xx") {
-		entry = strings.ToLower(code) + ".svg"
-	}
-	if cached, ok := flagCache.Load(entry); ok {
-		return cached.(*ui.SVG)
-	}
-	load := func(name string) *ui.SVG {
-		raw, err := resources.Files.ReadFile("nav/flags/" + name)
-		if err != nil {
-			return nil
-		}
-		svg, err := ui.ParseSVG(raw)
-		if err != nil {
-			return nil
-		}
-		return svg
-	}
-	var svg *ui.SVG
-	if entry != "other/earth.svg" {
-		svg = load(entry)
-	}
-	if svg == nil {
-		entry = "other/earth.svg"
-		svg = load(entry)
-		if svg == nil {
-			svg = lucide.Globe()
-		}
-	}
-	flagCache.Store(entry, svg)
-	return svg
-}
+func flagSVG(code string) *ui.SVG { return dashboard.FlagSVG(code) }

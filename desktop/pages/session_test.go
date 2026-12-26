@@ -104,44 +104,38 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 			t.Fatalf("click %q: %v (%v)", label, err, v.Texts())
 		}
 	}
-	if _, ok := v.Find("首页"); ok {
-		t.Fatal("offline tabs")
+
+	awaitPanelText(t, v, "服务检测")
+	if _, ok := v.Find("连接外部控制器"); ok {
+		t.Fatal("connection form replaced the home screen")
 	}
+	click("配置")
+	awaitPanelText(t, v, "编辑")
 	click("编辑")
-	click("连接")
-	awaitPanelText(t, v, "首页")
+	click("连接控制器")
+	awaitPanelText(t, v, "服务检测")
 	if _, ok := v.Find("编辑"); ok {
-		t.Fatal("collapsed management is still mounted")
+		t.Fatal("management remained mounted")
 	}
-	checkTabs := func(cols int) {
-		t.Helper()
-		var first ui.Rect
-		for i, name := range []string{"首页", "代理", "连接", "规则", "资源", "日志"} {
-			box, ok := v.Find(name)
-			if i == 0 {
-				first = box
-			}
-			if !ok || box.W < 40 || box.H <= 0 || (i < cols) != (box.Y == first.Y) || (i == cols && box.X != first.X) {
-				t.Fatalf("tab %s geometry: %+v, first=%+v", name, box, first)
-			}
-		}
-	}
-	checkTabs(3)
-	click("代理")
-	awaitPanelText(t, v, "暂无代理组")
 	v.Resize(1024, 768)
-	checkTabs(6)
-	click("路由器服务")
-	awaitPanelText(t, v, "草稿")
-	click("返回面板")
+	v.Advance(time.Second)
+	click("首页")
+	v.Advance(time.Second)
+	click("代理")
+	v.Advance(time.Second)
 	awaitPanelText(t, v, "暂无代理组")
-	click("断开")
+	click("配置")
+	v.Advance(time.Second)
 	awaitPanelText(t, v, "草稿")
+	click("断开")
+	awaitPanelText(t, v, "连接外部控制器")
 	if login.Load() != 1 || factories != 1 {
-		t.Fatalf("reads=%d, management mounts=%d", login.Load(), factories)
+		t.Fatalf("reads=%d management mounts=%d", login.Load(), factories)
 	}
-	click("连接")
-	awaitPanelText(t, v, "运行模式")
+	click("连接控制器")
+	awaitPanelText(t, v, "服务检测")
+	awaitPanelText(t, v, "断开")
+
 }
 
 func TestDashboardCoreStatusAndDNS(t *testing.T) {
@@ -164,7 +158,7 @@ func TestDashboardCoreStatusAndDNS(t *testing.T) {
 	a := panelTestSession(t, server.URL)
 	a.data.Set(proxyPageSnapshot("old"))
 	a.metrics.Set(&traffic.Metrics{Memory: 32 << 20})
-	view := proxyPageView(func() { scrollPage(a.dashboard) })
+	view := proxyPageView(func() { scrollPage(a.coreTools) })
 	defer view.Close()
 	awaitPanelText(t, view, "内核版本  test-core")
 	awaitPanelText(t, view, "内存 32.0 MiB")
@@ -190,9 +184,10 @@ func TestLateControllerResults(t *testing.T) {
 		v := ui.NewTester(func() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				ui.Text(result)
-				ui.TabPanels(old.active, func() {
+				tab := ui.NewSignal(0)
+				ui.TabPanels(tab, func() {
 					old.run(old.pageContext(), func(context.Context) error { <-pageResult; return nil }, func(error) { result.Set("stale page") })
-					ui.Button("切页").OnClick(func() { old.active.Set(1) })
+					ui.Button("切页").OnClick(func() { tab.Set(1) })
 				}, func() {
 					old.write(func(context.Context) error { <-writeResult; return nil }, func(error) { result.Set("stale session") })
 					ui.Button("重连").OnClick(func() {

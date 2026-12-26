@@ -128,3 +128,19 @@ func (s *Snapshot) Members(group, query, order string) []Member {
 	}
 	return items
 }
+
+// PreferredGroup keeps the last selection while it is still present.
+func (s *Snapshot) PreferredGroup(previous string) string {
+	if s == nil || len(s.Groups) == 0 {
+		return ""
+	}
+	if slices.Contains(s.Groups, previous) {
+		return previous
+	}
+	for _, name := range s.Groups {
+		if strings.EqualFold(s.Proxies[name].Type, "Selector") && name != "GLOBAL" {
+			return name
+		}
+	}
+	return s.Groups[0]
+}

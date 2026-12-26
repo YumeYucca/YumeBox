@@ -23,14 +23,16 @@ import (
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"time"
 )
 
-func (a *session) dashboard() {
+func (a *session) coreTools() {
 	ctx := a.pageContext()
 	version := ui.NewSignal("")
 	loading := ui.NewSignal(false)
@@ -62,52 +64,11 @@ func (a *session) dashboard() {
 		})
 		ui.Button("刷新").Disabled(a.busy).OnClick(func() { a.refresh(nil); readVersion() })
 	})
-	trafficCard := ui.Column().Style(card)
-	size := trafficCard.Size()
-	trafficCard.Children(func() {
-		ui.Row().Style(row).Children(func() {
-			ui.Text("实时流量").Style(heading)
-			ui.Show(func() bool { return a.metrics.Get().Memory > 0 }, func() {
-				ui.Text(func() string { return "内存 " + traffic.FormatBytes(a.metrics.Get().Memory) }).Style(muted)
-			})
-			ui.Text(func() string {
-				m := a.metrics.Get()
-				if m.Sampled.IsZero() {
-					return ""
-				}
-				return fmt.Sprintf("%d 个活动连接", len(m.Connections))
-			}).Style(muted, s.MarginLeft(s.AutoMargin))
-		})
-		ui.Show(func() bool { return a.pollError.Get() != "" }, func() {
-			ui.Text(a.pollError).Style(s.TextColor(s.Palette.Warning))
-		})
-		ui.Row().Style(row).Children(func() {
-			for _, down := range [...]bool{true, false} {
-				panel.TrafficReading(browserStyle, a.metrics, down, heading, nil, true)
-			}
-		})
-		dashboard.TrafficPlot(a.metrics, func() float32 { return max(1, size.Get().Width-38) }, 12, "实时流量", "暂无流量数据")
-	})
-	ui.Column().Style(card).Children(func() {
-		ui.Row().Style(row).Children(func() {
-			ui.Text("运行模式").Style(heading, s.Grow(1), s.MinWidth(70))
-			ui.Row().Style(s.Gap(10), s.NoShrink(true)).Children(a.modeButtons)
-		})
+	ui.Row().Style(row).Children(func() {
+		ui.Text(func() string { return "内存 " + traffic.FormatBytes(a.metrics.Get().Memory) }).Style(muted)
+		ui.Text(func() string { return fmt.Sprintf("%d 个活动连接", len(a.metrics.Get().Connections)) }).Style(muted)
 	})
 	a.dnsLookup(ctx)
-}
-
-func (a *session) modeButtons() {
-	for _, mode := range [...]struct{ key, label string }{{"rule", "规则"}, {"global", "全局"}, {"direct", "直连"}} {
-		selected := func() bool { return strings.EqualFold(a.data.Get().Mode, mode.key) }
-		ui.Show(selected, func() {
-			ui.PrimaryButton(mode.label).Disabled(true)
-		}, func() {
-			ui.Button(mode.label).Disabled(a.busy).OnClick(func() {
-				a.refresh(func(ctx context.Context) error { return a.client.SetMode(ctx, mode.key) })
-			})
-		})
-	}
 }
 
 // Query the connected core only when requested. Changing tabs cancels the read.
@@ -171,5 +132,82 @@ func (a *session) dnsLookup(ctx context.Context) {
 		ui.Show(func() bool { return result.Get() != "" }, func() {
 			ui.Text(result).Style(s.Width(s.Fill), s.FontSize(13))
 		})
+	})
+}
+
+// Tie each delayed response to the exact controller and route that started it.
+// Changing tabs keeps the samples. Changing controllers cancels the old tasks.
+func watchChecks(h *dashboard.Home, current ui.Reader[*session]) {
+	type route struct {
+		session *session
+		path    dashboard.Route
+	}
+	ui.Watch(func() route { return route{current.Get(), h.Route()} }, func(r, _ route) {
+		a := r.session
+		h.HomeDelay.Set(nil)
+		h.LastChecks.Set(dashboard.History{})
+		if a == nil || !dashboard.CanProbeNode(r.path.Node) {
+			return
+		}
+		node := proxy.Member(r.path.Node)
+		view := ui.Current()
+		ctx, cancel := context.WithCancel(a.ctx)
+		ui.OnCleanup(cancel)
+		h.LastChecks.Set(dashboard.History{Remote: true, ExitPending: true})
+		go func() {
+			ip := connectivity.ExitAddress(ctx, 0)
+			view.Post(func() {
+				if ctx.Err() != nil {
+					return
+				}
+				next := h.LastChecks.Peek()
+				next.Exit = ip
+				next.ExitPending = false
+				h.LastChecks.Set(next)
+			})
+		}()
+		ui.Watch(h.NodeRev.Get, func(_, _ int) {
+			probe, stop := context.WithCancel(ctx)
+			ui.OnCleanup(stop)
+			h.HomeDelay.Set(nil)
+			go func() {
+				ms := a.client.Probe(probe, node)
+				view.Post(func() {
+					if probe.Err() == nil {
+						h.HomeDelay.Set(&ms)
+					}
+				})
+			}()
+		})
+		for i := range connectivity.Services {
+			ui.Watch(func() int { return h.CheckRev.Get()[i] }, func(_, _ int) {
+				probe, stop := context.WithCancel(ctx)
+				ui.OnCleanup(stop)
+				next := h.LastChecks.Peek()
+				next.Delays[i] = dashboard.Delays{}
+				h.LastChecks.Set(next)
+				go func() {
+					for range connectivity.SampleCount {
+						if probe.Err() != nil {
+							return
+						}
+						ms := a.client.ProbeService(probe, node, i)
+						view.Post(func() {
+							if probe.Err() != nil {
+								return
+							}
+							next := h.LastChecks.Peek()
+							next.Delays[i].Add(ms)
+							h.LastChecks.Set(next)
+						})
+						select {
+						case <-probe.Done():
+							return
+						case <-time.After(750 * time.Millisecond):
+						}
+					}
+				}()
+			})
+		}
 	})
 }

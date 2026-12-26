@@ -32,6 +32,16 @@ func init() {
 	// Browser location.hostname already brackets IPv6 literals.
 	endpoint = location.Get("protocol").String() + "//" + location.Get("hostname").String() + ":9090"
 
+	// The standalone site cannot invoke LuCI RPC without the authenticated parent.
+	if location.Get("pathname").String() == "/yumebox/" {
+		management = func() func() {
+			return func() {
+				ui.Text("路由器服务").Style(s.FontWeight(650), s.FontSize(16))
+				ui.Text("在 LuCI 中管理启停、订阅、TUN 和局域网访问。").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+				ui.Button("打开 LuCI 管理").OnClick(func() { location.Call("assign", "/cgi-bin/luci/admin/services/yumebox?panel=1") })
+			}
+		}
+	}
 	// frameElement is null for standalone Pages and cross-origin embeds.
 	if js.Global().Get("frameElement").Truthy() {
 		router := js.Global().Get("parent").Get("yumeboxRouter")

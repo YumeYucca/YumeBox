@@ -15,51 +15,47 @@
 //
 // Copyright (c)  YumeYucca 2025 - Present
 
-package ui
+package dashboard
 
 import (
 	"context"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
-	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
-	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	_ "golang.org/x/image/webp" // Register WebP with mygo's image.Decode.
 )
 
 var (
-	homeMotion  = ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseInOut}
-	homeContent = ui.ContentTransition{Animation: homeMotion}
+	HomeMotion  = ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseInOut}
+	HomeContent = ui.ContentTransition{Animation: HomeMotion}
 	homeFade    = s.Of(s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)),
-		ui.Animate(&ui.Transition{Opacity: true, Animation: homeMotion}))
+		ui.Animate(&ui.Transition{Opacity: true, Animation: HomeMotion}))
 )
 
-type homeRoute struct {
-	group, node, mode string
+type Route struct {
+	Group, Node, Mode string
 }
 
-func (a *workspace) currentRoute() homeRoute {
-	snap := a.data.Get()
+func CurrentRoute(snap *proxy.Snapshot, group string) Route {
 	if snap == nil {
-		return homeRoute{}
+		return Route{}
 	}
-	route := homeRoute{group: a.group.Get(), mode: strings.ToLower(snap.Mode)}
-	if route.mode == "direct" {
-		route.node = "DIRECT"
+	route := Route{Group: group, Mode: strings.ToLower(snap.Mode)}
+	if route.Mode == "direct" {
+		route.Node = "DIRECT"
 		return route
 	}
-	if route.mode == "global" && snap.Proxies["GLOBAL"].All != nil {
-		route.group = "GLOBAL"
+	if route.Mode == "global" && snap.Proxies["GLOBAL"].All != nil {
+		route.Group = "GLOBAL"
 	}
-	route.node = snap.ExitNode(route.group)
-	if snap.Proxies[route.node].All != nil {
+	route.Node = snap.ExitNode(route.Group)
+	if snap.Proxies[route.Node].All != nil {
 		// A cycle or a group without a selection is not an exit node.
-		route.node = ""
+		route.Node = ""
 	}
 	return route
 }
@@ -67,7 +63,7 @@ func (a *workspace) currentRoute() homeRoute {
 var newYorkNode = regexp.MustCompile(`(?i)纽约|紐約|ニューヨーク|(^|[^a-z])(new[ _-]*york|nyc?)([^a-z]|$)`)
 
 func homeRegion(node string) string {
-	code := extractFlaggedName(node).code
+	code := ExtractName(node).Code
 	if code == "US" || newYorkNode.MatchString(node) {
 		return "us-ny"
 	}
@@ -81,41 +77,8 @@ func homeRegion(node string) string {
 	}
 }
 
-func canProbeNode(node string) bool {
+func CanProbeNode(node string) bool {
 	return node != "" && !strings.EqualFold(node, "REJECT")
-}
-
-func (a *workspace) checkHomeNode(route serviceRoute) {
-	client := a.client
-	if client == nil {
-		return
-	}
-	a.homeDelay.Set(nil)
-	ctx, cancel := context.WithCancel(a.background)
-	ui.OnCleanup(cancel)
-	a.workers.Go(func() {
-		first := true
-		for ctx.Err() == nil {
-			if first || a.onHome.Load() {
-				first = false
-				probe, stop := context.WithTimeout(ctx, connectivity.CheckTimeout)
-				ms := client.Probe(probe, proxy.Member(route.node))
-				stop()
-				a.update(func() {
-					if ctx.Err() == nil && route == a.serviceRoute() {
-						a.homeDelay.Set(&ms)
-					}
-				})
-			}
-			timer := time.NewTimer(15 * time.Second)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return
-			case <-timer.C:
-			}
-		}
-	})
 }
 
 type heroScene struct {
@@ -124,17 +87,17 @@ type heroScene struct {
 }
 
 type heroState struct {
-	route *ui.Memo[homeRoute]
+	route *ui.Memo[Route]
 	scene *ui.Async[heroScene]
 }
 
 // Keep the scene alive across page changes so selecting a proxy starts
 // decoding its artwork before the user returns home.
-func (a *workspace) newHeroState(pal *palette) heroState {
-	route := ui.NewMemo(a.currentRoute)
+func (a *Home) newHeroState(pal *Palette) heroState {
+	route := ui.NewMemo(a.Route)
 	dir := "regions/"
 	directOpacity, stoppedOpacity := float32(.28), float32(.55)
-	if pal.dark {
+	if pal.Dark {
 		dir += "night/"
 		// Night scenes lose their midtones sooner against the dark pane.
 		directOpacity, stoppedOpacity = .68, .80
@@ -153,10 +116,10 @@ func (a *workspace) newHeroState(pal *palette) heroState {
 	var recent [4]picture
 	scene := ui.NewAsync(func() request {
 		r := route.Get()
-		q := request{homeRegion(r.node), 1}
-		if r.mode == "direct" {
+		q := request{homeRegion(r.Node), 1}
+		if r.Mode == "direct" {
 			q.opacity = directOpacity
-		} else if !a.remote.Get() && a.local.Get().Phase != engine.Running {
+		} else if !a.Online() {
 			q.opacity = stoppedOpacity
 		}
 		return q
@@ -182,7 +145,7 @@ func (a *workspace) newHeroState(pal *palette) heroState {
 	return heroState{route, scene}
 }
 
-func (a *workspace) homeHero(pal *palette, width func() float32, compact ui.Reader[bool], hero heroState) {
+func (a *Home) homeHero(pal *Palette, width func() float32, compact ui.Reader[bool], hero heroState) {
 	ui.Row().Key("home-hero").Style(s.MinWidth(0), s.Align(s.Center), s.Justify(s.SpaceBetween),
 		s.Dynamic(func() s.Attr {
 			if compact.Get() {
@@ -233,43 +196,43 @@ type heroHeading struct {
 	flag  *ui.SVG
 }
 
-func (a *workspace) heroHeading(route homeRoute, configured bool) heroHeading {
+func (a *Home) heroHeading(route Route, configured bool) heroHeading {
 	if !configured {
-		return heroHeading{title: a.tr("导入第一份配置")}
+		return heroHeading{title: a.Tr("导入第一份配置")}
 	}
 	switch {
-	case route.mode == "direct":
-		return heroHeading{title: a.tr("直连")}
-	case route.node != "":
-		name := extractFlaggedName(route.node)
-		h := heroHeading{title: name.name}
-		if canProbeNode(route.node) && !strings.EqualFold(route.node, "DIRECT") {
-			h.flag = flagSVG(name.code)
+	case route.Mode == "direct":
+		return heroHeading{title: a.Tr("直连")}
+	case route.Node != "":
+		name := ExtractName(route.Node)
+		h := heroHeading{title: name.Name}
+		if CanProbeNode(route.Node) && !strings.EqualFold(route.Node, "DIRECT") {
+			h.flag = FlagSVG(name.Code)
 		}
 		return h
-	case route.group != "":
-		return heroHeading{title: extractFlaggedName(route.group).name}
-	case a.data.Get() == nil:
-		return heroHeading{title: a.tr("未连接")}
+	case route.Group != "":
+		return heroHeading{title: ExtractName(route.Group).Name}
+	case a.Data.Get() == nil:
+		return heroHeading{title: a.Tr("未连接")}
 	default:
-		return heroHeading{title: a.tr("暂无节点")}
+		return heroHeading{title: a.Tr("暂无节点")}
 	}
 }
 
-func (a *workspace) heroRoute(pal *palette, route ui.Reader[homeRoute], width func() float32) {
-	source := ui.NewMemo(a.heroSource)
-	heading := ui.NewMemo(func() heroHeading { return a.heroHeading(route.Get(), source.Get().configured) })
+func (a *Home) heroRoute(pal *Palette, route ui.Reader[Route], width func() float32) {
+	source := ui.NewMemo(a.Source)
+	heading := ui.NewMemo(func() heroHeading { return a.heroHeading(route.Get(), source.Get().Configured) })
 	hasFlag := func() bool { return heading.Get().flag != nil }
 	titleSize := func() float32 { return fontPx(min(54, max(30, width()*.046))) }
 	// When a flag appears or disappears, each heading keeps its own text origin.
 	ui.DynamicOn(hasFlag, func(flagged bool) {
-		ui.Row().Style(homeFade, s.Width(s.Fill), s.TextColor(pal.text), s.Height(func() float32 { return titleSize() * 1.35 }),
+		ui.Row().Style(homeFade, s.Width(s.Fill), s.TextColor(pal.Text), s.Height(func() float32 { return titleSize() * 1.35 }),
 			s.Align(s.Center), s.Gap(func() float32 { return titleSize() * .25 })).Children(func() {
 			if flagged {
-				ui.Image(func() ui.ImageSource { return heading.Get().flag }).ContentTransition(homeContent).
-					Style(s.Width(titleSize), s.Height(titleSize), s.NoShrink(true), s.TextColor(pal.textMuted))
+				ui.Image(func() ui.ImageSource { return heading.Get().flag }).ContentTransition(HomeContent).
+					Style(s.Width(titleSize), s.Height(titleSize), s.NoShrink(true), s.TextColor(pal.TextMuted))
 			}
-			ui.Text(func() string { return heading.Get().title }).ContentTransition(homeContent).
+			ui.Text(func() string { return heading.Get().title }).ContentTransition(HomeContent).
 				Style(s.FontSize(titleSize), s.LineHeight(1.35), s.FontWeight(680),
 					s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 		})
@@ -280,7 +243,7 @@ func (a *workspace) heroRoute(pal *palette, route ui.Reader[homeRoute], width fu
 			return 1
 		}
 		return 0
-	}, homeMotion)
+	}, HomeMotion)
 	metaRow := s.Of(s.Width(s.Fill), s.MinWidth(0), s.Height(max(32, fontPx(22)+8)),
 		s.Gap(heroMetaGap), s.Align(s.Center), s.PaddingLeft(func() float32 {
 			return indent.Get() * (titleSize() - heroMetaIcon) / 2
@@ -289,22 +252,28 @@ func (a *workspace) heroRoute(pal *palette, route ui.Reader[homeRoute], width fu
 	a.heroNetwork(pal, metaRow, route)
 }
 
-func (a *workspace) heroNetwork(pal *palette, metaRow s.Attr, route ui.Reader[homeRoute]) {
+func (a *Home) heroNetwork(pal *Palette, metaRow s.Attr, route ui.Reader[Route]) {
 	probe := ui.NewMemo(func() bool {
-		return canProbeNode(route.Get().node) && (a.remote.Get() || a.local.Get().Phase == engine.Running)
+		return CanProbeNode(route.Get().Node) && a.Online()
 	})
 	ui.Row().Style(metaRow, s.MarginTop(8), homeFade).Children(func() {
-		symbol("globe", heroMetaIcon).Style(s.TextColor(pal.textMuted))
+		Symbol("globe", heroMetaIcon).Style(s.TextColor(pal.TextMuted))
 		operator := ui.NewMemo(func() string {
-			h := a.lastChecks.Get()
-			label := h.operator
-			if h.exitPending {
+			if a.Platform != "" && !a.Online() {
+				return "YumeBox · " + a.Platform
+			}
+			h := a.LastChecks.Get()
+			label := h.Operator
+			if h.ExitPending {
 				label = "···"
 			} else if label == "" {
-				label = a.tr("未知运营商")
+				label = a.Tr("未知运营商")
 			}
-			if h.remote {
-				return a.tr("本机") + " · " + label
+			if a.Platform != "" && h.Operator == "" {
+				return a.Tr("外部控制器")
+			}
+			if h.Remote {
+				return a.Tr("本机") + " · " + label
 			}
 			return label
 		})
@@ -312,43 +281,43 @@ func (a *workspace) heroNetwork(pal *palette, metaRow s.Attr, route ui.Reader[ho
 		font := heroText()
 		basis := ui.AnimateTo(func() float32 {
 			return ui.Current().ShapeText(operator.Get(), font, 0).Width
-		}, homeMotion)
-		ui.Text(operator).ContentTransition(homeContent).Style(font, s.Basis(basis.Get),
-			s.TextColor(pal.text), s.Overflow(s.Clip)).TooltipTruncated()
+		}, HomeMotion)
+		ui.Text(operator).ContentTransition(HomeContent).Style(font, s.Basis(basis.Get),
+			s.TextColor(pal.Text), s.Overflow(s.Clip)).TooltipTruncated()
 		ui.Show(probe, func() {
-			ui.Box().Style(homeFade, s.NoShrink(true), s.Width(1), s.Height(18), s.Margin(0, 4), s.Background(pal.cardBorder))
+			ui.Box().Style(homeFade, s.NoShrink(true), s.Width(1), s.Height(18), s.Margin(0, 4), s.Background(pal.CardBorder))
 			a.heroProbe(pal, route)
 		})
 	})
 }
 
-func (a *workspace) heroProbe(pal *palette, route ui.Reader[homeRoute]) {
-	running := func() bool { return a.homeDelay.Get() == nil }
-	ui.ButtonBase().Key("home-probe").Label(a.tr("测速")).Tooltip(func() string {
-		return a.tr("测速") + " · " + route.Get().node
+func (a *Home) heroProbe(pal *Palette, route ui.Reader[Route]) {
+	running := func() bool { return a.HomeDelay.Get() == nil }
+	ui.ButtonBase().Key("home-probe").Label(a.Tr("测速")).Tooltip(func() string {
+		return a.Tr("测速") + " · " + route.Get().Node
 	}).Style(
 		s.Align(s.Center), s.Gap(heroMetaGap), s.Height(s.Fill), s.Radius(8), s.Padding(0, 4, 0, 0),
-		s.NoShrink(true), s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.rowPressed)),
+		s.NoShrink(true), s.Hover(s.Background(pal.RowHover)), s.Pressed(s.Background(pal.RowPressed)),
 		s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)),
 		s.TextColor(func() s.Color {
-			if ms := a.homeDelay.Get(); ms != nil {
-				return pal.latencyColor(measuredLatencyTone(*ms))
+			if ms := a.HomeDelay.Get(); ms != nil {
+				return pal.LatencyColor(measuredLatencyTone(*ms))
 			}
-			return pal.accent
+			return pal.Accent
 		}), ui.Animate(&ui.Transition{Colors: true, Opacity: true, Animation: navMotion}),
 	).Children(func() {
-		latencyGauge(running, heroMetaIcon)
+		LatencyGauge(running, heroMetaIcon)
 		ui.Text(func() string {
-			if ms := a.homeDelay.Get(); ms != nil {
-				label, _ := measuredLatencyLabel(*ms)
-				return a.tr(label)
+			if ms := a.HomeDelay.Get(); ms != nil {
+				label, _ := MeasuredLatencyLabel(*ms)
+				return a.Tr(label)
 			}
 			return "···"
 		}).ContentTransition(ui.ContentTransition{Numeric: true, Animation: navMotion}).Style(
-			heroText(), s.TextColor(pal.text), s.FontFeatures("tnum"))
+			heroText(), s.TextColor(pal.Text), s.FontFeatures("tnum"))
 	}).OnClick(func() {
-		if a.homeDelay.Peek() != nil {
-			a.nodeRev.Set(a.nodeRev.Peek() + 1)
+		if a.HomeDelay.Peek() != nil {
+			a.NodeRev.Set(a.NodeRev.Peek() + 1)
 		}
 	})
 }

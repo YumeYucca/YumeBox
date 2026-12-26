@@ -21,8 +21,11 @@ package pages
 import (
 	"log"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/desktop/internal/lucide"
+	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -49,11 +52,12 @@ var (
 )
 
 func page(platform, endpoint string, management func() func()) {
+	ui.Current().SetThemes(dashboard.Colors(false).Theme(), dashboard.Colors(true).Theme())
 	var router func()
 	if management != nil {
 		router = management()
 	}
-	managing := ui.NewSignal(false)
+	pageName := ui.NewSignal("首页")
 	address, secret := ui.NewSignal(endpoint), ui.NewSignal("")
 	current := ui.NewSignal[*session](nil)
 	invalid := ui.NewSignal("")
@@ -76,7 +80,6 @@ func page(platform, endpoint string, management func() func()) {
 	ui.OnCleanup(cancel)
 	disconnect := func() {
 		cancel()
-		managing.Set(false)
 		secret.Set("")
 		invalid.Set("")
 	}
@@ -98,62 +101,141 @@ func page(platform, endpoint string, management func() func()) {
 		a := current.Get()
 		return a != nil && a.data.Get() != nil
 	})
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Padding(16), s.Background(s.Palette.Background)).Children(func() {
-		ui.Column().Style(body, s.MaxWidth(func() float32 {
-			if online.Get() {
-				return 880
+
+	ui.Watch(problem, func(msg, _ string) {
+		if msg != "" && !online.Get() {
+			pageName.Set("配置")
+		}
+	})
+	ui.Watch(online.Get, func(ready, _ bool) {
+		if ready {
+			secret.Set("")
+			pageName.Set("首页")
+			go current.Peek().poll(ui.Current())
+		}
+	})
+	configure := func() { pageName.Set("配置") }
+	confirmed := ui.NewMemo(func() *session {
+		if online.Get() {
+			return current.Get()
+		}
+		return nil
+	})
+	data := ui.NewMemo(func() *proxy.Snapshot {
+		if a := confirmed.Get(); a != nil {
+			return a.data.Get()
+		}
+		return nil
+	})
+	empty := new(traffic.Metrics)
+	metrics := ui.NewMemo(func() *traffic.Metrics {
+		if a := confirmed.Get(); a != nil {
+			return a.metrics.Get()
+		}
+		return empty
+	})
+	tr := func(k string) string { return locale.Text("Zh", k) }
+	pal := dashboard.Colors(ui.Current().Theme().Dark)
+
+	home := dashboard.Home{
+		Platform: platform, Tr: tr, PaneWidth: paneWidth, Online: online.Get, Configure: configure, Problem: problem, Data: data, Metrics: metrics,
+		Route: func() dashboard.Route {
+			if a := confirmed.Get(); a != nil {
+				return dashboard.CurrentRoute(data.Get(), a.group.Get())
 			}
-			return 440
-		}), s.Gap(12)).Children(func() {
-			ui.Row().Style(row, s.NoShrink(true)).Children(func() {
-				ui.Icon(lucide.Activity()).Style(s.Width(26), s.Height(26), s.TextColor(s.Palette.Success))
-				ui.Text("YumeBox").Style(s.FontSize(23), s.FontWeight(700))
-				ui.Show(func() bool { return router == nil || !online.Get() || !narrow() }, func() {
-					ui.Text(platform).Style(muted)
-				})
-				ui.Show(online, func() {
+			return dashboard.Route{}
+		},
+		Source: func() dashboard.Source {
+			label := address.Get()
+			if a := confirmed.Get(); a != nil {
+				label = a.client.Endpoint()
+			} else if busy() {
+				label = "正在连接…"
+			}
+			return dashboard.Source{Icon: "server", Label: label, Configured: true}
+		},
+		LastChecks: ui.NewSignal(dashboard.History{}), HideExit: ui.NewSignal(true),
+		CheckRev: ui.NewSignal(dashboard.Revisions{}), NodeRev: ui.NewSignal(0), HomeDelay: ui.NewSignal[*int](nil),
+	}
+	homeView := home.Mount(pal)
+	watchChecks(&home, confirmed)
+	config := func() {
+		scrollPage(func() {
+			if router != nil {
+				ui.Column().Style(card).Children(router)
+			}
+			ui.Show(online, func() {
+				a := confirmed.Peek()
+				ui.Row().Style(row).Children(func() {
+					ui.Text("外部控制器").Style(heading)
 					ui.Spacer()
-					if router != nil {
-						ui.Show(managing, func() {
-							ui.Button("返回面板").OnClick(func() { managing.Set(false) })
-						}, func() {
-							ui.Button("路由器服务").OnClick(func() { managing.Set(true) })
-						})
-					}
 					ui.Button("断开").OnClick(disconnect)
 				})
-			})
-			ui.Show(func() bool { return problem() != "" }, func() {
-				ui.Text(problem).Style(s.TextColor(s.Palette.Danger))
-			})
-			ui.Show(online, func() {
-				a := current.Peek()
-				secret.Set("")
-				go a.poll(ui.Current())
-				ui.Show(managing, func() {
-					scrollPage(func() { ui.Column().Style(card).Children(router) })
-				}, func() { a.navigation() })
+				a.coreTools()
 			}, func() {
-				scrollPage(func() {
-					if router != nil {
-						ui.Column().Style(card).Children(router)
+				ui.Column().Style(card).Children(func() {
+					ui.Text("连接外部控制器").Style(heading)
+					ui.Text("Mihomo 控制器地址").Style(muted)
+					ui.TextInput(address).Label("控制器地址").Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
+					ui.Text("访问密钥").Style(muted)
+					ui.TextInput(secret).Password(true).Placeholder("未设置密钥时留空").OnSubmit(connect).Label("访问密钥").Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
+					ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
+						ui.Text("HTTP 会明文传输密钥，请仅在可信网络使用。").Style(s.TextColor(s.Palette.Warning))
+					})
+					ui.Show(busy, func() {
+						ui.Button("取消连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
+					}, func() {
+						ui.PrimaryButton("连接控制器").Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
+					})
+				})
+				ui.Text("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。").Style(muted)
+			})
+		})
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(pal.Frame), s.Padding(8), s.Align(s.Center)).Children(func() {
+		dashboard.WindowPane(pal).Style(s.Width(s.Fill)).Children(func() {
+			header(pal, tr, pageName, confirmed, data, busy, configure, connect, disconnect)
+			ui.Show(func() bool { return problem() != "" }, func() {
+				ui.Text(problem).Style(s.TextColor(pal.Danger), s.Padding(4, 18), s.Width(s.Fill))
+			})
+			ui.Show(func() bool { a := confirmed.Get(); return a != nil && a.pollError.Get() != "" }, func() {
+				ui.Text(func() string {
+					if a := confirmed.Get(); a != nil {
+						return a.pollError.Get()
 					}
-					ui.Column().Style(card).Children(func() {
-						ui.Text("连接外部控制器").Style(heading)
-						ui.Text("Mihomo 控制器地址").Style(muted)
-						ui.TextInput(address).Label("控制器地址").Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
-						ui.Text("访问密钥").Style(muted)
-						ui.TextInput(secret).Password(true).Placeholder("未设置密钥时留空").OnSubmit(connect).Label("访问密钥").Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
-						ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
-							ui.Text("HTTP 会明文传输密钥，请仅在可信网络使用。").Style(s.TextColor(s.Palette.Warning))
-						})
-						ui.Show(busy, func() {
-							ui.Button("取消连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
-						}, func() {
-							ui.PrimaryButton("连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
+					return ""
+				}).Style(s.TextColor(pal.Attention), s.Padding(4, 18))
+			})
+			ui.Column().Style(body, s.MaxWidth(1200), s.AlignSelf(s.Center)).Children(func() {
+				ui.DynamicOn(pageName.Get, func(name string) {
+					if name == "首页" {
+						scrollPage(homeView)
+						return
+					}
+					ui.Column().Style(body, s.Padding(10, 18, 18, 18), s.Gap(10)).Children(func() {
+						if name == "配置" {
+							config()
+							return
+						}
+						ui.DynamicOn(confirmed.Get, func(a *session) {
+							if a == nil {
+								config()
+								return
+							}
+							switch name {
+							case "代理":
+								a.proxiesPage()
+							case "资源":
+								a.resourcesPage()
+							case "规则":
+								a.rulesPage()
+							case "连接":
+								a.connectionsPage()
+							case "日志":
+								a.logsPage()
+							}
 						})
 					})
-					ui.Text("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。").Style(muted)
 				})
 			})
 		})

@@ -19,11 +19,10 @@ package ui
 
 import (
 	"context"
-	"fmt"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
@@ -492,7 +491,7 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 		if p.All != nil {
 			if snap := a.data.Get(); snap != nil {
 				if exit := snap.ExitNode(node); exit != "" {
-					return detail + " → " + extractFlaggedName(exit).name
+					return detail + " → " + dashboard.ExtractName(exit).Name
 				}
 			}
 		}
@@ -506,102 +505,32 @@ func (a *workspace) proxyNodeCard(pal *palette, state *proxy.Snapshot, group str
 	}, func() ui.Element {
 		return a.nodeLatencyChip(pal, group, member)
 	}, a.switchNode)
-	surface := cardSurface{fill: pal.node}
-	if strings.EqualFold(state.Proxies[group].Type, "Selector") {
-		surface.hover, surface.pressed = pal.nodeHover, pal.nodePressed
-	}
-	// MyGo also hovers the button's ancestors. Only the chip should react here.
-	overChip := ui.NewSignal(false)
-	chip.OnHover(overChip.Set)
-	card.MaterialFunc(func() ui.Material {
-		if snap := a.data.Get(); snap != nil && snap.Proxies[group].Now == node {
-			return cardSurface{fill: pal.node, outline: pal.text, outlinePx: .75}
-		}
-		if overChip.Get() {
-			return cardSurface{fill: pal.node}
-		}
-		return surface
-	})
+	dashboard.StyleNode(dashboard.Colors(pal.dark), card, chip, a.data, group, node)
 }
 
-func latencyGauge(running func() bool, size float32) {
-	rotation := ui.NewAnimated(0, navMotion)
-	ui.Watch(running, func(active, _ bool) {
-		if active {
-			rotation.Play([]ui.Keyframe{{Value: 0}, {At: time.Second, Value: 360, Ease: ui.Linear}}, ui.KeyframeOptions{Repeat: ui.RepeatForever})
-		} else if rotation.Peek() > 180 {
-			rotation.Set(360)
-		} else {
-			rotation.Set(0)
-		}
-	})
-	symbol("circle-gauge", size).Style(ui.LivePose(ui.AnimatedPose{Rotate: rotation}))
-}
-
-// Keep the idle icon or reading in the layout while the gauge fades over it.
 func latencyOverlay(idle ui.Element, running func() bool, size float32) {
-	showGauge := func() float32 {
-		if running() {
-			return 1
-		}
-		return 0
-	}
-	fade := ui.Animate(&ui.Transition{Opacity: true, Animation: navMotion})
-	idle.Style(s.Opacity(func() float32 { return 1 - showGauge() }), fade)
-	ui.Box().PassThrough(true).Style(
-		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0),
-		s.Align(s.Center), s.Justify(s.Center), s.Opacity(showGauge), fade,
-	).Children(func() { latencyGauge(running, size) })
+	dashboard.LatencyOverlay(idle, running, size)
 }
 
 func (a *workspace) nodeLatencyChip(pal *palette, group string, member proxy.Member) ui.Element {
 	node := string(member)
 	tests := a.latencyTests
 	reading := tests.reading(member)
-	type latency struct {
-		label string
-		tone  latencyTone
-	}
-	value := ui.NewMemo(func() latency {
+
+	value := ui.NewMemo(func() dashboard.Reading {
 		state := a.data.Get()
 		if state == nil {
-			return latency{}
+			return dashboard.Reading{}
 		}
 		label, tone := nodeLatencyLabel(state.Proxies[node])
 		if result := reading.Get(); result != nil && result.Exit == state.ExitNode(node) {
 			label, tone = measuredLatencyLabel(result.Delay)
 		}
-		return latency{a.tr(label), tone}
+		return dashboard.Reading{Label: a.tr(label), Tone: tone}
 	})
 	source := probeSource{group: group, member: member}
 	running := func() bool { return tests.measuring(source) }
-	h := max(18, fontPx(18))
-	return ui.ButtonBase().Key(fmt.Sprintf("measure-%q-%q", group, member)).
-		Label(func() string { return value.Get().label + " · " + node }).Tooltip(a.tr("测试")+" · "+node).
-		Style(s.Height(h), s.Radius(h/2), s.MinWidth(max(42, fontPx(42))), s.Padding(0, 6), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
-			s.Dynamic(func() s.Attr {
-				tone := value.Get().tone
-				color := pal.latencyColor(tone)
-				measuring := running()
-				if measuring {
-					color = pal.accent
-				}
-				fill := pal.badgeFill(color)
-				if !measuring && tone == latencyPing {
-					fill = pal.nodePing
-				}
-				return s.Of(
-					s.TextColor(color), s.Background(fill),
-					s.Hover(s.Background(pal.panel.Mix(color, .16))),
-					s.Pressed(s.Background(pal.panel.Mix(color, .22))),
-				)
-			}), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
-		).Children(func() {
-		label := ui.Text(func() string { return value.Get().label }).
-			ContentTransition(ui.ContentTransition{Numeric: true, Animation: navMotion}).Style(
-			s.FontSize(fontPx(10.5)), s.FontWeight(550), s.FontFeatures("tnum"), s.SingleLine(true))
-		latencyOverlay(label, running, max(12, fontPx(12)))
-	}).OnClick(func() { a.measure(source, []proxy.Member{member}) })
+	return dashboard.LatencyChip(dashboard.Colors(pal.dark), group, member, a.tr("测试"), value, running, func() { a.measure(source, []proxy.Member{member}) })
 }
 
 func (a *workspace) switchNode(group, node string) {

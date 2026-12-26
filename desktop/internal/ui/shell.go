@@ -55,7 +55,7 @@ func (a *workspace) dashboardView() {
 
 func (a *workspace) mountDashboard() {
 	pal := paletteFor()
-	hero := a.newHeroState(pal)
+	home := a.home(pal)
 	selectedRule := ui.NewSignal[*panel.RuleRow](nil)
 	panes := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	windowDragStrip()
@@ -86,7 +86,7 @@ func (a *workspace) mountDashboard() {
 				case "日志":
 					a.logsPage(pal, loc.tab)
 				default:
-					a.overview(pal, hero)
+					pageScrollView("home", a.scrolls.forPage("home"), home)
 				}
 			})
 		})

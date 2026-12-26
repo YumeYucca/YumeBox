@@ -15,7 +15,7 @@
 //
 // Copyright (c)  YumeYucca 2025 - Present
 
-package ui
+package dashboard
 
 import (
 	"slices"
@@ -26,31 +26,17 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-type heroSource struct {
-	icon, label string
-	configured  bool
+type Source struct {
+	Icon, Label string
+	Configured  bool
 }
 
-func (a *workspace) heroSource() heroSource {
-	if a.remote.Get() {
-		endpoint := a.connected.Get()
-		if endpoint == "" {
-			endpoint = a.tr("外部控制器")
-		}
-		return heroSource{"server", endpoint, true}
-	}
-	if p, ok := a.library.Get().Current(); ok {
-		return heroSource{"folder", p.Name, true}
-	}
-	return heroSource{"folder", a.tr("拖入 YAML 文件，或添加订阅链接。"), false}
-}
-
-func homePolicyPath(snap *proxy.Snapshot, route homeRoute) []string {
-	if snap == nil || route.mode == "direct" {
+func homePolicyPath(snap *proxy.Snapshot, route Route) []string {
+	if snap == nil || route.Mode == "direct" {
 		return nil
 	}
 	var path []string
-	for name := route.group; name != ""; {
+	for name := route.Group; name != ""; {
 		group := snap.Proxies[name]
 		if group.All == nil || slices.Contains(path, name) {
 			break
@@ -59,7 +45,7 @@ func homePolicyPath(snap *proxy.Snapshot, route homeRoute) []string {
 		name = group.Now
 	}
 	for i, group := range path {
-		path[i] = proxyGroupLabel(group)
+		path[i] = GroupLabel(group)
 	}
 	return path
 }
@@ -74,38 +60,38 @@ func heroText() s.Attr {
 		s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 }
 
-func (a *workspace) heroBreadcrumbs(pal *palette, metaRow s.Attr, source ui.Reader[heroSource], route ui.Reader[homeRoute]) {
-	path := ui.NewMemoFunc(func() []string { return homePolicyPath(a.data.Get(), route.Get()) }, slices.Equal)
+func (a *Home) heroBreadcrumbs(pal *Palette, metaRow s.Attr, source ui.Reader[Source], route ui.Reader[Route]) {
+	path := ui.NewMemoFunc(func() []string { return homePolicyPath(a.Data.Get(), route.Get()) }, slices.Equal)
 	ui.Dynamic(func() {
 		root := source.Get()
 		row := ui.Row().Style(metaRow, s.MarginTop(20), homeFade)
-		if !root.configured {
+		if !root.Configured {
 			row.Children(func() {
-				symbol(root.icon, heroMetaIcon).Style(s.TextColor(pal.textMuted))
-				ui.Text(root.label).Style(heroText(), s.TextColor(pal.textMuted)).TooltipTruncated()
+				Symbol(root.Icon, heroMetaIcon).Style(s.TextColor(pal.TextMuted))
+				ui.Text(root.Label).Style(heroText(), s.TextColor(pal.TextMuted)).TooltipTruncated()
 			})
 			return
 		}
-		if a.remote.Get() && a.data.Get() == nil {
-			if errText := a.controllerError.Get(); errText != "" {
-				msg := a.tr(errText)
+		if a.Data.Get() == nil && a.Problem != nil {
+			if errText := a.Problem(); errText != "" {
+				msg := a.Tr(errText)
 				row.Children(func() {
 					ui.ButtonBase().Key("home-controller-error").Label(msg).Tooltip(msg).Style(
 						s.Align(s.Center), s.Gap(heroMetaGap), s.MinWidth(0), s.Radius(8), s.Padding(2, 6, 2, 0),
-						s.TextColor(pal.danger), s.Hover(s.Background(pal.rowHover)), s.Pressed(s.Background(pal.rowPressed)),
-					).OnClick(func() { a.openSettings("controller") }).Children(func() {
-						symbol(root.icon, heroMetaIcon).Style(s.TextColor(pal.danger), s.NoShrink(true))
-						ui.Text(msg).Style(heroText(), s.TextColor(pal.danger)).TooltipTruncated()
+						s.TextColor(pal.Danger), s.Hover(s.Background(pal.RowHover)), s.Pressed(s.Background(pal.RowPressed)),
+					).OnClick(func() { a.Configure() }).Children(func() {
+						Symbol(root.Icon, heroMetaIcon).Style(s.TextColor(pal.Danger), s.NoShrink(true))
+						ui.Text(msg).Style(heroText(), s.TextColor(pal.Danger)).TooltipTruncated()
 					})
 				})
 				return
 			}
 		}
-		homeBreadcrumbs(row, pal, root.icon, root.label, path.Get())
+		homeBreadcrumbs(row, pal, root.Icon, root.Label, path.Get())
 	})
 }
 
-func homeBreadcrumbs(row ui.Element, pal *palette, icon, root string, path []string) {
+func homeBreadcrumbs(row ui.Element, pal *Palette, icon, root string, path []string) {
 	var full strings.Builder
 	full.WriteString(root)
 	for _, group := range path {
@@ -113,20 +99,20 @@ func homeBreadcrumbs(row ui.Element, pal *palette, icon, root string, path []str
 		full.WriteString(group)
 	}
 	row.Key("home-breadcrumbs").Label(full.String()).Tooltip(full.String()).Children(func() {
-		symbol(icon, heroMetaIcon).Style(s.TextColor(pal.textMuted))
-		ui.Text(root).Style(heroText(), s.TextColor(pal.textMuted))
+		Symbol(icon, heroMetaIcon).Style(s.TextColor(pal.TextMuted))
+		ui.Text(root).Style(heroText(), s.TextColor(pal.TextMuted))
 		for i, group := range path {
 			if len(path) > 4 && i >= 2 && i < len(path)-2 {
 				if i == 2 {
-					symbol("right", 13).Style(s.TextColor(pal.textFaint))
-					symbol("ellipsis", 15).Style(s.TextColor(pal.textMuted))
+					Symbol("right", 13).Style(s.TextColor(pal.TextFaint))
+					Symbol("ellipsis", 15).Style(s.TextColor(pal.TextMuted))
 				}
 				continue
 			}
-			symbol("right", 13).Style(s.TextColor(pal.textFaint))
-			color := pal.textMuted
+			Symbol("right", 13).Style(s.TextColor(pal.TextFaint))
+			color := pal.TextMuted
 			if i == len(path)-1 {
-				color = pal.text
+				color = pal.Text
 			}
 			ui.Text(group).Style(heroText(), s.TextColor(color))
 		}

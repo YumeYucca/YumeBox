@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	s "github.com/egoist/mygo/style"
@@ -145,8 +146,8 @@ func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout],
 		}).Style(pal.toolButton(), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion})).
 			Disabled(disabled).
 			OnClick(func() { current.Peek().run() }).Children(func() {
-			move := ui.Animate(&ui.Transition{Position: true, Animation: homeMotion})
-			ui.Icon(func() *ui.SVG { return current.Get().icon }).ContentTransition(homeContent).
+			move := ui.Animate(&ui.Transition{Position: true, Animation: dashboard.HomeMotion})
+			ui.Icon(func() *ui.SVG { return current.Get().icon }).ContentTransition(dashboard.HomeContent).
 				Style(s.Width(16), s.Height(16), s.NoShrink(true), move,
 					s.TextColor(func() s.Color {
 						if disabled() {
@@ -154,7 +155,7 @@ func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout],
 						}
 						return current.Get().tone
 					}))
-			ui.Text(title).ContentTransition(homeContent).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"), move)
+			ui.Text(title).ContentTransition(dashboard.HomeContent).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"), move)
 		})
 	})
 }

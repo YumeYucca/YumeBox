@@ -99,8 +99,9 @@ func TestLogStreamRetryAndUnmount(t *testing.T) {
 	defer a.cancel()
 	v := ui.NewTester(func() {
 		ui.Column().Style(body).Children(func() {
-			ui.Button("离开").OnClick(func() { a.active.Set(proxyTab) })
-			ui.Show(func() bool { return a.active.Get() == homeTab }, a.logsPage)
+			visible := ui.NewSignal(true)
+			ui.Button("离开").OnClick(func() { visible.Set(false) })
+			ui.Show(visible, a.logsPage)
 		})
 	}, 390, 844)
 	defer v.Close()

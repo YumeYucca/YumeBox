@@ -18,80 +18,16 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/desktop/internal/lucide"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-var symbols = map[string]*ui.SVG{}
-
-func init() {
-	for name, icon := range map[string]*ui.SVG{
-		"house":            lucide.House(),
-		"rocket":           lucide.ArrowUpDown(),
-		"link":             lucide.Link(),
-		"link-horizontal":  lucide.LinkHorizontal(),
-		"package-check":    lucide.PackageCheck(),
-		"pencil-ruler":     lucide.PencilRuler(),
-		"settings-2":       lucide.Settings2(),
-		"settings":         lucide.Settings(),
-		"play":             lucide.Play(),
-		"square":           lucide.Square(),
-		"zap":              lucide.Zap(),
-		"sparkles":         lucide.Sparkles(),
-		"atom":             lucide.Atom(),
-		"arrow-down-up":    lucide.ArrowUpDown(),
-		"plane-takeoff":    lucide.PlaneTakeoff(),
-		"circle-check-big": lucide.CircleCheckBig(),
-		"bolt":             lucide.Bolt(),
-		"activity":         lucide.Activity(),
-		"clock":            lucide.Clock(),
-		"circle-gauge":     lucide.CircleGauge(),
-		"right":            lucide.ChevronRight(),
-		"chevron-down":     lucide.ChevronDown(),
-		"downup":           lucide.ChevronsDownUp(),
-		"updown":           lucide.ChevronsUpDown(),
-		"check":            lucide.Check(),
-		"rail":             lucide.PanelLeft(),
-		"x":                lucide.X(),
-		"folder":           lucide.Folder(),
-		"list":             lucide.List(),
-		"up":               lucide.ArrowUp(),
-		"down":             lucide.ArrowDown(),
-		"download":         lucide.Download(),
-		"plus":             lucide.Plus(),
-		"edit":             lucide.Pencil(),
-		"delete":           lucide.Trash2(),
-		"search":           lucide.Search(),
-		"globe":            lucide.Globe(),
-		"shield":           lucide.Shield(),
-		"server":           lucide.Server(),
-		"server-cog":       lucide.ServerCog(),
-		"database":         lucide.Database(),
-		"paintbrush":       lucide.Paintbrush(),
-		"type":             lucide.Type(),
-		"files":            lucide.Files(),
-		"clipboard-clock":  lucide.ClipboardClock(),
-		"cpu":              lucide.Cpu(),
-		"arrow-up-right":   lucide.ArrowUpRight(),
-		"ellipsis":         lucide.Ellipsis(),
-		"gamepad":          lucide.Gamepad2(),
-		"memory":           lucide.MemoryStick(),
-		"pause":            lucide.Pause(),
-		"power":            lucide.Power(),
-		"rotate":           lucide.RotateCw(),
-	} {
-		symbols[name] = icon
-	}
-}
+var symbols = dashboard.Symbols
 
 func symbol(name string, size float32) ui.Element {
-	svg, ok := symbols[name]
-	if !ok {
-		svg = symbols["house"]
-	}
-	return ui.Icon(svg).Style(s.Width(size), s.Height(size), s.NoShrink(true))
+	return dashboard.Symbol(name, size)
 }
 
 func pageSymbol(name string, size float32) ui.Element {

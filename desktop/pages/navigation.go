@@ -18,43 +18,74 @@
 package pages
 
 import (
+	"context"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-const (
-	homeTab = iota
-	proxyTab
-	connectionTab
-	ruleTab
-	resourceTab
-	logTab
-)
-
 var body = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.MinWidth(0))
 
-func contentWidth() float32 { return min(880, ui.Current().Size().Get().Width-32) }
+func paneWidth() float32    { return min(1200, ui.Current().Size().Get().Width-18) }
+func contentWidth() float32 { return paneWidth() - 36 }
 func narrow() bool          { return contentWidth() < 560 }
 
 func scrollPage(content func()) {
 	ui.ScrollView().Style(body, s.Gap(14)).Children(content)
 }
 
-func (a *session) navigation() {
-	labels := [...]string{homeTab: "首页", proxyTab: "代理", connectionTab: "连接", ruleTab: "规则", resourceTab: "资源", logTab: "日志"}
-	tabs := ui.TabsBase(a.active)
-	tabs.List.Label("控制器").Style(s.Width(s.Fill), s.NoShrink(true), s.Wrap(true), s.Gap(4)).Children(func() {
-		for _, label := range labels {
-			tabs.Tab().Label(label).Key("tab-"+label).Style(s.Width(func() float32 {
-				if narrow() {
-					return (contentWidth() - 9) / 3
-				}
-				return (contentWidth() - 21) / 6
-			}), s.Grow(1), s.Height(34), s.Radius(10), s.Align(s.Center), s.Justify(s.Center),
-				s.Background(s.Palette.Surface), s.Checked(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))).Children(func() { ui.Text(label) })
-		}
+func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[string], current ui.Reader[*session], data ui.Reader[*proxy.Snapshot], busy func() bool, configure, connect, disconnect func()) {
+	tabs := dashboard.Tabs{Tr: tr}
+	titles := dashboard.PageTitles()
+	var widths [len(titles)]float32
+	for i, label := range titles {
+		widths[i] = dashboard.PageTabWidth(tr(label))
+	}
+	compact := func() bool { return paneWidth() < 482 }
+	layout := ui.NewMemo(func() dashboard.Layout {
+		inset := 14 + max(0, (ui.Current().Size().Get().Width-18-1200)/2)
+		return dashboard.Layout{Left: inset, Right: inset, Tab: 96, Tools: paneWidth() - 28 - 96 - 68 - 24, PageWidths: &widths}
 	})
-	ui.TabPanels(a.active, func() { scrollPage(a.dashboard) }, a.proxiesPage, a.connectionsPage, a.rulesPage, a.resourcesPage, a.logsPage).Style(body, s.Gap(10))
+	toolbar := func() {
+		ui.Spacer()
+		ui.Row().Style(s.Align(s.Center), s.NoShrink(true), s.Gap(10)).Children(func() {
+			ui.Show(func() bool { return !compact() || paneWidth() >= 356 }, func() {
+				tabs.Modes(pal, func() float32 {
+					if compact() {
+						return 92
+					}
+					return layout.Get().Tools - 164
+				}, data.Get, busy, func(mode string) {
+					if a := current.Get(); a != nil {
+						a.refresh(func(ctx context.Context) error { return a.client.SetMode(ctx, mode) })
+					}
+				})
+			})
+			ui.DynamicOn(current.Get, func(a *session) {
+				if a == nil {
+					dashboard.Action(pal, "configure", "server-cog", "配置", pal.ToolIcon, func() bool { return paneWidth() < 560 }, configure)
+					dashboard.Action(pal, "connect", "power", "连接", pal.ToolActive, func() bool { return paneWidth() < 560 }, connect).Disabled(busy)
+				} else {
+					dashboard.Action(pal, "configure", "settings", "配置", pal.ToolIcon, func() bool { return paneWidth() < 560 }, configure)
+					dashboard.Action(pal, "disconnect", "square", "断开", pal.Danger, func() bool { return paneWidth() < 560 }, disconnect)
+				}
+			})
+		})
+	}
+	nav := dashboard.Navigator{Page: page, Tr: tr, Hint: tr, Navigate: func(title string) {
+		if title == "设置" {
+			configure()
+			return
+		}
+		page.Set(title)
+	}, Toolbar: toolbar}
+	ui.Show(compact, func() {
+		ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Height(46), s.Align(s.Center), s.Padding(0, 10)).Children(func() {
+			ui.Select(page, titles[:]).Label("页面").Style(s.Width(96), s.MinWidth(96), s.Height(32))
+			toolbar()
+		})
+	}, func() { nav.Header(pal, layout, false) })
 }
 
 // The page owns its filters and scroll position even when details replace the list.

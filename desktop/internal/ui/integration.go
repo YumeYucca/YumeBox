@@ -124,14 +124,14 @@ func (a *workspace) trayMenu() *mygo.Menu {
 	if snap := a.data.Peek(); snap != nil {
 		var modes []*mygo.MenuItem
 		for _, mode := range routingModes {
-			item := invoke(a.tr(mode.key), func() {
+			item := invoke(a.tr(mode.Key), func() {
 				if a.data.Peek() == snap {
-					a.mode(mode.id)
+					a.mode(mode.ID)
 				}
 			})
 			item.Type = mygo.MenuItemCheckbox
 			item.Disabled = a.activeJob(snapshotTask) != nil
-			item.Checked = strings.EqualFold(snap.Mode, mode.id)
+			item.Checked = strings.EqualFold(snap.Mode, mode.ID)
 			modes = append(modes, item)
 		}
 		items = append(items, &mygo.MenuItem{Label: a.tr("代理"), Submenu: modes})

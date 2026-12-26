@@ -81,7 +81,7 @@ func (a *workspace) navigate(page string) {
 		a.after(0, func() { a.openSettings("") })
 		return
 	}
-	page = mainPages[mainPageIndex(page)].title
+	page = mainPages[mainPageIndex(page)]
 	a.onHome.Store(page == "首页")
 	a.page.Set(page)
 	a.emptyAnims = nil

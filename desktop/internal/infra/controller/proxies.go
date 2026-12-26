@@ -21,6 +21,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	"net/http"
 	"net/url"
 
@@ -54,10 +55,21 @@ func (c *Client) SelectProxy(ctx context.Context, group, name string) error {
 }
 
 func (c *Client) Probe(ctx context.Context, name proxy.Member) int {
+	return c.probeURL(ctx, name, "https://www.gstatic.com/generate_204")
+}
+
+// ProbeService asks the selected outbound to measure a built-in dashboard target.
+func (c *Client) ProbeService(ctx context.Context, name proxy.Member, index int) int {
+	if index < 0 || index >= len(connectivity.Services) {
+		return 0
+	}
+	return c.probeURL(ctx, name, connectivity.Services[index].URL)
+}
+
+func (c *Client) probeURL(ctx context.Context, name proxy.Member, target string) int {
 	if name == "." || name == ".." || name == "" {
 		return 0
 	}
-	const target = "https://www.gstatic.com/generate_204"
 	var out struct{ Delay int }
 	path := "/proxies/" + url.PathEscape(string(name)) + "/delay?timeout=5000&url=" + url.QueryEscape(target)
 	if err := c.request(ctx, http.MethodGet, path, nil, &out); err != nil {

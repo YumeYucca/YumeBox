@@ -20,6 +20,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"os"
 	"slices"
 	"sync"
@@ -75,7 +76,7 @@ type workspace struct {
 	rev            *Signal[uint64]
 	keys           map[string]string
 	switches       map[string]*switchMotion
-	sliders        map[string]*tabMotion
+	sliders        dashboard.Tabs
 	resume         *pausedLocal
 	lastNetwork    string
 	stopPending    bool

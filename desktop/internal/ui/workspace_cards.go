@@ -18,7 +18,7 @@
 package ui
 
 import (
-	"math"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -51,59 +51,7 @@ func (pal *palette) interactiveCard() cardSurface {
 }
 
 func (m cardSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
-	fill := m.fill
-	if m.hover.IsSet() && !p.Disabled() {
-		switch {
-		case m.pressed.IsSet() && p.Pressed():
-			fill = m.pressed
-		case p.Hovered():
-			fill = m.hover
-		}
-	}
-	left, top := box.X, box.Y
-	right, bottom := left+box.W, top+box.H
-	// Adjacent virtual rows share an edge, including at fractional DPI.
-	scale := p.Scale()
-	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale)+1e-3)) / scale }
-	top, bottom = snap(top), snap(bottom)
-	upper, lower := min(radii[0], (right-left)/3), min(radii[2], (right-left)/3)
-	if upper == 0 && lower == 0 && m.outlinePx == 0 {
-		p.Fill(ui.Rect{X: left, Y: top, W: box.W, H: bottom - top}, fill, 0)
-		return
-	}
-	// Each corner extends 1.5 radii along each adjoining edge.
-	if span := 1.5 * (upper + lower); span > bottom-top {
-		ratio := (bottom - top) / span
-		upper, lower = upper*ratio, lower*ratio
-	}
-	// Center each hairline on the first pixel, even for subpixel widths.
-	if m.outlinePx > 0 {
-		inset := float32(.5) / scale
-		left, top = snap(left)+inset, top+inset
-		right, bottom = snap(right)-inset, bottom-inset
-		upper, lower = max(0, upper-inset), max(0, lower-inset)
-	}
-	var path ui.Path
-	// Two mirrored cubics meet on the diagonal. Both controls on each
-	// straight edge give the curve zero curvature where it meets that edge.
-	corner := func(x, y, dx, dy float32) {
-		path.LineTo(x+1.5*dx, y+1.5*dy)
-		if dx == 0 && dy == 0 {
-			return
-		}
-		path.CubeTo(x+dx, y+dy, x+.6*dx, y+.6*dy, x+.3*(dx+dy), y+.3*(dy-dx))
-		path.CubeTo(x+.6*dy, y-.6*dx, x+dy, y-dx, x+1.5*dy, y-1.5*dx)
-	}
-	path.MoveTo(left+1.5*upper, top)
-	corner(right, top, -upper, 0)
-	corner(right, bottom, 0, -lower)
-	corner(left, bottom, lower, 0)
-	corner(left, top, 0, upper)
-	path.Close()
-	p.FillPath(&path, fill)
-	if m.outlinePx > 0 {
-		p.StrokePath(&path, m.outlinePx/scale, m.outline)
-	}
+	dashboard.Surface{Fill: m.fill, Hover: m.hover, Pressed: m.pressed, Outline: m.outline, OutlinePx: m.outlinePx}.PaintMaterial(p, box, radii)
 }
 
 func workspaceCard(pal *palette) ui.Element {
@@ -200,9 +148,5 @@ func scrollArea(key string, scroll *ui.ScrollState, content func()) {
 // Both windows keep one continuous outline around the title bar and body.
 // Clip scrolling content and inspectors inside it, never over the border.
 func windowPane(pal *palette) ui.Element {
-	return ui.Column().Style(
-		s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Margin(paneGap, paneGap, paneGap, 0),
-		s.Background(pal.card), s.BorderWidth(paneBorder), s.BorderColor(pal.cardBorder),
-		s.Radius(workspaceCardRadius), s.Overflow(s.Clip),
-	)
+	return dashboard.WindowPane(dashboard.Colors(pal.dark)).Style(s.Margin(paneGap, paneGap, paneGap, 0))
 }

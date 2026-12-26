@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"strings"
 	"time"
 
@@ -47,112 +48,31 @@ var settingsPages = []settingsPage{
 	{"about", "关于", "about version license 关于 版本 许可", lucide.Info()},
 }
 
-type tabLayout int
+type tabLayout = dashboard.TabLayout
 
 const (
-	tabFull tabLayout = iota
-	tabEqual
-	tabTight
-	tabMini
+	tabFull  = dashboard.TabFull
+	tabEqual = dashboard.TabEqual
+	tabTight = dashboard.TabTight
+	tabMini  = dashboard.TabMini
 )
 
-// Positions are fractions of the track so resizing the window during a
-// slide doesn't leave the thumb pointing at an old screen coordinate.
-type tabSpan struct{ x, width float32 }
-type tabMotion struct {
-	selected    int
-	from, shown tabSpan
-	start       time.Time
-}
-
-func tabFont() s.Attr {
-	return s.Of(s.FontSize(fontPx(12.5)), s.FontWeight(500), s.SingleLine(true), s.Ellipsis("…"))
-}
-
 func tabContent(pal *palette, button ui.Element, label, icon string, layout tabLayout) ui.Element {
-	return button.Label(label).Style(
-		s.TextColor(pal.trackMuted), s.Hover(s.TextColor(pal.toolIcon)),
-		s.Pressed(s.TextColor(pal.tabText)), s.Checked(s.TextColor(pal.tabText)),
-		s.Disabled(s.TextColor(pal.textFaint)),
-	).Children(func() {
-		if layout == tabMini {
-			symbol(icon, 15)
-			return
-		}
-		if layout == tabEqual && icon != "" {
-			symbol(icon, 14)
-		}
-		ui.Text(label).Style(tabFont(), s.MinWidth(0)).TooltipTruncated()
-	})
+	return dashboard.TabContent(dashboard.Colors(pal.dark), button, label, icon, layout)
 }
-
+func (a *workspace) tabs() *dashboard.Tabs { a.sliders.Tr = a.tr; return &a.sliders }
 func (a *workspace) slidingThumb(key string, pal *palette, bar ui.Element, buttons []ui.Element, selected func() int, radius float32) {
-	if a.sliders == nil {
-		a.sliders = make(map[string]*tabMotion)
-	}
-	m := a.sliders[key]
-	if m == nil {
-		m = &tabMotion{}
-		a.sliders[key] = m
-	}
-	ui.Effect(func() { _ = selected(); bar.Repaint() })
-	bar.Draw(func(p *ui.Painter, r ui.Rect) {
-		i := selected()
-		if i < 0 || i >= len(buttons) || r.W <= 0 {
-			*m = tabMotion{selected: -1}
-			return
-		}
-		b := buttons[i].LayoutBounds()
-		parent := bar.LayoutBounds()
-		target := tabSpan{(b.X - parent.X) / r.W, b.W / r.W}
-		if m.selected != i {
-			m.selected, m.from, m.start = i, m.shown, p.Now()
-		}
-		m.shown = target
-		t := float32(p.Now().Sub(m.start)) / float32(220*time.Millisecond)
-		if m.from.width > 0 && t >= 0 && t < 1 && !p.ReduceMotion() {
-			t = ui.EaseOut(t)
-			m.shown.x = m.from.x + (target.x-m.from.x)*t
-			m.shown.width = m.from.width + (target.width-m.from.width)*t
-			p.AnimationFrame()
-		}
-		box := ui.Rect{X: r.X + m.shown.x*r.W, Y: r.Y + b.Y - parent.Y, W: m.shown.width * r.W, H: b.H}
-		p.Shadow(box, radius, 0, 1, 2, 0, pal.cardShadow)
-		p.Fill(box, pal.tabFill, radius)
-	})
+	a.tabs().SlidingThumb(key, dashboard.Colors(pal.dark), bar, buttons, selected, radius)
 }
-
 func (a *workspace) tabBar(pal *palette, key string, items []navigationItem, active *Signal[int], layout tabLayout) ui.Element {
-	padding := float32(12)
-	if layout == tabTight {
-		padding = 6
+	return a.tabs().Bar(dashboard.Colors(pal.dark), key, tabItems(items), active, layout)
+}
+func tabItems(items []navigationItem) []dashboard.Item {
+	entries := make([]dashboard.Item, len(items))
+	for i, item := range items {
+		entries[i] = dashboard.Item{Title: item.title, Icon: item.icon}
 	}
-	if layout == tabMini {
-		padding = 4
-	}
-	tabs := ui.TabsBase(active)
-	bar := tabs.List.Key("tabs").Label(a.tr(key)).Style(s.NoShrink(true), s.Height(toolbarH), s.Padding(2), s.Radius(toolbarH/2), s.Background(pal.track), s.Align(s.Center))
-	if layout == tabEqual {
-		bar.Style(s.Width(s.Fill))
-	}
-	buttons := make([]ui.Element, len(items))
-	bar.Children(func() {
-		for index, item := range items {
-			label := a.tr(item.title)
-			btn := tabs.Tab().Key("tab-"+item.title).Style(
-				s.Height(28), s.Radius(14), s.Padding(0, padding), s.Gap(7), s.Align(s.Center), s.Justify(s.Center),
-			)
-			if layout == tabMini {
-				btn.Tooltip(label).Style(s.MinWidth(miniTabW))
-			}
-			if layout == tabEqual {
-				btn.Tooltip(label).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(0, 6))
-			}
-			buttons[index] = tabContent(pal, btn, label, item.icon, layout)
-		}
-	})
-	a.slidingThumb(key, pal, bar, buttons, active.Get, 14)
-	return bar
+	return entries
 }
 
 func containsFold(haystack, needle string) bool {

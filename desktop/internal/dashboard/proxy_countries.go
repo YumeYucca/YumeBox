@@ -15,7 +15,7 @@
 //
 // Copyright (c)  YumeYucca 2025 - Present
 
-package ui
+package dashboard
 
 // countryAliases lists each ISO code with its Chinese and English names and
 // common node-city aliases. Ported from YumeBox's ProxyNameFormat.
