@@ -117,7 +117,7 @@ internal fun collectDownloadableProviders(
 }
 
 private fun parseConfigMap(content: String): Map<String, Any?>? = runCatching {
-    val loaded = YamlCodec.loadMap(content)
+    val loaded = YamlCodec.loadMap(content, profile = true)
     loaded.takeIf { it.isNotEmpty() }
 }
     .onFailure { Timber.w(it, "YAML parse failed for provider collection") }

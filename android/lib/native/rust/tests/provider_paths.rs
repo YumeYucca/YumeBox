@@ -140,6 +140,26 @@ rule-providers:
 }
 
 #[test]
+fn numeric_paths_are_bound_before_runtime_and_passthrough_preview() {
+    let dir = temp_dir("numeric-provider");
+    let profile = dir.join("imported").join("sample");
+    let source = "proxy-providers: {p: {type: http, url: 'https://example.invalid/a', path: 123}}\nrule-providers: {r: {type: file, path: 456.0}}";
+    for preview in [false, true] {
+        let output = r#override::host::prepare(source, &profile, preview).unwrap();
+        let root: JsonValue = serde_yaml::from_str(&output).unwrap();
+        assert_eq!(
+            root["proxy-providers"]["p"]["path"],
+            "../imported/sample/providers/proxies/123.yaml"
+        );
+        assert_eq!(
+            root["rule-providers"]["r"]["path"],
+            "../imported/sample/providers/rules/456.yaml"
+        );
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn host_isolates_caches_and_never_resolves_a_traversal_outside_the_profile() {
     let dir = temp_dir("provider-isolation");
     for id in ["first", "second"] {

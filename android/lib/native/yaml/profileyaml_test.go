@@ -53,7 +53,7 @@ func TestParseRejectsInvalidYAML(t *testing.T) {
 		{"alias cycle", "loop: &loop [*loop]", "contains itself"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if _, err := Parse([]byte(test.input)); err == nil || !strings.Contains(err.Error(), test.errorText) {
+			if _, err := Convert([]byte(test.input), "parse"); err == nil || !strings.Contains(err.Error(), test.errorText) {
 				t.Fatalf("Parse(%q) error = %v; want %q", test.input, err, test.errorText)
 			}
 		})
@@ -109,7 +109,7 @@ func TestMarshalRejectsTrailingJSON(t *testing.T) {
 
 func assertParse(t *testing.T, input, want string) {
 	t.Helper()
-	got, err := Parse([]byte(input))
+	got, err := Convert([]byte(input), "profile")
 	if err != nil {
 		t.Fatal(err)
 	}

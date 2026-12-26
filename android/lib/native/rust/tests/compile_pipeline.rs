@@ -77,7 +77,6 @@ fn no_override_preserves_the_entire_document_in_yaml_and_raw_modes() {
     for source in [
         "mode: rule\n",
         "sniffer: {enable: false}\ndns: {enable: false}\ntun: {enable: false}\n",
-        "sniffer: {enable: true, sniff: {TLS: {ports: [443]}}}\ndns: {enable: true, nameserver: [1.1.1.1]}\n",
         "dns: {enable: true}\nprofile: {store-selected: false, store-fake-ip: false}\n",
         "dns: {enable: false, nameserver: [system://]}\nglobal-ua: user\nrouting-mark: 17\ninterface-name: wlan0\n",
         "tun: {enable: true, stack: mixed, auto-route: true}\nlisteners: [{type: tun}, {type: redir}]\n",
@@ -98,6 +97,36 @@ fn no_override_preserves_the_entire_document_in_yaml_and_raw_modes() {
             expected
         );
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn yaml_and_raw_modes_preserve_mihomo_string_lists_without_injecting_defaults() {
+    let dir = temp_dir("typed-fields");
+    let path = dir.join("config.yaml");
+    std::fs::write(
+        &path,
+        "sniffer: {enable: true, sniff: {TLS: {ports: [443]}}}\ndns: {enable: true, nameserver: [1.1.1.1]}\ntuic-server: {token: [00123]}\ntun: {route-address-set: [00123]}\n",
+    )
+    .unwrap();
+    // RawSniffingConfig.Ports, RawTuicServer.Token and RawTun.RouteAddressSet
+    // are []string even when a generic YAML reader would infer numbers.
+    let expected = serde_json::json!({
+        "sniffer": {"enable": true, "sniff": {"TLS": {"ports": ["443"]}}},
+        "dns": {"enable": true, "nameserver": ["1.1.1.1"]},
+        "tuic-server": {"token": ["00123"]},
+        "tun": {"route-address-set": ["00123"]}
+    });
+    let yaml = r#override::compile_request(test_request(&dir, &path), false).unwrap();
+    let raw = r#override::compile_raw_request(test_request(&dir, &path)).unwrap();
+    assert_eq!(
+        serde_yaml::from_str::<JsonValue>(&yaml.final_yaml).unwrap(),
+        expected
+    );
+    assert_eq!(
+        serde_json::from_str::<JsonValue>(&raw.config_raw).unwrap(),
+        expected
+    );
     std::fs::remove_dir_all(dir).unwrap();
 }
 

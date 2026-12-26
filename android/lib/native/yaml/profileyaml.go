@@ -12,9 +12,19 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Parse decodes a YAML document as JSON, using Mihomo's scalar types for the
-// profile fields interpreted by the caller.
-func Parse(input []byte) ([]byte, error) {
+// Convert is shared by the Android C ABI and host CLI. Generic YAML has no
+// profile schema; only an override may interpret key modifiers.
+func Convert(input []byte, mode string) ([]byte, error) {
+	var target schema
+	switch mode {
+	case "marshal":
+		return Marshal(input)
+	case "profile", "override":
+		target = rawConfig
+	case "parse":
+	default:
+		return nil, fmt.Errorf("unknown YAML operation %q", mode)
+	}
 	var document yaml.Node
 	if err := yaml.Unmarshal(input, &document); err != nil {
 		return nil, err
@@ -31,7 +41,7 @@ func Parse(input []byte) ([]byte, error) {
 			return nil, err
 		}
 	}
-	value, err := project(&document, profile)
+	value, err := project(&document, target, mode == "override")
 	if err != nil {
 		return nil, err
 	}
@@ -64,37 +74,7 @@ func prepare(node *yaml.Node, aliases *bool) error {
 	return nil
 }
 
-type valueContext uint8
-
-const (
-	generic valueContext = iota
-	profile
-	enableSection
-	typedString
-	typedBool
-)
-
-func (context valueContext) field(key string) valueContext {
-	switch context {
-	case profile:
-		switch key {
-		case "tun", "dns":
-			return enableSection
-		case "secret", "external-controller", "external-controller-tls", "external-controller-pipe",
-			"external-controller-unix", "external-doh-server", "external-ui", "external-ui-url", "external-ui-name",
-			"ss-config", "vmess-config", "bind-address", "interface-name", "geodata-loader", "geosite-matcher",
-			"global-client-fingerprint", "global-ua":
-			return typedString
-		}
-	case enableSection:
-		if key == "enable" {
-			return typedBool
-		}
-	}
-	return generic
-}
-
-func project(node *yaml.Node, context valueContext) (any, error) {
+func project(node *yaml.Node, target schema, override bool) (any, error) {
 	for node.Kind == yaml.AliasNode {
 		node = node.Alias
 	}
@@ -102,7 +82,7 @@ func project(node *yaml.Node, context valueContext) (any, error) {
 	case 0:
 		return nil, nil // An empty YAML stream.
 	case yaml.DocumentNode:
-		return project(node.Content[0], context)
+		return project(node.Content[0], target, override)
 	case yaml.MappingNode:
 		// Let yaml.v3 handle duplicate checking and merge precedence while
 		// retaining scalar nodes for path-specific conversions after a merge.
@@ -114,7 +94,11 @@ func project(node *yaml.Node, context valueContext) (any, error) {
 		}
 		object := make(map[string]any, len(fields))
 		for name, child := range fields {
-			value, err := project(&child, context.field(name))
+			var field schema
+			if target != nil {
+				field = target.child(name, override)
+			}
+			value, err := project(&child, field, override)
 			if err != nil {
 				return nil, err
 			}
@@ -122,9 +106,10 @@ func project(node *yaml.Node, context valueContext) (any, error) {
 		}
 		return object, nil
 	case yaml.SequenceNode:
+		listType, _ := target.(sequence)
 		list := make([]any, len(node.Content))
 		for i, child := range node.Content {
-			value, err := project(child, generic)
+			value, err := project(child, listType.item, override)
 			if err != nil {
 				return nil, err
 			}
@@ -132,25 +117,20 @@ func project(node *yaml.Node, context valueContext) (any, error) {
 		}
 		return list, nil
 	case yaml.ScalarNode:
-		return projectScalar(node, context)
+		return projectScalar(node, target)
 	default:
 		return nil, fmt.Errorf("line %d: unsupported YAML node kind %d", node.Line, node.Kind)
 	}
 }
 
-func projectScalar(node *yaml.Node, context valueContext) (any, error) {
+func projectScalar(node *yaml.Node, target schema) (any, error) {
 	tag := node.ShortTag()
-	if context == typedString && tag != "!!null" {
-		var value string
-		err := node.Decode(&value)
-		return value, err
-	}
-	if context == typedBool && tag == "!!str" {
-		var value bool
-		if err := node.Decode(&value); err == nil {
+	if decode, ok := target.(decoder); ok && tag != "!!null" {
+		if value, err := decode(node); err == nil {
 			return value, nil
 		}
-		// Non-boolean strings can still be values in an override fragment.
+		// A sparse patch may still replace this value. Leave validation to
+		// the kernel rather than dropping it or inventing a default.
 	}
 	if tag == "!!str" {
 		return node.Value, nil

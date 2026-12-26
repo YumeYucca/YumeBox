@@ -29,7 +29,7 @@ object YamlCodec {
     }
 
     /** Same Go parser as the compiler and preview shell. JSON is the interchange format. */
-    private external fun nativeConvert(input: String, marshal: Boolean): String
+    private external fun nativeConvert(input: String, marshal: Boolean, profile: Boolean = false): String
 
     fun <T> encode(serializer: KSerializer<T>, value: T): String =
         fromJson(PrettyPersistedJson.encodeToString(serializer, value))
@@ -37,20 +37,23 @@ object YamlCodec {
     fun <T> decode(serializer: KSerializer<T>, content: String): T =
         PrettyPersistedJson.decodeFromString(serializer, nativeConvert(content, marshal = false))
 
+    fun <T> decodeProfile(serializer: KSerializer<T>, content: String): T =
+        PrettyPersistedJson.decodeFromString(serializer, nativeConvert(content, marshal = false, profile = true))
+
     fun fromJson(json: String): String = nativeConvert(json, marshal = true)
 
     fun dumpMap(value: Map<String, Any?>): String = fromJson(toJsonElement(value).toString())
 
     @Suppress("UNCHECKED_CAST")
-    fun loadMap(content: String): Map<String, Any?> {
+    fun loadMap(content: String, profile: Boolean = false): Map<String, Any?> {
         if (content.isBlank()) return emptyMap()
-        val loaded = loadValue(content)
+        val loaded = loadValue(content, profile)
         require(loaded is Map<*, *>) { "YAML document root must be a map" }
         return loaded as Map<String, Any?>
     }
 
-    fun loadValue(content: String): Any? =
-        toYamlNode(PersistedJson.parseToJsonElement(nativeConvert(content, marshal = false)))
+    fun loadValue(content: String, profile: Boolean = false): Any? =
+        toYamlNode(PersistedJson.parseToJsonElement(nativeConvert(content, marshal = false, profile = profile)))
 
     fun validate(content: String) {
         if (content.isBlank()) return

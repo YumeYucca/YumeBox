@@ -24,10 +24,18 @@ pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_util_YamlCodec_nat
     _codec: JObject<'local>,
     input: JString<'local>,
     marshal: jni::sys::jboolean,
+    profile: jni::sys::jboolean,
 ) -> jstring {
     env.with_env(|env| {
         let input = input.try_to_string(env)?;
-        match crate::engine::yaml::bridge::convert(&input, marshal != jni::sys::JNI_FALSE) {
+        let mode = if marshal != jni::sys::JNI_FALSE {
+            c"marshal"
+        } else if profile != jni::sys::JNI_FALSE {
+            c"profile"
+        } else {
+            c"parse"
+        };
+        match crate::engine::yaml::bridge::convert(&input, mode) {
             Ok(output) => Ok::<_, jni::errors::Error>(env.new_string(output)?.into_raw()),
             Err(message) => {
                 env.throw_new(

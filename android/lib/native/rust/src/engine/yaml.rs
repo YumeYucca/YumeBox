@@ -1,29 +1,28 @@
 //! YAML ⇄ JSON conversion for override documents and CLI helpers.
 
 pub(crate) mod bridge;
-pub mod short_id;
 
 use serde_json::Value as JsonValue;
 
-pub use short_id::add_yaml_tags_to_proxies_short_id;
-
-pub fn yaml_to_json(content: &str) -> Result<JsonValue, String> {
-    let json = bridge::convert(content, false)?;
+fn decode(content: &str, mode: &std::ffi::CStr) -> Result<JsonValue, String> {
+    let json = bridge::convert(content, mode)?;
     serde_json::from_str(&json).map_err(|err| format!("decode YAML result: {err}"))
 }
 
+pub fn yaml_to_json(content: &str) -> Result<JsonValue, String> {
+    decode(content, c"profile")
+}
+
 pub fn parse_yaml_override(content: &str) -> Result<JsonValue, String> {
-    let processed_content = add_yaml_tags_to_proxies_short_id(content, false);
-    yaml_to_json(&processed_content)
+    decode(content, c"override")
 }
 
 pub fn parse_yaml_to_json_string(content: &str) -> Result<String, String> {
-    let processed = add_yaml_tags_to_proxies_short_id(content, false);
-    bridge::convert(&processed, false)
+    bridge::convert(content, c"parse")
 }
 
 pub fn stringify_json_to_yaml_string(content: &str) -> Result<String, String> {
-    bridge::convert(content, true)
+    bridge::convert(content, c"marshal")
 }
 
 #[cfg(test)]

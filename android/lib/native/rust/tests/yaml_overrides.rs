@@ -5,21 +5,25 @@ mod common;
 use serde_json::{Value as JsonValue, json};
 
 use r#override::engine;
-use r#override::engine::yaml::add_yaml_tags_to_proxies_short_id;
 use r#override::model::LoadedOverride;
 
 use common::{temp_dir, test_request};
 
 #[test]
-fn yaml_short_id_is_tagged_as_string() {
-    let source = r#"
-proxies:
-  - name: example
-    reality-opts:
-      short-id: abc123
-"#;
-    let processed = add_yaml_tags_to_proxies_short_id(source, false);
-    assert!(processed.contains("short-id: !!str abc123"));
+fn profile_and_override_preserve_reality_short_ids_only_in_reality_opts() {
+    let source = "proxies:\n  - name: example\n    reality-opts:\n      short-id: 0123 # hex\n    short-id: 42\n";
+    let profile = compile_raw_from_yaml(source).unwrap();
+    assert_eq!(profile["proxies"][0]["reality-opts"]["short-id"], "0123");
+    assert_eq!(profile["proxies"][0]["short-id"], 42);
+    let patch = LoadedOverride {
+        path: "test.yaml".into(),
+        ext: "yaml".into(),
+        content: "secret-force: 00123\nproxies-end: [{name: b, reality-opts: {short-id: 1e5}}]"
+            .into(),
+    };
+    let result = engine::apply_overrides(profile, &[patch], false).unwrap();
+    assert_eq!(result.root["secret"], "00123");
+    assert_eq!(result.root["proxies"][1]["reality-opts"]["short-id"], "1e5");
 }
 
 fn compile_raw_from_yaml(source_yaml: &str) -> Result<JsonValue, String> {

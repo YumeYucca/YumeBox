@@ -27,6 +27,7 @@ fn js_override_can_use_yaml_helpers() {
         content: r#"
 function main(profile) {
   const tun = yaml.parse("tun:\n  enable: false\n  stack: mixed\n");
+  tun.data = yaml.parse('secret: 123\ndns: {enable: "off"}\n');
   return deepMerge(profile, tun, true);
 }
 "#
@@ -34,6 +35,10 @@ function main(profile) {
     }];
     let result = engine::apply_overrides(root, &overrides, false).expect("apply js override");
     assert_eq!(result.root["tun"]["enable"], JsonValue::Bool(false));
+    assert_eq!(
+        result.root["data"],
+        json!({"secret":123,"dns":{"enable":"off"}})
+    );
     assert_eq!(
         result.root["tun"]["stack"],
         JsonValue::String("mixed".to_string())
@@ -88,7 +93,7 @@ fn js_override_fetch_helper_reads_http_payload() {
         let (mut stream, _) = listener.accept().expect("accept request");
         let mut buffer = [0u8; 1024];
         let _ = stream.read(&mut buffer);
-        let body = r#"{"port":7890}"#;
+        let body = r#"{"port":7890,"secret":123,"dns":{"enable":"off"}}"#;
         let response = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
             body.len(),
@@ -109,6 +114,7 @@ fn js_override_fetch_helper_reads_http_payload() {
 async function main(profile) {{
   const response = await fetch("http://{address}/override");
   const payload = await response.json();
+  profile.data = await response.yaml();
   console.log("status", response.status);
   profile.port = payload.port;
   return profile;
@@ -125,6 +131,8 @@ async function main(profile) {{
         result.warnings
     );
     assert_eq!(result.root["port"], JsonValue::from(7890));
+    assert_eq!(result.root["data"]["secret"], 123);
+    assert_eq!(result.root["data"]["dns"]["enable"], "off");
 
     server.join().expect("join http server");
     let log_content =

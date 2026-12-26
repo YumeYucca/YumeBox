@@ -37,7 +37,7 @@ data class RuntimeSpec(
 
 /** Read the fields needed by Android once. Never serialize this projection back over the profile. */
 class RuntimeProfile(val yaml: String) {
-    val fields = YamlCodec.decode(Fields.serializer(), yaml)
+    val fields = YamlCodec.decodeProfile(Fields.serializer(), yaml)
 
     @Serializable
     class Fields(

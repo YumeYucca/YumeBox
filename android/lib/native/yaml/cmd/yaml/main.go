@@ -12,14 +12,14 @@ import (
 )
 
 func main() {
-	convert := profileyaml.Parse
-	if len(os.Args) == 2 && os.Args[1] == "marshal" {
-		convert = profileyaml.Marshal
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "expected one YAML operation")
+		os.Exit(1)
 	}
 	input, err := io.ReadAll(os.Stdin)
 	if err == nil {
 		var output []byte
-		output, err = convert(input)
+		output, err = profileyaml.Convert(input, os.Args[1])
 		if err == nil {
 			_, err = os.Stdout.Write(output)
 		}
