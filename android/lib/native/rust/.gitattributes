@@ -19,15 +19,3 @@
 *.apk binary
 *.aab binary
 *.keystore binary
-
-*.config.js linguist-vendored
-*.config.[cm]js linguist-vendored
-*.config.ts linguist-vendored
-*.config.[cm]ts linguist-vendored
-
-*.fvv text eol=lf linguist-language=V
-*.fw text eol=lf linguist-language=V
-*.fyl text eol=lf linguist-language=V
-*.fww text eol=lf linguist-language=V
-*.fws text eol=lf linguist-language=V
-*.rpp text eol=lf linguist-language=V
