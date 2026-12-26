@@ -1,4 +1,4 @@
-name: Telegram · all platforms
+name: Telegram · built platforms
 
 on:
   workflow_call:
@@ -7,6 +7,9 @@ on:
         type: string
         required: true
       channel:
+        type: string
+        required: true
+      scope:
         type: string
         required: true
 
@@ -50,6 +53,7 @@ jobs:
         env:
           YUME_VERSION: ${{ inputs.version }}
           CHANNEL: ${{ inputs.channel }}
+          BUILD_SCOPE: ${{ inputs.scope }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           MESSAGE_THREAD_ID: ${{ vars.MESSAGE_THREAD_ID }}

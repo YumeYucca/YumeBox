@@ -6,6 +6,9 @@ on:
       channel:
         required: true
         type: string
+      scope:
+        type: string
+        default: all
     outputs:
       version:
         value: ${{ jobs.plan.outputs.version }}
@@ -65,6 +68,7 @@ jobs:
             exit 1
           fi
       - name: Check Android module boundaries and ABI contract
+        if: inputs.scope != 'desktop'
         run: |
           python3 scripts/android/check_architecture.py
           grep -Fxq 'abi.app.list=arm64-v8a' android/kernel.properties
@@ -91,10 +95,12 @@ jobs:
         with: {path: build/geo/GeoLite2-ASN.mmdb, retention-days: 1}
 
   native:
+    if: inputs.scope != 'desktop'
     needs: plan
     uses: ./.github/workflows/reusable-build-native-abi.yml
 
   desktop:
+    if: inputs.scope != 'android'
     needs: [plan, geo]
     name: ${{ matrix.label }}
     permissions:
@@ -242,6 +248,7 @@ jobs:
         with: {path: '${{ steps.files.outputs.file5 }}'}
 
   android:
+    if: inputs.scope != 'desktop'
     needs: [plan, native, geo]
     uses: ./.github/workflows/reusable-build-apk-only.yml
     with:
@@ -257,10 +264,15 @@ jobs:
 
   telegram:
     name: Telegram
-    if: inputs.channel != 'pr' && github.event_name != 'pull_request'
+    if: >-
+      !cancelled() && inputs.channel != 'pr' && github.event_name != 'pull_request' &&
+      needs.bot-api.result == 'success' &&
+      (inputs.scope == 'desktop' || needs.android.result == 'success') &&
+      (inputs.scope == 'android' || needs.desktop.result == 'success')
     needs: [plan, bot-api, android, desktop]
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
       channel: ${{ inputs.channel }}
       version: ${{ needs.plan.outputs.version }}
+      scope: ${{ inputs.scope }}
     secrets: inherit

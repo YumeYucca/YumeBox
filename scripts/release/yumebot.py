@@ -12,7 +12,7 @@ from pathlib import Path
 from assets import check_files, groups
 
 
-def preview(version, channel):
+def preview(version, channel, include_android):
     photo = Path('website/images/brand/project-preview.webp').resolve(strict=True)
     run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     run = escape(run)
@@ -24,16 +24,19 @@ def preview(version, channel):
         '',
         '<b>GitHub Actions</b>',
         f'<a href="{run}">{run}</a>',
-        '',
-        '<b>Choose an APK variant</b>',
-        '• <code>builtin</code>: includes Geo data, recommended for first install',
-        '• <code>external</code>: smaller, recommended for updates',
-        '• Both variants are functionally identical',
     ])
+    if include_android:
+        lines.extend([
+            '',
+            '<b>Choose an APK variant</b>',
+            '• <code>builtin</code>: includes Geo data, recommended for first install',
+            '• <code>external</code>: smaller, recommended for updates',
+            '• Both variants are functionally identical',
+        ])
     return {'photo': photo.as_uri(), 'caption': '\n'.join(lines), 'parse_mode': 'HTML'}
 
 
-def albums(directory, version, channel):
+def albums(directory, version, channel, scope):
     packages = groups(version, channel)
     # Keep one desktop download per architecture. Other formats remain available in Actions.
     desktop = [
@@ -41,10 +44,13 @@ def albums(directory, version, channel):
         for platform, suffix in (('Windows', '.exe'), ('Linux', '.AppImage'), ('macOS', '.dmg'))
         for name in packages[platform] if name.endswith(suffix)
     ]
-    android = packages['Android']
-    check_files(directory, android + desktop)
+    selected = {'Android': packages['Android'], 'Desktop': desktop}
+    if scope != 'all':
+        platform = scope.capitalize()
+        selected = {platform: selected[platform]}
+    check_files(directory, [name for names in selected.values() for name in names])
     result = {}
-    for platform, names in (('Android', android), ('Desktop', desktop)):
+    for platform, names in selected.items():
         paths = [directory / name for name in names]
         if not 2 <= len(paths) <= 10 or any(p.stat().st_size > 2000 * 1024 * 1024 for p in paths):
             raise ValueError(f'{platform} exceeds Telegram album limits')
@@ -99,8 +105,9 @@ def send(payload, receipt):
 def main():
     version = json.loads(os.environ['YUME_VERSION'])
     channel = os.environ['CHANNEL']
-    # Validate both albums before announcing the build.
-    messages = {'preview': preview(version, channel), **albums(Path('publish'), version, channel)}
+    # Validate every selected album before announcing the build.
+    packages = albums(Path('publish'), version, channel, os.environ['BUILD_SCOPE'])
+    messages = {'preview': preview(version, channel, 'Android' in packages), **packages}
     progress = Path('telegram-progress') / os.environ['GITHUB_RUN_ID']
     progress.mkdir(parents=True, exist_ok=True)
     sent = False
