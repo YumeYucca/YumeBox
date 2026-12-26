@@ -20,5 +20,5 @@ package main
 import "github.com/YumeYucca/YumeBox/desktop/pages"
 
 func main() {
-	pages.Run("Web", "http://127.0.0.1:9090")
+	pages.Run("Web", "http://127.0.0.1:9090", nil)
 }

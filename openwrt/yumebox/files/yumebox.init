@@ -10,7 +10,7 @@ DATA=/etc/yumebox
 RUN=/var/run/yumebox
 MAX_SIZE=8388608
 
-extra_command 'import_profile' 'Validate and activate the profile uploaded from LuCI'
+extra_command 'import_profile' 'Validate and activate the profile uploaded from YumeBox'
 extra_command 'update_subscription' 'Fetch and validate the configured HTTPS subscription'
 
 fail() {
@@ -23,24 +23,8 @@ load_settings() {
 	umask 077
 	config_load yumebox || return 1
 	config_get_bool enabled main enabled 0
-	config_get network main network lan
-	config_get port main mixed_port 7890
-	config_get secret main secret
 	config_get_bool tun main tun 0
 	mkdir -p "$RUN/home" && chmod 0700 "$DATA" "$RUN"
-}
-
-lan_settings() {
-	case "$network" in
-		wan|wan6|loopback|*[!A-Za-z0-9_]*) return 1 ;;
-	esac
-	. "$IPKG_INSTROOT/lib/functions/network.sh"
-	network_get_ipaddr address "$network" && network_get_subnet subnet "$network" &&
-		network_get_device device "$network" || return 1
-	case "$address" in
-		10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
-		*) return 1 ;;
-	esac
 }
 
 check_size() {
@@ -48,27 +32,11 @@ check_size() {
 		fail 'Missing profile or profile exceeds 8 MiB.'
 }
 
-# Only the generated profile goes to Mihomo. Its home is separate from the
-# config and dashboard so provider cache paths cannot overwrite either one.
+# Keep the stored YAML untouched. Only the runtime copy may need a TUN default.
 prepare_profile() {
-	local source="$1" address subnet device
+	local source="$1"
 	check_size "$source" || return 1
-	if [ "$enabled" = 1 ]; then
-		case "$secret" in *[!A-Za-z0-9._~-]*) fail 'Invalid controller secret.'; return 1 ;; esac
-		[ "${#secret}" -ge 16 ] && [ "${#secret}" -le 128 ] || {
-			fail 'Set a controller secret of 16 to 128 characters.'; return 1
-		}
-		case "$port" in ''|0*|*[!0-9]*) fail 'Invalid mixed port.'; return 1 ;; esac
-		[ "$port" -ge 1024 ] && [ "$port" -le 65535 ] && [ "$port" -ne 9090 ] || {
-			fail 'Mixed port must be 1024-65535 except 9090.'; return 1
-		}
-		lan_settings || { fail 'Select a LAN with a private IPv4 address.'; return 1; }
-	else
-		# Validate an upload even before the user has configured the service.
-		address=127.0.0.1 subnet=127.0.0.1/32 device=lo
-	fi
-	YB_ADDRESS="$address" YB_SUBNET="$subnet" YB_DEVICE="$device" YB_TUN="$tun" \
-		YB_PORT="$port" YB_SECRET="$secret" "$CORE" yq eval-all -e -p=yaml -o=json -I=0 \
+	YB_TUN="$tun" "$CORE" yq eval-all --yaml-fix-merge-anchor-to-spec -e -p=yaml -o=yaml \
 		--from-file "$SHARE/profile.yq" "$source" > "$RUN/next.yaml" 2>/dev/null &&
 		"$CORE" -t -d "$RUN/home" -f "$RUN/next.yaml" >/dev/null 2>&1 || {
 		rm -f "$RUN/next.yaml"
@@ -78,7 +46,7 @@ prepare_profile() {
 
 register_instance() {
 	procd_open_instance core
-	procd_set_param command "$CORE" -d "$RUN/home" -f "$RUN/config.yaml" -ext-ui "$SHARE/ui"
+	procd_set_param command "$CORE" -d "$RUN/home" -f "$RUN/config.yaml"
 	procd_set_param file "$RUN/config.yaml"
 	procd_set_param respawn 3600 5 5
 	procd_set_param term_timeout 15
@@ -110,7 +78,6 @@ activate_profile() {
 
 service_triggers() {
 	procd_add_reload_trigger yumebox
-	procd_add_reload_interface_trigger "$network"
 }
 
 stop_service() {

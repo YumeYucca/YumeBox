@@ -34,11 +34,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func Run(platform, endpoint string) {
+func Run(platform, endpoint string, management func()) {
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:   "YumeBox · " + platform,
-			Content: ui.View(func() { page(platform, endpoint) }),
+			Content: ui.View(func() { page(platform, endpoint, management) }),
 		})
 	})
 	if err := mygo.App.Run(); err != nil {
@@ -54,7 +54,7 @@ var (
 	muted   = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 )
 
-func page(platform, endpoint string) {
+func page(platform, endpoint string, management func()) {
 	address, secret := ui.NewSignal(endpoint), ui.NewSignal("")
 	data := ui.NewSignal[*proxy.Snapshot](nil)
 	busy, problem := ui.NewSignal(false), ui.NewSignal("")
@@ -107,6 +107,9 @@ func page(platform, endpoint string) {
 					ui.Button("断开").OnClick(disconnect)
 				})
 			})
+			if management != nil {
+				ui.Column().Style(card).Children(management)
+			}
 			ui.Show(func() bool { return problem.Get() != "" }, func() {
 				ui.Text(problem).Style(s.TextColor(s.Palette.Danger))
 			})

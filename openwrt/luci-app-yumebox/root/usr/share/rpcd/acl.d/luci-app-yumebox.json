@@ -3,7 +3,6 @@
 		"description": "Manage YumeBox",
 		"read": {
 			"ubus": {
-				"network.interface": [ "dump" ],
 				"rc": [ "list" ]
 			},
 			"uci": [ "yumebox" ]
@@ -13,12 +12,12 @@
 			"file": {
 				"/etc/init.d/yumebox import_profile": [ "exec" ],
 				"/etc/init.d/yumebox reload": [ "exec" ],
-				"/etc/init.d/yumebox stop": [ "exec" ],
 				"/etc/init.d/yumebox update_subscription": [ "exec" ],
 				"/etc/yumebox/upload.yaml": [ "write" ]
 			},
 			"ubus": {
-				"file": [ "exec" ]
+				"file": [ "exec" ],
+				"uci": [ "commit" ]
 			},
 			"uci": [ "yumebox" ]
 		}
