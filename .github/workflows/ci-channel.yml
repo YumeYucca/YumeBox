@@ -13,18 +13,26 @@ permissions:
   packages: read
 
 jobs:
+  changes:
+    uses: ./.github/workflows/reusable-changes.yml
+
   packages:
     name: CI
+    needs: changes
+    if: needs.changes.outputs.scope != 'none'
     concurrency:
-      group: nightly-${{ github.ref }}
+      # A desktop-only push must not cancel a pending Android update, or vice versa.
+      group: nightly-${{ github.ref }}-${{ needs.changes.outputs.scope }}
       cancel-in-progress: true
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: nightly
+      scope: ${{ needs.changes.outputs.scope }}
     secrets: inherit
 
   update:
-    needs: packages
+    needs: [changes, packages]
+    if: needs.changes.outputs.scope != 'desktop'
     uses: ./.github/workflows/reusable-publish-r2.yml
     with:
       channel: nightly
