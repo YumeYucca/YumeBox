@@ -67,7 +67,7 @@ async function profileAction(action, settings) {
 		const { values } = await get(service, 'main');
 		if (values.enabled === '1') {
 			await reload('reload');
-			await waitForService(true, values.tun_enabled ?? '1');
+			await waitForService(true, values.tun_enabled);
 		}
 	}
 	return state();
@@ -84,9 +84,8 @@ async function tunRouting(tun, setting) {
 async function state() {
 	const [ { values }, services, profile ] = await Promise.all([ get(service, 'main'), list(service), api('/status') ]);
 	const config = services[service]?.running ? await api('/configs').catch(() => null) : null;
-	// A procd monitor may still be alive while the core is restarting.
 	const running = !!config;
-	const tun = values.tun_enabled ?? '1';
+	const tun = values.tun_enabled || 'auto';
 	return {
 		tunActive: await tunRouting(config?.tun, tun).catch(() => false),
 		writable: !!L.hasViewPermission(), running,
