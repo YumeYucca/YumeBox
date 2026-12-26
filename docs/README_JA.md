@@ -6,6 +6,7 @@
 **高性能なプロキシを、美しい UI で。**
 
 [![Awesome MyGo に掲載](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/731d810dd0f6423bb61b7c140653bc32)](https://app.codacy.com/gh/YumeYucca/YumeBox/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 
