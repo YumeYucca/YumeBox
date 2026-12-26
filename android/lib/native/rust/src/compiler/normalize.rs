@@ -26,9 +26,9 @@ fn normalize_object_with_schema(value: JsonValue, schema: SchemaId) -> YamlValue
     // Pulling schema keys out first leaves exactly the unknown keys behind, so the tail loop needs
     // no membership test against the schema list.
     for key in ordered_keys(schema) {
-        if let Some(field_value) = object.remove(*key) {
+        if let Some((name, field_value)) = object.remove_entry(*key) {
             mapping.insert(
-                YamlValue::String((*key).to_string()),
+                YamlValue::String(name),
                 normalize_field_value(schema, key, field_value),
             );
         }
@@ -62,12 +62,10 @@ fn normalize_field_value(schema: SchemaId, key: &str, value: JsonValue) -> YamlV
         }
         (SchemaId::Root, "proxies") => normalize_object_list(value, SchemaId::ProxyItem),
         (SchemaId::Root, "proxy-groups") => normalize_object_list(value, SchemaId::ProxyGroupItem),
-        (SchemaId::Root, "rule-providers") | (SchemaId::Root, "proxy-providers") => {
-            normalize_object_map(value, Some(SchemaId::ProviderItem))
-        }
-        (SchemaId::Root, "hosts") | (SchemaId::Root, "sub-rules") => {
-            normalize_object_map(value, None)
-        }
+        (SchemaId::Root, "rule-providers" | "proxy-providers") => match value {
+            JsonValue::Object(object) => normalize_object_map(object, Some(SchemaId::ProviderItem)),
+            other => normalize_generic_value(other),
+        },
         _ => normalize_generic_value(value),
     }
 }
@@ -85,19 +83,15 @@ fn normalize_object_list(value: JsonValue, item_schema: SchemaId) -> YamlValue {
     )
 }
 
-fn normalize_object_map(value: JsonValue, item_schema: Option<SchemaId>) -> YamlValue {
-    let object = match value {
-        JsonValue::Object(object) => object,
-        other => return normalize_generic_value(other),
-    };
-
+fn normalize_object_map(
+    object: JsonMap<String, JsonValue>,
+    item_schema: Option<SchemaId>,
+) -> YamlValue {
     let mut mapping = YamlMapping::new();
     for (key, field_value) in object {
         let normalized = match item_schema {
-            Some(schema) if field_value.is_object() => {
-                normalize_object_with_schema(field_value, schema)
-            }
-            _ => normalize_generic_value(field_value),
+            Some(schema) => normalize_object_with_schema(field_value, schema),
+            None => normalize_generic_value(field_value),
         };
         mapping.insert(YamlValue::String(key), normalized);
     }
@@ -113,16 +107,8 @@ pub fn normalize_generic_value(value: JsonValue) -> YamlValue {
         JsonValue::Array(items) => {
             YamlValue::Sequence(items.into_iter().map(normalize_generic_value).collect())
         }
-        JsonValue::Object(object) => normalize_generic_object(object),
+        JsonValue::Object(object) => normalize_object_map(object, None),
     }
-}
-
-fn normalize_generic_object(object: JsonMap<String, JsonValue>) -> YamlValue {
-    let mut mapping = YamlMapping::new();
-    for (key, field_value) in object {
-        mapping.insert(YamlValue::String(key), normalize_generic_value(field_value));
-    }
-    YamlValue::Mapping(mapping)
 }
 
 fn normalize_number(value: &serde_json::Number) -> YamlValue {
