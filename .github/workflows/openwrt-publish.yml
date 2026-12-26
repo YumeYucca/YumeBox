@@ -1,4 +1,4 @@
-name: Publish signed OpenWrt feed
+name: Prepare signed OpenWrt release assets
 
 on:
   workflow_call:
@@ -20,12 +20,11 @@ jobs:
       cancel-in-progress: false
     env:
       YUME_VERSION: ${{ inputs.version }}
-      R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL }}
+      FEED_URL: https://github.com/${{ github.repository }}/releases/latest/download
     steps:
       - name: Check the release source
         run: |
           [[ "$GITHUB_REPOSITORY" == YumeYucca/YumeBox && "$GITHUB_REF" == refs/heads/Moe ]]
-          : "${R2_PUBLIC_BASE_URL:?}"
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -57,34 +56,12 @@ jobs:
         run: bash openwrt/sign-feed.sh
       - name: Pin both public keys in the installer
         run: |
-          python3 scripts/openwrt.py --installer "${R2_PUBLIC_BASE_URL%/}/openwrt"
+          python3 scripts/openwrt.py --installer "$FEED_URL"
           sh -n public/install.sh
-      - name: Upload versioned packages before the signed indexes and installer
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          AWS_EC2_METADATA_DISABLED: 'true'
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-        run: |
-          : "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}" "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}"
-          endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
-          dest="s3://$R2_BUCKET/openwrt"
-          count=$(aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix openwrt/feed.json --endpoint-url "$endpoint" \
-            --query "length(Contents[?Key=='openwrt/feed.json'] || \`[]\`)" --output json --no-paginate)
-          if [[ "$count" == 1 ]]; then
-            aws s3 cp "$dest/feed.json" previous.json --endpoint-url "$endpoint" --only-show-errors
-            jq -e --slurpfile prev previous.json '.code >= $prev[0].code and .keys == $prev[0].keys' public/feed.json
-          else
-            test "$count" = 0
-          fi
-          upload() { aws s3 cp "$@" --endpoint-url "$endpoint" --only-show-errors; }
-          upload public/ "$dest/" --recursive --exclude '*' --include '*.apk' --include '*.ipk' --cache-control 'public,max-age=300'
-          upload public/ "$dest/" --recursive --exclude '*.apk' --exclude '*.ipk' --exclude install.sh --exclude feed.json --cache-control no-cache
-          upload public/install.sh "$dest/install.sh" --cache-control no-cache --content-type text/plain
-          upload public/feed.json "$dest/feed.json" --cache-control no-cache --content-type application/json
-          for file in install.sh key-build.pub public-key.pem feed.json \
-            openwrt-24.10/x86_64/yumebox/Packages.sig openwrt-25.12/aarch64_cortex-a53/yumebox/packages.adb SNAPSHOT/x86_64/yumebox/packages.adb; do
-            curl -fsSL --retry 3 "${R2_PUBLIC_BASE_URL%/}/openwrt/$file" | cmp - "public/$file"
-          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: openwrt-feed
+          path: public/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

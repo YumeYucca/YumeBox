@@ -1,0 +1,40 @@
+#!/bin/sh
+# Use the same signed indexes and installed versions that LuCI sees.
+set -eu
+
+mode=${1:---check}
+case "$mode" in
+	--check|--apply) ;;
+	*) echo 'Usage: yumebox-update [--check|--apply]' >&2; exit 2 ;;
+esac
+
+if command -v apk >/dev/null && [ -s /etc/apk/repositories.d/yumebox.list ]; then
+	pm=apk
+	apk update
+	pending=$(apk list --upgradable)
+elif command -v opkg >/dev/null && [ -s /etc/opkg/yumebox.conf ]; then
+	pm=opkg
+	opkg update
+	pending=$(opkg list-upgradable)
+else
+	echo 'Missing YumeBox feed. Run the release installer with --feed-only first.' >&2
+	exit 1
+fi
+
+# Upgrade only installed YumeBox components. Never run a system-wide upgrade
+# or pull LuCI into a command-line-only installation.
+set --
+for name in yumebox-mihomo-alpha yumebox yumebox-dashboard luci-app-yumebox; do
+	if printf '%s\n' "$pending" | grep -E "^$name( - |-[0-9])"; then
+		set -- "$@" "$name"
+	fi
+done
+if [ "$#" -eq 0 ]; then
+	echo 'No YumeBox updates available.'
+elif [ "$mode" = --check ]; then
+	echo 'Run yumebox-update --apply to upgrade the listed packages.'
+elif [ "$pm" = apk ]; then
+	exec apk add --upgrade "$@"
+else
+	exec opkg upgrade "$@"
+fi

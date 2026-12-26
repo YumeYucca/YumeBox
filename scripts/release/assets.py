@@ -8,7 +8,7 @@ from pathlib import Path
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ci.openwrt_targets import bundle, targets
+from ci.openwrt_targets import bundle, feed_files, targets
 
 
 DESKTOP = ('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'macos')
@@ -59,6 +59,8 @@ def release_files(version):
     packages = groups(version, 'stable')
     names = [name for platform in ('Android', 'Windows', 'Linux') for name in packages[platform]]
     names.extend(bundle(row, version) for row in targets())
+    if os.environ.get('OPENWRT_FEED') == 'true':
+        names.extend(feed_files(version))
     return names
 
 

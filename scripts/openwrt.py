@@ -1,5 +1,6 @@
 """Prepare the local OpenWrt feed and validate inputs before handing it to the SDK."""
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -8,7 +9,7 @@ import re
 import shutil
 import tarfile
 
-from ci.openwrt_targets import CORES, PACKAGES, bundle, targets
+from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_packages, targets
 from desktop import alpha
 from version import ROOT, current
 
@@ -87,12 +88,47 @@ def archive(folder, row, version):
         tar.add(ROOT / 'openwrt/README.md', arcname='README.md')
 
 
+def flatten(source, public, version):
+    """GitHub Release assets share a single flat directory."""
+    public.mkdir()
+    records = []
+    for row in targets():
+        directory = source / row['branch'] / row['arch'] / 'yumebox'
+        files = list(feed_packages(row, version))
+        if row['series'] == '24.10':
+            # opkg always appends /Packages.gz and /Packages.sig to the feed URL.
+            # Keep SDK metadata intact, including dependency and ABI information.
+            index = (directory / 'Packages').read_text(encoding='utf8')
+            for name in files:
+                record, = [r for r in index.strip().split('\n\n') if f'Filename: {name}' in r.splitlines()]
+                path = directory / name
+                with path.open('rb') as stream:
+                    digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+                if f'SHA256sum: {digest}' not in record.splitlines():
+                    raise ValueError(f'Wrong opkg digest for {name}')
+                records.append(record)
+                path.rename(public / name)
+        else:
+            # apk mkndx reads the selected noarch packages from the same directory
+            # as the target-specific core. Name them exactly as pkgname-spec will.
+            for name in files:
+                original = name.split(f"-{row['branch']}-", 1)[0] + '.apk'
+                (directory / original).rename(public / name)
+    data = ('\n\n'.join(records) + '\n\n').encode()
+    # Match the OpenWrt SDK padding for older usign implementations.
+    if (64 + len(data)) % 128 in (110, 111):
+        data += b'\n\n'
+    (source / 'Packages').write_bytes(data)
+    (public / 'Packages.gz').write_bytes(gzip.compress(data, mtime=0))
+
+
 def assemble(archives, public, version):
     rows = list(targets())
     if {p.name for p in archives.iterdir()} != {bundle(row, version) for row in rows}:
         raise ValueError('Incomplete or unexpected OpenWrt artifact set')
+    source = public.parent / 'sdk-feeds'
     for row in rows:
-        directory = public / row['branch'] / row['arch'] / 'yumebox'
+        directory = source / row['branch'] / row['arch'] / 'yumebox'
         directory.mkdir(parents=True)
         files = inventory(row, version)
         with tarfile.open(archives / bundle(row, version)) as tar:
@@ -104,6 +140,7 @@ def assemble(archives, public, version):
                 tar.extract(name, directory, filter='data')
             if checksums(directory, files).encode() != tar.extractfile('SHA256SUMS').read():
                 raise ValueError(f'Corrupt OpenWrt bundle for {row}')
+    flatten(source, public, version)
 
 
 def installer(public, base, version):

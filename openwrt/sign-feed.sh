@@ -13,14 +13,27 @@ mkdir "$keydir/trusted"
 openssl pkey -in "$keydir/apk.pem" -pubout -out public/public-key.pem
 cp public/public-key.pem "$keydir/trusted/yumebox.pem"
 
-for dir in public/*/*/yumebox; do
-  if [[ -s "$dir/Packages" ]]; then
-    gzip -dc "$dir/Packages.gz" | cmp - "$dir/Packages"
-    usign -S -m "$dir/Packages" -s "$keydir/usign.key" -x "$dir/Packages.sig"
-    usign -V -m "$dir/Packages" -p public/key-build.pub -x "$dir/Packages.sig"
-  else
-    # The input is the unsigned local SDK index. Clients require its new signature.
-    apk.static adbsign --allow-untrusted --sign-key "$keydir/apk.pem" "$dir/packages.adb"
-    apk.static --keys-dir "$keydir/trusted" verify "$dir/packages.adb"
-  fi
+usign -S -m sdk-feeds/Packages -s "$keydir/usign.key" -x public/Packages.sig
+usign -V -m sdk-feeds/Packages -p public/key-build.pub -x public/Packages.sig
+
+# apk uses the signed filename pattern relative to the .adb URL. All files
+# live alongside the index, so GitHub's latest/download redirect works.
+cd public
+shopt -s nullglob
+for dir in ../sdk-feeds/*/*/yumebox; do
+  [[ -f "$dir/packages.adb" ]] || continue
+  target=${dir%/yumebox}
+  branch=$(basename "$(dirname "$target")")
+  arch=$(basename "$target")
+  index="$branch-$arch.adb"
+  packages=(*-"$branch"-noarch.apk *-"$branch-$arch".apk)
+  [[ ${#packages[@]} == 4 ]]
+  apk.static mkndx --allow-untrusted --sign-key "$keydir/apk.pem" \
+    --pkgname-spec '${name}-${version}-'"$branch"'-${arch}.apk' \
+    --output "$index" "${packages[@]}"
+  apk.static --keys-dir "$keydir/trusted" verify "$index"
+  apk.static adbdump --format json "$index" |
+    jq -e --arg arch "$arch" --arg branch "$branch" '(.packages | length) == 4 and
+      all(.packages[]; .arch == (if .name == "yumebox-mihomo-alpha" then $arch else "noarch" end)) and
+      (."pkgname-spec" == ("${name}-${version}-" + $branch + "-${arch}.apk"))' >/dev/null
 done

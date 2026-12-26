@@ -33,7 +33,8 @@ fi
 command -v "$pm" >/dev/null || die "Expected $pm for $branch"
 command -v fw4 >/dev/null || die 'firewall4 is required'
 command -v wget >/dev/null || die 'HTTPS wget is required'
-url=$base/$branch/$arch/yumebox
+url=$base
+[ "$pm" = opkg ] || url="$base/$branch-$arch.adb"
 echo "YumeBox: $branch $arch ($pm) $url"
 work=$(mktemp -d /tmp/yumebox-feed.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
@@ -61,11 +62,11 @@ else
 	fetch "$base/public-key.pem" "$work/key"
 	echo "@APK_SHA@  $work/key" | sha256sum -c -
 	cp "$work/key" "$work/keys/yumebox.pem"
-	fetch "$url/packages.adb" "$work/packages.adb"
+	fetch "$url" "$work/packages.adb"
 	apk --keys-dir "$work/keys" verify "$work/packages.adb"
 	key=/etc/apk/keys/yumebox.pem
 	conf=/etc/apk/repositories.d/yumebox.list
-	echo "$url/packages.adb" > "$work/feed"
+	echo "$url" > "$work/feed"
 fi
 [ "$mode" != --check ] || exit 0
 

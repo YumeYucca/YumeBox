@@ -28,6 +28,8 @@ define Package/yumebox/install
 	chmod 0700 $(1)/etc/yumebox
 	$(INSTALL_CONF) ./files/yumebox.conf $(1)/etc/config/yumebox
 	$(INSTALL_BIN) ./files/yumebox.init $(1)/etc/init.d/yumebox
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_BIN) ./files/yumebox-update $(1)/usr/bin/yumebox-update
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/yumebox.keep $(1)/lib/upgrade/keep.d/yumebox
 	$(INSTALL_DIR) $(1)/usr/share/yumebox/licenses

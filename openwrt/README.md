@@ -13,13 +13,24 @@
 
 支持 OpenWrt 24.10（opkg）、25.12 和 SNAPSHOT（apk），以及使用相同包架构和包管理器的兼容固件。需要 firewall4、HTTPS 下载支持和匹配当前内核的软件源。升级前请妥善备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。从旧合包迁移时，先停服并卸载旧的 `luci-app-yumebox` 和 `yumebox`，再安装并恢复配置。
 
-首次发布签名源后，以 root 在路由器上执行以下命令。脚本会检查设备架构、公钥摘要和索引签名，添加软件源并安装四个包。重复执行可以升级。安装后从 LuCI「服务 → YumeBox」进入面板。
+首次发布签名源后，以 root 执行一次安装命令。脚本会检查设备架构、公钥摘要和索引签名，添加 GitHub Releases 软件源并安装四个包。安装后从 LuCI「服务 → YumeBox」进入面板。
 
 ```sh
-wget -O /tmp/yumebox-install.sh https://update.yumebox.yumeyuka.moe/openwrt/install.sh && sh /tmp/yumebox-install.sh
+wget -O /tmp/yumebox-install.sh https://github.com/YumeYucca/YumeBox/releases/latest/download/install.sh && sh /tmp/yumebox-install.sh
 ```
 
-只想检查兼容性或只添加软件源时，在上面命令末尾加 `--check` 或 `--feed-only`。前者不会写入系统配置。后者完成后，可以在 LuCI 软件包页面安装 `luci-app-yumebox`，也可以只安装 `yumebox` 使用命令行。软件源分别保存在 `/etc/opkg/yumebox.conf` 或 `/etc/apk/repositories.d/yumebox.list`。仓库中的 `install.sh` 是模板，公开下载的版本包含实际公钥摘要和支持列表。
+在命令末尾加 `--check` 可验证兼容性和索引签名，不会写入系统配置。已经离线安装四包的设备可加 `--feed-only`，只添加软件源，再从 LuCI 升级。纯命令行设备也可只添加源，随后安装 `yumebox`。软件源配置分别保存在 `/etc/opkg/yumebox.conf` 或 `/etc/apk/repositories.d/yumebox.list`。仓库中的 `install.sh` 是模板，请使用 Release 附件。
+
+### 检查和升级
+
+打开 LuCI「系统 → 软件包」，点击「更新列表」，在「可升级」中搜索 `yumebox`。也可通过 SSH 执行以下命令。
+
+```sh
+yumebox-update          # 刷新索引并列出可升级的 YumeBox 包
+yumebox-update --apply  # 再次检查并升级列出的包
+```
+
+检查命令随新版 `yumebox` 服务包安装。它只选择已安装且可升级的 YumeBox 组件，依赖由包管理器处理。升级前检查剩余空间。若刚好遇到新版发布，旧索引里的文件名可能失效，重新刷新列表即可。24.10 的共享索引含多个架构，opkg 可能提示忽略其他架构的内核包。
 
 ## 离线安装
 
@@ -104,6 +115,6 @@ openssl genrsa -out private-key.pem 4096
 ```
 
 1. 在 GitHub 创建仅允许 `Moe` 分支的 `openwrt-signing` 环境，将三个文件的完整文本分别保存为 `OPENWRT_USIGN_KEY`、`OPENWRT_USIGN_PUB` 和 `OPENWRT_APK_KEY`。APK 公钥由发布任务导出。
-2. 复用现有的 R2 凭据 `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` 和变量 `R2_BUCKET`、`R2_PUBLIC_BASE_URL`。允许写入桶内 `openwrt/`，确保该路径能通过 HTTPS 访问并遵守索引缓存头。
-3. 首次可在 `Moe` 上手动运行 **OpenWrt packages** 并勾选 `publish`。设置仓库变量 `PUBLISH_OPENWRT_REPO=true` 后，正式 Release 成功也会自动发布。普通构建不读取签名私钥。
-4. [发布任务](../.github/workflows/openwrt-publish.yml)校验全部压缩包，再签名和验签。先上传版本化软件包，再上传索引、公钥和安装脚本，最后检查公网下载。源目录为 `openwrt/<openwrt-24.10|openwrt-25.12|SNAPSHOT>/<DISTRIB_ARCH>/yumebox/`。`openwrt/feed.json` 列出版本、目标和公钥摘要。发布会拒绝较低构建号或未经迁移的密钥更换。
+2. 在 `Moe` 上手动运行 **OpenWrt packages** 并勾选 `sign`，可下载 `openwrt-feed` 构件检查完整签名源。手动打包不会发布或修改 Release。
+3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，更新 `product.properties` 版本后运行 **Release**。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
+4. 设备通过 `https://github.com/YumeYucca/YumeBox/releases/latest/download` 读取最新正式版。发布后会检查下载地址。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。已发布的不可变 Release 无法追加文件。

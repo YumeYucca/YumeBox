@@ -11,8 +11,8 @@ on:
         required: true
   workflow_dispatch:
     inputs:
-      publish:
-        description: Sign and publish the complete OpenWrt feed from Moe
+      sign:
+        description: Prepare signed feed artifacts on Moe for inspection without publishing
         type: boolean
         default: false
 
@@ -38,6 +38,7 @@ jobs:
       - name: Check routing, feed selection and package inventory
         run: |
           sh -n openwrt/install.sh
+          sh -n openwrt/yumebox/files/yumebox-update
           bash -n openwrt/sign-feed.sh
           node --test openwrt/tests/router.mjs
           python3 openwrt/tests/feed.py
@@ -145,10 +146,9 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  publish:
-    if: inputs.publish && !inputs.version
+  sign:
+    if: inputs.sign || (inputs.full && inputs.version && vars.PUBLISH_OPENWRT_REPO == 'true')
     needs: [plan, openwrt-packages]
     uses: ./.github/workflows/openwrt-publish.yml
     with:
       version: ${{ needs.plan.outputs.version }}
-    secrets: inherit

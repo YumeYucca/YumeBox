@@ -23,6 +23,7 @@ jobs:
     env:
       YUME_VERSION: ${{ inputs.version }}
       TAG: v${{ fromJSON(inputs.version).base }}
+      OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -39,6 +40,26 @@ jobs:
           pattern: 'openwrt-packages-*'
           merge-multiple: true
           path: publish
+      - name: Include the native OpenWrt feed in the same immutable release
+        if: vars.PUBLISH_OPENWRT_REPO == 'true'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: openwrt-feed
+          path: publish
+      - name: Protect existing OpenWrt clients before switching latest
+        if: github.repository == 'YumeYucca/YumeBox'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .id)
+          manifest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$previous/assets?per_page=100" \
+            --jq '.[] | select(.name == "feed.json") | .id')
+          if [[ -n "$manifest" ]]; then
+            test -s publish/feed.json || { echo '::error::The previous release provides a signed OpenWrt feed'; exit 1; }
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$manifest" > previous.json
+            jq -e --slurpfile prev previous.json '.code > $prev[0].code and .keys == $prev[0].keys and
+              (($prev[0].targets - .targets) | length == 0)' publish/feed.json
+          fi
       - name: Prepare repository tools
         run: |
           sudo apt-get update -qq
@@ -156,3 +177,12 @@ jobs:
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "YumeBox $TAG" \
             --notes-file release-notes.md publish/*
           gh release edit "$TAG" --draft=false --latest
+      - name: Check native update URLs
+        if: vars.PUBLISH_OPENWRT_REPO == 'true'
+        shell: bash
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
+          for file in install.sh feed.json key-build.pub public-key.pem Packages.gz Packages.sig \
+            openwrt-25.12-aarch64_cortex-a53.adb SNAPSHOT-x86_64.adb; do
+            curl -fsSL --retry 4 --retry-all-errors "$base/$file" | cmp - "publish/$file"
+          done

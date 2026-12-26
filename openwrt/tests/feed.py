@@ -1,5 +1,7 @@
 """Exercise the complete OpenWrt archive/installer contract without any secrets."""
 from contextlib import chdir
+import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,9 +10,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
-from ci.openwrt_targets import CORES, PACKAGES, bundle, targets
+from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_files, targets
 from openwrt import MACHINES, archive, assemble, check_core, installer, inventory
 from release.assets import release_files
 
@@ -66,7 +69,9 @@ class FeedTest(unittest.TestCase):
                 self.assertFalse(Path(key).exists())
                 self.assertEqual(run('--feed-only').returncode, 0)
                 self.assertEqual(run('--install').returncode, 0)
-                self.assertEqual(conf.read_text().count(arch), 1)
+                expected = ('src/gz yumebox https://example.org/openwrt' if release.startswith('24.')
+                            else f'https://example.org/openwrt/openwrt-25.12-{arch}.adb')
+                self.assertEqual(conf.read_text(), expected + '\n')
                 self.assertIn(' '.join(PACKAGES), Path('calls').read_text().splitlines()[-1])
             Path('etc/openwrt_release').write_bytes(b'DISTRIB_RELEASE=SNAPSHOT\nDISTRIB_ARCH=mips_4kec\n')
             self.assertIn('Unsupported target', run('--check').stderr)
@@ -82,7 +87,52 @@ class FeedTest(unittest.TestCase):
         self.assertEqual({r['core'] for r in ROWS}, set(CORES))
         self.assertEqual({goarch for goarch, _, _ in CORES.values()}, set(MACHINES))
         self.assertEqual({bundle(r, VERSION) for r in ROWS},
-                         {name for name in release_files(VERSION) if '-openwrt-' in name})
+                         {name for name in release_files(VERSION) if name.startswith('YumeBox-openwrt-')})
+        with patch.dict(os.environ, OPENWRT_FEED='false'):
+            base = set(release_files(VERSION))
+        with patch.dict(os.environ, OPENWRT_FEED='true'):
+            assets = release_files(VERSION)
+        self.assertEqual(len(assets), len(set(assets)))
+        self.assertEqual(set(assets) - base, set(feed_files(VERSION)))
+        self.assertLessEqual(len(assets), 1000)
+
+    @unittest.skipUnless(SHELL, 'Requires a POSIX shell')
+    def test_update_only_installed_components(self):
+        src = Path(__file__).resolve().parents[1] / 'yumebox/files/yumebox-update'
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            Path('bin').mkdir()
+            Path('update').write_text(src.read_text().replace('/etc/', './etc/'), newline='\n')
+            for pm, conf, line, apply in [
+                ('opkg', 'etc/opkg/yumebox.conf', 'yumebox - 1.0.0-r1 - 1.0.0-r2', 'upgrade yumebox'),
+                ('apk', 'etc/apk/repositories.d/yumebox.list', 'yumebox-mihomo-alpha-1.0.0-r2 x86_64',
+                 'add --upgrade yumebox-mihomo-alpha'),
+            ]:
+                Path(conf).parent.mkdir(parents=True)
+                Path(conf).write_bytes(b'feed')
+                tool = Path('bin') / pm
+                tool.write_text("""#!/bin/sh
+case "$1" in
+    update) exit "$FAIL" ;;
+    list*) cat pending ;;
+    *) echo "$@" >> applied ;;
+esac
+""", newline='\n')
+                tool.chmod(0o755)
+
+                def run(*args, fail=0):
+                    return subprocess.run([SHELL, '-c', 'PATH=./bin:/usr/bin:/bin sh update "$@"', 'test', *args],
+                                          env=dict(os.environ, FAIL=str(fail)), capture_output=True, text=True)
+
+                Path('pending').write_bytes(b'kernel - 1 - 2\nyumebox-extra-1.0\n')
+                self.assertIn('No YumeBox updates', run('--apply').stdout)
+                Path('pending').write_text(line + '\nother-package - 1 - 2\n', newline='\n')
+                self.assertNotEqual(run('--apply', fail=1).returncode, 0)
+                self.assertIn(line, run().stdout)
+                self.assertFalse(Path('applied').exists())
+                self.assertEqual(run('--apply').returncode, 0)
+                self.assertEqual(Path('applied').read_text().strip(), apply)
+                Path('applied').unlink()
+                Path(conf).unlink()
 
     def test_archive_and_assembly(self):
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
@@ -95,6 +145,11 @@ class FeedTest(unittest.TestCase):
             for row in ROWS:
                 for name in inventory(row, VERSION):
                     (sdk / name).write_bytes(b'fixture')
+                if row['series'] == '24.10':
+                    digest = hashlib.sha256(b'fixture').hexdigest()
+                    records = [f'Filename: {n}\nSHA256sum: {digest}\n\n'
+                               for n in inventory(row, VERSION) if n.endswith('.ipk')]
+                    (sdk / 'Packages').write_text(''.join(records))
                 index = dict(architecture=row['arch'], packages=dict.fromkeys(PACKAGES, '1.2.3-r42'))
                 (sdk / 'index.json').write_text(json.dumps(index))
                 archive(sdk, row, VERSION)
@@ -104,7 +159,12 @@ class FeedTest(unittest.TestCase):
                 archive(sdk, ROWS[0], VERSION)
             public = Path('public')
             assemble(bundles, public, VERSION)
-            self.assertEqual(len(list(public.glob('*/*/yumebox/index.json'))), len(ROWS))
+            self.assertEqual({p.name for p in public.iterdir()},
+                             {n for n in feed_files(VERSION) if n.endswith(('.apk', '.ipk', '.gz'))})
+            records = gzip.decompress((public / 'Packages.gz').read_bytes()).decode()
+            self.assertEqual(records.count('Filename: '), 34)
+            self.assertEqual(records.count('_all.ipk'), 3)
+            self.assertEqual(len(list(public.glob('*.apk'))), 66)
 
     def test_installer(self):
         with tempfile.TemporaryDirectory() as tmp:

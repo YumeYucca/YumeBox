@@ -47,6 +47,27 @@ def bundle(target, version):
     return f"YumeBox-openwrt-{target['series']}-{target['arch']}-v{version['base']}.tar.gz"
 
 
+def feed_packages(row, version):
+    """One canonical copy of each architecture-independent package per series."""
+    revision = f"{version['base']}-r{version['code']}"
+    for name in PACKAGES:
+        native = name == 'yumebox-mihomo-alpha'
+        if not native and row['arch'] != 'x86_64':
+            continue
+        if row['series'] == '24.10':
+            yield f"{name}_{revision}_{row['arch'] if native else 'all'}.ipk"
+        else:
+            yield f"{name}-{revision}-{row['branch']}-{row['arch'] if native else 'noarch'}.apk"
+
+
+def feed_files(version):
+    yield from ('Packages.gz', 'Packages.sig', 'key-build.pub', 'public-key.pem', 'install.sh', 'feed.json')
+    for row in targets():
+        yield from feed_packages(row, version)
+        if row['series'] != '24.10':
+            yield f"{row['branch']}-{row['arch']}.adb"
+
+
 if __name__ == '__main__':
     rows = list(targets(sys.argv[1] == 'full'))
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as f:
