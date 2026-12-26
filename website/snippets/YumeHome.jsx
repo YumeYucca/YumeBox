@@ -34,7 +34,8 @@ export const YumeHome = ({ locale, copy, features }) => {
               </h1>
               <p className="lead">{copy.heroLead}</p>
               <div className="actions">
-                <a href={base + "/download"} className="button button--primary">{copy.download}</a>
+                <a href={base + "/introduction"} className="button button--primary">{copy.docs}</a>
+                <a href={base + "/download"} className="button">{copy.download}</a>
               </div>
             </div>
             <div className="hero__art">
