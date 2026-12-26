@@ -185,7 +185,7 @@ private fun KernelPickerSheet(
     val rows =
         remember(action, screen.kernels, screen.installedKernels) {
             if (download) {
-                screen.kernels.map { KernelItem(it.id, it.name, it.commit, it.sizeBytes) }
+                screen.kernels.map { KernelItem(it.id, it.name, commit = null, sizeBytes = it.sizeBytes) }
             } else {
                 screen.installedKernels
             }
@@ -206,7 +206,7 @@ private fun KernelPickerSheet(
                 is KernelOperation.Batch -> {
                     val verb = if (download) labels.Installing else labels.Uninstalling
                     val name = rows.firstOrNull { it.id == operation.id }?.label ?: operation.id
-                    "$verb $name (${operation.position}/${operation.total})"
+                    if (operation.total > 1) "$verb $name (${operation.position}/${operation.total})" else "$verb $name"
                 }
                 KernelOperation.Select -> labels.ActiveTitle
                 null -> null
@@ -230,13 +230,15 @@ private fun KernelPickerSheet(
                 },
             )
         } else {
-            val bytes = rows.sumOf { if (it.id in selectedIds) it.sizeBytes else 0L }
-            AppText(
-                text = labels.Selection(selectedIds.size, ByteFormatter.format(bytes)),
-                modifier = Modifier.padding(horizontal = UiDp.dp16).padding(bottom = UiDp.dp12),
-                style = AppTheme.type.footnote1,
-                color = GlasmioTheme.colors.content,
-            )
+            if (!download) {
+                val bytes = rows.sumOf { if (it.id in selectedIds) it.sizeBytes else 0L }
+                AppText(
+                    text = labels.Selection(selectedIds.size, ByteFormatter.format(bytes)),
+                    modifier = Modifier.padding(horizontal = UiDp.dp16).padding(bottom = UiDp.dp12),
+                    style = AppTheme.type.footnote1,
+                    color = GlasmioTheme.colors.content,
+                )
+            }
             GlasmioGroupedList {
                 rows.forEachIndexed { index, kernel ->
                     val active = !download && kernel.id == screen.activeKernelId

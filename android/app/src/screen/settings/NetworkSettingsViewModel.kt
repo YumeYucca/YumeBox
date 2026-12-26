@@ -364,7 +364,6 @@ sealed interface KernelOperation {
     data class Batch(val id: String, val position: Int, val total: Int) : KernelOperation
 }
 
-/** The picker shows the archive size for downloads and the installed size for removals. */
 data class KernelItem(
     val id: String,
     val name: String,
