@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {} } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [];
@@ -46,7 +46,7 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			if (path === '/configs') {
 				const managed = values.tun_enabled === '1';
 				const enable = managed || (profileTun && values.tun_enabled !== '0');
-				return { ok: true, json: () => ({ tun: { enable, 'auto-route': enable, 'auto-redirect': managed && redirect } }) };
+				return { ok: true, json: () => ({ tun: { enable, 'auto-route': enable, 'auto-redirect': managed && redirect, ...active } }) };
 			}
 			if (path === '/library') {
 				assert.equal(options.body.get('method'), 'PROFILE');
@@ -99,6 +99,48 @@ test('TUN applies LAN routing without opening proxy ports or saving drafts', asy
 	assert.equal(values.allow_lan, undefined);
 	assert.equal(values.mixed_port, undefined);
 	assert.equal((await call('tun', { tun: '0' })).tunActive, false);
+});
+
+const options = {
+	tun: '1', allowLAN: 'auto', port: '', stack: 'mixed', device: 'yb0', mtu: '1400',
+	strictRoute: '0', dnsHijack: 'any:53,tcp://any:53', routeExclude: '10.0.0.0/8,fc00::/7'
+};
+
+test('TUN options round-trip and only explicit saves change them', async () => {
+	const { call, values } = fixture();
+	const result = await call('save', options);
+	for (const [key, value] of Object.entries(options))
+		assert.equal(result[key], value);
+	assert.equal(values.tun_mtu, '1400');
+	await call('tun', { tun: '0', mtu: '1500' });
+	await call('save', { ...options, tun: 'auto', mtu: '' });
+	assert.equal(values.tun_mtu, '1400');
+	const cleared = await call('save', { ...options, mtu: '', stack: 'auto', strictRoute: 'auto' });
+	assert.equal(cleared.mtu, '');
+	assert.equal(cleared.stack, 'auto');
+	assert.equal(cleared.strictRoute, 'auto');
+});
+
+test('save waits for the requested TUN parameters even when the old interface is ready', async () => {
+	const active = { stack: 'Mixed', device: 'yb0', mtu: 1500 };
+	const { call, values } = fixture({ active });
+	values.tun_enabled = '1';
+	await call('start');
+	await assert.rejects(call('save', options), /not ready/);
+	assert.equal(values.tun_mtu, '');
+	active.mtu = 1400;
+	assert.equal((await call('save', options)).mtu, '1400');
+});
+
+test('failure to enable TUN restores the complete previous parameter set', async () => {
+	const { call, values } = fixture({ routing: false });
+	await call('start');
+	await assert.rejects(call('save', options), /not ready/);
+	assert.equal(values.tun_enabled, 'auto');
+	assert.equal(values.tun_stack, 'auto');
+	assert.equal(values.tun_strict_route, 'auto');
+	for (const key of ['tun_mtu', 'tun_device', 'tun_dns_hijack', 'tun_route_exclude'])
+		assert.equal(values[key], '');
 });
 
 test('TUN rolls back when the API is ready but automatic redirection is missing', async () => {

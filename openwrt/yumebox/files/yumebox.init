@@ -76,6 +76,7 @@ routing_ready() {
 # when all controls follow the profile, or edit the stored subscription.
 stage_profile() {
 	local tun_enabled allow_lan mixed_port device=""
+	local stack=auto name="" mtu="" strict=auto hijack="" exclude=""
 	config_get tun_enabled main tun_enabled auto
 	config_get allow_lan main allow_lan auto
 	config_get mixed_port main mixed_port ""
@@ -96,8 +97,23 @@ stage_profile() {
 		device=$(lan_device) && [ -n "$device" ] && [ "$device" != lo ] || {
 			fail 'Cannot determine the OpenWrt LAN device for TUN.'; return 1
 		}
+		config_get stack main tun_stack auto
+		config_get name main tun_device ""
+		config_get mtu main tun_mtu ""
+		config_get strict main tun_strict_route auto
+		config_get hijack main tun_dns_hijack ""
+		config_get exclude main tun_route_exclude ""
+		case "$stack" in auto|mips|system|mixed|gvisor) ;; *) return 1 ;; esac
+		case "$strict" in auto|1|0) ;; *) return 1 ;; esac
+		case "$name" in lo|.|..|"$device"|*[!a-zA-Z0-9_.-]*|????????????????*) return 1 ;; esac
+		case "$mtu" in
+			"") ;;
+			[1-9][0-9][0-9][0-9]) [ "$mtu" -ge 1280 ] && [ "$mtu" -le 9000 ] || return 1 ;;
+			*) return 1 ;;
+		esac
 	fi
 	YB_TUN="$tun_enabled" YB_DEVICE="$device" YB_LAN="$allow_lan" YB_PORT="$mixed_port" \
+	YB_STACK="$stack" YB_NAME="$name" YB_MTU="$mtu" YB_STRICT="$strict" YB_HIJACK="$hijack" YB_EXCLUDE="$exclude" \
 		"$CORE" yq eval-all --yaml-fix-merge-anchor-to-spec -e -p=yaml -o=yaml '
 			[.] | select(length == 1) | .[0] | select(kind == "map") | explode(.) |
 			with(select(strenv(YB_TUN) != "auto"); .tun.enable = (strenv(YB_TUN) == "1")) |
@@ -106,7 +122,16 @@ stage_profile() {
 				.tun.auto-redirect = true |
 				.tun.auto-detect-interface = true |
 				.tun.include-interface = ["lo", strenv(YB_DEVICE)] |
-				del(.tun.exclude-interface)
+				del(.tun.exclude-interface) |
+				# Use Desktop defaults only for missing fields. Empty inputs inherit the profile.
+				with(select(.tun.stack == null); .tun.stack = "mips") |
+				with(select(.tun.strict-route == null); .tun.strict-route = false) |
+				with(select(strenv(YB_STACK) != "auto"); .tun.stack = strenv(YB_STACK)) |
+				with(select(strenv(YB_NAME) != ""); .tun.device = strenv(YB_NAME)) |
+				with(select(strenv(YB_MTU) != ""); .tun.mtu = (strenv(YB_MTU) | tonumber)) |
+				with(select(strenv(YB_STRICT) != "auto"); .tun.strict-route = (strenv(YB_STRICT) == "1")) |
+				with(select(strenv(YB_HIJACK) != ""); .tun.dns-hijack = (strenv(YB_HIJACK) | split(","))) |
+				with(select(strenv(YB_EXCLUDE) != ""); .tun.route-exclude-address = (strenv(YB_EXCLUDE) | split(",")))
 			) |
 			with(select(strenv(YB_LAN) != "auto"); .allow-lan = (strenv(YB_LAN) == "1")) |
 			with(select(strenv(YB_PORT) != ""); .mixed-port = (strenv(YB_PORT) | tonumber))

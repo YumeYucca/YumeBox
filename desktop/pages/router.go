@@ -22,6 +22,8 @@ import (
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/settings"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -32,7 +34,10 @@ type Router struct {
 	Call            func(string, Settings, func(*RouterStatus, bool))
 }
 
-type Settings struct{ Tun, LAN, Port, Subscription, ID, Name, Content string }
+type Settings struct {
+	Tun, LAN, Port, Subscription, ID, Name, Content          string
+	Stack, Device, MTU, StrictRoute, DNSHijack, RouteExclude string
+}
 type RouterStatus struct {
 	Library *ProfileLibrary
 	Settings
@@ -48,6 +53,9 @@ type routerView struct {
 	message                      *ui.Signal[string]
 	failure                      *ui.Signal[string]
 	tun, lan, port, subscription *ui.Signal[string]
+	tunExpanded                  *ui.Signal[bool]
+	stack, device, mtu, strict   *ui.Signal[string]
+	hijack, exclude              *ui.Signal[string]
 	view                         *ui.Context
 	sync                         func(bool)
 }
@@ -55,12 +63,40 @@ type routerView struct {
 func newRouter(host *Router, sync func(bool)) *routerView {
 	return &routerView{editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
 		busy: ui.NewSignal(false), message: ui.NewSignal(""), failure: ui.NewSignal(""),
+		tunExpanded: ui.NewSignal(false), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
+		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
 }
 
 func (r *routerView) locked() bool { return r.busy.Get() || !r.state.Get().Writable }
 
 func (r *routerView) run(action string) { r.execute(action, Settings{}) }
+
+func (r *routerView) readTunnel(draft *Settings) string {
+	mtu, err := settings.ParseMTU(r.mtu.Peek())
+	if err != nil {
+		return err.Error()
+	}
+	name := strings.TrimSpace(r.device.Peek())
+	if len(name) > 15 || name == "lo" || name == "." || name == ".." ||
+		strings.Trim(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != "" {
+		return "网卡名称最多 15 位，可用字母、数字、点、下划线和连字符。"
+	}
+	t := model.TunnelSettings{Stack: r.stack.Peek(), MTU: mtu, DNSHijack: r.hijack.Peek(), RouteExclude: r.exclude.Peek()}
+	if t.Stack == "auto" {
+		t.Stack = model.Defaults().Tunnel.Stack
+	}
+	if err := t.Validate(); err != nil {
+		return err.Error()
+	}
+	draft.Stack, draft.Device, draft.StrictRoute = r.stack.Peek(), name, r.strict.Peek()
+	if mtu != 0 {
+		draft.MTU = strconv.Itoa(mtu)
+	}
+	draft.DNSHijack = strings.Join(model.NetworkList(t.DNSHijack), ",")
+	draft.RouteExclude = strings.Join(model.NetworkList(t.RouteExclude), ",")
+	return ""
+}
 
 func (r *routerView) execute(action string, draft Settings) {
 	if r.busy.Peek() {
@@ -87,6 +123,13 @@ func (r *routerView) execute(action string, draft Settings) {
 				return
 			}
 			draft.Port = strconv.FormatUint(n, 10)
+		}
+		if draft.Tun == "1" {
+			if problem := r.readTunnel(&draft); problem != "" {
+				r.tunExpanded.Set(true)
+				r.failure.Set(problem)
+				return
+			}
 		}
 	}
 	r.busy.Set(true)
@@ -118,6 +161,12 @@ func (r *routerView) execute(action string, draft Settings) {
 			if action == "status" || action == "save" {
 				r.lan.Set(result.LAN)
 				r.port.Set(result.Port)
+				r.stack.Set(result.Stack)
+				r.device.Set(result.Device)
+				r.mtu.Set(result.MTU)
+				r.strict.Set(result.StrictRoute)
+				r.hijack.Set(result.DNSHijack)
+				r.exclude.Set(result.RouteExclude)
 			}
 			if action == "status" || action == "save" || action == "tun" {
 				r.tun.Set(result.Tun)
@@ -211,6 +260,33 @@ func (r *routerView) settings(pal *dashboard.Palette) {
 			})
 		}
 		choice(false, "虚拟网卡 (TUN)", "开启后，路由器本机和以它为网关的 LAN 设备按配置分流。", r.tun)
+		ui.Show(func() bool { return r.tun.Get() == "1" }, func() {
+			dashboard.SettingRow(pal, true, "TUN 参数", "留空沿用配置或内核默认值。", func() {
+				ui.Button(func() string {
+					if r.tunExpanded.Get() {
+						return "收起"
+					}
+					return "展开"
+				}).OnClick(func() { r.tunExpanded.Set(!r.tunExpanded.Peek()) })
+			})
+			ui.Show(r.tunExpanded, func() {
+				input := func(label, hint string, value *ui.Signal[string], width float32) {
+					dashboard.SettingRow(pal, true, label, "", func() {
+						ui.TextInput(value).Label(label).Placeholder(hint).Disabled(r.locked).Style(s.Width(width), s.MaxWidth(s.Fill), s.Height(32))
+					})
+				}
+				dashboard.SettingRow(pal, true, "协议栈", "", func() {
+					ui.SelectNamed(r.stack, []string{"auto", "mips", "gvisor", "mixed", "system"}, func(v string) string {
+						return map[string]string{"auto": "跟随配置", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
+					}).Label("协议栈").Disabled(r.locked).Style(s.Width(132))
+				})
+				input("网卡名称", "跟随配置", r.device, 132)
+				input("MTU", "1280–9000", r.mtu, 132)
+				choice(true, "严格路由", "", r.strict)
+				input("DNS 劫持", "any:53, tcp://any:53", r.hijack, 218)
+				input("排除路由", "10.0.0.0/8, fc00::/7", r.exclude, 218)
+			})
+		})
 		choice(true, "允许局域网连接", "允许局域网设备手动连接代理端口。", r.lan)
 		dashboard.SettingRow(pal, true, "混合端口", "", func() {
 			ui.TextInput(r.port).Label("混合端口").Placeholder("跟随配置").Disabled(r.locked).Style(s.Width(132), s.Height(32))

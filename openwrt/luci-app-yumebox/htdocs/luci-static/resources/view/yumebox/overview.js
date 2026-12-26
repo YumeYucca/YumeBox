@@ -90,8 +90,22 @@ async function state() {
 		tunActive: await tunRouting(config?.tun, tun).catch(() => false),
 		writable: !!L.hasViewPermission(), running,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
-		tun, allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
+		tun, allowLAN: values.allow_lan || 'auto', port: values.mixed_port || '',
+		stack: values.tun_stack || 'auto', device: values.tun_device || '', mtu: values.tun_mtu || '',
+		strictRoute: values.tun_strict_route || 'auto', dnsHijack: values.tun_dns_hijack || '',
+		routeExclude: values.tun_route_exclude || ''
 	};
+}
+
+function networkValues(settings, includeTunnel) {
+	const values = { tun_enabled: settings.tun, allow_lan: settings.allowLAN, mixed_port: settings.port };
+	if (includeTunnel)
+		Object.assign(values, {
+			tun_stack: settings.stack, tun_device: settings.device, tun_mtu: settings.mtu,
+			tun_strict_route: settings.strictRoute, tun_dns_hijack: settings.dnsHijack,
+			tun_route_exclude: settings.routeExclude
+		});
+	return values;
 }
 
 async function reload(action) {
@@ -100,7 +114,15 @@ async function reload(action) {
 		throw new Error('Service action failed');
 }
 
-async function waitForService(enabled, tun) {
+// A live TUN from the previous instance can still answer during a settings change.
+function matchesTunnel(active, saved) {
+	return (!saved.tun_device || active.device === saved.tun_device) &&
+		(!saved.tun_mtu || active.mtu === Number(saved.tun_mtu)) &&
+		(!saved.tun_stack || saved.tun_stack === 'auto' || active.stack?.toLowerCase() === saved.tun_stack) &&
+		(!saved.tun_strict_route || saved.tun_strict_route === 'auto' || !!active['strict-route'] === (saved.tun_strict_route === '1'));
+}
+
+async function waitForService(enabled, tun, saved = {}) {
 	// Poll quickly on normal reloads and allow slow routers time to create
 	// the device, load providers and apply fw4 rules on a cold start.
 	const attempts = enabled && tun === '1' ? 48 : 24;
@@ -116,7 +138,7 @@ async function waitForService(enabled, tun) {
 				if (tun === '1' || tun === '0') {
 					const config = await api('/configs');
 					const applied = tun === '1' ? await tunRouting(config.tun, tun) : config.tun?.enable === false;
-					if (!applied)
+					if (!applied || (tun === '1' && !matchesTunnel(config.tun, saved)))
 						continue;
 				}
 			} catch (_) { continue; }
@@ -140,20 +162,17 @@ async function router(action, settings) {
 
 	// Power controls must not save an unfinished subscription or network edit.
 	const enabled = action === 'start' || (action !== 'stop' && before.enabled);
-	const values = action === 'tun' ? { tun_enabled: settings.tun } : action === 'save' ? {
-		tun_enabled: settings.tun, allow_lan: settings.allowLAN,
-		mixed_port: settings.port
-	} : { enabled: enabled ? '1' : '0' };
+	const includeTunnel = action === 'save' && settings.tun === '1' && settings.stack != null;
+	const values = action === 'tun' ? { tun_enabled: settings.tun } : action === 'save'
+		? networkValues(settings, includeTunnel) : { enabled: enabled ? '1' : '0' };
 	await set(service, 'main', values);
 	await commit(service);
 	try {
 		await reload('reload');
-		await waitForService(enabled, values.tun_enabled ?? before.tun);
+		await waitForService(enabled, values.tun_enabled ?? before.tun, values);
 	} catch (err) {
-		const restore = action === 'tun' ? { tun_enabled: before.tun } : action === 'save' ? {
-			tun_enabled: before.tun, allow_lan: before.allowLAN,
-			mixed_port: before.port
-		} : { enabled: before.enabled ? '1' : '0' };
+		const restore = action === 'tun' ? { tun_enabled: before.tun } : action === 'save'
+			? networkValues(before, includeTunnel) : { enabled: before.enabled ? '1' : '0' };
 		await set(service, 'main', restore);
 		await commit(service);
 		await reload('reload');

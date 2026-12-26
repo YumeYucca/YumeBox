@@ -131,6 +131,54 @@ func TestRouterUsesLocalService(t *testing.T) {
 	}
 }
 
+func TestRouterTunnelSettings(t *testing.T) {
+	current := Settings{
+		Tun: "1", LAN: "auto", Stack: "mixed", Device: "yb0", MTU: "1400", StrictRoute: "0",
+		DNSHijack: "any:53，tcp://any:53", RouteExclude: "10.0.0.0/8, fc00::/7",
+	}
+	var saved Settings
+	host := &Router{Call: func(action string, draft Settings, done func(*RouterStatus, bool)) {
+		if action == "save" {
+			saved, current = draft, draft
+		}
+		done(&RouterStatus{Configured: true, Writable: true, Settings: current}, false)
+	}}
+	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 960)
+	defer v.Close()
+	awaitPanelText(t, v, "启动")
+	panelClick(t, v, "首页")
+	panelClick(t, v, "设置")
+	awaitPanelText(t, v, "TUN 参数")
+	if _, ok := v.Find("MTU"); ok {
+		t.Fatal("TUN options should be collapsed initially")
+	}
+	panelClick(t, v, "展开")
+	for _, label := range []string{"协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由"} {
+		awaitPanelText(t, v, label)
+	}
+	panelClick(t, v, "保存并应用")
+	awaitPanelText(t, v, "已保存设置")
+	if saved.Stack != "mixed" || saved.Device != "yb0" || saved.MTU != "1400" || saved.StrictRoute != "0" ||
+		saved.DNSHijack != "any:53,tcp://any:53" || saved.RouteExclude != "10.0.0.0/8,fc00::/7" {
+		t.Fatalf("unexpected tunnel options: %+v", saved)
+	}
+	panelClick(t, v, "收起")
+	current.MTU = "1279"
+	panelClick(t, v, "刷新")
+	panelClick(t, v, "保存并应用")
+	awaitPanelText(t, v, "TUN MTU 范围为 1280–9000")
+	if saved.MTU != "1400" {
+		t.Fatal("invalid MTU reached LuCI")
+	}
+	v.Resize(390, 844)
+	v.Advance(time.Second)
+	awaitPanelText(t, v, "严格路由")
+	panelClick(t, v, "收起")
+	if _, ok := v.Find("MTU"); ok {
+		t.Fatal("TUN parameters stayed open on a narrow screen")
+	}
+}
+
 func TestRouterProfileLibrary(t *testing.T) {
 	lib, err := DecodeLibrary(`{"Active":"a","Profiles":[{"ID":"a","Name":"Local"},{"ID":"b","Name":"example.org","Title":"base64:VGVzdA==","Remote":true,"Total":10737418240,"Download":3221225472}]}`)
 	if err != nil || len(lib.Profiles) != 2 || !lib.remote["b"] || lib.Profiles[1].Name != "Test" {

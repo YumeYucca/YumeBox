@@ -21,6 +21,12 @@ lan_device() { printf '%s\n' "${test_device-br-home.20}"; }
 config_get() {
 	case "$3" in
 		tun_enabled) tun_enabled=${test_tun:-$4} ;;
+		tun_stack) stack=${test_stack:-$4} ;;
+		tun_device) name=${test_name:-$4} ;;
+		tun_mtu) mtu=${test_mtu:-$4} ;;
+		tun_strict_route) strict=${test_strict:-$4} ;;
+		tun_dns_hijack) hijack=${test_hijack:-$4} ;;
+		tun_route_exclude) exclude=${test_exclude:-$4} ;;
 		allow_lan) allow_lan=${test_lan:-$4} ;;
 		mixed_port) mixed_port=${test_port:-$4} ;;
 		*) return 1 ;;
@@ -45,6 +51,7 @@ test_tun=1
 reload_service
 "$CORE" yq -e '
 	.tun.enable == true and .tun.auto-route == true and .tun.auto-redirect == true and
+	.tun.stack == "mips" and .tun.strict-route == false and .tun.mtu == null and .tun.device == null and
 	.tun.auto-detect-interface == true and (.tun.include-interface | join(",")) == "lo,br-home.20" and
 	(has("dns") | not) and (has("ipv6") | not) and (has("rule-providers") | not) and
 	(.tun | has("dns-mode") | not) and (.tun | has("route-exclude-address-set") | not) and
@@ -84,6 +91,9 @@ tun:
   auto-detect-interface: false
   exclude-interface: [br-lan]
   stack: system
+  device: profile0
+  mtu: 1492
+  strict-route: true
   dns-mode: disabled
   dns-hijack: ["tcp://any:53"]
   route-exclude-address: [10.0.0.0/8]
@@ -102,11 +112,37 @@ cmp "$work/original" "$DATA/profile.yaml"
 	.tun.auto-route and .tun.auto-redirect and .tun.auto-detect-interface and
 	(.tun.include-interface | join(",")) == "lo,br-lan" and .tun.exclude-interface == null and
 	.tun.stack == "system" and .tun.route-exclude-address[0] == "10.0.0.0/8" and
+	.tun.strict-route == true and .tun.device == "profile0" and .tun.mtu == 1492 and
 	.tun.dns-mode == "disabled" and .tun.dns-hijack[0] == "tcp://any:53" and
 	.dns.enhanced-mode == "fake-ip" and .dns.nameserver[0] == "192.168.1.1" and
 	.ipv6 == false and .allow-lan == false and (.rule-providers | length) == 1 and
 	.rule-providers.local.payload[0] == "10.1.0.0/16" and .rules[0] == "RULE-SET,local,DIRECT"
 ' "$RUN/config.yaml" >/dev/null
+
+# Explicit parameters apply only to the running TUN copy.
+test_stack=mixed test_name=yb0 test_mtu=1400 test_strict=0 \
+	test_hijack='any:53,tcp://any:53' test_exclude='192.168.0.0/16,fc00::/7' reload_service
+"$CORE" yq -e '
+	.tun.stack == "mixed" and .tun.mtu == 1400 and .tun.device == "yb0" and .tun.strict-route == false and
+	(.tun.dns-hijack | join(",")) == "any:53,tcp://any:53" and
+	(.tun.route-exclude-address | join(",")) == "192.168.0.0/16,fc00::/7" and
+	.tun.auto-route and .tun.auto-redirect and .ipv6 == false
+' "$RUN/config.yaml" >/dev/null
+cmp "$work/original" "$DATA/profile.yaml"
+cp "$RUN/config.yaml" "$work/previous"
+for test_mtu in 1279 9001 001280 bad; do
+	if reload_service 2>/dev/null; then exit 1; fi
+done
+unset test_mtu
+for test_name in lo br-lan 'bad name' '0123456789abcdef'; do
+	if reload_service 2>/dev/null; then exit 1; fi
+done
+unset test_name
+if test_stack=unknown reload_service 2>/dev/null; then exit 1; fi
+if test_strict=yes reload_service 2>/dev/null; then exit 1; fi
+cmp "$work/previous" "$RUN/config.yaml"
+test_stack=mixed test_mtu=1400 test_tun=auto reload_service
+cmp "$work/original" "$RUN/config.yaml"
 
 # Disabling the resolver in the original profile must also survive explicit TUN.
 printf 'dns: {enable: false}\n' > "$work/custom"

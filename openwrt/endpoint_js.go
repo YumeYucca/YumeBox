@@ -52,17 +52,29 @@ func init() {
 				finish(nil, true)
 				return nil
 			}
+			value := func(key, fallback string) string {
+				if field := v.Get(key); field.Type() == js.TypeString && field.String() != "" {
+					return field.String()
+				}
+				return fallback
+			}
 			finish(&pages.RouterStatus{
 				Library:  library,
 				Writable: v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
 				TunActive: v.Get("tunActive").Truthy(),
-				Settings:  pages.Settings{Tun: v.Get("tun").String(), LAN: v.Get("allowLAN").String(), Port: v.Get("port").String()},
+				Settings: pages.Settings{
+					Tun: value("tun", "auto"), LAN: value("allowLAN", "auto"), Port: value("port", ""),
+					Stack: value("stack", "auto"), Device: value("device", ""), MTU: value("mtu", ""),
+					StrictRoute: value("strictRoute", "auto"), DNSHijack: value("dnsHijack", ""), RouteExclude: value("routeExclude", ""),
+				},
 			}, false)
 			return nil
 		})
 		reject = js.FuncOf(func(js.Value, []js.Value) any { defer release(); finish(nil, true); return nil })
 		parent.Call("yumeboxRouter", action, map[string]any{
 			"id": settings.ID, "name": settings.Name, "content": settings.Content, "subscription": settings.Subscription, "tun": settings.Tun, "allowLAN": settings.LAN, "port": settings.Port,
+			"stack": settings.Stack, "device": settings.Device, "mtu": settings.MTU,
+			"strictRoute": settings.StrictRoute, "dnsHijack": settings.DNSHijack, "routeExclude": settings.RouteExclude,
 		}).Call("then", done, reject)
 	}
 }
