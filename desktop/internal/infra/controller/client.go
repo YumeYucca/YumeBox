@@ -30,6 +30,7 @@ import (
 	"net/url"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
@@ -59,6 +60,7 @@ type Client struct {
 	secret   string
 	csrf     string
 	client   *http.Client
+	lastRows atomic.Int32
 }
 
 // New creates a client for an explicit HTTP(S) controller endpoint.
@@ -161,6 +163,8 @@ func (c *Client) authorize(req *http.Request) {
 	}
 }
 
+const maxResponseSize = 16 << 20
+
 func (c *Client) request(ctx context.Context, method, path string, body []byte, out any) error {
 	// Respect longer caller deadlines (e.g. 30-45s reloads/provider updates),
 	// while bounding calls that pass a context without a deadline.
@@ -202,13 +206,13 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20+1))
-	if err != nil || len(data) > 16<<20 {
-		return errors.New("无法读取控制器响应，请检查接口地址")
-	}
-	if metrics, ok := out.(*traffic.Metrics); runtime.GOOS == "js" && ok && len(data) >= 32<<10 {
-		err = decodeConnections(ctx, data, metrics)
+	if metrics, ok := out.(*traffic.Metrics); runtime.GOOS == "js" && ok {
+		err = c.decodeConnections(ctx, resp.Body, resp.ContentLength, metrics)
 	} else {
+		data, readErr := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize+1))
+		if readErr != nil || len(data) > maxResponseSize {
+			return errors.New("无法读取控制器响应，请检查接口地址")
+		}
 		err = json.Unmarshal(data, out)
 	}
 	if err != nil {

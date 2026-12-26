@@ -18,7 +18,6 @@
 package controller
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,11 +29,15 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 )
 
-// Decode one record at a time. A full Unmarshal validates the entire array
-// before decoding it, monopolizing the browser's event loop on large snapshots.
-func decodeConnections(ctx context.Context, data []byte, out *traffic.Metrics) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
+// Decode directly from Fetch so each poll avoids buffering and copying the
+// entire body before the browser gets its first chance to handle input.
+func (c *Client) decodeConnections(ctx context.Context, body io.Reader, length int64, out *traffic.Metrics) error {
+	limited := &io.LimitedReader{R: body, N: maxResponseSize + 1}
+	dec := json.NewDecoder(limited)
 	invalid := errors.New("invalid connections snapshot")
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 		return invalid
 	}
@@ -65,7 +68,14 @@ func decodeConnections(ctx context.Context, data []byte, out *traffic.Metrics) e
 			if token != json.Delim('[') {
 				return invalid
 			}
-			rows := make([]connection.Record, 0, min(4096, len(data)/512))
+			// LuCI usually has no Content-Length. Use the last row count
+			// with a little headroom, never the previous snapshot's storage.
+			hint := 0
+			if dec.More() {
+				n := int(c.lastRows.Load())
+				hint = min(4096, max(n+n/8, int(length/512)))
+			}
+			rows := make([]connection.Record, 0, hint)
 			for dec.More() {
 				if len(rows)%8 == 0 && time.Now().After(deadline) {
 					// Gosched alone cannot give control back to JavaScript.
@@ -96,12 +106,13 @@ func decodeConnections(ctx context.Context, data []byte, out *traffic.Metrics) e
 	if token, err := dec.Token(); err != nil || token != json.Delim('}') {
 		return invalid
 	}
-	if _, err := dec.Token(); err != io.EOF {
+	if _, err := dec.Token(); err != io.EOF || limited.N == 0 {
 		return invalid
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	c.lastRows.Store(int32(len(snapshot.Connections)))
 	*out = snapshot
 	return nil
 }

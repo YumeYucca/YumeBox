@@ -18,8 +18,11 @@
 package connection
 
 import (
+	"bytes"
 	"fmt"
+	"net"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +54,28 @@ func TestViewSearch(t *testing.T) {
 		t.Run(tc.query, func(t *testing.T) {
 			assertViewIDs(t, View(records, tc.query, Order{Column: Host}), tc.want)
 		})
+	}
+}
+
+func TestViewSearchFormatting(t *testing.T) {
+	for _, host := range []string{"", "A.EXAMPLE", "2001:db8::1", "fe80::a%wlan0", strings.Repeat("a", 100)} {
+		for _, port := range []string{"", "443"} {
+			var r Record
+			r.Metadata.DstIP, r.Metadata.DstPort = host, port
+			want := host
+			if host != "" && port != "" {
+				want = net.JoinHostPort(host, port)
+			}
+			if r.Destination() != want || !bytes.Contains(r.appendSearchText(nil), []byte(" "+want+" ")) {
+				t.Fatalf("destination %q, want %q", r.Destination(), want)
+			}
+		}
+	}
+	for _, input := range []string{"plain.host", "Proxy 東京 ÄBC", "XKELVIN", "Àİ字", "a\xffB"} {
+		want := bytes.ToLower([]byte(input))
+		if !containsTerm([]byte(input), want) {
+			t.Fatalf("case folding changed for %q", input)
+		}
 	}
 }
 

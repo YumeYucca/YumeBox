@@ -20,9 +20,10 @@ package connection
 import (
 	"bytes"
 	"cmp"
-	"net"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 type Record struct {
@@ -38,6 +39,12 @@ type Record struct {
 }
 
 func (c *Record) Destination() string {
+	var buf [64]byte
+	return string(c.appendDestination(buf[:0]))
+}
+
+// Append in net.JoinHostPort form so searches can reuse one buffer for all rows.
+func (c *Record) appendDestination(dst []byte) []byte {
 	host, port := c.Metadata.DestinationIP, c.Metadata.DestinationPort
 	if host == "" {
 		host = c.Metadata.DstIP
@@ -48,10 +55,18 @@ func (c *Record) Destination() string {
 	if host == "" {
 		host = c.Metadata.Host
 	}
-	if host != "" && port != "" {
-		return net.JoinHostPort(host, port)
+	if host == "" || port == "" {
+		return append(dst, host...)
 	}
-	return host
+	if strings.Contains(host, ":") {
+		dst = append(dst, '[')
+		dst = append(dst, host...)
+		dst = append(dst, ']')
+	} else {
+		dst = append(dst, host...)
+	}
+	dst = append(dst, ':')
+	return append(dst, port...)
 }
 
 func (c *Record) Host() string {
@@ -97,7 +112,8 @@ func (c *Record) appendSearchText(dst []byte) []byte {
 		}
 		dst = append(dst, name...)
 	}
-	for _, field := range [...]string{c.Destination(), m.SniffHost, m.InboundName, m.Type, m.RemoteDestination, c.Rule, c.RulePayload} {
+	dst = c.appendDestination(append(dst, ' '))
+	for _, field := range [...]string{m.SniffHost, m.InboundName, m.Type, m.RemoteDestination, c.Rule, c.RulePayload} {
 		dst = append(dst, ' ')
 		dst = append(dst, field...)
 	}
@@ -105,12 +121,37 @@ func (c *Record) appendSearchText(dst []byte) []byte {
 }
 
 func containsTerm(text, term []byte) bool {
-	for _, b := range text {
-		if b >= 0x80 || ('A' <= b && b <= 'Z') {
-			return bytes.Contains(bytes.ToLower(text), term)
+	for i, b := range text {
+		if b >= utf8.RuneSelf || ('A' <= b && b <= 'Z') {
+			text = lowerSearchText(text, i)
+			break
 		}
 	}
 	return bytes.Contains(text, term)
+}
+
+func lowerSearchText(text []byte, i int) []byte {
+	// Only the scratch buffer is mutable. Fall back for width-changing
+	// mappings (e.g. Kelvin sign to k) and invalid UTF-8.
+	for i < len(text) {
+		if b := text[i]; b < utf8.RuneSelf {
+			if 'A' <= b && b <= 'Z' {
+				text[i] += 'a' - 'A'
+			}
+			i++
+			continue
+		}
+		r, size := utf8.DecodeRune(text[i:])
+		lower := unicode.ToLower(r)
+		if utf8.RuneLen(lower) != size {
+			return bytes.ToLower(text)
+		}
+		if lower != r {
+			utf8.EncodeRune(text[i:], lower)
+		}
+		i += size
+	}
+	return text
 }
 
 // View sorts a separate index so searches and column clicks never mutate a
