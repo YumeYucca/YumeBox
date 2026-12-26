@@ -122,7 +122,7 @@ func (a *workspace) tick(now time.Time) {
 				a.failures = 0
 				a.metrics.Set(next)
 				if a.tray != nil {
-					a.tray.SetToolTip("YumeBox · ↑ " + formatBytes(next.Up) + "/s   ↓ " + formatBytes(next.Down) + "/s")
+					a.tray.SetToolTip("YumeBox · ↑ " + traffic.FormatBytes(next.Up) + "/s   ↓ " + traffic.FormatBytes(next.Down) + "/s")
 				}
 				return
 			}

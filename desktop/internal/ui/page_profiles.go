@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -109,7 +110,7 @@ func (a *workspace) profileSummary(pal *palette, p profile.Profile, source strin
 	used := p.Upload + p.Download
 	remaining := max(0, p.Total-used)
 	ratio := min(1, max(0, float64(used)/float64(p.Total)))
-	scale, unit := byteScale(p.Total)
+	scale, unit := traffic.ByteScale(p.Total)
 	precision := 2
 	if scale == 1 {
 		precision = 0

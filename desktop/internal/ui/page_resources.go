@@ -24,6 +24,7 @@ import (
 	"slices"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/geo"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -93,7 +94,7 @@ func (a *workspace) resourcesPage(pal *palette) {
 			case err != nil || !info.Mode().IsRegular() || info.Size() == 0:
 				file.problem = "不可用"
 			default:
-				file.size = formatBytes(info.Size())
+				file.size = traffic.FormatBytes(info.Size())
 			}
 			files = append(files, file)
 		}

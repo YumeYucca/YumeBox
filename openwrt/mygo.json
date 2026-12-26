@@ -1,0 +1,7 @@
+{
+  "name": "YumeBox · OpenWrt",
+  "slug": "yumebox-openwrt",
+  "identifier": "com.github.yumeyucca.yumebox.openwrt",
+  "license": "AGPL-3.0-only",
+  "icon": "../desktop/resources/icon.png"
+}

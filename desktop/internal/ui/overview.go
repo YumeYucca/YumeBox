@@ -25,8 +25,6 @@ import (
 const (
 	homeSectionPadding = 14
 	homeSectionGap     = 10
-	homeDotPitch       = 9
-	homeDotDiameter    = 5
 )
 
 func homeSectionHeader() ui.Element {

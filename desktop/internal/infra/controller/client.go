@@ -28,6 +28,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"runtime"
 	"strings"
 	"time"
 
@@ -118,6 +119,11 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
 	if err != nil {
 		return errors.New("控制器地址无效")
+	}
+	if runtime.GOOS == "js" {
+		// Fetch follows redirects before http.Client can apply CheckRedirect.
+		req.Header.Set("js.fetch:redirect", "error")
+		req.Header.Set("js.fetch:credentials", "omit")
 	}
 	if c.secret != "" {
 		req.Header.Set("Authorization", "Bearer "+c.secret)

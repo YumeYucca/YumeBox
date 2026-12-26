@@ -1,0 +1,7 @@
+{
+  "name": "YumeBox · Web",
+  "slug": "yumebox-web",
+  "identifier": "com.github.yumeyucca.yumebox.web",
+  "license": "AGPL-3.0-only",
+  "icon": "../desktop/resources/icon.png"
+}

@@ -15,21 +15,12 @@
 //
 // Copyright (c)  YumeYucca 2025 - Present
 
-package ui
+package main
 
-import "fmt"
+import "github.com/YumeYucca/YumeBox/desktop/pages"
 
-func formatBytes(n int64) string {
-	scale, unit := byteScale(n)
-	return fmt.Sprintf("%.1f %s", float64(n)/scale, unit)
-}
+var endpoint = "http://openwrt.lan:9090"
 
-func byteScale(n int64) (float64, string) {
-	units := [...]string{"B", "KiB", "MiB", "GiB", "TiB"}
-	i, scale := 0, 1.0
-	for i < len(units)-1 && float64(n) >= 1024*scale {
-		i++
-		scale *= 1024
-	}
-	return scale, units[i]
+func main() {
+	pages.Run("OpenWrt", endpoint)
 }

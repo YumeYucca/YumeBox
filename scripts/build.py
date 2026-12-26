@@ -12,6 +12,7 @@ TARGETS = {
     'linux': 'linux/amd64,linux/arm64',
     'macos': 'darwin/amd64,darwin/arm64',
 }
+PAGES = ('openwrt', 'webpage')
 for system in ('windows', 'linux'):
     for target in TARGETS[system].split(','):
         TARGETS[target.replace('/', '-')] = target
@@ -43,12 +44,16 @@ def android(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('target', choices=['android', *TARGETS, 'all'])
+    parser.add_argument('target', choices=['android', *TARGETS, *PAGES, 'all'])
     parser.add_argument('--variant', choices=['debug', 'release'], default='release')
     parser.add_argument('--builtin', action='store_true', help='bundle Geo in the APK')
     parser.add_argument('--channel', choices=['pr', 'nightly', 'stable'], help='Android CI update and APK naming policy')
     parser.add_argument('--prepared', action='store_true', help='reuse Android native build outputs')
     args = parser.parse_args()
+    if args.target in PAGES:
+        subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
+                       cwd=ROOT / args.target, check=True)
+        return
     if args.target in ('android', 'all'):
         android(args)
     if args.target != 'android':

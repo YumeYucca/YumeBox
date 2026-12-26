@@ -63,9 +63,9 @@ func (f connectionField) value(c *connection.Record) string {
 	case connection.Rule:
 		return c.Rule
 	case connection.Upload:
-		return formatBytes(c.Upload)
+		return traffic.FormatBytes(c.Upload)
 	default:
-		return formatBytes(c.Download)
+		return traffic.FormatBytes(c.Download)
 	}
 }
 
@@ -384,9 +384,9 @@ func (a *workspace) connectionTraffic(pal *palette, active bool) {
 					total, speed = c.Download, c.DownloadRate
 				}
 				if rate {
-					return formatBytes(speed) + "/s"
+					return traffic.FormatBytes(speed) + "/s"
 				}
-				return formatBytes(total)
+				return traffic.FormatBytes(total)
 			}
 			label := "累计上传"
 			if down {

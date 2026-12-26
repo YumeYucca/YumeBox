@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	s "github.com/egoist/mygo/style"
@@ -340,12 +341,12 @@ func serviceReading(pal *palette, delay ui.Reader[delayHistory]) {
 			})
 		})
 		const slots = connectivity.SampleCount
-		const stripWidth = (slots-1)*homeDotPitch + homeDotDiameter
-		strip := ui.Box().Style(s.MarginLeft(s.AutoMargin), s.Width(stripWidth), s.MinWidth(0), s.Height(homeDotDiameter))
+		const stripWidth = (slots-1)*dashboard.DotPitch + dashboard.DotDiameter
+		strip := ui.Box().Style(s.MarginLeft(s.AutoMargin), s.Width(stripWidth), s.MinWidth(0), s.Height(dashboard.DotDiameter))
 		ui.Effect(func() { _ = delay.Get(); strip.Repaint() })
 		strip.Draw(func(p *ui.Painter, r ui.Rect) {
 			d := delay.Get()
-			size := min(float32(homeDotDiameter), r.W/float32(slots)*.75)
+			size := min(float32(dashboard.DotDiameter), r.W/float32(slots)*.75)
 			step := (r.W - size) / float32(slots-1)
 			for slot := range slots {
 				color := pal.text.Alpha(.09)
