@@ -19,25 +19,39 @@ package ui
 
 import (
 	"math"
+	"runtime"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// ScrollPage gives browser pages the same edge motion as the monitor lists
+// while keeping the regular scroll view's draggable scrollbars.
+func ScrollPage(content func(), attrs ...s.Attr) {
+	withOverscroll(ui.NewScrollState(), func() ui.Element {
+		return ui.ScrollView().Style(attrs...).Children(content)
+	})
+}
+
+func scrollViewport(scroll *ui.ScrollState, build func() ui.Element) {
+	withOverscroll(scroll, func() ui.Element { return build().Scrollbars(false) })
+}
+
 // The viewport clips the offset. Keep the scroll handler off the virtual
 // list itself: installing one there would replace its native wheel handler.
-func scrollViewport(scroll *ui.ScrollState, build func() ui.Element) {
+func withOverscroll(scroll *ui.ScrollState, build func() ui.Element) {
 	ctx := ui.Current()
 	offset := ui.NewAnimated(0, ui.Animation{Spring: ui.SpringOptions{Duration: 400 * time.Millisecond, Precision: .1}})
 	frame := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Overflow(s.Clip))
 	frame.Children(func() {
-		build().Scrollbars(false).TrackScroll(scroll).Style(
+		build().TrackScroll(scroll).Style(
 			s.Grow(1), s.MinHeight(0), s.MinWidth(0), ui.LivePose(ui.AnimatedPose{Y: offset}),
 		)
 	})
 
 	var raw float32
+	var touching bool
 	var cancel func()
 	stopTimer := func() {
 		if cancel != nil {
@@ -77,10 +91,11 @@ func scrollViewport(scroll *ui.ScrollState, build func() ui.Element) {
 		}
 		stopTimer()
 		// A wheel and some touchpads send no end phase.
-		cancel = ctx.After(95*time.Millisecond, release)
+		if !touching {
+			cancel = ctx.After(95*time.Millisecond, release)
+		}
 	}
-	// A wheel notch can cross an edge during the native scroll glide.
-	// Only apply its unused distance once the view actually reaches that edge.
+	// Wait for the native wheel glide or touch fling to reach its edge.
 	var pending float32
 	var precise bool
 	var expires time.Time
@@ -105,6 +120,9 @@ func scrollViewport(scroll *ui.ScrollState, build func() ui.Element) {
 		pending = 0
 	})
 	frame.OnScroll(func(ev ui.ScrollEvent) bool {
+		if touching {
+			return false
+		}
 		pending = 0
 		if ev.Phase == ui.ScrollEnded || ev.Phase == ui.ScrollCanceled {
 			if raw != 0 {
@@ -145,6 +163,76 @@ func scrollViewport(scroll *ui.ScrollState, build func() ui.Element) {
 			expires = ctx.Now().Add(200 * time.Millisecond)
 		}
 		return false
+	})
+
+	// MyGo pans browser content directly, without sending wheel events.
+	// Observe just the distance beyond the edge; it owns the pan and fling.
+	if runtime.GOOS == "ios" || runtime.GOOS == "android" {
+		return
+	}
+	var finger uint64
+	var lastY, lastDelta float32
+	var vertical bool
+	var lastMove time.Time
+	frame.OnTouch(func(t ui.Touch) {
+		switch t.Phase {
+		case ui.TouchBegan:
+			if touching || ctx.Preferences().ReduceMotion || scroll.MaxY() <= 0 {
+				return
+			}
+			pending = 0
+			if raw != 0 {
+				release()
+			}
+			touching, vertical, finger, lastY = true, false, t.ID, t.Y
+			lastDelta = 0
+		case ui.TouchMoved:
+			if !touching || t.ID != finger {
+				return
+			}
+			dy := t.Y - lastY
+			lastY = t.Y
+			if !vertical {
+				dx, distance := absScroll(t.X-t.StartX), absScroll(t.Y-t.StartY)
+				if max(dx, distance) < 8 {
+					return
+				}
+				if dx > distance {
+					touching = false
+					return
+				}
+				vertical = true
+				// MyGo uses this first move to lock the axis. Only an
+				// outward drag that started at an edge can pull yet.
+				if (dy > 0 && scroll.Y() > 0) || (dy < 0 && scroll.Y() < scroll.MaxY()) {
+					return
+				}
+			}
+			if dy == 0 || scroll.Scrolling() || scroll.MaxY() <= 0 || ctx.Preferences().ReduceMotion {
+				return
+			}
+			lastDelta, lastMove = dy, ctx.Now()
+			if raw*dy < 0 {
+				release()
+				return
+			}
+			next := scroll.Y() - dy
+			if excess := min(scroll.MaxY(), max(0, next)) - next; excess != 0 {
+				pull(excess, true)
+			}
+		case ui.TouchEnded, ui.TouchCanceled:
+			if !touching || t.ID != finger {
+				return
+			}
+			touching = false
+			if raw != 0 {
+				release()
+			} else if lastDelta != 0 && t.Phase == ui.TouchEnded && ctx.Now().Sub(lastMove) < 100*time.Millisecond {
+				// A quick release can reach the edge during native inertia.
+				pending, precise = lastDelta*3, false
+				expires = ctx.Now().Add(400 * time.Millisecond)
+			}
+		}
 	})
 }
 

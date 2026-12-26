@@ -19,8 +19,10 @@ package pages
 
 import (
 	"context"
+
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
+	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -32,7 +34,7 @@ func contentWidth() float32 { return paneWidth() - 36 }
 func narrow() bool          { return contentWidth() < 560 }
 
 func scrollPage(content func()) {
-	ui.ScrollView().Style(body, s.Gap(14)).Children(content)
+	desktop.ScrollPage(content, body, s.Gap(14))
 }
 
 func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[string], current ui.Reader[*session], data ui.Reader[*proxy.Snapshot], busy func() bool, configure, connect, disconnect func(), router *routerView) {
