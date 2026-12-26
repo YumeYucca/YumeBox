@@ -23,8 +23,8 @@ define Package/yumebox-dashboard/install
 	$(INSTALL_DATA) $(YUME_DIST)/licenses/*.txt $(1)/usr/share/yumebox/licenses/
 	$(INSTALL_DATA) $(YUME_DIST)/web/index.html $(YUME_DIST)/web/icon.png \
 		$(YUME_DIST)/web/wasm_exec.js $(YUME_DIST)/web/*.wasm $(1)/www/yumebox/
-	# uhttpd versions without a WASM MIME mapping cannot stream compilation.
-	$(SED) 's/WebAssembly.instantiateStreaming(fetch(\("[^"]*"\)), go.importObject)/fetch(\1).then(r => r.arrayBuffer()).then(b => WebAssembly.instantiate(b, go.importObject))/' $(1)/www/yumebox/index.html
+	$(INSTALL_DIR) $(1)/www/yumebox/assets
+	$(INSTALL_DATA) $(YUME_DIST)/web/assets/* $(1)/www/yumebox/assets/
 endef
 
 $(eval $(call BuildPackage,yumebox-dashboard))

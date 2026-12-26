@@ -113,7 +113,7 @@ func (a *Home) newHeroState(pal *Palette) heroState {
 	// Only fetch workers take this lock. Bound decoded WebPs and their
 	// mipmaps, and let a rapid return reuse a decode already in progress.
 	var mu sync.Mutex
-	var recent [4]picture
+	recent := make([]picture, sceneCacheSize)
 	scene := ui.NewAsync(func() request {
 		r := route.Get()
 		q := request{homeRegion(r.Node), 1}
@@ -135,7 +135,24 @@ func (a *Home) newHeroState(pal *Palette) heroState {
 		}
 		if i == len(recent) {
 			i--
-			recent[i] = picture{q.region, loadBitmap(dir + q.region + ".webp")}
+			bitmap, err := loadBitmap(ctx, dir+q.region+".webp")
+			if err != nil {
+				if ctx.Err() != nil {
+					return heroScene{}, ctx.Err()
+				}
+				// A missing asset must not poison the regional cache.
+				for _, p := range recent {
+					if p.region == "default" {
+						return heroScene{p.bitmap, q.opacity}, nil
+					}
+				}
+				bitmap, err = loadBitmap(ctx, dir+"default.webp")
+				if err != nil {
+					return heroScene{}, err
+				}
+				q.region = "default"
+			}
+			recent[i] = picture{q.region, bitmap}
 		}
 		pic := recent[i]
 		copy(recent[1:], recent[:i])
@@ -264,7 +281,7 @@ func (a *Home) heroNetwork(pal *Palette, metaRow s.Attr, route ui.Reader[Route])
 			}
 			h := a.LastChecks.Get()
 			label := h.Operator
-			if h.ExitPending {
+			if h.ExitPending || h.OperatorPending {
 				label = "···"
 			} else if label == "" {
 				label = a.Tr("未知运营商")

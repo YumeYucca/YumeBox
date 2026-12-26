@@ -73,10 +73,8 @@ def main():
     parser.add_argument('--prepared', action='store_true', help='reuse Android native build outputs')
     args = parser.parse_args()
     if args.target in PAGES:
-        from geo import prepare_browser_asn
-        prepare_browser_asn()
-        subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
-                       cwd=ROOT / args.target, check=True)
+        from dashboard import build
+        build(args.target)
         if args.target == 'openwrt':
             from openwrt import prepare
             prepare()

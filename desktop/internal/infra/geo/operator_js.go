@@ -20,7 +20,6 @@ package geo
 import (
 	"bytes"
 	"compress/gzip"
-	"embed"
 	"io"
 	"sync"
 	"syscall/js"
@@ -29,18 +28,29 @@ import (
 	"github.com/oschwald/maxminddb-golang"
 )
 
-//go:embed asn
-var bundledASN embed.FS
+// Share one decoded copy and a single in-flight fetch. Retry a failed
+// download on the next route change instead of caching the error forever.
+var asnCache struct {
+	sync.Mutex
+	data []byte
+}
 
-// Only expand the database after a successful IP check. A development
-// build without the packaged database can still show the address.
-var asnBytes = sync.OnceValues(func() ([]byte, error) {
-	compressed, err := bundledASN.ReadFile("asn/GeoLite2-ASN.mmdb.gz")
+func asnBytes() ([]byte, error) {
+	asnCache.Lock()
+	defer asnCache.Unlock()
+	if asnCache.data != nil {
+		return asnCache.data, nil
+	}
+	compressed, err := loadASN()
 	if err != nil {
 		return nil, err
 	}
-	return decodeASN(compressed)
-})
+	data, err := decodeASN(compressed)
+	if err == nil {
+		asnCache.data = data
+	}
+	return data, err
+}
 
 func decodeASN(compressed []byte) ([]byte, error) {
 	if data := inflateASN(compressed); data != nil {

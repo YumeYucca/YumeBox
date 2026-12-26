@@ -40,10 +40,8 @@ def prepare(core=None):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version['base']) or not isinstance(version['code'], int):
         raise ValueError('Invalid OpenWrt version')
     web = DIST / 'web'
-    html = (web / 'index.html').read_text(encoding='utf8')
-    wasm, = web.glob('*.wasm')
-    if wasm.name not in html or not wasm.stat().st_size:
-        raise ValueError('Missing or stale OpenWrt WASM')
+    from dashboard import validate
+    validate(web)
     licenses = DIST / 'licenses'
     licenses.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / 'LICENSE', licenses / 'LICENSE')

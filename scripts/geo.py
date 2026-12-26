@@ -51,6 +51,7 @@ def prepare_browser_asn():
         part = Path(work) / name
         part.write_bytes(gzip.compress((source / name).read_bytes(), compresslevel=6, mtime=0))
         os.replace(part, target)
+    return target
 
 
 def compress_android(output):

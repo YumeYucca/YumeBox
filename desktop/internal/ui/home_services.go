@@ -59,6 +59,9 @@ type exitLookup func(context.Context, int) (address, operator string)
 
 func (a *workspace) lookupExit(ctx context.Context, port int) (string, string) {
 	ip := connectivity.ExitAddress(ctx, port)
+	if a.browser != nil {
+		return ip, ""
+	}
 	return ip, a.geo.ExitOperator(ip)
 }
 
@@ -98,14 +101,27 @@ func (a *workspace) checkExitAddress(route serviceRoute, lookup exitLookup) {
 	ui.OnCleanup(cancel)
 	a.workers.Go(func() {
 		ip, operator := lookup(ctx, route.port)
+		pending := a.browser != nil && ip != "" && operator == ""
 		a.update(func() {
 			if ctx.Err() != nil || route != a.serviceRoute() {
 				return
 			}
 			h := a.lastChecks.Peek()
 			h.Exit, h.Operator, h.ExitPending = ip, operator, false
+			h.OperatorPending = pending
 			a.lastChecks.Set(h)
 		})
+		if pending && ctx.Err() == nil {
+			name := a.geo.ExitOperator(ip)
+			a.update(func() {
+				if ctx.Err() != nil || route != a.serviceRoute() {
+					return
+				}
+				h := a.lastChecks.Peek()
+				h.Operator, h.OperatorPending = name, false
+				a.lastChecks.Set(h)
+			})
+		}
 	})
 }
 

@@ -42,11 +42,12 @@ var (
 type Revisions [len(connectivity.Services)]int
 
 type History struct {
-	Remote      bool
-	Exit        string
-	Operator    string
-	ExitPending bool
-	Delays      [len(connectivity.Services)]Delays
+	Remote          bool
+	Exit            string
+	Operator        string
+	ExitPending     bool
+	OperatorPending bool
+	Delays          [len(connectivity.Services)]Delays
 }
 
 type Delays struct {

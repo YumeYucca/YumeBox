@@ -18,6 +18,7 @@
 package dashboard
 
 import (
+	"context"
 	"github.com/YumeYucca/YumeBox/desktop/internal/lucide"
 	"github.com/YumeYucca/YumeBox/desktop/resources"
 	s "github.com/egoist/mygo/style"
@@ -40,13 +41,18 @@ func glyph(name string) *ui.SVG {
 }
 
 var decodeScene = mustDecodeBitmap
+var fetchScene func(context.Context, string) ([]byte, error)
+var sceneCacheSize = 4
 
-func loadBitmap(name string) *ui.Bitmap {
-	data, err := resources.Files.ReadFile(name)
-	if err != nil {
-		panic(err)
+func loadBitmap(ctx context.Context, name string) (*ui.Bitmap, error) {
+	data, err := resources.Scenes.ReadFile(name)
+	if err != nil && fetchScene != nil {
+		data, err = fetchScene(ctx, name)
 	}
-	return decodeScene(data)
+	if err != nil {
+		return nil, err
+	}
+	return decodeScene(data), nil
 }
 
 func mustDecodeBitmap(data []byte) *ui.Bitmap {

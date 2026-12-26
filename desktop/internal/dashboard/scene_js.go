@@ -19,13 +19,23 @@ package dashboard
 
 import (
 	"image"
+	"math"
+	"strings"
 	"syscall/js"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/webasset"
 	"github.com/egoist/mygo/ui"
 )
 
+var androidBrowser bool
+
 func init() {
+	nav := js.Global().Get("navigator")
+	androidBrowser = nav.Truthy() && strings.Contains(nav.Get("userAgent").String(), "Android")
+	if androidBrowser {
+		sceneCacheSize = 2
+	}
+	fetchScene = webasset.Fetch
 	decodeScene = func(data []byte) *ui.Bitmap {
 		if img := browserScene(data); img != nil {
 			return ui.NewBitmap(img)
@@ -34,8 +44,8 @@ func init() {
 	}
 }
 
-// Let the browser decode the original WebP asynchronously. Only copy pixels
-// on a scene cache miss, preserving the full resolution and alpha channel.
+// Keep the original bitmap on desktop. Phone scenes occupy at most 440
+// CSS pixels in portrait. Round up to avoid undersampling textural detail.
 func browserScene(data []byte) *image.NRGBA {
 	win := js.Global()
 	if win.Get("createImageBitmap").Type() != js.TypeFunction || win.Get("OffscreenCanvas").Type() != js.TypeFunction {
@@ -49,9 +59,19 @@ func browserScene(data []byte) *image.NRGBA {
 	}
 	defer bitmap.Call("close")
 	w, h := bitmap.Get("width").Int(), bitmap.Get("height").Int()
+	if androidBrowser {
+		width := win.Get("innerWidth").Float()
+		if width > 0 && width < 640 {
+			size := int(math.Ceil(min(width, 440)*win.Get("devicePixelRatio").Float()/128)) * 128
+			if size > 0 && size < w {
+				h = (size*h + w/2) / w
+				w = size
+			}
+		}
+	}
 	canvas := win.Get("OffscreenCanvas").New(w, h)
 	ctx := canvas.Call("getContext", "2d", map[string]any{"willReadFrequently": true})
-	ctx.Call("drawImage", bitmap, 0, 0)
+	ctx.Call("drawImage", bitmap, 0, 0, w, h)
 	pixels := ctx.Call("getImageData", 0, 0, w, h).Get("data")
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	js.CopyBytesToGo(img.Pix, pixels)
