@@ -642,8 +642,6 @@ typedef struct ShellArgs {
     const char *controller_secret;
     const char *gateway;
     const char *dns;
-    const char *host_library;
-    const char *profile_dir;
     const char *managed_tun;
     const char *mode;
     const char *config_path;
@@ -689,10 +687,6 @@ static void parse_shell_args(int argc, char **argv, ShellArgs *args, bool *inval
             args->gateway = value;
         } else if (parse_value(argc, argv, &index, "--dns", &value)) {
             args->dns = value;
-        } else if (parse_value(argc, argv, &index, "--host-library", &value)) {
-            args->host_library = value;
-        } else if (parse_value(argc, argv, &index, "--profile-dir", &value)) {
-            args->profile_dir = value;
         } else if (parse_value(argc, argv, &index, "--managed-tun", &value)) {
             args->managed_tun = value;
         } else if (parse_value(argc, argv, &index, "--mode", &value)) {
@@ -708,7 +702,6 @@ static void parse_shell_args(int argc, char **argv, ShellArgs *args, bool *inval
         } else if (strcmp(arg, "--home") == 0 || strcmp(arg, "--controller") == 0 ||
                    strcmp(arg, "--controller-http") == 0 || strcmp(arg, "--controller-secret") == 0 ||
                    strcmp(arg, "--gateway") == 0 || strcmp(arg, "--dns") == 0 ||
-                   strcmp(arg, "--host-library") == 0 || strcmp(arg, "--profile-dir") == 0 ||
                    strcmp(arg, "--managed-tun") == 0 || strcmp(arg, "--mode") == 0 ||
                    strcmp(arg, "--config") == 0 || strcmp(arg, "--sdk") == 0) {
             *invalid = true;
@@ -728,46 +721,6 @@ static int parse_channel_fd(const char *raw, int *out) {
     }
     *out = (int)value;
     return 0;
-}
-
-/* Only the isolated preview and profiles with providers need this library. Never run
- * scripts here: the incoming document is already complete, including any JS output. */
-static bool bind_host_config(const ShellArgs *args, uint8_t **config, size_t *length) {
-    bool preview = strcmp(args->mode, "preview") == 0;
-    if (!args->host_library && !args->profile_dir) {
-        return !preview;
-    }
-    if (!args->host_library || !args->profile_dir || args->config_passthrough) {
-        return false;
-    }
-    void *library = dlopen(args->host_library, RTLD_NOW | RTLD_LOCAL);
-    if (!library) {
-        return false;
-    }
-    void *prepare_symbol = NULL, *release_symbol = NULL;
-    if (!resolve_symbol(library, "override_prepare_host", &prepare_symbol, NULL) ||
-        !resolve_symbol(library, "override_free_string", &release_symbol, NULL)) {
-        dlclose(library);
-        return false;
-    }
-    char *(*prepare)(const uint8_t *, size_t, const char *, bool);
-    void (*release)(char *);
-    memcpy(&prepare, &prepare_symbol, sizeof(prepare));
-    memcpy(&release, &release_symbol, sizeof(release));
-    char *bound = prepare(*config, *length, args->profile_dir, preview);
-    if (!bound) {
-        dlclose(library);
-        return false;
-    }
-    free(*config);
-    *config = (uint8_t *)strdup(bound);
-    release(bound);
-    dlclose(library);
-    if (!*config) {
-        return false;
-    }
-    *length = strlen((char *)*config);
-    return true;
 }
 
 static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
@@ -852,8 +805,8 @@ static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
         policy_error = "managed TUN requires non-passthrough Root Tun mode";
     } else if (config_len == 0) {
         policy_error = "empty configuration";
-    } else if (!args.test && !bind_host_config(&args, &config, &config_len)) {
-        policy_error = "failed to isolate preview or bind provider paths";
+    } else if (args.config_passthrough && strcmp(mode, "preview") == 0) {
+        policy_error = "preview requires an isolated configuration";
     }
     if (policy_error) {
         free(config);

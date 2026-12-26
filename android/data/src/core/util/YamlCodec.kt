@@ -28,7 +28,7 @@ object YamlCodec {
         System.loadLibrary("override")
     }
 
-    /** Same Go parser as the compiler and preview shell. JSON is the interchange format. */
+    /** Same Go parser as the compiler. JSON is the interchange format. */
     private external fun nativeConvert(input: String, marshal: Boolean, profile: Boolean = false): String
 
     fun <T> encode(serializer: KSerializer<T>, value: T): String =

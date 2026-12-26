@@ -50,17 +50,6 @@ class CoreArtifacts(private val kernelManager: KernelManager) {
 
     fun activeKernelRuntime(context: Context): String = kernelManager.activeKernelRuntime(context)
 
-    /** The shell binds providers and isolates node preview after receiving the launch document. */
-    fun hostArguments(context: Context, profileDir: String, config: String, preview: Boolean = false): Array<String> {
-        if (!preview && !config.contains("-providers")) return emptyArray()
-        return arrayOf(
-            "--host-library",
-            bundledLibrary(context, "liboverride.so").absolutePath,
-            "--profile-dir",
-            profileDir,
-        )
-    }
-
     private fun bundledLibrary(context: Context, name: String): File {
         File(context.applicationInfo.nativeLibraryDir, name).takeIf(File::isFile)?.let {
             return it

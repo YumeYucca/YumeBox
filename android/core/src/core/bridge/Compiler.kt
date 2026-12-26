@@ -38,4 +38,7 @@ object Compiler {
 
     /** Compiles an age-encrypted source with overrides. The result is returned in memory as `configRaw` JSON. */
     external fun nativeCompileRaw(requestJson: String): String
+
+    /** Bind provider paths and isolate previews on a launch-only copy, before starting the kernel. */
+    external fun nativePrepareHost(yaml: String, profileDir: String, preview: Boolean): ByteArray
 }

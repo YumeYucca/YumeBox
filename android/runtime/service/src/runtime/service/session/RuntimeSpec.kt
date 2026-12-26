@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.runtime.service.session
 
+import com.github.yumeyucca.yumebox.core.bridge.Compiler
 import com.github.yumeyucca.yumebox.core.model.OverrideSpec
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import kotlinx.serialization.SerialName
@@ -38,6 +39,16 @@ data class RuntimeSpec(
 /** Read the fields needed by Android once. Never serialize this projection back over the profile. */
 class RuntimeProfile(val yaml: String) {
     val fields = YamlCodec.decodeProfile(Fields.serializer(), yaml)
+
+    // Keep the Go YAML runtime out of the kernel process: Android arm64 Go runtimes share a TLS slot.
+    internal fun launchBytes(profileDir: String, passthrough: Boolean = false, preview: Boolean = false): ByteArray {
+        val hasProviders = fields.proxyProviders.isNotEmpty() || fields.ruleProviders.isNotEmpty()
+        return if (preview || (!passthrough && hasProviders)) {
+            Compiler.nativePrepareHost(yaml, profileDir, preview)
+        } else {
+            yaml.toByteArray(Charsets.UTF_8)
+        }
+    }
 
     @Serializable
     class Fields(

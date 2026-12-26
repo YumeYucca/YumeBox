@@ -38,7 +38,7 @@ class RustBuilder:
         result = execute_command(
             [
                 "go", "build", "-trimpath", "-mod=readonly", "-buildmode=c-shared",
-                # A kernel shell may dlclose liboverride; Go's runtime threads must remain mapped.
+                # Go's runtime threads outlive individual calls into the compiler.
                 "-ldflags", "-s -w -extldflags=-Wl,-soname,libprofileyaml.so,-z,nodelete",
                 "-o", str(yaml_library), "./cmd/yaml",
             ],

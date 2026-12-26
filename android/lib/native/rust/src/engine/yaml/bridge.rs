@@ -1,5 +1,5 @@
-//! The Android app and the isolated shell share one go-yaml implementation. Host tools use
-//! stdin/stdout instead of linking a second host-specific C ABI (notably MSVC vs MinGW).
+//! Android uses go-yaml in the app process. Host tools use stdin/stdout instead of linking
+//! a second host-specific C ABI (notably MSVC vs MinGW).
 
 use std::ffi::CStr;
 

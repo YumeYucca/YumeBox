@@ -5,10 +5,11 @@
 
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JObject, JString};
-use jni::sys::jstring;
+use jni::sys::{jbyteArray, jstring};
 use jni::{Env, EnvUnowned};
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
 
 use crate::compiler::result::{
     compile_error_json, compile_raw_error_json, encode_compile_raw_result, encode_compile_result,
@@ -37,6 +38,38 @@ pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_util_YamlCodec_nat
         };
         match crate::engine::yaml::bridge::convert(&input, mode) {
             Ok(output) => Ok::<_, jni::errors::Error>(env.new_string(output)?.into_raw()),
+            Err(message) => {
+                env.throw_new(
+                    jni::jni_str!("java/lang/IllegalArgumentException"),
+                    jni::strings::JNIString::from(message),
+                )?;
+                Ok(std::ptr::null_mut())
+            }
+        }
+    })
+    .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_bridge_Compiler_nativePrepareHost<
+    'local,
+>(
+    mut env: EnvUnowned<'local>,
+    _compiler: JObject<'local>,
+    yaml: JString<'local>,
+    profile_dir: JString<'local>,
+    preview: jni::sys::jboolean,
+) -> jbyteArray {
+    env.with_env(|env| {
+        let yaml = yaml.try_to_string(env)?;
+        let dir = profile_dir.try_to_string(env)?;
+        let prepared = catch_compiler_panic(|| {
+            crate::host::prepare(&yaml, Path::new(&dir), preview != jni::sys::JNI_FALSE)
+        });
+        match prepared {
+            Ok(output) => {
+                Ok::<_, jni::errors::Error>(env.byte_array_from_slice(output.as_bytes())?.into_raw())
+            }
             Err(message) => {
                 env.throw_new(
                     jni::jni_str!("java/lang/IllegalArgumentException"),

@@ -1,9 +1,7 @@
-//! Process-local bindings. The shell receives the same document as the editor; only its private
-//! copy gets filesystem bindings or the isolated node preview's traffic restrictions.
+//! Launch-only bindings. Keep provider paths and preview restrictions out of the editor's document.
 
 mod paths;
 
-use std::ffi::{CStr, CString, c_char};
 use std::path::Path;
 
 use serde_json::{Map as JsonMap, Value as JsonValue};
@@ -27,30 +25,6 @@ pub fn prepare(yaml: &str, profile_dir: &Path, preview: bool) -> Result<String, 
         isolate_preview(object);
     }
     encode_root(root)
-}
-
-/// # Safety
-/// The shell supplies `len` readable config bytes and a NUL-terminated profile directory.
-/// A null result rejects the launch. Release a successful result with `override_free_string`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn override_prepare_host(
-    config: *const u8,
-    len: usize,
-    profile_dir: *const c_char,
-    preview: bool,
-) -> *mut c_char {
-    if config.is_null() || profile_dir.is_null() {
-        return std::ptr::null_mut();
-    }
-    std::panic::catch_unwind(|| {
-        let yaml = std::str::from_utf8(unsafe { std::slice::from_raw_parts(config, len) }).ok()?;
-        let dir = unsafe { CStr::from_ptr(profile_dir) }.to_str().ok()?;
-        let prepared = prepare(yaml, Path::new(dir), preview).ok()?;
-        Some(CString::new(prepared).ok()?.into_raw())
-    })
-    .ok()
-    .flatten()
-    .unwrap_or(std::ptr::null_mut())
 }
 
 /// Strip every traffic-facing entry point from the inspect-only core. The launcher adds its own

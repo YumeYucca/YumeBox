@@ -67,19 +67,18 @@ class PreviewCoreProcess(
                     shellAbi = artifacts.activeKernelShellAbi(context),
                     owner = RuntimeOwner.Preview,
                 )
+            val bytes = config.launchBytes(profileDir, preview = true)
             val args =
                 arrayOf(
                     "--home",
                     home.absolutePath,
                     *plan.args.toTypedArray(),
-                    *artifacts.hostArguments(context, profileDir, config.yaml, preview = true),
                     "--mode",
                     "preview",
                 )
             val proc = spawn(home, workdir, args)
             try {
                 Channel(proc.channelFd).use { channel ->
-                    val bytes = config.yaml.toByteArray(Charsets.UTF_8)
                     var offset = 0
                     while (offset < bytes.size) {
                         val length = minOf(CHUNK, bytes.size - offset)

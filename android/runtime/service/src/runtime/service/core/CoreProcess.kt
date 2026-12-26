@@ -268,14 +268,13 @@ class CoreProcess(
                     kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
                 )
 
-            val bindings = if (passthrough) emptyArray() else artifacts.hostArguments(context, profileDir, config.yaml)
+            val bytes = config.launchBytes(profileDir, passthrough)
             val tunOptions = if (dns.isEmpty()) emptyArray() else arrayOf("--dns", dns)
             val args =
                 arrayOf(
                     "--home",
                     home.absolutePath,
                     *plan.args.toTypedArray(),
-                    *bindings,
                     "--gateway",
                     gateway,
                     *tunOptions,
@@ -299,7 +298,6 @@ class CoreProcess(
                 var ownershipRpcStarted = false
                 try {
                     val write = writer.submit {
-                        val bytes = config.yaml.toByteArray(Charsets.UTF_8)
                         var offset = 0
                         while (offset < bytes.size) {
                             val len = minOf(CHUNK, bytes.size - offset)
@@ -579,6 +577,7 @@ class CoreProcess(
                 kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
             )
 
+        val configBytes = config.launchBytes(profileDir.absolutePath, passthrough)
         File(home, LEGACY_ROOT_CONFIG).delete()
         val fifo = File(home, ROOT_CONFIG_PIPE).apply { delete() }
         Os.mkfifo(fifo.absolutePath, ROOT_PIPE_MODE)
@@ -588,7 +587,6 @@ class CoreProcess(
         val logFile = File(home, CORE_LOG).absolutePath
         val controllerFlags = buildList {
             addAll(plan.args)
-            if (!passthrough) addAll(artifacts.hostArguments(context, profileDir.absolutePath, config.yaml))
             if (managedTun != null) {
                 add("--managed-tun")
                 add(managedTun)
@@ -611,7 +609,6 @@ class CoreProcess(
             error("root core launch failed (success=${result.isSuccess} out=${result.out})")
         }
 
-        val configBytes = config.yaml.toByteArray(Charsets.UTF_8)
         var writeFailure: Throwable? = null
         val writer = Thread {
             runCatching {

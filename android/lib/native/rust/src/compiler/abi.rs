@@ -39,8 +39,7 @@ pub unsafe extern "C" fn override_compile_raw(request_json: *const c_char) -> *m
 }
 
 /// # Safety
-/// Caller must pass a pointer returned by override_compile_raw or override_prepare_host.
-/// Passing any other pointer or a null pointer is undefined behavior.
+/// Caller must pass a pointer returned by override_compile_raw or a null pointer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn override_free_string(s: *mut c_char) {
     if !s.is_null() {

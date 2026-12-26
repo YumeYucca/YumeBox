@@ -8,7 +8,7 @@ fn main() {
             .expect("build with scripts/android/native-build.py --rust");
         println!("cargo:rustc-link-search=native={dir}");
         println!("cargo:rustc-link-lib=dylib=profileyaml");
-        // The standalone kernel shell dlopens liboverride by path, outside the app class loader.
+        // The APK loader can extract liboverride and its dependency outside nativeLibraryDir.
         println!("cargo:rustc-link-arg-cdylib=-Wl,-rpath,$ORIGIN");
         // Bionic unloads the entire dlopen group on dlclose. Keep its root mapped:
         // Go's runtime threads outlive the last call into libprofileyaml.

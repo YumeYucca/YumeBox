@@ -180,7 +180,7 @@ func (opts *options) readArgs(argv []*C.char) {
 		case C.KERNEL_CONFIG_PASSTHROUGH_FLAG:
 			opts.configPassthrough = true
 		case "--home", "--controller", "--controller-http", "--controller-secret",
-			"--gateway", "--dns", "--mode", "--config", "--sdk", "--managed-tun", "--host-library", "--profile-dir":
+			"--gateway", "--dns", "--mode", "--config", "--sdk", "--managed-tun":
 			i++
 			if i >= len(argv) {
 				return // the shell validates the arguments before calling us

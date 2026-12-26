@@ -35,7 +35,7 @@ import java.util.*
 import timber.log.Timber
 
 /**
- * Pre-fetches HTTP providers into the same profile-private paths that the shell binds at launch. Best-effort: one
+ * Pre-fetches HTTP providers into the same profile-private paths used at launch. Best-effort: one
  * failed provider must never reject an import.
  */
 internal suspend fun fetchExternalProviders(

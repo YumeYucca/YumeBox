@@ -5,8 +5,7 @@
 //!
 //! Entry points, all consumed from outside this crate:
 //! * JNI — [`jni`], bound to the Kotlin `Compiler` object;
-//! * C ABI — [`compiler::override_compile_raw`], [`host::override_prepare_host`] and
-//!   [`compiler::override_free_string`];
+//! * C ABI — [`compiler::override_compile_raw`] and [`compiler::override_free_string`];
 //! * CLI — [`run_cli`].
 
 pub mod cli;
