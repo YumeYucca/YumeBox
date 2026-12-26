@@ -1,0 +1,75 @@
+{%
+	// This endpoint shares the panel's LuCI route and ACL. Browser requests
+	// never supply a host, socket, credential or curl option.
+	const fs = require('fs');
+	const method = http.formvalue('method');
+	const path = http.formvalue('path');
+	const body = http.formvalue('body') || '';
+	http.prepare_content('application/json');
+	http.header('Cache-Control', 'no-store');
+
+	function allowed() {
+		if (type(path) != 'string' || length(path) > 8192 || match(path, /[^a-zA-Z0-9_.~%?=+&:@$!*,;\/-]/) ||
+		    match(lc(path), /(^|\/)(\.|%2e){1,2}(\/|\?|$)/))
+			return false;
+		switch (method) {
+		case 'GET':
+			return match(path, /^\/(configs|proxies|connections|version|rules|providers\/(proxies|rules)|dns\/query\?[^#]+|proxies\/[^/?]+\/delay\?[^#]+|logs\?level=[a-z]+)$/);
+		case 'PATCH':
+			if (path == '/configs') {
+				let obj;
+				try { obj = json(body); } catch (e) { return false; }
+				return type(obj) == 'object' && length(keys(obj)) == 1 && obj.mode in ['rule', 'global', 'direct'];
+			}
+			return path == '/rules/disable';
+		case 'PUT':
+			return match(path, /^\/(proxies|providers\/(proxies|rules))\/[^/?]+$/);
+		case 'DELETE':
+			return match(path, /^\/connections(\/[^/?]+)?$/);
+		}
+		return false;
+	}
+
+	function quote(value) {
+		return "'" + replace(value, /'/g, "'\\''") + "'";
+	}
+
+	function handle() {
+		if (!ctx.authsession || !ctx.authtoken || http.getenv('REQUEST_METHOD') != 'POST' ||
+		    http.formvalue('token') !== ctx.authtoken || (method != 'GET' && dispatched.readonly)) {
+			http.status(403, 'Forbidden');
+			return;
+		}
+		if (method == 'GET' && path == '/status') {
+			http.write_json({ configured: !!fs.stat('/etc/yumebox/profile.yaml')?.size });
+			return;
+		}
+		if (!allowed() || type(body) != 'string' || length(body) > 16384 || index(body, "\x00") >= 0) {
+			http.status(400, 'Bad Request');
+			return;
+		}
+
+		const stream = index(path, '/logs?') == 0;
+		let cmd = 'curl -q -sNgi --noproxy "*" --unix-socket /var/run/yumebox/api.sock ' +
+			'--max-time ' + (stream ? 5 : 25) + ' -X ' + method +
+			' -H "Content-Type: application/json" ';
+		if (length(body))
+			cmd += '--data-raw ' + quote(body) + ' ';
+		let pipe = fs.popen(cmd + quote('http://localhost' + path), 'r');
+		let first = pipe?.read('line');
+		let code = first && match(first, /^HTTP\/1\.[01] ([0-9]{3}) /);
+		if (!code) {
+			pipe?.close();
+			http.status(503, 'Service Unavailable');
+			return;
+		}
+		http.status(+code[1], 'Mihomo');
+		let line;
+		while ((line = pipe.read('line')) && length(trim(line))) {}
+		let chunk;
+		while ((chunk = pipe.read(stream ? 'line' : 16384)))
+			http.write(chunk);
+		pipe.close();
+	}
+	handle();
+-%}

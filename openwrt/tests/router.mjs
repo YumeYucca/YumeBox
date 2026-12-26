@@ -1,0 +1,72 @@
+// Run with node --test openwrt/tests/router.mjs. Inject the LuCI modules
+// used by the real view so no router, profile, or credentials are needed.
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
+
+const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
+
+function fixture({ ready = true, writable = true } = {}) {
+	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
+	const actions = [];
+	let running = false;
+	const methods = {
+		get: () => ({ values }),
+		list: () => ({ yumebox: { running } }),
+		set: (_, section, changes) => {
+			assert.equal(section, 'main');
+			Object.assign(values, changes);
+		},
+		commit: () => {}
+	};
+	const window = {};
+	const view = runInNewContext('(function(){' + source + '\n})()', {
+		window, URLSearchParams,
+		view: { extend: view => view }, E: () => {},
+		location: { pathname: '/panel' },
+		L: { env: { token: 'fixture' }, hasViewPermission: () => writable },
+		rpc: { declare: ({ method }) => methods[method] },
+		fs: { exec: (file, [action]) => {
+			assert.equal(file, '/etc/init.d/yumebox');
+			actions.push(action);
+			running = values.enabled === '1';
+			return { code: 0 };
+		} },
+		setTimeout: fn => fn(),
+		fetch: async (url, options) => {
+			assert.equal(url, '/panel');
+			assert.equal(options.method, 'POST');
+			assert.equal(options.credentials, 'same-origin');
+			assert.equal(options.body.get('token'), 'fixture');
+			const path = options.body.get('path');
+			return { ok: path !== '/version' || ready, json: () => ({ configured: true }) };
+		}
+	});
+	view.render();
+	return { call: window.yumeboxRouter, actions, values };
+}
+
+test('power controls start and stop the local core without saving a draft', async () => {
+	const { call, values, actions } = fixture();
+	assert.equal((await call('status')).running, false);
+	assert.equal((await call('start', { tun: '1', subscription: 'draft' })).running, true);
+	assert.equal(values.subscription, '');
+	assert.equal(values.tun_enabled, 'auto');
+	assert.equal((await call('stop')).running, false);
+	assert.deepEqual(actions, ['reload', 'reload']);
+});
+
+test('a running process without a ready local API rolls back', async () => {
+	const { call, values, actions } = fixture({ ready: false });
+	await assert.rejects(call('start'), /not ready/);
+	assert.equal(values.enabled, '0');
+	assert.deepEqual(actions, ['reload', 'reload']);
+	assert.equal((await call('status')).running, false);
+});
+
+test('read-only sessions cannot start a service', async () => {
+	const { call, actions } = fixture({ writable: false });
+	await assert.rejects(call('start'), /Read only/);
+	assert.deepEqual(actions, []);
+});

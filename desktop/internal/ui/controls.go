@@ -21,6 +21,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -313,46 +315,16 @@ func (a *workspace) switchSignal(key string, sig *Signal[bool], label string, ch
 	return sw
 }
 
-func groupTitle(pal *palette, title string) {
-	ui.Row().Style(s.Gap(10), s.Padding(0, 4), s.Align(s.Center)).Children(func() {
-		ui.Text(title).Style(s.FontSize(fontPx(12)), s.FontWeight(600), s.TextColor(pal.textMuted), s.SingleLine(true))
-		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(pal.divider))
-	})
-}
-
 func settingsGroup(pal *palette, title, note string, fn func()) {
-	ui.Column().Style(s.Gap(8)).Children(func() {
-		if title != "" {
-			groupTitle(pal, title)
-		}
-		if fn != nil {
-			groupRows = 0
-			ui.Column().Style(s.Radius(compactCardRadius), s.Padding(4, 20)).Material(pal.contentCard()).Children(fn)
-		}
-		if note != "" {
-			ui.Text(note).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textFaint), s.LineHeight(1.4), s.Padding(0, 4))
-		}
-	})
+	groupRows = 0
+	dashboard.SettingsGroup(dashboard.Colors(pal.dark), title, note, fn)
 }
 
 var groupRows int
 
 func settingRow(pal *palette, label, detail string, control func()) {
 	groupRows++
-	if groupRows > 1 {
-		ui.Box().Style(s.Height(1), s.NoShrink(true), s.Background(pal.divider))
-	}
-	ui.Row().Key("row-"+label).Style(s.Padding(11, 0), s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.Basis(fontPx(82)), s.MinWidth(0), s.Gap(3)).Children(func() {
-			ui.Text(label).Style(s.FontSize(fontPx(13.5)), s.TextColor(pal.text))
-			if detail != "" {
-				ui.Text(detail).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.LineHeight(1.35))
-			}
-		})
-		if control != nil {
-			ui.Row().Style(s.MaxWidth(s.Fill), s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(control)
-		}
-	})
+	dashboard.SettingRow(dashboard.Colors(pal.dark), groupRows > 1, label, detail, control)
 }
 
 func (a *workspace) segmented(key string, value any, ids, labels []string) {

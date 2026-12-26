@@ -57,6 +57,7 @@ type Client struct {
 	endpoint string
 	base     string
 	secret   string
+	csrf     string
 	client   *http.Client
 }
 
@@ -108,6 +109,47 @@ func Open(address, secret string) (*Client, error) {
 	return New(address, secret)
 }
 
+// NewLuCI uses the signed-in panel's same-origin POST bridge. The CSRF
+// token is sent only in the form body, never to the kernel or in a URL.
+func NewLuCI(address, token string) (*Client, error) {
+	if token == "" {
+		return nil, errors.New("请重新登录 LuCI")
+	}
+	c, err := New(address, "")
+	if err != nil {
+		return nil, err
+	}
+	c.csrf = token
+	c.endpoint = "Mihomo Alpha · OpenWrt"
+	return c, nil
+}
+
+func (c *Client) newRequest(ctx context.Context, method, path string, body []byte) (*http.Request, error) {
+	if c.csrf != "" {
+		form := url.Values{"api": {"1"}, "token": {c.csrf}, "method": {method}, "path": {path}, "body": {string(body)}}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base, strings.NewReader(form.Encode()))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if runtime.GOOS == "js" {
+			req.Header.Set("js.fetch:redirect", "error")
+			req.Header.Set("js.fetch:credentials", "same-origin")
+			req.Header.Set("js.fetch:mode", "same-origin")
+		}
+		return req, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	c.authorize(req)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req, nil
+}
+
 func (c *Client) authorize(req *http.Request) {
 	if runtime.GOOS == "js" {
 		// Fetch follows redirects before http.Client can apply CheckRedirect.
@@ -127,16 +169,15 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		ctx, cancel = context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
+	req, err := c.newRequest(ctx, method, path, body)
 	if err != nil {
 		return errors.New("控制器地址无效")
 	}
-	c.authorize(req)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
 	resp, err := c.client.Do(req)
 	if err != nil {
+		if c.csrf != "" {
+			return errors.New("无法访问路由器，请检查 LuCI 登录状态")
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -148,6 +189,10 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 	}
 	defer resp.Body.Close()
 	switch {
+	case c.csrf != "" && (resp.StatusCode == 403 || resp.StatusCode == 401):
+		return errors.New("请重新登录 LuCI 或检查管理权限")
+	case c.csrf != "" && resp.StatusCode == 503:
+		return errors.New("路由器内核未就绪")
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return errors.New("控制器拒绝访问，请检查密钥和权限")
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
@@ -169,12 +214,26 @@ func (c *Client) Endpoint() string { return c.endpoint }
 // StreamLogs follows the kernel's line-delimited /logs stream until ctx is
 // canceled or the stream closes.
 func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.LogEntry)) error {
+	for {
+		err := c.readLogs(ctx, level, emit)
+		if c.csrf == "" || !errors.Is(err, io.EOF) {
+			return err
+		}
+		// The LuCI bridge closes short streams to release its HTTP worker.
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+func (c *Client) readLogs(ctx context.Context, level string, emit func(model.LogEntry)) error {
 	path := "/logs?level=" + url.QueryEscape(level)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
+	req, err := c.newRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return errors.New("控制器地址无效")
 	}
-	c.authorize(req)
 	client := &http.Client{Transport: streamTransport, CheckRedirect: c.client.CheckRedirect}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -219,6 +278,9 @@ func (c *Client) StreamLogs(ctx context.Context, level string, emit func(model.L
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if c.csrf != "" {
+		return io.EOF
 	}
 	return errors.New("控制器数据流已断开")
 }

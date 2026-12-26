@@ -71,38 +71,13 @@ func (a *workspace) homeToolbar(pal *palette, layout ui.Reader[dashboardLayout])
 }
 
 func (a *workspace) networkControls(pal *palette, switches [len(networkSwitches)]navigationItem, font s.Attr, compact bool) {
-	ui.Row().Key("network-switches").Role(ui.RoleGroup).Label(a.tr("出站网络")).Style(
-		s.Height(toolbarH), s.Padding(2), s.Radius(toolbarH/2), s.NoShrink(true), s.Align(s.Center), s.Background(pal.track),
-	).Children(func() {
-		for i, item := range networkSwitches {
-			part := switches[i]
-			on := func() bool {
-				st := a.local.Get()
-				return st.Phase == engine.Running && networkOn(st.Mode, item.mode)
-			}
-			btn := ui.ButtonBase().Key("quick-network-"+item.mode).Role(ui.RoleToggleButton).Checked(on).
-				Label(part.title).Tooltip(part.title).Style(
-				s.Height(toolbarH-4), s.Radius((toolbarH-4)/2), s.Gap(5), s.TextColor(pal.text),
-				s.Hover(s.Background(pal.trackHover)), s.Pressed(s.Background(pal.trackPressed)),
-				ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
-			)
-			if compact {
-				btn.Style(s.Width(toolbarH))
-			} else {
-				btn.Style(s.Padding(0, 10))
-			}
-			btn.Children(func() {
-				symbol(part.icon, 16).Style(
-					s.TextColor(pal.toolIcon), s.When(on, s.TextColor(pal.toolActive)),
-					ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
-				)
-				if !compact {
-					ui.Text(part.title).Style(font)
-				}
-			})
-			btn.Disabled(a.blocked(runtimeChange)).OnClick(func() { a.toggleNetwork(item.mode) })
-		}
-	})
+	var items [len(networkSwitches)]dashboard.NetworkSwitch
+	for i, item := range networkSwitches {
+		items[i] = dashboard.NetworkSwitch{ID: item.mode, Title: switches[i].title, Icon: switches[i].icon,
+			On:     func() bool { st := a.local.Get(); return st.Phase == engine.Running && networkOn(st.Mode, item.mode) },
+			Toggle: func() { a.toggleNetwork(item.mode) }}
+	}
+	dashboard.NetworkControls(dashboard.Colors(pal.dark), a.tr("出站网络"), items[:], font, compact, a.blocked(runtimeChange))
 }
 
 func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout], showStart bool) {
@@ -137,25 +112,14 @@ func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout],
 		}
 		title := func() string { return current.Get().title }
 		disabled := func() bool { return a.running(current.Get().scope) }
-		headerPill(layout).Key("home-network").Label(title).Tooltip(func() string {
+		hint := func() string {
 			mode := a.local.Get().Mode
 			if current.Get() == start {
 				mode = a.connectMode()
 			}
 			return title() + " · " + a.networkLabel(mode)
-		}).Style(pal.toolButton(), ui.Animate(&ui.Transition{Colors: true, Animation: navMotion})).
-			Disabled(disabled).
-			OnClick(func() { current.Peek().run() }).Children(func() {
-			move := ui.Animate(&ui.Transition{Position: true, Animation: dashboard.HomeMotion})
-			ui.Icon(func() *ui.SVG { return current.Get().icon }).ContentTransition(dashboard.HomeContent).
-				Style(s.Width(16), s.Height(16), s.NoShrink(true), move,
-					s.TextColor(func() s.Color {
-						if disabled() {
-							return pal.textFaint
-						}
-						return current.Get().tone
-					}))
-			ui.Text(title).ContentTransition(dashboard.HomeContent).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"), move)
-		})
+		}
+		dashboard.PowerButton(dashboard.Colors(pal.dark), func() float32 { return layout.Get().tab }, title, hint,
+			func() *ui.SVG { return current.Get().icon }, func() s.Color { return current.Get().tone }, disabled, func() { current.Peek().run() })
 	})
 }

@@ -35,7 +35,7 @@ func scrollPage(content func()) {
 	ui.ScrollView().Style(body, s.Gap(14)).Children(content)
 }
 
-func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[string], current ui.Reader[*session], data ui.Reader[*proxy.Snapshot], busy func() bool, configure, connect, disconnect func()) {
+func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[string], current ui.Reader[*session], data ui.Reader[*proxy.Snapshot], busy func() bool, configure, connect, disconnect func(), router *routerView) {
 	tabs := dashboard.Tabs{Tr: tr}
 	titles := dashboard.PageTitles()
 	var widths [len(titles)]float32
@@ -55,6 +55,9 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 					if compact() {
 						return 92
 					}
+					if router != nil {
+						return layout.Get().Tools - 264
+					}
 					return layout.Get().Tools - 164
 				}, data.Get, busy, func(mode string) {
 					if a := current.Get(); a != nil {
@@ -62,6 +65,11 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 					}
 				})
 			})
+			if router != nil {
+				dashboard.Action(pal, "configure", "settings", "配置", pal.ToolIcon, func() bool { return paneWidth() < 560 }, configure)
+				router.toolbar(pal, configure)
+				return
+			}
 			ui.DynamicOn(current.Get, func(a *session) {
 				if a == nil {
 					dashboard.Action(pal, "configure", "server-cog", "配置", pal.ToolIcon, func() bool { return paneWidth() < 560 }, configure)

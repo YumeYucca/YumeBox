@@ -31,7 +31,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func Run(platform, endpoint string, management func() func()) {
+func Run(platform, endpoint string, management *Router) {
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
 			Title:   "YumeBox · " + platform,
@@ -51,12 +51,9 @@ var (
 	muted   = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 )
 
-func page(platform, endpoint string, management func() func()) {
+func page(platform, endpoint string, management *Router) {
 	ui.Current().SetThemes(dashboard.Colors(false).Theme(), dashboard.Colors(true).Theme())
-	var router func()
-	if management != nil {
-		router = management()
-	}
+	var router *routerView
 	pageName := ui.NewSignal("首页")
 	address, secret := ui.NewSignal(endpoint), ui.NewSignal("")
 	current := ui.NewSignal[*session](nil)
@@ -66,6 +63,9 @@ func page(platform, endpoint string, management func() func()) {
 		return a != nil && a.busy.Get()
 	}
 	problem := func() string {
+		if router != nil && router.failure.Get() != "" {
+			return router.failure.Get()
+		}
 		if a := current.Get(); a != nil {
 			return a.err.Get()
 		}
@@ -88,7 +88,13 @@ func page(platform, endpoint string, management func() func()) {
 			return
 		}
 		cancel()
-		client, err := controller.New(address.Peek(), secret.Peek())
+		var client *controller.Client
+		var err error
+		if management != nil {
+			client, err = controller.NewLuCI(management.Endpoint, management.Token)
+		} else {
+			client, err = controller.New(address.Peek(), secret.Peek())
+		}
 		if err != nil {
 			invalid.Set(err.Error())
 			return
@@ -97,20 +103,30 @@ func page(platform, endpoint string, management func() func()) {
 		current.Set(a)
 		a.refresh(nil)
 	}
+	if management != nil {
+		router = newRouter(management, func(running bool) {
+			cancel()
+			if running {
+				connect()
+			}
+		})
+	}
 	online := ui.NewMemo(func() bool {
 		a := current.Get()
 		return a != nil && a.data.Get() != nil
 	})
 
 	ui.Watch(problem, func(msg, _ string) {
-		if msg != "" && !online.Get() {
+		if router == nil && msg != "" && !online.Get() {
 			pageName.Set("配置")
 		}
 	})
 	ui.Watch(online.Get, func(ready, _ bool) {
 		if ready {
 			secret.Set("")
-			pageName.Set("首页")
+			if router == nil {
+				pageName.Set("首页")
+			}
 			go current.Peek().poll(ui.Current())
 		}
 	})
@@ -134,7 +150,12 @@ func page(platform, endpoint string, management func() func()) {
 		}
 		return empty
 	})
-	tr := func(k string) string { return locale.Text("Zh", k) }
+	tr := func(k string) string {
+		if router != nil && k == "请先启动内核、预览节点或连接远程控制器" {
+			return "请先启动内核"
+		}
+		return locale.Text("Zh", k)
+	}
 	pal := dashboard.Colors(ui.Current().Theme().Dark)
 
 	home := dashboard.Home{
@@ -146,6 +167,14 @@ func page(platform, endpoint string, management func() func()) {
 			return dashboard.Route{}
 		},
 		Source: func() dashboard.Source {
+			if router != nil {
+				st := router.state.Get()
+				label := "Mihomo Alpha"
+				if !st.Configured {
+					label = "请先导入配置"
+				}
+				return dashboard.Source{Icon: "folder", Label: label, Configured: st.Configured}
+			}
 			label := address.Get()
 			if a := confirmed.Get(); a != nil {
 				label = a.client.Endpoint()
@@ -162,7 +191,13 @@ func page(platform, endpoint string, management func() func()) {
 	config := func() {
 		scrollPage(func() {
 			if router != nil {
-				ui.Column().Style(card).Children(router)
+				router.settings(pal)
+				ui.DynamicOn(confirmed.Get, func(a *session) {
+					if a != nil {
+						a.coreTools()
+					}
+				})
+				return
 			}
 			ui.Show(online, func() {
 				a := confirmed.Peek()
@@ -194,7 +229,7 @@ func page(platform, endpoint string, management func() func()) {
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(pal.Frame), s.Padding(8), s.Align(s.Center)).Children(func() {
 		dashboard.WindowPane(pal).Style(s.Width(s.Fill)).Children(func() {
-			header(pal, tr, pageName, confirmed, data, busy, configure, connect, disconnect)
+			header(pal, tr, pageName, confirmed, data, busy, configure, connect, disconnect, router)
 			ui.Show(func() bool { return problem() != "" }, func() {
 				ui.Text(problem).Style(s.TextColor(pal.Danger), s.Padding(4, 18), s.Width(s.Fill))
 			})
@@ -219,6 +254,10 @@ func page(platform, endpoint string, management func() func()) {
 						}
 						ui.DynamicOn(confirmed.Get, func(a *session) {
 							if a == nil {
+								if router != nil {
+									router.offline(pal, name, configure)
+									return
+								}
 								config()
 								return
 							}
@@ -240,4 +279,7 @@ func page(platform, endpoint string, management func() func()) {
 			})
 		})
 	})
+	if router != nil {
+		router.run("status")
+	}
 }

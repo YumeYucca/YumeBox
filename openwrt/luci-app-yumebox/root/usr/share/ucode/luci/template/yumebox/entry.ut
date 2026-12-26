@@ -2,7 +2,9 @@
  Keep the system theme on the launcher only. The panel needs LuCI's session
  and RPC bootstrap, but no theme navigation or layout around the app.
 -#}
-{% if (http.formvalue('panel') == '1'): %}
+{% if (http.formvalue('api') == '1'): -%}
+	{% include('yumebox/api') -%}
+{% elif (http.formvalue('panel') == '1'): %}
 	{% include('view', { view: 'yumebox/overview', theme: 'yumebox' }) %}
 {% else %}
 	{% include('header') %}

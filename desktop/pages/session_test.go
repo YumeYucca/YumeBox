@@ -71,6 +71,53 @@ func awaitPanelText(t *testing.T, v *ui.Tester, label string) {
 	awaitPanel(t, v, func() bool { _, ok := v.Find(label); return ok })
 }
 
+func TestRouterUsesLocalService(t *testing.T) {
+	var reads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.RawQuery != "" || r.FormValue("token") != "test" || r.FormValue("api") != "1" || r.FormValue("method") != "GET" {
+			t.Error("missing authenticated LuCI bridge")
+		}
+		switch r.FormValue("path") {
+		case "/configs":
+			reads.Add(1)
+			fmt.Fprint(w, `{"mode":"rule"}`)
+		case "/proxies":
+			fmt.Fprint(w, `{"proxies":{}}`)
+		case "/connections":
+			fmt.Fprint(w, `{"connections":[]}`)
+		default:
+			fmt.Fprint(w, "{}")
+		}
+	}))
+	defer server.Close()
+	var actions []string
+	host := &Router{Endpoint: server.URL, Token: "test", Call: func(action string, _ Settings, done func(*RouterStatus, bool)) {
+		actions = append(actions, action)
+		done(&RouterStatus{Configured: true, Writable: true, Running: action == "start", Settings: Settings{Tun: "auto", LAN: "auto"}}, false)
+	}}
+	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 768)
+	defer v.Close()
+	awaitPanelText(t, v, "启动")
+	panelClick(t, v, "配置")
+	awaitPanelText(t, v, "上传配置")
+	for _, label := range []string{"连接外部控制器", "控制器地址", "访问密钥", "连接控制器", "启用服务"} {
+		if _, ok := v.Find(label); ok {
+			t.Fatalf("router exposed remote control %q", label)
+		}
+	}
+	if reads.Load() != 0 {
+		t.Fatal("probed stopped core")
+	}
+	panelClick(t, v, "启动")
+	awaitPanelText(t, v, "停止")
+	awaitPanel(t, v, func() bool { return reads.Load() == 1 })
+	panelClick(t, v, "停止")
+	awaitPanelText(t, v, "启动")
+	if fmt.Sprint(actions) != "[status start stop]" {
+		t.Fatal(actions)
+	}
+}
+
 func TestPanelNavigationAndManagement(t *testing.T) {
 	var login atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -87,16 +134,7 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	factories := 0
-	factory := func() func() {
-		factories++
-		draft := ui.NewSignal("未编辑")
-		return func() {
-			ui.Text(draft)
-			ui.Button("编辑").OnClick(func() { draft.Set("草稿") })
-		}
-	}
-	v := ui.NewTester(func() { page("OpenWrt", server.URL, factory) }, 390, 844)
+	v := ui.NewTester(func() { page("Web", server.URL, nil) }, 390, 844)
 	defer v.Close()
 	click := func(label string) {
 		t.Helper()
@@ -110,13 +148,10 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 		t.Fatal("connection form replaced the home screen")
 	}
 	click("配置")
-	awaitPanelText(t, v, "编辑")
-	click("编辑")
+	awaitPanelText(t, v, "连接控制器")
 	click("连接控制器")
 	awaitPanelText(t, v, "服务检测")
-	if _, ok := v.Find("编辑"); ok {
-		t.Fatal("management remained mounted")
-	}
+
 	v.Resize(1024, 768)
 	v.Advance(time.Second)
 	click("首页")
@@ -126,11 +161,11 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	awaitPanelText(t, v, "暂无代理组")
 	click("配置")
 	v.Advance(time.Second)
-	awaitPanelText(t, v, "草稿")
+	awaitPanelText(t, v, "外部控制器")
 	click("断开")
 	awaitPanelText(t, v, "连接外部控制器")
-	if login.Load() != 1 || factories != 1 {
-		t.Fatalf("reads=%d management mounts=%d", login.Load(), factories)
+	if login.Load() != 1 {
+		t.Fatalf("reads=%d", login.Load())
 	}
 	click("连接控制器")
 	awaitPanelText(t, v, "服务检测")

@@ -37,33 +37,88 @@ async function upload() {
 
 // Keep the LuCI session in this window. Only the local, same-origin MyGo
 // frame uses this bridge; no credentials are passed in the panel URL.
-async function router(action, enabled, subscription, network) {
-	const writable = L.hasViewPermission();
-	if (action !== 'status' && !writable)
-		throw new Error('Read only');
+async function api(path) {
+	const response = await fetch(location.pathname, {
+		method: 'POST', credentials: 'same-origin', redirect: 'error',
+		body: new URLSearchParams({ api: '1', token: L.env.token, method: 'GET', path })
+	});
+	if (!response.ok)
+		throw new Error('Local service unavailable');
+	return response.json();
+}
 
-	if (action === 'save') {
-		await set(service, 'main', {
-			enabled: enabled ? '1' : '0', subscription,
-			tun_enabled: network.tun, allow_lan: network.allowLAN, mixed_port: network.port
-		});
-		await commit(service);
-		action = 'reload';
-	}
-	if (action === 'import_profile' && !await upload())
-		return null;
-	if (['reload', 'import_profile', 'update_subscription'].includes(action)) {
-		const result = await fs.exec('/etc/init.d/yumebox', [ action ]);
-		if (result.code !== 0)
-			throw new Error('Service action failed');
-	}
-
-	const [ { values }, services ] = await Promise.all([ get(service, 'main'), list(service) ]);
+async function state() {
+	const [ { values }, services, profile ] = await Promise.all([ get(service, 'main'), list(service), api('/status') ]);
+	const running = !!services[service]?.running;
+	const config = running ? await api('/configs').catch(() => null) : null;
 	return {
-		writable, running: services[service].running,
-		enabled: values.enabled === '1', subscription: values.subscription || '',
+		tunActive: !!config?.tun?.enable,
+		writable: !!L.hasViewPermission(), running,
+		configured: profile.configured, enabled: values.enabled === '1', subscription: values.subscription || '',
 		tun: values.tun_enabled || 'auto', allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
 	};
+}
+
+async function reload(action) {
+	const result = await fs.exec('/etc/init.d/yumebox', [ action ]);
+	if (result.code !== 0)
+		throw new Error('Service action failed');
+}
+
+async function waitForService(enabled) {
+	for (let i = 0; i < 24; i++) {
+		await new Promise(resolve => setTimeout(resolve, 250));
+		const services = await list(service);
+		if (!!services[service]?.running !== enabled)
+			continue;
+		if (enabled) {
+			try { await api('/version'); } catch (_) { continue; }
+		}
+		return;
+	}
+	throw new Error('Service not ready');
+}
+
+async function router(action, settings) {
+	if (action === 'status')
+		return state();
+	if (!L.hasViewPermission())
+		throw new Error('Read only');
+
+	const before = await state();
+	if (action === 'import_profile' || action === 'update_subscription') {
+		if (action === 'import_profile' && !await upload())
+			return null;
+		await reload(action);
+		if (before.enabled)
+			await waitForService(true);
+		return state();
+	}
+	if (!['start', 'stop', 'save', 'tun'].includes(action))
+		throw new Error('Unknown action');
+
+	// Power controls must not save an unfinished subscription or network edit.
+	const enabled = action === 'start' || (action !== 'stop' && before.enabled);
+	const values = action === 'tun' ? { tun_enabled: settings.tun } : action === 'save' ? {
+		tun_enabled: settings.tun, allow_lan: settings.allowLAN,
+		mixed_port: settings.port, subscription: settings.subscription
+	} : { enabled: enabled ? '1' : '0' };
+	await set(service, 'main', values);
+	await commit(service);
+	try {
+		await reload('reload');
+		await waitForService(enabled);
+	} catch (err) {
+		const restore = action === 'tun' ? { tun_enabled: before.tun } : action === 'save' ? {
+			tun_enabled: before.tun, allow_lan: before.allowLAN,
+			mixed_port: before.port, subscription: before.subscription
+		} : { enabled: before.enabled ? '1' : '0' };
+		await set(service, 'main', restore);
+		await commit(service);
+		await reload('reload');
+		throw err;
+	}
+	return state();
 }
 
 return view.extend({
