@@ -21,7 +21,6 @@
 package com.github.yumeyucca.yumebox.data.controller
 
 import com.github.yumeyucca.yumebox.core.model.OverrideSpec
-import com.github.yumeyucca.yumebox.data.model.OverrideMetadata
 import com.github.yumeyucca.yumebox.data.model.ProfileBinding
 import com.github.yumeyucca.yumebox.data.store.OverrideConfigStore
 import com.github.yumeyucca.yumebox.data.store.ProfileBindingProvider
@@ -30,31 +29,16 @@ class OverrideResolver(
     private val configStore: OverrideConfigStore,
     private val bindingProvider: ProfileBindingProvider,
 ) {
-    suspend fun resolveIds(profileId: String): List<String> = resolveBindingIds(bindingProvider.getBinding(profileId))
-
-    suspend fun resolveSpecs(overrideIds: List<String>): List<OverrideSpec> {
-        val specs = mutableListOf<OverrideSpec>()
-        for (overrideId in overrideIds) {
-            val config = configStore.getById(overrideId) ?: continue
-            val file = configStore.getConfigFilePath(overrideId) ?: continue
-            specs += OverrideSpec(path = file.absolutePath, ext = config.contentType.extension)
-        }
-        return specs
+    suspend fun resolveChain(profileId: String): Pair<List<String>, List<OverrideSpec>> {
+        val ids = resolveIds(profileId)
+        return ids to configStore.resolveSpecs(ids)
     }
 
     suspend fun getOverrideUsageCounts(overrideIds: Collection<String>): Map<String, Int> =
         bindingProvider.getOverrideUsageCounts(overrideIds)
 
-    private fun resolveBindingIds(binding: ProfileBinding?): List<String> {
-        if (binding == null) {
-            return emptyList()
-        }
-        return binding.enabledOverrideIds
-            .asSequence()
-            .filterNot { overrideId ->
-                OverrideMetadata.isLegacyPresetId(overrideId) || OverrideConfigStore.isInternalRuntimeConfig(overrideId)
-            }
-            .distinct()
-            .toList()
+    private suspend fun resolveIds(profileId: String): List<String> {
+        val binding = bindingProvider.getBinding(profileId) ?: return emptyList()
+        return ProfileBinding.executableIds(binding.overrideIds, binding.disabledOverrideIds)
     }
 }

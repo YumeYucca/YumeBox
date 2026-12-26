@@ -30,7 +30,9 @@ import com.github.yumeyucca.yumebox.core.util.PersistedJson
 import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.data.model.BuiltInOverrideCatalog
 import com.github.yumeyucca.yumebox.data.model.OverrideContentType
+import com.github.yumeyucca.yumebox.data.model.ProfileBinding
 import com.github.yumeyucca.yumebox.data.store.BuiltInOverrideFileStore
+import com.github.yumeyucca.yumebox.data.store.findOverrideFile
 import com.github.yumeyucca.yumebox.runtime.service.profile.isAgeEncryptedSource
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -44,29 +46,19 @@ class CompiledConfigPipeline(private val context: Context) {
         val overridesDir = context.filesDir.resolve("overrides")
         val builtIns = BuiltInOverrideFileStore(context, scratchDir ?: overridesDir)
         val metadata = loadMetadataIndex(overridesDir.resolve("metadata.yaml"))
-        val chain = metadata.profileChains[profileUuid]
-        val disabledOverrideIds = chain?.disabledOverrideIds.orEmpty().toSet()
-        return chain
-            ?.overrideIds
-            .orEmpty()
-            .filterNot(disabledOverrideIds::contains)
-            .filterNot {
-                it.startsWith(LEGACY_PRESET_PREFIX) ||
-                    it.startsWith(INTERNAL_RUNTIME_PREFIX) ||
-                    BuiltInOverrideCatalog.isRetired(it)
+        val chain = metadata.profileChains[profileUuid] ?: return emptyList()
+        val configsDir = overridesDir.resolve("configs")
+        return ProfileBinding.executableIds(chain.overrideIds, chain.disabledOverrideIds).map { overrideId ->
+            val file =
+                resolveUserOverrideFile(configsDir, overrideId, metadata, builtIns)
+                    ?: error("Override config not found for profile=$profileUuid id=$overrideId")
+            // liboverride truncates the log beside each JS file. Inspection must leave the live log intact.
+            if (scratchDir != null && file.extension == OverrideContentType.JavaScript.extension) {
+                file.copyTo(scratchDir.resolve(file.name)).toOverrideSpec()
+            } else {
+                file.toOverrideSpec()
             }
-            .distinct()
-            .map { overrideId ->
-                val file =
-                    resolveUserOverrideFile(overridesDir, overrideId, metadata, builtIns)
-                        ?: error("Override config not found for profile=$profileUuid id=$overrideId")
-                // liboverride truncates the log beside each JS file. Inspection must leave the live log intact.
-                if (scratchDir != null && file.extension == OverrideContentType.JavaScript.extension) {
-                    file.copyTo(scratchDir.resolve(file.name)).toOverrideSpec()
-                } else {
-                    file.toOverrideSpec()
-                }
-            }
+        }
     }
 
     /**
@@ -125,26 +117,16 @@ class CompiledConfigPipeline(private val context: Context) {
     }
 
     private fun resolveUserOverrideFile(
-        overridesDir: File,
+        configsDir: File,
         overrideId: String,
         metadataIndex: MetadataIndexPayload,
         builtIns: BuiltInOverrideFileStore,
     ): File? {
         if (BuiltInOverrideCatalog.isBuiltIn(overrideId)) {
-            builtIns.sync(overrideId)?.let {
-                return it
-            }
+            builtIns.sync(overrideId)?.let { return it }
         }
-        val expectedExtension =
-            metadataIndex.configs[overrideId]?.contentType?.let(OverrideContentType::fromExtension)?.extension
-        if (expectedExtension != null) {
-            val expectedFile = overridesDir.resolve("configs/$overrideId.$expectedExtension")
-            if (expectedFile.exists()) return expectedFile
-        }
-        return OverrideContentType.knownExtensions
-            .asSequence()
-            .map { extension -> overridesDir.resolve("configs/$overrideId.$extension") }
-            .firstOrNull(File::exists)
+        val preferred = OverrideContentType.fromExtension(metadataIndex.configs[overrideId]?.contentType)
+        return findOverrideFile(configsDir, overrideId, preferred)
     }
 
     private fun File.toOverrideSpec(): OverrideSpec {
@@ -172,9 +154,4 @@ class CompiledConfigPipeline(private val context: Context) {
         val overrideIds: List<String> = emptyList(),
         val disabledOverrideIds: List<String> = emptyList(),
     )
-
-    private companion object {
-        const val INTERNAL_RUNTIME_PREFIX = "__runtime__"
-        const val LEGACY_PRESET_PREFIX = "preset-"
-    }
 }

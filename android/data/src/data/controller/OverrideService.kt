@@ -36,8 +36,7 @@ class OverrideService(
     @Suppress("TooGenericExceptionCaught")
     suspend fun applyOverride(profileId: String): Boolean {
         return try {
-            val overrideIds = resolver.resolveIds(profileId)
-            val resolvedSpecs = resolver.resolveSpecs(overrideIds)
+            val (overrideIds, resolvedSpecs) = resolver.resolveChain(profileId)
             val missingOverrideCount = overrideIds.size - resolvedSpecs.size
 
             Timber.i(

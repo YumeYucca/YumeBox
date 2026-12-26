@@ -32,17 +32,30 @@ data class ProfileBinding(
      */
     val disabledOverrideIds: List<String> = emptyList(),
 ) {
-    /** The ordered overrides that are actually applied. */
+    /** Enabled rows, before filtering obsolete and internal IDs for execution. */
     val enabledOverrideIds: List<String>
-        get() {
+        get() = enabledIds(overrideIds, disabledOverrideIds)
+
+    fun isOverrideEnabled(overrideId: String): Boolean = overrideId in overrideIds && overrideId !in disabledOverrideIds
+
+    companion object {
+        private fun enabledIds(overrideIds: List<String>, disabledOverrideIds: List<String>): List<String> {
             if (disabledOverrideIds.isEmpty()) return overrideIds
             val disabled = disabledOverrideIds.toSet()
             return overrideIds.filterNot(disabled::contains)
         }
 
-    fun isOverrideEnabled(overrideId: String): Boolean = overrideId in overrideIds && overrideId !in disabledOverrideIds
+        fun executableIds(overrideIds: List<String>, disabledOverrideIds: List<String>): List<String> =
+            enabledIds(overrideIds, disabledOverrideIds)
+                .asSequence()
+                .filterNot { id ->
+                    OverrideMetadata.isLegacyPresetId(id) ||
+                        OverrideMetadata.isInternalRuntimeConfig(id) ||
+                        BuiltInOverrideCatalog.isRetired(id)
+                }
+                .distinct()
+                .toList()
 
-    companion object {
         fun withOverride(profileId: String, overrideId: String): ProfileBinding =
             ProfileBinding(profileId = profileId, overrideIds = listOf(overrideId))
     }

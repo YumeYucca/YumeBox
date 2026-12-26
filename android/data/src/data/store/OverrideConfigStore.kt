@@ -27,6 +27,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import com.github.yumeyucca.yumebox.core.model.OverrideInternalConstants
+import com.github.yumeyucca.yumebox.core.model.OverrideSpec
 import com.github.yumeyucca.yumebox.core.util.writeTextAtomically
 import com.github.yumeyucca.yumebox.data.model.*
 import com.github.yumeyucca.yumebox.runtime.api.Intents
@@ -34,6 +35,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -45,12 +47,6 @@ class OverrideConfigStore(
     private val context: Context,
     private val bindingProvider: ProfileBindingProvider,
 ) : OverrideConfigProvider {
-    companion object {
-        const val INTERNAL_RUNTIME_PREFIX = "__runtime__"
-
-        fun isInternalRuntimeConfig(id: String): Boolean = id.startsWith(INTERNAL_RUNTIME_PREFIX)
-    }
-
     private val overridesDir = File(context.filesDir, "overrides")
     private val configsDir = File(overridesDir, "configs")
     private val metadataFile = File(overridesDir, "metadata.yaml")
@@ -283,7 +279,27 @@ class OverrideConfigStore(
             }
     }
 
-    suspend fun getConfigFilePath(id: String): File? = withContext(Dispatchers.IO) { resolveConfigFilePath(id) }
+    internal suspend fun resolveSpecs(ids: List<String>): List<OverrideSpec> {
+        if (ids.isEmpty()) return emptyList()
+        return withContext(Dispatchers.IO) {
+            var index: MetadataIndex? = null
+            ids.mapNotNull { id ->
+                ensureActive()
+                val builtIn = BuiltInOverrideCatalog.find(id)
+                if (builtIn != null) {
+                    val file = materializeBuiltInFile(id) ?: return@mapNotNull null
+                    if (file.readTextOrNull() == null && readBuiltInAsset(builtIn) == null) return@mapNotNull null
+                    OverrideSpec(path = file.absolutePath, ext = builtIn.contentType.extension)
+                } else {
+                    val snapshot = index ?: loadMetadataIndex().also { index = it }
+                    val metadata = snapshot.getById(id) ?: return@mapNotNull null
+                    val file = findConfigFile(metadata) ?: return@mapNotNull null
+                    if (file.readTextOrNull() == null) return@mapNotNull null
+                    OverrideSpec(path = file.absolutePath, ext = metadata.contentType.extension)
+                }
+            }
+        }
+    }
 
     private fun resolveConfigFilePath(id: String): File? {
         if (BuiltInOverrideCatalog.isBuiltIn(id)) {
@@ -339,7 +355,7 @@ class OverrideConfigStore(
             configsDir.mkdirs()
         }
         return loadMetadataIndex().sortedUserMetadata().mapNotNull { metadata ->
-            if (isInternalRuntimeConfig(metadata.id) || BuiltInOverrideCatalog.isBuiltIn(metadata.id)) {
+            if (OverrideMetadata.isInternalRuntimeConfig(metadata.id) || BuiltInOverrideCatalog.isBuiltIn(metadata.id)) {
                 return@mapNotNull null
             }
             loadConfigContent(metadata)
@@ -349,7 +365,7 @@ class OverrideConfigStore(
     private fun isUserOwnedConfig(config: OverrideConfig): Boolean =
         config.id != OverrideInternalConstants.CUSTOM_ROUTING_OVERRIDE_ID &&
             !BuiltInOverrideCatalog.isBuiltIn(config.id) &&
-            !isInternalRuntimeConfig(config.id)
+            !OverrideMetadata.isInternalRuntimeConfig(config.id)
 
     private fun loadBuiltInConfig(id: String): OverrideConfig? {
         val def = BuiltInOverrideCatalog.find(id) ?: return null
@@ -426,15 +442,8 @@ class OverrideConfigStore(
     private fun resolveConfigFile(id: String, contentType: OverrideContentType): File =
         configsDir.resolve("$id.${contentType.extension}")
 
-    private fun findConfigFile(metadata: OverrideMetadata): File? {
-        val expectedFile = resolveConfigFile(metadata.id, metadata.contentType)
-        if (expectedFile.exists()) return expectedFile
-
-        return OverrideContentType.knownExtensions
-            .asSequence()
-            .map { extension -> configsDir.resolve("${metadata.id}.$extension") }
-            .firstOrNull(File::exists)
-    }
+    private fun findConfigFile(metadata: OverrideMetadata): File? =
+        findOverrideFile(configsDir, metadata.id, metadata.contentType)
 
     private fun cleanupStaleConfigFiles(id: String, keepExtension: String? = null) {
         OverrideContentType.knownExtensions.forEach { extension ->

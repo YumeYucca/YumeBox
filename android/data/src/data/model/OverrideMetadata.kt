@@ -35,6 +35,9 @@ data class OverrideMetadata(
     companion object {
         const val ID_PREFIX = "cfg-"
         const val LEGACY_SYSTEM_PREFIX = "preset-"
+        private const val INTERNAL_RUNTIME_PREFIX = "__runtime__"
+
+        fun isInternalRuntimeConfig(id: String): Boolean = id.startsWith(INTERNAL_RUNTIME_PREFIX)
 
         /** Whether [id] is a leftover from the old bundled-preset scheme. */
         fun isLegacyPresetId(id: String): Boolean = id.startsWith(LEGACY_SYSTEM_PREFIX)
