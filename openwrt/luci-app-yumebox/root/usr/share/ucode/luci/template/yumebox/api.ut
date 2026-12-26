@@ -41,7 +41,11 @@
 			return;
 		}
 		if (method == 'GET' && path == '/status') {
-			http.write_json({ configured: !!fs.stat('/etc/yumebox/profile.yaml')?.size });
+			include('yumebox/library', { operation: 'list' });
+			return;
+		}
+		if (method === 'PROFILE' && path === '/library' && !dispatched.readonly) {
+			include('yumebox/library', { operation: http.formvalue('action') });
 			return;
 		}
 		if (!allowed() || type(body) != 'string' || length(body) > 16384 || index(body, "\x00") >= 0) {

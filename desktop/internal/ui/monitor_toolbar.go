@@ -159,63 +159,8 @@ func (a *workspace) pauseButton(pal *palette, paused bool, click func()) {
 	toolbarAction(pal, "pause", icon, a.tr(title)).Style(s.Width(pauseWidth), s.When(paused, s.TextColor(pal.toolActive))).OnClick(click)
 }
 
-type toolbarInputOptions struct {
-	icon                      *ui.SVG
-	placeholder, short, clear string
-	popover                   *Signal[bool]
-	submit                    func()
-}
-
 func (a *workspace) searchInput(pal *palette, key string, value *Signal[string], placeholder string, width func() float32, height float32, popover *Signal[bool]) ui.Element {
-	return toolbarInput(pal, key, value, width, height, toolbarInputOptions{
-		icon: searchIcon, placeholder: placeholder, short: a.tr("搜索"), clear: a.tr("清空搜索"), popover: popover,
+	return dashboard.ToolbarInput(dashboard.Colors(pal.dark), key, value, width, height, dashboard.InputOptions{
+		Icon: searchIcon, Placeholder: placeholder, Short: a.tr("搜索"), Clear: a.tr("清空搜索"), Popover: popover,
 	})
-}
-
-func toolbarInput(pal *palette, key string, value *Signal[string], width func() float32, height float32, opts toolbarInputOptions) ui.Element {
-	frame := ui.Row().Key(key).Style(s.Height(height), s.Padding(0, 8, 0, 10), s.Gap(6),
-		s.Align(s.Center), s.Radius(height/2), s.Cursor(s.CursorText), s.NoShrink(true))
-	if width != nil {
-		frame.Style(s.Width(width))
-	}
-	fieldFrame(frame, pal, s.Of(s.Background(pal.track), s.BorderColor(s.Transparent)))
-	var input ui.Element
-	frame.Children(func() {
-		ui.Icon(opts.icon).Style(s.Width(15), s.Height(15), s.NoShrink(true), fieldFeedback, s.TextColor(func() s.Color {
-			if frame.FocusWithin() {
-				return pal.text
-			}
-			return pal.trackMuted
-		}))
-		field := ui.TextInputBase(value).OnSubmit(opts.submit)
-		textWidth := ui.Current().ShapeText(opts.placeholder, s.FontSize(fontPx(13)), 0).Width
-		size := field.Size()
-		field.Placeholder(func() string {
-			if size.Get().Width < textWidth+4 {
-				return opts.short
-			}
-			return opts.placeholder
-		}).OnTextKey(func(k ui.TextKey) bool {
-			if k.Key != ui.KeyEscape {
-				return false
-			}
-			if value.Peek() != "" {
-				value.Set("")
-				return true
-			}
-			if opts.popover != nil {
-				opts.popover.Set(false)
-				return true
-			}
-			return false
-		})
-		input = field.Key("in").Label(opts.placeholder).FocusRing(false).Style(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.FontSize(fontPx(13)), s.PlaceholderColor(pal.trackMuted))
-		ui.Box().Style(s.Width(18), s.Height(18), s.NoShrink(true)).Children(func() {
-			ui.Show(func() bool { return value.Get() != "" }, func() {
-				roundAction(pal, "clear-query", "x", opts.clear).Style(s.Width(18), s.Height(18), s.Radius(9)).OnClick(func() { value.Set(""); input.Focus() })
-			})
-		})
-	})
-	frame.OnClick(func() { input.Focus() })
-	return input
 }

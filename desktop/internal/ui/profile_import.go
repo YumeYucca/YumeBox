@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -25,17 +26,10 @@ import (
 )
 
 func (a *workspace) profileToolbar(pal *palette, layout ui.Reader[dashboardLayout]) {
-	ui.Spacer()
-	ui.Row().Style(s.Gap(toolbarGap), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		toolbarInput(pal, "subscription-url", a.subscriptionURL, func() float32 {
-			d := layout.Get()
-			return min(280, d.tools-d.tab-toolbarGap)
-		}, toolbarH, toolbarInputOptions{
-			icon: symbols["link"], placeholder: a.tr("粘贴订阅链接"), short: a.tr("订阅链接"),
-			clear: a.tr("清空"), submit: a.importProfile,
-		})
-		ui.Dynamic(func() { a.importButton(pal, layout) })
-	})
+	dashboard.ProfileToolbar(dashboard.Colors(pal.dark), a.tr, a.subscriptionURL, func() float32 {
+		d := layout.Get()
+		return d.tools - d.tab - toolbarGap
+	}, a.importProfile, func() { a.importButton(pal, layout) })
 }
 
 func (a *workspace) importButton(pal *palette, layout ui.Reader[dashboardLayout]) {
@@ -48,14 +42,12 @@ func (a *workspace) importButton(pal *palette, layout ui.Reader[dashboardLayout]
 			Tooltip(a.tr("添加配置")).Disabled(a.blocked(draftTask)).OnClick(a.showProfileImport)
 		return
 	}
-	ui.DynamicOn(func() bool { return strings.TrimSpace(a.subscriptionURL.Get()) != "" }, func(remote bool) {
-		icon, hint, scope := "folder", "打开本地配置", draftTask|libraryTask|dialogTask
+	dashboard.ImportButton(dashboard.Colors(pal.dark), a.tr, a.subscriptionURL, func() float32 { return layout.Get().tab }, func(remote bool) func() bool {
 		if remote {
-			icon, hint, scope = "download", "导入远程配置", draftTask|libraryTask
+			return a.blocked(draftTask | libraryTask)
 		}
-		headerAction(pal, layout, "profile-import", icon, a.tr("导入")).
-			Tooltip(a.tr(hint)).Disabled(a.blocked(scope)).OnClick(a.importProfile)
-	})
+		return a.blocked(draftTask | libraryTask | dialogTask)
+	}, a.importProfile)
 }
 
 func (a *workspace) showProfileImport() {

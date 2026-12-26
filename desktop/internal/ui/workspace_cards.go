@@ -81,25 +81,7 @@ func (a *workspace) noCardMatches(pal *palette, key string, query *Signal[string
 }
 
 func (a *workspace) cardGrid(count int, minWidth float32, render func(int)) {
-	ui.DynamicOn(func() bool {
-		return a.paneWidth()-2*pageInset >= 2*minWidth+workspaceCardGap
-	}, func(wide bool) {
-		cols := 1
-		if wide {
-			cols = 2
-		}
-		for start := 0; start < count; start += cols {
-			ui.Row().Style(s.Gap(workspaceCardGap), s.Align(s.Stretch)).Children(func() {
-				for col := range cols {
-					ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
-						if i := start + col; i < count {
-							render(i)
-						}
-					})
-				}
-			})
-		}
-	})
+	dashboard.CardGrid(func() float32 { return a.paneWidth() - 2*pageInset }, count, minWidth, render)
 }
 
 func workspaceTitle(pal *palette, title string) ui.Element {

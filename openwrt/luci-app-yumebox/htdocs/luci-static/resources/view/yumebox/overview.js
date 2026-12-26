@@ -10,7 +10,7 @@ const set = rpc.declare({ object: 'uci', method: 'set', params: [ 'config', 'sec
 const commit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ], reject: true });
 const list = rpc.declare({ object: 'rc', method: 'list', params: [ 'name' ], reject: true });
 
-async function upload() {
+async function pickFile() {
 	const input = document.createElement('input');
 	input.type = 'file';
 	input.accept = '.yaml,.yml';
@@ -19,8 +19,10 @@ async function upload() {
 		input.oncancel = () => resolve(null);
 		input.click();
 	});
-	if (!file)
-		return false;
+	return file;
+}
+
+async function upload(file) {
 	if (!file.size || file.size > 8388608)
 		throw new Error('Invalid file size');
 
@@ -37,14 +39,38 @@ async function upload() {
 
 // Keep the LuCI session in this window. Only the local, same-origin MyGo
 // frame uses this bridge; no credentials are passed in the panel URL.
-async function api(path) {
+async function api(path, fields = {}) {
 	const response = await fetch(location.pathname, {
 		method: 'POST', credentials: 'same-origin', redirect: 'error',
-		body: new URLSearchParams({ api: '1', token: L.env.token, method: 'GET', path })
+		body: new URLSearchParams({ api: '1', token: L.env.token, method: 'GET', path, ...fields })
 	});
 	if (!response.ok)
 		throw new Error('Local service unavailable');
 	return response.json();
+}
+
+async function profileAction(action, settings) {
+	const fields = { method: 'PROFILE', action, id: settings.id, name: settings.name, source: settings.subscription };
+	if (action === 'upload') {
+		const file = await pickFile();
+		if (!file)
+			return null;
+		fields.name = file.name.replace(/\.ya?ml$/i, '') || file.name;
+		await upload(file);
+	}
+	if (action === 'save_file')
+		await upload(new File([settings.content], 'profile.yaml', { type: 'application/yaml' }));
+	const result = await api('/library', fields);
+	if (action === 'read' || action === 'details')
+		return result;
+	if (action === 'select' || (['update', 'save_file'].includes(action) && settings.id === result.Active)) {
+		const { values } = await get(service, 'main');
+		if (values.enabled === '1') {
+			await reload('reload');
+			await waitForService(true);
+		}
+	}
+	return state();
 }
 
 async function state() {
@@ -54,7 +80,7 @@ async function state() {
 	return {
 		tunActive: !!config?.tun?.enable,
 		writable: !!L.hasViewPermission(), running,
-		configured: profile.configured, enabled: values.enabled === '1', subscription: values.subscription || '',
+		library: profile, configured: profile.configured, enabled: values.enabled === '1',
 		tun: values.tun_enabled || 'auto', allowLAN: values.allow_lan || 'auto', port: values.mixed_port || ''
 	};
 }
@@ -85,15 +111,9 @@ async function router(action, settings) {
 	if (!L.hasViewPermission())
 		throw new Error('Read only');
 
+	if (['upload', 'subscribe', 'update', 'select', 'delete', 'details', 'edit', 'read', 'save_file'].includes(action))
+		return profileAction(action, settings);
 	const before = await state();
-	if (action === 'import_profile' || action === 'update_subscription') {
-		if (action === 'import_profile' && !await upload())
-			return null;
-		await reload(action);
-		if (before.enabled)
-			await waitForService(true);
-		return state();
-	}
 	if (!['start', 'stop', 'save', 'tun'].includes(action))
 		throw new Error('Unknown action');
 
@@ -101,7 +121,7 @@ async function router(action, settings) {
 	const enabled = action === 'start' || (action !== 'stop' && before.enabled);
 	const values = action === 'tun' ? { tun_enabled: settings.tun } : action === 'save' ? {
 		tun_enabled: settings.tun, allow_lan: settings.allowLAN,
-		mixed_port: settings.port, subscription: settings.subscription
+		mixed_port: settings.port
 	} : { enabled: enabled ? '1' : '0' };
 	await set(service, 'main', values);
 	await commit(service);
@@ -111,7 +131,7 @@ async function router(action, settings) {
 	} catch (err) {
 		const restore = action === 'tun' ? { tun_enabled: before.tun } : action === 'save' ? {
 			tun_enabled: before.tun, allow_lan: before.allowLAN,
-			mixed_port: before.port, subscription: before.subscription
+			mixed_port: before.port
 		} : { enabled: before.enabled ? '1' : '0' };
 		await set(service, 'main', restore);
 		await commit(service);

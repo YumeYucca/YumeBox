@@ -43,16 +43,26 @@ func init() {
 				finish(nil, false)
 				return nil
 			}
+			if action == "read" || action == "details" {
+				finish(&pages.RouterStatus{Settings: pages.Settings{Content: v.Get("content").String(), Subscription: v.Get("source").String()}}, false)
+				return nil
+			}
+			library, err := pages.DecodeLibrary(js.Global().Get("JSON").Call("stringify", v.Get("library")).String())
+			if err != nil {
+				finish(nil, true)
+				return nil
+			}
 			finish(&pages.RouterStatus{
+				Library:  library,
 				Writable: v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
 				TunActive: v.Get("tunActive").Truthy(),
-				Settings:  pages.Settings{Tun: v.Get("tun").String(), LAN: v.Get("allowLAN").String(), Port: v.Get("port").String(), Subscription: v.Get("subscription").String()},
+				Settings:  pages.Settings{Tun: v.Get("tun").String(), LAN: v.Get("allowLAN").String(), Port: v.Get("port").String()},
 			}, false)
 			return nil
 		})
 		reject = js.FuncOf(func(js.Value, []js.Value) any { defer release(); finish(nil, true); return nil })
 		parent.Call("yumeboxRouter", action, map[string]any{
-			"subscription": settings.Subscription, "tun": settings.Tun, "allowLAN": settings.LAN, "port": settings.Port,
+			"id": settings.ID, "name": settings.Name, "content": settings.Content, "subscription": settings.Subscription, "tun": settings.Tun, "allowLAN": settings.LAN, "port": settings.Port,
 		}).Call("then", done, reject)
 	}
 }

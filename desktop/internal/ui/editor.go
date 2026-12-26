@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -25,15 +26,11 @@ import (
 )
 
 func document(text, filename string) *editor.State {
-	buf := editor.NewBuffer(text)
-	buf.SetLanguage(editor.LanguageFor(filename))
-	return &editor.State{Buffer: buf, NoScrollbars: true}
+	return dashboard.Document(text, filename)
 }
 
 func codeView(pal *palette, doc *editor.State) {
-	doc.Font.Size = fontPx(13)
-	doc.Theme = &editor.Theme{Background: pal.card, LineNumber: pal.textFaint, Cursor: pal.accent}
-	editor.View(doc).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)).AutoFocus()
+	dashboard.CodeView(dashboard.Colors(pal.dark), doc)
 }
 
 func (a *workspace) editView(pal *palette, d *draft) {

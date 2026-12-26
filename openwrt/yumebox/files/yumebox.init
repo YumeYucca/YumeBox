@@ -9,6 +9,7 @@ DATA=/etc/yumebox
 RUN=/var/run/yumebox
 MAX_SIZE=8388608
 
+extra_command 'validate_candidate' 'Check a library candidate without changing the active profile'
 extra_command 'import_profile' 'Validate and activate the profile uploaded from YumeBox'
 extra_command 'update_subscription' 'Fetch and validate the configured HTTPS subscription'
 
@@ -22,6 +23,16 @@ load_settings() {
 	umask 077
 	config_load yumebox || return 1
 	config_get_bool enabled main enabled 0
+	PROFILE="$DATA/profile.yaml"
+	if [ -f "$DATA/profiles/library.json" ]; then
+		local file
+		file=$(jsonfilter -i "$DATA/profiles/library.json" -e '@.Selected') || return 1
+		case "$file" in
+			legacy|"") ;;
+			*[!a-f0-9-]*) return 1 ;;
+			*) PROFILE="$DATA/profiles/$file.yaml" ;;
+		esac
+	fi
 	mkdir -p "$RUN/home" && chmod 0700 "$DATA" "$RUN"
 }
 
@@ -87,7 +98,7 @@ register_instance() {
 start_service() {
 	load_settings || return 1
 	[ "$enabled" = 1 ] || return 0
-	prepare_profile "$DATA/profile.yaml" && mv -f "$RUN/next.yaml" "$RUN/config.yaml" && register_instance
+	prepare_profile "${PROFILE:-$DATA/profile.yaml}" && mv -f "$RUN/next.yaml" "$RUN/config.yaml" && register_instance
 }
 
 # Validate before replacing procd's running instance on Save & Apply.
@@ -98,7 +109,7 @@ reload_service() {
 		start
 		return
 	fi
-	prepare_profile "$DATA/profile.yaml" && activate_profile
+	prepare_profile "${PROFILE:-$DATA/profile.yaml}" && activate_profile
 }
 
 activate_profile() {
@@ -137,12 +148,19 @@ replace_profile() {
 		cp "$source" "$DATA/.candidate" || return 1
 	fi
 	chmod 0600 "$DATA/.candidate" && prepare_profile "$DATA/.candidate" &&
-		mv -f "$DATA/.candidate" "$DATA/profile.yaml" || return 1
+		mv -f "$DATA/.candidate" "${PROFILE:-$DATA/profile.yaml}" || return 1
 	if [ "$enabled" = 1 ]; then
 		activate_profile
 	else
 		rm -f "$RUN/next.yaml"
 	fi
+}
+
+validate_candidate() {
+	procd_lock
+	load_settings || return 1
+	trap 'rm -f "$RUN/next.yaml"' EXIT
+	prepare_profile "$DATA/profiles/.candidate"
 }
 
 import_profile() {

@@ -18,7 +18,6 @@
 package pages
 
 import (
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -33,14 +32,16 @@ type Router struct {
 	Call            func(string, Settings, func(*RouterStatus, bool))
 }
 
-type Settings struct{ Tun, LAN, Port, Subscription string }
+type Settings struct{ Tun, LAN, Port, Subscription, ID, Name, Content string }
 type RouterStatus struct {
+	Library *ProfileLibrary
 	Settings
 	Running, Writable, Configured, TunActive bool
 }
 
 type routerView struct {
 	empty                        dashboard.EmptyStates
+	editor                       *ui.Signal[*profileEdit]
 	host                         *Router
 	state                        *ui.Signal[RouterStatus]
 	busy                         *ui.Signal[bool]
@@ -52,14 +53,16 @@ type routerView struct {
 }
 
 func newRouter(host *Router, sync func(bool)) *routerView {
-	return &routerView{host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
+	return &routerView{editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
 		busy: ui.NewSignal(false), message: ui.NewSignal(""), failure: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
 }
 
 func (r *routerView) locked() bool { return r.busy.Get() || !r.state.Get().Writable }
 
-func (r *routerView) run(action string) {
+func (r *routerView) run(action string) { r.execute(action, Settings{}) }
+
+func (r *routerView) execute(action string, draft Settings) {
 	if r.busy.Peek() {
 		return
 	}
@@ -69,7 +72,7 @@ func (r *routerView) run(action string) {
 		r.failure.Set("请从 LuCI 打开 YumeBox")
 		return
 	}
-	draft := Settings{r.tun.Peek(), r.lan.Peek(), strings.TrimSpace(r.port.Peek()), strings.TrimSpace(r.subscription.Peek())}
+	draft.Tun, draft.LAN, draft.Port = r.tun.Peek(), r.lan.Peek(), strings.TrimSpace(r.port.Peek())
 	if action == "tun" {
 		draft.Tun = "1"
 		if r.state.Peek().TunActive {
@@ -85,13 +88,6 @@ func (r *routerView) run(action string) {
 			}
 			draft.Port = strconv.FormatUint(n, 10)
 		}
-		if link := draft.Subscription; link != "" {
-			u, err := url.Parse(link)
-			if err != nil || !strings.HasPrefix(link, "https://") || u.Hostname() == "" || strings.ContainsAny(link, "\"\\ \t\r\n") {
-				r.failure.Set("请输入有效的 HTTPS 订阅链接。")
-				return
-			}
-		}
 	}
 	r.busy.Set(true)
 	r.host.Call(action, draft, func(result *RouterStatus, failed bool) {
@@ -101,24 +97,37 @@ func (r *routerView) run(action string) {
 				r.failure.Set(map[string]string{
 					"status": "无法读取服务状态，请重新登录 LuCI。", "start": "启动失败，请检查配置和系统日志。", "stop": "停止失败，请检查服务状态。",
 					"save": "应用失败，请检查配置和服务状态。", "tun": "TUN 切换失败，请检查虚拟网卡和系统日志。",
-					"import_profile": "导入失败，请检查 YAML 格式和大小（不超过 8 MiB）。", "update_subscription": "更新失败，请检查已保存的订阅和网络。",
+					"upload": "导入失败，请检查 YAML 格式和大小（不超过 8 MiB）。", "subscribe": "订阅导入失败，请检查 HTTPS 地址和网络。",
+					"update": "订阅更新失败，请检查订阅地址和服务状态。", "edit": "配置保存失败。", "read": "无法读取文件。", "details": "无法读取配置。", "select": "切换失败，请检查所选配置。",
+					"save_file": "保存失败，请检查 YAML 和可用空间。", "delete": "删除失败，请先停止服务或切换配置。",
 				}[action])
 				return
 			}
 			if result == nil {
 				return
 			}
+			if action == "read" || action == "details" {
+				r.openEdit(action, draft, result.Settings)
+				return
+			}
+			r.editor.Set(nil)
+			if action == "subscribe" {
+				r.subscription.Set("")
+			}
 			r.state.Set(*result)
 			if action == "status" || action == "save" {
 				r.lan.Set(result.LAN)
 				r.port.Set(result.Port)
-				r.subscription.Set(result.Subscription)
 			}
 			if action == "status" || action == "save" || action == "tun" {
 				r.tun.Set(result.Tun)
 			}
-			r.message.Set(map[string]string{"save": "已保存设置", "import_profile": "配置已导入", "update_subscription": "订阅已更新"}[action])
-			r.sync(result.Running)
+			if action == "save" {
+				r.message.Set("已保存设置")
+			}
+			if action != "edit" && action != "delete" && action != "upload" && action != "subscribe" {
+				r.sync(result.Running)
+			}
 		})
 	})
 }
@@ -175,8 +184,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, configure func()) {
 }
 
 func (r *routerView) settings(pal *dashboard.Palette) {
-	action := func(label, action string) { ui.Button(label).Disabled(r.locked).OnClick(func() { r.run(action) }) }
-	dashboard.SettingsGroup(pal, "配置文件", "", func() {
+	dashboard.SettingsGroup(pal, "内核服务", "", func() {
 		dashboard.SettingRow(pal, false, "Mihomo Alpha", "", func() {
 			ui.Text(func() string {
 				if r.state.Get().Running {
@@ -185,11 +193,6 @@ func (r *routerView) settings(pal *dashboard.Palette) {
 				return "未运行"
 			}).Style(muted)
 			ui.Button("刷新").Disabled(r.busy).OnClick(func() { r.run("status") })
-			action("上传配置", "import_profile")
-		})
-		dashboard.SettingRow(pal, true, "订阅链接", "", func() {
-			ui.TextInput(r.subscription).Password(true).Label("订阅链接").Placeholder("HTTPS").Disabled(r.locked).Style(s.Width(func() float32 { return min(440, contentWidth()-60) }), s.Height(32))
-			action("更新订阅", "update_subscription")
 		})
 	})
 	dashboard.SettingsGroup(pal, "网络", "仅修改运行副本，留空的端口跟随配置。", func() {

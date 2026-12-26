@@ -47,7 +47,7 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 		inset := 14 + max(0, (ui.Current().Size().Get().Width-18-1200)/2)
 		return dashboard.Layout{Left: inset, Right: inset, Tab: 96, Tools: paneWidth() - 28 - 96 - 68 - 24, PageWidths: &widths}
 	})
-	toolbar := func() {
+	networkToolbar := func() {
 		ui.Spacer()
 		ui.Row().Style(s.Align(s.Center), s.NoShrink(true), s.Gap(10)).Children(func() {
 			ui.Show(func() bool { return !compact() || paneWidth() >= 356 }, func() {
@@ -56,7 +56,7 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 						return 92
 					}
 					if router != nil {
-						return layout.Get().Tools - 264
+						return layout.Get().Tools - 184
 					}
 					return layout.Get().Tools - 164
 				}, data.Get, busy, func(mode string) {
@@ -66,7 +66,6 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 				})
 			})
 			if router != nil {
-				dashboard.Action(pal, "configure", "settings", "配置", pal.ToolIcon, func() bool { return paneWidth() < 560 }, configure)
 				router.toolbar(pal, configure)
 				return
 			}
@@ -81,8 +80,30 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 			})
 		})
 	}
+	toolbar := func() {
+		if router == nil {
+			networkToolbar()
+			return
+		}
+		ui.DynamicOn(page.Get, func(name string) {
+			switch name {
+			case "配置":
+				router.profileToolbar(pal, tr, func() float32 {
+					if compact() {
+						return paneWidth() - 116
+					}
+					return layout.Get().Tools
+				})
+			case "设置":
+				ui.Spacer()
+				dashboard.Action(pal, "back-home", "house", "首页", pal.ToolIcon, func() bool { return false }, func() { page.Set("首页") })
+			default:
+				networkToolbar()
+			}
+		})
+	}
 	nav := dashboard.Navigator{Page: page, Tr: tr, Hint: tr, Navigate: func(title string) {
-		if title == "设置" {
+		if title == "设置" && router == nil {
 			configure()
 			return
 		}
@@ -90,7 +111,11 @@ func header(pal *dashboard.Palette, tr func(string) string, page *ui.Signal[stri
 	}, Toolbar: toolbar}
 	ui.Show(compact, func() {
 		ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Height(46), s.Align(s.Center), s.Padding(0, 10)).Children(func() {
-			ui.Select(page, titles[:]).Label("页面").Style(s.Width(96), s.MinWidth(96), s.Height(32))
+			options := titles[:]
+			if router != nil {
+				options = append(options, "设置")
+			}
+			ui.Select(page, options).Label("页面").Style(s.Width(96), s.MinWidth(96), s.Height(32))
 			toolbar()
 		})
 	}, func() { nav.Header(pal, layout, false) })

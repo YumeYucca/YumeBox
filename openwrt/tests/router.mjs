@@ -10,6 +10,7 @@ const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/reso
 function fixture({ ready = true, writable = true } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
+	const profiles = [];
 	let running = false;
 	const methods = {
 		get: () => ({ values }),
@@ -40,11 +41,15 @@ function fixture({ ready = true, writable = true } = {}) {
 			assert.equal(options.credentials, 'same-origin');
 			assert.equal(options.body.get('token'), 'fixture');
 			const path = options.body.get('path');
-			return { ok: path !== '/version' || ready, json: () => ({ configured: true }) };
+			if (path === '/library') {
+				assert.equal(options.body.get('method'), 'PROFILE');
+				profiles.push([options.body.get('action'), options.body.get('id')]);
+			}
+			return { ok: path !== '/version' || ready, json: () => ({ configured: true, Active: 'second' }) };
 		}
 	});
 	view.render();
-	return { call: window.yumeboxRouter, actions, values };
+	return { call: window.yumeboxRouter, actions, values, profiles };
 }
 
 test('power controls start and stop the local core without saving a draft', async () => {
@@ -69,4 +74,18 @@ test('read-only sessions cannot start a service', async () => {
 	const { call, actions } = fixture({ writable: false });
 	await assert.rejects(call('start'), /Read only/);
 	assert.deepEqual(actions, []);
+});
+
+test('only updates to the selected profile reload a running service', async () => {
+	const { call, actions, profiles } = fixture();
+	await call('start');
+	await call('update', { id: 'first' });
+	assert.deepEqual(actions, ['reload']);
+	await call('select', { id: 'second' });
+	await call('update', { id: 'second' });
+	assert.deepEqual(actions, ['reload', 'reload', 'reload']);
+	assert.deepEqual(profiles, [['update', 'first'], ['select', 'second'], ['update', 'second']]);
+	await call('stop');
+	await call('select', { id: 'first' });
+	assert.equal(actions.length, 4);
 });

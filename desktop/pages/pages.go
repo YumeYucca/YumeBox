@@ -170,6 +170,9 @@ func page(platform, endpoint string, management *Router) {
 			if router != nil {
 				st := router.state.Get()
 				label := "Mihomo Alpha"
+				if active, ok := router.library().Current(); ok {
+					label = active.Name
+				}
 				if !st.Configured {
 					label = "请先导入配置"
 				}
@@ -247,8 +250,12 @@ func page(platform, endpoint string, management *Router) {
 						scrollPage(homeView)
 						return
 					}
+					if name == "配置" && router != nil {
+						ui.Column().Style(body, s.Padding(0, 18, 18, 18)).Children(func() { router.profiles(pal, tr) })
+						return
+					}
 					ui.Column().Style(body, s.Padding(10, 18, 18, 18), s.Gap(10)).Children(func() {
-						if name == "配置" {
+						if name == "配置" || name == "设置" {
 							config()
 							return
 						}
@@ -280,6 +287,7 @@ func page(platform, endpoint string, management *Router) {
 		})
 	})
 	if router != nil {
+		router.dialogs(pal)
 		router.run("status")
 	}
 }

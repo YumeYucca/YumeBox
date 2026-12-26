@@ -98,8 +98,21 @@ func TestRouterUsesLocalService(t *testing.T) {
 	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 768)
 	defer v.Close()
 	awaitPanelText(t, v, "启动")
+	panelClick(t, v, "首页")
 	panelClick(t, v, "配置")
-	awaitPanelText(t, v, "上传配置")
+	awaitPanelText(t, v, "粘贴订阅链接")
+	awaitPanelText(t, v, "导入")
+	if _, ok := v.Find("混合端口"); ok {
+		t.Fatal("router settings obscured the profile library")
+	}
+	panelClick(t, v, "配置")
+	panelClick(t, v, "设置")
+	awaitPanelText(t, v, "混合端口")
+	if _, ok := v.Find("粘贴订阅链接"); ok {
+		t.Fatal("subscription input on settings page")
+	}
+	panelClick(t, v, "首页")
+	awaitPanelText(t, v, "启动")
 	for _, label := range []string{"连接外部控制器", "控制器地址", "访问密钥", "连接控制器", "启用服务"} {
 		if _, ok := v.Find(label); ok {
 			t.Fatalf("router exposed remote control %q", label)
@@ -116,6 +129,36 @@ func TestRouterUsesLocalService(t *testing.T) {
 	if fmt.Sprint(actions) != "[status start stop]" {
 		t.Fatal(actions)
 	}
+}
+
+func TestRouterProfileLibrary(t *testing.T) {
+	lib, err := DecodeLibrary(`{"Active":"a","Profiles":[{"ID":"a","Name":"Local"},{"ID":"b","Name":"example.org","Title":"base64:VGVzdA==","Remote":true,"Total":10737418240,"Download":3221225472}]}`)
+	if err != nil || len(lib.Profiles) != 2 || !lib.remote["b"] || lib.Profiles[1].Name != "Test" {
+		t.Fatalf("subscription metadata missing: %v", err)
+	}
+	var selected string
+	host := &Router{Call: func(action string, draft Settings, done func(*RouterStatus, bool)) {
+		if action == "select" {
+			selected = draft.ID
+		}
+		done(&RouterStatus{Library: lib, Configured: true, Writable: true}, false)
+	}}
+	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 720)
+	defer v.Close()
+	awaitPanelText(t, v, "启动")
+	panelClick(t, v, "首页")
+	panelClick(t, v, "配置")
+	awaitPanelText(t, v, "Local")
+	awaitPanelText(t, v, "Test")
+	awaitPanelText(t, v, "7.00")
+	panelClick(t, v, "Test")
+	if selected != "b" {
+		t.Fatal("profile card did not select its own id")
+	}
+	v.Resize(390, 844)
+	v.Advance(time.Second)
+	awaitPanelText(t, v, "导入")
+	awaitPanelText(t, v, "Test")
 }
 
 func TestPanelNavigationAndManagement(t *testing.T) {

@@ -1,0 +1,216 @@
+// This file is part of YumeBox.
+//
+// YumeBox is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// Copyright (c)  YumeYucca 2025 - Present
+
+package pages
+
+import (
+	"encoding/json"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+)
+
+// Only metadata crosses the bridge while browsing. YAML and subscription
+// URLs are requested separately when opening the corresponding editor.
+type ProfileLibrary struct {
+	model.Library
+	remote map[string]bool
+}
+
+func DecodeLibrary(raw string) (*ProfileLibrary, error) {
+	var data struct {
+		Active   string
+		Profiles []struct {
+			model.Profile
+			Remote, CustomName bool
+			Title              string
+		}
+	}
+	if err := json.Unmarshal([]byte(raw), &data); err != nil {
+		return nil, err
+	}
+	lib := &ProfileLibrary{Library: model.Library{Active: data.Active}, remote: map[string]bool{}}
+	for _, row := range data.Profiles {
+		p := row.Profile
+		if row.Remote {
+			lib.remote[p.ID] = true
+			if title := profile.DecodeSubscriptionTitle(row.Title); !row.CustomName && title != "" {
+				p.Name = title
+			}
+		}
+		lib.Profiles = append(lib.Profiles, p)
+	}
+	return lib, nil
+}
+
+func (r *routerView) library() *ProfileLibrary {
+	if lib := r.state.Get().Library; lib != nil {
+		return lib
+	}
+	return &ProfileLibrary{}
+}
+
+func (r *routerView) profileToolbar(pal *dashboard.Palette, tr func(string) string, space func() float32) {
+	submit := func() {
+		if r.locked() {
+			return
+		}
+		link := strings.TrimSpace(r.subscription.Peek())
+		if link == "" {
+			r.run("upload")
+			return
+		}
+		u, err := url.Parse(link)
+		if err == nil && (u.Scheme == "clash" || u.Scheme == "clashmeta") {
+			link = u.Query().Get("url")
+			u, err = url.Parse(link)
+		}
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+			r.failure.Set("请输入有效的 HTTPS 订阅链接。")
+			return
+		}
+		r.execute("subscribe", Settings{Name: u.Hostname(), Subscription: link})
+	}
+	width := func() float32 {
+		if narrow() {
+			return 76
+		}
+		return 96
+	}
+	dashboard.ProfileToolbar(pal, tr, r.subscription, func() float32 { return space() - width() - 12 }, submit, func() {
+		dashboard.ImportButton(pal, tr, r.subscription, width, func(bool) func() bool { return r.locked }, submit)
+	})
+}
+
+func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) {
+	actions := func(action string) func(model.Profile) {
+		return func(p model.Profile) { r.execute(action, Settings{ID: p.ID, Name: p.Name}) }
+	}
+	clock := ui.NewSignal(time.Now())
+	var tick func()
+	var stop func()
+	tick = func() { clock.Set(time.Now()); stop = r.view.After(time.Minute, tick) }
+	tick()
+	ui.OnCleanup(func() { stop() })
+	profiles := dashboard.Profiles{
+		Library: func() *model.Library { return &r.library().Library },
+		Remote:  func(p model.Profile) bool { return r.library().remote[p.ID] },
+		Clock:   clock.Get, Tr: tr, Width: contentWidth, Scroll: scrollPage,
+		Empty: func() {
+			r.empty.Fill(pal, pal.Card, "profiles", dashboard.EmptySceneInbox, tr("导入第一份配置"), "粘贴订阅链接，或点击导入选择 YAML 文件。", nil)
+		},
+		Select: func(id string) {
+			if !r.locked() && id != r.library().Active {
+				r.execute("select", Settings{ID: id})
+			}
+		},
+		EditFile: actions("read"), Edit: actions("details"), Update: actions("update"), EditLocked: r.locked,
+		Locked: func(model.Profile) bool { return r.locked() },
+		Delete: func(p model.Profile) {
+			if st := r.state.Peek(); st.Running && p.ID == r.library().Active {
+				r.failure.Set("请先停止服务或切换到其他配置。")
+				return
+			}
+			r.openEdit("delete", Settings{ID: p.ID, Name: p.Name}, Settings{})
+		},
+	}
+	profiles.Render(pal)
+}
+
+type profileEdit struct {
+	action, id   string
+	name, source *ui.Signal[string]
+	doc          *editor.State
+}
+
+func (r *routerView) openEdit(action string, p, loaded Settings) {
+	d := &profileEdit{action: action, id: p.ID, name: ui.NewSignal(p.Name), source: ui.NewSignal(loaded.Subscription)}
+	if action == "read" {
+		d.doc = dashboard.Document(loaded.Content, "config.yaml")
+	}
+	r.failure.Set("")
+	r.editor.Set(d)
+}
+
+func (r *routerView) dialogs(pal *dashboard.Palette) {
+	open := ui.NewSignal(false)
+	ui.Watch(r.editor.Get, func(d, _ *profileEdit) { open.Set(d != nil) })
+	ui.Watch(open.Get, func(visible, was bool) {
+		if !visible && was {
+			if r.busy.Peek() {
+				open.Set(true)
+				return
+			}
+			r.editor.Set(nil)
+			r.failure.Set("")
+		}
+	})
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Padding(18), s.Background(pal.Overlay))
+		panel.Style(s.Width(480), s.MaxWidth(s.Fill), s.MaxHeight(s.Fill), s.Padding(20), s.Radius(18), s.Background(pal.Popover), s.Gap(14)).Children(func() {
+			ui.DynamicOn(r.editor.Get, func(d *profileEdit) {
+				if d == nil {
+					return
+				}
+				title, save, action := "编辑配置", "保存", "edit"
+				if d.action == "read" {
+					title = d.name.Peek()
+					action = "save_file"
+					panel.Style(s.Width(960), s.Height(680))
+				}
+				if d.action == "delete" {
+					title = "确认删除配置？"
+					save = "确认删除"
+					action = "delete"
+				}
+				ui.Text(title).Style(heading)
+				switch d.action {
+				case "delete":
+					ui.Text(d.name).Style(muted)
+				case "read":
+					dashboard.CodeView(pal, d.doc)
+				default:
+					ui.Text("配置名称").Style(muted)
+					ui.TextInput(d.name).Label("配置名称").Style(s.Width(s.Fill), s.Height(36))
+					if r.library().remote[d.id] {
+						ui.Text("订阅链接").Style(muted)
+						ui.TextInput(d.source).Password(true).Label("订阅链接").Style(s.Width(s.Fill), s.Height(36))
+					}
+				}
+				ui.Show(func() bool { return r.failure.Get() != "" }, func() { ui.Text(r.failure).Style(s.TextColor(pal.Danger)) })
+				ui.Row().Style(row).Children(func() {
+					ui.Spacer()
+					ui.Button("取消").Disabled(r.busy).OnClick(func() { open.Set(false) })
+					ui.PrimaryButton(save).Disabled(r.locked).OnClick(func() {
+						draft := Settings{ID: d.id, Name: strings.TrimSpace(d.name.Peek()), Subscription: strings.TrimSpace(d.source.Peek())}
+						if d.doc != nil {
+							draft.Content = d.doc.Buffer.String()
+						}
+						r.execute(action, draft)
+					})
+				})
+			})
+		})
+	})
+}

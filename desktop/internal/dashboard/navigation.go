@@ -144,6 +144,9 @@ func Action(pal *Palette, key, icon, label string, tone s.Color, compact func() 
 }
 
 func adjacentPage(page string, step int) string {
+	if page == "设置" && step > 0 {
+		return mainPages[0].title
+	}
 	return mainPages[(mainPageIndex(page)+step+len(mainPages))%len(mainPages)].title
 }
 
@@ -220,6 +223,10 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 		})
 	trigger.Children(func() {
 		ui.DynamicOn(a.Page.Get, func(page string) {
+			if page == "设置" {
+				Symbol("settings", 16)
+				return
+			}
 			Symbol(mainPages[mainPageIndex(page)].icon, 16)
 		})
 		ui.Text(func() string { return a.Tr(a.Page.Get()) }).ContentTransition(ui.ContentTransition{Animation: navMotion}).
@@ -240,7 +247,9 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 				n++
 			}
 		}
-		items[n] = navigationItem{"设置", "settings"}
+		if n < len(items) {
+			items[n] = navigationItem{"设置", "settings"}
+		}
 		// Decide which labels fit at rest, never from the animated width.
 		type stripLayout struct {
 			width  float32
@@ -280,7 +289,7 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 						trigger.Focus()
 						a.Navigate(item.title)
 					})
-					if i == n {
+					if item.title == "设置" {
 						pill.KeyShortcuts(ui.Cmd, ui.KeyComma).Tooltip(label + " · " + ui.ShortcutText(ui.Cmd, ui.KeyComma))
 					} else {
 						pill.Tooltip(func() string { return a.Hint(item.title) })

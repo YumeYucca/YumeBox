@@ -1,0 +1,185 @@
+{%
+	// Only reachable through the authenticated, CSRF-checked panel endpoint.
+	const fs = require('fs');
+	const root = '/etc/yumebox';
+	const dir = root + '/profiles';
+	const indexFile = dir + '/library.json';
+	const candidate = dir + '/.candidate';
+	const headers = '/var/run/yumebox/subscription.headers';
+	const id = http.formvalue('id');
+	const name = http.formvalue('name');
+	const source = http.formvalue('source');
+
+	function uuid() {
+		return trim(fs.readfile('/proc/sys/kernel/random/uuid'));
+	}
+
+	function path(file) {
+		if (file == 'legacy')
+			return root + '/profile.yaml';
+		if (type(file) != 'string' || !match(file, /^[a-f0-9-]{36}$/))
+			die('Invalid file reference');
+		return dir + '/' + file + '.yaml';
+	}
+
+	function library() {
+		if (fs.stat(indexFile))
+			return json(fs.readfile(indexFile));
+		const stat = fs.stat(path('legacy'));
+		if (!stat?.size)
+			return { Active: '', Profiles: [] };
+		const url = require('uci').cursor().get('yumebox', 'main', 'subscription');
+		return { Active: 'legacy', Profiles: [{
+			ID: 'legacy', File: 'legacy', Name: 'profile', Source: url || '', UpdatedAt: stat.mtime * 1000
+		}] };
+	}
+
+	function publish(lib) {
+		let output = [];
+		for (let p in lib.Profiles) {
+			let item = { ...p, Remote: !!p.Source };
+			delete item.Source;
+			delete item.File;
+			push(output, item);
+		}
+		http.write_json({ configured: !!length(lib.Active), Active: lib.Active, Profiles: output });
+	}
+
+	function validateURL(url) {
+		if (type(url) != 'string' || length(url) > 8192 ||
+		    !match(url, /^https:\/\/[^\/]+/) || match(url, /[[:space:][:cntrl:]"\\]/))
+			die('Invalid URL');
+	}
+
+	function download(p) {
+		validateURL(p.Source);
+		fs.mkdir('/var/run/yumebox', 0700);
+		const pipe = fs.popen('umask 077; curl -q --config - --globoff --proto "=https" --proto-redir "=https" ' +
+			'--silent --fail --location --connect-timeout 5 --max-time 15 --max-filesize 8388608 ' +
+			'--user-agent clash.meta/YumeBox --dump-header ' + headers + ' --output ' + candidate, 'w');
+		pipe.write('url = "' + p.Source + '"\n');
+		if (pipe.close() != 0)
+			die('Download failed');
+		for (let line in split(fs.readfile(headers) || '', '\n')) {
+			if (index(line, 'HTTP/') == 0) {
+				p.Title = '';
+				p.Upload = p.Download = p.Total = p.Expire = 0;
+			}
+			let title = match(line, /^(profile|subscription)-title:(.*)/i);
+			if (title)
+				p.Title = substr(trim(title[2]), 0, 512);
+			if (index(lc(line), 'subscription-userinfo:') != 0)
+				continue;
+			for (let part in split(substr(line, index(line, ':') + 1), ';')) {
+				let pair = match(lc(trim(part)), /^(upload|download|total|expire) *= *([0-9]{1,16})$/);
+				if (pair)
+					p[uc(substr(pair[1], 0, 1)) + substr(pair[1], 1)] = +pair[2] * (pair[1] == 'expire' ? 1000 : 1);
+			}
+		}
+	}
+
+	function validate() {
+		const size = fs.stat(candidate)?.size;
+		if (!size || size > 8388608 || !fs.chmod(candidate, 0600) ||
+		    system('/etc/init.d/yumebox validate_candidate >/dev/null 2>&1') != 0)
+			die('Invalid candidate');
+	}
+
+	function handle() {
+		let lib = library();
+		if (operation == 'list')
+			return publish(lib);
+
+		let p = filter(lib.Profiles, e => e.ID === id)[0];
+		const adding = operation in ['upload', 'subscribe'];
+		if (adding) {
+			p = { ID: uuid(), Name: name, Source: '' };
+			push(lib.Profiles, p);
+		}
+		if (!p)
+			die('Profile not found');
+		if (operation == 'read') {
+			http.write_json({ content: fs.readfile(path(p.File)) });
+			return;
+		}
+		if (operation == 'details')
+			return http.write_json({ source: p.Source });
+		if ((adding || operation == 'edit') &&
+		    (type(name) != 'string' || !length(trim(name)) || length(name) > 256))
+			die('Invalid name');
+
+		let old = null, updated = null;
+		if (operation == 'select') {
+			lib.Active = p.ID;
+		}
+		else if (operation == 'delete') {
+			if (lib.Active == p.ID && require('uci').cursor().get('yumebox','main','enabled') == '1')
+				die('Stop the service before deleting the active profile');
+			lib.Profiles = filter(lib.Profiles, e => e.ID != id);
+			if (lib.Active == id)
+				lib.Active = lib.Profiles[0]?.ID || '';
+			old = p.File;
+		}
+		else if (operation == 'edit') {
+			if (p.Source) {
+				validateURL(source);
+				p.Source = source;
+			}
+			p.Name = trim(name);
+			p.CustomName = true;
+		}
+		else if (adding || operation == 'update' || operation == 'save_file') {
+			if (operation == 'subscribe')
+				p.Source = source;
+			if (operation == 'subscribe' || operation == 'update')
+				download(p);
+			else if (!fs.rename(root + '/upload.yaml', candidate))
+				die('Missing upload');
+			validate();
+			old = p.File;
+			updated = p.File = uuid();
+			p.UpdatedAt = time() * 1000;
+			if (!lib.Active)
+				lib.Active = p.ID;
+		}
+		else {
+			die('Unknown operation');
+		}
+
+		const selected = filter(lib.Profiles, e => e.ID == lib.Active)[0];
+		lib.Selected = selected?.File || '';
+		if (selected && lib.Selected != updated && (operation == 'select' || operation == 'delete')) {
+			if (system('cp ' + path(lib.Selected) + ' ' + candidate) != 0)
+				die('Cannot stage profile');
+			validate();
+		}
+		const data = sprintf('%J', lib);
+		if (fs.writefile(indexFile + '.next', data) != length(data) || !fs.chmod(indexFile + '.next', 0600))
+			die('Cannot write index');
+		if (updated && !fs.rename(candidate, path(updated)))
+			die('Cannot save profile');
+		if (!fs.rename(indexFile + '.next', indexFile)) {
+			if (updated)
+				fs.unlink(path(updated));
+			die('Cannot commit index');
+		}
+		if (old)
+			fs.unlink(path(old));
+		publish(lib);
+	}
+
+	fs.mkdir(dir, 0700);
+	fs.mkdir('/var/run/yumebox', 0700);
+	const lock = fs.open('/var/run/yumebox/library.lock', 'a');
+	if (!lock || !lock.lock('x')) {
+		http.status(503, 'Busy');
+	}
+	else {
+		try { handle(); }
+		catch (e) { http.status(400, 'Invalid profile operation'); }
+		fs.unlink(candidate);
+		fs.unlink(headers);
+		fs.unlink(indexFile + '.next');
+		lock.close();
+	}
+-%}
