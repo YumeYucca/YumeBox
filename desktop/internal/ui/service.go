@@ -26,6 +26,7 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/kernels"
 	mygoadapter "github.com/YumeYucca/YumeBox/desktop/internal/infra/mygo"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -204,9 +205,9 @@ func (a *workspace) formatKernelProgress(p kernelDownloadState) string {
 	if p.stage == "下载中" && p.done > 0 {
 		if p.total > 0 {
 			pct := min(100, int(p.done*100/p.total))
-			return fmt.Sprintf("%s · %s / %s (%d%%)", stage, formatBytes(p.done), formatBytes(p.total), pct)
+			return fmt.Sprintf("%s · %s / %s (%d%%)", stage, traffic.FormatBytes(p.done), traffic.FormatBytes(p.total), pct)
 		}
-		return fmt.Sprintf("%s · %s", stage, formatBytes(p.done))
+		return fmt.Sprintf("%s · %s", stage, traffic.FormatBytes(p.done))
 	}
 	return stage + "…"
 }
