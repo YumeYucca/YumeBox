@@ -4,7 +4,7 @@ START=99
 STOP=10
 USE_PROCD=1
 
-CORE=/usr/libexec/yumebox/mihomo
+CORE=/usr/libexec/yumebox/mihomo-alpha
 DATA=/etc/yumebox
 RUN=/var/run/yumebox
 MAX_SIZE=8388608

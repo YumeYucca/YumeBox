@@ -26,7 +26,8 @@ def classify(paths):
             continue
         if path.startswith(('android/', 'scripts/android/')) or path in ANDROID_FILES:
             targets.add('android')
-        elif path.startswith(('openwrt/', 'webpage/', 'desktop/pages/')) or path in ('go.mod', 'go.sum'):
+        elif path.startswith(('openwrt/', 'webpage/', 'desktop/pages/', '.github/workflows/openwrt')) or path in (
+                'go.mod', 'go.sum', 'scripts/openwrt.py', 'scripts/ci/openwrt_targets.py'):
             targets.add('pages')
         elif path.startswith(('desktop/', 'scripts/desktop/')) or path in DESKTOP_FILES:
             targets.add('desktop')

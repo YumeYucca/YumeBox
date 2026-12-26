@@ -7,7 +7,7 @@
 
 [![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
-**[Download](https://yumebox.yumeyuka.moe/en/download)** · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
+**[Download](https://yumebox.yumeyuka.moe/en/download)** · [Changelog](https://yumebox.yumeyuka.moe/en/update/history) · [OpenWrt](openwrt/README.md)
 
 [21,000+ APK downloads on GitHub](https://github.com/YumeYucca/YumeBox/releases) · [APK build attestations](https://github.com/YumeYucca/YumeBox/attestations)
 

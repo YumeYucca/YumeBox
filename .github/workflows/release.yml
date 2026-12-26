@@ -29,6 +29,14 @@ jobs:
     with:
       version: ${{ needs.packages.outputs.version }}
 
+  openwrt:
+    if: vars.PUBLISH_OPENWRT_REPO == 'true'
+    needs: [packages, release]
+    uses: ./.github/workflows/openwrt-publish.yml
+    with:
+      version: ${{ needs.packages.outputs.version }}
+    secrets: inherit
+
   distribution:
     needs: [packages, release]
     uses: ./.github/workflows/reusable-distribution.yml

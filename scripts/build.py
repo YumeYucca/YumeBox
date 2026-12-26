@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 
+from ci.openwrt_targets import CORES
 from version import ROOT, current
 
 TARGETS = {
@@ -15,7 +16,7 @@ TARGETS = {
     'macos': 'darwin/amd64,darwin/arm64',
 }
 PAGES = ('openwrt', 'webpage')
-OPENWRT_MIHOMO = {f'openwrt-mihomo-{arch}': arch for arch in ('amd64', 'arm64')}
+OPENWRT_MIHOMO = {f'openwrt-mihomo-{arch}': arch for arch in CORES}
 for system in ('windows', 'linux'):
     for target in TARGETS[system].split(','):
         TARGETS[target.replace('/', '-')] = target
@@ -48,16 +49,18 @@ def android(args):
 def openwrt_mihomo(arch):
     from desktop import alpha
 
-    output = ROOT / 'openwrt/dist/bin'
+    output = ROOT / 'openwrt/dist/bin' / arch
     output.mkdir(parents=True, exist_ok=True)
     # Alpha's cache is host-oriented; isolate each cross-build before replacing the SDK input.
     with tempfile.TemporaryDirectory(prefix='.mihomo-', dir=output) as stage:
-        os.replace(alpha.build('linux', arch, dest=stage), output / 'mihomo')
+        goarch, tune, _ = CORES[arch]
+        binary = alpha.build('linux', goarch, dest=stage, openwrt=True, tune=tune)
+        from openwrt import check_core
+        check_core(binary, arch)
+        os.replace(binary, output / 'mihomo')
     licenses = output / 'licenses'
     licenses.mkdir(exist_ok=True)
-    shutil.copyfile(ROOT / 'LICENSE', licenses / 'LICENSE')
-    for path in (ROOT / 'desktop/resources/licenses').glob('*.txt'):
-        shutil.copyfile(path, licenses / path.name)
+    shutil.copyfile(ROOT / 'desktop/resources/licenses/Mihomo.txt', licenses / 'Mihomo.txt')
     print('Built:', output / 'mihomo')
 
 
@@ -74,6 +77,9 @@ def main():
         prepare_browser_asn()
         subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
                        cwd=ROOT / args.target, check=True)
+        if args.target == 'openwrt':
+            from openwrt import prepare
+            prepare()
         return
     if args.target in OPENWRT_MIHOMO:
         openwrt_mihomo(OPENWRT_MIHOMO[args.target])

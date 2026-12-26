@@ -150,102 +150,12 @@ jobs:
           path: webpage/dist/web/
           if-no-files-found: error
 
-  openwrt-mihomo:
-    name: OpenWrt Mihomo ${{ matrix.goarch }}
-    needs: pages
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        goarch: [amd64, arm64]
-    env:
-      GOWORK: 'off'
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v7.1.0
-        with:
-          go-version-file: desktop/go.mod
-          cache: false
-      - name: Compile pinned Mihomo for Linux
-        run: python3 scripts/build.py openwrt-mihomo-${{ matrix.goarch }}
-      - name: Verify OpenWrt profile passthrough
-        if: matrix.goarch == 'amd64'
-        run: sh openwrt/tests/profile.sh openwrt/dist/bin/mihomo
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: openwrt-mihomo-${{ matrix.goarch }}
-          path: openwrt/dist/bin/
-          if-no-files-found: error
-          retention-days: 1
-
-  openwrt-packages:
-    name: OpenWrt ${{ matrix.series.version }} ${{ matrix.target.arch }}
-    needs: [pages, openwrt-mihomo]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - {arch: x86_64, goarch: amd64}
-          - {arch: aarch64_generic, goarch: arm64}
-        series:
-          - {version: '24.10', extension: ipk, separator: '_'}
-          - {version: '25.12', extension: apk, separator: '-'}
-    env:
-      ARTIFACTS_DIR: ${{ github.workspace }}/openwrt-sdk
-      FEEDNAME: yumebox
-      PACKAGES: 'yumebox luci-app-yumebox'
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: openwrt
-          path: openwrt/dist/web
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: openwrt-mihomo-${{ matrix.target.goarch }}
-          path: openwrt/dist/bin
-      - name: Prepare SDK output directory
-        run: mkdir -p "$ARTIFACTS_DIR"
-      - name: Build service and LuCI packages
-        uses: openwrt/gh-action-sdk@f5813d30eeef3534b58ac7e79c5d8842b6035434
-        env:
-          ARCH: ${{ matrix.target.arch }}-openwrt-${{ matrix.series.version }}
-          FEED_DIR: ${{ github.workspace }}/openwrt
-          NO_SHFMT_CHECK: '1'
-      - name: Collect both installable packages
-        shell: bash
-        env:
-          SDK_ARCH: ${{ matrix.target.arch }}
-          EXTENSION: ${{ matrix.series.extension }}
-          SEPARATOR: ${{ matrix.series.separator }}
-        run: |
-          shopt -s nullglob
-          mkdir openwrt-packages
-          for package in $PACKAGES; do
-            files=("$ARTIFACTS_DIR/bin/packages/$SDK_ARCH/$FEEDNAME/$package$SEPARATOR"[0-9]*."$EXTENSION")
-            if [[ ${#files[@]} != 1 || ! -s "${files[0]}" ]]; then
-              echo "::error::Expected one nonempty $package.$EXTENSION for $SDK_ARCH"
-              exit 1
-            fi
-            mv -- "${files[0]}" openwrt-packages/
-          done
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: openwrt-packages-${{ matrix.series.version }}-${{ matrix.target.arch }}
-          path: openwrt-packages/
-          compression-level: 0
-          if-no-files-found: error
+  openwrt:
+    needs: [plan, pages]
+    uses: ./.github/workflows/openwrt.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      full: ${{ inputs.channel == 'stable' }}
 
   desktop:
     if: inputs.scope == 'all' || inputs.scope == 'desktop'

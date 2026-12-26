@@ -1,5 +1,6 @@
 """Build the pinned official Mihomo Alpha executable."""
 import argparse
+from datetime import datetime, timezone
 from pathlib import Path
 import hashlib
 import os
@@ -29,13 +30,16 @@ def is_current(output, system):
             and (output / binary_name(system)).is_file())
 
 
-def build(system=None, arch=None, dest=None, host=None, force=False):
+def build(system=None, arch=None, dest=None, host=None, force=False, openwrt=False, tune=''):
     host = host or host_platform()
     system, arch = system or host[0], arch or host[1]
     output = (Path(dest) if dest else ROOT / 'build').resolve()
     if not force and is_current(output, system):
         return output / binary_name(system)
     env = dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED='0')
+    if tune:
+        key, value = tune.split('=', 1)
+        env[key] = value
     flags = env.get('GOFLAGS', '').split()
     if not any(flag == '-p' or flag.startswith('-p=') for flag in flags):
         flags.append('-p=1')
@@ -57,15 +61,20 @@ def build(system=None, arch=None, dest=None, host=None, force=False):
         if len(data) != SIZE or hashlib.sha256(data).hexdigest() != SHA256:
             raise ValueError('Mihomo Alpha source archive checksum mismatch')
         with tarfile.open(archive) as source:
+            timestamp = source.next().mtime
             source.extractall(tmp_path, filter='data')
         path = tmp_path / ('mihomo-' + REV)
         staged = tmp_path / 'output'
         staged.mkdir()
         name = binary_name(system)
         binary = output / name
-        subprocess.run(['go', 'build', '-mod=readonly', '-trimpath',
+        flags = f'-s -w -X github.com/metacubex/mihomo/constant.Version=alpha-{REV[:8]}'
+        if openwrt:
+            built = datetime.fromtimestamp(timestamp, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            flags += f' -X github.com/metacubex/mihomo/constant.BuildTime={built}'
+        subprocess.run(['go', 'build', '-mod=readonly', '-trimpath', *(['-buildvcs=false'] if openwrt else []),
                         '-tags', 'foss,with_gvisor',
-                        '-ldflags', f'-s -w -X github.com/metacubex/mihomo/constant.Version=alpha-{REV[:8]}',
+                        '-ldflags', flags,
                         '-o', str(staged / name), '.'], cwd=path, env=env, check=True)
         if not (staged / name).is_file() or (staged / name).stat().st_size == 0:
             raise FileNotFoundError(f'go build did not produce {name}')
