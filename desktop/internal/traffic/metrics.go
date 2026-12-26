@@ -67,18 +67,26 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 		open[m.Connections[i].ID] = &m.Connections[i]
 	}
 	const limit = 500
-	for _, r := range old.Connections {
+	for i := range old.Connections {
+		r := &old.Connections[i]
 		if current := open[r.ID]; current != nil {
 			if valid && current.Start == r.Start {
 				current.UploadRate = int64(float64(max(0, current.Upload-r.Upload)) / elapsed.Seconds())
 				current.DownloadRate = int64(float64(max(0, current.Download-r.Download)) / elapsed.Seconds())
 			}
 		} else if len(m.Closed) < limit {
-			r.UploadRate, r.DownloadRate = 0, 0
-			m.Closed = append(m.Closed, r)
+			closed := *r
+			closed.UploadRate, closed.DownloadRate = 0, 0
+			m.Closed = append(m.Closed, closed)
 		}
 	}
-	m.Closed = append(m.Closed, old.Closed[:min(len(old.Closed), limit-len(m.Closed))]...)
+	n := min(len(old.Closed), limit-len(m.Closed))
+	if len(m.Closed) == 0 {
+		// Published history is read-only. An append must not write into a frozen snapshot.
+		m.Closed = old.Closed[:n:n]
+	} else {
+		m.Closed = append(m.Closed, old.Closed[:n]...)
+	}
 }
 
 // Column distinguishes a measured idle interval from missing history.

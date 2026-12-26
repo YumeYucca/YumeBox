@@ -18,6 +18,7 @@
 package connection
 
 import (
+	"bytes"
 	"cmp"
 	"net"
 	"slices"
@@ -83,17 +84,46 @@ type Order struct {
 	Desc   bool
 }
 
+// Keep a separator even for empty fields: a query may span field or chain boundaries.
+func (c *Record) appendSearchText(dst []byte) []byte {
+	m := &c.Metadata
+	for _, field := range [...]string{c.Host(), m.Process, m.ProcessPath, m.Network, m.DestinationPort, m.SourceIP, m.SourcePort} {
+		dst = append(dst, field...)
+		dst = append(dst, ' ')
+	}
+	for i, name := range c.Chains {
+		if i != 0 {
+			dst = append(dst, ' ')
+		}
+		dst = append(dst, name...)
+	}
+	for _, field := range [...]string{c.Destination(), m.SniffHost, m.InboundName, m.Type, m.RemoteDestination, c.Rule, c.RulePayload} {
+		dst = append(dst, ' ')
+		dst = append(dst, field...)
+	}
+	return dst
+}
+
+func containsTerm(text, term []byte) bool {
+	for _, b := range text {
+		if b >= 0x80 || ('A' <= b && b <= 'Z') {
+			return bytes.Contains(bytes.ToLower(text), term)
+		}
+	}
+	return bytes.Contains(text, term)
+}
+
 // View sorts a separate index so searches and column clicks never mutate a
 // controller snapshot, including a paused view of that snapshot.
 func View(records []Record, query string, order Order) []*Record {
-	term := strings.ToLower(strings.TrimSpace(query))
+	term := []byte(strings.ToLower(strings.TrimSpace(query)))
+	var text []byte
 	rows := make([]*Record, 0, len(records))
 	for i := range records {
 		c := &records[i]
-		if term != "" {
-			m := c.Metadata
-			fields := []string{c.Host(), m.Process, m.ProcessPath, m.Network, m.DestinationPort, m.SourceIP, m.SourcePort, strings.Join(c.Chains, " "), c.Destination(), m.SniffHost, m.InboundName, m.Type, m.RemoteDestination, c.Rule, c.RulePayload}
-			if !strings.Contains(strings.ToLower(strings.Join(fields, " ")), term) {
+		if len(term) != 0 {
+			text = c.appendSearchText(text[:0])
+			if !containsTerm(text, term) {
 				continue
 			}
 		}
