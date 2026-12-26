@@ -34,6 +34,7 @@ import com.github.yumeyucca.yumebox.core.bridge.UnixSocketFactory
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
+import com.github.yumeyucca.yumebox.core.util.YamlCodec
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
@@ -128,23 +129,49 @@ internal fun prepareControllerPlan(
     shellAbi: Int,
     owner: RuntimeOwner,
     fileProviders: Map<String, String> = emptyMap(),
+    passthrough: Boolean = false,
+    kernelRuntime: String = "mihomo",
 ): ControllerLaunchPlan {
     val allowHttp = shellAbi >= 3 && owner != RuntimeOwner.Preview
-    val configuredAddress = if (allowHttp) controllerAddressFromConfig(config) else null
+    val rawConfig = if (passthrough) runCatching { YamlCodec.loadMap(config) }.getOrNull() else null
+    val configuredAddress =
+        if (!allowHttp) null
+        else if (passthrough) (rawConfig?.get("external-controller") as? String)?.takeIf(String::isNotBlank)
+        else controllerAddressFromConfig(config)
     // Keep the fallback ready so a denied IPC connection does not require restarting the root daemon.
     val autoHttp =
-        allowHttp && configuredAddress == null && (owner == RuntimeOwner.RootDaemon || channel == ControlChannel.Http)
+        !passthrough &&
+            allowHttp &&
+            configuredAddress == null &&
+            (owner == RuntimeOwner.RootDaemon || channel == ControlChannel.Http)
     val httpAddress =
         if (autoHttp) {
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { "127.0.0.1:${it.localPort}" }
         } else configuredAddress
-    val secret = if (autoHttp) UUID.randomUUID().toString() else controllerSecretFromConfig(config)
-    val sockPath = sockFile.absolutePath
+    val secret =
+        when {
+            autoHttp -> UUID.randomUUID().toString()
+            passthrough -> rawConfig?.get("secret")?.toString().orEmpty()
+            else -> controllerSecretFromConfig(config)
+        }
+    val unixControllerKey =
+        when (kernelRuntime) {
+            "clash-rs" -> "external-controller-ipc"
+            "concord" -> null
+            else -> "external-controller-unix"
+        }
+    val configuredSocket =
+        unixControllerKey
+            ?.let { rawConfig?.get(it) as? String }
+            ?.takeIf(String::isNotBlank)
+            ?.let { path -> File(path).let { if (it.isAbsolute) it else sockFile.parentFile?.resolve(path) } }
+    val sockPath = (configuredSocket ?: sockFile).absolutePath
 
     val args = buildList {
         add("--controller")
         add(sockPath)
-        if (httpAddress != null) {
+        if (passthrough) add(CONFIG_PASSTHROUGH_FLAG)
+        if (!passthrough && httpAddress != null) {
             add("--controller-http")
             add(httpAddress)
             add("--controller-secret")
@@ -163,6 +190,8 @@ internal fun prepareControllerPlan(
             ),
     )
 }
+
+private const val CONFIG_PASSTHROUGH_FLAG = "--config-passthrough"
 
 /** A wildcard bind address listens on every interface but is not a useful browser destination. */
 private fun controllerClientAddress(address: String): String {
@@ -214,11 +243,15 @@ class CoreProcess(
         config: String,
         stack: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
+        passthrough: Boolean = false,
         openTunnel: () -> VpnTunnel,
     ): CoreEndpoint = withLifecycleLock {
+        check(!passthrough || artifacts.activeKernelShellAbi(context) >= 3) {
+            "Update the kernel to use config passthrough"
+        }
         reapBeforeLaunch()
         val tunnel = openTunnel()
-        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, stack, controlChannel)
+        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, stack, controlChannel, passthrough)
     }
 
     private fun launchVpn(
@@ -228,6 +261,7 @@ class CoreProcess(
         config: String,
         stack: String,
         controlChannel: ControlChannel,
+        passthrough: Boolean,
     ): CoreEndpoint {
         try {
             val home = prepareHome(clearCoreLog = true)
@@ -239,6 +273,8 @@ class CoreProcess(
                     shellAbi = artifacts.activeKernelShellAbi(context),
                     owner = RuntimeOwner.VpnService,
                     fileProviders = fileProviderPaths(config, home),
+                    passthrough = passthrough,
+                    kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
                 )
 
             val args =
@@ -519,15 +555,20 @@ class CoreProcess(
         mode: String,
         config: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
+        passthrough: Boolean = false,
     ): CoreEndpoint = withLifecycleLock {
+        check(!passthrough || artifacts.activeKernelShellAbi(context) >= 3) {
+            "Update the kernel to use config passthrough"
+        }
         reapBeforeLaunch()
-        launchRoot(mode, config, controlChannel)
+        launchRoot(mode, config, controlChannel, passthrough)
     }
 
     private fun launchRoot(
         mode: String,
         config: String,
         controlChannel: ControlChannel,
+        passthrough: Boolean,
     ): CoreEndpoint {
         val home = prepareHome(clearCoreLog = false)
         val plan =
@@ -538,6 +579,8 @@ class CoreProcess(
                 shellAbi = artifacts.activeKernelShellAbi(context),
                 owner = RuntimeOwner.RootDaemon,
                 fileProviders = fileProviderPaths(config, home),
+                passthrough = passthrough,
+                kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
             )
 
         File(home, LEGACY_ROOT_CONFIG).delete()
@@ -595,6 +638,7 @@ class CoreProcess(
                 launchedAt = System.currentTimeMillis(),
                 controllerHttp = plan.endpoint.httpAddress.orEmpty(),
                 useHttp = plan.endpoint.useHttp,
+                controllerSock = plan.endpoint.sock,
             )
         rootDaemonState.saveFileProviders(plan.endpoint.fileProviders)
         rootDaemonProbe.commit(record)
@@ -860,7 +904,7 @@ class CoreProcess(
                     val httpAddress = record.controllerHttp.ifEmpty { null }
                     current =
                         CoreEndpoint(
-                            sock = context.runtimeHomeDir.resolve(SOCK).absolutePath,
+                            sock = record.controllerSock.ifEmpty { context.runtimeHomeDir.resolve(SOCK).absolutePath },
                             activeHttp = record.useHttp,
                             secret = record.secret,
                             fileProviders = rootDaemonState.loadFileProviders(),

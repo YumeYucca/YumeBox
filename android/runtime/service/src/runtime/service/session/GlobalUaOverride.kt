@@ -26,8 +26,8 @@ import java.io.File
 
 /**
  * Injects app-level `global-ua` into the compile override chain so core provider refresh uses the same User-Agent as
- * Kotlin subscription downloads. Always appended last so it beats subscription and user override values; not gated by
- * disable-all.
+ * Kotlin subscription downloads. When overrides are enabled, this is appended last so it beats subscription and user
+ * override values.
  */
 object GlobalUaOverride {
     const val FILE_NAME = "__global_ua_override__.yaml"

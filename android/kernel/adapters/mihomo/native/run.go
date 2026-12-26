@@ -76,9 +76,16 @@ func run(opts options, bindings hostBindings, rawConfig []byte) error {
 			}
 		}
 	}
-	// The profile's log-level must not reopen the floodgates: ApplyConfig re-applies it.
-	cfg.General.LogLevel = log.ERROR
-	if opts.controller != "" || opts.controllerHttp != "" {
+	if opts.configPassthrough {
+		// The private host controller is only needed when the profile has no Unix controller.
+		if cfg.Controller.ExternalControllerUnix == "" {
+			cfg.Controller.ExternalControllerUnix = opts.controller
+		}
+	} else {
+		// ApplyConfig re-applies the profile's log level.
+		cfg.General.LogLevel = log.ERROR
+	}
+	if !opts.configPassthrough && (opts.controller != "" || opts.controllerHttp != "") {
 		// The launcher owns controller access; drop every profile-supplied
 		// TCP/TLS/pipe/unix listener so preview and VPN never expose an unauthenticated port.
 		cfg.Controller.ExternalController = ""
@@ -107,7 +114,7 @@ func run(opts options, bindings hostBindings, rawConfig []byte) error {
 		}
 	}
 	if opts.tunFd >= 0 {
-		if err := configureTun(cfg, opts.tunFd, opts.gateway, opts.dns, opts.stack); err != nil {
+		if err := configureTun(cfg, opts); err != nil {
 			return fmt.Errorf("configure tun: %w", err)
 		}
 	}

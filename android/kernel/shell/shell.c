@@ -648,6 +648,7 @@ typedef struct ShellArgs {
     const char *config_path;
     int32_t sdk;
     bool test;
+    bool config_passthrough;
 } ShellArgs;
 
 static bool take_value(int argc, char **argv, int *index, const char **out) {
@@ -698,6 +699,8 @@ static void parse_shell_args(int argc, char **argv, ShellArgs *args, bool *inval
             args->sdk = (int32_t)strtol(value, NULL, 10);
         } else if (strcmp(arg, "--test") == 0) {
             args->test = true;
+        } else if (strcmp(arg, KERNEL_CONFIG_PASSTHROUGH_FLAG) == 0) {
+            args->config_passthrough = true;
         } else if (strcmp(arg, "--home") == 0 || strcmp(arg, "--controller") == 0 ||
                    strcmp(arg, "--controller-http") == 0 || strcmp(arg, "--controller-secret") == 0 ||
                    strcmp(arg, "--gateway") == 0 || strcmp(arg, "--dns") == 0 ||
@@ -793,6 +796,17 @@ static int run_v3(const char *library_path, const KernelDescriptor *descriptor,
         }
     } else {
         return fail_runtime(runtime, "unsupported run mode %s", mode);
+    }
+
+    if (args.config_passthrough && (descriptor->capabilities & KERNEL_CAP_CONFIG_PASSTHROUGH) == 0) {
+        free(config);
+        if (tun_fd >= 0) {
+            close(tun_fd);
+        }
+        if (channel_fd >= 0) {
+            close(channel_fd);
+        }
+        return fail_runtime(runtime, "update the kernel to use config passthrough");
     }
 
     if (config_len == 0) {
@@ -909,6 +923,9 @@ int main(int argc, char **argv) {
     // Legacy shellAbi 2: pass arguments and CHANNEL through unchanged, stripping v3-only HTTP flags.
     int legacy_argc = 0;
     for (int index = 0; index < argc; ++index) {
+        if (strcmp(argv[index], KERNEL_CONFIG_PASSTHROUGH_FLAG) == 0) {
+            return fail("config passthrough", "update the kernel to use config passthrough");
+        }
         if ((strcmp(argv[index], "--controller-http") == 0 ||
              strcmp(argv[index], "--controller-secret") == 0) &&
             index + 1 < argc) {

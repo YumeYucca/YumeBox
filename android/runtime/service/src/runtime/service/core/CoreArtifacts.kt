@@ -48,6 +48,8 @@ class CoreArtifacts(private val kernelManager: KernelManager) {
 
     fun activeKernelShellAbi(context: Context): Int = kernelManager.activeKernelShellAbi(context)
 
+    fun activeKernelRuntime(context: Context): String = kernelManager.activeKernelRuntime(context)
+
     private fun bundledLibrary(context: Context): File {
         File(context.applicationInfo.nativeLibraryDir, LIBRARY_NAME).takeIf(File::isFile)?.let {
             return it

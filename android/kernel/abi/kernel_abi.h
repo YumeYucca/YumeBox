@@ -52,6 +52,9 @@
 #define KERNEL_CAP_UID_RULES (1U << 3)
 #define KERNEL_CAP_UNIX_CONTROLLER (1U << 4)
 #define KERNEL_CAP_HTTP_CONTROLLER (1U << 5)
+#define KERNEL_CAP_CONFIG_PASSTHROUGH (1U << 6)
+
+#define KERNEL_CONFIG_PASSTHROUGH_FLAG "--config-passthrough"
 
 typedef struct KernelDescriptor {
     uint32_t abi_version;
@@ -72,7 +75,7 @@ typedef struct KernelHost {
     const char *mode;        /* "vpn" | "tun" | "ebpf" | "preview" | "test" */
     const char *config_path; /* --config argument, NULL when none */
     int32_t sdk;
-    const uint8_t *config; /* compiled Clash YAML; shell owns it */
+    const uint8_t *config; /* Clash YAML; shell owns it */
     size_t config_len;
     /* Pre-opened TUN fd in vpn mode, -1 otherwise. Ownership transfers to the adapter
      * when kernel_run is entered in vpn mode: the adapter must close it on every exit

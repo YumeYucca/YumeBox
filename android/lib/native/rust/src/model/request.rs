@@ -26,6 +26,8 @@ pub struct CompileRequest {
     /// run mode so preview cannot accidentally become a root/TUN selection.
     #[serde(default)]
     pub preview: bool,
+    #[serde(default)]
+    pub passthrough: bool,
 }
 
 /// The proxy run mode the app selected. eBPF and Root Tun keep the profile authoritative except for

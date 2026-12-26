@@ -39,6 +39,7 @@ pub fn test_request(profile_dir: &Path, profile_path: &Path) -> CompileRequest {
         run_mode: RunMode::default(),
         skip_runtime_patches: false,
         preview: false,
+        passthrough: false,
     }
 }
 

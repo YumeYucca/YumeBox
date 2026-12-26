@@ -9,6 +9,29 @@ use serde_json::Value as JsonValue;
 use common::{encrypt_age, override_spec, temp_dir, test_request};
 
 #[test]
+fn passthrough_decrypts_the_original_document_only_in_memory() {
+    let temp_dir = temp_dir("encrypted-passthrough");
+    let profile_path = temp_dir.join("config.yaml");
+    let runtime_path = temp_dir.join("runtime.yaml");
+    let identity = age::x25519::Identity::generate();
+    let source = "# preserved comment\r\ndns: {enable: false}\r\n";
+    let encrypted = encrypt_age(source.as_bytes(), &identity);
+    std::fs::write(&profile_path, &encrypted).unwrap();
+    let request = || {
+        let mut request = test_request(&temp_dir, &profile_path);
+        request.output_path = runtime_path.to_string_lossy().into_owned();
+        request.passthrough = true;
+        request.age_secret_key = Some(identity.to_string().expose_secret().to_owned());
+        request
+    };
+    let result = r#override::compiler::compile_request(request(), false).unwrap();
+    assert_eq!(result.final_yaml, source);
+    assert!(r#override::compiler::compile_request(request(), true).is_err());
+    assert!(!runtime_path.exists());
+    assert_eq!(std::fs::read(&profile_path).unwrap(), encrypted);
+}
+
+#[test]
 fn compile_raw_request_decrypts_age_source_to_config_raw_json() {
     let temp_dir = temp_dir("age-raw-test");
 

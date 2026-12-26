@@ -84,32 +84,23 @@ class SessionRuntimeSpecFactory(
     ): RuntimeSpec {
         val profileDir = context.importedDir.resolve(profile.uuid.toString())
         val generatedDir = scratchDir ?: profileDir
-        val disableAllUserOverrides = networkSettings.disableAllOverride.value
-        val skipModePatches = disableAllUserOverrides && runMode == RunMode.Tun
-        val skipRuntimePatches = skipModePatches || runMode == RunMode.Ebpf
-        val userOverrides =
-            if (disableAllUserOverrides) {
+        val passthrough = networkSettings.disableAllOverride.value
+        val overrideSpecs =
+            if (passthrough) {
                 emptyList()
             } else {
-                compiledConfigPipeline.resolveOverrideSpecs(profile.uuid.toString(), scratchDir)
-            }
-        val modeOverrides =
-            when {
-                !skipModePatches && runMode == RunMode.Tun -> {
-                    val tunConfig = buildTunConfig(forDisplay = scratchDir != null)
-                    userOverrides + TunOverride.materialize(tunConfig, generatedDir)
-                }
-
-                runMode == RunMode.Ebpf -> {
-                    userOverrides + EbpfOverride.materialize(profileDir, scratchDir)
-                }
-
-                else -> {
-                    userOverrides
+                val userOverrides = compiledConfigPipeline.resolveOverrideSpecs(profile.uuid.toString(), scratchDir)
+                when (runMode) {
+                    RunMode.VpnService -> userOverrides + GlobalUaOverride.materialize(generatedDir)
+                    RunMode.Tun -> {
+                        val tunConfig = buildTunConfig(forDisplay = scratchDir != null)
+                        userOverrides +
+                            TunOverride.materialize(tunConfig, generatedDir) +
+                            GlobalUaOverride.materialize(generatedDir)
+                    }
+                    RunMode.Ebpf -> userOverrides + EbpfOverride.materialize(profileDir, scratchDir)
                 }
             }
-        val overrideSpecs =
-            if (runMode == RunMode.Ebpf) modeOverrides else modeOverrides + GlobalUaOverride.materialize(generatedDir)
         return RuntimeSpec(
             profileUuid = profile.uuid.toString(),
             profileName = profile.name,
@@ -117,7 +108,7 @@ class SessionRuntimeSpecFactory(
             ageSecretKey = profile.ageSecretKey?.trim()?.takeIf { it.isNotEmpty() },
             overrideSpecs = overrideSpecs,
             runMode = runMode,
-            skipRuntimePatches = skipRuntimePatches,
+            passthrough = passthrough,
             preview = preview,
         )
     }

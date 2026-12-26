@@ -10,9 +10,10 @@ use std::time::Duration;
 
 use clash_lib::SafePaths;
 use kernel_abi::{
-    allow_imported_profile_paths, close_fd, descriptor, dns_hijack_targets, install_stop_signals,
-    is_privileged_listen_addr, reset_stop, run_entrypoint, split_gateway, stop_requested, Host,
-    KernelHost, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW, CAP_UNIX_CONTROLLER,
+    allow_imported_profile_paths, close_fd, config_passthrough_requested, descriptor,
+    dns_hijack_targets, install_stop_signals, is_privileged_listen_addr, reset_stop,
+    run_entrypoint, split_gateway, stop_requested, Host, KernelHost, CAP_CONFIG_PASSTHROUGH,
+    CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW, CAP_UNIX_CONTROLLER,
 };
 
 const RUNTIME: &CStr = unsafe { CStr::from_bytes_with_nul_unchecked(b"clash-rs\0") };
@@ -25,7 +26,11 @@ const TUN_MTU: u16 = 1500;
 static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
     RUNTIME,
     VERSION,
-    CAP_PREVIEW | CAP_CONFIG_TEST | CAP_UNIX_CONTROLLER | CAP_HTTP_CONTROLLER,
+    CAP_PREVIEW
+        | CAP_CONFIG_TEST
+        | CAP_UNIX_CONTROLLER
+        | CAP_HTTP_CONTROLLER
+        | CAP_CONFIG_PASSTHROUGH,
 );
 
 #[no_mangle]
@@ -442,7 +447,7 @@ fn install_callbacks(host: &Host<'_>, active: &Arc<AtomicBool>) {
     }
 }
 
-fn run(host: &Host<'_>) -> Result<(), String> {
+fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
     let mut fd_guard = TunFdGuard { fd: host.tun_fd() };
 
     let home = host.home();
@@ -475,17 +480,54 @@ fn run(host: &Host<'_>) -> Result<(), String> {
     reset_stop();
     install_stop_signals();
 
-    let controller_sock = host.controller_sock();
-    let controller_http = host.controller_http();
-    let controller_secret = host.controller_secret();
-    let yaml = prepare_yaml(
-        host,
-        Path::new(&home),
-        &mode,
-        controller_http.as_deref(),
-        controller_secret.as_deref(),
-        &text,
-    )?;
+    let mut controller_sock = host.controller_sock();
+    let config = if passthrough {
+        let mut config = clash_lib::Config::Str(text)
+            .try_parse()
+            .map_err(|error| error.to_string())?;
+        if config
+            .general
+            .controller
+            .external_controller_ipc
+            .as_ref()
+            .is_some_and(|path| !path.is_empty())
+        {
+            controller_sock = None;
+        }
+        if mode == "vpn" {
+            let fd = host.tun_fd();
+            if fd < 0 {
+                return Err("vpn mode requires a TUN descriptor".into());
+            }
+            let (ipv4, ipv6) = split_gateway(&host.gateway())?;
+            config.tun.enable = true;
+            config.tun.device_id = format!("fd://{fd}");
+            config.tun.gateway = ipv4
+                .first()
+                .ok_or("vpn mode requires an IPv4 gateway prefix")?
+                .parse()
+                .map_err(|error| format!("invalid IPv4 gateway: {error}"))?;
+            config.tun.gateway_v6 = ipv6
+                .first()
+                .map(|value| value.parse())
+                .transpose()
+                .map_err(|error| format!("invalid IPv6 gateway: {error}"))?;
+            config.tun.auto_route = false;
+            config.tun.auto_detect_interface = Some(false);
+            config.tun.mtu = Some(TUN_MTU);
+        }
+        clash_lib::Config::Internal(config)
+    } else {
+        let yaml = prepare_yaml(
+            host,
+            Path::new(&home),
+            &mode,
+            host.controller_http().as_deref(),
+            host.controller_secret().as_deref(),
+            &text,
+        )?;
+        clash_lib::Config::Str(yaml)
+    };
     let active = Arc::new(AtomicBool::new(true));
     let exited = Arc::new(AtomicBool::new(false));
     let mut cleanup = RunCleanup {
@@ -496,7 +538,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
     install_callbacks(host, &active);
 
     let options = clash_lib::Options {
-        config: clash_lib::Config::Str(yaml),
+        config,
         cwd: Some(home),
         rt: Some(clash_lib::TokioRuntime::MultiThread),
         log_file: None,
@@ -525,8 +567,9 @@ fn run(host: &Host<'_>) -> Result<(), String> {
 }
 
 #[no_mangle]
-pub extern "C" fn kernel_run(host: *const KernelHost, _argc: i32, _argv: *mut *mut c_char) -> i32 {
-    run_entrypoint("clash-rs", host, run)
+pub extern "C" fn kernel_run(host: *const KernelHost, argc: i32, argv: *mut *mut c_char) -> i32 {
+    let passthrough = unsafe { config_passthrough_requested(argc, argv) };
+    run_entrypoint("clash-rs", host, |host| run(host, passthrough))
 }
 
 #[cfg(test)]

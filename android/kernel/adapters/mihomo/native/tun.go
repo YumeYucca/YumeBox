@@ -32,15 +32,28 @@ import (
 // configureTun injects the VpnService TUN fd into the parsed config before ApplyConfig. Routes
 // and the portal address are the VpnService.Builder's business; the core only needs the gateway
 // prefixes and the DNS hijack targets.
-func configureTun(cfg *config.Config, fd int, gateway, dns, stackName string) error {
-	prefix4, prefix6, err := splitGatewayPrefixes(gateway)
+func configureTun(cfg *config.Config, opts options) error {
+	prefix4, prefix6, err := splitGatewayPrefixes(opts.gateway)
 	if err != nil {
 		return err
 	}
 	if len(prefix4) == 0 {
-		return fmt.Errorf("gateway %q has no IPv4 prefix", gateway)
+		return fmt.Errorf("gateway %q has no IPv4 prefix", opts.gateway)
 	}
-	targets, err := splitDNSHijack(dns)
+	if opts.configPassthrough {
+		// Attach Android's device without replacing DNS hijack, stack, or other profile options.
+		tun := &cfg.General.Tun
+		tun.Enable = true
+		tun.Device = sing_tun.InterfaceName
+		tun.AutoRoute = false
+		tun.AutoDetectInterface = false
+		tun.Inet4Address = prefix4
+		tun.Inet6Address = prefix6
+		tun.MTU = 1500
+		tun.FileDescriptor = opts.tunFd
+		return nil
+	}
+	targets, err := splitDNSHijack(opts.dns)
 	if err != nil {
 		return err
 	}
@@ -48,7 +61,7 @@ func configureTun(cfg *config.Config, fd int, gateway, dns, stackName string) er
 	cfg.General.Tun = LC.Tun{
 		Enable:    true,
 		Device:    sing_tun.InterfaceName,
-		Stack:     vpnTunStack(stackName),
+		Stack:     vpnTunStack(opts.stack),
 		DNSHijack: targets,
 		AutoRoute: false, // routes are set by the VpnService.Builder
 		// Core sockets are protected through the launcher, so the TUN must not pick an interface.
@@ -56,7 +69,7 @@ func configureTun(cfg *config.Config, fd int, gateway, dns, stackName string) er
 		Inet4Address:        prefix4,
 		Inet6Address:        prefix6,
 		MTU:                 1500,
-		FileDescriptor:      fd,
+		FileDescriptor:      opts.tunFd,
 	}
 
 	return nil

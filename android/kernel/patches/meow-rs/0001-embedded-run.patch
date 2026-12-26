@@ -1,11 +1,11 @@
 diff --git a/crates/meow-app/Cargo.toml b/crates/meow-app/Cargo.toml
-index 445d7a0..7112281 100644
+index 118b85c..a4558b9 100644
 --- a/crates/meow-app/Cargo.toml
 +++ b/crates/meow-app/Cargo.toml
-@@ -156,6 +156,10 @@ full = [
+@@ -161,6 +161,10 @@ full = [
      "public-suffix",
  ]
- 
+
 +[lib]
 +name = "meow_embed"
 +path = "src/embed.rs"
@@ -13,103 +13,12 @@ index 445d7a0..7112281 100644
  [[bin]]
  name = "meow"
  path = "src/main.rs"
-diff --git a/crates/meow-app/src/main.rs b/crates/meow-app/src/main.rs
-index b8a6538..510855e 100644
---- a/crates/meow-app/src/main.rs
-+++ b/crates/meow-app/src/main.rs
-@@ -50,7 +50,7 @@
-     clippy::unnecessary_wraps,
-     reason = "returns None on non-Linux or dhat-heap builds"
- )]
--fn build_memory_reclaimer() -> Option<meow_app::memory_reclaim::MemoryReclaimer> {
-+fn build_memory_reclaimer() -> Option<crate::memory_reclaim::MemoryReclaimer> {
-     #[cfg(all(
-         not(feature = "dhat-heap"),
-         any(
-@@ -63,7 +63,7 @@
-         let after_workers: Option<fn()> = Some(reclaim_glibc_c_heap);
-         #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-         let after_workers: Option<fn()> = None;
--        Some(meow_app::memory_reclaim::MemoryReclaimer::new(
-+        Some(crate::memory_reclaim::MemoryReclaimer::new(
-             reclaim_mimalloc_worker,
-             after_workers,
-         ))
-@@ -231,7 +231,7 @@ fn install_subscriber_and_log_bridge<S>(subscriber: S) -> Result<()>
- where
-     S: tracing::Subscriber + Send + Sync + 'static,
- {
--    log::set_boxed_logger(Box::new(meow_app::log_sanitizer::SanitizingLogTracer::new()))
-+    log::set_boxed_logger(Box::new(crate::log_sanitizer::SanitizingLogTracer::new()))
-         .map_err(|e| anyhow::anyhow!("failed to install the sanitizing log bridge: {e}"))?;
-     tracing::subscriber::set_global_default(subscriber)
-         .map_err(|e| anyhow::anyhow!("failed to install the tracing subscriber: {e}"))?;
-@@ -355,6 +355,7 @@ fn main() -> Result<()> {
-         eprintln!("warning: --ext-ctl-routing-mark is not supported and will be ignored");
-     }
- 
-+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-     if let Some(cmd) = &args.command {
-         return handle_subcommand(cmd, &args);
-     }
-@@ -1018,8 +1019,10 @@ fn tun_feature_gate(enable: bool) -> Option<&'static str> {
-     (enable && !cfg!(feature = "listener-tun")).then_some("listener-tun")
- }
- 
-+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
- mod subcommands;
- #[cfg(test)]
- use subcommands::convert_ruleset;
-+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
- use subcommands::handle_subcommand;
- 
-@@ -1076,7 +1079,7 @@ async fn run(
-     shutdown: ShutdownSignal,
-     on_ready: Option<ReadyCallback>,
-     early_binding: EarlyOutboundBinding,
--    reclaimer: Option<meow_app::memory_reclaim::MemoryReclaimer>,
-+    reclaimer: Option<crate::memory_reclaim::MemoryReclaimer>,
- ) -> Result<()> {
-     let raw_config = Arc::new(RwLock::new(config.raw.clone()));
- 
-@@ -1271,6 +1271,6 @@ async fn run(
-     let _reclaim_guard = reclaimer.as_ref().map(|r| {
-         r.spawn_scavenger(
-             Arc::downgrade(tunnel.statistics()),
--            meow_app::memory_reclaim::ScavengerPolicy::default(),
-+            crate::memory_reclaim::ScavengerPolicy::default(),
-         )
-     });
-@@ -1204,6 +1207,6 @@ async fn run(
-         let running_listeners = config.listeners.named.clone();
-         tokio::spawn(async move {
--            meow_app::subscription_refresh::run_loop(
-+            crate::subscription_refresh::run_loop(
-                 raw_config,
-                 tunnel,
-                 config_path,
-@@ -1236,6 +1239,6 @@ async fn run(
-         let running_listeners = config.listeners.named.clone();
-         tokio::spawn(async move {
--            meow_app::geodata_fetch::missing_geosite_retry_loop(
-+            crate::geodata_fetch::missing_geosite_retry_loop(
-                 geodata,
-                 tunnel,
-                 raw_config,
-@@ -1356,7 +1359,7 @@ async fn run(
-         let cache_dir = geodata_cache_dir;
-         let running_listeners = config.listeners.named.clone();
-         tokio::spawn(async move {
--            meow_app::geodata_fetch::auto_update_loop(
-+            crate::geodata_fetch::auto_update_loop(
-                 geodata,
-                 geo_needs,
-                 tunnel,
 diff --git a/crates/meow-app/src/embed.rs b/crates/meow-app/src/embed.rs
 new file mode 100644
+index 0000000..04e2511
 --- /dev/null
 +++ b/crates/meow-app/src/embed.rs
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,69 @@
 +//! Minimal in-process embedding entry point for the YumeBox Shell ABI v3.
 +
 +#![allow(dead_code, unused_imports)]
@@ -126,8 +35,9 @@ new file mode 100644
 +    mode: &str,
 +    config: &[u8],
 +    enable_bootstrap_dns: bool,
++    embedded_host: Option<EmbeddedHost>,
 +) -> Result<(), String> {
-+    if mode == "vpn" && enable_bootstrap_dns {
++    if mode == "vpn" && enable_bootstrap_dns && embedded_host.is_none() {
 +        let bootstrap = Arc::new(meow_dns::Resolver::new(
 +            vec![
 +                std::net::SocketAddr::from(([223, 5, 5, 5], 53)),
@@ -144,7 +54,7 @@ new file mode 100644
 +
 +    std::fs::create_dir_all(home).map_err(|error| format!("create home: {error}"))?;
 +    let config_path = std::path::Path::new(home).join("config.yaml");
-+    let config_string = if mode == "test" || mode == "preview" {
++    let config_string = if mode == "test" || mode == "preview" || embedded_host.is_some() {
 +        use base64::Engine;
 +        Some(base64::engine::general_purpose::STANDARD.encode(config))
 +    } else {
@@ -152,6 +62,7 @@ new file mode 100644
 +        None
 +    };
 +    let args = Args {
++        embedded_host,
 +        config: config_path.to_string_lossy().into_owned(),
 +        directory: Some(home.to_owned()),
 +        test: mode == "test",
@@ -177,3 +88,164 @@ new file mode 100644
 +    run_application(args, &LogTarget::Console, ShutdownSignal::Console, None)
 +        .map_err(|error| format!("{error:#}"))
 +}
+diff --git a/crates/meow-app/src/main.rs b/crates/meow-app/src/main.rs
+index 16f9314..de9ee62 100644
+--- a/crates/meow-app/src/main.rs
++++ b/crates/meow-app/src/main.rs
+@@ -50,7 +50,7 @@ fn reclaim_noop_worker() {}
+     clippy::unnecessary_wraps,
+     reason = "returns None on platforms/configs without an allocator reclaim pass"
+ )]
+-fn build_memory_reclaimer() -> Option<meow_app::memory_reclaim::MemoryReclaimer> {
++fn build_memory_reclaimer() -> Option<crate::memory_reclaim::MemoryReclaimer> {
+     #[cfg(all(
+         not(feature = "dhat-heap"),
+         feature = "alloc-mimalloc",
+@@ -61,7 +61,7 @@ fn build_memory_reclaimer() -> Option<meow_app::memory_reclaim::MemoryReclaimer>
+         let after_workers: Option<fn()> = Some(reclaim_glibc_c_heap);
+         #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+         let after_workers: Option<fn()> = None;
+-        Some(meow_app::memory_reclaim::MemoryReclaimer::new(
++        Some(crate::memory_reclaim::MemoryReclaimer::new(
+             reclaim_mimalloc_worker,
+             after_workers,
+         ))
+@@ -73,7 +73,7 @@ fn build_memory_reclaimer() -> Option<meow_app::memory_reclaim::MemoryReclaimer>
+         target_env = "gnu"
+     ))]
+     {
+-        Some(meow_app::memory_reclaim::MemoryReclaimer::new(
++        Some(crate::memory_reclaim::MemoryReclaimer::new(
+             reclaim_noop_worker,
+             Some(reclaim_glibc_c_heap),
+         ))
+@@ -147,6 +147,8 @@ const SERVICE_NAME: &str = "meow";
+ #[derive(Parser)]
+ #[command(name = "meow", version = env!("MEOW_VERSION"), about = "A rule-based tunnel in Rust")]
+ struct Args {
++    #[arg(skip)]
++    embedded_host: Option<EmbeddedHost>,
+     /// Path to configuration file
+     #[arg(short = 'f', long = "config", default_value = "config.yaml")]
+     config: String,
+@@ -224,6 +226,12 @@ struct Args {
+     command: Option<Command>,
+ }
+
++pub struct EmbeddedHost {
++    pub gateway: String,
++    pub gateway_v6: Option<String>,
++    pub controller_unix: Option<String>,
++}
++
+ #[derive(Subcommand)]
+ enum Command {
+     /// Send one unicast ARP reply to a selected LAN client (Linux only)
+@@ -315,7 +323,7 @@ fn install_subscriber_and_log_bridge<S>(subscriber: S) -> Result<()>
+ where
+     S: tracing::Subscriber + Send + Sync + 'static,
+ {
+-    log::set_boxed_logger(Box::new(meow_app::log_sanitizer::SanitizingLogTracer::new()))
++    log::set_boxed_logger(Box::new(crate::log_sanitizer::SanitizingLogTracer::new()))
+         .map_err(|e| anyhow::anyhow!("failed to install the sanitizing log bridge: {e}"))?;
+     tracing::subscriber::set_global_default(subscriber)
+         .map_err(|e| anyhow::anyhow!("failed to install the tracing subscriber: {e}"))?;
+@@ -355,6 +363,7 @@ fn main() -> Result<()> {
+         eprintln!("warning: --ext-ctl-routing-mark is not supported and will be ignored");
+     }
+
++    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+     if let Some(cmd) = &args.command {
+         return handle_subcommand(cmd, &args);
+     }
+@@ -681,7 +690,9 @@ fn run_application_inner(
+             &raw,
+             cli_ext_ctl.is_some(),
+             args.ext_ctl_tls.as_deref(),
+-            args.ext_ctl_unix.as_deref(),
++            args.ext_ctl_unix.as_deref().or_else(|| {
++                args.embedded_host.as_ref().and_then(|host| host.controller_unix.as_deref())
++            }),
+             args.ext_ctl_pipe.as_deref(),
+         );
+         meow_common::logbook::apply(effective_cli_persistence(
+@@ -723,6 +734,22 @@ fn run_application_inner(
+             config
+         };
+
++        if let Some(host) = &args.embedded_host {
++            if config.listeners.named.iter().any(|listener| matches!(
++                &listener.spec, meow_config::ListenerSpec::Tun(_)
++            )) {
++                anyhow::bail!("listeners: type tun cannot be combined with the inherited TUN descriptor");
++            }
++            config.tun.enable = true;
++            config.tun.inet4_address = host.gateway.parse()?;
++            config.tun.inet6_address = host.gateway_v6.as_deref().map(str::parse).transpose()?;
++            config.tun.auto_route = false;
++            config.tun.mtu = 1500;
++            if config.api.external_controller_unix.is_none() {
++                config.api.external_controller_unix.clone_from(&host.controller_unix);
++            }
++        }
++
+         meow_proxy::health::set_unified_delay(config.raw.unified_delay.unwrap_or(false));
+
+         if let Some(secret) = file_secret {
+@@ -1044,9 +1071,11 @@ fn tun_feature_gate(enable: bool) -> Option<&'static str> {
+     (enable && !cfg!(feature = "listener-tun")).then_some("listener-tun")
+ }
+
++#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+ mod subcommands;
+ #[cfg(test)]
+ use subcommands::convert_ruleset;
++#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+ use subcommands::handle_subcommand;
+
+ /// Compose SocketAddr via IpAddr::parse rather than string formatting so IPv6 literals like `::` don't break.
+@@ -1102,7 +1131,7 @@ async fn run(
+     shutdown: ShutdownSignal,
+     on_ready: Option<ReadyCallback>,
+     early_binding: EarlyOutboundBinding,
+-    reclaimer: Option<meow_app::memory_reclaim::MemoryReclaimer>,
++    reclaimer: Option<crate::memory_reclaim::MemoryReclaimer>,
+ ) -> Result<Option<tokio::sync::MutexGuard<'static, ()>>> {
+     let raw_config = Arc::new(RwLock::new(config.raw.clone()));
+     // Startup is the first live generation: claim persistent fake-IP paths
+@@ -1167,7 +1196,7 @@ async fn run(
+     let _reclaim_guard = reclaimer.as_ref().map(|r| {
+         r.spawn_scavenger(
+             Arc::downgrade(tunnel.statistics()),
+-            meow_app::memory_reclaim::ScavengerPolicy::default(),
++            crate::memory_reclaim::ScavengerPolicy::default(),
+         )
+     });
+
+@@ -1234,7 +1263,7 @@ async fn run(
+         let provider_dialer_registry = config.provider_dialer_registry.clone();
+         let running_listeners = config.listeners.named.clone();
+         tokio::spawn(async move {
+-            meow_app::subscription_refresh::run_loop(
++            crate::subscription_refresh::run_loop(
+                 raw_config,
+                 tunnel,
+                 config_path,
+@@ -1266,7 +1295,7 @@ async fn run(
+         let cache_dir = geodata_cache_dir.clone();
+         let running_listeners = config.listeners.named.clone();
+         tokio::spawn(async move {
+-            meow_app::geodata_fetch::missing_geosite_retry_loop(
++            crate::geodata_fetch::missing_geosite_retry_loop(
+                 geodata,
+                 tunnel,
+                 raw_config,
+@@ -1291,7 +1320,7 @@ async fn run(
+         let cache_dir = geodata_cache_dir;
+         let running_listeners = config.listeners.named.clone();
+         tokio::spawn(async move {
+-            meow_app::geodata_fetch::auto_update_loop(
++            crate::geodata_fetch::auto_update_loop(
+                 geodata,
+                 geo_needs,
+                 tunnel,

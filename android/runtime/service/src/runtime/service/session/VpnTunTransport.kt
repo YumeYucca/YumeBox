@@ -60,6 +60,7 @@ class VpnTunTransport(
             config = runtime.config,
             stack = settings.tunStack.value.forVpnService().toCoreStack(),
             controlChannel = settings.controlChannel.value,
+            passthrough = runtime.spec.passthrough,
             openTunnel = { openTunnel(runtime.config) },
         )
         log.i(RuntimeLog.Type.Transport, "success: tun attached and core launched")

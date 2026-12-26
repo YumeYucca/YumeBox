@@ -15,6 +15,15 @@ pub const CAP_CONFIG_TEST: u32 = 1 << 2;
 pub const CAP_UID_RULES: u32 = 1 << 3;
 pub const CAP_UNIX_CONTROLLER: u32 = 1 << 4;
 pub const CAP_HTTP_CONTROLLER: u32 = 1 << 5;
+pub const CAP_CONFIG_PASSTHROUGH: u32 = 1 << 6;
+
+/// # Safety
+/// The shell must supply `argc` valid C argument strings for the duration of the call.
+pub unsafe fn config_passthrough_requested(argc: i32, argv: *mut *mut c_char) -> bool {
+    (1..argc).any(|index| {
+        unsafe { CStr::from_ptr(*argv.add(index as usize)) }.to_bytes() == b"--config-passthrough"
+    })
+}
 
 pub const OWNER_PACKAGE_CAPACITY: usize = 256;
 

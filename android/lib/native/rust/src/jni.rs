@@ -8,7 +8,7 @@ use jni::objects::{JObject, JString};
 use jni::sys::jstring;
 use jni::{Env, EnvUnowned};
 use std::any::Any;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::compiler::result::{
     compile_error_json, compile_raw_error_json, encode_compile_raw_result, encode_compile_result,
@@ -41,9 +41,8 @@ fn handle_compile_request(env: &mut Env, request_json: JString) -> jstring {
     )
 }
 
-// Raw compile: returns CompileRawResult{configRaw,...}. This is the only mode that decrypts an
-// age-encrypted profile; the YAML mode refuses it so plaintext never lands on disk. The corollary
-// is that an encrypted profile can only be consumed from the returned JSON, never from finalYaml.
+// Compile an encrypted profile with overrides. The memory-only passthrough path instead returns
+// its original plaintext via nativeCompile, without a JSON conversion.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_github_yumeyucca_yumebox_core_bridge_Compiler_nativeCompileRaw<
     'local,

@@ -4,9 +4,10 @@ use std::ffi::{c_char, CStr};
 use std::sync::Arc;
 
 use kernel_abi::{
-    allow_imported_profile_paths, close_fd, descriptor, is_privileged_listen_addr, run_entrypoint,
-    split_addresses, split_gateway, Host, KernelHost, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER,
-    CAP_PREVIEW, CAP_UID_RULES, CAP_UNIX_CONTROLLER,
+    allow_imported_profile_paths, close_fd, config_passthrough_requested, descriptor,
+    is_privileged_listen_addr, run_entrypoint, split_addresses, split_gateway, Host, KernelHost,
+    CAP_CONFIG_PASSTHROUGH, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW, CAP_UID_RULES,
+    CAP_UNIX_CONTROLLER,
 };
 
 const RUNTIME: &CStr = unsafe { CStr::from_bytes_with_nul_unchecked(b"meow-rs\0") };
@@ -18,7 +19,12 @@ const TUN_MTU: u16 = 1500;
 static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
     RUNTIME,
     VERSION,
-    CAP_PREVIEW | CAP_CONFIG_TEST | CAP_UID_RULES | CAP_UNIX_CONTROLLER | CAP_HTTP_CONTROLLER,
+    CAP_PREVIEW
+        | CAP_CONFIG_TEST
+        | CAP_UID_RULES
+        | CAP_UNIX_CONTROLLER
+        | CAP_HTTP_CONTROLLER
+        | CAP_CONFIG_PASSTHROUGH,
 );
 
 #[no_mangle]
@@ -216,7 +222,7 @@ fn install_socket_protector(_host: &Host<'_>) -> bool {
     false
 }
 
-fn run(host: &Host<'_>) -> Result<(), String> {
+fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
     let mut fd_guard = TunFdGuard { fd: host.tun_fd() };
 
     let mode = host.mode();
@@ -246,7 +252,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
         clear_protector: has_protect,
     };
 
-    let owned_config = if mode == "test" {
+    let owned_config = if mode == "test" || passthrough {
         None
     } else {
         let text =
@@ -262,16 +268,31 @@ fn run(host: &Host<'_>) -> Result<(), String> {
     };
     let payload = owned_config.as_deref().map(str::as_bytes).unwrap_or(&config);
 
+    let embedded_host = if passthrough {
+        let (ipv4, ipv6) = split_gateway(&host.gateway())?;
+        Some(meow_embed::EmbeddedHost {
+            gateway: ipv4
+                .into_iter()
+                .next()
+                .ok_or("vpn mode requires an IPv4 gateway prefix")?,
+            gateway_v6: ipv6.into_iter().next(),
+            controller_unix: controller_sock,
+        })
+    } else {
+        None
+    };
+
     if mode == "vpn" {
         let fd = host.tun_fd();
         meow_common::set_inherited_tun_fd(fd);
         fd_guard.disarm();
     }
 
-    meow_embed::embed_run(&home, &mode, payload, has_protect)
+    meow_embed::embed_run(&home, &mode, payload, has_protect, embedded_host)
 }
 
 #[no_mangle]
-pub extern "C" fn kernel_run(host: *const KernelHost, _argc: i32, _argv: *mut *mut c_char) -> i32 {
-    run_entrypoint("meow-rs", host, run)
+pub extern "C" fn kernel_run(host: *const KernelHost, argc: i32, argv: *mut *mut c_char) -> i32 {
+    let passthrough = unsafe { config_passthrough_requested(argc, argv) };
+    run_entrypoint("meow-rs", host, |host| run(host, passthrough))
 }

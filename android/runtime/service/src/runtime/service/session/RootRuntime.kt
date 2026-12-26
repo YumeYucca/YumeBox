@@ -83,7 +83,7 @@ class RootRuntime(
             log.i(RuntimeLog.Type.Launcher, "compiled")
             withContext(Dispatchers.IO) {
                 CoreProcess(context, artifacts, rootDaemonState, rootDaemonProbe)
-                    .startRoot(mode.coreArg, config, settings.controlChannel.value)
+                    .startRoot(mode.coreArg, config, settings.controlChannel.value, passthrough = spec.passthrough)
             }
             awaitReady(context)
             withContext(Dispatchers.IO) { CoreProcess.confirmRootEndpoint(rootDaemonState, rootDaemonProbe) }

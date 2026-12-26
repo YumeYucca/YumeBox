@@ -33,12 +33,9 @@ object Compiler {
         System.loadLibrary("override")
     }
 
-    /** Compile [requestJson] (a CompileRequest); returns a CompileResult JSON with `finalYaml`. */
+    /** Returns `finalYaml` from a CompileRequest, preserving the source verbatim in passthrough mode. */
     external fun nativeCompile(requestJson: String): String
 
-    /**
-     * Compile [requestJson] (a CompileRequest); returns a CompileRawResult JSON with `configRaw`. The only mode that
-     * decrypts an age-encrypted profile: the YAML mode refuses it so plaintext never reaches the profiles directory.
-     */
+    /** Compiles an age-encrypted source with overrides. The result is returned in memory as `configRaw` JSON. */
     external fun nativeCompileRaw(requestJson: String): String
 }

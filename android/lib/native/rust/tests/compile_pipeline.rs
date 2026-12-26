@@ -10,6 +10,22 @@ use r#override::model::RunMode;
 use common::{override_spec, temp_dir, test_request};
 
 #[test]
+fn passthrough_preserves_the_source_in_each_run_mode() {
+    let temp_dir = temp_dir("compiler-test-passthrough");
+    let profile_path = temp_dir.join("config.yaml");
+    let source = "\u{feff}# 原始配置\r\ndns: { enable: false }\r\ntun: { enable: true }\r\nsniffer: &sniff { enable: false }\r\n";
+    std::fs::write(&profile_path, source).unwrap();
+    for mode in [RunMode::Vpn, RunMode::Tun, RunMode::Ebpf] {
+        let mut request = test_request(&temp_dir, &profile_path);
+        request.run_mode = mode;
+        request.passthrough = true;
+        request.overrides = vec![override_spec(&temp_dir.join("missing.yaml"), "yaml")];
+        let result = r#override::compiler::compile_request(request, false).unwrap();
+        assert_eq!(result.final_yaml.as_bytes(), source.as_bytes());
+    }
+}
+
+#[test]
 fn compile_request_emits_warning_for_empty_override_file() {
     let temp_dir = temp_dir("empty-override-test");
 

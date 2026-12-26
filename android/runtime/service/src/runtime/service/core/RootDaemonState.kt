@@ -37,6 +37,7 @@ class RootDaemonState(private val mmkv: MMKV) {
     private val KEY_SECRET = "root_daemon_secret"
     private val KEY_MODE = "root_daemon_mode"
     private val KEY_CONTROLLER_HTTP = "root_daemon_controller_http"
+    private val KEY_CONTROLLER_SOCK = "root_daemon_controller_sock"
     private val KEY_USE_HTTP = "root_daemon_use_http"
     private val KEY_START_TIME_TICKS = "root_daemon_start_time_ticks"
     private val KEY_LAUNCHED_AT = "root_daemon_launched_at"
@@ -52,6 +53,7 @@ class RootDaemonState(private val mmkv: MMKV) {
         val launchedAt: Long = 0L,
         val controllerHttp: String = "",
         val useHttp: Boolean = controllerHttp.isNotEmpty(),
+        val controllerSock: String = "",
     )
 
     internal fun saveFileProviders(paths: Map<String, String>) {
@@ -75,6 +77,7 @@ class RootDaemonState(private val mmkv: MMKV) {
             encode(KEY_SECRET, record.secret)
             encode(KEY_MODE, record.mode)
             encode(KEY_CONTROLLER_HTTP, record.controllerHttp)
+            encode(KEY_CONTROLLER_SOCK, record.controllerSock)
             encode(KEY_USE_HTTP, record.useHttp)
             encode(KEY_START_TIME_TICKS, record.startTimeTicks)
             encode(KEY_LAUNCHED_AT, record.launchedAt)
@@ -97,6 +100,7 @@ class RootDaemonState(private val mmkv: MMKV) {
             launchedAt = mmkv.decodeLong(KEY_LAUNCHED_AT, 0L),
             controllerHttp = controllerHttp,
             useHttp = mmkv.decodeBool(KEY_USE_HTTP, controllerHttp.isNotEmpty()),
+            controllerSock = mmkv.decodeString(KEY_CONTROLLER_SOCK).orEmpty(),
         )
     }
 
@@ -106,6 +110,7 @@ class RootDaemonState(private val mmkv: MMKV) {
             removeValueForKey(KEY_SECRET)
             removeValueForKey(KEY_MODE)
             removeValueForKey(KEY_CONTROLLER_HTTP)
+            removeValueForKey(KEY_CONTROLLER_SOCK)
             removeValueForKey(KEY_USE_HTTP)
             removeValueForKey(KEY_START_TIME_TICKS)
             removeValueForKey(KEY_LAUNCHED_AT)

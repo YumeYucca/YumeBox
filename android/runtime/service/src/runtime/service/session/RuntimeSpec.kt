@@ -30,7 +30,7 @@ data class RuntimeSpec(
     val ageSecretKey: String?,
     val overrideSpecs: List<OverrideSpec>,
     val runMode: RunMode,
-    val skipRuntimePatches: Boolean,
+    val passthrough: Boolean,
     /** Compiles an inspect-only core configuration; never expose this as a user run mode. */
     val preview: Boolean,
 )

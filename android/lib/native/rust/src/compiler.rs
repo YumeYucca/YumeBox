@@ -46,8 +46,8 @@ fn with_compile_lock<T>(compile: impl FnOnce() -> Result<T, String>) -> Result<T
     compile()
 }
 
-/// Compiles to the YAML document the core consumes. Rejected for encrypted profiles: writing a
-/// decrypted profile back out as YAML would defeat the encryption.
+/// Produces the YAML document the core consumes. Passthrough is memory-only and may decrypt the
+/// source, while the regular YAML compiler rejects encrypted profiles.
 pub fn compile_request(
     request: CompileRequest,
     write_output: bool,
@@ -60,6 +60,22 @@ fn compile_request_unlocked(
     write_output: bool,
 ) -> Result<CompileResult, String> {
     validate_request_schema(&request)?;
+    if request.passthrough {
+        if request.preview {
+            return Err("the node preview requires an isolated config".to_string());
+        }
+        if write_output {
+            return Err("passthrough output is only available in memory".to_string());
+        }
+        let (final_yaml, _) = load_source_yaml(&request)?;
+        return Ok(CompileResult {
+            success: true,
+            fingerprint: fingerprint_for(request.profile_uuid.as_bytes(), final_yaml.as_bytes()),
+            final_yaml,
+            warnings: Vec::new(),
+            error: None,
+        });
+    }
     let source_bytes =
         fs::read(&request.profile_path).map_err(|err| format!("read profile yaml: {err}"))?;
     if is_age_encrypted(&source_bytes) {
@@ -101,6 +117,9 @@ pub fn compile_raw_request(request: CompileRequest) -> Result<CompileRawResult, 
 }
 
 fn compile_raw_request_unlocked(request: CompileRequest) -> Result<CompileRawResult, String> {
+    if request.passthrough {
+        return Err("passthrough is not a JSON conversion".to_string());
+    }
     let compiled = compile_root(&request)?;
     let config_raw = serde_json::to_string(&compiled.root)
         .map_err(|err| format!("encode raw config json: {err}"))?;

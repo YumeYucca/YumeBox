@@ -148,7 +148,14 @@ class PreviewRuntimeManager(
             mutex.withLock {
                 try {
                     if (generation.get() != requestGeneration) return@withLock
-                    val compiled = pipeline.compile(factory.createPreviewSpec())
+                    val spec = factory.createPreviewSpec()
+                    // An unmodified profile may open listeners or take over routes. Use only the
+                    // document preview while passthrough is enabled.
+                    if (spec.passthrough) {
+                        reset()
+                        return@withLock
+                    }
+                    val compiled = pipeline.compile(spec)
                     val channel = networkSettings.controlChannel.value
                     val runtimeFingerprint = "${compiled.fingerprint}:${channel.name}"
                     if (generation.get() != requestGeneration) return@withLock

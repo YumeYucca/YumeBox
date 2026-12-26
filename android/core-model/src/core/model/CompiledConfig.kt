@@ -41,6 +41,7 @@ data class CompileRequest(
     val skipRuntimePatches: Boolean = false,
     /** Internal launch role. Preview is not a user-selectable [RunMode]. */
     val preview: Boolean = false,
+    val passthrough: Boolean = false,
 )
 
 @Serializable

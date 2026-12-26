@@ -13,10 +13,11 @@ use concord::core::Core;
 use concord::platform::PlatformHost;
 use concord_proto::types::{ApplySetup, ApplySource, ConfigApplyParams, HostSettings};
 use kernel_abi::{
-    close_fd, descriptor, install_stop_signals, is_privileged_listen_addr, normalize_lexical,
-    provider_path_escapes, reset_stop, run_entrypoint, safe_provider_relative, split_addresses,
-    split_gateway, wait_for_stop, Host, KernelHost, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER,
-    CAP_PREVIEW, CAP_UID_RULES, CAP_UNIX_CONTROLLER,
+    close_fd, config_passthrough_requested, descriptor, install_stop_signals,
+    is_privileged_listen_addr, normalize_lexical, provider_path_escapes, reset_stop,
+    run_entrypoint, safe_provider_relative, split_addresses, split_gateway, wait_for_stop, Host,
+    KernelHost, CAP_CONFIG_PASSTHROUGH, CAP_CONFIG_TEST, CAP_HTTP_CONTROLLER, CAP_PREVIEW,
+    CAP_UID_RULES, CAP_UNIX_CONTROLLER,
 };
 
 const RUNTIME: &CStr = unsafe { CStr::from_bytes_with_nul_unchecked(b"concord\0") };
@@ -30,7 +31,12 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 static DESCRIPTOR: kernel_abi::KernelDescriptor = descriptor(
     RUNTIME,
     VERSION,
-    CAP_PREVIEW | CAP_CONFIG_TEST | CAP_UID_RULES | CAP_HTTP_CONTROLLER | CAP_UNIX_CONTROLLER,
+    CAP_PREVIEW
+        | CAP_CONFIG_TEST
+        | CAP_UID_RULES
+        | CAP_HTTP_CONTROLLER
+        | CAP_UNIX_CONTROLLER
+        | CAP_CONFIG_PASSTHROUGH,
 );
 
 #[no_mangle]
@@ -420,7 +426,7 @@ fn validate_tun_args(host: &Host<'_>) -> Result<(Vec<String>, Vec<String>), Stri
     Ok((address, dns_strings))
 }
 
-fn run(host: &Host<'_>) -> Result<(), String> {
+fn run(host: &Host<'_>, passthrough: bool) -> Result<(), String> {
     let mut tun_fd = TunFdGuard::new(host.tun_fd());
     let home = host.home();
     if home.is_empty() {
@@ -452,7 +458,11 @@ fn run(host: &Host<'_>) -> Result<(), String> {
             .ok_or_else(|| "test mode requires a config path".to_string())?;
         (PathBuf::from(path), None)
     } else {
-        let (prepared_config, config_secret) = prepare_config(host, &home_path, &config, &mode);
+        let (prepared_config, config_secret) = if passthrough {
+            (config, None)
+        } else {
+            prepare_config(host, &home_path, &config, &mode)
+        };
         let config_path = home_path.join("config.yaml");
         std::fs::write(&config_path, &prepared_config)
             .map_err(|error| format!("write config: {error}"))?;
@@ -523,22 +533,39 @@ fn run(host: &Host<'_>) -> Result<(), String> {
         let mut tun_adopted = false;
         let mut tun_started = false;
         let run_result = (|| -> Result<(), String> {
+            let setup = if passthrough {
+                ApplySetup::default()
+            } else {
+                ApplySetup {
+                    host: Some(HostSettings {
+                        // Absent fields keep the previous apply. IPC-only launches must close TCP.
+                        external_controller: Some(controller_http.unwrap_or_default()),
+                        secret: Some(
+                            host.controller_secret()
+                                .or(config_secret)
+                                .unwrap_or_default(),
+                        ),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }
+            };
             let apply = ConfigApplyParams {
                 source: ApplySource::Whole {
                     path: config_path_text,
                     sha256: None,
-                    setup: ApplySetup {
-                        host: Some(HostSettings {
-                            // Absent fields keep the previous apply. IPC-only launches must close TCP.
-                            external_controller: Some(controller_http.unwrap_or_default()),
-                            secret: Some(host.controller_secret().or(config_secret).unwrap_or_default()),
-                            ..Default::default()
-                        }),
-                        ..Default::default()
-                    },
+                    setup,
                 },
             };
-            session.call("config.apply", serde_json::json!(apply))?;
+            let applied = session.call("config.apply", serde_json::json!(apply))?;
+            if passthrough
+                && applied
+                    .get("digest")
+                    .and_then(serde_json::Value::as_str)
+                    .is_none()
+            {
+                return Err("the core did not accept the original profile".into());
+            }
             session.call("engine.start", serde_json::json!({}))?;
             engine_started = true;
 
@@ -585,6 +612,7 @@ fn run(host: &Host<'_>) -> Result<(), String> {
 }
 
 #[no_mangle]
-pub extern "C" fn kernel_run(host: *const KernelHost, _argc: i32, _argv: *mut *mut c_char) -> i32 {
-    run_entrypoint("concord", host, run)
+pub extern "C" fn kernel_run(host: *const KernelHost, argc: i32, argv: *mut *mut c_char) -> i32 {
+    let passthrough = unsafe { config_passthrough_requested(argc, argv) };
+    run_entrypoint("concord", host, |host| run(host, passthrough))
 }

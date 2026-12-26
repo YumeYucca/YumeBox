@@ -27,6 +27,7 @@ package main
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
 #include "kernel_abi.h"
 
 static KernelDescriptor kernel_descriptor_storage;
@@ -39,6 +40,15 @@ static bool kernel_host_has_http_controller(const KernelHost *host) {
     return host != NULL && host->size >= (uint32_t)sizeof(KernelHost);
 }
 
+static bool kernel_config_passthrough(int32_t argc, char **argv) {
+    for (int32_t i = 1; i < argc; i++) {
+        if (strcmp(argv[i], KERNEL_CONFIG_PASSTHROUGH_FLAG) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static const KernelDescriptor *kernel_init_descriptor(
     const char *runtime, const char *version, uint32_t extra_capabilities) {
     kernel_descriptor_storage.abi_version = KERNEL_ABI_VERSION;
@@ -48,6 +58,7 @@ static const KernelDescriptor *kernel_init_descriptor(
     kernel_descriptor_storage.capabilities =
         KERNEL_CAP_PREVIEW | KERNEL_CAP_CONFIG_TEST | KERNEL_CAP_UID_RULES |
         KERNEL_CAP_UNIX_CONTROLLER | KERNEL_CAP_HTTP_CONTROLLER |
+        KERNEL_CAP_CONFIG_PASSTHROUGH |
         extra_capabilities;
     return &kernel_descriptor_storage;
 }
@@ -95,18 +106,19 @@ import (
 )
 
 type options struct {
-	home             string
-	controller       string
-	controllerHttp   string
-	controllerSecret string
-	gateway          string
-	dns        string
-	mode       string
-	configPath string
-	stack      string
-	sdk        int
-	tunFd      int
-	test       bool
+	home              string
+	controller        string
+	controllerHttp    string
+	controllerSecret  string
+	gateway           string
+	dns               string
+	mode              string
+	configPath        string
+	stack             string
+	sdk               int
+	tunFd             int
+	test              bool
+	configPassthrough bool
 }
 
 // hostBindings adapts the C host callbacks into Go closures shared with hooks.go.
@@ -138,8 +150,6 @@ func kernel_descriptor() *C.KernelDescriptor {
 
 //export kernel_run
 func kernel_run(host *C.KernelHost, argc C.int32_t, argv **C.char) C.int32_t {
-	_ = argc
-	_ = argv
 	if host == nil {
 		fmt.Fprintln(os.Stderr, "kernel: mihomo: missing host ABI")
 		return 127
@@ -150,6 +160,7 @@ func kernel_run(host *C.KernelHost, argc C.int32_t, argv **C.char) C.int32_t {
 	}
 
 	opts := optionsFromHost(host)
+	opts.configPassthrough = bool(C.kernel_config_passthrough(argc, argv))
 	rawConfig := hostConfig(host)
 
 	// SetHomeDir must precede config.Parse: geo paths resolve through constant.Path.

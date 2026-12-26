@@ -2,14 +2,14 @@ diff --git a/crates/meow-app/src/main.rs b/crates/meow-app/src/main.rs
 index b8a6538..2682215 100644
 --- a/crates/meow-app/src/main.rs
 +++ b/crates/meow-app/src/main.rs
-@@ -2154,6 +2154,7 @@ async fn run(
+@@ -2046,6 +2046,7 @@ async fn run(
      let by = shutdown.wait().await?;
      info!("Shutting down ({by})...");
+     meow_api::routes::begin_shutdown();
      ntp_supervisor.shutdown().await;
 +    tunnel.stop_tun().await;
-     meow_common::logbook::engine_stopped(meow_common::logbook::Stop::Requested(by));
-     meow_common::traffic_ledger::uninstall();
-     drop(controller_file);
+     // Serialize with config reloads, stop accepting DNS queries, and drain
+     // active query tasks before freezing fake-IP persistence. If a reload is
 diff --git a/crates/meow-common/src/lib.rs b/crates/meow-common/src/lib.rs
 --- a/crates/meow-common/src/lib.rs
 +++ b/crates/meow-common/src/lib.rs
