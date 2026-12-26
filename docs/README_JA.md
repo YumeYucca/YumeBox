@@ -5,6 +5,8 @@
 
 **高性能なプロキシを、美しい UI で。**
 
+[![Awesome MyGo に掲載](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
+
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history)
 
 [GitHub で APK を累計 21,000 回以上ダウンロード](https://github.com/YumeYucca/YumeBox/releases) · [APK のビルド来歴証明](https://github.com/YumeYucca/YumeBox/attestations)
@@ -14,6 +16,8 @@
 </div>
 
 ![YumeBox の macOS 版と Android 版の画面](preview.png)
+
+YumeBox の Windows・macOS・Linux 版は、ネイティブ UI の構築に [MyGo](https://github.com/egoist/mygo) を使用しています。[Awesome MyGo](https://awesomemygo.dev/apps/yumebox) でも紹介されています。
 
 ## スポンサー
 

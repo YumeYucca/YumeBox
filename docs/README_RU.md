@@ -5,6 +5,8 @@
 
 **Быстрый прокси. Чистый дизайн.**
 
+[![В каталоге Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
+
 **[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [История версий](https://yumebox.yumeyuka.moe/ru/update/history)
 
 [Более 21 000 скачиваний APK на GitHub](https://github.com/YumeYucca/YumeBox/releases) · [Подтверждение происхождения сборок APK](https://github.com/YumeYucca/YumeBox/attestations)
@@ -14,6 +16,8 @@
 </div>
 
 ![Интерфейс YumeBox на macOS и Android](preview.png)
+
+Нативный интерфейс YumeBox для Windows, macOS и Linux создан с помощью [MyGo](https://github.com/egoist/mygo). Приложение вошло в каталог [Awesome MyGo](https://awesomemygo.dev/apps/yumebox).
 
 ## Спонсоры
 

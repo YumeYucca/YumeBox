@@ -5,6 +5,8 @@
 
 **高性能代理客户端，也可以很好看**
 
+[![已收录于 Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
+
 **[下载](https://yumebox.yumeyuka.moe/download)** · [更新日志](https://yumebox.yumeyuka.moe/update/history)
 
 [GitHub APK 下载量累计超过 21,000 次](https://github.com/YumeYucca/YumeBox/releases) · [APK 构建来源证明](https://github.com/YumeYucca/YumeBox/attestations)
@@ -14,6 +16,8 @@
 </div>
 
 ![YumeBox 的 macOS 和 Android 界面](preview.png)
+
+YumeBox 桌面版使用 [MyGo](https://github.com/egoist/mygo) 构建 Windows、macOS 和 Linux 的原生界面，已被 [Awesome MyGo](https://awesomemygo.dev/apps/yumebox) 收录。
 
 ## 赞助商
 

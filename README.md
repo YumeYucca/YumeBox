@@ -5,6 +5,8 @@
 
 **High performance. Clean design.**
 
+[![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
+
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Changelog](https://yumebox.yumeyuka.moe/en/update/history)
 
 [21,000+ APK downloads on GitHub](https://github.com/YumeYucca/YumeBox/releases) · [APK build attestations](https://github.com/YumeYucca/YumeBox/attestations)
@@ -14,6 +16,8 @@
 </div>
 
 ![YumeBox on macOS and Android](docs/preview.png)
+
+YumeBox for Windows, macOS and Linux uses [MyGo](https://github.com/egoist/mygo) for its native UI and is featured in the [Awesome MyGo showcase](https://awesomemygo.dev/apps/yumebox).
 
 ## Sponsors
 
