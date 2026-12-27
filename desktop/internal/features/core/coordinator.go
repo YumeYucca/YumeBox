@@ -102,6 +102,12 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	if ctx.Err() != nil {
 		return r.state(), ctx.Err()
 	}
+	// With auto-connect disabled the initial request is for CoreOnly.
+	// A profile that enables TUN cannot run passively without rewriting
+	// its YAML. Leave it idle until the user explicitly starts a mode.
+	if old == nil && !cfg.AutoStart && cfg.Network == model.CoreOnly && model.UsesTun(spec.State.Mode) {
+		return r.state(), nil
+	}
 	if old != nil && old.state.Phase == Running && old.state.ProfileID == p.ID && old.state.Kernel == spec.Kernel &&
 		old.state.Mode == spec.State.Mode && old.state.Port == spec.State.Port && (!old.proxyApplied || old.spec.Proxy == spec.Proxy) &&
 		canReload(old.spec, spec) {
@@ -223,8 +229,8 @@ func (r *Coordinator) SetSystemProxy(ctx context.Context, enabled bool, options 
 	if p == nil || p.state.Phase != Running {
 		return r.state(), errors.New("内核未运行")
 	}
-	if enabled && p.state.Port == 0 {
-		return r.state(), errors.New("混合端口未启用")
+	if enabled && p.state.LocalProxyPort() == 0 {
+		return r.state(), errors.New("本机系统代理需要可通过 127.0.0.1 访问的混合端口")
 	}
 	if p.proxyApplied == enabled && (!enabled || p.spec.Proxy == options) {
 		return p.state, nil

@@ -62,7 +62,7 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 		return err
 	}
 	port, tun, err := config.RuntimeNetwork(doc)
-	if err != nil || port != st.Port || tun != model.UsesTun(st.Mode) {
+	if err != nil || port != st.Port || config.MixedHost(doc) != st.MixedHost || tun != model.UsesTun(st.Mode) {
 		return errors.New("内核监听地址无效")
 	}
 	if err := config.ValidateRuntime(doc); err != nil {

@@ -46,6 +46,7 @@ type runtimeFields struct {
 func (f *runtimeFields) values() map[string]any {
 	return map[string]any{
 		"mixed-port": f.Port, "tun": f.Launch.Tun,
+		"allow-lan": f.Launch.AllowLAN, "bind-address": f.Launch.Bind,
 		"external-controller-unix": f.Unix, "external-controller-pipe": f.Pipe,
 		"proxies": f.Proxies, "proxy-providers": f.ProxyProviders, "rule-providers": f.RuleProviders,
 	}

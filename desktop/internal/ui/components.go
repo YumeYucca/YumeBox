@@ -30,23 +30,6 @@ func symbol(name string, size float32) ui.Element {
 	return dashboard.Symbol(name, size)
 }
 
-func pageSymbol(name string, size float32) ui.Element {
-	return symbol(name, size)
-}
-
-func headerTitle(pal *palette, title, detail string) ui.Element {
-	return ui.Column().Style(s.Gap(2)).Children(func() {
-		ui.Text(title).Style(s.FontSize(fontPx(15)), s.FontWeight(650), s.TextColor(pal.text))
-		if detail != "" {
-			ui.Text(detail).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted))
-		}
-	})
-}
-
-func sectionCard(pal *palette, el ui.Element) ui.Element {
-	return el.Style(s.Radius(compactCardRadius), s.Padding(14, 16), s.Gap(10)).Material(pal.contentCard())
-}
-
 // actionBtn is the secondary button used by pages.
 func actionBtn(key, label string, pal *palette) ui.Element {
 	return buttonElement(key, label, "", false, 30, 8, false, pal)

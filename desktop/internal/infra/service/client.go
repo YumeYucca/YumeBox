@@ -288,7 +288,7 @@ func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit fun
 // waitPorts covers a root kernel followed by a local one, such as after the
 // service is uninstalled.
 func (s *Supervisor) waitPorts(ctx context.Context, state model.State) error {
-	if state.Port == 0 {
+	if state.LocalProxyPort() == 0 {
 		return nil
 	}
 	lingers := func() bool { return model.PortLingers(state.Port) }

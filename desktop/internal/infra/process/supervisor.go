@@ -100,8 +100,8 @@ func (m *Manager) track(pid int, branch string) func() {
 }
 
 // waitPort waits for a killed stale kernel to release the port.
-func waitPort(ctx context.Context, port int, timeout time.Duration) error {
-	if port == 0 {
+func waitPort(ctx context.Context, state model.State, timeout time.Duration) error {
+	if state.Port == 0 {
 		return nil
 	}
 	deadline := time.Now().Add(timeout)
@@ -109,9 +109,9 @@ func waitPort(ctx context.Context, port int, timeout time.Duration) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		_, err := model.AvailablePort(port)
+		listener, err := net.Listen("tcp", state.MixedAddress())
 		if err == nil {
-			return nil
+			return listener.Close()
 		}
 		if time.Now().After(deadline) {
 			return err
@@ -167,7 +167,7 @@ func tail(path string) string {
 }
 
 func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	if err := waitPort(ctx, spec.State.Port, 2*time.Second); err != nil {
+	if err := waitPort(ctx, spec.State, 2*time.Second); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -283,7 +283,7 @@ func (p *live) ready(ctx context.Context) error {
 			if status.MixedPort == 0 {
 				return nil
 			}
-			conn, dialErr := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p.spec.State.Port), time.Second)
+			conn, dialErr := net.DialTimeout("tcp", p.spec.State.MixedAddress(), time.Second)
 			if dialErr != nil {
 				continue
 			}

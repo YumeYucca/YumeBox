@@ -18,8 +18,9 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"strings"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -54,13 +55,6 @@ func (m cardSurface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32)
 	dashboard.Surface{Fill: m.fill, Hover: m.hover, Pressed: m.pressed, Outline: m.outline, OutlinePx: m.outlinePx}.PaintMaterial(p, box, radii)
 }
 
-func workspaceCard(pal *palette) ui.Element {
-	return ui.Column().Style(
-		s.Radius(workspaceCardRadius), s.MinWidth(0),
-		s.Padding(16), s.Gap(workspaceCardGap),
-	).Material(pal.contentCard())
-}
-
 // Reopening a page keeps its offset. Only a new search starts at the first match.
 func cardSearch(input *Signal[string], scroll *ui.ScrollState) ui.Reader[string] {
 	query := ui.NewMemo(func() string { return strings.TrimSpace(input.Get()) })
@@ -80,45 +74,12 @@ func (a *workspace) noCardMatches(pal *palette, key string, query *Signal[string
 	})
 }
 
-func (a *workspace) cardGrid(count int, minWidth float32, render func(int)) {
-	dashboard.CardGrid(func() float32 { return a.paneWidth() - 2*pageInset }, count, minWidth, render)
-}
-
 func workspaceTitle(pal *palette, title string) ui.Element {
 	return ui.Text(title).Style(s.FontSize(fontPx(19)), s.FontWeight(650), s.TextColor(pal.text), s.MinWidth(0))
 }
 
-func workspaceRows(pal *palette, title string, rows func()) {
-	card := func() {
-		ui.Column().Style(
-			s.Radius(workspaceCardRadius), s.Padding(4, 16),
-		).Material(pal.contentCard()).Children(func() { withGroupRows(rows) })
-	}
-	if title == "" {
-		card()
-		return
-	}
-	ui.Column().Style(s.Gap(8)).Children(func() {
-		workspaceTitle(pal, title).Style(s.Padding(0, 4))
-		card()
-	})
-}
-
 func workspaceRule(pal *palette) ui.Element {
 	return ui.Divider().Style(s.Background(pal.divider))
-}
-
-func groupedRow(pal *palette, key string, text, control func()) {
-	groupRows++
-	if groupRows > 1 {
-		ui.Divider().Style(s.Background(pal.divider))
-	}
-	ui.Row().Key(key).Style(s.Padding(12, 0), s.Gap(16), s.Align(s.Center)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(text)
-		if control != nil {
-			ui.Row().Style(s.NoShrink(true), s.Gap(8), s.Align(s.Center)).Children(control)
-		}
-	})
 }
 
 func scrollArea(key string, scroll *ui.ScrollState, content func()) {

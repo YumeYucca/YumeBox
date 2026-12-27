@@ -20,6 +20,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"runtime"
 	"strings"
 
@@ -77,6 +78,23 @@ func overrideFields(settings model.Settings, enabled bool) (map[string]any, erro
 		tun["route-exclude-address"] = exclude
 	}
 	return cfg, nil
+}
+
+// Probe a concrete local interface when the profile restricts the listener.
+// Leave wildcard binds and a disabled LAN listener on the default loopback.
+func MixedHost(cfg map[string]any) string {
+	bind, _ := cfg["bind-address"].(string)
+	if cfg["allow-lan"] == true {
+		if ip, err := netip.ParseAddr(strings.Trim(bind, "[]")); err == nil {
+			if ip == netip.IPv6Unspecified() {
+				return "::1"
+			}
+			if !ip.IsUnspecified() {
+				return ip.Unmap().String()
+			}
+		}
+	}
+	return "127.0.0.1"
 }
 
 // A missing mixed listener is valid for an IPC-only core.

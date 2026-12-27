@@ -156,11 +156,6 @@ func (pal *palette) selectionFill() s.Attr {
 	return ui.GradientFill(pal.selectionGradient())
 }
 
-// An opaque badge keeps the same contrast on a selected row or card.
-func (pal *palette) badgeFill(ink s.Color) s.Color {
-	return pal.panel.Mix(ink, .10)
-}
-
 func borderless(pal *palette) *ui.Theme {
 	t := dashboard.Colors(pal.dark).Theme()
 	if family, _ := fontChoice.Load().(string); family != "" {

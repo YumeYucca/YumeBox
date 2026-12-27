@@ -46,8 +46,26 @@ type State struct {
 	Endpoint             string // private IPC endpoint, never the external HTTP controller
 	Mode                 string
 	Port                 int
+	MixedHost            string
 	Managed              bool // owned by the privileged service
 	SkipSelectionRestore bool
+}
+
+// The host proxy and the local HTTP probes use 127.0.0.1. A listener
+// bound exclusively to another address cannot serve those requests.
+func (s State) LocalProxyPort() int {
+	if s.MixedHost != "" && s.MixedHost != "127.0.0.1" {
+		return 0
+	}
+	return s.Port
+}
+
+func (s State) MixedAddress() string {
+	host := s.MixedHost
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, strconv.Itoa(s.Port))
 }
 
 type Event struct {

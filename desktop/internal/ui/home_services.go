@@ -52,7 +52,11 @@ func (a *workspace) serviceRoute() serviceRoute {
 	if st.Phase != engine.Running {
 		return serviceRoute{}
 	}
-	return serviceRoute{Route: a.currentRoute(), session: a.changed, port: st.Port, network: st.Mode}
+	return serviceRoute{Route: a.currentRoute(), session: a.changed, port: st.LocalProxyPort(), network: st.Mode}
+}
+
+func (r serviceRoute) controllerOnly() bool {
+	return !r.remote && r.network != "" && r.port == 0
 }
 
 type exitLookup func(context.Context, int) (address, operator string)
@@ -69,19 +73,23 @@ func (a *workspace) lookupExit(ctx context.Context, port int) (string, string) {
 // Home must neither wipe finished results nor trigger duplicate checks on return.
 func (a *workspace) watchServiceChecks(lookup exitLookup) {
 	ui.Watch(a.serviceRoute, func(route, _ serviceRoute) {
-		online := route.port > 0 || (route.remote && route.Node != "")
+		online := route.port > 0 || route.Node != ""
 		if !online {
 			a.lastChecks.Set(serviceHistory{})
 			a.homeDelay.Set(nil)
 			return
 		}
-		a.lastChecks.Set(serviceHistory{Remote: route.remote, ExitPending: true})
-		a.checkExitAddress(route, lookup)
+		// A profile can expose only IPC. Never substitute a direct request
+		// for its proxy exit, but keep controller delay probes available.
+		a.lastChecks.Set(serviceHistory{Remote: route.remote, ExitPending: !route.controllerOnly()})
+		if !route.controllerOnly() {
+			a.checkExitAddress(route, lookup)
+		}
 		canProbe := dashboard.CanProbeNode(route.Node)
 		if !canProbe {
 			a.homeDelay.Set(nil)
 			// Browser service probes also need a usable controller node.
-			if a.browser != nil {
+			if a.browser != nil || route.controllerOnly() {
 				return
 			}
 		}
@@ -126,6 +134,11 @@ func (a *workspace) checkExitAddress(route serviceRoute, lookup exitLookup) {
 }
 
 func (a *workspace) checkService(route serviceRoute, i int) {
+	client := a.client
+	probe := a.browser != nil || route.controllerOnly()
+	if probe && client == nil {
+		return
+	}
 	h := a.lastChecks.Peek()
 	h.Delays[i] = dashboard.Delays{}
 	a.lastChecks.Set(h)
@@ -142,18 +155,18 @@ func (a *workspace) checkService(route serviceRoute, i int) {
 				a.lastChecks.Set(next)
 			})
 		}
-		if a.browser == nil {
+		if !probe {
 			connectivity.CheckService(ctx, route.port, connectivity.Services[i].URL, report)
 			return
 		}
-		// Cross-origin HEAD requests are restricted in browsers. Keep using
-		// the controller for service timings, independently of the local IP.
+		// Browsers cannot make arbitrary cross-origin HEAD requests, and
+		// IPC-only profiles have no local HTTP proxy for these checks.
 		var delay time.Duration
 		for range connectivity.SampleCount {
 			if _, ok := webstate.Page.Wait(ctx, delay); !ok {
 				return
 			}
-			report(a.client.ProbeService(ctx, proxy.Member(route.Node), i))
+			report(client.ProbeService(ctx, proxy.Member(route.Node), i))
 			delay = 750 * time.Millisecond
 		}
 	})

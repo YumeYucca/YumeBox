@@ -202,12 +202,12 @@ func executableVersion(executable, id string) string {
 func detectVersion(executable, id string, gen uint64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	err := checkExecutable(executable)
-	var raw string
-	if err == nil {
-		raw, err = Version(ctx, executable)
+	var version string
+	if checkExecutable(executable) == nil {
+		if raw, err := Version(ctx, executable); err == nil {
+			version = parseVersionBanner(raw, id)
+		}
 	}
-	version := parseVersionBanner(raw, id)
 	versionsMu.Lock()
 	if versionGen[executable] == gen {
 		versions[executable] = version

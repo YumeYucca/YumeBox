@@ -18,9 +18,9 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"strings"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 )
 
@@ -42,62 +42,17 @@ func proxyDisplayPresentation(name string) displayPresentation {
 	return displayPresentation{flagged.Code, display}
 }
 
-// nodeTypeLabels maps Mihomo proxy types to YumeBox's two-letter badges and
-// friendly protocol names.
-var nodeTypeLabels = map[string]struct{ badge, name string }{
-	"Direct":       {"DI", ""},
-	"Reject":       {"RJ", ""},
-	"RejectDrop":   {"RD", ""},
-	"Compatible":   {"CP", ""},
-	"Pass":         {"PS", ""},
-	"PassRule":     {"PR", ""},
-	"Relay":        {"RL", ""},
-	"Selector":     {"SE", ""},
-	"Fallback":     {"FB", ""},
-	"URLTest":      {"UT", ""},
-	"LoadBalance":  {"LB", ""},
-	"Smart":        {"SM", ""},
-	"Unknown":      {"UN", ""},
-	"Shadowsocks":  {"SS", "SS"},
-	"ShadowsocksR": {"SR", "SSR"},
-	"Snell":        {"SN", ""},
-	"Socks5":       {"S5", "SOCKS5"},
-	"Http":         {"HT", "HTTP"},
-	"Vmess":        {"VM", "VMess"},
-	"Vless":        {"VL", "VLESS"},
-	"Trojan":       {"TR", ""},
-	"Hysteria":     {"HY", ""},
-	"Hysteria2":    {"H2", ""},
-	"Tuic":         {"TU", "TUIC"},
-	"WireGuard":    {"WG", ""},
-	"Dns":          {"DN", "DNS"},
-	"Ssh":          {"SH", "SSH"},
-	"Mieru":        {"MI", ""},
-	"AnyTLS":       {"AT", ""},
-	"Sudoku":       {"SU", ""},
-	"Masque":       {"MQ", ""},
-	"TrustTunnel":  {"TT", ""},
-	"OpenVPN":      {"OP", ""},
-	"Tailscale":    {"Tl", ""},
-	"GostRelay":    {"GR", ""},
+var nodeTypeLabels = map[string]string{
+	"Shadowsocks": "SS", "ShadowsocksR": "SSR", "Socks5": "SOCKS5",
+	"Http": "HTTP", "Vmess": "VMess", "Vless": "VLESS",
+	"Tuic": "TUIC", "Dns": "DNS", "Ssh": "SSH",
 }
 
 func nodeTypeDisplayName(typ string) string {
-	if entry, ok := nodeTypeLabels[typ]; ok && entry.name != "" {
-		return entry.name
+	if label := nodeTypeLabels[typ]; label != "" {
+		return label
 	}
 	return typ
-}
-
-func nodeTypeBadge(typ string) string {
-	if entry, ok := nodeTypeLabels[typ]; ok {
-		return entry.badge
-	}
-	runes := []rune(typ)
-	if len(runes) > 2 {
-		runes = runes[:2]
-	}
-	return strings.ToUpper(string(runes))
 }
 
 type latencyTone = dashboard.LatencyTone

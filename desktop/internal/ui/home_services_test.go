@@ -27,6 +27,30 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestServiceChecksRespectMixedListener(t *testing.T) {
+	a := &workspace{
+		session: newSession("", ""), remote: NewSignal(false),
+		local: NewSignal(model.State{}),
+	}
+	a.data.Set(proxy.NewSnapshot("direct", map[string]proxy.Node{}))
+	for _, test := range []struct {
+		host    string
+		port    int
+		onlyIPC bool
+	}{
+		{"127.0.0.1", 7890, false},
+		{"127.0.0.1", 0, true},
+		{"127.0.0.2", 7890, true},
+		{"::1", 7890, true},
+	} {
+		a.local.Set(model.State{Phase: model.RunningPhase, Mode: model.CoreOnly, MixedHost: test.host, Port: test.port})
+		route := a.serviceRoute()
+		if route.controllerOnly() != test.onlyIPC || (route.port == 0) != test.onlyIPC {
+			t.Fatalf("wrong probe path for %s:%d", test.host, test.port)
+		}
+	}
+}
+
 func TestBrowserExitIndependentOfNodeProbe(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &workspace{

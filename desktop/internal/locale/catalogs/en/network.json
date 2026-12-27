@@ -4,7 +4,7 @@
   "覆写路由模式": "Override routing mode",
   "覆写 TUN 开关": "Override TUN state",
   "覆写 TUN 参数": "Override TUN settings",
-  "混合端口未启用": "Mixed port is disabled",
+  "本机系统代理需要可通过 127.0.0.1 访问的混合端口": "The system proxy needs a mixed port accessible at 127.0.0.1.",
   "代理方式": "Proxy mode",
   "手动代理": "Manual",
   "自动 PAC": "Automatic PAC",

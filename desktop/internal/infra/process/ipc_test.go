@@ -22,6 +22,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"testing"
 	"time"
@@ -32,6 +33,44 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/process"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
+
+func TestMihomoExplicitBind(t *testing.T) {
+	assets := os.Getenv("YUMEBOX_TEST_CORE_DIR")
+	if assets == "" {
+		t.Skip("set YUMEBOX_TEST_CORE_DIR to a directory containing mihomo-alpha")
+	}
+	// Reserve the same port on the default loopback. It must not prevent
+	// another application from using an explicitly different local address.
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	raw := fmt.Sprintf("allow-lan: true\nbind-address: 127.0.0.2\nmixed-port: %d\nrules: ['MATCH,DIRECT']\n", port)
+	root := t.TempDir()
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	spec, err := config.New(root, assets).Compile(ctx, model.Profile{
+		ID: "11111111-1111-4111-8111-111111111111", Content: []byte(raw),
+	}, "", model.Defaults(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proc, err := process.New(root).Launch(ctx, spec, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer proc.Stop()
+	if model.UsesSystemProxy(spec.State.Mode) {
+		t.Fatal("system proxy would be pointed at an unrelated listener")
+	}
+	conn, err := net.DialTimeout("tcp4", fmt.Sprintf("127.0.0.2:%d", port), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.Close()
+}
 
 func TestMihomoIPC(t *testing.T) {
 	t.Setenv("CLASH_OVERRIDE_SECRET", "ignored-env-secret")

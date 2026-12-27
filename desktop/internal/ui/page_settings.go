@@ -228,7 +228,7 @@ func (a *workspace) settingsStartupPage(pal *palette) {
 		rows := []row{
 			{a.tr("开机启动"), a.tr("登录系统时启动 YumeBox"), &d.login, "login"},
 			{a.tr("静默启动"), a.tr("启动时隐藏主窗口，直接驻留托盘"), &d.silent, "silent"},
-			{a.tr("启动时连接"), a.tr("启动时恢复系统代理和 TUN。关闭后仍会加载节点。"), &d.auto, "auto"},
+			{a.tr("启动时连接"), a.tr("启动时恢复系统代理和 TUN。关闭后，启用 TUN 的配置需手动启动。"), &d.auto, "auto"},
 			{a.tr("崩溃后重启"), a.tr("内核异常退出时自动重启"), &d.restart, "restart"},
 			{a.tr("状态通知"), a.tr("显示状态变化通知"), &d.notify, "notify"},
 			{a.tr("关闭后驻留托盘"), a.tr("关闭窗口时保留托盘图标"), &d.tray, "tray"},

@@ -17,12 +17,7 @@
 
 package ui
 
-import (
-	"time"
+import "github.com/YumeYucca/YumeBox/desktop/internal/locale"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
-)
-
-func (a *workspace) language() string             { return locale.Resolve(a.cfg.Peek().Language) }
-func (a *workspace) tr(key string) string         { return locale.Text(a.language(), key) }
-func (a *workspace) dateLabel(t time.Time) string { return locale.Date(a.language(), t) }
+func (a *workspace) language() string     { return locale.Resolve(a.cfg.Peek().Language) }
+func (a *workspace) tr(key string) string { return locale.Text(a.language(), key) }

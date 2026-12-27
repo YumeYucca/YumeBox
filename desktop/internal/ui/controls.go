@@ -218,10 +218,6 @@ func onTextFieldChanged[T comparable](t ui.Element, value any, sig *ui.Signal[T]
 	})
 }
 
-func searchField(key string, value any, placeholder string, width float32) ui.Element {
-	return textField(key, value, placeholder, width, paletteFor())
-}
-
 func secureField(key string, value any, placeholder string, width float32, pal *palette, changed ...func()) ui.Element {
 	sig := signalFor[string]("field-"+key, value)
 	frame := ui.Row().Key(key).Style(s.Cursor(s.CursorText), s.Padding(0, 10))
@@ -481,11 +477,4 @@ func (a *workspace) confirmDialog(pal *palette, pending **confirmation) {
 			})
 		})
 	})
-}
-
-func withGroupRows(fn func()) {
-	previous := groupRows
-	groupRows = 0
-	fn()
-	groupRows = previous
 }

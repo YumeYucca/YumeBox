@@ -58,7 +58,7 @@ var settingsSearchEntries = []settingsSearchEntry{
 	{"controller", "控制器地址", "访问密钥", []string{"secret", "url", "密钥"}},
 	{"startup", "开机启动", "登录系统时启动 YumeBox", []string{"login", "自启"}},
 	{"startup", "静默启动", "启动时隐藏主窗口，直接驻留托盘", []string{"silent", "minimized", "tray", "隐藏", "静默", "托盘"}},
-	{"startup", "启动时连接", "启动时恢复系统代理和 TUN。关闭后仍会加载节点。", []string{"proxy", "代理"}},
+	{"startup", "启动时连接", "启动时恢复系统代理和 TUN。关闭后，启用 TUN 的配置需手动启动。", []string{"proxy", "代理"}},
 	{"startup", "崩溃后重启", "内核异常退出时自动重启", []string{"restart"}},
 	{"startup", "状态通知", "显示状态变化通知", []string{"notify"}},
 	{"startup", "关闭后驻留托盘", "关闭窗口时保留托盘图标", []string{"tray"}},

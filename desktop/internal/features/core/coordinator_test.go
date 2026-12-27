@@ -118,6 +118,30 @@ func (fakeCatalog) Download(context.Context, string, string, func(model.KernelPr
 func (fakeCatalog) Import(string, string, string) error { return nil }
 func (fakeCatalog) Remove(string, string) error         { return nil }
 
+type inheritedTunCompiler struct{ fakeCompiler }
+
+func (f *inheritedTunCompiler) Compile(ctx context.Context, p model.Profile, key string, cfg model.Settings, view *model.Inspection) (model.CoreSpec, error) {
+	spec, err := f.fakeCompiler.Compile(ctx, p, key, cfg, view)
+	spec.State.Mode = model.NetworkMode(model.UsesSystemProxy(cfg.Network), true)
+	return spec, err
+}
+
+func TestDisabledAutoStartDoesNotActivateInheritedTun(t *testing.T) {
+	proc := &fakeProc{}
+	c := New(&inheritedTunCompiler{}, &fakeSupervisor{proc: proc}, &fakeHost{}, fakeCatalog{}, t.TempDir(), "")
+	t.Cleanup(func() { _ = c.log.file.Close() })
+	s := model.Defaults()
+	s.AutoStart, s.Network = false, model.CoreOnly
+	p := model.Profile{ID: "11111111-1111-4111-8111-111111111111", Content: []byte("tun: {enable: true}")}
+	if state, err := c.Start(t.Context(), p, "", s); err != nil || state.Phase != Idle || proc.Alive() {
+		t.Fatalf("startup activated TUN: phase=%s err=%v", state.Phase, err)
+	}
+	s.Network = model.Tun
+	if state, err := c.Start(t.Context(), p, "", s); err != nil || state.Phase != Running || !proc.Alive() {
+		t.Fatalf("manual start failed: phase=%s err=%v", state.Phase, err)
+	}
+}
+
 func TestCoordinatorReloadPreservesControllerAndAbandonsDead(t *testing.T) {
 	proc := &fakeProc{}
 	host := &fakeHost{}

@@ -381,13 +381,6 @@ func (a *workspace) themeSource(theme string) {
 	mygo.Theme.SetSource(source)
 }
 
-func (a *workspace) theme(cfg model.Settings) {
-	rememberTheme(cfg)
-	a.themeSource(cfg.Theme)
-	a.applySettingsMaterial()
-	a.invalidate()
-}
-
 func (a *workspace) persistControllerSecret(ctx context.Context, endpoint, secret string, edited bool) string {
 	if endpoint == "" {
 		return ""
