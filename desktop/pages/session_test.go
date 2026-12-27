@@ -800,6 +800,9 @@ func TestMobileRouterHeader(t *testing.T) {
 	}, 320, 720)
 	defer v.Close()
 	awaitPanelText(t, v, "启动")
+	if button, _ := v.Find("启动"); button.X+button.W > 320-18 {
+		t.Fatalf("clipped power button on first frame: %+v", button)
+	}
 	panelClick(t, v, "启动")
 	for _, width := range []float32{320, 360, 369, 390, 499, 500, 520} {
 		v.MoveTo(ui.Point{X: 4, Y: 300})

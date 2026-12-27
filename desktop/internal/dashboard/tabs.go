@@ -170,32 +170,20 @@ func (w TabWidths) Fit(available float32) TabLayout {
 	}
 }
 
-// Keep the mode picker and host-specific controls in the same row. Measure
-// the real actions so extra controls, translations and zoom cannot push the
-// power button out of view.
-func (a *Tabs) HomeToolbar(pal *Palette, layout ui.Reader[Layout], snapshot func() *proxy.Snapshot, busy func() bool, setMode func(string), actions func()) {
-	ui.Spacer()
-	used := ui.NewSignal(float32(0))
-	available := func() float32 { return layout.Get().Tools - used.Get() }
-	ui.Row().Key("home-controls").Style(s.NoShrink(true), s.Height(toolbarH), s.Align(s.Center)).Children(func() {
-		showModes := func() bool { return available() >= MiniTabsWidth(len(RoutingModes)) }
-		ui.Show(showModes, func() {
-			a.Modes(pal, available, snapshot, busy, setMode)
+// Give the actions their natural width on the first frame. The mode picker
+// adapts to the remaining space, never moving the power button offscreen.
+func (a *Tabs) HomeToolbar(pal *Palette, snapshot func() *proxy.Snapshot, busy func() bool, setMode func(string), actions func()) {
+	ui.Row().Key("home-controls").Style(s.Width(s.Fill), s.Height(toolbarH), s.Align(s.Center), s.Gap(ToolbarGap)).Children(func() {
+		slot := ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(toolbarH), s.Align(s.Center), s.Overflow(s.Clip))
+		size := slot.Size()
+		available := func() float32 { return size.Get().Width }
+		slot.Children(func() {
+			ui.Spacer()
+			ui.Show(func() bool { return available() >= MiniTabsWidth(len(RoutingModes)) }, func() {
+				a.Modes(pal, available, snapshot, busy, setMode)
+			})
 		})
-		group := ui.Row().Style(s.NoShrink(true), s.Gap(ToolbarGap), s.Align(s.Center)).Children(actions)
-		size := group.Size()
-		ui.Watch(func() float32 { return size.Get().Width }, func(w, _ float32) {
-			if w > 0 {
-				w += ToolbarGap
-			}
-			used.Set(w)
-		})
-		group.Style(s.MarginLeft(func() float32 {
-			if used.Get() > 0 && showModes() {
-				return ToolbarGap
-			}
-			return 0
-		}))
+		ui.Row().Style(s.NoShrink(true), s.Gap(ToolbarGap), s.Align(s.Center)).Children(actions)
 	})
 }
 

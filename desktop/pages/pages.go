@@ -329,7 +329,7 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 					a.setMode(mode)
 				}
 			}
-			tabs.HomeToolbar(pal, layout, data.Get, busy, setMode, func() {
+			tabs.HomeToolbar(pal, data.Get, busy, setMode, func() {
 				if router != nil {
 					router.toolbar(pal, layout, configure, func() string {
 						if snap := data.Get(); snap != nil {

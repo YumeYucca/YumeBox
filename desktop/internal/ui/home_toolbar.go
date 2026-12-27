@@ -47,7 +47,7 @@ func (a *workspace) homeToolbar(pal *palette, layout ui.Reader[dashboardLayout])
 		return available() < dashboard.MiniTabsWidth(len(routingModes))+toolbarGap+fullWidth
 	})
 
-	a.tabs().HomeToolbar(dashboard.Colors(pal.dark), layout, a.data.Get, func() bool { return a.running(snapshotTask) }, a.mode, func() {
+	a.tabs().HomeToolbar(dashboard.Colors(pal.dark), a.data.Get, func() bool { return a.running(snapshotTask) }, a.mode, func() {
 		ui.Show(func() bool { return !external.Get() }, func() {
 			ui.Show(func() bool {
 				_, ok := a.library.Get().Current()
