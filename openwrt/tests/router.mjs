@@ -139,14 +139,16 @@ const options = {
 const intercept = {
 	proxyEnabled: '1',
 	tun: '0', tunRoute: 'auto', allowLAN: '0', port: '', tcpMode: 'tproxy', udpMode: 'tproxy',
-	lanProxy: '1', routerProxy: '0', ipv4Proxy: '1', ipv6Proxy: 'auto',
+	lanProxy: '1', routerProxy: '0', ipv6Proxy: 'auto',
 	httpPort: '', socksPort: '', tproxyPort: '', redirPort: ''
 };
 
 test('TProxy works without TUN or opening manual proxy ports and clears overrides', async () => {
 	const { call, values } = fixture();
 	await call('start');
-	const active = await call('save', intercept);
+	const active = await call('save', {...intercept, ipv4Proxy: '0'});
+	assert.equal('ipv4Proxy' in active, false);
+	assert.equal('ipv4_proxy' in values, false);
 	assert.equal(active.proxyActive, true);
 	assert.equal(active.tunActive, false);
 	for (const [key, expected] of Object.entries(intercept))

@@ -90,7 +90,7 @@
 	// The library lock covers staging and the revision check before commit.
 	const previewDir = '/var/run/yumebox/preview';
 	function preview(mode, values) {
-		const allowed = split('enabled proxy_enabled tcp_mode udp_mode router_proxy lan_proxy ipv4_proxy ipv6_proxy ' +
+		const allowed = split('enabled proxy_enabled tcp_mode udp_mode router_proxy lan_proxy ipv6_proxy ' +
 			'allow_lan bind_address http_port socks_port mixed_port redir_port tproxy_port tun_enabled tun_stack ' +
 			'tun_device tun_mtu tun_strict_route tun_dns_hijack tun_route_exclude tun_auto_route tun_auto_redirect ' +
 			'tun_auto_detect tun_include_interface tun_exclude_interface', ' ');
@@ -128,6 +128,8 @@
 
 	function network() {
 		const draft = json(http.formvalue('body'));
+		// Discard the retired switch from cached LuCI clients.
+		delete draft.ipv4_proxy;
 		// Older clients may only send one switch, or both as enabled.
 		if (draft.proxy_enabled === '1' && draft.tun_enabled !== 'auto')
 			draft.tun_enabled = '0';

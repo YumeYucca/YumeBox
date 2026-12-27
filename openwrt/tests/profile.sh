@@ -40,7 +40,7 @@ config_get() {
 		proxy_enabled) intercept=${test_enabled:-$4} ;;
 		router_proxy) router=${test_router:-$4} ;;
 		lan_proxy) lan=${test_proxy_lan:-$4} ;;
-		ipv4_proxy) v4=${test_v4:-$4} ;;
+		ipv4_proxy) echo "Unexpected legacy IPv4 switch" >&2; exit 1 ;;
 		ipv6_proxy) v6=${test_v6:-$4} ;;
 		http_port) http=${test_http:-$4} ;;
 		socks_port) socks=${test_socks:-$4} ;;
@@ -285,6 +285,7 @@ EOF
 cp "$PROFILE" "$work/original"
 test_enabled=1 test_tcp=tproxy test_udp=tproxy test_tproxy=7893 test_tun=0 prepare_profile "$PROFILE"
 "$CORE" yq -e '.tun.enable == false and .tun.auto-route == true and .listeners[0].port == 7893 and .mixed-port == 7890' "$RUN/next.yaml" >/dev/null
+grep -Eq '^tproxy tproxy 1 [^ ]+ 1 0 0 7893$' "$RUN/next.route"
 test_enabled=1 test_tcp=tproxy test_udp=tproxy test_tproxy=7893 prepare_profile "$PROFILE"
 "$CORE" yq -e '.tun.enable == false and .tun.auto-route == true and .tun.auto-redirect == true and
 	.tun.auto-detect-interface == false and .tun.include-interface[0] == "lan0" and .tun.mtu == 1420 and .sniffer.enable == false' "$RUN/next.yaml" >/dev/null

@@ -214,7 +214,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 	for _, label := range []string{"透明代理", "TCP 模式", "UDP 模式", "TUN 虚拟网卡", "协议栈", "网卡名称", "MTU", "TUN 路由", "严格路由", "DNS 劫持", "排除路由", "入站端口"} {
 		awaitPanelText(t, v, label)
 	}
-	for _, removed := range []string{"刷新", "恢复全部跟随", "保存并应用", "未生效", "内核默认", "已覆写", "透明代理接管中"} {
+	for _, removed := range []string{"IPv4", "刷新", "恢复全部跟随", "保存并应用", "未生效", "内核默认", "已覆写", "透明代理接管中"} {
 		if _, ok := v.Find(removed); ok {
 			t.Fatal("unexpected action", removed)
 		}
@@ -274,7 +274,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 			switch node.Label {
 			case "监听地址", "自动重定向", "自动检测出口接口", "包含接口", "排除接口", "启用透明代理", "虚拟网卡 (TUN)", "自动路由", "协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由",
 				"局域网访问", "混合端口", "HTTP 端口", "SOCKS 端口", "TCP 模式", "UDP 模式", "TProxy 端口", "Redirect 端口",
-				"路由器本机", "局域网设备", "IPv4", "IPv6":
+				"路由器本机", "局域网设备", "IPv6":
 				label, _ := v.Find(node.Label)
 				b := node.Bounds
 				col := 0
@@ -292,7 +292,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 				count++
 			}
 		}
-		if count != 26 || (width >= 880 && columns != [2]int{14, 12}) {
+		if count != 25 || (width >= 880 && columns != [2]int{13, 12}) {
 			t.Fatalf("width %v: unexpected network fields %v", width, columns)
 		}
 		if saves != 3 {

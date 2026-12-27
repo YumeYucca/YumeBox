@@ -83,7 +83,7 @@ apk update && apk add --allow-untrusted ./*.apk
 
 ### 透明代理
 
-开启后默认对本机和 LAN 设备使用 TCP、UDP TProxy。下游设备需要以本机为网关。TCP 也可单独选 Redirect，两种协议都可以单独选「不接管」。IPv6 默认跟随配置。跳过某个 IP 版本不会阻止它直连。
+开启后默认对本机和 LAN 设备使用 TCP、UDP TProxy。下游设备需要以本机为网关。TCP 也可单独选 Redirect，两种协议都可以单独选「不接管」。IPv4 随透明代理启停，IPv6 默认跟随配置。关闭 IPv6 接管后，IPv6 流量仍可直连。
 
 | 模式 | 协议 | 端口留空时使用 |
 |---|---|---|

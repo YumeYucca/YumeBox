@@ -30,18 +30,18 @@ import (
 // Inbounds separates router interception from standalone Mihomo listeners.
 // Empty port strings mean inherit, never an implicit port assignment.
 type Inbounds struct {
-	Redirect, Detect, Include, Exclude, Bind    string
-	ProxyEnabled                                string
-	TCPMode, UDPMode, TunRoute                  string
-	RouterProxy, LANProxy, IPv4Proxy, IPv6Proxy string
-	HTTPPort, SocksPort, RedirPort, TProxyPort  string
+	Redirect, Detect, Include, Exclude, Bind   string
+	ProxyEnabled                               string
+	TCPMode, UDPMode, TunRoute                 string
+	RouterProxy, LANProxy, IPv6Proxy           string
+	HTTPPort, SocksPort, RedirPort, TProxyPort string
 }
 
 type inboundForm struct {
 	redirect, detect, include, exclude, bind *ui.Signal[string]
 	enabled                                  *ui.Signal[string]
 	tcp, udp, route                          *ui.Signal[string]
-	local, clients, ipv4, ipv6               *ui.Signal[string]
+	local, clients, ipv6                     *ui.Signal[string]
 	http, socks, redir, tproxy               *ui.Signal[string]
 }
 
@@ -50,7 +50,7 @@ func newInbounds() inboundForm {
 		redirect: ui.NewSignal("auto"), detect: ui.NewSignal("auto"), include: ui.NewSignal(""), exclude: ui.NewSignal(""), bind: ui.NewSignal(""),
 		enabled: ui.NewSignal("0"),
 		tcp:     ui.NewSignal("tproxy"), udp: ui.NewSignal("tproxy"), route: ui.NewSignal("auto"),
-		local: ui.NewSignal("1"), clients: ui.NewSignal("1"), ipv4: ui.NewSignal("1"), ipv6: ui.NewSignal("auto"),
+		local: ui.NewSignal("1"), clients: ui.NewSignal("1"), ipv6: ui.NewSignal("auto"),
 		http: ui.NewSignal(""), socks: ui.NewSignal(""), redir: ui.NewSignal(""), tproxy: ui.NewSignal(""),
 	}
 }
@@ -67,7 +67,6 @@ func (f *inboundForm) load(s Inbounds) {
 	f.bind.Set(s.Bind)
 	f.local.Set(cmp.Or(s.RouterProxy, "1"))
 	f.clients.Set(cmp.Or(s.LANProxy, "1"))
-	f.ipv4.Set(cmp.Or(s.IPv4Proxy, "1"))
 	f.ipv6.Set(cmp.Or(s.IPv6Proxy, "auto"))
 	f.http.Set(s.HTTPPort)
 	f.socks.Set(s.SocksPort)
@@ -89,7 +88,7 @@ func (f *inboundForm) read(s *Settings, tr func(string) string) string {
 		Include: f.include.Peek(), Exclude: f.exclude.Peek(),
 		ProxyEnabled: f.enabled.Peek(),
 		TCPMode:      f.tcp.Peek(), UDPMode: f.udp.Peek(), TunRoute: f.route.Peek(),
-		RouterProxy: f.local.Peek(), LANProxy: f.clients.Peek(), IPv4Proxy: f.ipv4.Peek(), IPv6Proxy: f.ipv6.Peek(),
+		RouterProxy: f.local.Peek(), LANProxy: f.clients.Peek(), IPv6Proxy: f.ipv6.Peek(),
 		HTTPPort: f.http.Peek(), SocksPort: f.socks.Peek(), RedirPort: f.redir.Peek(), TProxyPort: f.tproxy.Peek(),
 	}
 	if s.ProxyEnabled == "1" {
@@ -101,9 +100,6 @@ func (f *inboundForm) read(s *Settings, tr func(string) string) string {
 		}
 		if s.RouterProxy == "0" && s.LANProxy == "0" {
 			return "请至少选择一个透明代理范围。"
-		}
-		if s.IPv4Proxy == "0" && s.IPv6Proxy == "0" {
-			return "请至少开启一种 IP 协议。"
 		}
 	} else if s.Tun == "1" && s.TunRoute == "0" && s.Redirect == "1" {
 		return "自动重定向需要自动路由。"

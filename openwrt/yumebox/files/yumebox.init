@@ -172,7 +172,7 @@ stage_profile() {
 	local tun_enabled allow_lan mixed_port device="" bind
 	local stack=auto name="" mtu="" strict=auto hijack="" exclude=""
 	local route=auto redirect=auto detect=auto include="" omit="" use_tun=0 flag list
-	local tcp udp router="" lan="" v4 v6 http socks redir tproxy port managed=0 intercept
+	local tcp udp router="" lan="" v6 http socks redir tproxy port managed=0 intercept
 	: > "$RUN/next.route" || return 1
 	config_get tun_enabled main tun_enabled auto
 	config_get tcp main tcp_mode tproxy
@@ -203,10 +203,8 @@ stage_profile() {
 		tun_enabled=0
 		config_get router main router_proxy 1
 		config_get lan main lan_proxy 1
-		config_get v4 main ipv4_proxy 1
 		config_get v6 main ipv6_proxy auto
 		case "$router$lan" in 01|10|11) ;; *) return 1 ;; esac
-		case "$v4" in 0|1) ;; *) return 1 ;; esac
 		case "$v6" in auto|0|1) ;; *) return 1 ;; esac
 	fi
 	for port in "$mixed_port" "$http" "$socks" "$redir" "$tproxy"; do
@@ -255,7 +253,7 @@ stage_profile() {
 	done
 	if [ -z "$changed" ] && [ "$managed" = 0 ]; then
 		cp "$1" "$RUN/next.yaml" || return 1
-		prepare_inbounds off off "" "" "" ""
+		prepare_inbounds off off "" "" ""
 		return
 	fi
 	YB_TUN="$tun_enabled" YB_USE_TUN="$use_tun" YB_LAN="$allow_lan" YB_PORT="$mixed_port" \
@@ -286,7 +284,7 @@ stage_profile() {
 			with(select(strenv(YB_TPROXY) != ""); .tproxy-port = (strenv(YB_TPROXY) | tonumber)) |
 			with(select(strenv(YB_PORT) != ""); .mixed-port = (strenv(YB_PORT) | tonumber))
 		' "$1" > "$RUN/next.yaml" 2>/dev/null || return 1
-	prepare_inbounds "$tcp" "$udp" "$router" "$device" "${v4:-}" "${v6:-}"
+	prepare_inbounds "$tcp" "$udp" "$router" "$device" "${v6:-}"
 }
 
 # The running instance may still own the ports that will be reused.
@@ -308,7 +306,7 @@ ports_available() {
 }
 
 prepare_inbounds() {
-	local tcp="$1" udp="$2" router="$3" device="$4" v4="$5" v6="$6"
+	local tcp="$1" udp="$2" router="$3" device="$4" v6="$5"
 	local fields redir tproxy ipv6 http socks mixed mark port used="" allow bind invalid reuse_red=0 reuse_tp=0
 	fields=$("$CORE" yq --yaml-fix-merge-anchor-to-spec -r 'explode(.) | [
 		(.redir-port // 0), (.tproxy-port // 0),
@@ -381,7 +379,6 @@ EOF
 		v6=0
 		[ "$ipv6" != true ] || v6=1
 	fi
-	[ "$v4$v6" != 00 ] || { fail 'YB_NO_FAMILY'; return 1; }
 	if [ -n "${API_SOCKET:-}" ]; then
 		printf '{"redir":%s,"tproxy":%s,"reuseRedir":%s,"reuseTProxy":%s,"v6":%s}\n' \
 			"$redir" "$tproxy" "$reuse_red" "$reuse_tp" "$v6" > "$RUN/changes"
@@ -401,7 +398,8 @@ EOF
 			.listeners += [{"name":"yumebox-tproxy","type":"tproxy","listen":"::","port":(strenv(YB_TP) | tonumber),"udp":(strenv(YB_UDP) == "tproxy")}]
 		)
 	' "$RUN/next.yaml" || return 1
-	printf '%s %s %s %s %s %s %s %s\n' "$tcp" "$udp" "$router" "${device:--}" "$v4" "$v6" "$redir" "$tproxy" > "$RUN/next.route"
+	# Keep the route file compatible with existing supervisors. IPv4 is always included.
+	printf '%s %s %s %s 1 %s %s %s\n' "$tcp" "$udp" "$router" "${device:--}" "$v6" "$redir" "$tproxy" > "$RUN/next.route"
 }
 
 prepare_profile() {

@@ -70,8 +70,8 @@ func init() {
 						TCPMode:      value("tcpMode", "tproxy"), UDPMode: value("udpMode", "tproxy"), TunRoute: value("tunRoute", "auto"),
 						Redirect: value("redirect", "auto"), Detect: value("detect", "auto"), Include: value("include", ""), Exclude: value("exclude", ""), Bind: value("bind", ""),
 						RouterProxy: value("routerProxy", "1"), LANProxy: value("lanProxy", "1"),
-						IPv4Proxy: value("ipv4Proxy", "1"), IPv6Proxy: value("ipv6Proxy", "auto"),
-						HTTPPort: value("httpPort", ""), SocksPort: value("socksPort", ""),
+						IPv6Proxy: value("ipv6Proxy", "auto"),
+						HTTPPort:  value("httpPort", ""), SocksPort: value("socksPort", ""),
 						RedirPort: value("redirPort", ""), TProxyPort: value("tproxyPort", ""),
 					},
 					Tun: value("tun", "auto"), LAN: value("allowLAN", "auto"), Port: value("port", ""),
@@ -95,7 +95,6 @@ func init() {
 					"YB_ROUTE_REQUIRED": "自动重定向需要自动路由。",
 					"YB_STALE":          "配置已变更，请刷新后重试。",
 					"YB_INVALID":        "应用失败，请检查配置和服务状态。",
-					"YB_NO_FAMILY":      "请至少开启一种 IP 协议。",
 				}[args[0].Get("message").String()]
 			}
 			finish(&pages.RouterStatus{Problem: reason}, true)
@@ -108,8 +107,8 @@ func init() {
 			"redirect":     settings.Redirect, "detect": settings.Detect, "include": settings.Include, "exclude": settings.Exclude, "bind": settings.Bind,
 			"tcpMode": settings.TCPMode, "udpMode": settings.UDPMode, "tunRoute": settings.TunRoute,
 			"routerProxy": settings.RouterProxy, "lanProxy": settings.LANProxy,
-			"ipv4Proxy": settings.IPv4Proxy, "ipv6Proxy": settings.IPv6Proxy,
-			"httpPort": settings.HTTPPort, "socksPort": settings.SocksPort,
+			"ipv6Proxy": settings.IPv6Proxy,
+			"httpPort":  settings.HTTPPort, "socksPort": settings.SocksPort,
 			"redirPort": settings.RedirPort, "tproxyPort": settings.TProxyPort,
 			"strictRoute": settings.StrictRoute, "dnsHijack": settings.DNSHijack, "routeExclude": settings.RouteExclude,
 		}).Call("then", done, reject)

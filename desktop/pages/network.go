@@ -45,11 +45,11 @@ func (r *routerView) overrides() []overrideField {
 
 func (r *routerView) snapshot() map[*ui.Signal[string]]string {
 	f := &r.inbound
-	values := make(map[*ui.Signal[string]]string, 26)
+	values := make(map[*ui.Signal[string]]string, 25)
 	for _, o := range r.overrides() {
 		values[o.value] = o.value.Peek()
 	}
-	for _, v := range []*ui.Signal[string]{f.enabled, f.tcp, f.udp, f.local, f.clients, f.ipv4, f.ipv6} {
+	for _, v := range []*ui.Signal[string]{f.enabled, f.tcp, f.udp, f.local, f.clients, f.ipv6} {
 		values[v] = v.Peek()
 	}
 	return values

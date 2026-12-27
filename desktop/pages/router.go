@@ -372,9 +372,8 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 			selector(true, "UDP 模式", f.udp, locked, "tproxy", "off")
 			selector(true, "路由器本机", f.local, proxyLocked, "1", "0")
 			selector(true, "局域网设备", f.clients, proxyLocked, "1", "0")
-			selector(true, "IPv4", f.ipv4, proxyLocked, "1", "0")
 			selector(true, "IPv6", f.ipv6, proxyLocked, "auto", "1", "0")
-			ui.Text(r.tr("仅限 TProxy 和 Redirect。关闭某个 IP 版本会绕过接管，流量仍可直连。")).Style(muted, s.Padding(0, 0, 10, 0))
+			ui.Text(r.tr("关闭 IPv6 接管后，IPv6 流量仍可直连。")).Style(muted, s.Padding(0, 0, 10, 0))
 		})
 	}
 	fields := r.overrides()
