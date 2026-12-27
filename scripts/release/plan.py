@@ -13,10 +13,11 @@ from version import current
 
 NIGHTLY_NOTES = (
     '![YumeBox Nightly](https://yumebox.yumeyuka.moe/images/brand/project-preview.webp)\n\n'
-    "Don't waste time digging through release assets. The "
+    '## Description\n'
+    "**Don't waste time digging through release assets. The "
     '[Nightly download page](https://yumebox.yumeyuka.moe/en/download?channel=nightly) '
-    'automatically recommends the right installer for your device.'
-    '\n\nNightly builds may be unstable. Use with caution.'
+    'automatically recommends the right installer for your device.**'
+    '\n\n_Nightly builds may be unstable. Use with caution._'
 )
 
 
