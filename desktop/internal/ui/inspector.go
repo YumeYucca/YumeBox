@@ -32,9 +32,9 @@ func detailPaneLimit() float32 {
 }
 
 // Size each pane for its layout, never the contents of the selected row.
-func (a *workspace) detailPane(pal *palette, key, title string, bodyHeight float32, closePane, content func()) {
+func (a *workspace) detailPane(pal *palette, key, title string, bodyHeight float32, closePane, content func()) ui.Element {
 	ui.Shortcut(0, ui.KeyEscape, closePane)
-	windowPane(pal).Key(key+"-panel").Label(a.tr(title)).Style(
+	return windowPane(pal).Key(key+"-panel").Label(a.tr(title)).Style(
 		s.Grow(0), s.NoShrink(true), s.Margin(0, paneGap, paneGap, paneGap),
 		s.Height(detailHeaderHeight()+bodyHeight),
 		s.MaxHeight(detailPaneLimit),

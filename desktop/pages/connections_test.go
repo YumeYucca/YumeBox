@@ -120,6 +120,55 @@ func TestConnectionsPageWidthsSortingAndCurrentDetails(t *testing.T) {
 	connectionTestFind(t, view, "没有匹配的连接")
 }
 
+func TestTableKeyboardSelectionAfterClick(t *testing.T) {
+	a := newSession(nil)
+	first := connectionTestRecord("a", "one", "first.example", 2)
+	first.Metadata.DNSMode = "first-detail"
+	second := connectionTestRecord("b", "two", "second.example", 1)
+	second.Metadata.DNSMode = "second-detail"
+	a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{first, second}})
+	v := connectionTestView(t, a, 1024)
+	panelClick(t, v, first.Host())
+	connectionTestFind(t, v, first.Metadata.DNSMode)
+	v.Key(0, ui.KeyDown)
+	v.Advance(time.Second)
+	connectionTestFind(t, v, second.Metadata.DNSMode)
+	v.Key(0, ui.KeyEscape)
+	v.Advance(time.Second)
+	connectionTestAbsent(t, v, "连接详情")
+}
+
+func TestCompactConnectionDetailsFollowSelection(t *testing.T) {
+	a := newSession(nil)
+	row := connectionTestRecord("id", "2026-10-02T05:06:07Z", "node.example", 123456)
+	row.Metadata.Process = "browser"
+	row.Metadata.ProcessPath = "C:\\Applications\\" + strings.Repeat("very-long-browser-directory\\", 4) + "browser.exe"
+	row.Metadata.SourceIP, row.Metadata.SourcePort = "192.0.2.1", "53980"
+	row.Metadata.RemoteDestination = "old-target.example.org"
+	publish := func() { a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{row}}) }
+	publish()
+	v := connectionTestView(t, a, 320)
+	panelClick(t, v, row.Metadata.Host)
+	v.Advance(time.Second)
+	path := connectionTestFind(t, v, row.Metadata.ProcessPath)
+	remote := connectionTestFind(t, v, row.Metadata.RemoteDestination)
+	if path.H < 32 || remote.Y <= path.Y || path.X+path.W > 311 {
+		t.Fatalf("narrow details did not wrap and stack: path=%+v remote=%+v", path, remote)
+	}
+	row.Metadata.RemoteDestination = "new-target.example.org"
+	publish()
+	v.Advance(time.Second)
+	connectionTestFind(t, v, row.Metadata.RemoteDestination)
+	connectionTestAbsent(t, v, "old-target.example.org")
+	v.Resize(1160, 768)
+	v.Advance(time.Second)
+	path = connectionTestFind(t, v, row.Metadata.ProcessPath)
+	remote = connectionTestFind(t, v, row.Metadata.RemoteDestination)
+	if path.X >= 580 || remote.X <= 580 {
+		t.Fatalf("wide details lost their columns: path=%+v remote=%+v", path, remote)
+	}
+}
+
 func TestConnectionsPageGuardsCloseAgainstCurrentSnapshot(t *testing.T) {
 	type request struct{ method, path string }
 	requests := make(chan request, 1)

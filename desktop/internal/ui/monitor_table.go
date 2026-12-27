@@ -38,6 +38,20 @@ func tableRowStyle(pal *palette, r ui.ListRow) s.Attr {
 	})
 }
 
+// A selectable List normally chooses a row on pointer down. Give the full
+// row (including the gutter) a tap target in browsers so a drag or a pointer
+// cancellation never opens an inspector. List.Select continues to handle
+// keyboard navigation and accessibility.
+func (a *workspace) tableRow(pal *palette, r ui.ListRow, height float32, label string, choose, cells func()) {
+	target := ui.Box().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, tableInset))
+	if a.browser != nil {
+		target.Label(label).OnClick(choose)
+	}
+	target.Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, r)).Children(cells)
+	})
+}
+
 // Keep a slot for the arrow even when another field is active.
 func (a *workspace) sortButton(pal *palette, title string, numeric, active, descending bool) ui.Element {
 	align, color := s.Start, pal.textMuted

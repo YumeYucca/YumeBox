@@ -153,7 +153,7 @@ func (a *workspace) connections(pal *palette, tab int) {
 					height := max(34, fontPx(28))
 					scrollViewport(scroll, func() ui.Element {
 						list := ui.List(rows, key, func(c *connection.Record, r ui.ListRow) {
-							ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, r)).Children(func() {
+							a.tableRow(pal, r, height, c.Host(), func() { a.connFocus.Set(key(c)) }, func() {
 								var glyph func()
 								if icons {
 									glyph = func() { a.processGlyph(pal, c.Metadata.ProcessPath, max(16, fontPx(15))) }
@@ -163,7 +163,7 @@ func (a *workspace) connections(pal *palette, tab int) {
 								}
 							})
 						})
-						list.KeepOffset(true).RowHeight(height).Select(a.connFocus).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowLabel(func(c *connection.Record) string { return c.Host() }).RowStyle(s.Padding(0, tableInset))
+						list.KeepOffset(true).RowHeight(height).Select(a.connFocus).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowLabel(func(c *connection.Record) string { return c.Host() }).RowStyle(s.Padding(0))
 						keepSelectionVisible(list, rows, a.connSelected, scroll, height)
 						return list.Element.Key("connection-list")
 					})
@@ -211,54 +211,85 @@ func (a *workspace) connectionHeader(pal *palette, cols []panel.ConnectionField,
 	})
 }
 
+// The detail pane follows live metadata, but a rate-only poll must not
+// recreate selectable text or take the reader back to the top.
+type connectionDetails struct {
+	id, start, process, path, host string
+	active, compact                bool
+	left, right                    panel.ConnectionSection
+}
+
 func (a *workspace) connectionPanel(pal *palette) {
 	closePanel := func() { a.connFocus.Set(connectionKey{}) }
 	ui.Show(func() bool { return a.connSelected.Get() != nil }, func() {
+		compact := ui.NewMemo(func() bool { return a.paneWidth() < fontPx(600) })
 		bodyHeight := 20 + 7*(10+fontPx(16))
 		a.detailPane(pal, "connection", "连接详情", bodyHeight, closePanel, func() {
-			type identity struct {
-				id, start, process, path, host, dns string
-				active                              bool
-			}
-			ui.DynamicOn(func() identity {
-				if c := a.connSelected.Get(); c != nil {
-					return identity{c.ID, c.Start, c.Metadata.Process, c.Metadata.ProcessPath, c.Host(), c.Metadata.DNSMode, a.connKind.Get() == 0}
+			ui.DynamicOn(func() connectionDetails {
+				c := a.connSelected.Get()
+				if c == nil {
+					return connectionDetails{}
 				}
-				return identity{}
-			}, func(key identity) {
+				left, right := panel.ConnectionDetails(c, connectionChain)
+				return connectionDetails{
+					id: c.ID, start: c.Start, process: panel.ProcessName(c.Metadata.Process),
+					path: c.Metadata.ProcessPath, host: c.Host(), active: a.connKind.Get() == 0,
+					compact: compact.Get(), left: left, right: right,
+				}
+			}, func(details connectionDetails) {
 				if a.connSelected.Peek() == nil {
 					return
 				}
-				c := a.connSelected.Peek()
-				a.detailHeader(pal, "连接详情", closePanel, func() {
-					if started := panel.DisplayTime(key.start); started != "" {
-						ui.Text(started).Style(s.MinWidth(0), s.FontSize(fontPx(12)), s.FontFeatures("tnum"),
-							s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).
-							Tooltip(a.tr("开始时间") + " · " + started)
-					}
-				}, func() {
-					a.connectionTraffic(pal, key.active)
-					if key.active {
-						label := a.tr("打断连接")
-						button := toolbarControl(pal, "conn-close", label).Style(s.Width(s.Auto), s.Padding(0, 12), s.NoShrink(true))
-						tabContent(pal, button, label, "", tabFull).Disabled(func() bool {
-							return key.id == "" || a.connectionsStale() || a.running(connectionTask) || a.connFrozen.Get() != nil
-						}).OnClick(func() {
-							if c := a.connSelected.Peek(); c != nil && c.ID == key.id && c.Start == key.start && c.ID != "" {
-								a.closeConnection(key.id)
-							}
-						})
-					}
-				})
-				a.connectionDetails(pal, c)
+				a.connectionSummary(pal, details, closePanel)
 			})
-		})
+		}).Style(s.When(compact, s.Height(s.Fill)))
 	})
 }
 
-func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
-	m := &c.Metadata
-	left, right := panel.ConnectionDetails(c, connectionChain)
+func (a *workspace) connectionSummary(pal *palette, d connectionDetails, closePanel func()) {
+	started := func() {
+		if when := panel.DisplayTime(d.start); when != "" {
+			ui.Text(when).Style(s.MinWidth(0), s.FontSize(fontPx(12)), s.FontFeatures("tnum"),
+				s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).
+				Tooltip(a.tr("开始时间") + " · " + when)
+		}
+	}
+	a.detailHeader(pal, "连接详情", closePanel, func() {
+		if !d.compact {
+			started()
+		}
+	}, func() {
+		if !d.compact {
+			a.connectionTraffic(pal, d.active, false)
+		}
+		if !d.active {
+			return
+		}
+		label := a.tr("打断连接")
+		button := toolbarControl(pal, "conn-close", label).Style(s.Width(s.Auto), s.Padding(0, 12), s.NoShrink(true))
+		tabContent(pal, button, label, "", tabFull).Disabled(func() bool {
+			return d.id == "" || a.connectionsStale() || a.running(connectionTask) || a.connFrozen.Get() != nil
+		}).OnClick(func() {
+			if c := a.connSelected.Peek(); c != nil && c.ID == d.id && c.Start == d.start && c.ID != "" {
+				a.closeConnection(d.id)
+			}
+		})
+	})
+	if d.compact {
+		scrollArea("connection-details", ui.NewScrollState(), func() {
+			ui.Column().Style(s.Gap(10), s.Padding(0, detailTextInset-pageInset)).Children(func() {
+				started()
+				a.connectionTraffic(pal, d.active, true)
+				workspaceRule(pal)
+				a.connectionFields(pal, d)
+			})
+		})
+		return
+	}
+	a.connectionFields(pal, d)
+}
+
+func (a *workspace) connectionFields(pal *palette, d connectionDetails) {
 	// Reserve the same six lines for every selection. At the window height
 	// limit, tighten only the gaps, never the user's type size.
 	spacing := ui.NewMemo(func() float32 {
@@ -266,10 +297,13 @@ func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
 		return min(1, max(0, room/(4+10+5*7+pageInset)))
 	})
 	line := s.Of(s.SingleLine(true), s.Ellipsis("…"))
+	if d.compact {
+		line = s.BreakAll(true)
+	}
 	labelStyle := s.Of(detailLabelStyle(pal), line)
 	valueStyle := s.Of(detailValueStyle(pal), line)
 	var labelWidth float32
-	for _, fields := range [][]panel.Field{left, right} {
+	for _, fields := range [][]panel.Field{d.left[:], d.right[:]} {
 		for i := range fields {
 			f := &fields[i]
 			if f.Value == "" {
@@ -280,7 +314,11 @@ func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
 		}
 	}
 	group := func(title string, glyph func(), fields []panel.Field) {
-		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(func() float32 { return 10 * spacing.Get() })).Children(func() {
+		column := ui.Column().Style(s.MinWidth(0), s.Gap(func() float32 { return 10 * spacing.Get() }))
+		if !d.compact {
+			column.Style(s.Grow(1), s.Basis(0))
+		}
+		column.Children(func() {
 			ui.Row().Style(s.MinWidth(0), s.MinHeight(max(20, fontPx(18)*1.3)), s.Align(s.Center), s.Gap(8)).Children(func() {
 				if title == "" {
 					return
@@ -301,29 +339,41 @@ func (a *workspace) connectionDetails(pal *palette, c *connection.Record) {
 			})
 		})
 	}
-	host := c.Host()
-	if host == "" {
-		host = a.tr("主机")
+	if d.host == "" {
+		d.host = a.tr("主机")
+	}
+	sections := func() {
+		group(d.process, func() { a.processGlyph(pal, d.path, 20) }, d.left[:])
+		if d.compact {
+			workspaceRule(pal)
+		} else {
+			metricDivider(pal)
+		}
+		group(d.host, func() {
+			symbol("globe", 20).Style(s.NoShrink(true), s.TextColor(pal.textMuted))
+		}, d.right[:])
+	}
+	if d.compact {
+		sections()
+		return
 	}
 	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Align(s.Stretch), s.Gap(18),
 		s.Padding(func() s.Edges {
 			k := spacing.Get()
 			return s.Pad(4*k, detailTextInset, pageInset*k, detailTextInset)
-		})).Children(func() {
-		group(panel.ProcessName(m.Process), func() { a.processGlyph(pal, m.ProcessPath, 20) }, left)
-		metricDivider(pal)
-		group(host, func() {
-			symbol("globe", 20).Style(s.NoShrink(true), s.TextColor(pal.textMuted))
-		}, right)
-	})
+		})).Children(sections)
 }
 
-func (a *workspace) connectionTraffic(pal *palette, active bool) {
+func (a *workspace) connectionTraffic(pal *palette, active, compact bool) {
 	number := s.Of(s.FontSize(fontPx(13)), s.FontFeatures("tnum"), s.TextColor(pal.textMuted),
 		s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 	// Reserve both readings so a rate change never shifts the process title.
 	width := 2*(22+ui.Current().ShapeText("1024.0 MiB/s", number, 0).Width) + 12
-	ui.Row().Style(s.Width(width), s.MaxWidth(s.Percent(40)), s.NoShrink(true), s.Gap(12)).Children(func() {
+	limit := float32(40)
+	if compact {
+		limit = 100
+	}
+	ui.Row().Style(s.Width(width), s.MaxWidth(s.Percent(limit)), s.NoShrink(true), s.Gap(12)).Children(func() {
 		for _, down := range []bool{true, false} {
 			value := func(rate bool) string {
 				c := a.connSelected.Get()

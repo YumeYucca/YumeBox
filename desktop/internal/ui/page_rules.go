@@ -123,7 +123,7 @@ func (a *workspace) ruleTable(pal *palette, all []*panel.RuleRow, sets bool, sel
 			ui.Show(func() bool { return len(rows.Get()) != 0 }, func() {
 				scrollViewport(scroll, func() ui.Element {
 					list := ui.List(rows, func(row *panel.RuleRow) *panel.RuleRow { return row }, func(row *panel.RuleRow, state ui.ListRow) {
-						ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, state)).Children(func() {
+						a.tableRow(pal, state, height, row.Content, func() { selected.Set(row) }, func() {
 							ui.Dynamic(func() {
 								row.Cells(st, visible.Get(), func() {
 									symbol("pause", 12).Style(s.NoShrink(true), s.TextColor(st.Muted))
@@ -131,7 +131,7 @@ func (a *workspace) ruleTable(pal *palette, all []*panel.RuleRow, sets bool, sel
 							})
 						})
 					})
-					list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowHeight(height).RowStyle(s.Padding(0, tableInset)).RowLabel(func(row *panel.RuleRow) string { return row.Content })
+					list.Select(selected).SelectionColor(s.Transparent).SelectionTextColor(pal.text).RowHeight(height).RowStyle(s.Padding(0)).RowLabel(func(row *panel.RuleRow) string { return row.Content })
 					keepSelectionVisible(list, rows, selected, scroll, height)
 					return list.Element.Key("rule-list")
 				})

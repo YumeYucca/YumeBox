@@ -49,11 +49,11 @@ func TestConnectionFieldsAndDetailsPreserveEndpointFallbacks(t *testing.T) {
 	}
 	left, right := ConnectionDetails(c, func(names []string) string { return strings.Join(names, " / ") })
 	for _, want := range []Field{{"协议", "TCP  HTTPS"}, {"来源", "[2001:db8::1]:1234"}, {"代理链路", "外层 / 出口"}, {"规则", "IP-CIDR  2001:db8::/32"}} {
-		if !slices.Contains(left, want) {
+		if !slices.Contains(left[:], want) {
 			t.Errorf("missing detail %+v in %+v", want, left)
 		}
 	}
-	if want := (Field{"目的地", "[2001:db8::2]:443"}); !slices.Contains(right, want) {
+	if want := (Field{"目的地", "[2001:db8::2]:443"}); !slices.Contains(right[:], want) {
 		t.Errorf("missing detail %+v in %+v", want, right)
 	}
 }

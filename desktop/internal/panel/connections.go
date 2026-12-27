@@ -129,7 +129,11 @@ func ConnectionCell(st Style, f ConnectionField, c *connection.Record, compact b
 
 type Field struct{ Label, Value string }
 
-func ConnectionDetails(c *connection.Record, chain func([]string) string) (left, right []Field) {
+// Keep the two fixed detail sections comparable. Rate-only updates
+// can leave the selected text and its scroll position intact.
+type ConnectionSection [6]Field
+
+func ConnectionDetails(c *connection.Record, chain func([]string) string) (left, right ConnectionSection) {
 	m := &c.Metadata
 	endpoint := func(host, port string) string {
 		if host != "" && port != "" {
@@ -137,14 +141,14 @@ func ConnectionDetails(c *connection.Record, chain func([]string) string) (left,
 		}
 		return host
 	}
-	return []Field{
+	return ConnectionSection{
 		{"协议", strings.TrimSpace(strings.ToUpper(m.Network) + "  " + m.Type)},
 		{"代理链路", chain(c.Chains)},
 		{"规则", strings.TrimSpace(c.Rule + "  " + c.RulePayload)},
 		{"进程路径", m.ProcessPath},
 		{"来源", endpoint(m.SourceIP, m.SourcePort)},
 		{"入站", strings.TrimSpace(m.InboundName + "  " + endpoint(m.InboundIP, m.InboundPort))},
-	}, []Field{
+	}, ConnectionSection{
 		{"目的地", c.Destination()},
 		{"远端地址", m.RemoteDestination},
 		{"嗅探域名", m.SniffHost},

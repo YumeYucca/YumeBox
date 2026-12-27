@@ -18,12 +18,75 @@
 package pages
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
+	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+func TestBrowserTableDragDoesNotOpenInspector(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"rules":[`)
+		for i := 0; i < 80; i++ {
+			if i != 0 {
+				fmt.Fprint(w, ",")
+			}
+			fmt.Fprintf(w, `{"index":%d,"type":"DOMAIN","payload":"row-%02d","proxy":"DIRECT"}`, i, i)
+		}
+		fmt.Fprint(w, `]}`)
+	}))
+	defer server.Close()
+	for _, page := range []string{"连接", "规则"} {
+		t.Run(page, func(t *testing.T) {
+			a := panelTestSession(t, server.URL)
+			items := make([]connection.Record, 80)
+			for i := range items {
+				id := fmt.Sprintf("row-%02d", i)
+				items[i] = connectionTestRecord(id, "start", id, 0)
+			}
+			a.metrics.Set(&traffic.Metrics{Connections: items})
+			v := ui.NewTester(a.testPage(page), 369, 640)
+			defer v.Close()
+			awaitPanelText(t, v, "row-08")
+			v.Advance(time.Second)
+			before, _ := v.Find("row-08")
+			start := before.Center()
+			v.FingerDown(start)
+			v.Advance(160 * time.Millisecond)
+			v.FingerMove(ui.Point{X: start.X, Y: start.Y - 18})
+			end := ui.Point{X: start.X, Y: start.Y - 100}
+			v.FingerMove(end)
+			v.Advance(180 * time.Millisecond)
+			v.FingerUp(end)
+			v.Advance(time.Second)
+			if _, shown := v.Find(page + "详情"); shown {
+				t.Fatalf("pan opened %s details", page)
+			}
+			after, ok := v.Find("row-08")
+			if !ok || after.Y >= before.Y {
+				t.Fatalf("pan did not move row: %+v -> %+v", before, after)
+			}
+			v.FingerDown(after.Center())
+			v.FingerCancel()
+			v.Advance(250 * time.Millisecond)
+			if _, shown := v.Find(page + "详情"); shown {
+				t.Fatal("canceled finger selected a row")
+			}
+			v.FingerDown(after.Center())
+			v.FingerUp(after.Center())
+			v.Advance(time.Second)
+			if _, shown := v.Find(page + "详情"); !shown {
+				t.Fatal("tap did not select a row")
+			}
+		})
+	}
+}
 
 func scrollFixture(t *testing.T) *ui.Tester {
 	t.Helper()
