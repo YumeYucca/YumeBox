@@ -1,4 +1,10 @@
-# YumeBox for OpenWrt
+---
+title: OpenWrt 使用指南
+sidebarTitle: OpenWrt
+icon: router
+---
+
+一键安装、离线安装和旧合包迁移见[安装指南](/guide/install#openwrt)。
 
 每个压缩包只带一个匹配 CPU 的 Mihomo Alpha，源码版本和 Desktop 同步。四个组件可以分别升级。
 
@@ -9,15 +15,9 @@
 | `yumebox-dashboard` | 本地 Web 面板，路径为 `/yumebox/` |
 | `luci-app-yumebox` | LuCI 服务入口、上传和设置管理 |
 
-## 安装和更新
+## 软件源
 
-支持 OpenWrt 24.10、25.12 和 SNAPSHOT。需要 firewall4、支持 HTTPS 的 `wget` 和匹配当前内核的固件源。通过 SSH 以 `root` 登录，以下两种方式任选一种。
-
-升级前备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。从旧合包迁移时，先停服并卸载旧的 `luci-app-yumebox` 和 `yumebox`，再安装并恢复配置。
-
-### A. 从软件源安装（推荐）
-
-**1. 添加签名源**（只需一次）。[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)需包含 `install.sh` 和 `feed.json`。脚本验证公钥和索引签名后刷新软件列表。
+**添加签名源**（只需一次）。[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)需包含 `install.sh` 和 `feed.json`。脚本验证公钥和索引签名后刷新软件列表。
 
 ```sh
 wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --feed-only
@@ -35,16 +35,6 @@ opkg install luci-app-yumebox
 apk add luci-app-yumebox
 ```
 
-### B. 从发行版安装
-
-按固件和架构下载最新正式版压缩包，校验后安装，不添加软件源。更新时重新执行同一条命令。
-
-```sh
-wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --archive
-```
-
-安装后从 LuCI「服务 → YumeBox」进入面板。
-
 ### 从软件源更新
 
 打开 LuCI「系统 → 软件包」，点击「更新列表」，在「可升级」中搜索 `yumebox`。也可通过 SSH 执行以下命令。
@@ -55,40 +45,6 @@ yumebox-update --apply  # 再次检查并升级列出的包
 ```
 
 检查命令随新版 `yumebox` 服务包安装。它只选择已安装且可升级的 YumeBox 组件，依赖由包管理器处理。升级前检查剩余空间。若刚好遇到新版发布，旧索引里的文件名可能失效，重新刷新列表即可。24.10 的共享索引含多个架构，opkg 可能提示忽略其他架构的内核包。
-
-## 离线安装
-
-确认版本、软件包架构和剩余空间。完整安装建议预留至少 150 MiB 存储，另需为下载、解包、运行和规则库留足内存。离线时还需提前准备固件依赖。
-
-```sh
-. /etc/openwrt_release
-echo "$DISTRIB_RELEASE $DISTRIB_ARCH"
-df -h / /tmp
-free
-```
-
-选择与输出匹配的 `YumeBox-openwrt-<系列>-<架构>-v<版本>.tar.gz`。例如 ImmortalWrt 25.12.0 的 `aarch64_cortex-a53` 选择 `25.12-aarch64_cortex-a53`。不要强制跳过 kmod 的内核 ABI 检查。
-
-从可信来源取得压缩包。正式发布版请先核对发布页签名的 SHA256SUMS，再将压缩包传到路由器的空目录。以下命令假定目录中只有目标架构的一个压缩包。
-
-```sh
-tar -xzf YumeBox-openwrt-*.tar.gz
-sha256sum -c SHA256SUMS
-```
-
-确认全部通过后，按对应系统执行一组命令。apk 的 `--allow-untrusted` 仅用于本次已核验的本地包。已离线准备好依赖时可跳过更新索引。
-
-```sh
-# OpenWrt 24.10
-opkg update && opkg install ./*.ipk
-```
-
-```sh
-# OpenWrt 25.12 / SNAPSHOT
-apk update && apk add --allow-untrusted ./*.apk
-```
-
-只需要命令行时，可将通配符换成内核和服务两个包的完整本地路径。安装后可运行 `/usr/libexec/yumebox/mihomo-alpha -v` 检查内核。若 LuCI 未刷新，执行 `/etc/init.d/rpcd restart` 后重新登录。
 
 ## 首次启动
 
@@ -155,11 +111,11 @@ python3 scripts/build.py openwrt-mihomo-amd64
 python3 scripts/openwrt.py amd64
 ```
 
-将整个 `openwrt/` 目录作为本地 feed 链接到对应的 OpenWrt SDK，保留生成的 `dist/`，并启用 LuCI feed。依次编译上表中的四个包。具体步骤见 [OpenWrt packages](../.github/workflows/openwrt.yml)。
+将整个 `openwrt/` 目录作为本地 feed 链接到对应的 OpenWrt SDK，保留生成的 `dist/`，并启用 LuCI feed。依次编译上表中的四个包。具体步骤见 [OpenWrt packages](https://github.com/YumeYucca/YumeBox/blob/Moe/.github/workflows/openwrt.yml)。
 
 ## 架构与发布
 
-WRT 只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihomo/releases)提供的 CPU 和浮点规格，仍从与 Desktop 相同的固定源码版本编译。[架构表](../scripts/ci/openwrt_targets.py)将 29 个包架构映射到 10 种内核构建参数，覆盖 x86、x86_64、ARMv5 至 ARMv7、ARM64、32 位 MIPS 大小端、LoongArch64 和 RISC-V 64。OpenWrt 的 MIPS64 目标使用软浮点，Mihomo 官方仅发布硬浮点版本，因此暂不提供 MIPS64 包。
+OpenWrt 包只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihomo/releases)提供的 CPU 和浮点规格，仍从与 Desktop 相同的固定源码版本编译。[架构表](https://github.com/YumeYucca/YumeBox/blob/Moe/scripts/ci/openwrt_targets.py)将 29 个包架构映射到 10 种内核构建参数，覆盖 x86、x86_64、ARMv5 至 ARMv7、ARM64、32 位 MIPS 大小端、LoongArch64 和 RISC-V 64。OpenWrt 的 MIPS64 目标使用软浮点，Mihomo 官方仅发布硬浮点版本，因此暂不提供 MIPS64 包。
 
 共 82 个发行目标，24.10 有 28 个，25.12 和 SNAPSHOT 各 27 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。
 
@@ -175,5 +131,5 @@ openssl genrsa -out private-key.pem 4096
 
 1. 在 GitHub 创建仅允许 `Moe` 分支的 `openwrt-signing` 环境，将三个文件的完整文本分别保存为 `OPENWRT_USIGN_KEY`、`OPENWRT_USIGN_PUB` 和 `OPENWRT_APK_KEY`。APK 公钥由发布任务导出。
 2. 在 `Moe` 上手动运行 **OpenWrt packages** 并勾选 `sign`，可下载 `openwrt-feed` 构件检查完整签名源。手动打包不会发布或修改 Release。
-3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，按[发布说明](../desktop/packaging/README.md)更新版本后运行 **Release** 的 `stable` 选项。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
+3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，按[发布说明](/maintainers/release)更新版本后运行 **Release** 的 `stable` 选项。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
 4. 设备通过 `https://update.yumebox.yumeyuka.moe/openwrt/stable` 读取签名索引和安装包；Worker 重定向到对应的正式版附件。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。CI 不会覆盖已发布的正式版。

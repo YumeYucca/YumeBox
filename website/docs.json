@@ -38,7 +38,7 @@
 						"groups": [
 							{
 								"group": "开始",
-								"pages": ["/introduction", "/guide/install", "/guide/download", "/update/history"]
+								"pages": ["/introduction", "/guide/install", "/guide/download", "/guide/openwrt", "/update/history"]
 							},
 							{
 								"group": "覆写",
@@ -59,6 +59,10 @@
 										]
 									}
 								]
+							},
+							{
+								"group": "项目维护",
+								"pages": ["/maintainers/release", "/maintainers/aur"]
 							}
 						]
 					},
@@ -468,10 +472,6 @@
 		}
 	},
 	"redirects": [
-		{
-			"source": "/guide/openwrt",
-			"destination": "/guide/install#openwrt"
-		},
 		{
 			"source": "/en/guide/openwrt",
 			"destination": "/en/guide/install#openwrt"

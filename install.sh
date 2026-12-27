@@ -68,7 +68,7 @@ router() {
         has fw4 || die 'OpenWrt requires firewall4'
         has "$pm" || die "OpenWrt $series requires $pm"
         if [ -f /usr/libexec/yumebox/mihomo ] && [ ! -f /usr/libexec/yumebox/mihomo-alpha ]; then
-            die 'Back up and migrate the old combined package first. See openwrt/README.md.'
+            die 'Back up and migrate the old combined package first. See https://yumebox.yumeyuka.moe/en/guide/install#openwrt'
         fi
     fi
     case "$target" in

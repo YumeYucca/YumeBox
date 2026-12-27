@@ -50,12 +50,30 @@ GTK 4.14 以上と WebKitGTK 6.0 が必要です。特権サービスを使う�
 
 ## OpenWrt
 
-firewall4 が有効な OpenWrt ルーターに `root` で SSH 接続し、次のコマンドを実行します。
+OpenWrt 24.10、25.12、SNAPSHOT に対応しています。firewall4 と、ファームウェアに合う依存パッケージが必要です。ルーターに `root` で SSH 接続し、更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップしてください。
+
+### スクリプトでインストール・更新
+
+ルーターの `wget` が HTTPS に対応していることを確認し、実行します。
 
 <InstallOpenWrt />
 
-ファームウェアとアーキテクチャに合う安定版をインストールします。**更新時も同じコマンドを実行します。** 旧統合パッケージを使用している場合は、先に[移行](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新)してください。
+スクリプトはファームウェアとアーキテクチャに合う YumeBox 安定版のアーカイブをダウンロードして検証します。YumeBox のパッケージフィードは追加しません。更新時も同じコマンドを実行します。
 
-インストール後、LuCI の「サービス → YumeBox」でプロファイルをインポートし、サービスを起動します。
+インストール後は LuCI の「サービス → YumeBox」でプロファイルをインポートし、サービスを起動します。署名付きフィードからのインストールとパネル設定は [OpenWrt ガイド（中国語）](/guide/openwrt)を参照してください。
 
-スクリプトが使えない場合は、[対応するパッケージをダウンロード](/ja/guide/download#openwrt)し、[手動でインストール](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装)してください。
+### オフラインでインストール
+
+1. ルーターで `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"` を実行し、[ダウンロード一覧](/ja/guide/download#openwrt)から対応するアーカイブを取得します。150 MiB 以上の空き容量を確保し、ファームウェアの依存パッケージを用意します。
+2. 安定版のアーカイブは、パソコンで[リリースのチェックサムを検証（中国語）](/maintainers/release#产物和签名)してから、ルーター上の空のディレクトリへ転送します。そのディレクトリで次を実行します。
+
+   ```sh
+   tar -xzf YumeBox-openwrt-*.tar.gz &&
+     sha256sum -c SHA256SUMS
+   ```
+
+3. 検証に成功したら、24.10 では `opkg install ./*.ipk`、25.12 と SNAPSHOT では `apk add --allow-untrusted ./*.apk` を実行します。`--allow-untrusted` はこの検証済みローカルパッケージにのみ使用し、カーネル ABI の検証は無効にしないでください。
+
+### 旧統合パッケージから移行
+
+設定をバックアップしてから `/etc/init.d/yumebox stop` を実行します。24.10 では `opkg remove luci-app-yumebox yumebox`、25.12 と SNAPSHOT では `apk del luci-app-yumebox yumebox` で旧パッケージを削除します。上記の手順で新しいパッケージをインストールしてから、設定を復元してください。

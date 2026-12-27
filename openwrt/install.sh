@@ -28,7 +28,7 @@ case "$branch/$arch" in
 esac
 [ "$(id -u)" = 0 ] || die 'Run as root'
 if [ "$mode" = --install ] && [ -f /usr/libexec/yumebox/mihomo ] && [ ! -f /usr/libexec/yumebox/mihomo-alpha ]; then
-	die 'Back up the old combined package and migrate it first. See openwrt/README.md'
+	die 'Back up the old combined package and migrate it first. See https://yumebox.yumeyuka.moe/en/guide/install#openwrt'
 fi
 command -v "$pm" >/dev/null || die "Expected $pm for $branch"
 command -v fw4 >/dev/null || die 'firewall4 is required'

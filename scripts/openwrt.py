@@ -83,7 +83,6 @@ def archive(folder, row, version):
     with tarfile.open(bundle(row, version), 'w:gz', compresslevel=1) as tar:
         for name in [*files, 'SHA256SUMS']:
             tar.add(folder / name, arcname=name)
-        tar.add(ROOT / 'openwrt/README.md', arcname='README.md')
 
 
 def flatten(source, public, version):
@@ -130,7 +129,7 @@ def assemble(archives, public, version):
         directory.mkdir(parents=True)
         files = inventory(row, version)
         with tarfile.open(archives / bundle(row, version)) as tar:
-            if sorted(tar.getnames()) != sorted([*files, 'README.md', 'SHA256SUMS']):
+            if sorted(tar.getnames()) != sorted([*files, 'SHA256SUMS']):
                 raise ValueError(f'Unexpected archive contents for {row}')
             for name in files:
                 if not tar.getmember(name).isfile():

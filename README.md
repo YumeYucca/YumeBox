@@ -7,7 +7,7 @@
 
 [![Listed on Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
-**[Download](https://yumebox.yumeyuka.moe/en/download)** · [Install & update](https://yumebox.yumeyuka.moe/en/guide/install) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history) · [OpenWrt](openwrt/README.md)
+**[Download](https://yumebox.yumeyuka.moe/en/download)** · [Install & update](https://yumebox.yumeyuka.moe/en/guide/install) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history) · [OpenWrt](https://yumebox.yumeyuka.moe/en/guide/install#openwrt)
 
 **English** · [简体中文](docs/README_ZH.md) · [日本語](docs/README_JA.md) · [Русский](docs/README_RU.md)
 

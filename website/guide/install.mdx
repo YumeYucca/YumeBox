@@ -50,12 +50,30 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ## OpenWrt
 
-以 `root` 通过 SSH 登录启用了 firewall4 的路由器，执行：
+支持 OpenWrt 24.10、25.12 和 SNAPSHOT，需要 firewall4 和与当前固件匹配的依赖。通过 SSH 以 `root` 登录路由器。升级前备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。
+
+### 一键安装与更新
+
+路由器的 `wget` 需支持 HTTPS。执行：
 
 <InstallOpenWrt />
 
-脚本会按固件和架构安装匹配的正式版。**更新时再执行一次。** 旧合包需先[迁移](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新)。
+脚本按固件和架构下载并校验 YumeBox 稳定版，不添加 YumeBox 软件源。更新时重跑同一条命令。
 
-装好后，打开 LuCI 的「服务 → YumeBox」，导入配置并启动。
+装好后，在 LuCI 的「服务 → YumeBox」导入配置并启动。签名软件源安装和面板设置见 [OpenWrt 使用指南](/guide/openwrt)。
 
-脚本不可用时，[下载对应的发行包](/guide/download#openwrt)，按[手动安装说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装)操作。
+### 离线安装
+
+1. 在路由器运行 `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"`，在[下载列表](/guide/download#openwrt)选对应的压缩包。建议预留至少 150 MiB，并提前准备固件依赖。
+2. 稳定版压缩包先在电脑上按[发布校验步骤](/maintainers/release#产物和签名)验证，再传到路由器的空目录。在该目录执行：
+
+   ```sh
+   tar -xzf YumeBox-openwrt-*.tar.gz &&
+     sha256sum -c SHA256SUMS
+   ```
+
+3. 校验全部通过后，24.10 用 `opkg install ./*.ipk`；25.12 和 SNAPSHOT 用 `apk add --allow-untrusted ./*.apk`。只对本次已校验的本地包使用 `--allow-untrusted`，不要跳过内核 ABI 检查。
+
+### 迁移旧合包
+
+备份上述配置后，运行 `/etc/init.d/yumebox stop`。24.10 用 `opkg remove luci-app-yumebox yumebox` 卸载旧包；25.12 和 SNAPSHOT 用 `apk del luci-app-yumebox yumebox`。按上文安装新包，再恢复配置。

@@ -50,12 +50,30 @@ Run this as your regular user. The script selects a `DEB`, `RPM`, or `AppImage` 
 
 ## OpenWrt
 
-Connect over SSH as `root` to an OpenWrt router running firewall4 and run:
+Supports OpenWrt 24.10, 25.12, and SNAPSHOT with firewall4 and dependencies that match the firmware. Connect to the router over SSH as `root`. Before updating, back up `/etc/config/yumebox` and `/etc/yumebox/`.
+
+### Install or update with the script
+
+Use a router with HTTPS-capable `wget` and run:
 
 <InstallOpenWrt />
 
-The script installs the stable package for your firmware and architecture. **Run it again to update.** If you installed the old combined package, [migrate it first](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
+The script downloads and verifies the stable YumeBox bundle for your firmware and architecture. It does not add a YumeBox package feed. Run the same command to update.
 
-After installation, open **Services → YumeBox** in LuCI, import a profile, and start the service.
+After installation, open **Services → YumeBox** in LuCI, import a profile, and start the service. See the [OpenWrt guide (Chinese)](/guide/openwrt) for signed feed installation and dashboard settings.
 
-If the script is unavailable, [download the matching package](/en/guide/download#openwrt) and follow the [manual installation instructions](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).
+### Install offline
+
+1. On the router, run `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"`, then [download the matching bundle](/en/guide/download#openwrt). Allow at least 150 MiB of space and prepare the firmware dependencies beforehand.
+2. For a stable bundle, [verify the release checksums (Chinese)](/maintainers/release#产物和签名) on your computer before copying the archive to an empty directory on the router. In that directory, run:
+
+   ```sh
+   tar -xzf YumeBox-openwrt-*.tar.gz &&
+     sha256sum -c SHA256SUMS
+   ```
+
+3. After the checks pass, run `opkg install ./*.ipk` on 24.10, or `apk add --allow-untrusted ./*.apk` on 25.12 and SNAPSHOT. Use `--allow-untrusted` only for these verified local packages. Do not bypass kernel ABI checks.
+
+### Migrate the old combined package
+
+After backing up the configuration, run `/etc/init.d/yumebox stop`. Remove the old packages with `opkg remove luci-app-yumebox yumebox` on 24.10 or `apk del luci-app-yumebox yumebox` on 25.12 and SNAPSHOT. Install the new packages as described above, then restore the configuration.
