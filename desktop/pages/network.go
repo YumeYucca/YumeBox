@@ -20,9 +20,8 @@ package pages
 import (
 	"fmt"
 	"strings"
+	"time"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -51,14 +50,40 @@ func (r *routerView) overrides() []overrideField {
 	}
 }
 
-func (r *routerView) remember() {
+func (r *routerView) snapshot() map[*ui.Signal[string]]string {
 	f := &r.inbound
-	r.baseline = make(map[*ui.Signal[string]]string)
+	values := make(map[*ui.Signal[string]]string, 26)
 	for _, o := range r.overrides() {
-		r.baseline[o.value] = o.value.Peek()
+		values[o.value] = o.value.Peek()
 	}
 	for _, v := range []*ui.Signal[string]{f.enabled, f.tcp, f.udp, f.local, f.clients, f.ipv4, f.ipv6} {
-		r.baseline[v] = v.Peek()
+		values[v] = v.Peek()
+	}
+	return values
+}
+
+// Keep edits made while LuCI was validating or reloading the previous revision.
+func (r *routerView) loadSettings(s Settings, sent map[*ui.Signal[string]]string) {
+	for field, old := range sent {
+		if field.Peek() == old {
+			delete(sent, field)
+		} else {
+			sent[field] = field.Peek()
+		}
+	}
+	r.inbound.load(s.Inbounds)
+	r.tun.Set(s.Tun)
+	r.lan.Set(s.LAN)
+	r.port.Set(s.Port)
+	r.stack.Set(s.Stack)
+	r.device.Set(s.Device)
+	r.mtu.Set(s.MTU)
+	r.strict.Set(s.StrictRoute)
+	r.hijack.Set(s.DNSHijack)
+	r.exclude.Set(s.RouteExclude)
+	r.baseline = r.snapshot()
+	for field, value := range sent {
+		field.Set(value)
 	}
 }
 
@@ -69,14 +94,43 @@ func (r *routerView) syncQuick(v *ui.Signal[string], saved string) {
 	r.baseline[v] = saved
 }
 
-func (r *routerView) refreshSettings() {
-	for v, old := range r.baseline {
-		if v.Peek() != old {
-			r.confirmRefresh.Set(true)
+// User events alone schedule writes. Loading a profile, switching languages
+// and rebuilding columns must never trigger a service reload.
+func (r *routerView) cancelTyping() {
+	if r.stopTyping != nil {
+		r.stopTyping()
+		r.stopTyping = nil
+	}
+}
+
+func (r *routerView) typeSetting() {
+	r.cancelTyping()
+	r.failure.Set("")
+	r.saveQueued = false
+	r.stopTyping = r.view.After(650*time.Millisecond, r.applySettings)
+}
+
+func (r *routerView) applySettings() {
+	r.cancelTyping()
+	r.saveQueued = true
+	r.flushSettings()
+}
+
+func (r *routerView) flushSettings() {
+	if !r.saveQueued || r.busy() {
+		return
+	}
+	r.saveQueued = false
+	if !r.state.Peek().Writable {
+		return
+	}
+	r.failure.Set("")
+	for field, saved := range r.baseline {
+		if field.Peek() != saved {
+			r.run("save")
 			return
 		}
 	}
-	r.run("status")
 }
 
 func (r *routerView) tunEnabled() bool {
@@ -114,21 +168,4 @@ func (r *routerView) describe(v any) string {
 	default:
 		return fmt.Sprint(x)
 	}
-}
-
-func (r *routerView) refreshDialog(pal *dashboard.Palette) {
-	ui.DialogBase(r.confirmRefresh, func(backdrop, panel ui.Element) {
-		backdrop.Style(s.Padding(16), s.Background(pal.Overlay))
-		panel.Style(s.Width(480), s.MaxWidth(s.Fill), s.MaxHeight(s.Fill), s.Padding(18), s.Gap(12), s.Radius(18), s.Background(pal.Popover)).Children(func() {
-			ui.Text(r.tr("放弃未保存的修改并刷新？")).Style(heading)
-			ui.Row().Style(row).Children(func() {
-				ui.Spacer()
-				ui.Button(r.tr("取消")).OnClick(func() { r.confirmRefresh.Set(false) })
-				ui.PrimaryButton(r.tr("刷新")).OnClick(func() {
-					r.confirmRefresh.Set(false)
-					r.run("status")
-				})
-			})
-		})
-	})
 }

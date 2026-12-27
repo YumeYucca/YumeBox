@@ -118,7 +118,12 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		a.refresh(nil)
 	}
 	if management != nil {
-		router = newRouter(management, tr, func(running bool) {
+		router = newRouter(management, tr, func(action string, running bool) {
+			if a := current.Peek(); action == "save" && running && a != nil && a.data.Peek() != nil {
+				// Preserve the active input, scroll positions and live monitor on reload.
+				a.refresh(nil)
+				return
+			}
 			cancel()
 			if running {
 				connect()
@@ -204,7 +209,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 	watchChecks(&home, confirmed)
 	config := func() {
 		if router != nil {
-			router.settings(pal, language)
+			router.settings(pal, language, false)
 			return
 		}
 		language.picker(pal, func() float32 { return 12 }, s.Of(s.Width(140), s.Height(34)))
@@ -265,6 +270,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		},
 	}
 	if router != nil {
+		view.SettingsRight = func() { router.settings(pal, language, true) }
 		view.ProfileTools = func(layout ui.Reader[dashboard.Layout]) { router.profileToolbar(pal, tr, layout) }
 		view.Profiles = func() dashboard.Profiles { return router.profiles(pal, tr) }
 		view.Offline = func(page string) { router.offline(pal, page, configure) }

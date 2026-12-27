@@ -50,7 +50,8 @@ type RouterStatus struct {
 }
 
 type routerView struct {
-	confirmRefresh               *ui.Signal[bool]
+	stopTyping                   func()
+	saveQueued                   bool
 	baseline                     map[*ui.Signal[string]]string
 	tr                           func(string) string
 	inbound                      inboundForm
@@ -59,23 +60,22 @@ type routerView struct {
 	host                         *Router
 	state                        *ui.Signal[RouterStatus]
 	pending                      *ui.Signal[string]
-	message                      *ui.Signal[string]
 	failure                      *ui.Signal[string]
 	tun, lan, port, subscription *ui.Signal[string]
 	stack, device, mtu, strict   *ui.Signal[string]
 	hijack, exclude              *ui.Signal[string]
 	view                         *ui.Context
-	sync                         func(bool)
+	sync                         func(string, bool)
 }
 
-func newRouter(host *Router, tr func(string) string, sync func(bool)) *routerView {
+func newRouter(host *Router, tr func(string) string, sync func(string, bool)) *routerView {
 	r := &routerView{tr: tr, editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
-		confirmRefresh: ui.NewSignal(false),
-		pending:        ui.NewSignal(""), message: ui.NewSignal(""), failure: ui.NewSignal(""),
+		pending: ui.NewSignal(""), failure: ui.NewSignal(""),
 		inbound: newInbounds(), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
-	r.remember()
+	r.baseline = r.snapshot()
+	ui.OnCleanup(r.cancelTyping)
 	return r
 }
 
@@ -128,7 +128,6 @@ func (r *routerView) execute(action string, draft Settings) {
 		return
 	}
 	r.failure.Set("")
-	r.message.Set("")
 	if r.host.Call == nil {
 		r.failure.Set("请从 LuCI 打开 YumeBox")
 		return
@@ -146,7 +145,9 @@ func (r *routerView) execute(action string, draft Settings) {
 			draft.ProxyEnabled = "0"
 		}
 	}
+	var sent map[*ui.Signal[string]]string
 	if action == "save" {
+		sent = r.snapshot()
 		if problem := r.inbound.read(&draft, r.tr); problem != "" {
 			r.failure.Set(problem)
 			return
@@ -165,6 +166,7 @@ func (r *routerView) execute(action string, draft Settings) {
 	r.host.Call(action, draft, func(result *RouterStatus, failed bool) {
 		r.view.Post(func() {
 			r.pending.Set("")
+			defer r.flushSettings()
 			if failed {
 				if result != nil && result.Problem != "" {
 					r.failure.Set(result.Problem)
@@ -193,29 +195,14 @@ func (r *routerView) execute(action string, draft Settings) {
 			}
 			r.state.Set(*result)
 			if action == "status" || action == "save" {
-				r.inbound.load(result.Inbounds)
-				r.lan.Set(result.LAN)
-				r.port.Set(result.Port)
-				r.stack.Set(result.Stack)
-				r.device.Set(result.Device)
-				r.mtu.Set(result.MTU)
-				r.strict.Set(result.StrictRoute)
-				r.hijack.Set(result.DNSHijack)
-				r.exclude.Set(result.RouteExclude)
-			}
-			if action == "status" || action == "save" {
-				r.tun.Set(result.Tun)
-				r.remember()
+				r.loadSettings(result.Settings, sent)
 			} else if action == "tun" {
 				r.syncQuick(r.tun, result.Tun)
 			} else if action == "proxy" {
 				r.syncQuick(r.inbound.enabled, result.ProxyEnabled)
 			}
-			if action == "save" {
-				r.message.Set("已保存设置")
-			}
 			if action != "edit" && action != "delete" && action != "upload" && action != "subscribe" {
-				r.sync(result.Running)
+				r.sync(action, result.Running)
 			}
 		})
 	})
@@ -328,7 +315,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 		})
 }
 
-func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage) {
+func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage, tunnel bool) {
 	// Match the compact toolbar's 10 DIP inset inside the shared scroll area.
 	gutter := func() float32 {
 		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
@@ -341,13 +328,11 @@ func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage) {
 		x := gutter() - dashboard.PageInset
 		return s.Pad(0, x, 0, x)
 	}), s.Padding(10, 0, 2, 0), s.Gap(16)).Children(func() {
-		ui.DynamicOn(func() *NetworkStatus { return r.state.Get().Network }, func(*NetworkStatus) {
-			r.networkSettings(pal, width, language)
-		})
+		r.networkSettings(pal, width, language, tunnel)
 	})
 }
 
-func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float32, language panelLanguage) {
+func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float32, language panelLanguage, tunnel bool) {
 	inset := func() float32 {
 		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
 			return 12
@@ -358,44 +343,49 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		dashboard.SettingsGroupWithInset(pal, r.tr(title), r.tr(note), inset, rows)
 	}
 	// Reserve space for the label and row gap before widening the control.
-	field := s.Of(s.Width(func() float32 {
-		return min(218, max(140, width()-2*inset()-140))
-	}), s.MaxWidth(s.Fill), s.Height(34))
-	language.picker(pal, inset, field)
+	fieldWidth := func() float32 { return min(218, max(140, width()-2*inset()-140)) }
+	field := s.Of(s.Width(fieldWidth), s.MaxWidth(s.Fill), s.Height(34))
 	f := &r.inbound
-	tunLocked := func() bool { return r.locked() || !r.tunEnabled() }
-	proxyLocked := func() bool { return r.locked() || f.enabled.Get() != "1" }
+	locked := func() bool {
+		action := r.pending.Get()
+		return !r.state.Get().Writable || (action != "" && action != "save")
+	}
+	tunLocked := func() bool { return locked() || !r.tunEnabled() }
+	proxyLocked := func() bool { return locked() || f.enabled.Get() != "1" }
 	options := map[string]string{"auto": r.tr("跟随配置"), "1": r.tr("开启"), "0": r.tr("面板关闭"), "off": r.tr("不接管"), "redirect": "Redirect", "tproxy": "TProxy", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}
 	selector := func(divider bool, label string, value *ui.Signal[string], disabled func() bool, items ...string) {
 		dashboard.SettingRow(pal, divider, r.tr(label), "", func() {
-			ui.SelectNamed(value, items, func(v string) string { return options[v] }).Label(r.tr(label)).Disabled(disabled).Style(field)
+			ui.SelectNamed(value, items, func(v string) string { return options[v] }).Label(r.tr(label)).Disabled(disabled).OnChange(r.applySettings).Style(field)
 		})
 	}
-	group("透明代理", "关闭接管后仍可保留协议和范围设置。", func() {
-		selector(false, "启用透明代理", f.enabled, r.locked, "0", "1")
-		selector(true, "TCP 模式", f.tcp, r.locked, "tproxy", "redirect", "off")
-		selector(true, "UDP 模式", f.udp, r.locked, "tproxy", "off")
-		selector(true, "路由器本机", f.local, proxyLocked, "1", "0")
-		selector(true, "局域网设备", f.clients, proxyLocked, "1", "0")
-		selector(true, "IPv4", f.ipv4, proxyLocked, "1", "0")
-		selector(true, "IPv6", f.ipv6, proxyLocked, "auto", "1", "0")
-		ui.Text(r.tr("仅限 TProxy 和 Redirect。关闭某个 IP 版本会绕过接管，流量仍可直连。")).Style(muted, s.Padding(0, 0, 10, 0))
-	})
+	if !tunnel {
+		language.picker(pal, inset, field)
+		group("透明代理", "关闭接管后仍可保留协议和范围设置。", func() {
+			selector(false, "启用透明代理", f.enabled, locked, "0", "1")
+			selector(true, "TCP 模式", f.tcp, locked, "tproxy", "redirect", "off")
+			selector(true, "UDP 模式", f.udp, locked, "tproxy", "off")
+			selector(true, "路由器本机", f.local, proxyLocked, "1", "0")
+			selector(true, "局域网设备", f.clients, proxyLocked, "1", "0")
+			selector(true, "IPv4", f.ipv4, proxyLocked, "1", "0")
+			selector(true, "IPv6", f.ipv6, proxyLocked, "auto", "1", "0")
+			ui.Text(r.tr("仅限 TProxy 和 Redirect。关闭某个 IP 版本会绕过接管，流量仍可直连。")).Style(muted, s.Padding(0, 0, 10, 0))
+		})
+	}
 	fields := r.overrides()
 	disabled := func(o overrideField) func() bool {
 		switch o.key {
 		case "tproxy_port":
-			return func() bool { return r.locked() || !f.usesTProxy() }
+			return func() bool { return locked() || !f.usesTProxy() }
 		case "redir_port":
-			return func() bool { return r.locked() || !f.usesRedirect() }
+			return func() bool { return locked() || !f.usesRedirect() }
 		case "tun_enabled":
-			return r.locked
+			return locked
 		default:
 			if strings.HasPrefix(o.key, "tun_") {
 				return tunLocked
 			}
 		}
-		return r.locked
+		return locked
 	}
 	section := func(title, note string, items []overrideField) {
 		group(title, note, func() {
@@ -409,21 +399,31 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 							if o.key == "tun_stack" {
 								choices = []string{"auto", "mips", "gvisor", "mixed", "system"}
 							}
-							ui.SelectNamed(o.value, choices, func(v string) string { return options[v] }).Label(label).Disabled(lock).Style(field)
+							ui.SelectNamed(o.value, choices, func(v string) string { return options[v] }).Label(label).Disabled(lock).OnChange(r.applySettings).Style(field)
 						} else {
-							hint := r.tr("跟随配置")
-							if info := r.state.Peek().Network; info != nil && info.Source[o.key] != nil {
-								hint += " · " + r.describe(info.Source[o.key])
+							hint := func() string {
+								text := r.tr("跟随配置")
+								if info := r.state.Get().Network; info != nil && info.Source[o.key] != nil {
+									text += " · " + r.describe(info.Source[o.key])
+								}
+								return text
 							}
-							ui.TextInput(o.value).Label(label).Placeholder(hint).Disabled(lock).Style(field)
+							ui.TextInput(o.value).Placeholder(hint).OnChange(r.typeSetting).OnSubmit(r.applySettings).
+								Label(label).Disabled(lock).Style(field)
 						}
 						ui.Text(func() string {
 							state := r.state.Get()
 							if (o.key == "tun_auto_route" || o.key == "tun_auto_redirect") && r.tunEnabled() && f.enabled.Get() == "1" {
 								return r.tr("透明代理接管中")
 							}
-							if lock() && !r.locked() {
+							if lock() && !locked() {
 								return r.tr("未生效")
+							}
+							if o.value.Get() != r.baseline[o.value] {
+								if r.failure.Get() != "" {
+									return r.tr("未生效")
+								}
+								return r.tr("处理中")
 							}
 							status := r.tr("跟随配置")
 							if o.value.Get() != o.inherit {
@@ -440,39 +440,18 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 								}
 							}
 							return status
-						}).Style(muted, s.SingleLine(true), s.MaxWidth(func() float32 { return min(218, max(140, width()-2*inset()-140)) }), s.Ellipsis("…")).TooltipTruncated()
+						}).Style(muted, s.SingleLine(true), s.MaxWidth(fieldWidth), s.Ellipsis("…")).TooltipTruncated()
 					})
 				})
 			}
 		})
 	}
-	section("入站端口", "局域网访问只控制手动代理。端口留空跟随配置。", fields[:7])
+	if !tunnel {
+		section("入站端口", "局域网访问只控制手动代理。端口留空跟随配置。", fields[:7])
+		return
+	}
 	section("TUN 虚拟网卡", "留空沿用配置或内核默认值。", fields[7:11])
 	section("TUN 路由", "仅对 TUN 生效。多个地址用逗号分隔，留空跟随配置。", fields[11:])
-	count := func() int {
-		n := 0
-		for _, o := range fields {
-			if strings.TrimSpace(o.value.Get()) != o.inherit {
-				n++
-			}
-		}
-		return n
-	}
-	ui.Row().Style(row).Children(func() {
-		ui.Text(func() string { return fmt.Sprintf(r.tr("已覆写 %d 项"), count()) }).Style(muted, s.Grow(1))
-		ui.Button(r.tr("恢复全部跟随")).Disabled(func() bool { return r.locked() || count() == 0 }).OnClick(func() {
-			for _, o := range fields {
-				o.value.Set(o.inherit)
-			}
-			r.message.Set("")
-			r.failure.Set("")
-		})
-	})
-	ui.Row().Style(row).Children(func() {
-		ui.Text(func() string { return r.tr(r.message.Get()) }).Style(muted, s.Grow(1))
-		ui.Button(r.tr("刷新")).Disabled(r.busy).OnClick(r.refreshSettings)
-		ui.PrimaryButton(r.tr("保存并应用")).Disabled(r.locked).OnClick(func() { r.run("save") })
-	})
 }
 
 func (r *routerView) offline(pal *dashboard.Palette, page string, configure func()) {

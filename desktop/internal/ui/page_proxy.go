@@ -138,6 +138,12 @@ type proxyGrid struct {
 	margin, inset, gap   float32
 }
 
+func browserColumnsFit(width float32) bool {
+	// Each pane must fit two proxy cards, their gap and the panel insets.
+	card := max(proxyMinWidth, fontPx(proxyMinWidth))
+	return width >= 3*pageInset+2*(2*card+workspaceCardGap+2*16)
+}
+
 func (a *workspace) proxyGrid(groupCount int) proxyGrid {
 	width := a.paneWidth()
 	grid := proxyGrid{margin: pageInset, inset: 16, gap: workspaceCardGap, list: a.layout.Get() == "列表"}
@@ -149,7 +155,7 @@ func (a *workspace) proxyGrid(groupCount int) proxyGrid {
 			grid.compact = true
 			grid.margin, grid.inset, grid.gap = 12-paneInset, 8, 8
 			minWidth, maxColumns = 128, 2
-		} else if groupCount > 1 && width >= 3*pageInset+2*(2*minWidth+grid.gap+2*grid.inset) {
+		} else if groupCount > 1 && browserColumnsFit(width) {
 			// The two lists share a gutter. Each must fit at least two cards.
 			grid.split = true
 			width = (width - 3*pageInset) / 2

@@ -69,11 +69,12 @@ type Dashboard struct {
 	Profiles     func() dashboard.Profiles
 	ProfileTools func(ui.Reader[dashboard.Layout])
 
-	native   *workspace
-	Browser  func() *Browser
-	Problem  func() string
-	Settings func()
-	Offline  func(string)
+	native        *workspace
+	Browser       func() *Browser
+	Problem       func() string
+	Settings      func()
+	SettingsRight func()
+	Offline       func(string)
 }
 
 func (d Dashboard) Mount() ui.Element {
@@ -163,8 +164,31 @@ func (d *Dashboard) body(pal *palette, a *workspace, selected *Signal[*panel.Rul
 		case d.Offline != nil && loc.page != "设置":
 			d.Offline(loc.page)
 		case d.Settings != nil:
-			scrollArea("settings", scrolls.forPage("settings"), func() {
-				ui.Column().Style(style.Gap(14)).Children(d.Settings)
+			ui.DynamicOn(func() bool {
+				return d.SettingsRight != nil && browserColumnsFit(dashboard.PaneWidth())
+			}, func(split bool) {
+				if !split {
+					scrollArea("settings", scrolls.forPage("settings"), func() {
+						ui.Column().Style(style.Gap(14)).Children(func() {
+							d.Settings()
+							if d.SettingsRight != nil {
+								d.SettingsRight()
+							}
+						})
+					})
+					return
+				}
+				column := func(key string, content func()) {
+					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.MinHeight(0)).Children(func() {
+						pageScrollView(key, scrolls.forPage(key), func() {
+							ui.Column().Style(style.Width(style.Fill), style.PaddingBottom(pageInset)).Children(content)
+						})
+					})
+				}
+				ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, pageInset), style.Gap(pageInset), style.Align(style.Stretch)).Children(func() {
+					column("settings", d.Settings)
+					column("settings-right", d.SettingsRight)
+				})
 			})
 		}
 	})
