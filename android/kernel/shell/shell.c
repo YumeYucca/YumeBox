@@ -271,7 +271,7 @@ static bool read_preview_setup(int fd, uint8_t **config, size_t *config_len) {
 static bool read_config_file(const char *path, uint8_t **config, size_t *config_len) {
     *config = NULL;
     *config_len = 0;
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    int fd = strcmp(path, "-") == 0 ? dup(STDIN_FILENO) : open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
         return false;
     }

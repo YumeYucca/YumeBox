@@ -22,7 +22,7 @@ updates:
           - "*"
 
   - package-ecosystem: cargo
-    directory: /android/lib/native/rust
+    directory: /override/rust
     schedule:
       interval: weekly
     open-pull-requests-limit: 10

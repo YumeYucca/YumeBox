@@ -58,6 +58,7 @@ class VpnTunTransport(
         log.i(RuntimeLog.Type.Transport, "start begin")
         core.startVpn(
             config = runtime.config,
+            configBytes = runtime.configBytes,
             profileDir = runtime.spec.profileDir,
             controlChannel = settings.controlChannel.value,
             passthrough = runtime.spec.passthrough,

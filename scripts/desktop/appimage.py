@@ -33,7 +33,7 @@ def package(folder, arch, version):
         app = work / 'AppDir'
         with tarfile.open(folder / (stem + '.tar.gz')) as archive:
             archive.extractall(app, filter='data')
-        for name in ('yumebox', 'mihomo-alpha'):
+        for name in ('yumebox', 'mihomo-alpha', 'override', 'profile-yaml'):
             if not os.access(app / name, os.X_OK):
                 raise ValueError(f'Missing Linux executable: {name}')
         for name in ('yumebox.png', 'yumebox.desktop'):

@@ -1,0 +1,38 @@
+[package]
+name = "override"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "override"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "override"
+path = "src/main.rs"
+
+[dependencies]
+age = { version = "0.13", features = ["armor"] }
+# Track Boa main until its Map/Set GC finalizer fix is published in a crates.io release.
+boa_engine = { git = "https://github.com/boa-dev/boa.git", branch = "main", features = ["jsvalue-enum"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+sha2 = "0.11"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+
+[dev-dependencies]
+serde_yaml = "0.9"
+
+[profile.release]
+# This compiler spends its time parsing and rewriting large YAML trees. Optimize for startup
+# throughput rather than APK footprint; packaging can compress the resulting shared object.
+opt-level = 3
+lto = "fat"
+panic = "abort"
+codegen-units = 1
+debug = false
+incremental = false
+overflow-checks = false
+debug-assertions = false

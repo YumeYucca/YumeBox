@@ -25,6 +25,7 @@ import zipfile
 from xml.etree import ElementTree
 
 import alpha
+import override_tools
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import geo
@@ -153,7 +154,7 @@ def pin_pkg(package):
 
 def windows_payload(output, arch, config):
     folder = output / f'windows-{arch}'
-    programs = [config['name'] + '.exe', alpha.binary_name('windows')]
+    programs = [config['name'] + '.exe', alpha.binary_name('windows'), *override_tools.binary_names('windows')]
     files = programs + ['LICENSE'] + ['geo/' + name for name in geo.ASSETS]
     files.extend('licenses/' + path.name for path in sorted((ROOT / 'resources/licenses').glob('*.txt')))
     for name in programs:
@@ -463,6 +464,7 @@ def dev_build(host, watch):
     destination = output / kernel.name
     shutil.copy2(kernel, destination)
     destination.chmod(0o755)
+    override_tools.build(system, arch, output, host)
     if system == 'darwin':
         helper = build_network_helper(arch)
         shutil.copy2(helper, output / helper.name)
@@ -510,6 +512,8 @@ def stage_app(stage, builds, config):
             shutil.copy2(ROOT / 'build/geo' / name, target / 'geo' / name)
         kernel = paths['kernel']
         shutil.copy2(kernel, target / kernel.name)
+        for helper in paths['override']:
+            shutil.copy2(helper, target / helper.name)
         if system == 'darwin':
             shutil.copy2(paths['network'], target / 'yumebox-network')
 
@@ -567,7 +571,11 @@ def main():
     geo.ensure(ROOT / 'build/geo')
     builds = {}
     for system, arch in arches:
-        entry = {'kernel': alpha.build(system, arch, ROOT / 'build' / f'{system}-{arch}', host=host)}
+        cached = ROOT / 'build' / f'{system}-{arch}'
+        entry = {
+            'kernel': alpha.build(system, arch, cached, host=host),
+            'override': override_tools.build(system, arch, cached, host),
+        }
         if system == 'darwin':
             entry['network'] = build_network_helper(arch)
         builds[(system, arch)] = entry

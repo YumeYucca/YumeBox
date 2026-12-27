@@ -52,13 +52,13 @@ jobs:
           path: |
             ~/go/pkg/mod
             android/build/go-cache
-          key: android-go-1.27-${{ matrix.component }}-${{ hashFiles('android/kernel/adapters/mihomo/go.sum', 'android/lib/native/yaml/go.sum', 'android/kernel/patches/**', 'android/kernel.properties') }}
+          key: android-go-1.27-${{ matrix.component }}-${{ hashFiles('android/kernel/adapters/mihomo/go.sum', 'override/yaml/go.sum', 'override/mihomo.json', 'android/kernel/patches/**', 'android/kernel.properties') }}
           restore-keys: android-go-1.27-
       - name: Build Mihomo Alpha and PIE shells
         if: matrix.component == 'core'
         run: |
           for patch in kernel/patches/go-stdlib/*.patch; do patch -d "$(go env GOROOT)" -p1 < "$patch"; done
-          python3 ../scripts/android/sync_kernel.py alpha
+          python3 ../scripts/android/sync_kernel.py alpha --bundled
           python3 ../scripts/android/native-build.py --core --channel alpha
           test -s build/native/kernels/alpha/core-version.properties
           test -s build/native/kernels/alpha/kernel.properties
@@ -78,8 +78,8 @@ jobs:
             ~/.cargo/bin/cargo-ndk
             ~/.cargo/registry
             ~/.cargo/git/db
-            android/lib/native/rust/target
-          key: android-rust-${{ env.RUST_NIGHTLY }}-${{ steps.ndk.outputs.version }}-${{ hashFiles('android/lib/native/rust/Cargo.lock') }}
+            override/rust/target
+          key: android-rust-${{ env.RUST_NIGHTLY }}-${{ steps.ndk.outputs.version }}-${{ hashFiles('override/rust/Cargo.lock') }}
           restore-keys: android-rust-${{ env.RUST_NIGHTLY }}-${{ steps.ndk.outputs.version }}-
       - name: Build override compiler, loader and compatibility bridge
         if: matrix.component == 'runtime'

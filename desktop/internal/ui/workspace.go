@@ -254,7 +254,9 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 		return nil, fmt.Errorf("迁移内核工作目录失败: %w", err)
 	}
 	coreSupervisor := service.NewSupervisor(local, serviceManager)
-	core := engine.New(config.New(db.RootDir(), kernelDir), coreSupervisor, host, kernel.Manager{}, db.RootDir(), kernelDir)
+	compiler := config.New(db.RootDir(), kernelDir)
+	compiler.OverrideAssets = assets
+	core := engine.New(compiler, coreSupervisor, host, kernel.Manager{}, db.RootDir(), kernelDir)
 	secretSvc := secrets.New(mygoadapter.Vault{})
 	remoteSecret := cfg.ControllerSecret
 	secretLoaded := ""

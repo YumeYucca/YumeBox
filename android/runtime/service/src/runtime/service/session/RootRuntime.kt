@@ -95,6 +95,7 @@ class RootRuntime(
                         config,
                         profileUuid = spec.profileUuid,
                         managedTun = managedTun,
+                        sensitive = spec.ageSecretKey != null,
                         controlChannel = settings.controlChannel.value,
                         passthrough = spec.passthrough,
                     )

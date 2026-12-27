@@ -26,8 +26,20 @@ def android(args):
     project = ROOT / 'android'
     tools = ROOT / 'scripts/android'
     if not args.prepared:
-        if not (project / 'kernel/sources/mihomo/go.mod').is_file():
-            subprocess.run([sys.executable, tools / 'sync_kernel.py', 'alpha'], cwd=project, check=True)
+        from desktop import alpha
+
+        source = project / 'kernel/sources/mihomo'
+        if not (source / 'go.mod').is_file():
+            subprocess.run([sys.executable, tools / 'sync_kernel.py', 'alpha', '--bundled'],
+                           cwd=project, check=True)
+        actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=source, text=True).strip()
+        if actual != alpha.REV:
+            raise ValueError('Bundled Android builds require the pinned Alpha revision. '
+                             'Run scripts/android/sync_kernel.py alpha --bundled after preserving local kernel edits.')
+        selected = subprocess.check_output(['go', 'list', '-mod=readonly', '-m', alpha.YAML_MODULE],
+                                           cwd=project / 'kernel/adapters/mihomo', text=True).strip()
+        if selected != f"{alpha.YAML_MODULE} {alpha.LOCK['yamlVersion']}":
+            raise ValueError(f'Unexpected Android Mihomo YAML module: {selected}')
         subprocess.run([sys.executable, tools / 'native-build.py', '--all', '--channel', 'alpha'], cwd=project, check=True)
     version = current()
     gradle = ['cmd.exe', '/d', '/c', 'gradlew.bat'] if os.name == 'nt' else ['sh', './gradlew']

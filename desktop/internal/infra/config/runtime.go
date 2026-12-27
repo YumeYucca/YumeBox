@@ -116,7 +116,7 @@ func RuntimeNetwork(cfg map[string]any) (int, bool, error) {
 		return 0, false, errors.New("混合端口超出范围")
 	}
 	tun, _ := cfg["tun"].(map[string]any)
-	return port, tun["enable"] == true, nil
+	return port, nativeEnabled(tun["enable"]), nil
 }
 
 // Both launch paths reserve the unauthenticated local IPC endpoint. Fail

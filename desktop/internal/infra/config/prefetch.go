@@ -67,7 +67,7 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 			if via, _ := item["proxy"].(string); via != "" && via != "DIRECT" {
 				continue
 			}
-			path, _ := item["path"].(string)
+			path := providerPath(item["path"])
 			dest, err := providerDest(home, path)
 			if err != nil {
 				continue

@@ -30,6 +30,7 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/override"
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 	"github.com/metacubex/age"
 	"github.com/metacubex/age/armor"
@@ -39,11 +40,12 @@ import (
 // Compiler translates a profile and settings into a validated kernel launch
 // specification. It also owns config inspection and provider prefetching.
 type Compiler struct {
-	Root, Assets string
+	Root, Assets   string
+	OverrideAssets string
 }
 
 func New(root, assets string) *Compiler {
-	return &Compiler{Root: root, Assets: assets}
+	return &Compiler{Root: root, Assets: assets, OverrideAssets: assets}
 }
 
 func decodeSource(p profile.Profile, key string) ([]byte, error) {
@@ -150,7 +152,11 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
-	raw, fields, err := compileDocument(source, settings, p.Encrypted())
+	overlaid, err := override.ApplyNative(ctx, c.OverrideAssets, source, settings.DefaultOverride, p.Encrypted())
+	if err != nil {
+		return model.CoreSpec{}, err
+	}
+	raw, fields, err := compileDocument(overlaid, settings, p.Encrypted())
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
@@ -207,7 +213,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		return model.CoreSpec{}, errors.New("内核校验失败，请检查节点、规则与 Provider")
 	}
 	state := model.State{
-		SkipSelectionRestore: fields.Profile.StoreSelected == false,
+		SkipSelectionRestore: fields.Profile.StoreSelected != nil && !*fields.Profile.StoreSelected,
 		Kernel:               branch, Phase: model.StartingPhase, ProfileID: p.ID,
 		Endpoint: kernel.Endpoint(), Port: port, MixedHost: MixedHost(cfg),
 		HTTPPort: fields.HTTPPort, SOCKSPort: fields.SOCKSPort,

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -65,7 +66,7 @@ def update_kernel_properties(
     print(f"Updated kernel.properties -> repo={repo_url} branch={branch} dir={source_dir}")
 
 
-def sync_repo(project_root: Path, repo_url: str, branch: str, relative_dir: str) -> Path:
+def sync_repo(project_root: Path, repo_url: str, branch: str, relative_dir: str, revision: str | None = None) -> Path:
     target_dir = project_root / relative_dir
     staging_dir = target_dir.with_name(f"{target_dir.name}.sync.{os.getpid()}")
     if staging_dir.exists():
@@ -73,7 +74,13 @@ def sync_repo(project_root: Path, repo_url: str, branch: str, relative_dir: str)
     print(f"Cloning {repo_url} (branch {branch}) -> {staging_dir}")
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     try:
-        run(["git", "clone", "--depth=1", "--branch", branch, "--single-branch", repo_url, str(staging_dir)])
+        if revision is None:
+            run(["git", "clone", "--depth=1", "--branch", branch, "--single-branch", repo_url, str(staging_dir)])
+        else:
+            run(["git", "init", "--quiet", str(staging_dir)])
+            run(["git", "remote", "add", "origin", repo_url], staging_dir)
+            run(["git", "fetch", "--depth=1", "origin", revision], staging_dir)
+            run(["git", "checkout", "--detach", "--quiet", revision], staging_dir)
     except BaseException:
         shutil.rmtree(staging_dir, onerror=remove_readonly)
         raise
@@ -117,15 +124,19 @@ def main() -> int:
     channels = load_channels(project_root)
     parser = argparse.ArgumentParser(description="Synchronize the selected kernel source")
     parser.add_argument("channel", help=f"Channel id from kernel/channels.json ({', '.join(channels)})")
+    parser.add_argument("--bundled", action="store_true", help="use the shared packaged Mihomo Alpha baseline")
     args = parser.parse_args()
     channel = channels.get(args.channel.lower())
     if channel is None:
         parser.error(f"Unknown channel '{args.channel}'. Available: {', '.join(channels)}")
+    if args.bundled and args.channel.lower() != "alpha":
+        parser.error("--bundled requires the alpha channel")
+    lock = json.loads((project_root.parent / "override/mihomo.json").read_text(encoding="utf-8")) if args.bundled else None
     runtime = channel.get("runtime", "mihomo")
     source_dir = channel.get("sourceDir") or f"kernel/sources/{runtime}"
     repo_url = channel["repository"]
     branch = channel["ref"]
-    synced_dir = sync_repo(project_root, repo_url, branch, source_dir)
+    synced_dir = sync_repo(project_root, repo_url, branch, source_dir, lock["revision"] if lock else None)
     if runtime == "mihomo":
         update_kernel_properties(
             project_root / "kernel.properties",
@@ -136,7 +147,18 @@ def main() -> int:
             suffix=channel.get("suffix") or None,
         )
         run_tidy(synced_dir)
-        run_tidy(project_root / "kernel/adapters/mihomo")
+        adapter = project_root / "kernel/adapters/mihomo"
+        module = "go.yaml.in/yaml/v3"
+        if lock:
+            run(["go", "mod", "edit", f"-require={module}@{lock['yamlVersion']}"], adapter)
+        run_tidy(adapter)
+        if lock:
+            selected = subprocess.check_output(["go", "list", "-mod=readonly", "-m", module], cwd=adapter,
+                                               text=True).strip()
+            if selected != f"{module} {lock['yamlVersion']}":
+                raise RuntimeError(f"Unexpected bundled Mihomo YAML module: {selected}")
+            run(["go", "run", "./internal/genschema", "-check", str(synced_dir / "config/config.go")],
+                project_root.parent / "override/yaml")
     print(f"Done: selected {channel['id']} ({runtime}) -> {source_dir}")
     return 0
 

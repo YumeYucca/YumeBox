@@ -25,7 +25,6 @@ import (
 	"slices"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
-	"github.com/YumeYucca/YumeBox/desktop/internal/override"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -33,16 +32,16 @@ import (
 // provider staging. Rules, proxy groups and other kernel data stay opaque.
 type runtimeFields struct {
 	Launch         model.LaunchSettings `yaml:",inline"`
-	Port           any                  `yaml:"mixed-port"`
+	Port           int                  `yaml:"mixed-port"`
 	HTTPPort       int                  `yaml:"port"`
 	SOCKSPort      int                  `yaml:"socks-port"`
-	Unix           any                  `yaml:"external-controller-unix"`
-	Pipe           any                  `yaml:"external-controller-pipe"`
+	Unix           string               `yaml:"external-controller-unix"`
+	Pipe           string               `yaml:"external-controller-pipe"`
 	Proxies        []any                `yaml:"proxies"`
 	ProxyProviders map[string]any       `yaml:"proxy-providers"`
 	RuleProviders  map[string]any       `yaml:"rule-providers"`
 	Profile        struct {
-		StoreSelected any `yaml:"store-selected"`
+		StoreSelected *bool `yaml:"store-selected"`
 	} `yaml:"profile"`
 }
 
@@ -77,10 +76,6 @@ func readFields(raw []byte, encrypted bool) (runtimeFields, error) {
 // The source is the launch payload. Only effective overrides require a
 // new document. Keep the rollback snapshot independent of the editor.
 func compileDocument(source []byte, settings model.Settings, encrypted bool) ([]byte, runtimeFields, error) {
-	source, err := override.Apply(source, settings.DefaultOverride)
-	if err != nil {
-		return nil, runtimeFields{}, err
-	}
 	if settings.Overrides == (model.Overrides{}) {
 		f, err := readFields(source, encrypted)
 		if err != nil {
@@ -97,7 +92,7 @@ func compileDocument(source []byte, settings model.Settings, encrypted bool) ([]
 	if err := doc.Decode(&f); err != nil {
 		return nil, f, yamlError(err, encrypted)
 	}
-	patch, err := overrideFields(settings, f.Launch.Tun["enable"] == true)
+	patch, err := overrideFields(settings, nativeEnabled(f.Launch.Tun["enable"]))
 	if err != nil {
 		return nil, f, err
 	}
@@ -121,6 +116,18 @@ func yamlError(err error, encrypted bool) error {
 		return errors.New("无法解析配置 YAML")
 	}
 	return fmt.Errorf("无法解析配置 YAML · %w", err)
+}
+
+func nativeEnabled(value any) bool {
+	if enabled, ok := value.(bool); ok {
+		return enabled
+	}
+	if value, ok := value.(string); ok {
+		node := yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
+		var enabled bool
+		return node.Decode(&enabled) == nil && enabled
+	}
+	return false
 }
 
 // Edit nodes instead of decoding every scalar into Go values. In particular
