@@ -9,8 +9,6 @@
 
 **[Download](https://yumebox.yumeyuka.moe/en/download)** · [Install & update](https://yumebox.yumeyuka.moe/en/guide/install) · [Changelog](https://yumebox.yumeyuka.moe/en/update/history) · [OpenWrt](openwrt/README.md)
 
-[21,000+ APK downloads on GitHub](https://github.com/YumeYucca/YumeBox/releases) · [APK build attestations](https://github.com/YumeYucca/YumeBox/attestations)
-
 **English** · [简体中文](docs/README_ZH.md) · [日本語](docs/README_JA.md) · [Русский](docs/README_RU.md)
 
 </div>

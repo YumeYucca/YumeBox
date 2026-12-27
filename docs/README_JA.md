@@ -9,8 +9,6 @@
 
 **[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [インストールと更新](https://yumebox.yumeyuka.moe/ja/guide/install) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history) · [OpenWrt](../openwrt/README.md)
 
-[GitHub で APK を累計 21,000 回以上ダウンロード](https://github.com/YumeYucca/YumeBox/releases) · [APK のビルド来歴証明](https://github.com/YumeYucca/YumeBox/attestations)
-
 [English](../README.md) · [简体中文](README_ZH.md) · **日本語** · [Русский](README_RU.md)
 
 </div>
