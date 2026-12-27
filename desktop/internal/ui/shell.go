@@ -71,7 +71,7 @@ type Dashboard struct {
 
 	native        *workspace
 	Browser       func() *Browser
-	Problem       func() string
+	Problem       func() (message string, dismiss func())
 	Settings      func()
 	SettingsRight func()
 	Offline       func(string)
@@ -98,18 +98,12 @@ func (d Dashboard) Mount() ui.Element {
 	panes.Children(func() {
 		windowPane(pal).Style(style.MarginLeft(paneGap), style.Basis(0)).Children(func() {
 			d.header(pal, active)
-			if d.Problem != nil {
-				banner(d.Problem, pal.danger)
-			}
 			ui.DynamicOn(active.Get, func(a *workspace) {
-				if a != nil {
-					if a.browser != nil {
-						ui.OnCleanup(func() { selected.Set(nil) })
-						a.watchBrowser()
-						banner(a.browser.stale.Get, pal.attention)
-					}
-					a.dashboardFeedback(pal)
+				if a != nil && a.browser != nil {
+					ui.OnCleanup(func() { selected.Set(nil) })
+					a.watchBrowser()
 				}
+				d.dashboardFeedback(pal, a)
 				d.body(pal, a, selected)
 			})
 		})
@@ -126,20 +120,42 @@ func (d Dashboard) Mount() ui.Element {
 	return panes
 }
 
-func banner(message func() string, color style.Color) {
-	ui.Show(func() bool { return message() != "" }, func() {
-		ui.Text(message).Style(style.TextColor(color), style.Padding(4, pageInset), style.Width(style.Fill))
-	})
-}
-
-func (a *workspace) dashboardFeedback(pal *palette) {
+// Use a single overlay even before the controller has connected. A host
+// failure takes precedence over job feedback and connection freshness.
+func (d *Dashboard) dashboardFeedback(pal *palette, a *workspace) {
+	var stale *Signal[string]
+	if a != nil && a.browser != nil {
+		// Dismissing the warning must not unlock actions on stale connections.
+		stale = NewSignal("")
+		ui.Watch(a.browser.stale.Get, func(message, _ string) { stale.Set(message) })
+	}
 	ui.Dynamic(func() {
-		message, danger, label, dismiss := a.feedbackMessage(^taskScope(0))
-		if message == "" || (a.browser == nil && a.profileDialogOpen.Get()) {
+		if a != nil && a.browser == nil && a.profileDialogOpen.Get() {
 			return
 		}
-		// Progress and notices must not move the rows under the pointer.
-		ui.Row().Style(style.Position(style.Absolute), style.Bottom(pageInset), style.Left(pageInset), style.Right(pageInset), style.Justify(style.Center), style.ZIndex(2)).Children(func() { a.feedback(pal, message, danger, label, dismiss) })
+		var message string
+		var dismiss func()
+		label, dot := "关闭", pal.danger
+		if d.Problem != nil {
+			message, dismiss = d.Problem()
+		}
+		if message == "" && a != nil {
+			var danger bool
+			message, danger, label, dismiss = a.feedbackMessage(^taskScope(0))
+			if !danger {
+				dot = pal.textMuted
+			}
+		}
+		if message == "" && stale != nil {
+			message, label, dot = stale.Get(), "关闭", pal.attention
+			dismiss = func() { stale.Set("") }
+		}
+		if message == "" {
+			return
+		}
+		ui.Row().Style(style.Position(style.Absolute), style.Bottom(pageInset), style.Left(pageInset), style.Right(pageInset), style.Justify(style.Center), style.ZIndex(2)).Children(func() {
+			feedbackBubble(pal, message, dot, d.Tr(label), dismiss)
+		})
 	})
 }
 
@@ -286,11 +302,16 @@ func (a *workspace) feedback(pal *palette, message string, danger bool, label st
 	if danger {
 		dot = pal.danger
 	}
+	feedbackBubble(pal, message, dot, a.tr(label), dismiss)
+}
+
+func feedbackBubble(pal *palette, message string, dot style.Color, label string, dismiss func()) {
 	h := max(26, fontPx(20)+6)
-	floating(ui.Row().Style(style.Height(h), style.Padding(0, 4, 0, 10), style.MaxWidth(420), style.Radius(h/2), style.TextColor(pal.text), style.Align(style.Center), style.Gap(6)), pal).Children(func() {
+	width := func() float32 { return min(420, dashboard.ContentWidth()) }
+	floating(ui.Row().Style(style.MinHeight(h), style.Padding(4, 4, 4, 10), style.MaxWidth(width), style.Radius(h/2), style.TextColor(pal.text), style.Align(style.Center), style.Gap(6)), pal).Children(func() {
 		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), style.NoShrink(true))
-		ui.Text(message).Style(style.FontSize(fontPx(12)), style.TextColor(pal.textMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(message)
-		closeBtn := roundButton(pal, "feedback-close", a.tr(label)).Style(style.Width(18), style.Height(18), style.Radius(9))
+		ui.Text(message).Style(style.FontSize(fontPx(12)), style.TextColor(pal.textMuted), style.MaxLines(5), style.Ellipsis("…"), style.MinWidth(0)).TooltipTruncated()
+		closeBtn := roundButton(pal, "feedback-close", label).Style(style.Width(18), style.Height(18), style.Radius(9), style.NoShrink(true))
 		closeBtn.Children(func() { ui.Icon(closeIcon).Style(style.Width(11), style.Height(11)) })
 		closeBtn.OnClick(dismiss)
 	})

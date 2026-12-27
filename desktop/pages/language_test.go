@@ -97,9 +97,16 @@ func TestPanelErrorFollowsLanguage(t *testing.T) {
 	defer v.Close()
 	panelClick(t, v, "Connect")
 	awaitPanelText(t, v, "Controller returned HTTP 502")
+	if box, ok := v.Find("Controller returned HTTP 502"); !ok || box.Y < 740 {
+		t.Fatalf("disconnected feedback not at bottom: %+v", box)
+	}
 	l.choice.Set("ZhHant")
 	v.Advance(time.Second)
 	awaitPanelText(t, v, "控制器傳回 HTTP 502")
+	panelClick(t, v, "關閉")
+	if _, ok := v.Find("控制器傳回 HTTP 502"); ok {
+		t.Fatal("controller error still visible after dismissal")
+	}
 }
 
 func TestWebLanguageSwitchKeepsSession(t *testing.T) {

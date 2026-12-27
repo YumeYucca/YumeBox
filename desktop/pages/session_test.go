@@ -192,6 +192,56 @@ func clickSetting(t *testing.T, v *ui.Tester, name string) {
 	t.Fatalf("missing setting %s", name)
 }
 
+func TestRouterFailureFloatsAboveSettings(t *testing.T) {
+	const problem = "请填写 TProxy 端口，或在配置中指定 tproxy-port。"
+	var applies int
+	host := &Router{Call: func(action string, _ Settings, done func(*RouterStatus, bool)) {
+		switch action {
+		case "status":
+			done(&RouterStatus{Writable: true, Configured: true}, false)
+		case "save":
+			applies++
+			done(&RouterStatus{Problem: problem}, true)
+		default:
+			t.Fatal(action)
+		}
+	}}
+	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1280, 860)
+	defer v.Close()
+	awaitPanelText(t, v, "启动")
+	panelClick(t, v, "首页")
+	panelClick(t, v, "设置")
+	v.Advance(time.Second)
+	before, ok := v.Find("启用透明代理")
+	if !ok {
+		t.Fatal("missing transparent proxy setting")
+	}
+	clickSetting(t, v, "启用透明代理")
+	v.Key(0, ui.KeyDown)
+	v.Key(0, ui.KeyEnter)
+	awaitPanelText(t, v, problem)
+	if after, _ := v.Find("启用透明代理"); after != before {
+		t.Fatalf("error moved form: %+v -> %+v", before, after)
+	}
+	for _, width := range []float32{1280, 390, 320} {
+		v.Resize(width, 860)
+		v.Advance(time.Second)
+		box, ok := v.Find(problem)
+		close, found := v.Find("关闭")
+		if !ok || !found || box.Y < 750 || box.Y+box.H > 840 || box.X < 18 ||
+			close.X+close.W > width-18 || box.X+box.W > close.X || math.Abs(float64(box.X+close.X+close.W-width)) > 32 {
+			t.Fatalf("width %.0f: misplaced feedback: message %+v close %+v", width, box, close)
+		}
+		if width == 320 && box.H < 24 {
+			t.Fatalf("expected wrapped message, got %+v", box)
+		}
+	}
+	panelClick(t, v, "关闭")
+	if _, ok := v.Find(problem); ok || applies != 1 {
+		t.Fatalf("dismissal left error visible or reapplied settings: %d", applies)
+	}
+}
+
 func TestRouterTunnelSettings(t *testing.T) {
 	current := Settings{
 		Tun: "1", LAN: "auto", Stack: "mixed", Device: "yb0", MTU: "1400", StrictRoute: "0",

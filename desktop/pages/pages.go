@@ -74,14 +74,41 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		a := current.Get()
 		return a != nil && (a.busy.Get() || a.monitor.Busy())
 	}
-	problem := func() string {
-		if router != nil && router.failure.Get() != "" {
-			return tr(router.failure.Get())
-		}
+	controllerProblem := func() string {
 		if a := current.Get(); a != nil {
 			return controller.Message(a.err.Get(), tr)
 		}
 		return tr(invalid.Get())
+	}
+	problem := func() (string, func()) {
+		if router != nil {
+			// Profile dialogs already display their own validation errors.
+			if router.editor.Get() != nil {
+				return "", nil
+			}
+			if msg := router.failure.Get(); msg != "" {
+				return tr(msg), func() {
+					if router.failure.Peek() == msg {
+						router.failure.Set("")
+					}
+				}
+			}
+		}
+		msg := controllerProblem()
+		if msg == "" {
+			return "", nil
+		}
+		session := current.Peek()
+		return msg, func() {
+			if current.Peek() != session || controllerProblem() != msg {
+				return
+			}
+			if session != nil {
+				session.err.Set(nil)
+			} else {
+				invalid.Set("")
+			}
+		}
 	}
 	cancel := func() {
 		if a := current.Peek(); a != nil {
@@ -135,7 +162,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		return a != nil && a.data.Get() != nil
 	})
 
-	ui.Watch(problem, func(msg, _ string) {
+	ui.Watch(controllerProblem, func(msg, _ string) {
 		if router == nil && msg != "" && !online.Get() {
 			pageName.Set("配置")
 		}
@@ -172,7 +199,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 	pal := dashboard.Colors(ui.Current().Theme().Dark)
 
 	home := dashboard.Home{
-		Platform: platform, Tr: tr, PaneWidth: dashboard.PaneWidth, Online: online.Get, Configure: configure, Problem: problem, Data: data, Metrics: metrics,
+		Platform: platform, Tr: tr, PaneWidth: dashboard.PaneWidth, Online: online.Get, Configure: configure, Problem: controllerProblem, Data: data, Metrics: metrics,
 		Route: func() dashboard.Route {
 			if a := confirmed.Get(); a != nil {
 				return dashboard.CurrentRoute(data.Get(), a.group.Get())

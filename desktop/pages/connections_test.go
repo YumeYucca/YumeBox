@@ -270,7 +270,18 @@ func TestConnectionsPageGuardsCloseAgainstCurrentSnapshot(t *testing.T) {
 	panelClick(t, view, "new.example")
 	a.pollError.Set("连接数据已过期：获取失败")
 	view.Advance(150 * time.Millisecond)
-	connectionTestFind(t, view, "连接数据已过期：获取失败")
+	warning := connectionTestFind(t, view, "连接数据已过期：获取失败")
+	// The inspector occupies its own pane below the list.
+	details := connectionTestFind(t, view, "连接详情")
+	if gap := details.Y - warning.Y - warning.H; gap < 0 || gap > 60 {
+		t.Fatalf("warning should float at the bottom of the list: %+v, details: %+v", warning, details)
+	}
+	assertNoDelete(connectionTestFind(t, view, "打断连接"))
+	panelClick(t, view, "关闭")
+	connectionTestAbsent(t, view, "连接数据已过期：获取失败")
+	if a.pollError.Peek() == "" {
+		t.Fatal("dismissing the warning marked the snapshot as fresh")
+	}
 	assertNoDelete(connectionTestFind(t, view, "打断连接"))
 	a.pollError.Set("")
 	view.Advance(150 * time.Millisecond)
