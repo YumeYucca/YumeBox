@@ -4,7 +4,6 @@ import { HomeIcon } from "/snippets/HomeIcon.jsx";
 import { DownloadTables } from "/snippets/DownloadTables.jsx";
 
 export const YumeDownload = ({ locale, copy, tables = false, children }) => {
-  const repo = "https://github.com/YumeYucca/YumeBox";
   const [os, setOS] = useState("");
   const [arch, setArch] = useState("");
   const [linuxFormat, setLinuxFormat] = useState("AppImage");
@@ -13,7 +12,6 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   const nightly = target === "pre-release";
   const pinned = target && !nightly && target !== "latest";
   const query = nightly ? "?channel=nightly" : "?channel=stable" + (pinned ? "&tag=" + target : "");
-  const releaseUrl = repo + "/releases/" + (target && target !== "latest" ? "tag/" + target : "latest");
   const basePath = locale === "zh-Hans" ? "" : "/" + locale;
   const allPackages = basePath + "/guide/download" + query;
   const installGuide = basePath + "/guide/install";
@@ -149,13 +147,9 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
       <main className="download">
         <section className="wrapper download-head">
           <h1 className="display">{copy.heading}</h1>
-          <p className="lead lead--center">{nightly ? copy.nightlyLead : copy.lead}</p>
           <div className="download-head__version">
-            <a href={releaseUrl}>{pinned ? target : copy.releases}</a>
             <a href={allPackages}>{copy.more}</a>
-            <a href={installGuide}>{copy.guide}</a>
-            <button className="channel-switch" onClick={() => switchChannel(other)}>{copy[other]}</button>
-            {pinned && <button onClick={() => switchChannel("stable")}>{copy.latest}</button>}
+            <button type="button" onClick={() => switchChannel(other)}>{copy[other]}</button>
           </div>
           {current?.error && <p role="alert">{copy.catalogError}</p>}
         </section>

@@ -744,21 +744,10 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 .yb-site .hero .actions { margin-top: 12px; }
 .yb-site .hero .button { min-height: 42px; padding-inline: 18px; font-size: 15px; }
 
-.yb-site .download-head .lead {
-  color: var(--text);
-  font-size: 17px;
-  line-height: 1.65;
-  text-wrap: pretty;
-}
-.yb-site:lang(zh) .download-head .lead,
 .yb-site:lang(zh) .platform p {
   font-weight: 350;
   line-height: 1.75;
   letter-spacing: .015em;
-}
-.yb-site:lang(zh) .download-head .lead {
-  word-break: keep-all;
-  text-wrap: balance;
 }
 
 .yb-site .hero__art {
@@ -1093,12 +1082,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 .yb-site .download-head__version :is(a, button) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.yb-site .download-head__version :is(a, button):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
