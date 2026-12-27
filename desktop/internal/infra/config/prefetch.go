@@ -30,6 +30,7 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
+	"go.yaml.in/yaml/v3"
 )
 
 type providerJob struct {
@@ -48,13 +49,15 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 		return report, errors.New("配置 ID 无效")
 	}
 	home := ProfileHome(c.Root, p.ID)
-	cfg, err := parseProfileYAML(p.Content, false)
-	if err != nil {
-		return report, err
+	var providers struct {
+		Proxies map[string]any `yaml:"proxy-providers"`
+		Rules   map[string]any `yaml:"rule-providers"`
+	}
+	if err := yaml.Unmarshal(p.Content, &providers); err != nil {
+		return report, yamlError(err, false)
 	}
 	jobs := []providerJob{}
-	for _, field := range []string{"proxy-providers", "rule-providers"} {
-		entries, _ := cfg[field].(map[string]any)
+	for _, entries := range []map[string]any{providers.Proxies, providers.Rules} {
 		for _, raw := range entries {
 			item, ok := raw.(map[string]any)
 			kind, _ := item["type"].(string)

@@ -26,7 +26,82 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/metacubex/age"
 )
+
+func TestSourceBytesSurviveCompilation(t *testing.T) {
+	const yaml = "\xef\xbb\xbf# 原文\r\n---\r\nmode: 'rule'  # keep\r\nsecret: 00123\r\nrules: &rs ['MATCH,DIRECT']"
+	for _, o := range []model.Overrides{{}, {Tunnel: true}, {Mode: true}} {
+		cfg := model.Defaults()
+		cfg.Overrides = o
+		src := []byte(yaml)
+		out, f, err := compileDocument(src, cfg, false)
+		if err != nil || string(out) != yaml || f.Launch.Secret != "00123" {
+			t.Fatalf("disabled or dormant override changed source: %v", err)
+		}
+		src[0] = 'x'
+		if string(out) != yaml {
+			t.Fatal("rollback bytes alias a mutable editor buffer")
+		}
+	}
+}
+
+func TestAgePassesDecryptedYAMLWithoutReencoding(t *testing.T) {
+	id, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var encrypted bytes.Buffer
+	w, err := age.Encrypt(&encrypted, id.Recipient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := []byte("# encrypted\r\nmode: 'rule'\r\nsecret: '00042'")
+	if _, err := w.Write(raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	source, err := decodeSource(model.Profile{Content: encrypted.Bytes()}, id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := compileDocument(source, model.Defaults(), true)
+	if err != nil || !bytes.Equal(out, raw) {
+		t.Fatal("decrypted bytes changed")
+	}
+	if _, _, err := compileDocument([]byte("secret: [bad-key"), model.Defaults(), true); err == nil || err.Error() != "无法解析配置 YAML" {
+		t.Fatal("encrypted input was not redacted")
+	}
+}
+
+func TestOverrideDoesNotChangeAliasConsumers(t *testing.T) {
+	for _, source := range []string{
+		"base: &net {enable: false, mtu: 1440}\ntun: *net\nother: *net\n",
+		"tun: &net {enable: false, mtu: 1440}\nother: *net\n",
+		"base: &net {enable: false, mtu: 1440}\ntun: {<<: *net}\nother: *net\n",
+		"base: &profile {tun: &net {enable: false, mtu: 1440}}\n<<: *profile\nother: *net\n",
+	} {
+		raw := []byte(source + "mixed-port: &port 8123\nport: *port\ncopy: *port\nsecret: 000123\n")
+		s := model.Defaults()
+		s.Network = model.Tun
+		s.Overrides = model.Overrides{Tun: true, Port: true}
+		body, f, err := compileDocument(raw, s, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := parseProfileYAML(body, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.Port != s.Port || f.Launch.Tun["enable"] != true || f.Launch.Tun["mtu"] != 1440 ||
+			f.Launch.Secret != "000123" || doc["other"].(map[string]any)["enable"] != false ||
+			doc["port"] != 8123 || doc["copy"] != 8123 {
+			t.Fatal("overriding one YAML key modified a different consumer")
+		}
+	}
+}
 
 func TestInheritProfileWithoutOverrides(t *testing.T) {
 	raw := []byte(`external-controller: 0.0.0.0:9090
@@ -54,17 +129,15 @@ rule-providers:
   online: {type: http, url: https://example.org/rules, path: ./lists/remote.yaml}
   implicit: {type: http, url: https://example.org/auto}
 `)
-	cfg, err := parseProfileYAML(raw, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	before, _ := json.Marshal(cfg)
 	s := model.Defaults()
 	s.RoutingMode = "global"
 	s.Port = 9999
-	if err := PrepareConfig(cfg, s); err != nil {
+	original := bytes.Clone(raw)
+	body, fields, err := compileDocument(raw, s, false)
+	if err != nil {
 		t.Fatal(err)
 	}
+	cfg := fields.values()
 	home := t.TempDir()
 	p := model.Profile{Files: map[string][]byte{"rules/a.yaml": []byte("payload: []")}}
 	if err := stageProviders(home, p, cfg); err != nil {
@@ -73,17 +146,26 @@ rule-providers:
 	if body, err := os.ReadFile(filepath.Join(home, "rules", "a.yaml")); err != nil || string(body) != "payload: []" {
 		t.Fatal("provider was not staged at its configured path")
 	}
-	after, _ := json.Marshal(cfg)
-	if !bytes.Equal(before, after) {
+	if !bytes.Equal(original, body) || !bytes.Equal(original, raw) {
 		t.Fatal("disabled overrides modified a profile")
 	}
 	if port, tun, err := RuntimeNetwork(cfg); err != nil || port != 7800 || !tun {
 		t.Fatal("runtime did not follow the profile")
 	}
 	s.Overrides = model.Overrides{Port: true, LAN: true, Mode: true, Tun: true}
-	if err := PrepareConfig(cfg, s); err != nil {
-		t.Fatal(err)
+	apply := func() map[string]any {
+		t.Helper()
+		body, _, err := compileDocument(raw, s, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := parseProfileYAML(body, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
 	}
+	cfg = apply()
 	tunnel := cfg["tun"].(map[string]any)
 	if cfg["mixed-port"] != 9999 || cfg["mode"] != "global" || cfg["allow-lan"] != false ||
 		cfg["bind-address"] != "*" || tunnel["enable"] != false || tunnel["mtu"] != 1500 || cfg["ipv6"] != true {
@@ -91,7 +173,8 @@ rule-providers:
 	}
 	s.Network = model.Tun
 	s.Overrides.Tunnel = true
-	if err := PrepareConfig(cfg, s); err != nil || tunnel["stack"] != s.Tunnel.Stack || tunnel["mtu"] != 1500 || tunnel["include-interface"] == nil {
+	tunnel = apply()["tun"].(map[string]any)
+	if tunnel["stack"] != s.Tunnel.Stack || tunnel["mtu"] != 1500 || tunnel["include-interface"] == nil {
 		t.Fatal("TUN options lost inherited fields")
 	}
 }
@@ -160,8 +243,8 @@ func TestProviderFileDeterministic(t *testing.T) {
 }
 
 func TestNoImplicitListeners(t *testing.T) {
-	d := make(map[string]any)
-	if err := PrepareConfig(d, model.Defaults()); err != nil || len(d) != 0 {
+	out, _, err := compileDocument([]byte("{}"), model.Defaults(), false)
+	if err != nil || string(out) != "{}" {
 		t.Fatal("desktop injected listeners or defaults")
 	}
 }

@@ -23,7 +23,39 @@ import (
 	"errors"
 	"io"
 	"testing"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/config"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
+
+func TestServiceValidatesAndForwardsOriginalYAML(t *testing.T) {
+	raw := []byte("# raw\r\ntun: &t {enable: true}\r\nmixed-port: 8171\r\nmode: rule")
+	for _, want := range []request{
+		{Command: cmdLaunch, Spec: &model.CoreSpec{Config: raw, Launch: model.LaunchSettings{Secret: "do-not-serialize"}}},
+		{Command: cmdReload, Config: raw},
+	} {
+		var wire bytes.Buffer
+		if err := writeMessage(&wire, want); err != nil || bytes.Contains(wire.Bytes(), []byte("do-not-serialize")) {
+			t.Fatalf("invalid IPC envelope: %v", err)
+		}
+		var got request
+		if err := readMessage(&wire, &got); err != nil {
+			t.Fatal(err)
+		}
+		body := got.Config
+		if got.Spec != nil {
+			body = got.Spec.Config
+		}
+		fields, err := config.ParseRuntime(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		port, tun, err := config.RuntimeNetwork(fields)
+		if err != nil || port != 8171 || !tun || !bytes.Equal(body, raw) {
+			t.Fatal("service changed the launch or reload payload")
+		}
+	}
+}
 
 func TestReadMessageRejectsTruncatedHugeHeaderAndRoundtrips(t *testing.T) {
 	// Bogus 64 MiB header followed immediately by EOF must fail with UnexpectedEOF

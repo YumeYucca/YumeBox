@@ -188,13 +188,17 @@ func TestCoordinatorSnapshotDoesNotBlockOnPrepare(t *testing.T) {
 }
 
 func TestChangedExternalControllerRequiresRestart(t *testing.T) {
-	for _, key := range []string{"external-controller", "external-controller-cors", "external-controller-tls", "secret", "tls", "external-ui"} {
-		changed, _ := json.Marshal(map[string]string{key: "changed"})
-		if canReload([]byte("{}"), changed) || canReload(changed, []byte("{}")) {
-			t.Fatalf("change to %s ignored on reload", key)
+	base := model.CoreSpec{Config: []byte("mode: direct\n")}
+	for _, fields := range []model.LaunchSettings{
+		{Controller: "127.0.0.1:9090"}, {ControllerCORS: map[string]any{"allow-origins": []string{"*"}}},
+		{ControllerTLS: "127.0.0.1:8443"}, {Secret: "changed"}, {TLS: map[string]any{"certificate": "changed"}}, {UI: "changed"},
+	} {
+		changed := model.CoreSpec{Config: base.Config, Launch: fields}
+		if canReload(base, changed) || canReload(changed, base) {
+			t.Fatal("controller change ignored on reload")
 		}
 	}
-	if canReload([]byte("null"), []byte("{}")) || !canReload([]byte("{}"), []byte(`{"rules":[]}`)) {
+	if canReload(base, model.CoreSpec{Config: []byte{0xff}}) || !canReload(base, model.CoreSpec{Config: []byte("rules: []")}) {
 		t.Fatal("incorrect hot reload decision")
 	}
 }

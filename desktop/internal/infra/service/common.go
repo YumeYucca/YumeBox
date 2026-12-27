@@ -42,7 +42,7 @@ const (
 	// maxMessage bounds one IPC payload; profiles are at most 32 MiB.
 	maxMessage = 64 << 20
 
-	protocolVersion = 4
+	protocolVersion = 5
 	cmdPing         = "ping"
 	cmdStatus       = "status"
 	cmdLaunch       = "launch-v3"

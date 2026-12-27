@@ -18,13 +18,13 @@
 package core
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
@@ -85,19 +85,9 @@ func (r *Coordinator) publishState() {
 	r.stateMu.Unlock()
 }
 
-func (r *Coordinator) Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) (string, error) {
-	spec, err := r.compiler.Compile(ctx, p, key, cfg, nil)
-	if err != nil {
-		return "", err
-	}
-	if p.Encrypted() {
-		return "AGE · 校验通过，已隐藏解密内容", nil
-	}
-	var doc map[string]any
-	if err = json.Unmarshal(spec.Config, &doc); err != nil {
-		return "", err
-	}
-	return model.DisplayConfig(doc)
+func (r *Coordinator) Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) error {
+	_, err := r.compiler.Compile(ctx, p, key, cfg, nil)
+	return err
 }
 
 func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cfg model.Settings) (State, error) {
@@ -114,7 +104,7 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	}
 	if old != nil && old.state.Phase == Running && old.state.ProfileID == p.ID && old.state.Kernel == spec.Kernel &&
 		old.state.Mode == spec.State.Mode && old.state.Port == spec.State.Port && (!old.proxyApplied || old.spec.Proxy == spec.Proxy) &&
-		canReload(old.spec.Config, spec.Config) {
+		canReload(old.spec, spec) {
 		err = r.reload(ctx, old, spec)
 		if err != nil {
 			r.log.record("异常", "热重载失败 · "+err.Error())
@@ -202,20 +192,10 @@ func (r *Coordinator) observed(proc ports.Process) {
 // A runtime PUT updates proxies and rules, but cannot rebind the controller.
 // Restart for changed listeners or credentials; never copy the old secret
 // into the new document. The IPC path is a launch argument, not a YAML key.
-func canReload(previous, next []byte) bool {
-	var a, b map[string]json.RawMessage
-	if json.Unmarshal(previous, &a) != nil || json.Unmarshal(next, &b) != nil || a == nil || b == nil {
-		return false
-	}
-	for _, k := range []string{"external-controller", "external-controller-tls", "external-controller-pipe",
-		"external-controller-unix", "external-controller-cors", "external-controller-routing-mark",
-		"external-ui", "external-ui-url", "external-ui-name", "external-doh-server", "secret", "tls",
-		"tun", "allow-lan", "bind-address", "log-level"} {
-		if !bytes.Equal(a[k], b[k]) {
-			return false
-		}
-	}
-	return true
+func canReload(previous, next model.CoreSpec) bool {
+	// The HTTP payload field is a UTF-8 string. Use stdin for non-UTF-8
+	// profiles so neither apply nor rollback substitutes replacement runes.
+	return utf8.Valid(previous.Config) && utf8.Valid(next.Config) && reflect.DeepEqual(previous.Launch, next.Launch)
 }
 
 func (r *Coordinator) reload(ctx context.Context, old *instance, next model.CoreSpec) error {
@@ -227,6 +207,7 @@ func (r *Coordinator) reload(ctx context.Context, old *instance, next model.Core
 	}
 	r.generation++
 	old.spec.Config = next.Config
+	old.spec.Launch = next.Launch
 	old.spec.State.SkipSelectionRestore = next.State.SkipSelectionRestore
 	old.state.SkipSelectionRestore = next.State.SkipSelectionRestore
 	old.state.Generation = r.generation

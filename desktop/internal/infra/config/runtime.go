@@ -26,13 +26,13 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
-// PrepareConfig only edits fields the user has enabled. Internal control is
-// supplied separately to the child process and never needs a profile secret.
-func PrepareConfig(cfg map[string]any, settings model.Settings) error {
+// Build a sparse patch, never a replacement profile.
+func overrideFields(settings model.Settings, enabled bool) (map[string]any, error) {
+	cfg := make(map[string]any)
 	o := settings.Overrides
 	if o.Port {
 		if settings.Port < 1 || settings.Port > 65535 {
-			return errors.New("混合端口超出范围")
+			return nil, errors.New("混合端口超出范围")
 		}
 		cfg["mixed-port"] = settings.Port
 	}
@@ -42,27 +42,20 @@ func PrepareConfig(cfg map[string]any, settings model.Settings) error {
 	if o.Mode && settings.RoutingMode != "" {
 		cfg["mode"] = settings.RoutingMode
 	}
-	if !o.Tun && !o.Tunnel {
-		return nil
-	}
-	tun, ok := cfg["tun"].(map[string]any)
-	if !ok {
-		if cfg["tun"] != nil {
-			return errors.New("内核配置无效")
-		}
-		tun = make(map[string]any)
-	}
+	tun := make(map[string]any)
 	if o.Tun {
-		tun["enable"] = model.UsesTun(settings.Network)
+		enabled = model.UsesTun(settings.Network)
+		tun["enable"] = enabled
 		cfg["tun"] = tun
 	}
-	if !o.Tunnel || tun["enable"] != true {
-		return nil
+	if !o.Tunnel || !enabled {
+		return cfg, nil
 	}
 	t := settings.Tunnel
 	if err := t.Validate(); err != nil {
-		return err
+		return nil, err
 	}
+	cfg["tun"] = tun
 	cfg["ipv6"] = t.IPv6
 	tun["stack"] = t.Stack
 	tun["auto-route"] = t.AutoRoute
@@ -83,11 +76,10 @@ func PrepareConfig(cfg map[string]any, settings model.Settings) error {
 	if exclude := model.NetworkList(t.RouteExclude); len(exclude) != 0 {
 		tun["route-exclude-address"] = exclude
 	}
-	return nil
+	return cfg, nil
 }
 
-// RuntimeNetwork reads both parsed YAML (int) and the service's JSON
-// (float64). A missing mixed listener is valid for an IPC-only core.
+// A missing mixed listener is valid for an IPC-only core.
 func RuntimeNetwork(cfg map[string]any) (int, bool, error) {
 	var port int
 	switch v := cfg["mixed-port"].(type) {

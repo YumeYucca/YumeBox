@@ -68,11 +68,31 @@ type Inspection struct {
 
 type ProviderReport struct{ Attempted, Failed, Cached int }
 
+// LaunchSettings contains the fields a running core cannot reliably rebind
+// through PUT /configs. It is read once, never sent to the service separately.
+type LaunchSettings struct {
+	Controller     string         `yaml:"external-controller"`
+	ControllerTLS  string         `yaml:"external-controller-tls"`
+	ControllerCORS any            `yaml:"external-controller-cors"`
+	ControllerMark any            `yaml:"external-controller-routing-mark"`
+	UI             string         `yaml:"external-ui"`
+	UIURL          string         `yaml:"external-ui-url"`
+	UIName         string         `yaml:"external-ui-name"`
+	DoH            string         `yaml:"external-doh-server"`
+	Secret         string         `yaml:"secret"`
+	TLS            any            `yaml:"tls"`
+	Tun            map[string]any `yaml:"tun"`
+	AllowLAN       any            `yaml:"allow-lan"`
+	Bind           string         `yaml:"bind-address"`
+	LogLevel       string         `yaml:"log-level"`
+}
+
 // CoreSpec is a compiled, validated kernel launch configuration.
 type CoreSpec struct {
 	Kernel     string
 	Executable string
-	Config     []byte
+	Config     []byte         // exact input to both -t and -f -
+	Launch     LaunchSettings `json:"-"`
 	Home       string
 	State      State
 	Proxy      SystemProxySettings `json:"-"`

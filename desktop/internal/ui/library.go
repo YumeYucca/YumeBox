@@ -128,7 +128,7 @@ func (a *workspace) changeLibrary(l profile.Library, change libraryChange) {
 			}
 		}
 		if updated != nil && (!reload || updated.ID != l.Active) {
-			if _, err = a.core.Verify(ctx, *updated, key, cfg); err != nil {
+			if err = a.core.Verify(ctx, *updated, key, cfg); err != nil {
 				return nil, err
 			}
 		}

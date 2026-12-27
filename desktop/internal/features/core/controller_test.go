@@ -21,6 +21,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,23 +77,48 @@ func TestControllerRotation(t *testing.T) {
 		return fmt.Sprintf("127.0.0.1:%d", port)
 	}
 	first := address()
-	a := start(first, "first")
-	if b := start(first, "first"); b.Endpoint != a.Endpoint {
+	// These scalars decode to the same integer in an untyped YAML map.
+	// Mihomo reads secrets as strings, so a leading zero matters.
+	a := start(first, "0007")
+	if b := start(first, "0007"); b.Endpoint != a.Endpoint {
 		t.Fatal("unchanged controller restarted")
 	}
-	old, _ := controller.Open(first, "first")
+	old, _ := controller.Open(first, "0007")
 	if !old.Reachable(ctx) {
 		t.Fatal("first controller unreachable")
 	}
-	start(first, "second")
-	current, _ := controller.Open(first, "second")
+	start(first, "7")
+	current, _ := controller.Open(first, "7")
 	if old.Reachable(ctx) || !current.Reachable(ctx) {
 		t.Fatal("secret change not applied")
 	}
 	second := address()
-	start(second, "second")
-	moved, _ := controller.Open(second, "second")
+	start(second, "7")
+	moved, _ := controller.Open(second, "7")
 	if current.Reachable(ctx) || !moved.Reachable(ctx) {
 		t.Fatal("controller address change not applied")
+	}
+}
+
+func TestVerifyAndInspectYAML(t *testing.T) {
+	c := testCore(t)
+	s := model.Defaults()
+	s.Network = model.CoreOnly
+	p := model.Profile{
+		ID:      "11111111-1111-4111-8111-111111111111",
+		Content: []byte("# private\nsecret: never-display\nmode: rule\nrules: ['MATCH,DIRECT']\n"),
+	}
+	if err := c.Verify(t.Context(), p, "", s); err != nil {
+		t.Fatal(err)
+	}
+	view, err := c.Inspect(t.Context(), p, "", s)
+	if err != nil || view.Original == "" || view.Original != view.Final || strings.Contains(view.Final, "never-display") {
+		t.Fatal("unexpected preview or leaked secret")
+	}
+	s.Overrides.Mode = true
+	s.RoutingMode = "direct"
+	view, err = c.Inspect(t.Context(), p, "", s)
+	if err != nil || !strings.Contains(view.Original, "rule") || !strings.Contains(view.Final, "direct") || strings.Contains(view.Final, "never-display") {
+		t.Fatal("preview did not show the redacted override")
 	}
 }

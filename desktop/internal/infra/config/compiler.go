@@ -20,7 +20,6 @@ package config
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -150,19 +149,24 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
-	cfg, err := parseProfileYAML(source, p.Encrypted())
+	raw, fields, err := compileDocument(source, settings, p.Encrypted())
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
 	if inspection != nil && !p.Encrypted() {
-		inspection.Original, err = model.DisplayConfig(cfg)
+		inspection.Original, err = displayYAML(source)
 		if err != nil {
 			return model.CoreSpec{}, err
 		}
+		inspection.Final = inspection.Original
+		if !bytes.Equal(source, raw) {
+			inspection.Final, err = displayYAML(raw)
+			if err != nil {
+				return model.CoreSpec{}, err
+			}
+		}
 	}
-	if err = PrepareConfig(cfg, settings); err != nil {
-		return model.CoreSpec{}, err
-	}
+	cfg := fields.values()
 	if err = ValidateRuntime(cfg); err != nil {
 		return model.CoreSpec{}, err
 	}
@@ -175,10 +179,6 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		return model.CoreSpec{}, err
 	}
 	if err = stageProviders(home, p, cfg); err != nil {
-		return model.CoreSpec{}, err
-	}
-	raw, err := json.Marshal(cfg)
-	if err != nil {
 		return model.CoreSpec{}, err
 	}
 	testCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -205,32 +205,34 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		}
 		return model.CoreSpec{}, errors.New("内核校验失败，请检查节点、规则与 Provider")
 	}
-	options, _ := cfg["profile"].(map[string]any)
 	state := model.State{
-		SkipSelectionRestore: options["store-selected"] == false,
+		SkipSelectionRestore: fields.Profile.StoreSelected == false,
 		Kernel:               branch, Phase: model.StartingPhase, ProfileID: p.ID,
 		Endpoint: kernel.Endpoint(), Port: port,
 		Mode: model.NetworkMode(port != 0 && model.UsesSystemProxy(settings.Network), tun),
 	}
 	return model.CoreSpec{
 		Kernel: branch, Executable: executable, Config: raw, Home: home, State: state,
-		Proxy: settings.Proxy,
+		Proxy: settings.Proxy, Launch: fields.Launch,
 	}, nil
 }
 
 func (c *Compiler) Inspect(ctx context.Context, p profile.Profile, key string, cfg model.Settings) (model.Inspection, error) {
 	var view model.Inspection
-	spec, err := c.Compile(ctx, p, key, cfg, &view)
+	_, err := c.Compile(ctx, p, key, cfg, &view)
 	if err != nil {
 		return model.Inspection{}, err
 	}
 	if p.Encrypted() {
 		return model.Inspection{Encrypted: true}, nil
 	}
-	var final map[string]any
-	if err = json.Unmarshal(spec.Config, &final); err != nil {
-		return model.Inspection{}, err
+	return view, nil
+}
+
+func displayYAML(raw []byte) (string, error) {
+	doc, err := parseProfileYAML(raw, false)
+	if err != nil {
+		return "", err
 	}
-	view.Final, err = model.DisplayConfig(final)
-	return view, err
+	return model.DisplayConfig(doc)
 }

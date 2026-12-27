@@ -129,7 +129,7 @@ type ServiceControl interface {
 type CoreService interface {
 	Start(ctx context.Context, p model.Profile, key string, cfg model.Settings) (model.State, error)
 	SetSystemProxy(ctx context.Context, enabled bool, options model.SystemProxySettings) (model.State, error)
-	Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) (string, error)
+	Verify(ctx context.Context, p model.Profile, key string, cfg model.Settings) error
 	Stop() error
 	Snapshot() model.State
 	Inspect(ctx context.Context, p model.Profile, key string, cfg model.Settings) (model.Inspection, error)

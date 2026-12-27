@@ -18,9 +18,10 @@
 package process_test
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func TestMihomoIPC(t *testing.T) {
 			defer cancel()
 			cfg := model.Defaults()
 			cfg.Network = model.CoreOnly
-			p := model.Profile{ID: "11111111-1111-4111-8111-111111111111", Content: []byte("mode: rule\nrules: ['MATCH,DIRECT']\n")}
+			p := model.Profile{ID: "11111111-1111-4111-8111-111111111111", Content: []byte("# 原始配置\r\nmode: rule\r\nbase: &rules ['MATCH,DIRECT']\r\nrules: *rules\r\n")}
 			var addr string
 			if external {
 				port, err := model.AvailablePort(0)
@@ -63,12 +64,13 @@ func TestMihomoIPC(t *testing.T) {
 			if !kernel.ValidEndpoint(spec.State.Endpoint) || spec.State.Port != 0 {
 				t.Fatal("invalid IPC-only state")
 			}
-			var doc map[string]any
-			if err = json.Unmarshal(spec.Config, &doc); err != nil {
-				t.Fatal(err)
+			if !bytes.Equal(spec.Config, p.Content) {
+				t.Fatal("launch changed the source YAML")
 			}
-			if !external && (doc["external-controller"] != nil || doc["secret"] != nil || doc["mixed-port"] != nil) {
-				t.Fatal("unexpected TCP listener or secret")
+			cmd := kernel.Command(ctx, spec.Executable, spec.Home, spec.Config, false)
+			stdin, err := io.ReadAll(cmd.Stdin)
+			if err != nil || !bytes.Equal(stdin, p.Content) {
+				t.Fatal("kernel stdin differs from profile")
 			}
 			proc, err := process.New(root).Launch(ctx, spec, nil)
 			if err != nil {
@@ -82,13 +84,18 @@ func TestMihomoIPC(t *testing.T) {
 			if _, err = local.Read(ctx); err != nil {
 				t.Fatal(err)
 			}
-			doc["mode"] = "direct"
-			raw, _ := json.Marshal(doc)
+			raw := bytes.Replace(p.Content, []byte("mode: rule"), []byte("mode: direct"), 1)
 			if err = proc.Reload(ctx, raw); err != nil {
 				t.Fatal(err)
 			}
 			if snap, err := local.Read(ctx); err != nil || snap.Mode != "direct" {
 				t.Fatalf("IPC reload failed: %v", err)
+			}
+			if err = proc.Reload(ctx, []byte("invalid: [")); err == nil {
+				t.Fatal("invalid YAML was accepted")
+			}
+			if snap, err := local.Read(ctx); err != nil || snap.Mode != "direct" {
+				t.Fatalf("failed reload did not restore the last good YAML: %v", err)
 			}
 			if external {
 				noKey, _ := controller.Open(addr, "")

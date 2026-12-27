@@ -19,11 +19,32 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 )
+
+func TestReloadCarriesOriginalYAML(t *testing.T) {
+	const source = "# 测试\r\nmode: rule\r\nrules: &rules ['MATCH,DIRECT']\r\n# <>&"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Payload string }
+		if r.Method != "PUT" || r.URL.RequestURI() != "/configs?force=true" ||
+			json.NewDecoder(r.Body).Decode(&body) != nil || body.Payload != source {
+			t.Error("reload did not preserve original YAML in the API envelope")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	c, err := New(srv.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = c.UpdateConfig(t.Context(), []byte(source)); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestLuCIProbesLeaveCapacityForSelection(t *testing.T) {
 	started := make(chan struct{}, 6)

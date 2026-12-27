@@ -18,7 +18,6 @@
 package service
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -55,9 +54,12 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 		}
 		return err
 	}
-	var doc map[string]any
-	if len(spec.Config) > 32<<20 || json.Unmarshal(spec.Config, &doc) != nil || doc == nil {
+	if len(spec.Config) > 32<<20 {
 		return errors.New("内核配置无效")
+	}
+	doc, err := config.ParseRuntime(spec.Config)
+	if err != nil {
+		return err
 	}
 	port, tun, err := config.RuntimeNetwork(doc)
 	if err != nil || port != st.Port || tun != model.UsesTun(st.Mode) {
