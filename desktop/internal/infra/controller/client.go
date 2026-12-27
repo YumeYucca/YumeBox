@@ -22,6 +22,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -55,12 +56,12 @@ var (
 
 // Client talks to one local, preview or remote controller over HTTP(S).
 type Client struct {
-	endpoint string
-	base     string
-	secret   string
-	csrf     string
-	client   *http.Client
-	lastRows atomic.Int32
+	endpoint    string
+	base        string
+	secret      string
+	csrf        string
+	client      *http.Client
+	connections atomic.Pointer[connectionCache]
 }
 
 // New creates a client for an explicit HTTP(S) controller endpoint.
@@ -165,6 +166,37 @@ func (c *Client) authorize(req *http.Request) {
 
 const maxResponseSize = 16 << 20
 
+// Parsing must yield to input and animation in a browser. Limit the read
+// size as well as the time slice: one Fetch chunk can contain the entire
+// response. Native clients leave scheduling to the runtime.
+var yieldDecode func()
+
+type browserReader struct {
+	ctx      context.Context
+	body     io.Reader
+	deadline time.Time
+}
+
+func responseBody(ctx context.Context, body io.Reader) io.Reader {
+	if yieldDecode == nil {
+		return body
+	}
+	return &browserReader{ctx: ctx, body: body, deadline: time.Now().Add(decodeSlice)}
+}
+
+const decodeSlice = 2 * time.Millisecond
+
+func (r *browserReader) Read(p []byte) (int, error) {
+	if time.Now().After(r.deadline) {
+		yieldDecode()
+		r.deadline = time.Now().Add(decodeSlice)
+	}
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.body.Read(p[:min(len(p), 8<<10)])
+}
+
 func (c *Client) request(ctx context.Context, method, path string, body []byte, out any) error {
 	// Respect longer caller deadlines (e.g. 30-45s reloads/provider updates),
 	// while bounding calls that pass a context without a deadline.
@@ -206,14 +238,20 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil
 	}
-	if metrics, ok := out.(*traffic.Metrics); runtime.GOOS == "js" && ok {
+	if metrics, ok := out.(*traffic.Metrics); ok {
 		err = c.decodeConnections(ctx, resp.Body, resp.ContentLength, metrics)
+		if err == errInvalidID {
+			return err
+		}
 	} else {
-		data, readErr := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize+1))
-		if readErr != nil || len(data) > maxResponseSize {
+		// Decode proxies, rules and providers as they arrive. Keep the
+		// controller's existing field matching and numeric semantics. Legacy
+		// error reporting would buffer and pre-scan the entire document.
+		limited := &io.LimitedReader{R: responseBody(ctx, resp.Body), N: maxResponseSize + 1}
+		err = jsonv2.UnmarshalRead(limited, out, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+		if limited.N == 0 {
 			return errors.New("无法读取控制器响应，请检查接口地址")
 		}
-		err = json.Unmarshal(data, out)
 	}
 	if err != nil {
 		return errors.New("无法读取控制器响应，请检查接口地址")
@@ -267,7 +305,7 @@ func (c *Client) readLogs(ctx context.Context, level string, emit func(model.Log
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("控制器返回 HTTP %d", resp.StatusCode)
 	}
-	scanner := bufio.NewScanner(resp.Body)
+	scanner := bufio.NewScanner(responseBody(ctx, resp.Body))
 	scanner.Buffer(make([]byte, 64*1024), 1<<20)
 	for scanner.Scan() {
 		line := bytes.TrimSpace(scanner.Bytes())
@@ -364,14 +402,7 @@ func (c *Client) Connections(ctx context.Context, out *traffic.Metrics) error {
 	if err := c.request(ctx, http.MethodGet, "/connections", nil, out); err != nil {
 		return err
 	}
-	// The list uses IDs as keys. An empty ID would also mean close all.
-	seen := make(map[string]bool, len(out.Connections))
 	for i := range out.Connections {
-		id := out.Connections[i].ID
-		if id == "" || seen[id] {
-			return errors.New("控制器返回的连接 ID 无效")
-		}
-		seen[id] = true
 		// A remote controller's path separators need not match this desktop.
 		m := &out.Connections[i].Metadata
 		if m.Process == "" && m.ProcessPath != "" {

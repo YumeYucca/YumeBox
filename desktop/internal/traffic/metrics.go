@@ -50,6 +50,7 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 	}
 	elapsed := now.Sub(old.Sampled)
 	valid := elapsed > 0 && elapsed <= 5*time.Second
+	seconds := elapsed.Seconds()
 	// One writer appends beyond the end of the published slice. A paused
 	// snapshot only reads its existing prefix.
 	history := old.samples
@@ -59,21 +60,36 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 	}
 	m.samples = history
 	if valid && m.UploadTotal >= old.UploadTotal && m.DownloadTotal >= old.DownloadTotal {
-		m.Up = int64(float64(m.UploadTotal-old.UploadTotal) / elapsed.Seconds())
-		m.Down = int64(float64(m.DownloadTotal-old.DownloadTotal) / elapsed.Seconds())
+		m.Up = int64(float64(m.UploadTotal-old.UploadTotal) / seconds)
+		m.Down = int64(float64(m.DownloadTotal-old.DownloadTotal) / seconds)
 		m.samples = append(history, sample{m.Rate, old.Sampled, now})
 	}
-	open := make(map[string]*connection.Record, len(m.Connections))
-	for i := range m.Connections {
-		open[m.Connections[i].ID] = &m.Connections[i]
+	// The common case has the same rows or a few appended connections.
+	// Build an index only for the suffix that actually changed order.
+	matched := 0
+	for matched < min(len(m.Connections), len(old.Connections)) {
+		current, previous := &m.Connections[matched], &old.Connections[matched]
+		if current.ID != previous.ID {
+			break
+		}
+		if valid {
+			compareCounters(current, previous, seconds)
+		}
+		matched++
+	}
+	var open map[string]*connection.Record
+	if matched < len(old.Connections) && matched < len(m.Connections) {
+		open = make(map[string]*connection.Record, len(m.Connections)-matched)
+		for i := matched; i < len(m.Connections); i++ {
+			open[m.Connections[i].ID] = &m.Connections[i]
+		}
 	}
 	const limit = 500
-	for i := range old.Connections {
+	for i := matched; i < len(old.Connections); i++ {
 		r := &old.Connections[i]
 		if current := open[r.ID]; current != nil {
-			if valid && current.Start == r.Start {
-				current.UploadRate = int64(float64(max(0, current.Upload-r.Upload)) / elapsed.Seconds())
-				current.DownloadRate = int64(float64(max(0, current.Download-r.Download)) / elapsed.Seconds())
+			if valid {
+				compareCounters(current, r, seconds)
 			}
 		} else if len(m.Closed) < limit {
 			closed := *r
@@ -87,6 +103,13 @@ func (m *Metrics) Compare(old *Metrics, now time.Time) {
 		m.Closed = old.Closed[:n:n]
 	} else {
 		m.Closed = append(m.Closed, old.Closed[:n]...)
+	}
+}
+
+func compareCounters(current, previous *connection.Record, seconds float64) {
+	if current.Start == previous.Start {
+		current.UploadRate = int64(float64(max(0, current.Upload-previous.Upload)) / seconds)
+		current.DownloadRate = int64(float64(max(0, current.Download-previous.Download)) / seconds)
 	}
 }
 

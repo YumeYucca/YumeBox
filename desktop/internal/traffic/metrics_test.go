@@ -131,6 +131,22 @@ func assertClosedHistory(t *testing.T, got, want []connection.Record) {
 	}
 }
 
+func TestCompareMixedPrefixAndReorderedSuffix(t *testing.T) {
+	at := time.Unix(1_700_000_000, 0)
+	old := Metrics{Sampled: at, Connections: []connection.Record{
+		{ID: "a", Upload: 3}, {ID: "b", Download: 9, Start: "one"}, {ID: "c", Download: 4}, {ID: "d", Upload: 8}, {ID: "e", Upload: 12},
+	}}
+	next := Metrics{Connections: []connection.Record{
+		{ID: "a", Upload: 7}, {ID: "b", Download: 14, Start: "two"}, {ID: "e", Upload: 18}, {ID: "c", Download: 7}, {ID: "f", Upload: 9},
+	}}
+	next.Compare(&old, at.Add(500*time.Millisecond))
+	if next.Connections[0].UploadRate != 8 || next.Connections[1].DownloadRate != 0 ||
+		next.Connections[2].UploadRate != 12 || next.Connections[3].DownloadRate != 6 || next.Connections[4].UploadRate != 0 {
+		t.Fatal("prefix and shuffled suffix did not match by ID and start time")
+	}
+	assertClosedHistory(t, next.Closed, old.Connections[3:4])
+}
+
 func BenchmarkCompare(b *testing.B) {
 	at := time.Unix(1_700_000_000, 0)
 	now := at.Add(time.Second)
