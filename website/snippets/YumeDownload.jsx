@@ -192,6 +192,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
       <main className="download">
         <section className="wrapper download-head">
           <h1 className="display">{copy.heading}</h1>
+          <p className="lead lead--center">{nightly ? copy.nightlyLead : copy.lead}</p>
           <div className="download-head__version">
             <a href={releaseUrl}>{pinned ? target : copy.releases}</a>
             <a href={allPackages}>{copy.more}</a>

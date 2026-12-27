@@ -729,17 +729,38 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 .yb-site:lang(ja) .hero .display {
   font-size: min(clamp(34px, 4.4vw, 56px), 11.1cqi);
 }
-.yb-site:lang(zh) .hero .display {
+.yb-site:lang(zh) .hero :is(.display, .lead) {
   font-family: 'YB Inter', Inter, 'PingFang SC', 'Microsoft YaHei', 'YB Noto Sans SC', system-ui, sans-serif;
+}
+.yb-site .hero .lead { color: var(--text); }
+.yb-site:lang(zh) .hero .lead {
+  max-width: 33rem;
+  color: #aeaeb7;
+  text-wrap: pretty;
+}
+@container (width < 25rem) {
+  .yb-site:lang(zh) .hero .lead { text-wrap: balance; }
 }
 .yb-site .hero .actions { margin-top: 12px; }
 .yb-site .hero .button { min-height: 42px; padding-inline: 18px; font-size: 15px; }
 
+.yb-site .download-head .lead {
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.yb-site:lang(zh) .download-head .lead,
 .yb-site:lang(zh) .platform p {
   font-weight: 350;
   line-height: 1.75;
   letter-spacing: .015em;
 }
+.yb-site:lang(zh) .download-head .lead {
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
 .yb-site .hero__art {
   position: relative;
   overflow: hidden;
