@@ -173,7 +173,7 @@
 				},
 				"navbar": {
 					"links": [
-						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
+						{ "type": "github", "href": "https://github.com/YumeYucca/YumeBox" },
 						{ "label": "Feedback", "href": "https://github.com/YumeYucca/YumeBox/issues" }
 					]
 				},
@@ -328,7 +328,7 @@
 				},
 				"navbar": {
 					"links": [
-						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
+						{ "type": "github", "href": "https://github.com/YumeYucca/YumeBox" },
 						{ "label": "フィードバック", "href": "https://github.com/YumeYucca/YumeBox/issues" }
 					]
 				},
@@ -384,7 +384,7 @@
 				},
 				"navbar": {
 					"links": [
-						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
+						{ "type": "github", "href": "https://github.com/YumeYucca/YumeBox" },
 						{ "label": "Обратная связь", "href": "https://github.com/YumeYucca/YumeBox/issues" }
 					]
 				},
@@ -440,7 +440,7 @@
 	"navbar": {
 		"links": [
 			{
-				"label": "GitHub",
+				"type": "github",
 				"href": "https://github.com/YumeYucca/YumeBox"
 			},
 			{
