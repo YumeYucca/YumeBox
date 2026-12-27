@@ -87,6 +87,34 @@ def patch_backend(path, hooks):
     path.write_text(source, encoding='utf8', newline='\n')
 
 
+def optimize_fragment_shader(path):
+    """Share coverage and paint work without changing MyGo's primitive dispatch."""
+    source = path.read_text(encoding='utf8')
+    # Keep the primitive IDs, coverage math and shader entry points in sync
+    # with the pinned MyGo renderer. Check before replacing repeated calls.
+    if hashlib.sha256(source.encode()).hexdigest() != 'cbbb06010005b833c43768f2fc2ee98c1a93789c2d72f9e2afa85453b24d80ad':
+        raise ValueError('Review the MyGo fragment shader before updating the browser backend')
+    start = source.index('// perspectiveCoverage is')
+    end = source.index('float clipCoverage()', start)
+    coverage = (ROOT / 'scripts/web/coverage.glsl').read_text(encoding='utf8')
+    source = source[:start] + coverage + '\n' + source[end:]
+    # ANGLE inlines the full gradient/AA implementations for each call in
+    # the general shader. Compute each once, preserving glyph-specific radii.
+    shape = 'localCoverage(p, vRect, vRadii, transformedAA(), fr)'
+    paint = 'paint(p, vParam, vRect, vColor, vColor2, vGrad)'
+    source = source.replace(shape, 'shape').replace(paint, 'ink')
+    source = source.replace(
+        'float glyphCov = transformedAA() > 0.5 ? localCoverage(p, vRect, vec4(0.0), 1.0, fr) : 1.0;',
+        '''bool glyph = (kind > 1.5 && kind < 3.5) || kind > 4.5;
+	float shape = localCoverage(p, vRect, glyph ? vec4(0.0) : vRadii, transformedAA(), fr);
+	float glyphCov = transformedAA() > 0.5 ? shape : 1.0;''')
+    source = source.replace('float clip = clipCoverage();', '''float clip = clipCoverage();
+	vec4 ink = vec4(0.0);
+	if (kind < 0.5 || (kind > 1.5 && kind < 2.5) || kind > 4.5)
+		ink = ''' + paint + ';')
+    path.write_text(source, encoding='utf8', newline='\n')
+
+
 def browser_module(work):
     """Patch just this build, leaving Desktop and the Go module cache untouched."""
     name = 'github.com/egoist/mygo'
@@ -128,6 +156,7 @@ def browser_module(work):
     # a cached offset once per batch instead of crossing syscall/js for
     # every float4. Keep the stock path for an unmodified host or low memory.
     gl = module / 'internal/gpu/gl'
+    optimize_fragment_shader(gl / 'shader.glsl')
     patch_backend(gl / 'load_js.go', {
         'func glVertexAttribPointer(': '''var instances = js.Global().Get("yumeboxInstances")
 
