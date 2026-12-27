@@ -15,8 +15,8 @@ MARKER = '<!-- yumebox-nightly '
 POINTERS = ('SHA256SUMS', 'latest.json')
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
 PLATFORMS = {
-    'android': 'Android', 'desktop': 'Desktop', 'pages': 'Web / OpenWrt',
-    'previous_android': 'Previous Android',
+    'android': 'Android', 'desktop': '桌面端', 'pages': 'Web / OpenWrt',
+    'previous_android': '上一版 Android',
 }
 VERSION = r'-v\d+\.\d+\.\d+-n\.[0-9a-f]{8}'
 
@@ -155,62 +155,52 @@ def notes(repo, builds):
     files = {re.sub(VERSION, '', name.removeprefix('YumeBox-')): name
              for group, build in builds.items() if group != 'previous_android' for name in build['files']}
 
-    def link(key, label):
-        return f'[{label}]({base}/{files[key]})'
+    def tag(key, label):
+        return f'[`{label}`]({base}/{files[key]})'
 
-    def desktop(system, extension):
-        options = [('arm64', 'Apple silicon'), ('amd64', 'Intel')] if system == 'macos' else [
-            ('amd64', 'x64'), ('arm64', 'ARM64')]
-        return ' · '.join(link(f'{system}-{arch}.{extension}', label) for arch, label in options)
-
-    lines = [f'For testing only. [Latest stable release]({url}/releases/latest) · [SHA256SUMS]({base}/SHA256SUMS)',
-             '', '| Platform | Download |', '| --- | --- |']
+    lines = ['## 下载地址', '', f'每夜版仅供测试。 [正式版]({url}/releases/latest) · [SHA256 校验]({base}/SHA256SUMS)']
     if 'android' in builds:
-        lines.append(f"| **Android** | {link('android.apk', 'ARM64 APK')} |")
+        lines += ['', '### Android', '', tag('android.apk', 'ARM64 APK')]
     if 'desktop' in builds:
-        lines += [f"| **Windows** EXE | {desktop('win', 'exe')} |",
-                  f"| **macOS** DMG | {desktop('macos', 'dmg')} |",
-                  f"| **Linux** AppImage | {desktop('linux', 'AppImage')} |"]
+        for title, system, formats in (
+            ('Windows', 'win', [('exe', '安装版 EXE（推荐）'), ('zip', '便携版 ZIP')]),
+            ('macOS', 'macos', [('dmg', 'DMG（推荐）'), ('pkg', 'PKG'), ('zip', 'ZIP')]),
+            ('Linux', 'linux', [('AppImage', 'AppImage'), ('deb', 'DEB · Debian / Ubuntu'),
+                                ('rpm', 'RPM · Fedora / openSUSE'), ('tar.gz', 'tar.gz')]),
+        ):
+            lines += ['', f'### {title}', '']
+            arches = [('arm64', 'Apple 芯片'), ('amd64', 'Intel')] if system == 'macos' else [
+                ('amd64', 'x64'), ('arm64', 'ARM64')]
+            for extension, label in formats:
+                links = ' '.join(tag(f'{system}-{arch}.{extension}', chip) for arch, chip in arches)
+                lines.append(f'- {label}　{links}')
     if 'pages' in builds:
-        lines.append(f"| **Web** | {link('web.zip', 'Self-hosted ZIP')} |")
-
-    if 'desktop' in builds:
-        lines += ['', '<details><summary><strong>More desktop formats</strong> · ZIP, PKG, DEB, RPM, tar.gz</summary>',
-                  '', '| Package | Download |', '| --- | --- |',
-                  f"| Windows portable ZIP | {desktop('win', 'zip')} |",
-                  f"| macOS installer PKG | {desktop('macos', 'pkg')} |",
-                  f"| macOS ZIP | {desktop('macos', 'zip')} |",
-                  f"| Debian / Ubuntu DEB | {desktop('linux', 'deb')} |",
-                  f"| Fedora / openSUSE RPM | {desktop('linux', 'rpm')} |",
-                  f"| Linux tar.gz | {desktop('linux', 'tar.gz')} |", '', '</details>']
-    if 'pages' in builds:
+        lines += ['', '### Web', '', tag('web.zip', '静态站点 ZIP')]
         routers = {}
         for key in files:
             if key.startswith('wrt-'):
                 _, series, arch = key.removesuffix('.tar.gz').split('-', 2)
-                routers.setdefault(arch, []).append(link(key, series))
-        lines += ['', '<details><summary><strong>OpenWrt</strong> · Offline packages with LuCI</summary>', '',
-                  'Match `DISTRIB_ARCH` and the firmware version in `/etc/openwrt_release`. '
-                  f"[Installation guide]({url}/blob/{builds['pages']['sha']}/openwrt/README.md#离线安装)",
-                  '', '| Architecture | OpenWrt version |', '| --- | --- |']
-        lines.extend(f"| `{arch}` | {' · '.join(links)} |" for arch, links in routers.items())
+                routers.setdefault(arch, []).append(tag(key, series))
+        lines += ['', '<details><summary><strong>OpenWrt 下载</strong>（含 LuCI）</summary>', '',
+                  '按 `/etc/openwrt_release` 中的 `DISTRIB_ARCH` 选择架构，再点击固件版本。'
+                  f"[离线安装指南]({url}/blob/{builds['pages']['sha']}/openwrt/README.md#离线安装)", '']
+        lines.extend(f"- `{arch}`　{' '.join(links)}" for arch, links in routers.items())
         lines += ['', '</details>']
 
-    lines += ['', '<details><summary><strong>Build details</strong> · Commits and update files</summary>', '',
-              'Each platform keeps its last successful build.', '',
-              '| Platform | Build | Commit |', '| --- | --- | --- |']
+    lines += ['', '<details><summary>构建记录与更新清单</summary>', '',
+              '各平台独立更新，保留最近一次成功构建。', '']
     for group, label in PLATFORMS.items():
         if group not in builds:
             continue
         build = builds[group]
         sha = build['sha']
-        lines.append(f"| {label} | [{build['code']}]({url}/actions/runs/{build['run']}) | "
-                     f"[`{sha[:8]}`]({url}/commit/{sha}) |")
+        lines.append(f"- {label}　[构建 {build['code']}]({url}/actions/runs/{build['run']}) · "
+                     f"[`{sha[:8]}`]({url}/commit/{sha})")
     if 'android' in builds:
-        updates = link('latest.json', 'Android update manifest')
+        updates = tag('latest.json', 'Android 更新清单')
         if 'previous_android' in builds:
             previous, = builds['previous_android']['files']
-            updates += f' · [Previous APK]({base}/{previous})'
+            updates += f' [`上一版 APK`]({base}/{previous})'
         lines += ['', updates]
     lines += ['', '</details>', '', MARKER + json.dumps(builds, separators=(',', ':')) + ' -->']
     return '\n'.join(lines)
