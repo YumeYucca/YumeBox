@@ -4,81 +4,14 @@ sidebarTitle: Установка на OpenWrt
 icon: router
 ---
 
-import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
-import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-Подключитесь по SSH от имени `root`. Нужны firewall4, `wget` с поддержкой HTTPS и репозитории для вашего ядра. Перед обновлением сохраните копии `/etc/config/yumebox` и `/etc/yumebox/`. Если установлен старый объединённый пакет, сначала выполните [переход на раздельные пакеты](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#安装和更新).
-
-<Accordion title="Проверка прошивки, архитектуры и свободного места">
-
-Оставьте не менее 150 МиБ для установки, а также место в `/tmp` для архива и распакованных файлов.
-
-```sh
-. /etc/openwrt_release
-echo "$DISTRIB_RELEASE $DISTRIB_ARCH"
-command -v fw4
-df -h / /tmp
-free
-```
-
-</Accordion>
-
-## Установка из архива выпуска
-
-Посмотрите доступные версии прошивки и архитектуры в [списке загрузок](/ru/guide/download?channel=nightly#openwrt). OpenWrt 24.10 использует `opkg`, а 25.12 и SNAPSHOT — `apk`. Пакет должен совпадать и с серией прошивки, и с `DISTRIB_ARCH`.
-
-Команда выберет и проверит нужный архив и установит его без добавления репозитория. Для обновления повторите команду. Убирайте `--nightly`, только если в стабильном выпуске есть подходящий архив.
+Подключитесь по SSH от имени `root` к маршрутизатору OpenWrt с firewall4 и выполните:
 
 <InstallOpenWrt />
 
-### Если маршрутизатор не видит GitHub
+Скрипт установит ночную сборку для вашей прошивки и архитектуры. **Для обновления повторите команду.** Если установлен старый объединённый пакет, [сначала выполните переход](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
 
-Если маршрутизатор не может загрузить скрипт или открыть GitHub, [скачайте подходящий архив](/ru/guide/download?channel=nightly#openwrt) на компьютере и сверьте его SHA-256 с `SHA256SUMS` из того же выпуска. Перенесите архив в пустой каталог на маршрутизаторе и выполните там:
+После установки откройте в LuCI «Службы → YumeBox», импортируйте профиль и запустите службу.
 
-```sh
-tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
-```
-
-После успешной проверки выполните команду только для своей прошивки. Для полностью автономной установки заранее подготовьте зависимости и пропустите обновление списка пакетов. Используйте `--allow-untrusted` только для этих проверенных локальных файлов `apk`.
-
-```sh OpenWrt 24.10
-opkg update && opkg install ./*.ipk
-```
-
-```sh OpenWrt 25.12 / SNAPSHOT
-apk update && apk add --allow-untrusted ./*.apk
-```
-
-## Первый запуск
-
-В LuCI откройте **Службы → YumeBox**, импортируйте YAML (до 8 МиБ) или подписку HTTPS, выберите профиль и запустите службу на главной странице. По умолчанию трафик LAN не перехватывается. Остановите другие службы перехвата и выберите либо прозрачный прокси, либо TUN.
-
-Если пункта меню нет, выполните `/etc/init.d/rpcd restart` и снова войдите в LuCI. Проверить состояние и журнал:
-
-```sh
-/etc/init.d/yumebox status
-logread -e yumebox
-```
-
-## Установка и обновление из подписанного репозитория
-
-Этот способ доступен, только если в [последнем стабильном выпуске](https://github.com/YumeYucca/YumeBox/releases/latest) есть `install.sh` и `feed.json`. Выполните команду один раз, чтобы проверить и добавить репозиторий YumeBox:
-
-<InstallOpenWrtFeed />
-
-Установите `luci-app-yumebox` в меню LuCI «Система → Программное обеспечение» или выполните команду для своей прошивки. Для работы без LuCI установите `yumebox`.
-
-<InstallOpenWrtPackages />
-
-Для обновления освежите список пакетов в LuCI или проверьте доступные обновления по SSH, прежде чем применять их:
-
-```sh
-yumebox-update
-```
-
-```sh
-yumebox-update --apply
-```
-
-При сообщении `Missing YumeBox feed` проверьте, опубликован ли репозиторий, и добавьте его. Если отсутствуют `kmod-*`, восстановите источники своей прошивки, не устанавливайте пакеты принудительно.
+Если скрипт недоступен, [скачайте подходящий пакет](/ru/guide/download?channel=nightly#openwrt) и [установите его вручную](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).

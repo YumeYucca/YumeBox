@@ -4,81 +4,14 @@ sidebarTitle: OpenWrt installation
 icon: router
 ---
 
-import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
-import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-Connect over SSH as `root`. You need firewall4, `wget` with HTTPS support, and firmware repositories that match the running kernel. Before updating, back up `/etc/config/yumebox` and `/etc/yumebox/`. If you have the old combined package, follow the [migration instructions](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#安装和更新) first.
-
-<Accordion title="Check firmware, architecture and storage">
-
-Allow at least 150 MiB for the installation, plus space in `/tmp` for the downloaded and extracted files.
-
-```sh
-. /etc/openwrt_release
-echo "$DISTRIB_RELEASE $DISTRIB_ARCH"
-command -v fw4
-df -h / /tmp
-free
-```
-
-</Accordion>
-
-## Install from a release
-
-[Download list](/en/guide/download?channel=nightly#openwrt) shows which firmware versions and architectures have a package. OpenWrt 24.10 uses `opkg`; 25.12 and SNAPSHOT use `apk`. Continue only if a package matches both your firmware series and `DISTRIB_ARCH`.
-
-The one-command installer selects and verifies the matching archive, then installs it without adding a feed. Run it again to update. Omit `--nightly` only when the stable release offers a matching archive.
+Connect over SSH as `root` to an OpenWrt router running firewall4 and run:
 
 <InstallOpenWrt />
 
-### If the router cannot reach GitHub
+The script installs the Nightly package for your firmware and architecture. **Run it again to update.** If you installed the old combined package, [migrate it first](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
 
-If GitHub or the installer script is unreachable from the router, [download the matching archive](/en/guide/download?channel=nightly#openwrt) on a computer and verify its SHA-256 against `SHA256SUMS` from the same GitHub release. Transfer the archive to an empty directory on the router and run:
+After installation, open **Services → YumeBox** in LuCI, import a profile, and start the service.
 
-```sh
-tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
-```
-
-After those checks pass, use only the command for your firmware. For a fully offline install, prepare dependencies in advance and skip the package-list refresh. `--allow-untrusted` applies only to these verified local `apk` files.
-
-```sh OpenWrt 24.10
-opkg update && opkg install ./*.ipk
-```
-
-```sh OpenWrt 25.12 / SNAPSHOT
-apk update && apk add --allow-untrusted ./*.apk
-```
-
-## First start
-
-In LuCI, go to **Services → YumeBox → Profiles**, import a YAML file (up to 8 MiB) or HTTPS subscription, select it and click **Start** on the dashboard. LAN interception is off by default. Choose transparent proxy or TUN, not both. Stop other interception services first.
-
-If the menu is missing, run `/etc/init.d/rpcd restart` and sign in again. Check status and logs:
-
-```sh
-/etc/init.d/yumebox status
-logread -e yumebox
-```
-
-## Install and update from the signed feed
-
-Use this method only once the [latest stable release](https://github.com/YumeYucca/YumeBox/releases/latest) includes `install.sh` and `feed.json`. Run this once to verify and add the YumeBox feed:
-
-<InstallOpenWrtFeed />
-
-In LuCI, go to **System → Software** and install `luci-app-yumebox`, or use the command for your firmware. For a CLI-only setup, install `yumebox` instead.
-
-<InstallOpenWrtPackages />
-
-To update, refresh the package list in LuCI or check the available updates over SSH before applying them:
-
-```sh
-yumebox-update
-```
-
-```sh
-yumebox-update --apply
-```
-
-For `Missing YumeBox feed`, check that the feed has been published and add it first. For missing `kmod-*` packages, fix the firmware repositories instead of forcing installation.
+If the script is unavailable, [download the matching package](/en/guide/download?channel=nightly#openwrt) and follow the [manual installation instructions](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).
