@@ -43,12 +43,12 @@ df -h / /tmp
 free
 ```
 
-选择与输出匹配的 `YumeBox-openwrt-<系列>-<架构>-v<版本>.tar.gz`。例如 ImmortalWrt 25.12.0 的 `aarch64_cortex-a53` 选择 `25.12-aarch64_cortex-a53`。不要强制跳过 kmod 的内核 ABI 检查。
+选择与输出匹配的 `YumeBox-wrt-<系列>-<架构>-v<版本>.tar.gz`。例如 ImmortalWrt 25.12.0 的 `aarch64_cortex-a53` 选择 `25.12-aarch64_cortex-a53`。不要强制跳过 kmod 的内核 ABI 检查。
 
 从可信来源取得压缩包。正式发布版请先核对发布页签名的 SHA256SUMS，再将压缩包传到路由器的空目录。以下命令假定目录中只有目标架构的一个压缩包。
 
 ```sh
-tar -xzf YumeBox-openwrt-*.tar.gz
+tar -xzf YumeBox-wrt-*.tar.gz
 sha256sum -c SHA256SUMS
 ```
 
@@ -139,7 +139,7 @@ WRT 只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihom
 
 共 82 个发行目标，24.10 有 28 个，25.12 和 SNAPSHOT 各 27 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。
 
-PR 和 Nightly 涉及页面构建时只跑两个稳定系列的 x86_64 和四种 ARM64。手动运行 **OpenWrt packages** 或运行正式 **Release** 时构建全部目标。每个 SDK 生成四包、索引和 SHA256SUMS。正式发布还会把各架构压缩包纳入 GitHub Release 签名清单。
+PR、Nightly 和预发布仅构建两个稳定系列的 x86_64 和四种 ARM64，共 10 个目标。手动运行 **OpenWrt packages** 或在 **Release** 选择 `stable` 时构建全部 82 个目标。每个 SDK 生成四包、索引和 SHA256SUMS。预发布和正式版均将离线包纳入签名清单，只有正式版可更新原生软件源。
 
 首次上线前，在可信环境生成并备份两套长期密钥。以下命令仅用于首次配置，私钥不要放入仓库。
 
@@ -151,5 +151,5 @@ openssl genrsa -out private-key.pem 4096
 
 1. 在 GitHub 创建仅允许 `Moe` 分支的 `openwrt-signing` 环境，将三个文件的完整文本分别保存为 `OPENWRT_USIGN_KEY`、`OPENWRT_USIGN_PUB` 和 `OPENWRT_APK_KEY`。APK 公钥由发布任务导出。
 2. 在 `Moe` 上手动运行 **OpenWrt packages** 并勾选 `sign`，可下载 `openwrt-feed` 构件检查完整签名源。手动打包不会发布或修改 Release。
-3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，更新 `product.properties` 版本后运行 **Release**。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
+3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，按[发布说明](../desktop/packaging/README.md)更新版本后运行 **Release** 的 `stable` 选项。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
 4. 设备通过 `https://github.com/YumeYucca/YumeBox/releases/latest/download` 读取最新正式版。发布后会检查下载地址。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。已发布的不可变 Release 无法追加文件。

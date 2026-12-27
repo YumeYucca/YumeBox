@@ -39,6 +39,7 @@ fun requestPlan(properties: Properties): BuildPlan =
             versionCodeEpoch = properties.getProperty("project.version.code").toInt(),
             buildNumber = properties.getProperty("build.number"),
             buildHash = properties.getProperty("build.hash"),
+            buildSuffix = properties.getProperty("build.suffix"),
             buildBranch = properties.getProperty("build.branch"),
             geoBundle = properties.getProperty("geo.bundle", "false").toBooleanStrict(),
             outputPrefix = properties.getProperty("apk.output.prefix"),

@@ -33,25 +33,25 @@ jobs:
         id: version
         env:
           CHANNEL: ${{ inputs.channel }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          case "$CHANNEL" in
-            stable) python3 scripts/version.py --ci ;;
-            nightly|pr) python3 scripts/version.py --ci --branch="$BRANCH" --hash="$COMMIT" ;;
-            *) exit 1 ;;
-          esac
-      - name: Refuse an existing stable tag before packaging or notifying
-        if: inputs.channel == 'stable'
+        run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT"
+      - name: Check release names, channels and package manager manifests
+        run: python3 scripts/release/test_release.py
+      - name: Preview the release and refuse published versions
+        if: inputs.channel == 'stable' || inputs.channel == 'prerelease'
         env:
-          TAG: v${{ fromJSON(steps.version.outputs.version).base }}
+          YUME_VERSION: ${{ steps.version.outputs.version }}
+          OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
         run: |
-          if git show-ref --verify --quiet "refs/tags/$TAG"; then
-            echo "::error::Tag $TAG already exists; bump product.properties before releasing."
-            exit 1
-          fi
+          python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
+          for tag in $(jq -r '.base, .name' <<< "$YUME_VERSION"); do
+            if git show-ref --verify --quiet "refs/tags/v$tag"; then
+              echo "::error::Tag v$tag already exists. Choose a new version or commit."
+              exit 1
+            fi
+          done
       - name: Check desktop signing policy
-        if: inputs.channel == 'stable'
+        if: inputs.channel == 'stable' || inputs.channel == 'prerelease'
         env:
           WINDOWS: ${{ vars.WINDOWS_SIGNING }}
           REPOSITORY: ${{ vars.PUBLISH_LINUX_REPO }}
@@ -60,7 +60,7 @@ jobs:
             [[ -z "$switch" || "$switch" == true || "$switch" == false ]] || exit 1
           done
           if [[ "$GITHUB_REPOSITORY" == YumeYucca/YumeBox && "$GITHUB_REF" != refs/heads/Moe ]]; then
-            echo '::error::The linux-signing environment only accepts stable builds from Moe'
+            echo '::error::The linux-signing environment only accepts releases from Moe'
             exit 1
           fi
           if [[ "$REPOSITORY" == true && "$GITHUB_REPOSITORY" != YumeYucca/YumeBox ]]; then
@@ -74,6 +74,7 @@ jobs:
           grep -Fxq 'abi.app.list=arm64-v8a' android/kernel.properties
 
   geo:
+    needs: plan
     if: inputs.scope != 'pages'
     name: Geo
     runs-on: ubuntu-24.04
@@ -146,11 +147,10 @@ jobs:
           name: openwrt
           path: openwrt/dist/web/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: webpage
-          path: webpage/dist/web/
-          if-no-files-found: error
+      - name: Package the standalone Web dashboard
+        run: python3 scripts/release/assets.py web
+      - uses: ./.github/actions/upload-file
+        with: {path: 'publish/YumeBox-web-*.zip'}
 
   openwrt:
     needs: [plan, pages]
@@ -219,7 +219,7 @@ jobs:
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
       - name: Sign Windows payload, portable build and NSIS installer
-        if: runner.os == 'Windows' && inputs.channel == 'stable' && vars.WINDOWS_SIGNING == 'true'
+        if: runner.os == 'Windows' && (inputs.channel == 'stable' || inputs.channel == 'prerelease') && vars.WINDOWS_SIGNING == 'true'
         shell: pwsh
         env:
           WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
@@ -368,14 +368,14 @@ jobs:
 
   bot-api:
     name: Telegram
-    if: inputs.scope != 'pages' && inputs.channel != 'pr' && github.event_name != 'pull_request'
+    if: inputs.scope != 'pages' && (inputs.channel == 'nightly' || inputs.channel == 'stable') && github.event_name != 'pull_request'
     needs: plan
     uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
 
   telegram:
     name: Telegram
     if: >-
-      !cancelled() && inputs.channel != 'pr' && github.event_name != 'pull_request' &&
+      !cancelled() && inputs.channel == 'nightly' && github.event_name != 'pull_request' &&
       needs.bot-api.result == 'success' &&
       (inputs.scope == 'desktop' || needs.android.result == 'success') &&
       (inputs.scope == 'android' || (needs.desktop.result == 'success' && needs.macos.result == 'success'))

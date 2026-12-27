@@ -138,13 +138,10 @@ jobs:
           NO_SHFMT_CHECK: '1'
       - name: Check package versions and index before archiving
         run: python3 scripts/openwrt.py --bundle ${{ matrix.series }} ${{ matrix.arch }}
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: ./.github/actions/upload-file
         with:
-          name: openwrt-packages-${{ matrix.series }}-${{ matrix.arch }}
-          path: YumeBox-openwrt-*.tar.gz
-          compression-level: 0
+          path: YumeBox-wrt-*.tar.gz
           retention-days: 7
-          if-no-files-found: error
 
   sign:
     if: inputs.sign || (inputs.full && inputs.version && vars.PUBLISH_OPENWRT_REPO == 'true')

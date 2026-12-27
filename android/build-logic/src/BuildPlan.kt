@@ -31,6 +31,7 @@ data class BuildRequest(
     val outputPrefix: String? = null,
     val outputChannel: String? = null,
     val outputTail: String? = null,
+    val buildSuffix: String? = null,
 )
 
 data class BuildPlan(
@@ -61,7 +62,8 @@ fun planBuild(request: BuildRequest): BuildPlan {
     return BuildPlan(
         versionCode = Math.addExact(request.versionCodeEpoch, number),
         versionName =
-            hash?.let { listOfNotNull(request.baseVersionName, branch, it).joinToString(".") }
+            request.buildSuffix.nonBlank()?.let { "${request.baseVersionName}-$it" }
+                ?: hash?.let { listOfNotNull(request.baseVersionName, branch, it).joinToString(".") }
                 ?: request.baseVersionName,
         outputPrefix = request.outputPrefix.nonBlank() ?: request.productName,
         geoSegment = if (request.geoBundle) "builtin" else "external",

@@ -2,9 +2,16 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Preview both inventories, publish a test build, or publish Latest
+        type: choice
+        options: [plan, prerelease, stable]
+        default: plan
+        required: true
 
 concurrency:
-  group: stable-release
+  group: ${{ inputs.channel == 'plan' && 'release-plan' || 'stable-release' }}
   cancel-in-progress: false
 
 permissions:
@@ -12,11 +19,30 @@ permissions:
   packages: read
 
 jobs:
+  plan:
+    if: inputs.channel == 'plan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: List both release inventories without building or publishing
+        env:
+          OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
+        run: |
+          for channel in prerelease stable; do
+            python3 scripts/version.py --ci --channel "$channel" |
+              python3 scripts/release/plan.py --stdin >> "$GITHUB_STEP_SUMMARY"
+          done
+
   packages:
+    if: inputs.channel == 'stable' || inputs.channel == 'prerelease'
     name: CI
     uses: ./.github/workflows/reusable-package.yml
     with:
-      channel: stable
+      channel: ${{ inputs.channel }}
     secrets: inherit
 
   release:
@@ -30,6 +56,7 @@ jobs:
       version: ${{ needs.packages.outputs.version }}
 
   distribution:
+    if: inputs.channel == 'stable'
     needs: [packages, release]
     uses: ./.github/workflows/reusable-distribution.yml
     with:
@@ -39,7 +66,7 @@ jobs:
   pages:
     name: Publish OpenWrt, Web and signed APT/RPM repositories
     needs: [packages, release]
-    if: vars.PUBLISH_LINUX_REPO == 'true'
+    if: inputs.channel == 'stable' && vars.PUBLISH_LINUX_REPO == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -65,9 +92,20 @@ jobs:
         uses: actions/deploy-pages@v5.0.1
 
   update:
+    if: inputs.channel == 'stable'
     needs: [packages, release]
     uses: ./.github/workflows/reusable-publish-r2.yml
     with:
       channel: stable
+      version: ${{ needs.packages.outputs.version }}
+    secrets: inherit
+
+  telegram:
+    if: inputs.channel == 'stable'
+    needs: [packages, release]
+    uses: ./.github/workflows/reusable-notify-telegram.yml
+    with:
+      channel: stable
+      scope: all
       version: ${{ needs.packages.outputs.version }}
     secrets: inherit

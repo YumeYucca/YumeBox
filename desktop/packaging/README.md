@@ -1,4 +1,28 @@
-# YumeBox 分发与稳定版发布
+# YumeBox 预发布与正式发布
+
+在 `Moe` 分支手动运行 [Release](../../.github/workflows/release.yml)。默认选项 `plan` 只在 Actions 摘要中列出两套清单，不构建、不签名、不发布。
+
+| 选项 | GitHub Release 附件 | 其他渠道 |
+| --- | ---: | --- |
+| `prerelease` | 34 | 仅标为预发布，保留原 Latest，跳过 Telegram、R2、Pages 及软件源发布 |
+| `stable` | 106 | 切换 Latest，发送 Telegram 并更新 Android R2，按开关发布软件源 |
+| `stable` 且 `PUBLISH_OPENWRT_REPO=true` | 257 | 另含 151 个原生软件源文件，供路由器安装与升级 |
+
+两种版本均含 Android 2 份、Windows 4 份、Linux 8 份、macOS 6 份、独立 Web ZIP 1 份，以及 `SHA256SUMS`、其签名和公钥。另有预发布 10 份或正式版 82 份 [OpenWrt 离线包](../../openwrt/README.md)，每份已包含面板。数量不含 GitHub 自动生成的源码归档。Geo、内核、构建工具、软件源站点和渠道清单等中间工件只在 Actions 中保留。
+
+### 版本与文件名
+
+准备新版本时修改根目录 `product.properties` 的 `project.version.name`，同步 `desktop/mygo.json` 的 `version` 和 `versionName`。CI 检查两个文件的基础版本和构建号起点。完整历史的提交数记为 N，预发布标签为 `v1.1.0-rc.N`，正式版为 `v1.1.0`。同一提交只发一次同类版本，已有正式标签的版本不能再发预发布。
+
+CI 构建号为 `project.version.code + 3 × N + 渠道偏移`，Nightly 和 PR 偏移为 0，预发布为 1，正式版为 2。同一提交的正式版可以覆盖预发布。预发布 Android 使用正式更新通道。Nightly 和 PR 文件分别带 `-n.<短哈希>`、`-pr.<短哈希>`，不创建标签。
+
+下载名采用 `YumeBox-平台或变体[-架构]-v版本.扩展名`。例如 `YumeBox-win-amd64-v1.1.0.exe` 为安装版，同名 ZIP 是便携版。`YumeBox-web-v1.1.0.zip` 解压后可直接部署到静态服务器。原生软件源的包名和固定更新 URL 遵循各包管理器的约定。
+
+本地在仓库根目录可用 PowerShell 预览清单。将 `prerelease` 换成 `stable` 可查看正式版，软件源开关读取环境变量 `OPENWRT_FEED`。
+
+```powershell
+python scripts/version.py --ci --channel prerelease | python -X utf8 scripts/release/plan.py --stdin
+```
 
 ## 渠道现状
 
@@ -10,20 +34,16 @@
 | [Telegram](../../.github/workflows/reusable-notify-telegram.yml) | Nightly 和稳定版发送 APK、EXE、AppImage、DMG，PR 不发送。 | 需要对应的 Bot、会话和 API 配置。关闭下方软件源开关仍会发送。 |
 | [Android 更新](../../.github/workflows/reusable-publish-r2.yml) | stable 和 nightly 分开写入 R2，仅分发 external arm64-v8a APK 和 latest.json。 | 核对桶、写权限、公开地址与客户端的更新地址。此流程不发布桌面包。 |
 | Windows、Linux 软件源 | 下文列出 WinGet、Scoop、APT 和 RPM 的准备工作。AppImage 可作为 Release 附件直接分发。 | 分别验证客户端安装、升级和卸载，再启用相应写入开关。 |
-| macOS | 构建 amd64、arm64 的 DMG、PKG 和 ZIP，GitHub 稳定版清单排除了 macOS。 | 接入 Homebrew Cask 前先确认公开版本链接、签名、公证和 Gatekeeper 安装结果。 |
+| macOS | 发布 amd64、arm64 的 DMG、PKG 和 ZIP，应用使用临时签名，未做 Apple 公证。 | 接入 Homebrew Cask 前先确认公开版本链接、签名、公证和 Gatekeeper 安装结果。 |
 | [Android API](../../.github/workflows/publish-api.yml) | 单独手动发布 Maven 库到 GitHub Packages。 | 独立设置 API 版本和包写权限，应用发布不会触发。 |
 
 仓库中未见 Flatpak / Flathub、Snap、F-Droid 或应用商店的提交配置。Linux 沙箱渠道需先验证代理设置、内核进程和特权服务的权限边界。Android 商店需先明确目标渠道的构建、签名与审核要求。
 
-## 手动发布
-
-手动运行 [Release](../../.github/workflows/release.yml) 会发布 GitHub Release、发送 Telegram 并更新 Android R2。发布前先更新根目录 `product.properties` 的版本号。已有标签不能重复使用。首次建议关闭所有外部软件源的写入，检查 Release 和 Actions 产物后再为后续版本逐个启用。
-
 ## 产物和签名
 
-[安装包清单](../../scripts/release/assets.py) 定义下载名。稳定版保留原有 APK，并增加 x64、ARM64 各一份 Windows 安装器和便携 ZIP，以及每架构各一份 Linux DEB、RPM、tar.gz 和 AppImage。GitHub Release 提供最终文件的 `SHA256SUMS` 和构建来源证明。macOS 不进入这条发布链。
+[安装包清单](../../scripts/release/assets.py) 定义下载名。CI 按清单检查文件并生成校验和及构建来源证明，上传后逐页核对草稿中的文件名和 SHA-256。核对失败时保留草稿，排查后再处理。
 
-稳定版必须完成 Linux 签名，Windows 签名可选。只允许受信任的发布者在审查过的 `Moe` 分支运行 Release。缺少必要凭据或验签失败会中止发布。
+预发布和正式版都必须完成 Linux 签名，Windows 签名可选。只允许受信任的发布者在审查过的 `Moe` 分支运行 Release。缺少必要凭据或验签失败会中止发布。
 
 | 平台 | 必要设置 | 结果 |
 | --- | --- | --- |

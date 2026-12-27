@@ -14,16 +14,34 @@ from ci.openwrt_targets import bundle, feed_files, targets
 DESKTOP = ('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'macos')
 VARIANTS = ('builtin', 'external')
 GEO = {'assets/geoip.metadb.xz', 'assets/geosite.dat.xz', 'assets/ASN.mmdb.xz'}
+SIGNATURE_FILES = ['SHA256SUMS', 'SHA256SUMS.asc', 'yumebox-archive-key.asc']
 
 
-def apk_name(version, variant, channel):
-    prefix = f'YumeBox-{variant}' + ('-pr' if channel == 'pr' else '')
-    return f"{prefix}-{version['name']}.apk"
+def apk_name(version, variant):
+    return f"YumeBox-{variant}-v{version['name']}.apk"
+
+
+def web_name(version):
+    return f"YumeBox-web-v{version['name']}.zip"
+
+
+def package_web(site, output):
+    from dashboard import validate
+    validate(site)
+    if not (site / 'wasm_exec.js').stat().st_size:
+        raise ValueError('Missing WASM runtime')
+    with zipfile.ZipFile(output, 'x', zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(site.rglob('*')):
+            if path.is_symlink():
+                raise ValueError(f'Unexpected link in Web build: {path}')
+            if path.is_file():
+                archive.write(path, path.relative_to(site))
 
 
 def desktop_files(target, version):
     """Keep the numeric package revision in MyGo paths, not in download names."""
     base = version['base']
+    tag = 'v' + version['name']
     revision = f"{base}.{version['code']}"
     stem = f'yumebox-{revision}'
     public = f'YumeBox-{target}'
@@ -32,36 +50,44 @@ def desktop_files(target, version):
             folder = Path(f'darwin-{arch}')
             for ext in ('dmg', 'pkg', 'zip'):
                 source = f'{stem}-macos-{arch}' if ext == 'zip' else f'{stem}-{arch}'
-                yield folder / f'{source}.{ext}', f'{public}-{arch}-v{base}.{ext}'
+                yield folder / f'{source}.{ext}', f'{public}-{arch}-{tag}.{ext}'
         return
     system, arch = target.split('-')
     if system == 'windows':
-        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', f'{public}-setup-v{base}.exe'
-        yield Path(f'{stem}-{target}-portable.zip'), f'{public}-portable-v{base}.zip'
+        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', f'YumeBox-win-{arch}-{tag}.exe'
+        yield Path(f'{stem}-{target}-portable.zip'), f'YumeBox-win-{arch}-{tag}.zip'
         return
     rpm = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
-    linux = f'{public}-v{base}'
+    linux = f'{public}-{tag}'
     yield Path(target) / f'yumebox_{revision}_{arch}.deb', f'{linux}.deb'
     yield Path(target) / f'{stem}-1.{rpm}.rpm', f'{linux}.rpm'
     for ext in ('tar.gz', 'AppImage'):
         yield Path(target) / f'{stem}-{target}.{ext}', f'{linux}.{ext}'
 
 
-def groups(version, channel):
-    result = {'Android': [apk_name(version, variant, channel) for variant in VARIANTS]}
+def groups(version):
+    result = {'Android': [apk_name(version, variant) for variant in VARIANTS]}
     for target in DESKTOP:
         platform = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS'}[target.split('-')[0]]
         result.setdefault(platform, []).extend(name for _, name in desktop_files(target, version))
     return result
 
 
+def release_groups(version):
+    channel = version.get('channel', 'stable')
+    if channel not in ('stable', 'prerelease'):
+        raise ValueError('Only tagged releases have a public inventory')
+    packages = groups(version)
+    packages['Web'] = [web_name(version)]
+    for row in targets(full=channel == 'stable'):
+        packages.setdefault('OpenWrt ' + row['series'], []).append(bundle(row, version))
+    if channel == 'stable' and os.environ.get('OPENWRT_FEED') == 'true':
+        packages['OpenWrt feed'] = list(feed_files(version))
+    return packages
+
+
 def release_files(version):
-    packages = groups(version, 'stable')
-    names = [name for platform in ('Android', 'Windows', 'Linux') for name in packages[platform]]
-    names.extend(bundle(row, version) for row in targets())
-    if os.environ.get('OPENWRT_FEED') == 'true':
-        names.extend(feed_files(version))
-    return names
+    return [name for names in release_groups(version).values() for name in names]
 
 
 def digest(path):
@@ -72,6 +98,8 @@ def digest(path):
 def check_files(directory, names):
     actual = {p.name for p in directory.iterdir()}
     expected = set(names)
+    if len(expected) != len(names):
+        raise ValueError('Duplicate release filename')
     if actual != expected:
         raise ValueError(f'Missing: {expected - actual}; unexpected: {actual - expected}')
     for name in names:
@@ -104,8 +132,8 @@ def verify_apk(path, version, variant, build):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('target', choices=[*DESKTOP, 'android', 'release'])
-    parser.add_argument('--channel', choices=['pr', 'nightly', 'stable'])
+    parser.add_argument('target', choices=[*DESKTOP, 'android', 'web', 'release'])
+    parser.add_argument('--channel', choices=['pr', 'nightly', 'prerelease', 'stable'])
     parser.add_argument('--variant', choices=VARIANTS)
     args = parser.parse_args()
     version = json.loads(os.environ['YUME_VERSION'])
@@ -116,11 +144,14 @@ def main():
         checksums(publish, names, publish / 'SHA256SUMS')
         return
     publish.mkdir()
+    if args.target == 'web':
+        package_web(Path('webpage/dist/web'), publish / web_name(version))
+        return
     if args.target == 'android':
         if not args.variant or not args.channel:
             parser.error('Android requires --channel and --variant')
         build = 'debug' if args.channel == 'pr' else 'release'
-        name = apk_name(version, args.variant, args.channel)
+        name = apk_name(version, args.variant)
         apk = Path('android/output_apk') / build / name
         verify_apk(apk, version, args.variant, build)
         os.link(apk, publish / name)

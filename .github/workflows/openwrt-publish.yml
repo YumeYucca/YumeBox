@@ -30,7 +30,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: openwrt-packages-*
+          pattern: YumeBox-wrt-*.tar.gz
+          skip-decompress: true
           merge-multiple: true
           path: bundles
       - name: Verify every target and checksum

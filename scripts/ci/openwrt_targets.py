@@ -41,7 +41,7 @@ def targets(full=True):
 
 
 def bundle(target, version):
-    return f"YumeBox-openwrt-{target['series']}-{target['arch']}-v{version['base']}.tar.gz"
+    return f"YumeBox-wrt-{target['series']}-{target['arch']}-v{version['name']}.tar.gz"
 
 
 def feed_packages(row, version):

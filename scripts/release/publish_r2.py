@@ -16,7 +16,7 @@ def prepare(directory, channel, version, public_base, commit, notes, existing):
     url = urlsplit(base)
     if url.scheme != 'https' or not url.hostname or url.query or url.fragment:
         raise ValueError('R2_PUBLIC_BASE_URL must be an HTTPS base URL')
-    name = apk_name(version, 'external', channel)
+    name = apk_name(version, 'external')
     check_files(directory, [name])
     apk = directory / name
     code = version['code']

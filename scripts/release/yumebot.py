@@ -36,8 +36,8 @@ def preview(version, channel, include_android):
     return {'photo': photo.as_uri(), 'caption': '\n'.join(lines), 'parse_mode': 'HTML'}
 
 
-def albums(directory, version, channel, scope):
-    packages = groups(version, channel)
+def albums(directory, version, scope):
+    packages = groups(version)
     # Keep one desktop download per architecture. Other formats remain available in Actions.
     desktop = [
         name
@@ -106,7 +106,7 @@ def main():
     version = json.loads(os.environ['YUME_VERSION'])
     channel = os.environ['CHANNEL']
     # Validate every selected album before announcing the build.
-    packages = albums(Path('publish'), version, channel, os.environ['BUILD_SCOPE'])
+    packages = albums(Path('publish'), version, os.environ['BUILD_SCOPE'])
     messages = {'preview': preview(version, channel, 'Android' in packages), **packages}
     progress = Path('telegram-progress') / os.environ['GITHUB_RUN_ID']
     progress.mkdir(parents=True, exist_ok=True)

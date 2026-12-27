@@ -7,6 +7,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+OFFSETS = {'pr': 0, 'nightly': 0, 'prerelease': 1, 'stable': 2}
 
 
 def resolve(number=0, branch='', commit=''):
@@ -27,12 +28,30 @@ def current():
     return json.loads(value) if value else resolve()
 
 
+def ci_version(channel, count, commit=''):
+    # A stable build must upgrade an RC even when both use the same commit.
+    version = resolve(3 * count + OFFSETS[channel])
+    if count < 1 or version['code'] > 65535:
+        raise ValueError('Invalid history length or Windows file version overflow')
+    if channel in ('pr', 'nightly'):
+        if not re.fullmatch('[0-9a-f]{8,40}', commit):
+            raise ValueError('Missing CI commit')
+        suffix = ('pr.' if channel == 'pr' else 'n.') + commit[:8]
+    else:
+        suffix = f'rc.{count}' if channel == 'prerelease' else ''
+    if suffix:
+        version['name'] += '-' + suffix
+    version.update(channel=channel, suffix=suffix)
+    return version
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ci', action='store_true', help='include the full history of the checked-out commit')
+    parser.add_argument('--channel', choices=OFFSETS, default='stable')
     parser.add_argument('--branch', default='')
     parser.add_argument('--hash', default='')
-    parser.add_argument('--tag', help='require the stable tag to match product.properties')
+    parser.add_argument('--tag', help='require the tag to match the resolved version')
     args = parser.parse_args()
     number = 0
     if args.ci:
@@ -41,9 +60,10 @@ def main():
         if git('rev-parse', '--is-shallow-repository') != 'false':
             parser.error('CI version codes require fetch-depth: 0')
         number = int(git('rev-list', '--count', 'HEAD'))
-    version = resolve(number, args.branch, args.hash)
-    if args.tag is not None and args.tag != 'v' + version['base']:
-        parser.error('Expected tag v' + version['base'])
+    version = (ci_version(args.channel, number, args.hash) if args.ci
+               else resolve(number, args.branch, args.hash))
+    if args.tag is not None and args.tag != 'v' + version['name']:
+        parser.error('Expected tag v' + version['name'])
     value = json.dumps(version, separators=(',', ':'))
     print(value)
     if os.getenv('GITHUB_OUTPUT'):

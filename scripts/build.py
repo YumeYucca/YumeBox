@@ -35,13 +35,12 @@ def android(args):
         '-Pkernel.channel=alpha', '-Pgeo.bundle=' + str(args.builtin).lower(),
         '-Pbuild.number=' + str(version['number']), '-Pbuild.branch=' + version['branch'],
         '-Pbuild.hash=' + version['hash'],
+        '-Pbuild.suffix=' + version.get('suffix', ''),
     ]
     if args.channel:
-        update = 'pre' if args.channel == 'nightly' else args.channel
+        update = {'nightly': 'pre', 'prerelease': 'stable'}.get(args.channel, args.channel)
         options.extend(['-Pupdate.channel=' + update, '-Pupdate.baseUrl=' + os.getenv('UPDATE_BASE', ''),
-                        '-Papk.output.tail=' + version['name']])
-        if args.channel == 'pr':
-            options.append('-Papk.output.channel=pr')
+                        '-Papk.output.tail=v' + version['name']])
     subprocess.run([*gradle, 'package' + args.variant.capitalize(), '--no-daemon', '--build-cache', *options],
                    cwd=project, check=True)
 
@@ -69,7 +68,7 @@ def main():
     parser.add_argument('target', choices=['android', *TARGETS, *PAGES, *OPENWRT_MIHOMO, 'all'])
     parser.add_argument('--variant', choices=['debug', 'release'], default='release')
     parser.add_argument('--builtin', action='store_true', help='bundle Geo in the APK')
-    parser.add_argument('--channel', choices=['pr', 'nightly', 'stable'], help='Android CI update and APK naming policy')
+    parser.add_argument('--channel', choices=['pr', 'nightly', 'prerelease', 'stable'], help='Android CI update and APK naming policy')
     parser.add_argument('--prepared', action='store_true', help='reuse Android native build outputs')
     args = parser.parse_args()
     if args.target in PAGES:
