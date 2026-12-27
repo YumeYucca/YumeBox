@@ -240,11 +240,12 @@ test ! -s "$RUN/route"
 test_tcp=redirect test_udp=tproxy test_redir=7991 test_tproxy=7992 test_router=0 test_v6=0 reload_service
 grep -qx 'redirect tproxy 0 br-lan 1 0 7991 7992' "$RUN/route"
 test_tun=1 test_route=0 test_redirect=0 test_tcp=tproxy reload_service
-"$CORE" yq -e '.tun.enable and .tun.auto-route == false and .tun.auto-redirect == false' "$RUN/config.yaml" >/dev/null
+"$CORE" yq -e '.tun.enable == false and (.tun | has("auto-route") | not)' "$RUN/config.yaml" >/dev/null
 test_tun=1 test_route=1 test_redirect=1 test_tcp=tproxy reload_service
-"$CORE" yq -e '.tun.enable and .tun.auto-route == false and .tun.auto-redirect == false' "$RUN/config.yaml" >/dev/null
+"$CORE" yq -e '.tun.enable == false and (.tun | has("auto-redirect") | not)' "$RUN/config.yaml" >/dev/null
 test_enabled=0 test_tun=1 test_route=1 test_redirect=1 reload_service
-"$CORE" yq -e '.tun.auto-route and .tun.auto-redirect' "$RUN/config.yaml" >/dev/null
+"$CORE" yq -e '.tun.enable and .tun.auto-route and .tun.auto-redirect' "$RUN/config.yaml" >/dev/null
+test ! -s "$RUN/route"
 if test_enabled=0 test_tun=1 test_route=0 test_redirect=1 reload_service 2>/dev/null; then exit 1; fi
 if test_tcp=redirect test_udp=redirect reload_service 2>/dev/null; then exit 1; fi
 if test_tcp=tproxy test_tproxy=65536 reload_service 2>/dev/null; then exit 1; fi
@@ -272,8 +273,7 @@ if test_enabled=1 test_udp=tproxy test_tproxy=7888 reload_service 2>/dev/null; t
 sockets='udp 0 0 :::7888 :::* 456/other'
 if reload_service 2>/dev/null; then echo 'accepted occupied UDP port' >&2; exit 1; fi
 
-# Current global choices survive a source change. Only the two automatic
-# takeover fields are paused, and only while transparent routing owns them.
+# Interception disables even an inherited TUN without rewriting its routing options.
 sockets=
 cat > "$PROFILE" <<'EOF'
 mixed-port: 7890
@@ -286,8 +286,11 @@ cp "$PROFILE" "$work/original"
 test_enabled=1 test_tcp=tproxy test_udp=tproxy test_tproxy=7893 test_tun=0 prepare_profile "$PROFILE"
 "$CORE" yq -e '.tun.enable == false and .tun.auto-route == true and .listeners[0].port == 7893 and .mixed-port == 7890' "$RUN/next.yaml" >/dev/null
 test_enabled=1 test_tcp=tproxy test_udp=tproxy test_tproxy=7893 prepare_profile "$PROFILE"
-"$CORE" yq -e '.tun.enable and .tun.auto-route == false and .tun.auto-redirect == false and
+"$CORE" yq -e '.tun.enable == false and .tun.auto-route == true and .tun.auto-redirect == true and
 	.tun.auto-detect-interface == false and .tun.include-interface[0] == "lan0" and .tun.mtu == 1420 and .sniffer.enable == false' "$RUN/next.yaml" >/dev/null
+cmp "$PROFILE" "$work/original"
+test_enabled=1 test_tcp=redirect test_udp=off test_redir=7892 test_tun=1 prepare_profile "$PROFILE"
+"$CORE" yq -e '.tun.enable == false and .listeners[0].type == "redir" and .tun.mtu == 1420' "$RUN/next.yaml" >/dev/null
 test_redirect=0 test_bind=127.0.0.1 prepare_profile "$PROFILE"
 "$CORE" yq -e '.tun.auto-route and .tun.auto-redirect == false and .tun.auto-detect-interface == false and
 	.tun.include-interface[0] == "lan0" and .bind-address == "127.0.0.1"' "$RUN/next.yaml" >/dev/null

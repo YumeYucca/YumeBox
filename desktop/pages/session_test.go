@@ -214,7 +214,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 	for _, label := range []string{"透明代理", "TCP 模式", "UDP 模式", "TUN 虚拟网卡", "协议栈", "网卡名称", "MTU", "TUN 路由", "严格路由", "DNS 劫持", "排除路由", "入站端口"} {
 		awaitPanelText(t, v, label)
 	}
-	for _, removed := range []string{"刷新", "恢复全部跟随", "保存并应用"} {
+	for _, removed := range []string{"刷新", "恢复全部跟随", "保存并应用", "未生效", "内核默认", "已覆写", "透明代理接管中"} {
 		if _, ok := v.Find(removed); ok {
 			t.Fatal("unexpected action", removed)
 		}
@@ -340,7 +340,6 @@ func TestRouterAutoApplySerializesAndKeepsNewerEdits(t *testing.T) {
 	}
 	reply(&RouterStatus{Problem: "端口占用"}, true)
 	v.Advance(2 * time.Second)
-	awaitPanelText(t, v, "未生效")
 	if len(calls) != 2 || r.baseline[r.port] != "7890" || r.failure.Peek() != "端口占用" {
 		t.Fatal("failed update should not change the baseline or retry itself")
 	}
@@ -358,15 +357,53 @@ func TestRouterAutoApplySerializesAndKeepsNewerEdits(t *testing.T) {
 	}
 }
 
+func TestNetworkModeSelection(t *testing.T) {
+	var r *routerView
+	var saved []Settings
+	host := &Router{Call: func(action string, draft Settings, finish func(*RouterStatus, bool)) {
+		if action != "save" || (draft.ProxyEnabled == "1" && draft.Tun != "0") {
+			t.Fatal(action, draft)
+		}
+		saved = append(saved, draft)
+		finish(&RouterStatus{Writable: true, ProfileTun: true, Settings: draft}, false)
+	}}
+	v := ui.NewTester(func() {
+		r = newRouter(host, func(k string) string { return k }, func(string, bool) {})
+		r.state.Set(RouterStatus{Writable: true, ProfileTun: true})
+		r.loadSettings(Settings{Tun: "auto", Stack: "auto", MTU: "1400", Inbounds: Inbounds{TProxyPort: "7893"}}, nil)
+	}, 900, 600)
+	defer v.Close()
+	change := func(field *ui.Signal[string], value, tun, proxy string) {
+		t.Helper()
+		n := len(saved)
+		field.Set(value)
+		r.chooseMode(field)
+		v.Advance(time.Second)
+		if len(saved) != n+1 || r.tun.Peek() != tun || r.inbound.enabled.Peek() != proxy ||
+			saved[n].TProxyPort != "7893" || saved[n].MTU != "1400" || saved[n].Port != "" {
+			t.Fatalf("unexpected change: %+v, error %q", saved, r.failure.Peek())
+		}
+	}
+	change(r.inbound.enabled, "1", "0", "1")
+	change(r.tun, "1", "1", "0")
+	change(r.tun, "0", "0", "0")
+	change(r.inbound.enabled, "1", "0", "1")
+	change(r.tun, "auto", "auto", "0")
+	r.loadSettings(Settings{Tun: "1", Inbounds: Inbounds{ProxyEnabled: "1"}}, nil)
+	if r.tunEnabled() || r.tun.Peek() != "0" {
+		t.Fatal("legacy dual-enabled settings displayed TUN as active")
+	}
+}
+
 func TestNetworkShortcutAppliesOnceWithoutReplacingDraft(t *testing.T) {
 	var r *routerView
 	calls := 0
 	host := &Router{Call: func(action string, draft Settings, finish func(*RouterStatus, bool)) {
-		if action != "proxy" || draft.ProxyEnabled != "1" {
+		if action != "proxy" || draft.ProxyEnabled != "1" || draft.Tun != "0" {
 			t.Fatal(action, draft)
 		}
 		calls++
-		finish(&RouterStatus{Writable: true, Settings: Settings{Inbounds: Inbounds{ProxyEnabled: "1"}}}, false)
+		finish(&RouterStatus{Writable: true, Settings: Settings{Tun: "0", Inbounds: Inbounds{ProxyEnabled: "1"}}}, false)
 	}}
 	v := ui.NewTester(func() {
 		r = newRouter(host, func(k string) string { return k }, func(string, bool) {})
@@ -378,7 +415,7 @@ func TestNetworkShortcutAppliesOnceWithoutReplacingDraft(t *testing.T) {
 	r.port.Set("8081")
 	panelClick(t, v, "toggle")
 	v.Advance(time.Second)
-	if calls != 1 || r.busy() || r.port.Peek() != "8081" || r.inbound.enabled.Peek() != "1" {
+	if calls != 1 || r.busy() || r.port.Peek() != "8081" || r.tun.Peek() != "0" || r.inbound.enabled.Peek() != "1" {
 		t.Fatal("shortcut did not apply once while preserving the draft")
 	}
 }

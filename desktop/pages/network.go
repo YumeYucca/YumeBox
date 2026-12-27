@@ -18,17 +18,10 @@
 package pages
 
 import (
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 )
-
-// NetworkStatus holds the source profile and the active controller values.
-type NetworkStatus struct {
-	Source, Actual map[string]any
-}
 
 type overrideField struct {
 	key, label, inherit string
@@ -73,6 +66,10 @@ func (r *routerView) loadSettings(s Settings, sent map[*ui.Signal[string]]string
 	}
 	r.inbound.load(s.Inbounds)
 	r.tun.Set(s.Tun)
+	if s.ProxyEnabled == "1" && r.wantsTunnel() {
+		// Legacy profiles could run both. Match the service's transparent mode.
+		r.tun.Set("0")
+	}
 	r.lan.Set(s.LAN)
 	r.port.Set(s.Port)
 	r.stack.Set(s.Stack)
@@ -87,11 +84,14 @@ func (r *routerView) loadSettings(s Settings, sent map[*ui.Signal[string]]string
 	}
 }
 
-func (r *routerView) syncQuick(v *ui.Signal[string], saved string) {
-	if v.Peek() == r.baseline[v] {
-		v.Set(saved)
+// The two switches are one choice, including while a save is in flight.
+func (r *routerView) chooseMode(field *ui.Signal[string]) {
+	if field == r.inbound.enabled && field.Peek() == "1" {
+		r.tun.Set("0")
+	} else if field == r.tun && r.wantsTunnel() {
+		r.inbound.enabled.Set("0")
 	}
-	r.baseline[v] = saved
+	r.applySettings()
 }
 
 // User events alone schedule writes. Loading a profile, switching languages
@@ -133,39 +133,11 @@ func (r *routerView) flushSettings() {
 	}
 }
 
-func (r *routerView) tunEnabled() bool {
-	switch r.tun.Get() {
-	case "1":
-		return true
-	case "0":
-		return false
-	}
-	st := r.state.Get()
-	if st.Network != nil {
-		return st.Network.Source["tun_enabled"] == true
-	}
-	return st.TunActive
+func (r *routerView) wantsTunnel() bool {
+	tun := r.tun.Get()
+	return tun == "1" || (tun == "auto" && r.state.Get().ProfileTun)
 }
 
-func (r *routerView) describe(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return r.tr("内核默认")
-	case bool:
-		if x {
-			return r.tr("开启")
-		}
-		return r.tr("面板关闭")
-	case []any:
-		if len(x) == 0 {
-			return "[]"
-		}
-		items := make([]string, 0, len(x))
-		for _, i := range x {
-			items = append(items, fmt.Sprint(i))
-		}
-		return strings.Join(items, ", ")
-	default:
-		return fmt.Sprint(x)
-	}
+func (r *routerView) tunEnabled() bool {
+	return r.inbound.enabled.Get() != "1" && r.wantsTunnel()
 }

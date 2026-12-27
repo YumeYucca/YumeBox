@@ -66,8 +66,8 @@ func TestTransparentInbounds(t *testing.T) {
 	f.clients.Set("1")
 	s.Tun = "1"
 	f.route.Set("1")
-	if f.read(&s, tr) != "" || s.TunRoute != "1" {
-		t.Fatal("transparent override must preserve the saved TUN route")
+	if f.read(&s, tr) != "" || s.Tun != "0" || s.TunRoute != "1" {
+		t.Fatal("interception must disable TUN without discarding its routing settings")
 	}
 	f.route.Set("0")
 	if problem := f.read(&s, tr); problem != "" || s.TProxyPort != "7892" {

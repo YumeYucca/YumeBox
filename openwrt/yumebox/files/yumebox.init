@@ -199,6 +199,8 @@ stage_profile() {
 	case "$bind" in "*"|"") ;; *[!a-fA-F0-9.:]*) return 1 ;; esac
 	if [ "$intercept" = 1 ]; then
 		managed=1
+		# Also cover inherited TUN, old dual-enabled installs and profile changes.
+		tun_enabled=0
 		config_get router main router_proxy 1
 		config_get lan main lan_proxy 1
 		config_get v4 main ipv4_proxy 1
@@ -307,15 +309,14 @@ ports_available() {
 
 prepare_inbounds() {
 	local tcp="$1" udp="$2" router="$3" device="$4" v4="$5" v6="$6"
-	local fields redir tproxy conflict ipv6 http socks mixed mark port used="" allow bind invalid reuse_red=0 reuse_tp=0
+	local fields redir tproxy ipv6 http socks mixed mark port used="" allow bind invalid reuse_red=0 reuse_tp=0
 	fields=$("$CORE" yq --yaml-fix-merge-anchor-to-spec -r 'explode(.) | [
 		(.redir-port // 0), (.tproxy-port // 0),
-		(.tun.enable == true and (.tun.auto-route != false or .tun.auto-redirect == true)),
 		(.tun.enable == true and .tun.auto-route == false and .tun.auto-redirect == true),
 		(.ipv6 != false), (.port // 0), (.socks-port // 0), (.mixed-port // 0), (.routing-mark // 0),
 		(.allow-lan == true), (.bind-address // "*")
 	] | join(" ")' "$RUN/next.yaml") || return 1
-	read -r redir tproxy conflict invalid ipv6 http socks mixed mark allow bind <<EOF
+	read -r redir tproxy invalid ipv6 http socks mixed mark allow bind <<EOF
 $fields
 EOF
 	[ "$allow" = true ] || bind=127.0.0.1
@@ -382,15 +383,14 @@ EOF
 	fi
 	[ "$v4$v6" != 00 ] || { fail 'YB_NO_FAMILY'; return 1; }
 	if [ -n "${API_SOCKET:-}" ]; then
-		printf '{"paused":%s,"redir":%s,"tproxy":%s,"reuseRedir":%s,"reuseTProxy":%s,"v6":%s}\n' \
-			"$conflict" "$redir" "$tproxy" "$reuse_red" "$reuse_tp" "$v6" > "$RUN/changes"
+		printf '{"redir":%s,"tproxy":%s,"reuseRedir":%s,"reuseTProxy":%s,"v6":%s}\n' \
+			"$redir" "$tproxy" "$reuse_red" "$reuse_tp" "$v6" > "$RUN/changes"
 	fi
 	# Isolate transparent sockets from allow-lan and the manual proxy bind
 	# address. Never expose HTTP, SOCKS or mixed to make TProxy work.
-	YB_LOCAL="$router" YB_UDP="$udp" YB_RED="$redir" YB_TP="$tproxy" YB_PAUSE="$conflict" \
+	YB_LOCAL="$router" YB_UDP="$udp" YB_RED="$redir" YB_TP="$tproxy" \
 	YB_REUSE_RED="$reuse_red" YB_REUSE_TP="$reuse_tp" \
 	"$CORE" yq -i '
-		with(select(strenv(YB_PAUSE) == "true"); .tun.auto-route = false | .tun.auto-redirect = false) |
 		with(select(strenv(YB_LOCAL) == "1" and (.routing-mark // 0) == 0); .routing-mark = 22850) |
 		with(select(strenv(YB_RED) != "0"); del(.redir-port)) |
 		with(select(strenv(YB_TP) != "0"); del(.tproxy-port)) |

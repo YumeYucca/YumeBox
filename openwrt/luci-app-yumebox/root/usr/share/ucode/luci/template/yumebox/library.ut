@@ -128,6 +128,11 @@
 
 	function network() {
 		const draft = json(http.formvalue('body'));
+		// Older clients may only send one switch, or both as enabled.
+		if (draft.proxy_enabled === '1' && draft.tun_enabled !== 'auto')
+			draft.tun_enabled = '0';
+		else if (draft.tun_enabled === '1')
+			draft.proxy_enabled = '0';
 		let plan = preview('settings', draft);
 		const revision = http.formvalue('revision');
 		if (!plan.error && revision) {

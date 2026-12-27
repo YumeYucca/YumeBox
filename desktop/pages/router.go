@@ -41,7 +41,7 @@ type Settings struct {
 	Stack, Device, MTU, StrictRoute, DNSHijack, RouteExclude string
 }
 type RouterStatus struct {
-	Network     *NetworkStatus
+	ProfileTun  bool
 	Problem     string
 	ProxyActive bool
 	Library     *ProfileLibrary
@@ -137,12 +137,16 @@ func (r *routerView) execute(action string, draft Settings) {
 		draft.Tun = "1"
 		if r.state.Peek().TunActive {
 			draft.Tun = "0"
+		} else {
+			draft.ProxyEnabled = "0"
 		}
 	}
 	if action == "proxy" {
 		draft.ProxyEnabled = "1"
 		if r.state.Peek().ProxyActive {
 			draft.ProxyEnabled = "0"
+		} else {
+			draft.Tun = "0"
 		}
 	}
 	var sent map[*ui.Signal[string]]string
@@ -196,10 +200,11 @@ func (r *routerView) execute(action string, draft Settings) {
 			r.state.Set(*result)
 			if action == "status" || action == "save" {
 				r.loadSettings(result.Settings, sent)
-			} else if action == "tun" {
-				r.syncQuick(r.tun, result.Tun)
-			} else if action == "proxy" {
-				r.syncQuick(r.inbound.enabled, result.ProxyEnabled)
+			} else if action == "tun" || action == "proxy" {
+				r.tun.Set(result.Tun)
+				r.inbound.enabled.Set(result.ProxyEnabled)
+				r.baseline[r.tun] = result.Tun
+				r.baseline[r.inbound.enabled] = result.ProxyEnabled
 			}
 			if action != "edit" && action != "delete" && action != "upload" && action != "subscribe" {
 				r.sync(action, result.Running)
@@ -355,7 +360,8 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 	options := map[string]string{"auto": r.tr("跟随配置"), "1": r.tr("开启"), "0": r.tr("面板关闭"), "off": r.tr("不接管"), "redirect": "Redirect", "tproxy": "TProxy", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}
 	selector := func(divider bool, label string, value *ui.Signal[string], disabled func() bool, items ...string) {
 		dashboard.SettingRow(pal, divider, r.tr(label), "", func() {
-			ui.SelectNamed(value, items, func(v string) string { return options[v] }).Label(r.tr(label)).Disabled(disabled).OnChange(r.applySettings).Style(field)
+			ui.SelectNamed(value, items, func(v string) string { return options[v] }).Label(r.tr(label)).
+				Disabled(disabled).OnChange(func() { r.chooseMode(value) }).Style(field)
 		})
 	}
 	if !tunnel {
@@ -391,57 +397,18 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		group(title, note, func() {
 			for i, o := range items {
 				lock := disabled(o)
-				dashboard.SettingRow(pal, i > 0, r.tr(o.label), "", func() {
-					label := r.tr(o.label)
-					ui.Column().Style(s.Gap(3), s.MinWidth(0), s.MaxWidth(s.Fill)).Children(func() {
-						if o.inherit == "auto" {
-							choices := []string{"auto", "1", "0"}
-							if o.key == "tun_stack" {
-								choices = []string{"auto", "mips", "gvisor", "mixed", "system"}
-							}
-							ui.SelectNamed(o.value, choices, func(v string) string { return options[v] }).Label(label).Disabled(lock).OnChange(r.applySettings).Style(field)
-						} else {
-							hint := func() string {
-								text := r.tr("跟随配置")
-								if info := r.state.Get().Network; info != nil && info.Source[o.key] != nil {
-									text += " · " + r.describe(info.Source[o.key])
-								}
-								return text
-							}
-							ui.TextInput(o.value).Placeholder(hint).OnChange(r.typeSetting).OnSubmit(r.applySettings).
-								Label(label).Disabled(lock).Style(field)
-						}
-						ui.Text(func() string {
-							state := r.state.Get()
-							if (o.key == "tun_auto_route" || o.key == "tun_auto_redirect") && r.tunEnabled() && f.enabled.Get() == "1" {
-								return r.tr("透明代理接管中")
-							}
-							if lock() && !locked() {
-								return r.tr("未生效")
-							}
-							if o.value.Get() != r.baseline[o.value] {
-								if r.failure.Get() != "" {
-									return r.tr("未生效")
-								}
-								return r.tr("处理中")
-							}
-							status := r.tr("跟随配置")
-							if o.value.Get() != o.inherit {
-								status = r.tr("已覆写")
-							} else if state.Network != nil && state.Network.Source[o.key] == nil {
-								status = r.tr("内核默认")
-							}
-							if state.Network != nil {
-								if live := state.Network.Actual[o.key]; state.Running && live != nil {
-									return status + " · " + fmt.Sprintf(r.tr("当前 %s"), r.describe(live))
-								}
-								if o.inherit == "auto" && state.Network.Source[o.key] != nil {
-									return status + " · " + r.describe(state.Network.Source[o.key])
-								}
-							}
-							return status
-						}).Style(muted, s.SingleLine(true), s.MaxWidth(fieldWidth), s.Ellipsis("…")).TooltipTruncated()
-					})
+				if o.inherit == "auto" {
+					choices := []string{"auto", "1", "0"}
+					if o.key == "tun_stack" {
+						choices = []string{"auto", "mips", "gvisor", "mixed", "system"}
+					}
+					selector(i > 0, o.label, o.value, lock, choices...)
+					continue
+				}
+				label := r.tr(o.label)
+				dashboard.SettingRow(pal, i > 0, label, "", func() {
+					ui.TextInput(o.value).OnChange(r.typeSetting).OnSubmit(r.applySettings).
+						Label(label).Disabled(lock).Style(field)
 				})
 			}
 		})
@@ -450,7 +417,7 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		section("入站端口", "局域网访问只控制手动代理。端口留空跟随配置。", fields[:7])
 		return
 	}
-	section("TUN 虚拟网卡", "留空沿用配置或内核默认值。", fields[7:11])
+	section("TUN 虚拟网卡", "", fields[7:11])
 	section("TUN 路由", "仅对 TUN 生效。多个地址用逗号分隔，留空跟随配置。", fields[11:])
 }
 

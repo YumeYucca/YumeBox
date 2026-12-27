@@ -18,7 +18,6 @@
 package main
 
 import (
-	"encoding/json"
 	"syscall/js"
 
 	"github.com/YumeYucca/YumeBox/desktop/pages"
@@ -59,16 +58,10 @@ func init() {
 				}
 				return fallback
 			}
-			data := js.ValueOf(map[string]any{"source": v.Get("source"), "actual": v.Get("actual")})
-			var network pages.NetworkStatus
-			if err := json.Unmarshal([]byte(window.Get("JSON").Call("stringify", data).String()), &network); err != nil {
-				finish(nil, true)
-				return nil
-			}
 			finish(&pages.RouterStatus{
-				Network:  &network,
-				Library:  library,
-				Writable: v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
+				ProfileTun: v.Get("profileTun").Truthy(),
+				Library:    library,
+				Writable:   v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
 				TunActive:   v.Get("tunActive").Truthy(),
 				ProxyActive: v.Get("proxyActive").Truthy(),
 				Settings: pages.Settings{

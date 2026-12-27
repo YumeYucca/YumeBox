@@ -61,8 +61,8 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 				return { ok: true, json: () => ({ ready: typeof routing === 'function' ? routing() : routing }) };
 			if (path === '/configs') {
 				const managed = values.tun_enabled === '1';
-				const enable = managed || (profileTun && values.tun_enabled !== '0');
-				const route = enable && values.tun_auto_route !== '0' && values.proxy_enabled !== '1';
+				const enable = values.proxy_enabled !== '1' && (managed || (profileTun && values.tun_enabled !== '0'));
+				const route = enable && values.tun_auto_route !== '0';
 				return { ok: typeof ready === 'function' ? ready() : ready, json: () => ({
 					port: Number(values.http_port || 0), 'socks-port': Number(values.socks_port || 0),
 					'mixed-port': Number(values.mixed_port || 0), 'allow-lan': values.allow_lan === '1', ...listeners,
@@ -120,7 +120,7 @@ test('TUN device state is independent from automatic redirection', async () => {
 	assert.equal((await call('tun', { tun: '1' })).tunActive, true);
 });
 
-test('TUN changes only the device without saving drafts', async () => {
+test('TUN shortcut does not save unrelated drafts', async () => {
 	const { call, values } = fixture();
 	await call('start');
 	assert.equal((await call('tun', { tun: '1', allowLAN: '1', port: '7890' })).tunActive, true);
@@ -151,14 +151,17 @@ test('TProxy works without TUN or opening manual proxy ports and clears override
 	assert.equal(active.tunActive, false);
 	for (const [key, expected] of Object.entries(intercept))
 		assert.equal(active[key], expected);
-	const both = await call('tun',{tun:'1'});
-	assert.equal(both.tunActive, true);
-	assert.equal(both.proxyActive, true);
-	assert.equal(both.actual.tun_auto_route, false);
+	const tun = await call('tun', {tun:'1'});
+	assert.equal(tun.tunActive, true);
+	assert.equal(tun.proxyActive, false);
+	assert.equal(values.proxy_enabled, '0');
 	assert.equal((await call('proxy', {proxyEnabled: '0', tproxyPort: '9999'})).proxyActive, false);
 	assert.equal(values.tproxy_port, undefined);
 	assert.equal(values.udp_mode, 'tproxy');
-	assert.equal((await call('proxy', {proxyEnabled: '1'})).proxyActive, true);
+	const proxy = await call('proxy', {proxyEnabled: '1'});
+	assert.equal(proxy.proxyActive, true);
+	assert.equal(proxy.tunActive, false);
+	assert.equal(values.tun_enabled, '0');
 	await call('save', {...intercept, tcpMode:'redirect', redirPort:'7891', tproxyPort:'7892'});
 	assert.equal(values.redir_port, '7891');
 	await call('save', intercept);
@@ -308,18 +311,48 @@ test('subscription updates and profile switches apply the staged revision direct
 	assert.deepEqual(actions,['reload','reload','reload']);
 });
 
-test('disabling interception restores the three independent TUN choices', async () => {
-	const {call,values} = fixture();
+test('switching from inherited TUN preserves the dormant settings without re-enabling either mode', async () => {
+	const {call, values, actions} = fixture({profileTun:true});
+	Object.assign(values, {tun_auto_route:'1', tun_auto_redirect:'1', tun_auto_detect:'0', tproxy_port:'7893'});
+	assert.equal((await call('start')).tunActive, true);
+	const proxy = await call('proxy', {proxyEnabled:'1'});
+	assert.equal(proxy.tunActive, false);
+	assert.equal(proxy.proxyActive, true);
+	assert.equal(proxy.profileTun, true);
+	const off = await call('proxy', {proxyEnabled:'0'});
+	assert.equal(off.proxyActive, false);
+	assert.equal(off.tunActive, false);
+	const tun = await call('tun', {tun:'1'});
+	assert.equal(tun.tunActive, true);
+	assert.equal(tun.proxyActive, false);
+	assert.equal(values.tproxy_port, '7893');
+	assert.equal(values.tun_auto_detect, '0');
+	assert.equal(values.tun_auto_route, '1');
+	assert.equal(values.tun_auto_redirect, '1');
+	assert.deepEqual(actions, ['reload','reload','reload','reload']);
+});
+
+test('legacy dual-on payload is normalized and a stale TUN device prevents accepting interception', async () => {
+	const {call, values} = fixture({active:{enable:true}});
+	await call('tun', {tun:'1'});
 	await call('start');
-	const both=await call('save',{...intercept,tun:'1',tunRoute:'1',redirect:'1',detect:'0'});
-	assert.equal(both.actual.tun_auto_route,false);
-	assert.equal(both.actual.tun_auto_redirect,false);
-	const tun=await call('proxy',{proxyEnabled:'0'});
-	assert.equal(tun.actual.tun_auto_route,true);
-	assert.equal(tun.actual.tun_auto_redirect,true);
-	assert.equal(values.tun_auto_detect,'0');
-	assert.equal(values.tun_auto_route,'1');
-	assert.equal(values.tun_auto_redirect,'1');
+	await assert.rejects(call('proxy', {proxyEnabled:'1'}), /not ready/);
+	assert.equal(values.tun_enabled, '1');
+	assert.equal(values.proxy_enabled, '0');
+	const legacy = fixture();
+	const saved = await legacy.call('save', {...intercept,tun:'1'});
+	assert.equal(saved.tun, '0');
+	assert.equal(saved.proxyEnabled, '1');
+});
+
+test('failed TUN activation restores transparent routing and both mode switches', async () => {
+	const {call, values} = fixture({active:{enable:false}});
+	await call('save', intercept);
+	await call('start');
+	await assert.rejects(call('tun', {tun:'1'}), /not ready/);
+	assert.equal(values.tun_enabled, '0');
+	assert.equal(values.proxy_enabled, '1');
+	assert.equal((await call('status')).proxyActive, true);
 });
 
 test('reset removes only global overrides and leaves interception choices intact', async () => {

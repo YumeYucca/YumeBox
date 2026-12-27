@@ -97,7 +97,8 @@ async function profileAction(action, settings) {
 }
 
 function intercepts(values) {
-	return values.proxy_enabled === '1' && (['redirect', 'tproxy'].includes(values.tcp_mode) || values.udp_mode === 'tproxy');
+	return values.proxy_enabled === '1' &&
+		(['redirect', 'tproxy'].includes(values.tcp_mode || 'tproxy') || (values.udp_mode || 'tproxy') === 'tproxy');
 }
 
 async function state() {
@@ -108,16 +109,7 @@ async function state() {
 	const running = !!config;
 	const tun = values.tun_enabled || 'auto';
 	return {
-		tunActive: !!config?.tun?.enable, source,
-		actual: config && {
-			tun_enabled: config.tun?.enable, tun_stack: config.tun?.stack, tun_mtu: config.tun?.mtu,
-			tun_device: config.tun?.device, tun_auto_route: config.tun?.['auto-route'],
-			tun_auto_redirect: config.tun?.['auto-redirect'], tun_auto_detect: config.tun?.['auto-detect-interface'],
-			tun_strict_route: config.tun?.['strict-route'], tun_dns_hijack: config.tun?.['dns-hijack'],
-			tun_include_interface: config.tun?.['include-interface'], tun_exclude_interface: config.tun?.['exclude-interface'],
-			tun_route_exclude: config.tun?.['route-exclude-address'], allow_lan: config['allow-lan'],
-			bind_address: config['bind-address'], mixed_port: config['mixed-port'], socks_port: config['socks-port'], http_port: config.port
-		},
+		tunActive: !!config?.tun?.enable, profileTun: source?.tun_enabled === true,
 		proxyActive: running && intercepts(values) && await api('/routing').then(v => v.ready).catch(() => false),
 		proxyEnabled: values.proxy_enabled || '0',
 		writable: !!L.hasViewPermission(), running,
@@ -168,17 +160,16 @@ async function reload(action) {
 	}
 }
 
-// Verify the effective configuration, including temporary route suppression.
+// A transparent listener must never leave a TUN device active.
 function matchesTunnel(active, saved) {
-	if (saved.tun_enabled === '0') return !active?.enable;
+	if (intercepts(saved) || saved.tun_enabled === '0') return !active?.enable;
 	if (!active?.enable) return saved.tun_enabled !== '1';
 	const flag = (key, value) => !value || value === 'auto' || !!active[key] === (value === '1');
 	// The controller can reorder interface and prefix lists.
 	const list = (key, value) => !value || [...(active[key] || [])].sort().join(',') ===
 		(value === '[]' ? '' : value.split(',').sort().join(','));
-	const managed = intercepts(saved);
-	return flag('auto-route', managed ? '0' : saved.tun_auto_route) &&
-		flag('auto-redirect', managed ? '0' : saved.tun_auto_redirect) &&
+	return flag('auto-route', saved.tun_auto_route) &&
+		flag('auto-redirect', saved.tun_auto_redirect) &&
 		flag('auto-detect-interface', saved.tun_auto_detect) &&
 		flag('strict-route', saved.tun_strict_route) &&
 		list('include-interface', saved.tun_include_interface) &&
@@ -245,6 +236,13 @@ async function router(action, settings) {
 	case 'save': values = networkValues(settings); break;
 	default: throw new Error('Unknown action');
 	}
+	// Switch modes in a single revision so rollback restores both switches.
+	if (values.proxy_enabled === '1' && values.tun_enabled !== 'auto')
+		values.tun_enabled = '0';
+	else if (values.tun_enabled === '1')
+		values.proxy_enabled = '0';
+	else if (action === 'proxy' && before.proxyEnabled === '1')
+		values.tun_enabled = '0';
 	if (action === 'stop') {
 		// An invalid profile must never prevent stopping the service.
 		await set(service, 'main', values);

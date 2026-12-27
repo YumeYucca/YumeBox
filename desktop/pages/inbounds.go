@@ -93,6 +93,9 @@ func (f *inboundForm) read(s *Settings, tr func(string) string) string {
 		HTTPPort: f.http.Peek(), SocksPort: f.socks.Peek(), RedirPort: f.redir.Peek(), TProxyPort: f.tproxy.Peek(),
 	}
 	if s.ProxyEnabled == "1" {
+		if s.Tun == "1" {
+			s.Tun = "0"
+		}
 		if s.TCPMode == "off" && s.UDPMode == "off" {
 			return "请为 TCP 或 UDP 选择透明代理方式。"
 		}
