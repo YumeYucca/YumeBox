@@ -93,49 +93,64 @@ func (m Surface) PaintMaterial(p *ui.Painter, box ui.Rect, radii [4]float32) {
 			fill = m.Hover
 		}
 	}
-	left, top := box.X, box.Y
-	right, bottom := left+box.W, top+box.H
-	// Adjacent virtual rows share an edge, including at fractional DPI.
 	scale := p.Scale()
-	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale)+1e-3)) / scale }
-	top, bottom = snap(top), snap(bottom)
-	upper, lower := min(radii[0], (right-left)/3), min(radii[2], (right-left)/3)
-	if upper == 0 && lower == 0 && m.OutlinePx == 0 {
-		p.Fill(ui.Rect{X: left, Y: top, W: box.W, H: bottom - top}, fill, 0)
-		return
-	}
-	// Each corner extends 1.5 radii along each adjoining edge.
-	if span := 1.5 * (upper + lower); span > bottom-top {
-		ratio := (bottom - top) / span
-		upper, lower = upper*ratio, lower*ratio
-	}
-	// Center each hairline on the first pixel, even for subpixel widths.
+	// Round both edges independently so adjacent virtual rows always meet.
+	snap := func(v float32) float32 { return float32(math.Floor(float64(v*scale)+.501)) / scale }
+	right, bottom := snap(box.X+box.W), snap(box.Y+box.H)
+	box.X, box.Y = snap(box.X), snap(box.Y)
+	box.W, box.H = right-box.X, bottom-box.Y
+	upper, lower := radii[0], radii[2]
 	if m.OutlinePx > 0 {
-		inset := float32(.5) / scale
-		left, top = snap(left)+inset, top+inset
-		right, bottom = snap(right)-inset, bottom-inset
+		// Keep subpixel selection strokes on the first physical pixel.
+		paintCard(p, box, upper, lower, fill.Mix(m.Outline, min(1, m.OutlinePx)))
+		inset := max(1, m.OutlinePx) / scale
+		box.X, box.Y = box.X+inset, box.Y+inset
+		box.W, box.H = box.W-2*inset, box.H-2*inset
 		upper, lower = max(0, upper-inset), max(0, lower-inset)
 	}
-	var path ui.Path
-	// Two mirrored cubics meet on the diagonal. Both controls on each
-	// straight edge give the curve zero curvature where it meets that edge.
-	corner := func(x, y, dx, dy float32) {
-		path.LineTo(x+1.5*dx, y+1.5*dy)
-		if dx == 0 && dy == 0 {
+	paintCard(p, box, upper, lower, fill)
+}
+
+// One mask per corner and pixel size, shared by all cards and colors. A
+// full-card path would occupy most of the glyph atlas on high-DPI screens.
+// Two mirrored cubics meet on the diagonal, extending 1.5 radii per side.
+var corners = func() (out [4]*ui.SVG) {
+	for i := range out {
+		out[i] = ui.MustParseSVG([]byte(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 15"><path transform="rotate(%d 7.5 7.5)" d="M0 15 C0 10 0 6 3 3 C6 0 10 0 15 0 L15 15 Z"/></svg>`, i*90)))
+	}
+	return out
+}()
+
+func paintCard(p *ui.Painter, box ui.Rect, upper, lower float32, fill s.Color) {
+	if box.W <= 0 || box.H <= 0 {
+		return
+	}
+	upper, lower = min(1.5*upper, box.W/2), min(1.5*lower, box.W/2)
+	if span := upper + lower; span > box.H {
+		upper, lower = upper*box.H/span, lower*box.H/span
+	}
+	// The mask must be square in physical pixels too. Rounding each side
+	// of a 76.5 px corner independently can produce a 76×77 px mask.
+	scale := p.Scale()
+	side := func(v float32) float32 {
+		return min(float32(math.Round(float64(v*scale))), float32(math.Floor(float64(box.W*scale)/2+.001))) / scale
+	}
+	upper = side(upper)
+	lower = min(side(lower), box.H-upper)
+	band := func(y, side float32, left, right *ui.SVG) {
+		if side <= 0 {
 			return
 		}
-		path.CubeTo(x+dx, y+dy, x+.6*dx, y+.6*dy, x+.3*(dx+dy), y+.3*(dy-dx))
-		path.CubeTo(x+.6*dy, y-.6*dx, x+dy, y-dx, x+1.5*dy, y-1.5*dx)
+		p.Icon(left, ui.Rect{X: box.X, Y: y, W: side, H: side}, fill)
+		p.Icon(right, ui.Rect{X: box.X + box.W - side, Y: y, W: side, H: side}, fill)
+		if box.W > 2*side {
+			p.Fill(ui.Rect{X: box.X + side, Y: y, W: box.W - 2*side, H: side}, fill, 0)
+		}
 	}
-	path.MoveTo(left+1.5*upper, top)
-	corner(right, top, -upper, 0)
-	corner(right, bottom, 0, -lower)
-	corner(left, bottom, lower, 0)
-	corner(left, top, 0, upper)
-	path.Close()
-	p.FillPath(&path, fill)
-	if m.OutlinePx > 0 {
-		p.StrokePath(&path, m.OutlinePx/scale, m.Outline)
+	band(box.Y, upper, corners[0], corners[1])
+	band(box.Y+box.H-lower, lower, corners[3], corners[2])
+	if box.H > upper+lower {
+		p.Fill(ui.Rect{X: box.X, Y: box.Y + upper, W: box.W, H: box.H - upper - lower}, fill, 0)
 	}
 }
 

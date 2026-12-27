@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from textwrap import indent
 
 from version import ROOT, current
 
@@ -35,7 +36,7 @@ def validate(site):
     html = (site / 'index.html').read_text(encoding='utf8')
     wasm, = site.glob('*.wasm')
     if (wasm.name not in html or hashlib.sha256(wasm.read_bytes()).hexdigest()[:12] != wasm.name.split('.')[-2]
-            or 'instantiateStreaming(response' not in html):
+            or 'instantiateStreaming(response' not in html or 'window.yumeboxInstances =' not in html):
         raise ValueError('Invalid WASM loader or digest')
     manifest = json.loads(html.split('window.yumeboxAssets = ', 1)[1].split('\n', 1)[0])
     if SCENES.union({'asn'}) != set(manifest):
@@ -71,9 +72,19 @@ def package(site, asn):
     old = f'WebAssembly.instantiateStreaming(fetch("{wasm.name}"), go.importObject)'
     if html.count(old) != 1:
         raise ValueError('MyGo web loader changed')
-    html = html.replace(old, prefix + LOADER + f'\n      instantiate("{wasm.name}")')
+    instances = (ROOT / 'scripts/web/instances.js').read_text(encoding='utf8').rstrip() + '\n      '
+    html = html.replace(old, instances + prefix + LOADER + f'\n      instantiate("{wasm.name}")')
     index.write_text(html, encoding='utf8', newline='\n')
     validate(site)
+
+
+def patch_backend(path, hooks):
+    source = path.read_text(encoding='utf8')
+    for before, after in hooks.items():
+        if source.count(before) != 1:
+            raise ValueError(f'Unexpected MyGo browser source in {path.name}: {before}')
+        source = source.replace(before, after)
+    path.write_text(source, encoding='utf8', newline='\n')
 
 
 def browser_module(work):
@@ -93,9 +104,7 @@ def browser_module(work):
             shutil.copyfile(path, dest)
     backend = module / 'internal/web'
     shutil.copyfile(ROOT / 'scripts/web/scale.go', backend / 'yumebox_scale.go')
-    surface = backend / 'surface.go'
-    source = surface.read_text(encoding='utf8')
-    hooks = {
+    patch_backend(backend / 'surface.go', {
         '"strconv"': '"strconv"\n\t"strings"',
         'type surface struct {': 'type surface struct {\n\tpacing frameScale',
         's.frame = js.FuncOf(func(js.Value, []js.Value) any {': '''s.pacing.android = strings.Contains(js.Global().Get("navigator").Get("userAgent").String(), "Android")
@@ -107,12 +116,33 @@ def browser_module(work):
 	}
 	_, pressure := device(e)''',
         'r.Get("height").Float(), devicePixelRatio()': 'r.Get("height").Float(), s.pacing.ratio(devicePixelRatio(), s.gl != nil)',
-    }
-    for before, after in hooks.items():
-        if source.count(before) != 1:
-            raise ValueError('Unexpected MyGo browser source: ' + before)
-        source = source.replace(before, after)
-    surface.write_text(source, encoding='utf8', newline='\n')
+    })
+    # The WebGL renderer streams every frame into the same buffer. Bind
+    # a cached offset once per batch instead of crossing syscall/js for
+    # every float4. Keep the stock path for an unmodified host or low memory.
+    gl = module / 'internal/gpu/gl'
+    patch_backend(gl / 'load_js.go', {
+        'func glVertexAttribPointer(': '''var instances = js.Global().Get("yumeboxInstances")
+
+func bindInstances(buffer uint32, offset uintptr, stride int) bool {
+	return instances.Type() == js.TypeFunction && instances.Invoke(cur.v, object(buffer), offset, stride).Bool()
+}
+
+func glVertexAttribPointer(''',
+    })
+    pointers = '''		for i := range uint32(attributes) {
+			glVertexAttribPointer(i, 4, glFloat, false, int32(gpu.InstanceSize), offset+uintptr(i)*16)
+		}'''
+    check = '''	if e := glGetError(); e != glNoError {
+		return fmt.Errorf("gl: drawing failed (error %#x)", e)
+	}'''
+    patch_backend(gl / 'gl.go', {
+        pointers: '\t\tif !bindInstances(r.buf, offset, gpu.InstanceSize) {\n'
+                  '\t\t\tglBindVertexArray(r.vao)\n' + indent(pointers, '\t') + '\n\t\t}',
+        # getError is a synchronous GPU round trip. Preserve the startup
+        # checks, context-loss handling and periodic diagnostics.
+        check: '\tif r.frame%120 == 1 {\n' + indent(check, '\t') + '\n\t}',
+    })
     mod = work / 'dashboard.mod'
     shutil.copyfile(ROOT / 'go.mod', mod)
     shutil.copyfile(ROOT / 'go.sum', mod.with_suffix('.sum'))

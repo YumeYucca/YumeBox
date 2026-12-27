@@ -19,6 +19,7 @@ package ui
 
 import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"runtime"
 	"strings"
 	"time"
 
@@ -114,6 +115,11 @@ func pageBody[T comparable](maxWidth float32, location func() T, backward func(n
 	})).Children(func() {
 		ui.DynamicOn(location, func(next T) {
 			page := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Gap(12), s.Exit(s.Opacity(0)), slide)
+			if runtime.GOOS == "js" {
+				// Composite inside the fixed rounded pane. Moving nested clips
+				// otherwise rebuilds a viewport-sized mask on the CPU per frame.
+				page.Cache()
+			}
 			if !initial {
 				shift = 30
 				if backward(next, prev) {
