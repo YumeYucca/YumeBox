@@ -18,12 +18,11 @@
 package connection
 
 import (
-	"bytes"
 	"cmp"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/search"
 )
 
 type Record struct {
@@ -120,51 +119,17 @@ func (c *Record) appendSearchText(dst []byte) []byte {
 	return dst
 }
 
-func containsTerm(text, term []byte) bool {
-	for i, b := range text {
-		if b >= utf8.RuneSelf || ('A' <= b && b <= 'Z') {
-			text = lowerSearchText(text, i)
-			break
-		}
-	}
-	return bytes.Contains(text, term)
-}
-
-func lowerSearchText(text []byte, i int) []byte {
-	// Only the scratch buffer is mutable. Fall back for width-changing
-	// mappings (e.g. Kelvin sign to k) and invalid UTF-8.
-	for i < len(text) {
-		if b := text[i]; b < utf8.RuneSelf {
-			if 'A' <= b && b <= 'Z' {
-				text[i] += 'a' - 'A'
-			}
-			i++
-			continue
-		}
-		r, size := utf8.DecodeRune(text[i:])
-		lower := unicode.ToLower(r)
-		if utf8.RuneLen(lower) != size {
-			return bytes.ToLower(text)
-		}
-		if lower != r {
-			utf8.EncodeRune(text[i:], lower)
-		}
-		i += size
-	}
-	return text
-}
-
 // View sorts a separate index so searches and column clicks never mutate a
 // controller snapshot, including a paused view of that snapshot.
 func View(records []Record, query string, order Order) []*Record {
-	term := []byte(strings.ToLower(strings.TrimSpace(query)))
+	term := search.New(query)
 	var text []byte
 	rows := make([]*Record, 0, len(records))
 	for i := range records {
 		c := &records[i]
-		if len(term) != 0 {
+		if !term.Empty() {
 			text = c.appendSearchText(text[:0])
-			if !containsTerm(text, term) {
+			if !term.Match(text) {
 				continue
 			}
 		}

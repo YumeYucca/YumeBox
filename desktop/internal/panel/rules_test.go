@@ -18,12 +18,53 @@
 package panel
 
 import (
+	"encoding/json"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
+
+func TestRuleNumbersAndCaseFoldedSearch(t *testing.T) {
+	var rule controller.Rule
+	if err := json.Unmarshal([]byte(`{"type":"DOMAIN","payload":"東京.ÄBC","proxy":"Select","extra":{"hitCount":9007199254740993,"missCount":2}}`), &rule); err != nil {
+		t.Fatal(err)
+	}
+	rows := RuleRows([]controller.Rule{rule, {Type: "MATCH", Proxy: "DIRECT"}})
+	if rows[0].Value(RuleHits) != "9007199254740993 / 2" || rows[1].Value(RuleHits) != "" {
+		t.Fatal("missing or rounded hit counts")
+	}
+	if got := FilterRules(rows, " domain 東京.äbc seL ", RuleOrder{}); len(got) != 1 || got[0] != rows[0] {
+		t.Fatal("search changed across field boundaries")
+	}
+}
+
+func BenchmarkRuleTable(b *testing.B) {
+	var base controller.Rule
+	if err := json.Unmarshal([]byte(`{"type":"DomainSuffix","proxy":"DIRECT","extra":{"hitCount":12345,"missCount":678}}`), &base); err != nil {
+		b.Fatal(err)
+	}
+	rules := make([]controller.Rule, 5000)
+	for i := range rules {
+		rules[i] = base
+		rules[i].Payload = "Site-" + strconv.Itoa(i) + ".example.org"
+	}
+	b.Run("build", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			RuleRows(rules)
+		}
+	})
+	rows := RuleRows(rules)
+	b.Run("search", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			FilterRules(rows, "Suffix site-3", RuleOrder{})
+		}
+	})
+}
 
 func TestFilterRulesRetainsOriginalIdentity(t *testing.T) {
 	indices := [...]int{0, 1, 2, 3}

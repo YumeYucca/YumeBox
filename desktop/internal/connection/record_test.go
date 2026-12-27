@@ -71,12 +71,6 @@ func TestViewSearchFormatting(t *testing.T) {
 			}
 		}
 	}
-	for _, input := range []string{"plain.host", "Proxy 東京 ÄBC", "XKELVIN", "Àİ字", "a\xffB"} {
-		want := bytes.ToLower([]byte(input))
-		if !containsTerm([]byte(input), want) {
-			t.Fatalf("case folding changed for %q", input)
-		}
-	}
 }
 
 func TestViewOrderPreservesSnapshot(t *testing.T) {

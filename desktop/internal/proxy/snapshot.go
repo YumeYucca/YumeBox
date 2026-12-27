@@ -23,6 +23,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/search"
 )
 
 // Controllers may return proxy names or objects with a name in a group's all array.
@@ -108,11 +110,11 @@ func (s *Snapshot) ExitNode(group string) string {
 
 // Members returns a filtered copy so sorting never changes the controller order.
 func (s *Snapshot) Members(group, query, order string) []Member {
-	term := strings.ToLower(strings.TrimSpace(query))
+	term := search.New(query)
 	nodes := s.Proxies[group].All
 	items := make([]Member, 0, len(nodes))
 	for _, n := range nodes {
-		if term == "" || strings.Contains(strings.ToLower(string(n)), term) {
+		if term.Fields(string(n)) {
 			items = append(items, n)
 		}
 	}

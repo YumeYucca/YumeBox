@@ -25,32 +25,36 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/search"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 type RuleRow struct {
-	Number                      int
-	Kind, Content, Target, Stat string
-	Updated                     string
-	Count                       int
-	Hits, Misses                uint64
-	Rule                        *controller.Rule
-	enabled                     *ui.Signal[bool]
-	Provider                    *model.Provider
+	Number                int
+	Kind, Content, Target string
+	Updated               string
+	Count                 int
+	Hits, Misses          uint64
+	Rule                  *controller.Rule
+	enabled               *ui.Signal[bool]
+	Provider              *model.Provider
 }
 
 func RuleRows(rules []controller.Rule) []*RuleRow {
+	// Store the rows together. The sorted and filtered views only move
+	// pointers, preserving the controller's original index and switch state.
+	items := make([]RuleRow, len(rules))
 	rows := make([]*RuleRow, len(rules))
 	for i := range rules {
 		r := &rules[i]
-		row := &RuleRow{Number: i + 1, Kind: r.Type, Content: r.Payload, Target: r.Proxy, Rule: r, Count: r.Size}
+		row := &items[i]
+		*row = RuleRow{Number: i + 1, Kind: r.Type, Content: r.Payload, Target: r.Proxy, Rule: r, Count: r.Size}
 		if row.Content == "" {
 			row.Content = r.Type
 		}
 		if extra := r.Extra; extra != nil {
 			row.Hits, row.Misses = extra.HitCount, extra.MissCount
-			row.Stat = strconv.FormatUint(extra.HitCount, 10) + " / " + strconv.FormatUint(extra.MissCount, 10)
 		}
 		rows[i] = row
 	}
@@ -132,7 +136,9 @@ func (row *RuleRow) Value(column RuleColumn) string {
 	case RuleTarget:
 		return row.Target
 	case RuleHits:
-		return row.Stat
+		if row.Rule != nil && row.Rule.Extra != nil {
+			return strconv.FormatUint(row.Hits, 10) + " / " + strconv.FormatUint(row.Misses, 10)
+		}
 	case RuleUpdated:
 		return row.Updated
 	case RuleCount:
@@ -164,16 +170,16 @@ func (order RuleOrder) compare(left, right *RuleRow) int {
 }
 
 func FilterRules(all []*RuleRow, query string, order RuleOrder) []*RuleRow {
-	query = strings.ToLower(strings.TrimSpace(query))
-	if query == "" && order == (RuleOrder{}) {
+	match := search.New(query)
+	if match.Empty() && order == (RuleOrder{}) {
 		return all
 	}
 	var filtered []*RuleRow
-	if query == "" {
+	if match.Empty() {
 		filtered = slices.Clone(all)
 	} else {
 		for _, row := range all {
-			if strings.Contains(strings.ToLower(row.Kind+" "+row.Content+" "+row.Target), query) {
+			if match.Fields(row.Kind, row.Content, row.Target) {
 				filtered = append(filtered, row)
 			}
 		}

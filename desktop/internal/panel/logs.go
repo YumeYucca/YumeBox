@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/search"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -71,7 +72,7 @@ type LogRow struct {
 }
 
 func LogRows(core []model.LogEntry, events []LogRow, label, level, query string) []LogRow {
-	query = strings.ToLower(strings.TrimSpace(query))
+	match := search.New(query)
 	rows := make([]LogRow, 0, len(core)+len(events))
 	add := func(item LogRow) {
 		switch item.Level {
@@ -83,7 +84,7 @@ func LogRows(core []model.LogEntry, events []LogRow, label, level, query string)
 		if level != "全部" && level != item.Level {
 			return
 		}
-		if query != "" && !strings.Contains(strings.ToLower(item.Source+" "+item.Level+" "+item.Message), query) {
+		if !match.Fields(item.Source, item.Level, item.Message) {
 			return
 		}
 		rows = append(rows, item)
