@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {} } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [];
@@ -46,13 +46,19 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			if (path === '/configs') {
 				const managed = values.tun_enabled === '1';
 				const enable = managed || (profileTun && values.tun_enabled !== '0');
-				return { ok: true, json: () => ({ tun: { enable, 'auto-route': enable, 'auto-redirect': managed && redirect, ...active } }) };
+				const route = enable && values.tun_route !== '0';
+				return { ok: typeof ready === 'function' ? ready() : ready, json: () => ({
+					port: Number(values.http_port || 0), 'socks-port': Number(values.socks_port || 0),
+					'mixed-port': Number(values.mixed_port || 0), 'allow-lan': values.allow_lan === '1', ...listeners,
+					tun: { enable, 'auto-route': route, 'auto-redirect': route && managed && redirect,
+						'dns-hijack': values.tun_dns_hijack?.split(','), 'route-exclude-address': values.tun_route_exclude?.split(','), ...active }
+				}) };
 			}
 			if (path === '/library') {
 				assert.equal(options.body.get('method'), 'PROFILE');
 				profiles.push([options.body.get('action'), options.body.get('id')]);
 			}
-			return { ok: path !== '/version' || ready, json: () => ({ configured: true, Active: 'second' }) };
+			return { ok: true, json: () => ({ configured: true, Active: 'second', revision }) };
 		}
 	});
 	view.render();
@@ -207,6 +213,41 @@ test('a running process without a ready local API rolls back', async () => {
 	assert.equal((await call('status')).running, false);
 });
 
+test('the shortcut preserves the chosen TUN routing policy in both directions', async () => {
+	for (const route of ['0', 'auto', '1']) {
+		const { call, values } = fixture();
+		values.tun_enabled = '0';
+		values.tun_route = route;
+		await call('start');
+		assert.equal((await call('tun', {tun:'1'})).tunActive, true);
+		assert.equal(values.tun_route, route);
+		assert.equal((await call('tun', {tun:'0'})).tunActive, false);
+		assert.equal(values.tun_route, route);
+	}
+});
+
+test('a live controller with missing or stale listeners is not a successful apply', async () => {
+	for (const key of ['mixed-port', 'socks-port', 'port', 'allow-lan']) {
+		const { call, values } = fixture({listeners:{[key]: key === 'allow-lan' ? false : 0}});
+		await call('start');
+		await assert.rejects(call('save', {...intercept, proxyEnabled:'0', allowLAN:'1', port:'7890', httpPort:'7891', socksPort:'7892'}), /not ready/);
+		assert.equal(values.mixed_port, '');
+		assert.equal(values.allow_lan, 'auto');
+	}
+});
+
+test('a stale TUN list prevents success and failed recovery is reported', async () => {
+	for (const key of ['dns-hijack', 'route-exclude-address']) {
+		const {call} = fixture({active:{stack:'Mixed',device:'yb0',mtu:1400,[key]:['old']}});
+		await call('start');
+		await assert.rejects(call('save', options), /not ready/);
+	}
+	const {call, values} = fixture({listeners:{port:0}});
+	await call('start');
+	values.http_port = '8080';
+	await assert.rejects(call('save', {...intercept, httpPort:'8090'}), /YB_ROLLBACK/);
+});
+
 test('read-only sessions cannot start a service', async () => {
 	const { call, actions } = fixture({ writable: false });
 	await assert.rejects(call('start'), /Read only/);
@@ -224,5 +265,16 @@ test('only updates to the selected profile reload a running service', async () =
 	assert.deepEqual(profiles, [['update', 'first'], ['select', 'second'], ['update', 'second']]);
 	await call('stop');
 	await call('select', { id: 'first' });
+	assert.equal(actions.length, 4);
+});
+
+test('profile changes confirm only after the service is ready, otherwise undo and recheck', async () => {
+	let healthy = true;
+	const {call, profiles, actions} = fixture({revision:'token', ready:() => healthy || actions.length === 4});
+	await call('start');
+	await call('select', {id:'second'});
+	healthy = false;
+	await assert.rejects(call('update', {id:'second'}), /not ready/);
+	assert.deepEqual(profiles, [['select','second'], ['confirm','token'], ['update','second'], ['rollback','token']]);
 	assert.equal(actions.length, 4);
 });

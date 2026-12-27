@@ -60,15 +60,29 @@ async function profileAction(action, settings) {
 	}
 	if (action === 'save_file')
 		await upload(new File([settings.content], 'profile.yaml', { type: 'application/yaml' }));
+	const changesProfile = ['select', 'update', 'save_file'].includes(action);
+	const saved = changesProfile ? (await get(service, 'main')).values : null;
 	const result = await api('/library', fields);
 	if (action === 'read' || action === 'details')
 		return result;
-	if (action === 'select' || (['update', 'save_file'].includes(action) && settings.id === result.Active)) {
-		const { values } = await get(service, 'main');
-		if (values.enabled === '1') {
-			await reload('reload');
-			await waitForService(true, values.tun_enabled, values);
+	if (saved && settings.id === result.Active) {
+		const finish = action => api('/library', { method: 'PROFILE', action, id: result.revision });
+		try {
+			if (saved.enabled === '1')
+				await apply(saved);
+		} catch (err) {
+			if (result.revision) {
+				try {
+					await finish('rollback');
+					await apply(saved);
+				} catch (_) {
+					throw new Error('YB_ROLLBACK');
+				}
+			}
+			throw err;
 		}
+		if (result.revision)
+			await finish('confirm');
 	}
 	return state();
 }
@@ -91,7 +105,8 @@ async function state() {
 	const running = !!config;
 	const tun = values.tun_enabled || 'auto';
 	return {
-		tunActive: await tunRouting(config?.tun, tun === '1' && values.tun_route === 'auto' ? 'auto' : tun).catch(() => false),
+		tunActive: tun === '1' && ['0', 'auto'].includes(values.tun_route)
+			? !!config?.tun?.enable : await tunRouting(config?.tun, tun).catch(() => false),
 		proxyActive: running && intercepts(values) && await api('/routing').then(v => v.ready).catch(() => false),
 		proxyEnabled: values.proxy_enabled || '0',
 		writable: !!L.hasViewPermission(), running,
@@ -144,10 +159,21 @@ function matchesTunnel(active, saved) {
 	return (!saved.tun_device || active.device === saved.tun_device) &&
 		(!saved.tun_mtu || active.mtu === Number(saved.tun_mtu)) &&
 		(!saved.tun_stack || saved.tun_stack === 'auto' || active.stack?.toLowerCase() === saved.tun_stack) &&
+		(!saved.tun_dns_hijack || active['dns-hijack']?.join(',') === saved.tun_dns_hijack) &&
+		(!saved.tun_route_exclude || active['route-exclude-address']?.join(',') === saved.tun_route_exclude) &&
 		(!saved.tun_strict_route || saved.tun_strict_route === 'auto' || !!active['strict-route'] === (saved.tun_strict_route === '1'));
 }
 
-async function waitForService(enabled, tun, saved = {}) {
+function matchesListeners(config, saved) {
+	return (!saved.http_port || config.port === Number(saved.http_port)) &&
+		(!saved.socks_port || config['socks-port'] === Number(saved.socks_port)) &&
+		(!saved.mixed_port || config['mixed-port'] === Number(saved.mixed_port)) &&
+		(!saved.allow_lan || saved.allow_lan === 'auto' || config['allow-lan'] === (saved.allow_lan === '1'));
+}
+
+async function apply(saved) {
+	const enabled = saved.enabled === '1', tun = saved.tun_enabled;
+	await reload('reload');
 	// Poll quickly on normal reloads and allow slow routers time to create
 	// the device, load providers and apply fw4 rules on a cold start.
 	const attempts = enabled && (tun === '1' || intercepts(saved)) ? 48 : 24;
@@ -158,12 +184,13 @@ async function waitForService(enabled, tun, saved = {}) {
 			continue;
 		if (enabled) {
 			try {
-				await api('/version');
+				const config = await api('/configs');
+				if (!matchesListeners(config, saved))
+					continue;
 				if (intercepts(saved) && !(await api('/routing')).ready)
 					continue;
 				// procd can still be serving the previous instance during a reload.
 				if (tun === '1' || tun === '0') {
-					const config = await api('/configs');
 					const applied = tun === '0' ? config.tun?.enable === false
 						: saved.tun_route === 'auto' ? config.tun?.enable
 						: saved.tun_route === '0' ? config.tun?.enable && !config.tun['auto-route'] && !config.tun['auto-redirect']
@@ -199,20 +226,22 @@ async function router(action, settings) {
 		(before.tcpMode === 'off' && before.udpMode === 'off')))
 		throw new Error('Invalid interception control');
 	const values = action === 'proxy' ? { proxy_enabled: settings.proxyEnabled }
-		: action === 'tun' ? { tun_enabled: settings.tun, tun_route: '1' } : action === 'save'
+		: action === 'tun' ? { tun_enabled: settings.tun } : action === 'save'
 		? networkValues(settings, includeTunnel) : { enabled: enabled ? '1' : '0' };
-	await set(service, 'main', values);
-	await commit(service);
+	const previous = { ...networkValues(before, true), enabled: before.enabled ? '1' : '0' };
+	previous.tun_route = before.storedRoute;
 	try {
-		await reload('reload');
-		await waitForService(enabled, values.tun_enabled ?? before.tun, { ...networkValues(before, false), ...values });
-	} catch (err) {
-		const restore = action === 'proxy' ? { proxy_enabled: before.proxyEnabled }
-			: action === 'tun' ? { tun_enabled: before.tun, tun_route: before.storedRoute } : action === 'save'
-			? networkValues(before, includeTunnel) : { enabled: before.enabled ? '1' : '0' };
-		await set(service, 'main', restore);
+		await set(service, 'main', values);
 		await commit(service);
-		await reload('reload');
+		await apply({ ...previous, ...values });
+	} catch (err) {
+		try {
+			await set(service, 'main', Object.fromEntries(Object.keys(values).map(k => [k, previous[k]])));
+			await commit(service);
+			await apply(previous);
+		} catch (_) {
+			throw new Error('YB_ROLLBACK');
+		}
 		throw err;
 	}
 	return state();

@@ -34,7 +34,7 @@
 		}] };
 	}
 
-	function publish(lib) {
+	function publish(lib, revision) {
 		let output = [];
 		for (let p in lib.Profiles) {
 			let item = { ...p, Remote: !!p.Source };
@@ -42,7 +42,7 @@
 			delete item.File;
 			push(output, item);
 		}
-		http.write_json({ configured: !!length(lib.Active), Active: lib.Active, Profiles: output });
+		http.write_json({ configured: !!length(lib.Active), Active: lib.Active, Profiles: output, revision });
 	}
 
 	function validateURL(url) {
@@ -90,7 +90,14 @@
 		if (operation == 'list')
 			return publish(lib);
 
-		let p = filter(lib.Profiles, e => e.ID === id)[0];
+		// Keep at most one undo record under the existing library lock.
+		// A late response must never roll back another tab's newer edit.
+		const undo = lib.Undo;
+		const finishing = operation in ['confirm', 'rollback'];
+		if (finishing && (!undo || undo.Revision !== id))
+			die('Stale profile change');
+		const previous = lib.Active;
+		let p = filter(lib.Profiles, e => e.ID === (finishing ? previous : id))[0];
 		const adding = operation in ['upload', 'subscribe'];
 		if (adding) {
 			p = { ID: uuid(), Name: name, Source: '' };
@@ -109,7 +116,18 @@
 			die('Invalid name');
 
 		let old = null, updated = null;
-		if (operation == 'select') {
+		const original = { ...p };
+		delete lib.Undo;
+		if (finishing) {
+			if (operation == 'rollback') {
+				lib.Active = undo.Active;
+				if (undo.Profile) {
+					old = p.File;
+					lib.Profiles[index(lib.Profiles, p)] = undo.Profile;
+				}
+			}
+		}
+		else if (operation == 'select') {
 			lib.Active = p.ID;
 		}
 		else if (operation == 'delete') {
@@ -153,6 +171,11 @@
 				die('Cannot stage profile');
 			validate();
 		}
+		if (previous && (operation == 'select' || (updated && p.ID == previous)) &&
+		    require('uci').cursor().get('yumebox', 'main', 'enabled') == '1') {
+			lib.Undo = { Revision: uuid(), Active: previous, Profile: updated ? original : null };
+			old = null;
+		}
 		const data = sprintf('%J', lib);
 		if (fs.writefile(indexFile + '.next', data) != length(data) || !fs.chmod(indexFile + '.next', 0600))
 			die('Cannot write index');
@@ -165,7 +188,9 @@
 		}
 		if (old)
 			fs.unlink(path(old));
-		publish(lib);
+		if (undo?.Profile && operation != 'rollback')
+			fs.unlink(path(undo.Profile.File));
+		publish(lib, lib.Undo?.Revision);
 	}
 
 	fs.mkdir(dir, 0700);

@@ -38,6 +38,15 @@ func TestTransparentInbounds(t *testing.T) {
 		t.Fatalf("transparent mode requires unrelated listeners: %+v, %s", s, problem)
 	}
 	f.tproxy.Set(" 7892 ")
+	f.redir.Set("7892")
+	if problem := f.read(&s, tr); problem != "" || s.RedirPort != "7892" {
+		t.Fatal("inactive Redirect port should be retained without blocking TProxy", problem)
+	}
+	f.tcp.Set("redirect")
+	if f.read(&s, tr) == "" {
+		t.Fatal("accepted two active listeners on the same port")
+	}
+	f.tcp.Set("tproxy")
 	f.http.Set("7892")
 	if f.read(&s, tr) == "" {
 		t.Fatal("accepted duplicate ports")

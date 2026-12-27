@@ -126,7 +126,8 @@ stage_profile() {
 	fi
 	if [ "$tun_enabled" = auto ] && [ "$allow_lan" = auto ] && [ "$managed" = 0 ] &&
 		[ -z "$mixed_port$http$socks$redir$tproxy" ]; then
-		cp "$1" "$RUN/next.yaml"
+		cp "$1" "$RUN/next.yaml" || return 1
+		prepare_inbounds off off "" "" "" ""
 		return
 	fi
 	case "$tun_enabled" in auto|1|0) ;; *) return 1 ;; esac
@@ -191,22 +192,40 @@ stage_profile() {
 			with(select(strenv(YB_TPROXY) != ""); .tproxy-port = (strenv(YB_TPROXY) | tonumber)) |
 			with(select(strenv(YB_PORT) != ""); .mixed-port = (strenv(YB_PORT) | tonumber))
 		' "$1" > "$RUN/next.yaml" 2>/dev/null || return 1
-	[ "$managed" = 1 ] || return 0
-	prepare_transparent "$tcp" "$udp" "$router" "$device" "$v4" "$v6"
+	prepare_inbounds "$tcp" "$udp" "$router" "$device" "${v4:-}" "${v6:-}"
 }
 
-prepare_transparent() {
+# The running instance may still own the ports that will be reused.
+ports_available() {
+	local owner
+	owner=$(netstat -lxnp 2>/dev/null | awk -v sock="$RUN/api.sock" '$NF == sock { split($(NF-1), p, "/"); print p[1]; exit }')
+	netstat -lnptu 2>/dev/null | awk -v owner="$owner" -v bind="$1" -v http="$2" -v both="$3" -v wildcard="$4" -v udp="$5" '
+		/^(tcp|udp)/ {
+			split($NF, p, "/")
+			if (owner != "" && p[1] == owner) next
+			host = port = $4
+			sub(/:[^:]+$/, "", host)
+			sub(/^.*:/, "", port)
+			key = " " port " "
+			if (($1 ~ /^tcp/ && index(wildcard, key)) || ($1 ~ /^udp/ && port == udp)) exit 1
+			if (bind != "*" && host != bind && host != "0.0.0.0" && host != "::") next
+			if (index(both, key) || ($1 ~ /^tcp/ && http == port)) exit 1
+		}'
+}
+
+prepare_inbounds() {
 	local tcp="$1" udp="$2" router="$3" device="$4" v4="$5" v6="$6"
-	local fields redir tproxy conflict ipv6 http socks mixed mark port used=""
+	local fields redir tproxy conflict ipv6 http socks mixed mark port used="" allow bind
 	fields=$("$CORE" yq -r '[
 		(.redir-port // 0), (.tproxy-port // 0),
 		(.tun.enable == true and (.tun.auto-route != false or .tun.auto-redirect == true)),
-		(.ipv6 != false), (.port // 0), (.socks-port // 0), (.mixed-port // 0), (.routing-mark // 0)
+		(.ipv6 != false), (.port // 0), (.socks-port // 0), (.mixed-port // 0), (.routing-mark // 0),
+		(.allow-lan == true), (.bind-address // "*")
 	] | join(" ")' "$RUN/next.yaml") || return 1
-	read -r redir tproxy conflict ipv6 http socks mixed mark <<EOF
+	read -r redir tproxy conflict ipv6 http socks mixed mark allow bind <<EOF
 $fields
 EOF
-	[ "$conflict" = false ] || { fail 'YB_TUN_CONFLICT'; return 1; }
+	[ "$allow" = true ] || bind=127.0.0.1
 	# Check the effective ports, including values inherited from the profile.
 	for port in "$redir" "$tproxy" "$http" "$socks" "$mixed"; do
 		[ "$port" != 0 ] || continue
@@ -214,6 +233,11 @@ EOF
 		case " $used " in *" $port "*) fail 'YB_PORT_CONFLICT'; return 1 ;; esac
 		used="$used $port"
 	done
+	if [ "$tcp$udp" = offoff ]; then
+		ports_available "$bind" "$http" " $socks $mixed " "" 0 || { fail 'YB_PORT_BUSY'; return 1; }
+		return 0
+	fi
+	[ "$conflict" = false ] || { fail 'YB_TUN_CONFLICT'; return 1; }
 	[ "$mark" != 22851 ] || { fail 'YB_MARK_CONFLICT'; return 1; }
 	if [ "$tcp" = redirect ]; then
 		valid_port "$redir" || { fail 'YB_REDIR_PORT'; return 1; }
@@ -221,6 +245,9 @@ EOF
 	if [ "$tcp" = tproxy ] || [ "$udp" = tproxy ]; then
 		valid_port "$tproxy" || { fail 'YB_TPROXY_PORT'; return 1; }
 	else tproxy=0; fi
+	local udp_port=0
+	[ "$udp" != tproxy ] || udp_port="$tproxy"
+	ports_available "$bind" "$http" " $socks $mixed " " $redir $tproxy " "$udp_port" || { fail 'YB_PORT_BUSY'; return 1; }
 	if [ "$v6" = auto ]; then
 		v6=0
 		[ "$ipv6" != true ] || v6=1
@@ -285,6 +312,11 @@ start_service() {
 reload_service() {
 	load_settings || return 1
 	if [ "$enabled" = 0 ]; then
+		# Validate an offline edit without preventing an actual stop.
+		if ! running && [ -s "$PROFILE" ]; then
+			prepare_profile "$PROFILE" || return 1
+			rm -f "$RUN/next.yaml" "$RUN/next.route"
+		fi
 		stop_service
 		start
 		return

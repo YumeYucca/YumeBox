@@ -14,18 +14,10 @@ families=
 
 ready() {
 	cmp -s "$dir/route" "$dir/active" || return 1
-	local rules
-	rules=$(nft list table inet yumebox) || return 1
-	echo "$rules" | grep -q 'chain guard {' || return 1
-	if [ "$redir" != 0 ]; then
-		echo "$rules" | grep -q "redirect to :$redir$" || return 1
-		if [ "$router" = 1 ]; then echo "$rules" | grep -q 'chain redirect_output {' || return 1; fi
-		if [ "$lan" != - ]; then echo "$rules" | grep -q 'chain redirect_prerouting {' || return 1; fi
-	fi
+	# Compare the complete table in nft's own format, excluding counters.
+	# Chain names alone survive a flush and cannot prove interception.
+	nft -sn list table inet yumebox | cmp -s "$dir/active.nft" - || return 1
 	if [ "$tproxy" != 0 ]; then
-		echo "$rules" | grep -q "tproxy to :$tproxy " || return 1
-		echo "$rules" | grep -q "jump intercept" || return 1
-		if [ "$router" = 1 ]; then echo "$rules" | grep -q 'chain output {' || return 1; fi
 		for f in $families; do
 			ip "-$f" rule show | grep -Eq "^$pref:.*fwmark $mark lookup $table$" || return 1
 			ip "-$f" route show table "$table" | grep -q 'local .*dev lo' || return 1
@@ -39,7 +31,7 @@ shift
 child=
 cleanup() {
 	trap - EXIT
-	rm -f "$dir/active"
+	rm -f "$dir/active" "$dir/active.nft"
 	if [ -f "$dir/own.nft" ]; then
 		nft delete table inet yumebox 2>/dev/null || :
 		rm -f "$dir/own.nft"
@@ -122,11 +114,11 @@ if nft list table inet yumebox >/dev/null 2>&1; then exit 1; fi
 {
 	echo 'table inet yumebox {'
 	echo 'chain guard { type filter hook prerouting priority mangle - 2; policy accept;'
+	# Mihomo always opens TCP for a TProxy listener, even in UDP-only mode.
 	for port in "$redir" "$tproxy"; do
-		if [ "$port" != 0 ]; then
-			echo "iifname != \"lo\" fib daddr type local meta l4proto { tcp, udp } th dport $port drop"
-		fi
+		[ "$port" = 0 ] || echo "iifname != \"lo\" fib daddr type local tcp dport $port drop"
 	done
+	[ "$udp" != tproxy ] || echo "iifname != \"lo\" fib daddr type local udp dport $tproxy drop"
 	echo '}'
 	echo '}'
 } > "$dir/guard.nft"
@@ -159,6 +151,7 @@ for i in $(seq 1 30); do
 		{ [ "$tproxy" = 0 ] || listening tcp "$tproxy"; } &&
 		{ [ "$udp" != tproxy ] || listening udp "$tproxy"; }; then
 		nft -f "$dir/transparent.nft"
+		nft -sn list table inet yumebox > "$dir/active.nft"
 		cp "$dir/route" "$dir/active"
 		wait "$child"
 		exit

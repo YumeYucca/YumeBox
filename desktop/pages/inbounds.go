@@ -66,6 +66,14 @@ func (f *inboundForm) load(s Inbounds) {
 	f.tproxy.Set(s.TProxyPort)
 }
 
+func (f *inboundForm) usesTProxy() bool {
+	return f.enabled.Get() == "1" && (f.tcp.Get() == "tproxy" || f.udp.Get() == "tproxy")
+}
+
+func (f *inboundForm) usesRedirect() bool {
+	return f.enabled.Get() == "1" && f.tcp.Get() == "redirect"
+}
+
 func (f *inboundForm) read(s *Settings, tr func(string) string) string {
 	s.Inbounds = Inbounds{
 		ProxyEnabled: f.enabled.Peek(),
@@ -89,12 +97,16 @@ func (f *inboundForm) read(s *Settings, tr func(string) string) string {
 	}
 	used := make(map[string]string)
 	for _, port := range []struct {
-		label string
-		value *string
+		label  string
+		value  *string
+		active bool
 	}{
-		{"HTTP 端口", &s.HTTPPort}, {"SOCKS 端口", &s.SocksPort}, {"混合端口", &s.Port},
-		{"Redirect 端口", &s.RedirPort}, {"TProxy 端口", &s.TProxyPort},
+		{"HTTP 端口", &s.HTTPPort, true}, {"SOCKS 端口", &s.SocksPort, true}, {"混合端口", &s.Port, true},
+		{"Redirect 端口", &s.RedirPort, f.usesRedirect()}, {"TProxy 端口", &s.TProxyPort, f.usesTProxy()},
 	} {
+		if !port.active {
+			continue
+		}
 		v := strings.TrimSpace(*port.value)
 		*port.value = v
 		if v == "" {

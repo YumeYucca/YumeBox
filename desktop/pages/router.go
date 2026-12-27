@@ -187,9 +187,6 @@ func (r *routerView) execute(action string, draft Settings) {
 			}
 			if action == "status" || action == "save" || action == "tun" {
 				r.tun.Set(result.Tun)
-				if action == "tun" {
-					r.inbound.route.Set(result.TunRoute)
-				}
 			}
 			if action == "save" {
 				r.message.Set("已保存设置")
@@ -219,13 +216,14 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 	}
 	ui.Show(func() bool { return running() && tunRoom() >= 4+dashboard.ToolbarHeight }, func() {
 		ui.DynamicOn(func() bool { return tunRoom() < tunWidth }, func(compact bool) {
-			ui.DynamicOn(func() bool {
+			ui.Dynamic(func() {
 				st := r.state.Get()
-				return !st.TunActive && (st.TCPMode == "tproxy" || st.TCPMode == "redirect" || st.UDPMode == "tproxy")
-			}, func(proxy bool) {
+				hasProxy := st.TCPMode == "tproxy" || st.TCPMode == "redirect" || st.UDPMode == "tproxy"
 				control := dashboard.NetworkSwitch{ID: "tun", Title: tunTitle, Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") }}
-				if proxy {
+				if st.ProxyEnabled == "1" || (hasProxy && (!st.TunActive || st.TunRoute == "0")) {
 					control = dashboard.NetworkSwitch{ID: "proxy", Title: proxyTitle, Icon: "shield", On: func() bool { return r.state.Get().ProxyActive }, Toggle: func() { r.run("proxy") }}
+				} else if st.TunRoute == "0" {
+					control.Title = "TUN"
 				}
 				dashboard.NetworkControls(pal, r.tr("流量接管"), []dashboard.NetworkSwitch{control}, font, compact, r.locked)
 			})
@@ -330,10 +328,10 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		selector(false, "启用透明代理", "", f.enabled, r.locked, "0", "1")
 		selector(true, "TCP 模式", "", f.tcp, r.locked, "off", "tproxy", "redirect")
 		selector(true, "UDP 模式", "", f.udp, r.locked, "off", "tproxy")
-		input("TProxy 端口", "跟随配置", f.tproxy, r.locked)
-		input("Redirect 端口", "跟随配置", f.redir, r.locked)
+		input("TProxy 端口", "跟随配置", f.tproxy, func() bool { return r.locked() || !f.usesTProxy() })
+		input("Redirect 端口", "跟随配置", f.redir, func() bool { return r.locked() || !f.usesRedirect() })
 	})
-	group("透明代理范围", "仅作用于上方的 TProxy 和 Redirect。", func() {
+	group("透明代理范围", "仅限 TProxy 和 Redirect。关闭某个 IP 版本会绕过接管，流量仍可直连。", func() {
 		selector(false, "路由器本机", "", f.local, proxyLocked, "1", "0")
 		selector(true, "局域网设备", "接管 LAN 接口转发的流量。", f.clients, proxyLocked, "1", "0")
 		selector(true, "IPv4", "", f.ipv4, proxyLocked, "1", "0")
@@ -352,7 +350,7 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		input("网卡名称", "跟随配置", r.device, tunLocked)
 		input("MTU", "跟随配置", r.mtu, tunLocked)
 	})
-	group("TUN 路由与 DNS", "多个地址用逗号分隔，留空跟随配置。", func() {
+	group("TUN 路由与 DNS", "仅对 TUN 生效。多个地址用逗号分隔，留空跟随配置。", func() {
 		choice(false, "严格路由", "", r.strict, tunLocked)
 		input("DNS 劫持", "跟随配置", r.hijack, tunLocked)
 		input("排除路由", "跟随配置", r.exclude, tunLocked)

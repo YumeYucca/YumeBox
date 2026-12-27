@@ -87,6 +87,8 @@ func init() {
 					"YB_TPROXY_PORT":   "请填写 TProxy 端口，或在配置中指定 tproxy-port。",
 					"YB_REDIR_PORT":    "请填写 Redirect 端口，或在配置中指定 redir-port。",
 					"YB_PORT_CONFLICT": "透明代理端口不能与其他入站端口重复。",
+					"YB_PORT_BUSY":     "入站端口已被其他服务占用，请更换端口。",
+					"YB_ROLLBACK":      "应用失败，未能确认原设置已恢复，请检查服务和系统日志。",
 					"YB_MARK_CONFLICT": "配置的路由标记与 TProxy 策略路由冲突。",
 					"YB_TUN_CONFLICT":  "透明代理与 TUN 自动接管冲突，请在设置中关闭其中一项。",
 					"YB_NO_FAMILY":     "请至少开启一种 IP 协议。",

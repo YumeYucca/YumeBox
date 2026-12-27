@@ -17,6 +17,13 @@ running() { [ "${service_running:-0}" = 1 ]; }
 stop() { stopped=1; rm -f "$RUN/config.yaml"; }
 routing_ready() { [ "${healthy:-1}" = 1 ]; }
 logger() { :; }
+# Do not inspect the build host's real sockets.
+netstat() {
+	case "$1" in
+		-lxnp) echo "unix 2 [ ACC ] STREAM LISTENING 1 123/mihomo-alpha $RUN/api.sock" ;;
+		-lnptu) printf '%s\n' "${sockets:-}" ;;
+	esac
+}
 lan_device() { printf '%s\n' "${test_device-br-home.20}"; }
 config_get() {
 	case "$3" in
@@ -235,3 +242,15 @@ test_socks=10081 test_http=10082 test_port=10083 reload_service
 "$CORE" yq -e '.port == 10082 and .socks-port == 10081 and .mixed-port == 10083 and .allow-lan == false' "$RUN/config.yaml" >/dev/null
 test_tun=1 test_route=auto reload_service
 "$CORE" yq -e '.tun.enable and (.tun | has("auto-route") | not) and (.tun | has("auto-redirect") | not)' "$RUN/config.yaml" >/dev/null
+
+PROFILE="$DATA/profile.yaml"
+enabled=0
+start() { :; }
+sockets='tcp 0 0 127.0.0.1:7888 0.0.0.0:* LISTEN 456/other'
+if reload_service 2>/dev/null; then echo 'accepted occupied inherited port' >&2; exit 1; fi
+sockets='tcp 0 0 127.0.0.1:7888 0.0.0.0:* LISTEN 123/mihomo-alpha'
+reload_service
+if test_http=7888 reload_service 2>/dev/null; then echo 'accepted duplicate port offline' >&2; exit 1; fi
+if test_enabled=1 test_udp=tproxy test_tproxy=7888 reload_service 2>/dev/null; then exit 1; fi
+sockets='udp 0 0 :::7888 :::* 456/other'
+if reload_service 2>/dev/null; then echo 'accepted occupied UDP port' >&2; exit 1; fi
