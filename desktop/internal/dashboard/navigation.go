@@ -74,14 +74,16 @@ const (
 )
 
 const (
-	PaneGap      = 8
-	PaneBorder   = 1
-	PaneInset    = PaneGap + PaneBorder
-	PageInset    = 18
-	PageMaxWidth = 1200
-	HeaderInset  = 14
-	ToolbarGap   = 12
-	compactGap   = 8
+	PaneGap            = 8
+	PaneBorder         = 1
+	PaneInset          = PaneGap + PaneBorder
+	PageInset          = 18
+	PageMaxWidth       = 1200
+	HeaderInset        = 14
+	CompactHeaderInset = 10
+	CompactPaneWidth   = 482
+	ToolbarGap         = 12
+	compactGap         = 8
 )
 
 func PaneWidth() float32 {
@@ -111,8 +113,8 @@ func HeaderLayout(tr func(string) string, controls func() (float32, float32), mi
 		left, right := float32(0), float32(0)
 		if controls != nil {
 			left, right = controls()
-		} else if pane < 482 {
-			const pad = 10
+		} else if pane < CompactPaneWidth {
+			const pad = CompactHeaderInset
 			room := max(0, pane-2*pad-compactGap)
 			tab := min(96, max(64, room-minControls))
 			return Layout{Compact: true, Left: pad, Right: pad, Tab: tab, Tools: max(0, room-tab), PageWidths: &widths}

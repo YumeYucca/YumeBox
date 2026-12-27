@@ -226,6 +226,36 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 }
 
 func (r *routerView) settings(pal *dashboard.Palette) {
+	// Match the compact toolbar's 10 DIP inset inside the shared scroll area.
+	gutter := func() float32 {
+		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
+			return dashboard.CompactHeaderInset
+		}
+		return dashboard.PageInset
+	}
+	width := func() float32 { return dashboard.PaneWidth() - 2*gutter() }
+	ui.Column().Style(s.Margin(func() s.Edges {
+		x := gutter() - dashboard.PageInset
+		return s.Pad(0, x, 0, x)
+	}), s.Padding(10, 0, 2, 0), s.Gap(16)).Children(func() {
+		r.networkSettings(pal, width)
+	})
+}
+
+func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float32) {
+	inset := func() float32 {
+		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
+			return 12
+		}
+		return 20
+	}
+	group := func(title, note string, rows func()) {
+		dashboard.SettingsGroupWithInset(pal, title, note, inset, rows)
+	}
+	// Reserve space for the label and row gap before widening the control.
+	field := s.Of(s.Width(func() float32 {
+		return min(218, max(140, width()-2*inset()-140))
+	}), s.MaxWidth(s.Fill), s.Height(34))
 	tunLocked := func() bool { return r.locked() || r.tun.Get() != "1" }
 	choice := func(divider bool, label, detail string, value *ui.Signal[string], disabled func() bool) {
 		dashboard.SettingRow(pal, divider, label, detail, func() {
@@ -238,36 +268,35 @@ func (r *routerView) settings(pal *dashboard.Palette) {
 				default:
 					return "跟随配置"
 				}
-			}).Label(label).Disabled(disabled).Style(s.Width(132))
+			}).Label(label).Disabled(disabled).Style(field)
 		})
 	}
-	input := func(label, hint string, value *ui.Signal[string], width float32, disabled func() bool) {
+	input := func(label, hint string, value *ui.Signal[string], disabled func() bool) {
 		dashboard.SettingRow(pal, true, label, "", func() {
-			ui.TextInput(value).Label(label).Placeholder(hint).Disabled(disabled).
-				Style(s.Width(width), s.MaxWidth(s.Fill), s.Height(32))
+			ui.TextInput(value).Label(label).Placeholder(hint).Disabled(disabled).Style(field)
 		})
 	}
 
-	dashboard.SettingsGroup(pal, "透明代理", "选择「开启」后可编辑下方 TUN 和路由参数，仅修改运行副本。", func() {
+	group("透明代理", "选择「开启」后可编辑下方 TUN 和路由参数，仅修改运行副本。", func() {
 		choice(false, "虚拟网卡 (TUN)", "接管路由器本机和以它为网关的 LAN 设备。", r.tun, r.locked)
 	})
-	dashboard.SettingsGroup(pal, "TUN 参数", "留空沿用配置或内核默认值。", func() {
+	group("TUN 参数", "留空沿用配置或内核默认值。", func() {
 		dashboard.SettingRow(pal, false, "协议栈", "", func() {
 			ui.SelectNamed(r.stack, []string{"auto", "mips", "gvisor", "mixed", "system"}, func(v string) string {
 				return map[string]string{"auto": "跟随配置", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
-			}).Label("协议栈").Disabled(tunLocked).Style(s.Width(132))
+			}).Label("协议栈").Disabled(tunLocked).Style(field)
 		})
-		input("网卡名称", "跟随配置", r.device, 132, tunLocked)
-		input("MTU", "1280–9000", r.mtu, 132, tunLocked)
+		input("网卡名称", "跟随配置", r.device, tunLocked)
+		input("MTU", "1280–9000", r.mtu, tunLocked)
 	})
-	dashboard.SettingsGroup(pal, "路由与 DNS", "多个地址用逗号分隔。", func() {
+	group("路由与 DNS", "多个地址用逗号分隔。", func() {
 		choice(false, "严格路由", "", r.strict, tunLocked)
-		input("DNS 劫持", "any:53, tcp://any:53", r.hijack, 218, tunLocked)
-		input("排除路由", "10.0.0.0/8, fc00::/7", r.exclude, 218, tunLocked)
+		input("DNS 劫持", "any:53, tcp://any:53", r.hijack, tunLocked)
+		input("排除路由", "10.0.0.0/8, fc00::/7", r.exclude, tunLocked)
 	})
-	dashboard.SettingsGroup(pal, "局域网与端口", "混合端口留空时跟随配置。", func() {
+	group("局域网与端口", "混合端口留空时跟随配置。", func() {
 		choice(false, "允许局域网连接", "允许局域网设备手动连接代理端口。", r.lan, r.locked)
-		input("混合端口", "跟随配置", r.port, 132, r.locked)
+		input("混合端口", "跟随配置", r.port, r.locked)
 	})
 	ui.Row().Style(row).Children(func() {
 		ui.Text(r.message).Style(muted, s.Grow(1))

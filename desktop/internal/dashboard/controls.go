@@ -84,13 +84,19 @@ func groupTitle(pal *Palette, title string) {
 }
 
 func SettingsGroup(pal *Palette, title, note string, fn func()) {
+	SettingsGroupWithInset(pal, title, note, func() float32 { return 20 }, fn)
+}
+
+func SettingsGroupWithInset(pal *Palette, title, note string, inset func() float32, fn func()) {
 	ui.Column().Style(s.Gap(8)).Children(func() {
 		if title != "" {
 			groupTitle(pal, title)
 		}
 		if fn != nil {
-
-			ui.Column().Style(s.Radius(12), s.Padding(4, 20)).Material(Surface{Fill: pal.Panel}).Children(fn)
+			ui.Column().Style(s.Radius(12), s.Padding(func() s.Edges {
+				x := inset()
+				return s.Pad(4, x, 4, x)
+			})).Material(Surface{Fill: pal.Panel}).Children(fn)
 		}
 		if note != "" {
 			ui.Text(note).Style(s.FontSize(fontPx(12)), s.TextColor(pal.TextFaint), s.LineHeight(1.4), s.Padding(0, 4))

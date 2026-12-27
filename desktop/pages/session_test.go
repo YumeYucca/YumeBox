@@ -20,6 +20,7 @@ package pages
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -194,6 +195,35 @@ func TestRouterTunnelSettings(t *testing.T) {
 			if !ok || box.X < 0 || box.X+box.W > width {
 				t.Fatalf("width %v, %s bounds %+v, found %v", width, label, box, ok)
 			}
+		}
+	}
+	// Find returns the first label, which can fit even when its field wraps.
+	// Use a tall viewport so the accessibility tree includes every control.
+	for _, width := range []float32{320, 369, 390, 412, 499, 500, 1024, 1440} {
+		v.Resize(width, 1200)
+		v.Advance(time.Second)
+		var x, right float64
+		count := 0
+		for _, node := range v.Access().Nodes {
+			if node.Role == ui.RoleText {
+				continue
+			}
+			switch node.Label {
+			case "虚拟网卡 (TUN)", "协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由", "允许局域网连接", "混合端口":
+				label, _ := v.Find(node.Label)
+				b := node.Bounds
+				if count == 0 {
+					x, right = b.X, b.X+b.W
+				}
+				if math.Abs(b.X-x) > 1 || math.Abs(b.X+b.W-right) > 1 ||
+					b.X < float64(label.X+label.W)+9 || math.Abs(float64(width)-right-float64(label.X)) > 1 {
+					t.Fatalf("width %v: %s label %+v, field %+v", width, node.Label, label, b)
+				}
+				count++
+			}
+		}
+		if count != 9 {
+			t.Fatalf("width %v: found %d network fields", width, count)
 		}
 	}
 }
