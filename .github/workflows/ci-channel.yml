@@ -31,6 +31,14 @@ jobs:
       contents: read
       actions: read
 
+  bot-api:
+    needs: changes
+    if: >-
+      !inputs.macos_only && github.repository == 'YumeYucca/YumeBox' &&
+      contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref) &&
+      contains(fromJSON('["all","android","desktop"]'), needs.changes.outputs.scope)
+    uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
+
   packages:
     name: CI
     needs: changes
@@ -165,7 +173,7 @@ jobs:
           manifest: download-catalog.json
 
   telegram:
-    needs: [packages, release]
+    needs: [packages, release, bot-api]
     if: needs.release.outputs.notify_scope != ''
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:

@@ -35,6 +35,10 @@ jobs:
           python3 scripts/version.py --ci --channel stable |
             python3 scripts/release/plan.py --stdin >> "$GITHUB_STEP_SUMMARY"
 
+  bot-api:
+    if: inputs.channel == 'stable'
+    uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
+
   packages:
     if: inputs.channel == 'stable'
     name: Package all platforms
@@ -132,7 +136,7 @@ jobs:
 
   telegram:
     if: inputs.channel == 'stable'
-    needs: [packages, release]
+    needs: [packages, release, bot-api]
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
       scope: all
