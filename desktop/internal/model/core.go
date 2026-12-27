@@ -22,7 +22,6 @@ import (
 	"errors"
 	"net"
 	"runtime"
-	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -72,16 +71,6 @@ func (s State) LocalProxyPorts() ProxyPorts {
 
 func (s State) MixedAddress() string {
 	return s.ProxyAddress(s.Port)
-}
-
-func (s State) ProxyListenerPorts() []int {
-	var ports []int
-	for _, port := range []int{s.Port, s.HTTPPort, s.SOCKSPort} {
-		if port > 0 && !slices.Contains(ports, port) {
-			ports = append(ports, port)
-		}
-	}
-	return ports
 }
 
 func (s State) ProxyAddress(port int) string {

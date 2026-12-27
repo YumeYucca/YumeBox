@@ -67,6 +67,9 @@ type fakeProc struct {
 }
 
 func (p *fakeProc) Alive() bool { return p.alive.Load() }
+func (p *fakeProc) ProxyPorts(_ context.Context, state model.State) (model.ProxyPorts, error) {
+	return state.LocalProxyPorts(), nil
+}
 func (p *fakeProc) Reload(_ context.Context, raw []byte) error {
 	p.reloadRaw = append([]byte(nil), raw...)
 	if p.reloadFail {

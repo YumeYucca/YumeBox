@@ -163,13 +163,12 @@ func tail(path string) string {
 }
 
 func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	deadline := time.Now().Add(2 * time.Second)
-	for _, port := range spec.State.ProxyListenerPorts() {
-		if err := waitPort(ctx, spec.State.ProxyAddress(port), deadline); err != nil {
+	if spec.State.Port != 0 {
+		if err := waitPort(ctx, spec.State.MixedAddress(), time.Now().Add(2*time.Second)); err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, fmt.Errorf("端口 %d 已被占用", port)
+			return nil, fmt.Errorf("端口 %d 已被占用", spec.State.Port)
 		}
 	}
 	client, err := controller.NewIPC(spec.State.Endpoint)
@@ -264,8 +263,6 @@ func (p *live) ready(ctx context.Context) error {
 			attempt, attemptCancel := context.WithTimeout(ctx, time.Second)
 			var status struct {
 				MixedPort int `json:"mixed-port"`
-				HTTPPort  int `json:"port"`
-				SOCKSPort int `json:"socks-port"`
 				Tun       struct{ Enable bool }
 			}
 			err := p.client.Configs(attempt, &status)
@@ -273,8 +270,7 @@ func (p *live) ready(ctx context.Context) error {
 			if err != nil {
 				continue
 			}
-			if status.MixedPort != p.spec.State.Port || status.HTTPPort != p.spec.State.HTTPPort ||
-				status.SOCKSPort != p.spec.State.SOCKSPort {
+			if status.MixedPort != p.spec.State.Port {
 				continue
 			}
 			// Mihomo opens the mixed listener before creating the TUN adapter.
@@ -282,23 +278,21 @@ func (p *live) ready(ctx context.Context) error {
 			if waitingForTun {
 				continue
 			}
-			if proxyListenersReady(ctx, p.spec.State) {
+			if status.MixedPort == 0 {
+				return nil
+			}
+			dial := net.Dialer{Timeout: time.Second}
+			conn, err := dial.DialContext(ctx, "tcp", p.spec.State.MixedAddress())
+			if err == nil {
+				conn.Close()
 				return nil
 			}
 		}
 	}
 }
 
-func proxyListenersReady(ctx context.Context, state model.State) bool {
-	dial := net.Dialer{Timeout: time.Second}
-	for _, port := range state.ProxyListenerPorts() {
-		conn, err := dial.DialContext(ctx, "tcp", state.ProxyAddress(port))
-		if err != nil {
-			return false
-		}
-		conn.Close()
-	}
-	return true
+func (p *live) ProxyPorts(ctx context.Context, state model.State) (model.ProxyPorts, error) {
+	return p.client.ProxyPorts(ctx, state)
 }
 
 func (p *live) apply(ctx context.Context, raw []byte) error {

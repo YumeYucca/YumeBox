@@ -50,6 +50,7 @@ type instance struct {
 	state        model.State
 	proc         ports.Process
 	proxyApplied bool
+	proxyPorts   model.ProxyPorts
 }
 
 // Coordinator owns the kernel lifecycle state machine: compile, launch,
@@ -109,8 +110,8 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 		return r.state(), nil
 	}
 	if old != nil && old.state.Phase == Running && old.state.ProfileID == p.ID && old.state.Kernel == spec.Kernel &&
-		old.state.Mode == spec.State.Mode && old.state.Port == spec.State.Port && old.state.HTTPPort == spec.State.HTTPPort &&
-		old.state.SOCKSPort == spec.State.SOCKSPort && (!old.proxyApplied || old.spec.Proxy == spec.Proxy) &&
+		old.state.Mode == spec.State.Mode && old.spec.State.Port == spec.State.Port && old.spec.State.HTTPPort == spec.State.HTTPPort &&
+		old.spec.State.SOCKSPort == spec.State.SOCKSPort && (!old.proxyApplied || old.spec.Proxy == spec.Proxy) &&
 		canReload(old.spec, spec) {
 		err = r.reload(ctx, old, spec)
 		if err != nil {
@@ -129,19 +130,23 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	}
 	recoverOld := old != nil && old.state.Phase == Running
 	keepProxy := recoverOld && old.proxyApplied && model.UsesSystemProxy(spec.State.Mode) &&
-		old.state.LocalProxyPorts() == spec.State.LocalProxyPorts() && old.spec.Proxy == spec.Proxy
+		old.spec.State.LocalProxyPorts() == spec.State.LocalProxyPorts() && old.spec.Proxy == spec.Proxy
+	var keptPorts model.ProxyPorts
+	if keepProxy {
+		keptPorts = old.proxyPorts
+	}
 	if old != nil {
 		if err = r.stop(keepProxy); err != nil {
 			r.log.record("异常", "停止旧内核失败 · "+err.Error())
 			return r.state(), err
 		}
 	}
-	if err = r.launch(ctx, spec, keepProxy); err != nil {
+	if err = r.launch(ctx, spec, keptPorts); err != nil {
 		r.log.record("异常", "启动内核或应用网络设置失败 · "+err.Error())
 		if recoverOld && ctx.Err() == nil {
 			restore, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			if recovery := r.launch(restore, old.spec, keepProxy); recovery != nil {
+			if recovery := r.launch(restore, old.spec, keptPorts); recovery != nil {
 				r.log.record("异常", "恢复旧内核失败 · "+recovery.Error())
 				err = errors.Join(err, fmt.Errorf("恢复失败 · %w", recovery))
 			}
@@ -154,7 +159,7 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 	return r.state(), nil
 }
 
-func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, applied bool) error {
+func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, keptPorts model.ProxyPorts) error {
 	// Only the desktop owns the host proxy. The privileged service and
 	// process readiness check need the kernel's TUN mode alone.
 	processSpec := spec
@@ -167,19 +172,38 @@ func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, applied b
 	if err != nil {
 		return err
 	}
-	if !applied && model.UsesSystemProxy(spec.State.Mode) {
-		if err := r.host.ApplyProxy(ctx, spec.State.LocalProxyPorts(), spec.Proxy); err != nil {
-			return errors.Join(fmt.Errorf("应用系统代理失败 · %w", err), proc.Stop())
+	state := spec.State
+	activePorts, probeErr := proc.ProxyPorts(ctx, state)
+	if ctx.Err() != nil {
+		return errors.Join(ctx.Err(), proc.Stop())
+	}
+	applied := model.UsesSystemProxy(state.Mode)
+	appliedPorts := keptPorts
+	if applied {
+		if probeErr != nil {
+			return errors.Join(probeErr, proc.Stop())
 		}
-		applied = true
+		if !activePorts.Supports(spec.Proxy.Mode) ||
+			(keptPorts.HTTP != 0 && keptPorts.HTTP != activePorts.HTTP) ||
+			(keptPorts.SOCKS != 0 && keptPorts.SOCKS != activePorts.SOCKS) {
+			return errors.Join(errors.New("本机系统代理没有可用的入站端口"), proc.Stop())
+		}
+		if keptPorts == (model.ProxyPorts{}) {
+			if err := r.host.ApplyProxy(ctx, activePorts, spec.Proxy); err != nil {
+				return errors.Join(fmt.Errorf("应用系统代理失败 · %w", err), proc.Stop())
+			}
+			appliedPorts = activePorts
+		}
+	}
+	if state.Port == 0 {
+		state.HTTPPort, state.SOCKSPort = activePorts.HTTP, activePorts.SOCKS
 	}
 	r.generation++
-	state := spec.State
 	state.Generation = r.generation
 	state.Started = time.Now()
 	state.Phase = Running
 	_, state.Managed = proc.(ports.ManagedProcess)
-	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied}
+	r.current = &instance{spec: spec, state: state, proc: proc, proxyApplied: applied, proxyPorts: appliedPorts}
 	r.publishState()
 	r.log.record("内核", r.catalog.Label(r.root, r.assets, state.Kernel)+" 已启动 · "+state.Mode)
 	return nil
@@ -231,20 +255,24 @@ func (r *Coordinator) SetSystemProxy(ctx context.Context, enabled bool, options 
 	if p == nil || p.state.Phase != Running {
 		return r.state(), errors.New("内核未运行")
 	}
-	ports := p.state.LocalProxyPorts()
-	if enabled && !ports.Supports(options.Mode) {
-		return r.state(), errors.New("本机系统代理没有可用的入站端口")
-	}
 	if p.proxyApplied == enabled && (!enabled || p.spec.Proxy == options) {
 		return p.state, nil
 	}
 	var err error
+	var activePorts model.ProxyPorts
 	if enabled {
-		err = r.host.ApplyProxy(ctx, ports, options)
+		activePorts, err = p.proc.ProxyPorts(ctx, p.spec.State)
+		if err != nil {
+			return p.state, err
+		}
+		if !activePorts.Supports(options.Mode) {
+			return p.state, errors.New("本机系统代理没有可用的入站端口")
+		}
+		err = r.host.ApplyProxy(ctx, activePorts, options)
 		if err != nil && p.proxyApplied {
 			restore, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			rollback := r.host.ApplyProxy(restore, ports, p.spec.Proxy)
+			rollback := r.host.ApplyProxy(restore, p.proxyPorts, p.spec.Proxy)
 			if rollback == nil {
 				return p.state, err
 			}
@@ -261,6 +289,10 @@ func (r *Coordinator) SetSystemProxy(ctx context.Context, enabled bool, options 
 		return p.state, err
 	}
 	p.proxyApplied = enabled
+	p.proxyPorts = activePorts
+	if enabled && p.state.Port == 0 {
+		p.state.HTTPPort, p.state.SOCKSPort = activePorts.HTTP, activePorts.SOCKS
+	}
 	p.spec.Proxy = options
 	p.state.Mode = model.NetworkMode(enabled, model.UsesTun(p.state.Mode))
 	p.spec.State.Mode = p.state.Mode

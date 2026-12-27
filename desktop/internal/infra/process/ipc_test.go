@@ -131,6 +131,9 @@ func TestMihomoSeparateProxyPorts(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer proc.Stop()
+			if active, err := proc.ProxyPorts(ctx, spec.State); err != nil || active != want {
+				t.Fatalf("active proxy ports %+v, want %+v (%v)", active, want, err)
+			}
 			for scheme, proxyPort := range map[string]int{"http": httpPort, "socks5": socksPort} {
 				if proxyPort == 0 {
 					continue
@@ -149,6 +152,39 @@ func TestMihomoSeparateProxyPorts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMihomoCoreOnlyIgnoresUnavailableAuxiliaryPort(t *testing.T) {
+	assets := os.Getenv("YUMEBOX_TEST_CORE_DIR")
+	if assets == "" {
+		t.Skip("set YUMEBOX_TEST_CORE_DIR to a directory containing mihomo-alpha")
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	raw := fmt.Sprintf("port: %d\nmixed-port: 0\nrules: ['MATCH,DIRECT']\n", listener.Addr().(*net.TCPAddr).Port)
+	root := t.TempDir()
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	cfg := model.Defaults()
+	cfg.Network = model.CoreOnly
+	spec, err := config.New(root, assets).Compile(ctx, model.Profile{
+		ID: "11111111-1111-4111-8111-111111111111", Content: []byte(raw),
+	}, "", cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proc, err := process.New(root).Launch(ctx, spec, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer proc.Stop()
+	if active, err := proc.ProxyPorts(ctx, spec.State); err != nil || active != (model.ProxyPorts{}) {
+		t.Fatalf("occupied port is not a kernel listener: %+v (%v)", active, err)
 	}
 }
 
