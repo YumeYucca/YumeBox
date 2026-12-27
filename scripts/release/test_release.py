@@ -20,6 +20,7 @@ from manifests import render
 from plan import check_stable_upgrade, report, verify_draft
 from version import ROOT, ci_version, resolve
 from yumebot import deliveries, main as notify, send
+from ci.build_scope import build_scope
 
 
 class ReleaseTest(unittest.TestCase):
@@ -188,7 +189,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.files = {}
         self.tag = ''
         self.fail_swap = False
-        self.enterContext(patch.object(nightly, 'get_release', lambda commit: self.release.copy()))
+        self.enterContext(patch.object(nightly, 'find_release', lambda: self.release.copy()))
         self.enterContext(patch.object(nightly, 'api', self.api))
         self.enterContext(patch.object(nightly, 'upload', self.upload))
         self.enterContext(patch.object(nightly, 'assets', self.assets))
@@ -251,9 +252,67 @@ class RollingNightlyTest(unittest.TestCase):
             self.assertEqual(expected[package['fileName']], package['sha256'])
         return notify
 
+    @patch.dict(os.environ, GITHUB_REPOSITORY='YumeYucca/YumeBox')
+    def test_nightly_scope_requires_complete_downloads(self):
+        push = dict(before='a' * 40, after='b' * 40)
+        pr = dict(pull_request=dict(base=dict(sha=push['before']), head=dict(sha=push['after'])))
+
+        def scope(path, event='push'):
+            diff = subprocess.CompletedProcess([], 0, path.encode() + b'\0')
+            with patch.object(subprocess, 'run', return_value=diff):
+                return build_scope(event, pr if event == 'pull_request' else push)
+
+        with patch.object(nightly, 'find_release', return_value=None):
+            self.assertEqual(scope('desktop/pages/router.go'), 'all')
+            with self.assertRaisesRegex(ValueError, 'First Nightly'):
+                self.roll(1, 'pages')
+        self.assertEqual(scope('android/app/build.gradle.kts'), 'all')
+        self.assertEqual(scope('desktop/pages/router.go', 'pull_request'), 'pages')
+        self.assertEqual(scope('docs/help.md'), 'none')
+        with patch.dict(os.environ, GITHUB_REPOSITORY='fork/YumeBox'):
+            self.assertEqual(scope('desktop/pages/router.go'), 'pages')
+        with self.assertRaisesRegex(ValueError, 'inventory changed'):
+            self.roll(1, 'pages')
+        self.assertTrue(self.release['draft'])
+        self.assertFalse(self.files)
+
+        self.roll(2, 'all')
+        self.roll(3, 'android')
+        self.roll(4, 'pages')
+        self.assertEqual(scope('desktop/pages/router.go'), 'pages')
+        self.assertEqual(scope('android/app/build.gradle.kts'), 'android')
+        self.assertEqual(scope('desktop/internal/dashboard/tabs.go'), 'desktop')
+        self.assertEqual(build_scope('schedule', {}), 'all')
+        self.assertEqual(build_scope('workflow_dispatch', {}), 'all')
+        for name in list(self.files):
+            with self.subTest(missing=name):
+                data = self.files.pop(name)
+                self.assertEqual(scope('desktop/pages/router.go'), 'all')
+                self.files[name] = data
+
+    def test_fill_partial_nightly_and_repair_missing_assets(self):
+        self.roll(1, 'all')
+        # A legacy pages-only publication has a valid checksum but no installers.
+        pages = {'pages': nightly.managed_builds(self.release)['pages']}
+        self.release['body'] = nightly.notes('owner/repo', pages)
+        expected, sums = nightly.inventory(pages)
+        self.files = {n: self.files[n] for n in expected}
+        self.files['SHA256SUMS'] = sums
+        self.assertFalse(nightly.ready_for_increment())
+        self.assertEqual(self.roll(2, 'all'), 'all')
+        self.assertTrue(nightly.ready_for_increment())
+        self.assertEqual(len(self.files), 32)
+        del self.files['latest.json'], self.files['SHA256SUMS']
+        del self.files[next(n for n in self.files if n.endswith('.apk'))]
+        self.assertEqual(self.roll(3, 'all'), 'all')
+        self.assertTrue(nightly.ready_for_increment())
+        original = self.files.copy()
+        del self.files['SHA256SUMS']
+        del self.files[next(n for n in self.files if n.endswith('.dmg'))]
+        self.assertEqual(self.roll(3, 'all', run=4), '')
+        self.assertEqual(self.files, original)
+
     def test_partial_builds_and_late_arrivals(self):
-        self.assertEqual(self.roll(10, 'pages'), '')
-        self.assertNotIn('latest.json', self.files)
         self.assertEqual(self.roll(11, 'all'), 'all')
         self.assertEqual(self.roll(14, 'android'), 'android')
         android = self.files['latest.json']
@@ -272,7 +331,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.files, previous)
 
     def test_previous_apk_survives_until_the_next_android_roll(self):
-        self.roll(1, 'android')
+        self.roll(1, 'all')
         first = json.loads(self.files['latest.json'])['packages'][0]['fileName']
         original = self.files[first]
         self.assertEqual(self.roll(2, 'android'), 'android')
@@ -309,6 +368,8 @@ class RollingNightlyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'corrupt'):
             self.roll(31, 'pages')
         self.assertEqual(self.files['latest.json'], before['latest.json'])
+        with self.assertRaisesRegex(ValueError, 'corrupt'):
+            self.roll(32, 'all')
 
 
 if __name__ == '__main__':

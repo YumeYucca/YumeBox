@@ -19,8 +19,12 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-          sparse-checkout: scripts/ci
+          sparse-checkout: |
+            scripts/ci
+            scripts/release
           persist-credentials: false
       - name: Select platforms from the push or full pull request
         id: select
+        env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: python3 scripts/ci/build_scope.py

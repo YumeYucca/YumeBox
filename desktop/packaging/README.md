@@ -42,7 +42,9 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 | `desktop` | 30 | 桌面 18 份及 pages 的全部文件 |
 | `all` | 32 | desktop 的全部文件、APK 和更新清单 |
 
-首次可手动运行完整 Nightly。增量发布不会补齐尚未构建过的平台。Android 直接读取[正式版清单](https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json)或 [Nightly 清单](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/latest.json)，不查询 GitHub API。新版安装前校验 APK 大小和 SHA-256。
+首次发布、只有草稿、缺少平台或附件时，主仓库下一次涉及构建的推送会自动选择 `all`。只有三个平台组和附件都完整时才按改动增量构建。定时和手动运行默认全量构建；手动选择 `macos_only` 只验证 macOS，不发布。已有附件校验和不符时停止发布，避免覆盖异常文件。
+
+Android 直接读取[正式版清单](https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json)或 [Nightly 清单](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/latest.json)，不查询 GitHub API。新版安装前校验 APK 大小和 SHA-256。
 
 ### 迁移旧版
 

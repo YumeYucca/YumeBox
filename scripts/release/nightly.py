@@ -7,7 +7,8 @@ import re
 import subprocess
 import tempfile
 
-from assets import NIGHTLY_TAG, check_files, release_files, release_groups
+from assets import NIGHTLY_TAG, check_files, digest, release_files, release_groups
+from version import resolve
 
 
 MARKER = '<!-- yumebox-nightly '
@@ -28,16 +29,36 @@ def api(path, method='GET', **fields):
     return json.loads(data) if data else None
 
 
-def get_release(commit):
+def find_release():
     # gh release view also finds an unpublished draft left by an interrupted first upload.
     args = ['gh', 'release', 'view', NIGHTLY_TAG, '--json', 'databaseId']
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode:
         if result.stderr.strip() != 'release not found':
             raise RuntimeError(result.stderr.strip())
-        return api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
-                   prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
+        return None
     return api('releases/' + str(json.loads(result.stdout)['databaseId']))
+
+
+def managed_builds(release):
+    body = release['body'] or ''
+    if (release['tag_name'] != NIGHTLY_TAG or not release['prerelease'] or release.get('immutable')
+            or MARKER not in body or not body.rstrip().endswith(' -->')):
+        raise ValueError('Refusing to modify an unmanaged or immutable release')
+    return json.loads(body.rsplit(MARKER, 1)[1].rstrip()[:-4])
+
+
+def ready_for_increment():
+    # Read only: the release may change while the build runs.
+    release = find_release()
+    if not release or release['draft']:
+        return False
+    builds = managed_builds(release)
+    if not complete(builds):
+        return False
+    expected, _ = inventory(builds)
+    remote = assets(release['id'])
+    return all(remote.get(name, {}).get('digest') == 'sha256:' + sha for name, sha in expected.items())
 
 
 def assets(release_id):
@@ -72,7 +93,7 @@ def verify(remote, expected):
             raise ValueError(f'Missing or corrupt Nightly asset: {name}')
 
 
-def reconcile(remote, expected):
+def reconcile(remote, expected, *, allow_missing=False):
     # The release body is the commit point. Restore interrupted swaps before removing any APK.
     for name in POINTERS:
         old = name + '.previous'
@@ -81,16 +102,19 @@ def reconcile(remote, expected):
                 delete(remote.pop(name))
             rename(remote[old], name)
             remote[name] = remote.pop(old)
+    if allow_missing:
+        # A full build can replace lost files, but never trust a mismatched digest.
+        expected = {name: sha for name, sha in expected.items() if name in remote}
     verify(remote, expected)
     for name in remote.keys() - expected.keys():
         if name in METADATA or re.fullmatch(
                 r'YumeBox-(?:android|win-.+|linux-.+|macos-.+|web|wrt-.+)' + VERSION + r'\..+', name):
             delete(remote[name])
+    return expected
 
 
-def select(builds, version, scope, commit, hashes):
-    # A slow all-platform job may still have a new desktop build but an obsolete APK.
-    selected = {}
+def grouped_files(version, scope):
+    groups = {}
     for platform, names in release_groups(version, scope).items():
         if platform in ('Android', 'Android updates'):
             group = 'android'
@@ -98,12 +122,29 @@ def select(builds, version, scope, commit, hashes):
             group = 'desktop'
         else:
             group = 'pages'
+        groups.setdefault(group, []).extend(names)
+    return groups
+
+
+def complete(builds):
+    # Compare formats and architectures, not counts. Each group can be from a
+    # different commit, and the retained APK cannot substitute for Android.
+    version = dict(resolve(), channel='nightly')
+    for group, names in grouped_files(version, 'all').items():
+        files = builds.get(group, {}).get('files', {})
+        if {re.sub(VERSION, '-v' + version['name'], name) for name in files} != set(names):
+            return False
+    return True
+
+
+def select(builds, version, scope, commit, hashes):
+    # A slow all-platform job may still have a new desktop build but an obsolete APK.
+    selected = {}
+    for group, names in grouped_files(version, scope).items():
         if version['code'] <= builds.get(group, {}).get('code', 0):
             continue
-        if group not in selected:
-            selected[group] = dict(code=version['code'], sha=commit, run=os.environ['GITHUB_RUN_ID'], files={})
-        build = selected[group]
-        build['files'].update((name, hashes[name]) for name in names)
+        selected[group] = dict(code=version['code'], sha=commit, run=os.environ['GITHUB_RUN_ID'],
+                               files={name: hashes[name] for name in names})
     return selected
 
 
@@ -152,23 +193,46 @@ def publish(folder, version, scope, commit, repo):
     hashes = {name: sha for sha, name in (line.split('  ', 1) for line in lines)}
     if hashes.keys() != set(names):
         raise ValueError('Unexpected Nightly checksum inventory')
-    release = get_release(commit)
-    body = release['body'] or ''
-    if (release['tag_name'] != NIGHTLY_TAG or not release['prerelease'] or release.get('immutable')
-            or MARKER not in body or not body.rstrip().endswith(' -->')):
-        raise ValueError('Refusing to modify an unmanaged or immutable release')
-    builds = json.loads(body.rsplit(MARKER, 1)[1].rstrip()[:-4])
+    release = find_release()
+    if not release:
+        if scope != 'all':
+            raise ValueError('First Nightly requires all platforms')
+        release = api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
+                      prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
+    builds = managed_builds(release)
+    body = release['body']
+    if scope != 'all' and (release['draft'] or not complete(builds)):
+        raise ValueError('Nightly inventory changed; rerun with all platforms')
     release_id = release['id']
-    before, _ = inventory(builds)
+    original, old_sums = inventory(builds)
     remote = assets(release_id)
-    reconcile(remote, before)
+    before = reconcile(remote, original, allow_missing=scope == 'all')
     changed = select(builds, version, scope, commit, hashes)
     if 'android' in changed and 'android' in builds:
         previous = builds['android']
-        apk = {name: sha for name, sha in previous['files'].items() if name.endswith('.apk')}
-        builds['previous_android'] = {**previous, 'files': apk}
+        apk = {name: sha for name, sha in previous['files'].items() if name.endswith('.apk') and name in before}
+        if apk:
+            builds['previous_android'] = {**previous, 'files': apk}
     builds.update(changed)
+    if not complete(builds):
+        raise ValueError('Incomplete Nightly inventory; a newer full build is required')
     expected, sums = inventory(builds)
+    # On a same-commit retry the version gate keeps the original files. Restore
+    # missing ones only from byte-identical inputs, never downgrade newer groups.
+    missing = (original.keys() - before.keys()) & expected.keys()
+    if changed:
+        missing.discard('SHA256SUMS')
+        if 'android' in changed:
+            missing.discard('latest.json')
+    if missing:
+        if 'SHA256SUMS' in missing:
+            (folder / 'SHA256SUMS').write_bytes(old_sums)
+        if any(name not in hashes and name != 'SHA256SUMS' or digest(folder / name) != expected[name]
+               for name in missing):
+            raise ValueError('Missing retained Nightly asset; a newer full build is required')
+        upload([folder / name for name in missing])
+        verify(assets(release_id), {name: expected[name] for name in missing})
+        before.update((name, expected[name]) for name in missing)
     newest = max(builds.values(), key=lambda build: build['code'])
     if changed:
         try:

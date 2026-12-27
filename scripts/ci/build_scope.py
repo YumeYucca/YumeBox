@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 
 ANDROID_FILES = {
@@ -55,7 +56,15 @@ def build_scope(event, payload):
     if diff.returncode:
         print('::warning::Cannot compare revisions, building all platforms')
         return 'all'
-    return classify(os.fsdecode(diff.stdout).split('\0')[:-1])
+    scope = classify(os.fsdecode(diff.stdout).split('\0')[:-1])
+    if (event == 'push' and scope not in ('all', 'none')
+            and os.environ.get('GITHUB_REPOSITORY') == 'YumeYucca/YumeBox'):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'release'))
+        from nightly import ready_for_increment
+        if not ready_for_increment():
+            print('Nightly is missing a complete published inventory; building all platforms.')
+            return 'all'
+    return scope
 
 
 if __name__ == '__main__':
