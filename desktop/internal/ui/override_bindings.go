@@ -5,7 +5,6 @@ package ui
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/internal/override"
@@ -115,21 +114,14 @@ func (a *workspace) overrideBindingDialog(pal *palette) {
 					OnClick(func() { a.overrideDialogOpen.Set(false) })
 			})
 			a.overrideBindingRows(pal, draft, locked)
-			ui.Column().Style(s.NoShrink(true), s.Padding(10, 22, 6, 22), s.Gap(3), s.TextColor(pal.textMuted), s.FontSize(fontPx(12))).Children(func() {
-				ui.Text(a.tr("拖动调整顺序，仅执行已启用的覆写。"))
-				ui.Show(func() bool { return strings.TrimSpace(a.cfg.Get().DefaultOverride) != "" }, func() {
-					ui.Text(a.tr("全局默认覆写先于此列表执行。"))
-				})
-			})
 			ui.Dynamic(func() {
 				if message, danger, label, dismiss := a.feedbackMessage(runtimeChange); message != "" {
-					ui.Row().Style(s.NoShrink(true), s.Padding(0, 22, 8, 22)).Children(func() {
+					ui.Row().Style(s.NoShrink(true), s.Padding(10, 22, 0, 22)).Children(func() {
 						a.feedback(pal, message, danger, label, dismiss)
 					})
 				}
 			})
-			ui.Row().Style(s.NoShrink(true), s.Padding(8, 22, 20, 22), s.Gap(8), s.Justify(s.End)).Children(func() {
-				ui.Button(a.tr("取消")).Disabled(locked).OnClick(func() { a.overrideDialogOpen.Set(false) })
+			ui.Row().Style(s.NoShrink(true), s.Padding(14, 22, 20, 22), s.Justify(s.End)).Children(func() {
 				primaryBtn("profile-overrides-save", a.tr("保存"), pal).Disabled(locked).OnClick(func() {
 					library := a.cfg.Peek().OverrideLibrary
 					chain := draft.bindings()

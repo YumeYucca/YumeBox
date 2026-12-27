@@ -10,7 +10,6 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/internal/override"
 	"github.com/egoist/mygo"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -19,13 +18,12 @@ type overrideDocument struct {
 	file           model.OverrideFile
 	doc            *editor.State
 	confirmDiscard *Signal[bool]
-	saved          *Signal[bool]
 }
 
 func newOverrideDocument(file model.OverrideFile) *overrideDocument {
 	doc := document(file.Content, "override."+file.Ext)
 	doc.ReadOnly = strings.HasPrefix(file.ID, "builtin-")
-	return &overrideDocument{file: file, doc: doc, confirmDiscard: NewSignal(false), saved: NewSignal(false)}
+	return &overrideDocument{file: file, doc: doc, confirmDiscard: NewSignal(false)}
 }
 
 func (a *workspace) openOverrideFile(file model.OverrideFile) {
@@ -56,7 +54,7 @@ func (a *workspace) openOverrideFile(file model.OverrideFile) {
 }
 
 func (a *workspace) overrideEditorView(pal *palette, d *overrideDocument, closeWindow func()) {
-	var save, actions func()
+	var save func()
 	if !strings.HasPrefix(d.file.ID, "builtin-") {
 		save = func() {
 			var content strings.Builder
@@ -66,28 +64,13 @@ func (a *workspace) overrideEditorView(pal *palette, d *overrideDocument, closeW
 			}
 			a.saveOverrideDocument(d, content.String())
 		}
-		actions = func() {
-			ui.Show(func() bool {
-				_ = d.doc.Version()
-				return d.saved.Get() && !d.doc.Buffer.Modified()
-			}, func() {
-				ui.Text(a.tr("已保存")).Style(s.TextColor(pal.textMuted), s.FontSize(fontPx(13)))
-			})
-			if d.file.ID == "" {
-				actionBtn("override-clear", a.tr("清除覆写"), pal).Disabled(a.blocked(runtimeChange)).
-					OnClick(func() { a.saveOverrideDocument(d, "") })
-			}
-		}
 		ui.Watch(a.blocked(runtimeChange), func(locked, _ bool) {
 			d.doc.ReadOnly = locked
 			d.doc.Refresh()
 		})
 	}
-	a.editorHeader(pal, d.file.Name, runtimeChange, save, actions)
+	a.codeHeader(pal, d.file.Name, runtimeChange, save)
 	a.discardPrompt(pal, d.confirmDiscard, runtimeChange, "当前覆写有未保存的修改", closeWindow)
-	if d.file.ID == "" {
-		ui.Text(a.tr("保存后自动应用到本地配置。")).Style(s.Margin(0, pageInset), s.TextColor(pal.textMuted), s.FontSize(fontPx(13)))
-	}
 	codeView(pal, d.doc)
 }
 
@@ -99,13 +82,8 @@ func (a *workspace) saveOverrideDocument(d *overrideDocument, content string) {
 		if d.doc.Buffer.Version() != version {
 			return
 		}
-		if content == "" {
-			d.doc.Buffer.Reset("")
-		} else {
-			d.doc.Buffer.MarkSaved()
-		}
+		d.doc.Buffer.MarkSaved()
 		d.doc.Refresh()
-		d.saved.Set(true)
 		d.confirmDiscard.Set(false)
 	}
 	a.problem.Set("")

@@ -98,10 +98,6 @@ func (a *workspace) codeWindow(opts mygo.WindowOptions, feedbackScope taskScope,
 }
 
 func (a *workspace) codeHeader(pal *palette, title string, scope taskScope, save func()) {
-	a.editorHeader(pal, title, scope, save, nil)
-}
-
-func (a *workspace) editorHeader(pal *palette, title string, scope taskScope, save, actions func()) {
 	layout := a.dashboardLayout()
 	if save != nil {
 		ui.Shortcut(ui.Cmd, ui.KeyS, func() {
@@ -118,9 +114,6 @@ func (a *workspace) editorHeader(pal *palette, title string, scope taskScope, sa
 		}),
 	).DragWindow().Children(func() {
 		ui.Text(title).Style(s.FontSize(fontPx(16)), s.FontWeight(650), s.TextColor(pal.text), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-		if actions != nil {
-			actions()
-		}
 		if save == nil {
 			return
 		}

@@ -110,7 +110,7 @@ func TestProfileOverrideDialogTogglesAndReorders(t *testing.T) {
 		}
 		v.Advance(time.Second)
 	}
-	if v.HasExactText("添加") || v.HasExactText("下移") {
+	if v.HasExactText("添加") || v.HasExactText("下移") || v.HasExactText("取消") || !v.HasExactText("保存") {
 		t.Fatal("unexpected separate attachment controls")
 	}
 	draft := a.overrideDraft.Peek()
@@ -136,9 +136,9 @@ func TestProfileOverrideDialogTogglesAndReorders(t *testing.T) {
 	if !slices.Equal(draft.bindings(), want[1:]) {
 		t.Fatal("switch did not disable the override")
 	}
-	click("取消")
+	click("关闭")
 	if a.overrideDialogOpen.Peek() || len(a.cfg.Peek().OverrideLibrary.Bindings("profile")) != 0 {
-		t.Fatal("cancel published the draft")
+		t.Fatal("closing published the draft")
 	}
 }
 
@@ -249,7 +249,7 @@ func TestOverrideEditorReadOnlyAndDraft(t *testing.T) {
 			d := newOverrideDocument(file)
 			v := ui.NewTester(func() { a.overrideEditorView(paletteFor(), d, func() {}) }, 960, 700)
 			defer v.Close()
-			if d.doc.ReadOnly != (file.ID == "builtin-test") || v.HasExactText("保存") == d.doc.ReadOnly || v.HasExactText("清除覆写") != (file.ID == "") {
+			if d.doc.ReadOnly != (file.ID == "builtin-test") || v.HasExactText("保存") == d.doc.ReadOnly || v.HasExactText("清除覆写") {
 				t.Fatalf("unexpected editor actions for %q: %v", file.Name, v.Texts())
 			}
 			if !d.doc.ReadOnly {
@@ -262,15 +262,6 @@ func TestOverrideEditorReadOnlyAndDraft(t *testing.T) {
 				v.Advance(time.Second)
 				if err := v.Click("继续编辑"); err != nil || !d.doc.Buffer.Modified() {
 					t.Fatalf("resume draft: %v", err)
-				}
-				if file.ID == "" {
-					if err := v.Click("清除覆写"); err != nil || d.doc.Buffer.Modified() || d.doc.Buffer.Len() != 0 {
-						t.Fatalf("clear draft: %v", err)
-					}
-					v.Advance(time.Second)
-					if !v.HasExactText("已保存") {
-						t.Fatal("clear did not update save status")
-					}
 				}
 			}
 		})
