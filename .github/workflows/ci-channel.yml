@@ -35,9 +35,79 @@ jobs:
       scope: ${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
     secrets: inherit
 
-  release:
-    needs: [changes, packages]
+  web:
+    needs: changes
+    if: ${{ !inputs.macos_only && contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope) }}
+    concurrency:
+      group: nightly-web-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/webpage-build.yml
+    with:
+      channel: nightly
+      scope: ${{ needs.changes.outputs.scope }}
+
+  pages:
+    name: Deploy Web to GitHub Pages
+    needs: web
     if: >-
+      github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe' &&
+      github.event_name != 'schedule' && vars.PUBLISH_LINUX_REPO != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: https://yumeyucca.github.io/YumeBox/webpage/
+    env:
+      WEB_ZIP: ${{ needs.web.outputs.archive }}
+    steps:
+      - uses: actions/configure-pages@v6.0.0
+      - name: Confirm the default domain and leave any live Linux site intact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" |
+            jq -e '.build_type == "workflow" and .cname == null and .html_url == "https://yumeyucca.github.io/YumeBox/"'
+          status=$(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' \
+            https://yumeyucca.github.io/YumeBox/yumebox-archive-key.asc)
+          if [[ "$status" != 404 ]]; then
+            echo "::error::Linux key returned HTTP $status. Refusing to replace the signed Linux site."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ needs.web.outputs.archive }}
+          path: web
+          skip-decompress: true
+      - name: Stage the static site
+        run: |
+          mkdir -p site/webpage
+          unzip -q "web/$WEB_ZIP" -d site/webpage
+          test -s site/webpage/index.html
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>YumeBox Web</title>' \
+            '<meta http-equiv="refresh" content="0;url=webpage/"><a href="webpage/">YumeBox Web</a>' > site/index.html
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: site/
+      - uses: actions/deploy-pages@v5.0.1
+      - name: Verify the deployed Web entry against the build
+        run: |
+          url=https://yumeyucca.github.io/YumeBox/webpage/
+          curl -fsSL --retry 5 --retry-all-errors "${url}?deployment=$GITHUB_RUN_ID" -o live.html
+          cmp site/webpage/index.html live.html
+          echo "[YumeBox Web]($url)" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: [changes, packages, web]
+    if: >-
+      !cancelled() && needs.packages.result == 'success' &&
+      contains(fromJSON('["success","skipped"]'), needs.web.result) &&
       !inputs.macos_only && github.repository == 'YumeYucca/YumeBox' &&
       contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref)
     runs-on: ubuntu-24.04

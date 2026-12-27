@@ -32,3 +32,11 @@ jobs:
     with:
       channel: pr
       scope: ${{ needs.changes.outputs.scope }}
+
+  web:
+    needs: changes
+    if: contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope)
+    uses: ./.github/workflows/webpage-build.yml
+    with:
+      channel: pr
+      scope: ${{ needs.changes.outputs.scope }}

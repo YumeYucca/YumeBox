@@ -163,7 +163,7 @@ WRT 只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihom
 
 共 82 个发行目标，24.10 有 28 个，25.12 和 SNAPSHOT 各 27 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。
 
-PR 和 Nightly 仅构建两个稳定系列的 x86_64 和四种 ARM64，共 10 个目标。手动运行 **OpenWrt packages** 或在 **Release** 选择 `stable` 时构建全部 82 个目标。每个 SDK 生成四包、索引和 SHA256SUMS。Nightly 滚动替换离线包，只有正式版签署校验清单并可更新原生软件源。
+每次 CI 选中 OpenWrt（PR、Nightly、正式版或手动运行 **OpenWrt packages**），都构建全部 82 个目标。SDK 任务最多并行 32 个；实际并发受 GitHub runner 配额限制。每个 SDK 生成四包、索引和 SHA256SUMS。Nightly 滚动替换离线包，只有正式版签署校验清单并可更新原生软件源。
 
 首次上线前，在可信环境生成并备份两套长期密钥。以下命令仅用于首次配置，私钥不要放入仓库。
 

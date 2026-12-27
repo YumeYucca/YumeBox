@@ -12,8 +12,6 @@ on:
     outputs:
       web_index_sha256:
         value: ${{ jobs.publish.outputs.web_index_sha256 }}
-      linux_site:
-        value: ${{ jobs.publish.outputs.linux_site }}
       download_catalog:
         value: ${{ jobs.publish.outputs.download_catalog }}
 
@@ -30,7 +28,6 @@ jobs:
     outputs:
       downloads: ${{ steps.downloads.outputs.hashes }}
       web_index_sha256: ${{ steps.site.outputs.web_index_sha256 }}
-      linux_site: ${{ steps.site.outputs.linux_site }}
       download_catalog: ${{ steps.catalog.outputs.artifact-id }}
     env:
       YUME_VERSION: ${{ inputs.version }}
@@ -175,24 +172,14 @@ jobs:
           path: repository/
           compression-level: 0
           if-no-files-found: error
-      - name: Select the public Pages content
+      - name: Record the Web hash for the combined Pages deployment
         id: site
-        if: github.repository == 'YumeYucca/YumeBox'
-        env:
-          LINUX_SITE: ${{ vars.PUBLISH_LINUX_REPO == 'true' }}
-        run: |
-          echo "web_index_sha256=$(sha256sum repository/webpage/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "linux_site=$LINUX_SITE" >> "$GITHUB_OUTPUT"
-          if [[ "$LINUX_SITE" != true ]]; then
-            mkdir pages
-            mv repository/webpage pages/
-            printf '%s\n' '<!doctype html><meta charset="utf-8"><title>YumeBox Web</title>' \
-              '<meta http-equiv="refresh" content="0;url=webpage/"><a href="webpage/">YumeBox Web</a>' > pages/index.html
-          fi
+        if: github.repository == 'YumeYucca/YumeBox' && vars.PUBLISH_LINUX_REPO == 'true'
+        run: echo "web_index_sha256=$(sha256sum repository/webpage/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5.0.1
-        if: github.repository == 'YumeYucca/YumeBox'
+        if: github.repository == 'YumeYucca/YumeBox' && vars.PUBLISH_LINUX_REPO == 'true'
         with:
-          path: ${{ steps.site.outputs.linux_site == 'true' && 'repository/' || 'pages/' }}
+          path: repository/
           retention-days: 7
       - uses: actions/attest-build-provenance@v4.2.2
         with:

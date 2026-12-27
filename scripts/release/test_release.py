@@ -164,7 +164,7 @@ class ReleaseTest(unittest.TestCase):
     def test_nightly_scopes(self):
         sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, env=os.environ.copy(), text=True).strip()
         v = ci_version('nightly', 123, sha)
-        for scope, total in [('android', 3), ('desktop', 30), ('pages', 12), ('all', 32)]:
+        for scope, total in [('android', 3), ('desktop', 102), ('pages', 84), ('all', 104)]:
             with self.subTest(scope=scope), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
@@ -377,7 +377,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertFalse(nightly.ready_for_increment())
         self.assertEqual(self.roll(2, 'all'), 'all')
         self.assertTrue(nightly.ready_for_increment())
-        self.assertEqual(len(self.files), 32)
+        self.assertEqual(len(self.files), 104)
         del self.files['latest.json'], self.files['SHA256SUMS']
         del self.files[next(n for n in self.files if n.endswith('.apk'))]
         self.assertEqual(self.roll(3, 'all'), 'all')
@@ -397,7 +397,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.tag[:8], '0000000e')
         self.assertEqual(self.roll(16, 'pages'), '')
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
-        self.assertEqual(len(self.files), 33)
+        self.assertEqual(len(self.files), 105)
         self.assertEqual(self.files['latest.json'], android)
         self.assertIn('-n.00000010.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
         self.assertIn('-n.0000000f.exe', next(n for n in self.files if n.endswith('.exe')))

@@ -44,8 +44,15 @@ jobs:
       scope: all
     secrets: inherit
 
+  web:
+    if: inputs.channel == 'stable'
+    uses: ./.github/workflows/webpage-build.yml
+    with:
+      channel: stable
+      scope: all
+
   release:
-    needs: packages
+    needs: [packages, web]
     permissions:
       contents: write
       attestations: write
@@ -84,15 +91,20 @@ jobs:
     secrets: inherit
 
   pages:
-    name: Deploy the stable Web dashboard and optional Linux repositories
+    name: Deploy the signed Linux repositories and dashboards
     needs: [packages, release]
-    if: inputs.channel == 'stable' && github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'
+    if: >-
+      inputs.channel == 'stable' && vars.PUBLISH_LINUX_REPO == 'true' &&
+      github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
       pages: write
       id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: https://yumeyucca.github.io/YumeBox/webpage/
@@ -103,18 +115,9 @@ jobs:
           TAG: v${{ fromJSON(needs.packages.outputs.version).base }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pages" |
-            jq -e '.build_type == "workflow" and .html_url == "https://yumeyucca.github.io/YumeBox/"'
+            jq -e '.build_type == "workflow" and .cname == null and .html_url == "https://yumeyucca.github.io/YumeBox/"'
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" != "$TAG" ]]; then
             echo '::error::Refusing to replace the Pages site with an older release'
-            exit 1
-          fi
-      - name: Refuse to replace a live Linux repository with a Web-only site
-        if: needs.release.outputs.linux_site != 'true'
-        run: |
-          status=$(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' \
-            https://yumeyucca.github.io/YumeBox/yumebox-archive-key.asc)
-          if [[ "$status" != 404 ]]; then
-            echo "::error::Linux key returned HTTP $status. Check the live site and PUBLISH_LINUX_REPO before replacing it."
             exit 1
           fi
       - uses: actions/deploy-pages@v5.0.1

@@ -1,7 +1,6 @@
 """OpenWrt package ABIs, shared by the SDK matrix and stable asset inventory."""
 import json
 import os
-import sys
 
 # Only use CPU baselines published in MetaCubeX/mihomo Linux releases.
 # OpenWrt's MIPS64 targets use softfloat, but upstream only ships hardfloat.
@@ -25,13 +24,9 @@ SERIES = {'24.10': 'openwrt-24.10', '25.12': 'openwrt-25.12', 'SNAPSHOT': 'SNAPS
 PACKAGES = ('yumebox-mihomo-alpha', 'yumebox', 'yumebox-dashboard', 'luci-app-yumebox')
 
 
-def targets(full=True):
+def targets():
     for series, branch in SERIES.items():
-        if not full and series == 'SNAPSHOT':
-            continue
         for core, (_, _, arches) in CORES.items():
-            if not full and core not in ('amd64', 'arm64'):
-                continue
             for arch in arches:
                 if series == '24.10' and arch == 'riscv64_generic':
                     continue
@@ -66,7 +61,7 @@ def feed_files(version):
 
 
 if __name__ == '__main__':
-    rows = list(targets(sys.argv[1] == 'full'))
+    rows = list(targets())
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as f:
         print('matrix=' + json.dumps({'include': rows}, separators=(',', ':')), file=f)
         print('cores=' + json.dumps(sorted({row['core'] for row in rows})), file=f)

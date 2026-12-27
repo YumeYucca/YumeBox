@@ -1,0 +1,69 @@
+name: Build Web dashboard
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        type: string
+        required: true
+      scope:
+        type: string
+        required: true
+    outputs:
+      archive:
+        value: ${{ jobs.build.outputs.archive }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      archive: ${{ steps.package.outputs.archive }}
+    env:
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Resolve the release build identity
+        id: version
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT"
+      - uses: actions/setup-go@v7.1.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/shared-cache
+        with:
+          path: |
+            ${{ steps.go.outputs.GOMODCACHE }}
+            ${{ steps.go.outputs.GOCACHE }}
+          key: pages-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
+          restore-keys: pages-${{ steps.go.outputs.go-version }}-
+      - name: Test shared Go pages on page-only builds
+        if: inputs.scope == 'pages'
+        working-directory: desktop
+        run: go test ./pages
+      - name: Test the Web dashboard controller
+        run: node --test scripts/web/*.test.mjs
+      - run: python3 scripts/build.py webpage
+        env:
+          YUME_VERSION: ${{ steps.version.outputs.version }}
+      - name: Validate and package the Web dashboard
+        id: package
+        env:
+          YUME_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 scripts/release/assets.py web
+          zip=(publish/YumeBox-web-*.zip)
+          echo "archive=${zip[0]##*/}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/upload-file
+        with:
+          path: publish/${{ steps.package.outputs.archive }}

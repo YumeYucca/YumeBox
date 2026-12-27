@@ -4,7 +4,7 @@
 
 | 选项 | GitHub Release 附件 | 其他渠道 |
 | --- | ---: | --- |
-| `stable` | 106 | 含 Android 更新清单 `latest.json`，切换 Latest，部署 Web 面板，发送 Telegram，按开关发布软件源 |
+| `stable` | 106 | 含 Android 更新清单 `latest.json`，切换 Latest，发送 Telegram，按开关发布软件源 |
 | `stable` 且 `PUBLISH_OPENWRT_REPO=true` | 257 | 另含 151 个原生软件源文件，供路由器安装与升级 |
 
 正式版含 Android 1 份、Windows 4 份、Linux 8 份、macOS 6 份、独立 Web ZIP 1 份、82 份含面板的 [OpenWrt 离线包](../../openwrt/README.md)、Android 更新清单、`SHA256SUMS`、其签名和公钥。数量不含 GitHub 自动生成的源码归档。Geo、内核、构建工具和软件源站点等中间工件只在 Actions 中保留。
@@ -13,9 +13,9 @@ GitHub 发布正文链接到[官网下载页](https://yumebox.yumeyuka.moe/downl
 
 ### 在线 Web 面板
 
-主仓库 `Moe` 分支发布正式版并验证 Latest 后，GitHub Actions 将该版 Web ZIP 部署到 [YumeBox Web](https://yumeyucca.github.io/YumeBox/webpage/)。PR、Nightly 和 `plan` 不更新线上面板。仓库 Settings → Pages 的来源应为 GitHub Actions，`github-pages` 环境需允许 `Moe` 部署。
+主仓库 `Moe` 有影响 Web 的提交时，[Nightly 工作流](../../.github/workflows/ci-channel.yml) 将 Web 构建直接部署到 [YumeBox Web](https://yumeyucca.github.io/YumeBox/webpage/)，不用等其他平台完成或发布正式版。也可以在 `Moe` 手动运行 Nightly。仓库 Settings → Pages 使用 GitHub Actions 和默认 `github.io` 域名，`github-pages` 环境需允许 `Moe`。
 
-默认仅发布 Web 面板，站点根目录跳转至 `webpage/`。启用 `PUBLISH_LINUX_REPO` 后，根目录改为软件源安装页，Web 地址不变。Pages 每次替换整个站点；若检测到已上线的 Linux 公钥，工作流会拒绝仅部署 Web，以免删除现有软件源。
+默认仅发布 Web 面板，站点根目录跳转至 `webpage/`。若启用 `PUBLISH_LINUX_REPO`，由正式版发布包含 Web、OpenWrt 面板和签名 APT/RPM 软件源的完整站点，Web 地址不变。仅部署 Web 会替换整个站点，因此检测到已上线的 Linux 公钥时会中止，不会删除软件源。
 
 ### 版本与文件名
 
@@ -42,9 +42,9 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 | 构建范围 | 本次生成数 | 内容 |
 | --- | ---: | --- |
 | `android` | 3 | APK、更新清单、校验和 |
-| `pages` | 12 | Web、10 个 OpenWrt 离线包、校验和 |
-| `desktop` | 30 | 桌面 18 份及 pages 的全部文件 |
-| `all` | 32 | desktop 的全部文件、APK 和更新清单 |
+| `pages` | 84 | Web、82 个 OpenWrt 离线包、校验和 |
+| `desktop` | 102 | 桌面 18 份及 pages 的全部文件 |
+| `all` | 104 | desktop 的全部文件、APK 和更新清单 |
 
 首次发布、只有草稿、缺少平台或附件时，主仓库下一次涉及构建的推送会自动选择 `all`。只有三个平台组和附件都完整时才按改动增量构建。定时和手动运行默认全量构建；手动选择 `macos_only` 只验证 macOS，不发布。已有附件校验和不符时停止发布，避免覆盖异常文件。
 
@@ -96,7 +96,7 @@ gpgv --keyring ./yumebox-archive-key.gpg SHA256SUMS.asc SHA256SUMS &&
 
 ## 软件源
 
-[稳定版工作流](../../.github/workflows/reusable-publish-release.yml) 生成的 `distribution` 产物包含 WinGet 三份 YAML 和 Scoop 的 `yumebox.json`。稳定版公开后，[分发工作流](../../.github/workflows/reusable-distribution.yml) 按开关处理 WinGet 和 Scoop，[Release 的 Pages 作业](../../.github/workflows/release.yml) 部署 Web 面板和可选的 APT、RPM 软件源。
+[稳定版工作流](../../.github/workflows/reusable-publish-release.yml) 生成的 `distribution` 产物包含 WinGet 三份 YAML 和 Scoop 的 `yumebox.json`。稳定版公开后，[分发工作流](../../.github/workflows/reusable-distribution.yml) 按开关处理 WinGet 和 Scoop；启用 `PUBLISH_LINUX_REPO` 时，[Release 的 Pages 作业](../../.github/workflows/release.yml) 部署签名软件源和面板。
 
 **AUR 已暂停。** 稳定版跳过配方生成、Arch 试打包和 AUR 提交，不需要 AUR 账号或密钥。Linux tar.gz 仍照常构建。原有[模板和恢复说明](aur/README.md)保留。
 

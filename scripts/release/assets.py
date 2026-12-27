@@ -106,7 +106,7 @@ def download_targets(version, scope='all'):
                 downloads[name] = dict(platform=platform, arch=arch, format=fmt)
     if scope != 'android':
         downloads[web_name(version)] = dict(platform='web', arch='', format='zip')
-        for row in targets(full=channel == 'stable'):
+        for row in targets():
             downloads[bundle(row, version)] = dict(platform='openwrt', arch=row['arch'],
                                                    format='tar.gz', firmware=row['series'])
     return downloads

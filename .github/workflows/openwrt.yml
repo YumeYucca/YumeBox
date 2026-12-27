@@ -6,9 +6,6 @@ on:
       version:
         type: string
         required: true
-      full:
-        type: boolean
-        required: true
   workflow_dispatch:
     inputs:
       sign:
@@ -22,7 +19,7 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     outputs:
       version: ${{ inputs.version || steps.version.outputs.version }}
       cores: ${{ steps.targets.outputs.cores }}
@@ -34,7 +31,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: targets
-        run: python3 scripts/ci/openwrt_targets.py ${{ (inputs.full || !inputs.version) && 'full' || 'quick' }}
+        run: python3 scripts/ci/openwrt_targets.py
       - name: Check routing, feed selection and package inventory
         run: |
           sh -n openwrt/install.sh
@@ -42,22 +39,37 @@ jobs:
           bash -n openwrt/sign-feed.sh
           node --test openwrt/tests/router.mjs
           python3 openwrt/tests/feed.py
-      # The parent build already uploaded the same dashboard.
+      # Standalone builds resolve their own version; callers supply the shared version.
       - id: version
         if: ${{ !inputs.version }}
         run: python3 scripts/version.py --ci
+
+  dashboard:
+    name: Build OpenWrt dashboard
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      YUME_VERSION: ${{ needs.plan.outputs.version }}
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7.1.0
-        if: ${{ !inputs.version }}
+        id: go
         with:
           go-version-file: go.mod
           cache: false
-      - if: ${{ !inputs.version }}
-        env:
-          YUME_VERSION: ${{ steps.version.outputs.version }}
-          GOWORK: 'off'
-        run: python3 scripts/build.py openwrt
+      - uses: ./.github/actions/shared-cache
+        with:
+          path: |
+            ${{ steps.go.outputs.GOMODCACHE }}
+            ${{ steps.go.outputs.GOCACHE }}
+          key: openwrt-web-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
+          restore-keys: openwrt-web-${{ steps.go.outputs.go-version }}-
+      - run: python3 scripts/build.py openwrt
       - uses: actions/upload-artifact@v7.0.2
-        if: ${{ !inputs.version }}
         with:
           name: openwrt
           path: openwrt/dist/web/
@@ -81,11 +93,18 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/shared-cache
+        id: core-cache
+        with:
+          path: openwrt/dist/bin/${{ matrix.goarch }}
+          key: openwrt-core-v1-${{ matrix.goarch }}-${{ hashFiles('desktop/go.mod', 'scripts/build.py', 'scripts/desktop/alpha.py', 'scripts/ci/openwrt_targets.py', 'desktop/resources/licenses/Mihomo.txt') }}
       - uses: actions/setup-go@v7.1.0
+        if: steps.core-cache.outputs.cache-hit != 'true'
         with:
           go-version-file: desktop/go.mod
           cache: false
       - name: Compile pinned Mihomo for Linux
+        if: steps.core-cache.outputs.cache-hit != 'true'
         run: python3 scripts/build.py openwrt-mihomo-${{ matrix.goarch }}
       - name: Verify OpenWrt profile passthrough
         if: matrix.goarch == 'amd64'
@@ -99,14 +118,14 @@ jobs:
 
   openwrt-packages:
     name: OpenWrt ${{ matrix.series }} ${{ matrix.arch }}
-    needs: [plan, openwrt-mihomo]
+    needs: [plan, dashboard, openwrt-mihomo]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 32
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       ARTIFACTS_DIR: ${{ github.workspace }}/openwrt-sdk
@@ -130,12 +149,23 @@ jobs:
         run: |
           python3 scripts/openwrt.py ${{ matrix.core }}
           mkdir -p "$ARTIFACTS_DIR"
-      - name: Build service and LuCI packages
-        uses: openwrt/gh-action-sdk@f5813d30eeef3534b58ac7e79c5d8842b6035434
+      - name: Build with the native amd64 OpenWrt SDK container
         env:
-          ARCH: ${{ matrix.arch }}-${{ matrix.branch }}
-          FEED_DIR: ${{ github.workspace }}/openwrt
+          SDK_IMAGE: ghcr.io/openwrt/sdk:${{ matrix.arch }}-${{ matrix.branch }}
+          SDK_ACTION: f5813d30eeef3534b58ac7e79c5d8842b6035434
           NO_SHFMT_CHECK: '1'
+        run: |
+          entrypoint="$RUNNER_TEMP/openwrt-sdk-entrypoint.sh"
+          curl -fsSL --retry 3 \
+            "https://raw.githubusercontent.com/openwrt/gh-action-sdk/$SDK_ACTION/entrypoint.sh" \
+            -o "$entrypoint"
+          # The image is a cross-compiler running natively, so it needs neither Buildx nor QEMU.
+          sudo chown -R 1000:1000 "$ARTIFACTS_DIR" openwrt
+          trap 'sudo chown -R "$(id -u):$(id -g)" "$ARTIFACTS_DIR" openwrt' EXIT
+          docker run --rm --platform linux/amd64 --entrypoint /bin/bash \
+            --env FEEDNAME --env PACKAGES --env INDEX --env NO_SHFMT_CHECK \
+            -v "$ARTIFACTS_DIR:/artifacts" -v "$PWD/openwrt:/feed" \
+            -v "$entrypoint:/sdk-entrypoint.sh:ro" "$SDK_IMAGE" /sdk-entrypoint.sh
       - name: Check package versions and index before archiving
         run: python3 scripts/openwrt.py --bundle ${{ matrix.series }} ${{ matrix.arch }}
       - uses: ./.github/actions/upload-file
@@ -144,7 +174,7 @@ jobs:
           retention-days: 7
 
   sign:
-    if: inputs.sign || (inputs.full && inputs.version && vars.PUBLISH_OPENWRT_REPO == 'true')
+    if: inputs.sign || (inputs.version && vars.PUBLISH_OPENWRT_REPO == 'true' && fromJSON(inputs.version).channel == 'stable')
     needs: [plan, openwrt-packages]
     uses: ./.github/workflows/openwrt-publish.yml
     with:

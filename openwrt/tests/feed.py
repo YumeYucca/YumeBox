@@ -83,14 +83,15 @@ class FeedTest(unittest.TestCase):
         self.assertEqual(Counter(series for series, _ in pairs), {'24.10': 28, '25.12': 27, 'SNAPSHOT': 27})
         self.assertEqual(len({arch for _, arch in pairs}), 29)
         self.assertFalse(any(arch.startswith('mips64') for _, arch in pairs))
-        self.assertEqual(len(list(targets(False))), 10)
         self.assertIn(('25.12', 'aarch64_cortex-a53'), pairs)
         self.assertNotIn(('25.12', 'mips_4kec'), pairs)
         self.assertNotIn(('24.10', 'riscv64_generic'), pairs)
         self.assertEqual({r['core'] for r in ROWS}, set(CORES))
         self.assertEqual({goarch for goarch, _, _ in CORES.values()}, set(MACHINES))
-        self.assertEqual({bundle(r, VERSION) for r in ROWS},
-                         {name for name in release_files(VERSION) if name.startswith('YumeBox-openwrt-')})
+        for version in (VERSION, dict(VERSION, channel='nightly', name='1.2.3-n.12345678')):
+            expected = {bundle(row, version) for row in ROWS}
+            actual = {name for name in release_files(version) if name.startswith('YumeBox-openwrt-')}
+            self.assertEqual(expected, actual)
         with patch.dict(os.environ, OPENWRT_FEED='false'):
             base = set(release_files(VERSION))
         with patch.dict(os.environ, OPENWRT_FEED='true'):
