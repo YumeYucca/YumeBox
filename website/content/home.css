@@ -1192,7 +1192,7 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 .yb-catalog table :is(th, td) {
-  padding: 12px 6px;
+  padding: 10px 4px;
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: right;
@@ -1200,36 +1200,14 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
 
-.yb-catalog table tr > :first-child { width: 44%; text-align: left; }
+.yb-catalog table tr > :first-child { width: 48%; text-align: left; }
 .yb-catalog tbody th { font-weight: 500; }
-.yb-catalog tbody th span {
-  display: inline-block;
-  margin-inline-start: 3px;
-  padding: 1px 6px;
-  background: color-mix(in srgb, currentColor 6%, transparent);
-  border-radius: 5px;
-  font: 12px/1.6 ui-monospace, monospace;
-}
-.yb-catalog table td a {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  border: none;
-  text-decoration: none;
-  line-height: 1.4;
-}
-.yb-catalog table td a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.yb-catalog table td a span {
-  font-size: 12px;
-  font-weight: 400;
-  white-space: nowrap;
-  opacity: .7;
-}
+.yb-catalog tbody td:nth-child(2) { opacity: .72; white-space: nowrap; }
+.yb-catalog table a { text-underline-offset: 3px; }
 @media (max-width: 480px) {
   .yb-catalog table { font-size: 13px; }
   .yb-catalog table :is(th, td) { padding-inline: 2px; }
-  .yb-catalog table tr > :first-child { width: 39%; }
-  .yb-catalog tbody th span { margin-inline-start: 0; }
+  .yb-catalog table tr > :first-child { width: 42%; }
 }
 
 .yb-site .platform__kind {

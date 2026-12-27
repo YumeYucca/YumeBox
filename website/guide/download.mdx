@@ -1,13 +1,13 @@
 ---
 title: 全部安装包
-description: 选择平台，下载稳定版或每夜版。
+description: 选择平台和版本，点击文件格式即可从 GitHub 下载。
 icon: table
 ---
 
 import { YumeDownload } from "/snippets/YumeDownload.jsx";
 
 <YumeDownload locale="zh-Hans" tables={true} copy={{
-  auto: "自动推荐下载", packages: "安装包", stable: "稳定版", nightly: "每夜版",
+  auto: "自动推荐下载", arch: "架构", size: "大小", stable: "稳定版", nightly: "每夜版",
   download: "下载", unavailable: "此平台暂无可用的安装包。",
   loading: "正在获取安装包…", error: "部分下载清单加载失败。", retry: "重试",
   builtin: "内置 Geo", external: "外置 Geo", apple: "Apple 芯片", guide: "安装指南",

@@ -1,13 +1,13 @@
 ---
 title: All packages
-description: Choose your platform to download a stable or nightly build.
+description: Choose a platform and channel, then select a file format to download from GitHub.
 icon: table
 ---
 
 import { YumeDownload } from "/snippets/YumeDownload.jsx";
 
 <YumeDownload locale="en" tables={true} copy={{
-  auto: "Recommended download", packages: "Package", stable: "Stable", nightly: "Nightly",
+  auto: "Recommended download", arch: "Architecture", size: "Size", stable: "Stable", nightly: "Nightly",
   download: "Download", unavailable: "No packages are available for this platform.",
   loading: "Loading packages…", error: "Some downloads could not be loaded.", retry: "Retry",
   builtin: "Bundled Geo", external: "External Geo", apple: "Apple silicon", guide: "Installation guide",

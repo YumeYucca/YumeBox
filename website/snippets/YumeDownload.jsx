@@ -70,15 +70,43 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   useEffect(() => {
     if (!target) return;
     const controller = new AbortController();
-    // The public GitHub API is rate-limited by IP. CI publishes a small, public
-    // catalog for each channel and keeps stable catalogs at their original tags.
-    const index = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
+    const options = { signal: controller.signal };
+    // A static GitHub catalog avoids the shared anonymous API quota. New tags
+    // can already be published while the catalog workflow is still running.
+    async function getCatalog(key) {
+      const index = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
+      const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
+      const catalog = await fetch(index + key + ".json" + refresh, options);
+      if (catalog.ok) return catalog.json();
+      if (catalog.status !== 404) throw new Error(catalog.statusText);
+
+      const endpoint = key === "latest" ? "latest" : "tags/" + key;
+      const response = await fetch("https://api.github.com/repos/YumeYucca/YumeBox/releases/" + endpoint, options);
+      if (!response.ok) throw new Error(response.statusText);
+      const release = await response.json();
+      if (release.draft || release.prerelease !== (key === "pre-release")) throw new Error("Unexpected release");
+
+      // Nightly keeps a previous APK and stages new assets before changing the
+      // release body. Only offer the three groups committed in that body.
+      let published;
+      if (release.prerelease) {
+        const marker = release.body.match(/<!-- yumebox-nightly (.+) -->\s*$/);
+        if (!marker) throw new Error("Missing Nightly inventory");
+        const builds = JSON.parse(marker[1]);
+        published = { ...builds.android.files, ...builds.desktop.files, ...builds.pages.files };
+      }
+      const files = {};
+      for (const asset of release.assets) {
+        if (!asset.name.startsWith("YumeBox-") || asset.state !== "uploaded") continue;
+        if (published && asset.digest !== "sha256:" + published[asset.name]) continue;
+        files[asset.name] = asset.size;
+      }
+      return { tag: release.tag_name, files };
+    }
+
     async function load(key) {
       try {
-        const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
-        const response = await fetch(index + key + ".json" + refresh, { signal: controller.signal });
-        if (!response.ok) throw new Error(response.statusText);
-        const { tag, files: sizes } = await response.json();
+        const { tag, files: sizes } = await getCatalog(key);
         if (key === "latest" ? !/^v\d+\.\d+\.\d+$/.test(tag) : tag !== key) {
           throw new Error("Mismatched release channel");
         }
@@ -101,7 +129,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
         }
         if (!Object.keys(files).length) throw new Error("No packages");
         if (!controller.signal.aborted) {
-          setCatalogs(prev => ({ ...prev, [key]: { files } }));
+          setCatalogs(prev => ({ ...prev, [key]: { tag, files } }));
         }
       } catch {
         if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));
@@ -120,9 +148,9 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   }
 
   if (tables) {
-    return <DownloadTables copy={copy} repo={repo} reload={reload}
+    return <DownloadTables copy={copy} repo={repo} reload={reload} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
-      back={basePath + "/download" + query} />;
+      preferNightly={nightly} back={basePath + "/download"} />;
   }
 
   const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };

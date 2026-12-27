@@ -1,95 +1,95 @@
-export const DownloadTables = ({ copy, repo, stable, nightly, reload, back }) => {
+export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back }) => {
   const loading = !stable || !nightly;
-  const series = [...new Set([stable, nightly].flatMap(release =>
-    (release?.files?.openwrt || []).map(file => file.format)))].sort();
 
-  function packageTable(os, firmware) {
-    const channels = [stable, nightly].map((release, index) => {
-      const files = release.files?.[os];
-      return {
-        label: index === 0 ? copy.stable : copy.nightly,
-        files: firmware ? files?.filter(file => file.format === firmware) : files,
-      };
-    }).filter(channel => channel.files?.length);
-    if (!channels.length) return <p>{copy.unavailable}</p>;
-
-    const rows = new Map();
-    channels.forEach(({ files }, i) => {
-      for (const file of files) {
-        // The unified Android APK, like the legacy builtin APK, includes Geo data.
-        const format = file.format === "apk" ? "builtin" : file.format;
-        const key = (file.arch || "") + ":" + format;
-        if (!rows.has(key)) rows.set(key, { key, arch: file.arch, format, files: [] });
-        rows.get(key).files[i] = file;
-      }
-    });
-    return (
-      <table aria-label={firmware || os}>
-        <thead><tr>
-          <th scope="col">{os === "openwrt" ? "DISTRIB_ARCH" : copy.packages}</th>
-          {channels.map(({ label }) => <th scope="col" key={label}>{label}</th>)}
-        </tr></thead>
-        <tbody>
-          {[...rows.values()].map(row => (
-            <tr key={row.key}>
-              <th scope="row">{packageName(os, row)}</th>
-              {channels.map(({ label }, i) => {
-                const file = row.files[i];
-                return (
-                  <td key={label}>
-                    {file ? (
-                      <a href={file.href} title={file.name} aria-label={label + " · " + file.name}>
-                        {copy.download}<span>{(file.size / 1048576).toFixed(1)} MiB</span>
-                      </a>
-                    ) : "—"}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    );
+  function architecture(os, file) {
+    if (os === "openwrt") return file.arch;
+    if (os === "web") return "Web";
+    if (os === "android") return "ARM64 · " + (file.format === "external" ? copy.external : copy.builtin);
+    if (os === "macos") return file.arch === "arm64" ? copy.apple : "Intel";
+    return file.arch === "amd64" ? "x64" : "ARM64";
   }
 
-  function packageName(os, row) {
-    if (os === "openwrt") return row.arch;
-    if (os === "android") return <>ARM64 · {copy[row.format]} <span>APK</span></>;
-    if (os === "web") return <>Web <span>ZIP</span></>;
-    const arch = os === "macos" ? (row.arch === "arm64" ? copy.apple : "Intel") : row.arch === "amd64" ? "x64" : "ARM64";
-    const format = ["AppImage", "tar.gz"].includes(row.format) ? row.format : row.format.toUpperCase();
-    return <>{arch} <span>{format}</span></>;
+  function format(os, file) {
+    if (os === "android") return "APK";
+    if (os === "openwrt") return "tar.gz";
+    return ["AppImage", "tar.gz"].includes(file.format) ? file.format : file.format.toUpperCase();
+  }
+
+  function channelTabs(os) {
+    const groups = [];
+    for (const release of [stable, nightly]) {
+      const files = release.files?.[os];
+      if (!files) continue;
+      const channel = release === nightly ? "nightly" : "stable";
+      const title = copy[channel];
+      if (os !== "openwrt") {
+        groups.push({ channel, title, files, release });
+        continue;
+      }
+      // Keep firmware and channel on one tab bar instead of nesting a third level.
+      const series = new Map();
+      for (const file of files) {
+        if (!series.has(file.format)) series.set(file.format, []);
+        series.get(file.format).push(file);
+      }
+      for (const [version, packages] of series) {
+        groups.push({ channel, title: title + " · " + version, version, files: packages, release });
+      }
+    }
+    if (!groups.length) return <p>{copy.unavailable}</p>;
+    const preferred = preferNightly ? "nightly" : "stable";
+    const channel = groups.some(group => group.channel === preferred) ? preferred : groups[0].channel;
+    const initial = groups.findLastIndex(group => group.channel === channel && group.version !== "SNAPSHOT");
+    return (
+      <Tabs sync={false} defaultTabIndex={Math.max(0, initial)}>
+        {groups.map(({ channel, title, version, files, release }) => {
+          const id = os + "-" + channel + (version ? "-" + version : "");
+          const query = channel === "nightly" ? "?channel=nightly" : "?channel=stable&tag=" + release.tag;
+          return (
+            <Tab title={title} id={id} key={id}>
+              <table aria-label={title}>
+                <thead><tr>
+                  <th scope="col">{os === "openwrt" ? "DISTRIB_ARCH" : copy.arch}</th>
+                  <th scope="col">{copy.size}</th>
+                  <th scope="col">{copy.download}</th>
+                </tr></thead>
+                <tbody>
+                  {files.map(file => (
+                    <tr key={file.name}>
+                      <th scope="row">{architecture(os, file)}</th>
+                      <td>{(file.size / 1048576).toFixed(1)} MiB</td>
+                      <td><a href={file.href} title={file.name} aria-label={file.name}>{format(os, file)}</a></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="yb-catalog-links">
+                <a href={back + query}>{copy.auto}</a>
+                <a href={repo + "/releases/tag/" + release.tag}>GitHub Releases</a>
+              </div>
+            </Tab>
+          );
+        })}
+      </Tabs>
+    );
   }
 
   return (
     <div className="yb-catalog">
       {loading && <p role="status">{copy.loading}</p>}
       {(stable?.error || nightly?.error) && (
-        <p role="alert">{copy.error} <button onClick={reload}>{copy.retry}</button></p>
+        <p role="alert">{copy.error} <button onClick={reload}>{copy.retry}</button> · <a href={repo + "/releases"}>GitHub Releases</a></p>
       )}
       {!loading && !(stable.error && nightly.error) && (
-          <Tabs sync={false}>
-            <Tab title="Android" id="android"><p>{copy.android}</p>{packageTable("android")}</Tab>
-            <Tab title="Windows" id="windows"><p>{copy.windows}</p>{packageTable("windows")}</Tab>
-            <Tab title="macOS" id="macos"><p>{copy.macos}</p>{packageTable("macos")}</Tab>
-            <Tab title="Linux" id="linux"><p>{copy.linux}</p>{packageTable("linux")}</Tab>
-            <Tab title="Web" id="web"><p>{copy.web}</p>{packageTable("web")}</Tab>
-            <Tab title="OpenWrt" id="openwrt">
-              <p>{copy.openwrt} <a href={repo + "/blob/Moe/openwrt/README.md#离线安装"}>{copy.guide}</a></p>
-              {series.length ? (
-                <Tabs sync={false} defaultTabIndex={Math.max(0, series.findLastIndex(value => value !== "SNAPSHOT"))}>
-                  {series.map(value => (
-                    <Tab key={value} title={value} id={"wrt-" + value}>{packageTable("openwrt", value)}</Tab>
-                  ))}
-                </Tabs>
-              ) : <p>{copy.unavailable}</p>}
+        <Tabs sync={false}>
+          {platforms.map(({ os, name }) => (
+            <Tab title={name} id={os} key={os}>
+              <p>{copy[os]} {os === "openwrt" && <a href={repo + "/blob/Moe/openwrt/README.md#离线安装"}>{copy.guide}</a>}</p>
+              {channelTabs(os)}
             </Tab>
-          </Tabs>
+          ))}
+        </Tabs>
       )}
-      <div className="yb-catalog-links">
-        <a href={back}>{copy.auto}</a>
-        <a href={repo + "/releases"}>GitHub Releases</a>
-      </div>
     </div>
   );
 };

@@ -1,13 +1,13 @@
 ---
 title: Все пакеты
-description: Выберите платформу и скачайте стабильную или ночную сборку.
+description: Выберите платформу и канал, затем нажмите на формат файла для загрузки с GitHub.
 icon: table
 ---
 
 import { YumeDownload } from "/snippets/YumeDownload.jsx";
 
 <YumeDownload locale="ru" tables={true} copy={{
-  auto: "Рекомендуемая загрузка", packages: "Пакет", stable: "Стабильная", nightly: "Ночная",
+  auto: "Рекомендуемая загрузка", arch: "Архитектура", size: "Размер", stable: "Стабильная", nightly: "Ночная",
   download: "Скачать", unavailable: "Для этой платформы пока нет пакетов.",
   loading: "Загрузка списка…", error: "Часть пакетов не удалось загрузить.", retry: "Повторить",
   builtin: "Встроенные Geo", external: "Внешние Geo", apple: "Apple Silicon", guide: "Установка",

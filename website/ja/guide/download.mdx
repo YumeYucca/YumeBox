@@ -1,13 +1,13 @@
 ---
 title: すべてのパッケージ
-description: プラットフォームを選び、安定版または Nightly をダウンロードしてください。
+description: プラットフォームとチャンネルを選び、ファイル形式をクリックすると GitHub からダウンロードできます。
 icon: table
 ---
 
 import { YumeDownload } from "/snippets/YumeDownload.jsx";
 
 <YumeDownload locale="ja" tables={true} copy={{
-  auto: "おすすめのダウンロード", packages: "パッケージ", stable: "安定版", nightly: "Nightly",
+  auto: "おすすめのダウンロード", arch: "アーキテクチャ", size: "サイズ", stable: "安定版", nightly: "Nightly",
   download: "ダウンロード", unavailable: "このプラットフォーム用のパッケージはありません。",
   loading: "取得中…", error: "一部のパッケージを取得できませんでした。", retry: "再試行",
   builtin: "Geo 内蔵", external: "外部 Geo", apple: "Apple シリコン", guide: "インストール手順",
