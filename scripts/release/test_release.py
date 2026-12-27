@@ -24,6 +24,13 @@ from yumebot import deliveries, main as notify, send
 from ci.build_scope import build_scope
 
 
+EXPECTED_NIGHTLY_NOTES = (
+    '![YumeBox Nightly](https://yumebox.yumeyuka.moe/images/brand/project-preview.webp)\n\n'
+    '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)，'
+    '页面会自动推荐适合你设备的安装包。'
+)
+
+
 class ReleaseTest(unittest.TestCase):
     def test_versions(self):
         local = resolve()
@@ -176,7 +183,7 @@ class ReleaseTest(unittest.TestCase):
                 for name in names:
                     self.assertIn(f'\n{name}\n', preview)
                 notes = report(v, scope=scope, links=True)
-                self.assertEqual(notes, '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)\n')
+                self.assertEqual(notes, EXPECTED_NIGHTLY_NOTES + '\n')
                 self.assertEqual('latest.json' in names, scope in ('android', 'all'))
                 self.assertNotIn(DOWNLOAD_MANIFEST, names)
                 for name in names:
@@ -317,7 +324,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertTrue(self.release['prerelease'])
         self.assertEqual(self.release['make_latest'], 'false')
         visible, _ = self.release['body'].split(nightly.MARKER)
-        self.assertEqual(visible, '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)\n\n')
+        self.assertEqual(visible, EXPECTED_NIGHTLY_NOTES + '\n\n')
         builds = nightly.managed_builds(self.release)
         self.assertEqual({name: sha for build in builds.values() for name, sha in build['files'].items()}, expected)
         if 'latest.json' in self.files:

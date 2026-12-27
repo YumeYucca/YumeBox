@@ -11,7 +11,11 @@ from assets import (check_files, digest, download_catalog, download_targets, rel
 from version import current
 
 
-NIGHTLY_DOWNLOAD = '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)'
+NIGHTLY_NOTES = (
+    '![YumeBox Nightly](https://yumebox.yumeyuka.moe/images/brand/project-preview.webp)\n\n'
+    '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)，'
+    '页面会自动推荐适合你设备的安装包。'
+)
 
 
 def check_stable_upgrade(version, tag, previous_code=None):
@@ -44,7 +48,7 @@ def report(version, *, links=False, scope='all'):
     nightly = version.get('channel') == 'nightly'
     if links:
         if nightly:
-            return NIGHTLY_DOWNLOAD + '\n'
+            return NIGHTLY_NOTES + '\n'
         repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
         lines = stable_download_links(tag)
         lines += ['', f"{tag} · Build {version['code']}"]

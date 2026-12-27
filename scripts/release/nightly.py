@@ -9,7 +9,7 @@ import tempfile
 from time import time
 
 from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files, release_groups
-from plan import NIGHTLY_DOWNLOAD
+from plan import NIGHTLY_NOTES
 from version import resolve
 
 
@@ -189,7 +189,7 @@ def select(builds, version, scope, commit, hashes):
 
 def notes(builds):
     records = json.dumps(builds, separators=(',', ':'))
-    return f'{NIGHTLY_DOWNLOAD}\n\n{MARKER}{records} -->'
+    return f'{NIGHTLY_NOTES}\n\n{MARKER}{records} -->'
 
 
 def stage(folder, release_id, changed, expected, sums):
