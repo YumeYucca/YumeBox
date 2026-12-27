@@ -18,7 +18,7 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ### Ручная загрузка и установка
 
-[Скачайте установщик Windows](/ru/download?channel=nightly#windows) для x64 или ARM64 и запустите `EXE`. Для переносной версии возьмите `ZIP` из [списка загрузок](/ru/guide/download?channel=nightly#windows), полностью распакуйте его и откройте `YumeBox.exe`.
+[Скачайте установщик Windows](/ru/download#windows) для x64 или ARM64 и запустите `EXE`. Для переносной версии возьмите `ZIP` из [списка загрузок](/ru/guide/download#windows), полностью распакуйте его и откройте `YumeBox.exe`.
 
 ### Установка через PowerShell
 
@@ -26,17 +26,15 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <InstallWindows />
 
-Когда в стабильном выпуске появится установщик Windows, уберите `-Nightly`, чтобы установить стабильную версию.
-
 ## macOS
 
-[Скачайте версию для macOS](/ru/download?channel=nightly#macos) для Apple Silicon или Intel. Откройте `DMG` и перетащите YumeBox в «Программы». Сборки не прошли нотариальное заверение Apple. Проверьте источник, не отключая защиту системы.
+[Скачайте версию для macOS](/ru/download#macos) для Apple Silicon или Intel. Откройте `DMG` и перетащите YumeBox в «Программы». Сборки не прошли нотариальное заверение Apple. Проверьте источник, не отключая защиту системы.
 
 ## Linux
 
 ### Ручная установка пакета
 
-[Скачайте пакет Linux](/ru/download?channel=nightly#linux). В [списке загрузок](/ru/guide/download?channel=nightly#linux) выберите формат для x64 или ARM64: `DEB` для Debian и Ubuntu, `RPM` для Fedora и openSUSE. В других дистрибутивах скачайте `AppImage`, сделайте его исполняемым и запустите.
+[Скачайте пакет Linux](/ru/download#linux). В [списке загрузок](/ru/guide/download#linux) выберите формат для x64 или ARM64: `DEB` для Debian и Ubuntu, `RPM` для Fedora и openSUSE. В других дистрибутивах скачайте `AppImage`, сделайте его исполняемым и запустите.
 
 Нужны GTK 4.14+ и WebKitGTK 6.0. Для привилегированной службы также нужны systemd и polkit.
 
@@ -46,11 +44,9 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <InstallUnix />
 
-Когда в стабильном выпуске появится пакет Linux, уберите `--nightly`, чтобы установить стабильную версию.
-
 ## Web
 
-[Скачайте ZIP с веб-панелью](/ru/download?channel=nightly#web) и распакуйте его в корень статического сайта. Настройте для `.wasm` тип `application/wasm`. Откройте панель в браузере и подключитесь к запущенному Mihomo. В панели нет собственного ядра; не открывайте порт управления в интернет.
+[Скачайте ZIP с веб-панелью](/ru/download#web) и распакуйте его в корень статического сайта. Настройте для `.wasm` тип `application/wasm`. Откройте панель в браузере и подключитесь к запущенному Mihomo. В панели нет собственного ядра; не открывайте порт управления в интернет.
 
 ## OpenWrt
 
@@ -58,8 +54,8 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <InstallOpenWrt />
 
-Скрипт установит ночную сборку для вашей прошивки и архитектуры. **Для обновления повторите команду.** Если установлен старый объединённый пакет, [сначала выполните переход](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
+Скрипт установит стабильную версию для вашей прошивки и архитектуры. **Для обновления повторите команду.** Если установлен старый объединённый пакет, [сначала выполните переход](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
 
 После установки откройте в LuCI «Службы → YumeBox», импортируйте профиль и запустите службу.
 
-Если скрипт недоступен, [скачайте подходящий пакет](/ru/guide/download?channel=nightly#openwrt) и [установите его вручную](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).
+Если скрипт недоступен, [скачайте подходящий пакет](/ru/guide/download#openwrt) и [установите его вручную](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).

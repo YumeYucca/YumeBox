@@ -18,7 +18,7 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ### 手动下载安装
 
-[下载 Windows 安装包](/download?channel=nightly#windows)，选择 x64 或 ARM64，运行 `EXE` 按提示安装。便携版在[下载列表](/guide/download?channel=nightly#windows)，解压整个 `ZIP` 后打开 `YumeBox.exe`。
+[下载 Windows 安装包](/download#windows)，选择 x64 或 ARM64，运行 `EXE` 按提示安装。便携版在[下载列表](/guide/download#windows)，解压整个 `ZIP` 后打开 `YumeBox.exe`。
 
 ### PowerShell 一键安装
 
@@ -26,17 +26,15 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <InstallWindows />
 
-正式版提供 Windows 安装包后，去掉 `-Nightly` 即可安装正式版。
-
 ## macOS
 
-[下载 macOS 安装包](/download?channel=nightly#macos)，按机器选择 Apple 芯片版或 Intel 版。打开 `DMG`，将 YumeBox 拖到「应用程序」。安装包未经 Apple 公证，请核对来源，不要关闭系统保护。
+[下载 macOS 安装包](/download#macos)，按机器选择 Apple 芯片版或 Intel 版。打开 `DMG`，将 YumeBox 拖到「应用程序」。安装包未经 Apple 公证，请核对来源，不要关闭系统保护。
 
 ## Linux
 
 ### 手动安装软件包
 
-[下载 Linux 安装包](/download?channel=nightly#linux)。在[下载列表](/guide/download?channel=nightly#linux)可按 x64 或 ARM64 选择格式：Debian、Ubuntu 选 `DEB`，Fedora、openSUSE 选 `RPM`；其他发行版可下载 `AppImage`，赋予执行权限后打开。
+[下载 Linux 安装包](/download#linux)。在[下载列表](/guide/download#linux)可按 x64 或 ARM64 选择格式：Debian、Ubuntu 选 `DEB`，Fedora、openSUSE 选 `RPM`；其他发行版可下载 `AppImage`，赋予执行权限后打开。
 
 需要 GTK 4.14+ 和 WebKitGTK 6.0；启用特权服务还需要 systemd 和 polkit。
 
@@ -46,11 +44,9 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <InstallUnix />
 
-正式版提供 Linux 安装包后，去掉 `--nightly` 即可安装正式版。
-
 ## Web
 
-[下载 Web 面板 ZIP](/download?channel=nightly#web)，解压到静态网站根目录，确保 `.wasm` 以 `application/wasm` 提供。打开页面后连接已运行的 Mihomo；Web 面板不自带内核，不要把控制端口暴露到公网。
+[下载 Web 面板 ZIP](/download#web)，解压到静态网站根目录，确保 `.wasm` 以 `application/wasm` 提供。打开页面后连接已运行的 Mihomo；Web 面板不自带内核，不要把控制端口暴露到公网。
 
 ## OpenWrt
 
@@ -58,8 +54,8 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 <InstallOpenWrt />
 
-脚本会按固件和架构安装匹配的每夜版。**更新时再执行一次。** 旧合包需先[迁移](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新)。
+脚本会按固件和架构安装匹配的正式版。**更新时再执行一次。** 旧合包需先[迁移](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新)。
 
 装好后，打开 LuCI 的「服务 → YumeBox」，导入配置并启动。
 
-脚本不可用时，[下载对应的发行包](/guide/download?channel=nightly#openwrt)，按[手动安装说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装)操作。
+脚本不可用时，[下载对应的发行包](/guide/download#openwrt)，按[手动安装说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装)操作。

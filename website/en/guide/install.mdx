@@ -18,7 +18,7 @@ To update, install a newer APK with the same signature over the existing app.
 
 ### Manual download and installation
 
-[Download the Windows installer](/en/download?channel=nightly#windows) for x64 or ARM64 and run the `EXE`. For the portable version, get the `ZIP` from the [download list](/en/guide/download?channel=nightly#windows). Extract it before opening `YumeBox.exe`.
+[Download the Windows installer](/en/download#windows) for x64 or ARM64 and run the `EXE`. For the portable version, get the `ZIP` from the [download list](/en/guide/download#windows). Extract it before opening `YumeBox.exe`.
 
 ### Install with PowerShell
 
@@ -26,17 +26,15 @@ Quit YumeBox and run this in PowerShell. The script selects the architecture, ve
 
 <InstallWindows />
 
-Omit `-Nightly` once the stable release includes a Windows installer.
-
 ## macOS
 
-[Download the macOS installer](/en/download?channel=nightly#macos) for Apple silicon or Intel. Open the `DMG` and drag YumeBox to Applications. Builds are not notarized by Apple; verify the source instead of disabling system protection.
+[Download the macOS installer](/en/download#macos) for Apple silicon or Intel. Open the `DMG` and drag YumeBox to Applications. Builds are not notarized by Apple; verify the source instead of disabling system protection.
 
 ## Linux
 
 ### Manual package installation
 
-[Download a Linux package](/en/download?channel=nightly#linux). The [download list](/en/guide/download?channel=nightly#linux) has formats for x64 and ARM64: `DEB` for Debian or Ubuntu, `RPM` for Fedora or openSUSE, and `AppImage` for other distributions. Make the `AppImage` executable before running it.
+[Download a Linux package](/en/download#linux). The [download list](/en/guide/download#linux) has formats for x64 and ARM64: `DEB` for Debian or Ubuntu, `RPM` for Fedora or openSUSE, and `AppImage` for other distributions. Make the `AppImage` executable before running it.
 
 You need GTK 4.14+ and WebKitGTK 6.0. The privileged service also needs systemd and polkit.
 
@@ -46,11 +44,9 @@ Run this as your regular user. The script verifies and installs the matching `DE
 
 <InstallUnix />
 
-Omit `--nightly` once the stable release includes a Linux package.
-
 ## Web
 
-[Download the Web dashboard ZIP](/en/download?channel=nightly#web), extract it to your static site's root, and serve `.wasm` as `application/wasm`. Open the dashboard and connect to a running Mihomo instance. The dashboard does not include a core; keep the controller port private.
+[Download the Web dashboard ZIP](/en/download#web), extract it to your static site's root, and serve `.wasm` as `application/wasm`. Open the dashboard and connect to a running Mihomo instance. The dashboard does not include a core; keep the controller port private.
 
 ## OpenWrt
 
@@ -58,8 +54,8 @@ Connect over SSH as `root` to an OpenWrt router running firewall4 and run:
 
 <InstallOpenWrt />
 
-The script installs the Nightly package for your firmware and architecture. **Run it again to update.** If you installed the old combined package, [migrate it first](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
+The script installs the stable package for your firmware and architecture. **Run it again to update.** If you installed the old combined package, [migrate it first](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
 
 After installation, open **Services → YumeBox** in LuCI, import a profile, and start the service.
 
-If the script is unavailable, [download the matching package](/en/guide/download?channel=nightly#openwrt) and follow the [manual installation instructions](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).
+If the script is unavailable, [download the matching package](/en/guide/download#openwrt) and follow the [manual installation instructions](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).
