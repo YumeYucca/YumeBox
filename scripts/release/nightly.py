@@ -150,20 +150,69 @@ def select(builds, version, scope, commit, hashes):
 
 def notes(repo, builds):
     url = f'https://github.com/{repo}'
-    lines = ['Rolling pre-release. Each platform keeps its last successful build.', '',
-             '| Platform | Build | Downloads |', '| --- | --- | --- |']
+    base = f'{url}/releases/download/{NIGHTLY_TAG}'
+    # Resolve each link from its own successful build, not the newest commit.
+    files = {re.sub(VERSION, '', name.removeprefix('YumeBox-')): name
+             for group, build in builds.items() if group != 'previous_android' for name in build['files']}
+
+    def link(key, label):
+        return f'[{label}]({base}/{files[key]})'
+
+    def desktop(system, extension):
+        options = [('arm64', 'Apple silicon'), ('amd64', 'Intel')] if system == 'macos' else [
+            ('amd64', 'x64'), ('arm64', 'ARM64')]
+        return ' · '.join(link(f'{system}-{arch}.{extension}', label) for arch, label in options)
+
+    lines = [f'For testing only. [Latest stable release]({url}/releases/latest) · [SHA256SUMS]({base}/SHA256SUMS)',
+             '', '| Platform | Download |', '| --- | --- |']
+    if 'android' in builds:
+        lines.append(f"| **Android** | {link('android.apk', 'ARM64 APK')} |")
+    if 'desktop' in builds:
+        lines += [f"| **Windows** EXE | {desktop('win', 'exe')} |",
+                  f"| **macOS** DMG | {desktop('macos', 'dmg')} |",
+                  f"| **Linux** AppImage | {desktop('linux', 'AppImage')} |"]
+    if 'pages' in builds:
+        lines.append(f"| **Web** | {link('web.zip', 'Self-hosted ZIP')} |")
+
+    if 'desktop' in builds:
+        lines += ['', '<details><summary><strong>More desktop formats</strong> · ZIP, PKG, DEB, RPM, tar.gz</summary>',
+                  '', '| Package | Download |', '| --- | --- |',
+                  f"| Windows portable ZIP | {desktop('win', 'zip')} |",
+                  f"| macOS installer PKG | {desktop('macos', 'pkg')} |",
+                  f"| macOS ZIP | {desktop('macos', 'zip')} |",
+                  f"| Debian / Ubuntu DEB | {desktop('linux', 'deb')} |",
+                  f"| Fedora / openSUSE RPM | {desktop('linux', 'rpm')} |",
+                  f"| Linux tar.gz | {desktop('linux', 'tar.gz')} |", '', '</details>']
+    if 'pages' in builds:
+        routers = {}
+        for key in files:
+            if key.startswith('wrt-'):
+                _, series, arch = key.removesuffix('.tar.gz').split('-', 2)
+                routers.setdefault(arch, []).append(link(key, series))
+        lines += ['', '<details><summary><strong>OpenWrt</strong> · Offline packages with LuCI</summary>', '',
+                  'Match `DISTRIB_ARCH` and the firmware version in `/etc/openwrt_release`. '
+                  f"[Installation guide]({url}/blob/{builds['pages']['sha']}/openwrt/README.md#离线安装)",
+                  '', '| Architecture | OpenWrt version |', '| --- | --- |']
+        lines.extend(f"| `{arch}` | {' · '.join(links)} |" for arch, links in routers.items())
+        lines += ['', '</details>']
+
+    lines += ['', '<details><summary><strong>Build details</strong> · Commits and update files</summary>', '',
+              'Each platform keeps its last successful build.', '',
+              '| Platform | Build | Commit |', '| --- | --- | --- |']
     for group, label in PLATFORMS.items():
         if group not in builds:
             continue
         build = builds[group]
         sha = build['sha']
-        links = []
-        for name in build['files']:
-            short = re.sub(VERSION, '', name.removeprefix('YumeBox-'))
-            links.append(f'[{short}]({url}/releases/download/{NIGHTLY_TAG}/{name})')
-        lines.append(f"| {label} | [{build['code']} · {sha[:8]}]({url}/commit/{sha}) | {' · '.join(links)} |")
-    lines += ['', f'[SHA256SUMS]({url}/releases/download/{NIGHTLY_TAG}/SHA256SUMS)', '',
-              MARKER + json.dumps(builds, separators=(',', ':')) + ' -->']
+        lines.append(f"| {label} | [{build['code']}]({url}/actions/runs/{build['run']}) | "
+                     f"[`{sha[:8]}`]({url}/commit/{sha}) |")
+    if 'android' in builds:
+        updates = link('latest.json', 'Android update manifest')
+        if 'previous_android' in builds:
+            previous, = builds['previous_android']['files']
+            updates += f' · [Previous APK]({base}/{previous})'
+        lines += ['', updates]
+    lines += ['', '</details>', '', MARKER + json.dumps(builds, separators=(',', ':')) + ' -->']
     return '\n'.join(lines)
 
 

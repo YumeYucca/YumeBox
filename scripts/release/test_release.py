@@ -245,8 +245,9 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertFalse(self.release['draft'])
         self.assertTrue(self.release['prerelease'])
         self.assertEqual(self.release['make_latest'], 'false')
-        for name in self.files:
-            self.assertIn('/download/pre-release/' + name + ')', self.release['body'])
+        visible, _ = self.release['body'].split(nightly.MARKER)
+        downloads = [link.split(')', 1)[0] for link in visible.split('/download/pre-release/')[1:]]
+        self.assertCountEqual(downloads, self.files.keys())
         if 'latest.json' in self.files:
             package, = json.loads(self.files['latest.json'])['packages']
             self.assertEqual(expected[package['fileName']], package['sha256'])
@@ -325,6 +326,14 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.files['latest.json'], android)
         self.assertIn('-n.00000010.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
         self.assertIn('-n.0000000f.exe', next(n for n in self.files if n.endswith('.exe')))
+        quick, more = self.release['body'].split('<details>', 1)
+        self.assertIn(json.loads(android)['packages'][0]['fileName'], quick)
+        self.assertIn('-n.0000000f.exe', quick)
+        self.assertIn('YumeBox-web-v' + resolve()['base'] + '-n.00000010.zip', quick)
+        self.assertNotIn('YumeBox-wrt-', quick)
+        self.assertNotIn('latest.json', quick)
+        self.assertIn('`aarch64_cortex-a53`', more)
+        self.assertIn('YumeBox-wrt-25.12-aarch64_cortex-a53-v' + resolve()['base'] + '-n.00000010.tar.gz', more)
         previous = self.files.copy()
         self.assertEqual(self.roll(11, 'all', run=17), '')
         self.assertEqual(self.roll(16, 'pages', run=18), '')
@@ -336,6 +345,10 @@ class RollingNightlyTest(unittest.TestCase):
         original = self.files[first]
         self.assertEqual(self.roll(2, 'android'), 'android')
         second = json.loads(self.files['latest.json'])['packages'][0]['fileName']
+        quick, more = self.release['body'].split('<details>', 1)
+        self.assertIn(second, quick)
+        self.assertNotIn(first, quick)
+        self.assertIn(first, more)
         self.roll(3, 'desktop')
         self.assertEqual(self.roll(1, 'android'), '')
         self.assertEqual(self.files[first], original)
