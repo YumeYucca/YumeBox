@@ -390,38 +390,6 @@ func (c *Client) Reachable(ctx context.Context) bool {
 	return err == nil && version != ""
 }
 
-type DNSAnswer struct {
-	Name, Data string
-	Type       uint16
-	TTL        uint32
-}
-
-func (c *Client) QueryDNS(ctx context.Context, name, kind string) ([]DNSAnswer, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || len(name) > 254 || strings.ContainsAny(name, "/:?#@ \t\r\n") {
-		return nil, errors.New("请输入域名，例如 example.org")
-	}
-	var result struct {
-		Status *int
-		Answer []DNSAnswer
-	}
-	query := url.Values{"name": {name}, "type": {kind}}
-	if err := c.request(ctx, http.MethodGet, "/dns/query?"+query.Encode(), nil, &result); err != nil {
-		return nil, err
-	}
-	if result.Status == nil {
-		return nil, errors.New("无法读取 DNS 查询结果")
-	}
-	switch *result.Status {
-	case 0:
-		return result.Answer, nil
-	case 3:
-		return nil, errors.New("域名不存在")
-	default:
-		return nil, responseError{"DNS 查询失败，响应码 %d", *result.Status}
-	}
-}
-
 func (c *Client) SetMode(ctx context.Context, mode string) error {
 	raw, err := json.Marshal(map[string]string{"mode": mode})
 	if err != nil {

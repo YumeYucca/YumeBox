@@ -245,9 +245,6 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		settingsColumn(func(inset func() float32, field s.Attr) {
 			language.picker(pal, inset, field)
 			controllerCards(pal, tr, inset, address, secret, online, busy, connect, disconnect)
-			ui.Show(online, func() {
-				confirmed.Peek().coreTools()
-			})
 		})
 	}
 	tabs := dashboard.Tabs{Tr: tr}

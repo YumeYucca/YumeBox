@@ -31,7 +31,6 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
-	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -504,6 +503,9 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	var login atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/version", "/dns/query":
+			t.Errorf("Web settings made an unexpected request to %s", r.URL.Path)
+			http.NotFound(w, r)
 		case "/configs":
 			login.Add(1)
 			fmt.Fprint(w, `{"mode":"rule"}`)
@@ -562,9 +564,18 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	v.Advance(time.Second)
 	click("设置")
 	v.Advance(time.Second)
-	awaitPanelText(t, v, "控制其他 Mihomo 实例")
-	awaitPanelText(t, v, "运行状态")
-	awaitPanelText(t, v, "DNS 查询")
+	for _, width := range []float32{1024, 390} {
+		v.Resize(width, 844)
+		v.Advance(time.Second)
+		for _, label := range []string{"语言", "控制其他 Mihomo 实例", "控制器地址", "访问密钥", "断开"} {
+			awaitPanelText(t, v, label)
+		}
+		for _, label := range []string{"运行状态", "刷新", "DNS 查询", "查询域名", "记录类型", "查询"} {
+			if _, ok := v.Find(label); ok {
+				t.Fatalf("unexpected connected Web control %q at width %g", label, width)
+			}
+		}
+	}
 	click("断开")
 	awaitPanelText(t, v, "连接控制器")
 	if login.Load() != 1 {
@@ -616,41 +627,6 @@ func TestWebControllerSwitchCancelAndRetry(t *testing.T) {
 	awaitPanelText(t, v, "控制器返回 HTTP 502")
 	if v.Checked("连接控制器") {
 		t.Fatal("failed connection left the switch on")
-	}
-}
-
-func TestDashboardCoreStatusAndDNS(t *testing.T) {
-	var queries atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/version":
-			fmt.Fprint(w, `{"version":"test-core"}`)
-		case "/dns/query":
-			queries.Add(1)
-			if r.Method != http.MethodGet || r.URL.Query().Get("name") != "test.example" || r.URL.Query().Get("type") != "A" {
-				t.Errorf("unexpected DNS request %s %s", r.Method, r.URL)
-			}
-			fmt.Fprint(w, `{"Status":0,"Answer":[{"type":1,"TTL":60,"data":"192.0.2.10"}]}`)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-	a := panelTestSession(t, server.URL)
-	a.data.Set(proxyPageSnapshot("old"))
-	a.metrics.Set(&traffic.Metrics{Memory: 32 << 20})
-	view := proxyPageView(func() { scrollPage(a.coreTools) })
-	defer view.Close()
-	awaitPanelText(t, view, "内核版本  test-core")
-	awaitPanelText(t, view, "内存 32.0 MiB")
-	panelClick(t, view, "查询")
-	awaitPanelText(t, view, "请输入域名，例如 example.org")
-	panelClick(t, view, "查询域名")
-	view.Type("test.example")
-	panelClick(t, view, "查询")
-	awaitPanelText(t, view, "A  192.0.2.10  ·  TTL 60 s")
-	if queries.Load() != 1 {
-		t.Fatalf("queries = %d", queries.Load())
 	}
 }
 
