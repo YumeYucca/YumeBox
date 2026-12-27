@@ -45,7 +45,7 @@ def checksum_links(repo, tag, filenames):
     return ' · '.join(f'[{name}]({url}/{name})' for name in filenames)
 
 
-def report(version, *, links=False, scope='all'):
+def report(version, *, links=False, scope='all', openwrt_full=True):
     tag = release_tag(version)
     verification = verification_files(version)
     nightly = version.get('channel') == 'nightly'
@@ -58,7 +58,7 @@ def report(version, *, links=False, scope='all'):
         lines += ['', checksum_links(repo, tag, verification)]
         return '\n'.join(lines) + '\n'
 
-    packages = release_groups(version, scope)
+    packages = release_groups(version, scope, openwrt_full=openwrt_full)
     packages['Checksums' if nightly else 'Checksums and key'] = verification
     total = sum(map(len, packages.values()))
     lines = [f"## {tag} · build {version['code']} · {total} assets", '']
@@ -69,7 +69,7 @@ def report(version, *, links=False, scope='all'):
         detail = f'`{names[0]}`' + (' …' if len(names) > 1 else '')
         lines.append(f'| {platform} | {len(names)} | {detail} |')
     lines += ['', '<details><summary>All filenames</summary>', '', '```',
-              *release_files(version, scope), *verification, '```', '', '</details>']
+              *(name for names in packages.values() for name in names), '```', '', '</details>']
     return '\n'.join(lines) + '\n'
 
 
@@ -122,4 +122,5 @@ if __name__ == '__main__':
         catalog = stable_catalog(Path('publish'), current(), os.environ['GITHUB_REPOSITORY'], uploaded_assets())
         args.export_catalog.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
     else:
-        print(report(json.load(sys.stdin) if args.stdin else current(), links=args.links, scope=scope))
+        print(report(json.load(sys.stdin) if args.stdin else current(), links=args.links, scope=scope,
+                     openwrt_full=os.getenv('OPENWRT_FULL', 'true') == 'true'))

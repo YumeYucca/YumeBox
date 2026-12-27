@@ -23,14 +23,23 @@ CORES = {
 SERIES = {'24.10': 'openwrt-24.10', '25.12': 'openwrt-25.12', 'SNAPSHOT': 'SNAPSHOT'}
 PACKAGES = ('yumebox-mihomo-alpha', 'yumebox', 'yumebox-dashboard', 'luci-app-yumebox')
 
+COMMON_SERIES = ('24.10', '25.12')
+COMMON_ARCHES = ('x86_64', 'aarch64_generic', 'aarch64_cortex-a53', 'aarch64_cortex-a72', 'aarch64_cortex-a76')
 
-def targets():
+
+def common_target(series, arch):
+    return series in COMMON_SERIES and arch in COMMON_ARCHES
+
+
+def targets(*, full=True):
     for series, branch in SERIES.items():
         for core, (_, _, arches) in CORES.items():
             for arch in arches:
                 if series == '24.10' and arch == 'riscv64_generic':
                     continue
                 if series != '24.10' and arch in ('mips_4kec', 'riscv64_riscv64'):
+                    continue
+                if not full and not common_target(series, arch):
                     continue
                 yield dict(series=series, branch=branch, arch=arch, core=core)
 
@@ -61,7 +70,7 @@ def feed_files(version):
 
 
 if __name__ == '__main__':
-    rows = list(targets())
+    rows = list(targets(full=os.getenv('OPENWRT_FULL', 'true') == 'true'))
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as f:
         print('matrix=' + json.dumps({'include': rows}, separators=(',', ':')), file=f)
         print('cores=' + json.dumps(sorted({row['core'] for row in rows})), file=f)

@@ -6,6 +6,9 @@ on:
       version:
         type: string
         required: true
+      full:
+        type: boolean
+        required: true
   workflow_dispatch:
     inputs:
       sign:
@@ -31,6 +34,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: targets
+        env:
+          OPENWRT_FULL: ${{ !inputs.version || inputs.full }}
         run: python3 scripts/ci/openwrt_targets.py
       - name: Check routing, feed selection and package inventory
         run: |

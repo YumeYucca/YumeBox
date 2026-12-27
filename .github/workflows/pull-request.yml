@@ -23,6 +23,9 @@ jobs:
   changes:
     if: contains(fromJSON('["Yume","Moe","Dev"]'), github.base_ref)
     uses: ./.github/workflows/reusable-changes.yml
+    permissions:
+      contents: read
+      actions: read
 
   packages:
     name: CI

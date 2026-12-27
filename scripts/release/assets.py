@@ -101,7 +101,7 @@ def release_tag(version):
     return NIGHTLY_TAG if version.get('channel') == 'nightly' else 'v' + version['name']
 
 
-def download_targets(version, scope='all'):
+def download_targets(version, scope='all', *, openwrt_full=True):
     """Describe only the installable downloads supplied by each package producer."""
     channel = version.get('channel', 'stable')
     if channel not in ('stable', 'nightly'):
@@ -119,9 +119,9 @@ def download_targets(version, scope='all'):
     if scope != 'android':
         downloads[web_name(version)] = dict(platform='web', arch='', format='zip')
         bundle_version = artifact_version(version)
-        for row in targets():
-            downloads[bundle(row, bundle_version)] = dict(platform='openwrt', arch=row['arch'],
-                                                   format='tar.gz', firmware=row['series'])
+        for row in targets(full=openwrt_full or channel == 'stable'):
+            downloads[bundle(row, bundle_version)] = dict(
+                platform='openwrt', arch=row['arch'], format='tar.gz', firmware=row['series'])
     return downloads
 
 
@@ -155,10 +155,10 @@ def download_catalog(repo, tag, targets, sizes, hashes):
     return catalog
 
 
-def release_groups(version, scope='all'):
+def release_groups(version, scope='all', *, openwrt_full=True):
     platforms = {'android': 'Android', **DESKTOP_PLATFORMS, 'web': 'Web'}
     packages = {}
-    for name, target in download_targets(version, scope).items():
+    for name, target in download_targets(version, scope, openwrt_full=openwrt_full).items():
         if target['platform'] == 'openwrt':
             platform = 'OpenWrt ' + target['firmware']
         else:
@@ -178,8 +178,8 @@ def _write_manifest(path, manifest):
         print(json.dumps(manifest, ensure_ascii=False, indent=2), file=stream)
 
 
-def release_files(version, scope='all'):
-    return [name for names in release_groups(version, scope).values() for name in names]
+def release_files(version, scope='all', *, openwrt_full=True):
+    return [name for names in release_groups(version, scope, openwrt_full=openwrt_full).values() for name in names]
 
 
 def verification_files(version):
@@ -261,7 +261,7 @@ def main():
     publish = Path('publish')
     if args.target == 'release':
         scope = os.environ.get('BUILD_SCOPE', 'all')
-        names = release_files(version, scope)
+        names = release_files(version, scope, openwrt_full=os.getenv('OPENWRT_FULL', 'true') == 'true')
         if 'latest.json' in names:
             from ci_release_notes import changelog_notes, commit_notes
             commit = os.environ['GITHUB_SHA']

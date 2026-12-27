@@ -310,13 +310,13 @@ class RollingNightlyTest(unittest.TestCase):
         else:
             self.fail(path)
 
-    def roll(self, count, scope, run=None, website_catalog=None):
+    def roll(self, count, scope, run=None, website_catalog=None, *, openwrt_full=True):
         commit = f'{count:08x}' + '0' * 32
         v = ci_version('nightly', count, commit)
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_RUN_ID=str(run or count),
                                                              GITHUB_STEP_SUMMARY=os.devnull):
             folder = Path(tmp)
-            names = release_files(v, scope)
+            names = release_files(v, scope, openwrt_full=openwrt_full)
             for name in names:
                 if name != 'latest.json':
                     (folder / name).write_bytes(name.encode())
@@ -324,7 +324,8 @@ class RollingNightlyTest(unittest.TestCase):
                 manifest = android_manifest(folder, v, scope, 'owner/repo', commit, '')
                 (folder / 'latest.json').write_text(json.dumps(manifest))
             checksums(folder, names, folder / 'SHA256SUMS')
-            notify = nightly.publish(folder, v, scope, commit, 'owner/repo', website_catalog=website_catalog)
+            notify = nightly.publish(folder, v, scope, commit, 'owner/repo', openwrt_full=openwrt_full,
+                                     website_catalog=website_catalog)
         expected = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items() if name != 'SHA256SUMS'}
         self.assertEqual({name: sha for sha, name in (line.split('  ') for line in
                           self.files['SHA256SUMS'].decode().splitlines())}, expected)
@@ -420,8 +421,13 @@ class RollingNightlyTest(unittest.TestCase):
         for group, count, scope in [('android', 14, 'android'), ('desktop', 15, 'desktop'), ('pages', 16, 'pages')]:
             build = builds[group]
             targets = download_targets(ci_version('nightly', count, build['sha']), scope)
-            self.assertEqual(build['downloads'], {name: targets[name] for name in build['files']
-                                                  if name != 'latest.json'})
+            actual = build['downloads']
+            if group == 'desktop':
+                targets = {name: target for name, target in targets.items()
+                           if target['platform'] in ('windows', 'linux', 'macos')}
+            elif group == 'pages':
+                actual = actual | builds[nightly.OPENWRT_EXTRA]['downloads']
+            self.assertEqual(actual, targets)
         self.assertIn(json.loads(android)['packages'][0]['fileName'], builds['android']['files'])
         self.assertIn('YumeBox-openwrt-25.12-aarch64_cortex-a53-v' + resolve()['base'] + '-g00000010.tar.gz',
                       builds['pages']['files'])
@@ -433,6 +439,9 @@ class RollingNightlyTest(unittest.TestCase):
     def test_legacy_package_names_remain_until_their_group_rolls(self):
         self.roll(1, 'all')
         builds = nightly.managed_builds(self.release)
+        extra = builds.pop(nightly.OPENWRT_EXTRA)
+        for key in ('files', 'downloads'):
+            builds['pages'][key].update(extra[key])
         legacy_by_group = {}
         for group, canonical, legacy in [('desktop', 'YumeBox-windows-', 'YumeBox-win-'),
                                          ('pages', 'YumeBox-openwrt-', 'YumeBox-wrt-')]:
@@ -452,10 +461,12 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertTrue(nightly.ready_for_increment())
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'catalog.json'
-            self.roll(2, 'pages', website_catalog=path)
+            self.roll(2, 'pages', website_catalog=path, openwrt_full=False)
             result = json.loads(path.read_text(encoding='utf8'))
         self.assertEqual({row['format'] for row in result['packages']['windows']}, {'exe', 'zip'})
         self.assertEqual({row['name'] for row in result['packages']['windows']}, legacy_by_group['desktop'])
+        self.assertEqual(len(result['packages']['openwrt']), 82)
+        self.assertEqual(len({row['name'] for row in result['packages']['openwrt']} & legacy_by_group['pages']), 72)
         self.assertTrue(legacy_by_group['desktop'] <= self.files.keys())
         self.assertTrue(legacy_by_group['pages'] <= self.files.keys())
         self.roll(3, 'desktop')
@@ -473,7 +484,8 @@ class RollingNightlyTest(unittest.TestCase):
 
         self.assertEqual(manifest['tag'], 'pre-release')
         self.assertIn(previous, self.files)
-        expected = set(before['desktop']['downloads']) | set(before['pages']['downloads'])
+        expected = (set(before['desktop']['downloads']) | set(before['pages']['downloads'])
+                    | set(before[nightly.OPENWRT_EXTRA]['downloads']))
         android, = manifest['packages']['android']
         checked = apk_name(ci_version('nightly', 2, '00000002' + '0' * 32))
         expected.add(checked)
@@ -489,10 +501,44 @@ class RollingNightlyTest(unittest.TestCase):
             for name in ('latest.json', 'SHA256SUMS')
         })
 
+    def test_quick_builds_keep_long_tail_and_late_full_build_fills_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'catalog.json'
+
+            def packages():
+                return {(row['firmware'], row['arch']): row['name']
+                        for row in json.loads(path.read_text())['packages']['openwrt']}
+
+            self.roll(1, 'all', website_catalog=path, openwrt_full=False)
+            self.assertEqual(len(packages()), 10)
+            self.assertTrue(nightly.ready_for_increment())
+            self.roll(3, 'all', website_catalog=path, openwrt_full=False)
+            common = packages()
+
+            # A full run started earlier than the latest push. It must still add
+            # all missing targets without replacing its newer common packages.
+            self.assertEqual(self.roll(2, 'all', website_catalog=path), '')
+            full = packages()
+            self.assertEqual(len(full), 82)
+            self.assertEqual({pair: full[pair] for pair in common}, common)
+            extra = {pair: name for pair, name in full.items() if pair not in common}
+            self.assertTrue(all('-g00000002.' in name for name in extra.values()))
+
+            self.roll(4, 'pages', website_catalog=path, openwrt_full=False)
+            updated = packages()
+            self.assertTrue(all('-g00000004.' in updated[pair] for pair in common))
+            self.assertEqual({pair: updated[pair] for pair in extra}, extra)
+            self.assertTrue(set(extra.values()) <= self.files.keys())
+            self.assertTrue(nightly.ready_for_increment())
+            self.roll(5, 'all', website_catalog=path)
+            self.assertEqual(packages().keys(), full.keys())
+            self.assertTrue(all('-g00000005.' in name for name in packages().values()))
+
     def test_previous_desktop_and_web_catalog_retires_after_the_deployment_grace_period(self):
         self.roll(1, 'all')
         builds = nightly.managed_builds(self.release)
-        old = (builds['desktop']['files'].keys() | builds['pages']['files'].keys())
+        old = (builds['desktop']['files'].keys() | builds['pages']['files'].keys()
+               | builds[nightly.OPENWRT_EXTRA]['files'].keys())
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'catalog.json'
             with patch.object(nightly, 'time', return_value=100):

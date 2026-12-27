@@ -2,12 +2,19 @@ name: Select build platforms
 
 on:
   workflow_call:
+    inputs:
+      openwrt_full:
+        type: boolean
+        default: false
     outputs:
       scope:
         value: ${{ jobs.changes.outputs.scope }}
+      openwrt_full:
+        value: ${{ jobs.changes.outputs.openwrt_full }}
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   changes:
@@ -15,6 +22,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       scope: ${{ steps.select.outputs.scope }}
+      openwrt_full: ${{ steps.openwrt.outputs.full }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -28,3 +36,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: python3 scripts/ci/build_scope.py
+      - name: Select the OpenWrt matrix
+        id: openwrt
+        env:
+          GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
+          FORCE_FULL: ${{ inputs.openwrt_full }}
+        run: |
+          full="$FORCE_FULL"
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            # Use the original run date (including on reruns). Cron's day-of-month
+            # steps would reset at month boundaries instead of spanning three days.
+            created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
+            seconds=$(date -u -d "$created" +%s)
+            shanghai_day=$(( (seconds + 8 * 3600) / 86400 ))
+            if (( shanghai_day % 3 == 0 )); then full=true; fi
+          fi
+          printf 'full=%s\n' "$full" >> "$GITHUB_OUTPUT"

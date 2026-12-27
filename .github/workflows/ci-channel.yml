@@ -12,6 +12,10 @@ on:
         description: Build and verify macOS packages without publishing or notifying
         type: boolean
         default: false
+      openwrt_full:
+        description: Build the full OpenWrt matrix now
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +24,11 @@ permissions:
 jobs:
   changes:
     uses: ./.github/workflows/reusable-changes.yml
+    with:
+      openwrt_full: ${{ inputs.openwrt_full == true && !inputs.macos_only }}
+    permissions:
+      contents: read
+      actions: read
 
   packages:
     name: CI
@@ -27,19 +36,21 @@ jobs:
     if: needs.changes.outputs.scope != 'none'
     concurrency:
       # A desktop-only push must not cancel a pending Android update, or vice versa.
-      group: nightly-${{ github.ref }}-${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
+      # Quick pushes must also leave the scheduled full OpenWrt build running.
+      group: nightly-${{ github.ref }}-${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}-${{ needs.changes.outputs.openwrt_full }}
       cancel-in-progress: true
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: ${{ inputs.macos_only && 'pr' || 'nightly' }}
       scope: ${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
+      openwrt_full: ${{ needs.changes.outputs.openwrt_full == 'true' }}
     secrets: inherit
 
   web:
     needs: changes
     if: ${{ !inputs.macos_only && contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope) }}
     concurrency:
-      group: nightly-web-${{ github.ref }}
+      group: nightly-web-${{ github.ref }}-${{ needs.changes.outputs.openwrt_full }}
       cancel-in-progress: true
     uses: ./.github/workflows/webpage-build.yml
     with:
@@ -122,6 +133,7 @@ jobs:
     env:
       YUME_VERSION: ${{ needs.packages.outputs.version }}
       BUILD_SCOPE: ${{ needs.changes.outputs.scope }}
+      OPENWRT_FULL: ${{ needs.changes.outputs.openwrt_full }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:

@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 from time import time
 
-from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files, release_groups
+from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files
+from ci.openwrt_targets import common_target
 from plan import NIGHTLY_NOTES
 from version import resolve
 
@@ -16,7 +17,8 @@ from version import resolve
 MARKER = '<!-- yumebox-nightly '
 POINTERS = ('SHA256SUMS', 'latest.json')
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
-PLATFORMS = ('android', 'desktop', 'pages')
+OPENWRT_EXTRA = 'openwrt_extra'
+PLATFORMS = ('android', 'desktop', 'pages', OPENWRT_EXTRA)
 # Match older published assets while their platform groups roll forward.
 VERSION = r'-v\d+\.\d+\.\d+-(?:g|n\.)[0-9a-f]{8}'
 CATALOG_GRACE_SECONDS = 2 * 60 * 60
@@ -46,7 +48,30 @@ def managed_builds(release):
     if (release['tag_name'] != NIGHTLY_TAG or not release['prerelease'] or release.get('immutable')
             or MARKER not in body or not body.rstrip().endswith(' -->')):
         raise ValueError('Refusing to modify an unmanaged or immutable release')
-    return json.loads(body.rsplit(MARKER, 1)[1].rstrip()[:-4])
+    builds = json.loads(body.rsplit(MARKER, 1)[1].rstrip()[:-4])
+    pages = builds.get('pages')
+    if pages and OPENWRT_EXTRA not in builds:
+        # Earlier runs tracked all Web and OpenWrt assets in one group.
+        downloads = pages.get('downloads')
+        legacy = None
+        extra = {}
+        for name, sha in pages['files'].items():
+            if not name.startswith(('YumeBox-openwrt-', 'YumeBox-wrt-')):
+                continue
+            if downloads is None:
+                if legacy is None:
+                    legacy = legacy_targets()
+                target = legacy.get(asset_shape(name))
+            else:
+                target = downloads.get(name)
+            if target and not common_target(target['firmware'], target['arch']):
+                extra[name] = sha
+        if extra:
+            builds[OPENWRT_EXTRA] = {**pages, 'files': extra}
+            pages['files'] = {name: sha for name, sha in pages['files'].items() if name not in extra}
+            if downloads is not None:
+                builds[OPENWRT_EXTRA]['downloads'] = {name: downloads.pop(name) for name in extra}
+    return builds
 
 
 def ready_for_increment():
@@ -127,16 +152,21 @@ def retain_catalog_downloads(builds, before, now):
         builds['retired_downloads'] = {'files': {name: before[name] for name in expires}, 'expires': expires}
 
 
-def grouped_files(version, scope):
+def grouped_files(targets):
     groups = {}
-    for platform, names in release_groups(version, scope).items():
-        if platform in ('Android', 'Android updates'):
+    for name, target in targets.items():
+        platform = target['platform']
+        if platform == 'android':
             group = 'android'
-        elif platform in ('Windows', 'Linux', 'macOS'):
+        elif platform in ('windows', 'linux', 'macos'):
             group = 'desktop'
+        elif platform == 'openwrt' and not common_target(target['firmware'], target['arch']):
+            group = OPENWRT_EXTRA
         else:
             group = 'pages'
-        groups.setdefault(group, []).extend(names)
+        groups.setdefault(group, []).append(name)
+    if 'android' in groups:
+        groups['android'].append('latest.json')
     return groups
 
 
@@ -148,38 +178,48 @@ def asset_shape(name, version=''):
     return re.sub(VERSION, version, name)
 
 
+def legacy_targets():
+    version = dict(resolve(), channel='nightly')
+    stamp = f"-v{version['name']}."
+    return {name.replace(stamp, '.'): target for name, target in download_targets(version).items()}
+
+
 def complete(builds):
     # Compare formats and architectures, not counts. Each group can be from a
     # different commit, and the retained APK cannot substitute for Android.
     version = dict(resolve(), channel='nightly')
 
-    for group, names in grouped_files(version, 'all').items():
+    for group, names in grouped_files(download_targets(version)).items():
+        if group == OPENWRT_EXTRA and group not in builds:
+            continue  # A first push can publish before the first full OpenWrt run.
         files = builds.get(group, {}).get('files', {})
         if {asset_shape(name, '-v' + version['name']) for name in files} != set(names):
             return False
     return True
 
 
-def catalog_targets(builds, version):
+def catalog_targets(builds):
     downloads = {}
     legacy = None
     for group in PLATFORMS:
+        if group not in builds:
+            continue
         build = builds[group]
         if 'downloads' in build:
             downloads.update(build['downloads'])
         else:
             # Records published before download metadata keep their original URLs.
             if legacy is None:
-                legacy = {asset_shape(name): target for name, target in download_targets(version).items()}
+                legacy = legacy_targets()
             downloads.update((name, legacy[asset_shape(name)]) for name in build['files'] if name != 'latest.json')
     return downloads
 
 
-def select(builds, version, scope, commit, hashes):
+def select(builds, version, scope, commit, hashes, *, openwrt_full):
     # A slow all-platform job may still have a new desktop build but an obsolete APK.
     selected = {}
-    targets = download_targets(version, scope)
-    for group, names in grouped_files(version, scope).items():
+    targets = download_targets(version, scope, openwrt_full=openwrt_full)
+    for group, names in grouped_files(targets).items():
         if version['code'] <= builds.get(group, {}).get('code', 0):
             continue
         selected[group] = dict(code=version['code'], sha=commit, run=os.environ['GITHUB_RUN_ID'],
@@ -210,10 +250,10 @@ def stage(folder, release_id, changed, expected, sums):
     return {name: staged[name + '.next'] for name in pointers}
 
 
-def publish(folder, version, scope, commit, repo, *, website_catalog=None):
+def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_catalog=None):
     if version['channel'] != 'nightly' or version['suffix'] != 'n.' + commit[:8]:
         raise ValueError('Expected a Nightly build of the checked-out commit')
-    names = release_files(version, scope)
+    names = release_files(version, scope, openwrt_full=openwrt_full)
     check_files(folder, names + ['SHA256SUMS'])
     lines = (folder / 'SHA256SUMS').read_text(encoding='ascii').splitlines()
     hashes = {name: sha for sha, name in (line.split('  ', 1) for line in lines)}
@@ -233,7 +273,7 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
     original, old_sums = inventory(builds)
     remote = assets(release_id)
     before = reconcile(remote, original, allow_missing=scope == 'all')
-    changed = select(builds, version, scope, commit, hashes)
+    changed = select(builds, version, scope, commit, hashes, openwrt_full=openwrt_full)
     if 'android' in changed and 'android' in builds:
         previous = builds['android']
         apk = {name: sha for name, sha in previous['files'].items() if name.endswith('.apk') and name in before}
@@ -261,7 +301,7 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
         upload([folder / name for name in missing])
         verify(assets(release_id), {name: expected[name] for name in missing})
         before.update((name, expected[name]) for name in missing)
-    newest = max((builds[group] for group in PLATFORMS), key=lambda build: build['code'])
+    newest = max((builds[group] for group in PLATFORMS if group in builds), key=lambda build: build['code'])
     if changed:
         try:
             staged = stage(folder, release_id, changed, expected, sums)
@@ -293,8 +333,8 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
     published = assets(release_id)
     reconcile(published, expected)
     if website_catalog is not None:
-        downloads = catalog_targets(builds, version)
-        active = {name for group in PLATFORMS for name in builds[group]['files']}
+        downloads = catalog_targets(builds)
+        active = {name for group in PLATFORMS if group in builds for name in builds[group]['files']}
         active.add('SHA256SUMS')
         sizes = {name: published[name]['size'] for name in active}
         digests = {name: published[name]['digest'].removeprefix('sha256:') for name in active}
@@ -311,6 +351,7 @@ if __name__ == '__main__':
     catalog = os.environ.get('DOWNLOAD_CATALOG_PATH')
     scope = publish(Path('publish'), json.loads(os.environ['YUME_VERSION']), os.environ['BUILD_SCOPE'],
                     os.environ['GITHUB_SHA'], os.environ['GITHUB_REPOSITORY'],
+                    openwrt_full=os.getenv('OPENWRT_FULL', 'true') == 'true',
                     website_catalog=Path(catalog) if catalog else None)
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as output:
         print(f'notify_scope={scope}', file=output)
