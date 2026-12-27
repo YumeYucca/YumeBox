@@ -1162,14 +1162,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 /* Package reference in the documentation, outside the custom landing page. */
-.yb-catalog-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  margin-top: 1.5rem;
-  font-size: 14px;
-}
-
 @keyframes yb-reveal {
   from { opacity: 0; }
   to { opacity: 1; }

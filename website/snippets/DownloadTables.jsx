@@ -1,4 +1,4 @@
-export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms, back, installGuide, openwrtGuide, children }) => {
+export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms, openwrtGuide, children }) => {
   const loading = !stable || !nightly;
   const channels = preferNightly ? ["nightly", "stable"] : ["stable", "nightly"];
   const catalogs = { stable, nightly };
@@ -65,10 +65,6 @@ export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms
 
   return (
     <div className="yb-catalog" aria-busy={loading}>
-      <div className="yb-catalog-links">
-        <a href={back}>{copy.auto}</a>
-        <a href={installGuide}>{copy.guide}</a>
-      </div>
       {channels.map(channel => catalogs[channel]?.error && (
         <p key={channel} role="alert">{copy[channel]} · {copy.catalogError}</p>
       ))}

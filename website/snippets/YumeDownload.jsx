@@ -109,8 +109,7 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
     if (!target) return null;
     return <DownloadTables copy={copy} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]} preferNightly={nightly}
-      back={basePath + "/download" + query}
-      installGuide={installGuide} openwrtGuide={openwrtGuide}>{children}</DownloadTables>;
+      openwrtGuide={openwrtGuide}>{children}</DownloadTables>;
   }
 
   const labels = { apk: "APK", dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
