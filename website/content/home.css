@@ -1165,10 +1165,12 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 /* Package reference in the documentation, outside the custom landing page. */
-.yb-catalog > p:last-child {
+.yb-catalog-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 8px 20px;
+  margin-top: 1.5rem;
+  font-size: 14px;
 }
 
 .yb-catalog [role="alert"] button {
@@ -1184,12 +1186,13 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   display: table;
   width: 100%;
   table-layout: fixed;
+  margin-block: 1.25rem;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .yb-catalog table :is(th, td) {
-  padding: 10px 6px;
+  padding: 12px 6px;
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: right;
@@ -1197,13 +1200,36 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
 
-.yb-catalog table tr > :first-child { width: 46%; text-align: left; }
+.yb-catalog table tr > :first-child { width: 44%; text-align: left; }
 .yb-catalog tbody th { font-weight: 500; }
-.yb-catalog table a { white-space: nowrap; text-underline-offset: 3px; }
+.yb-catalog tbody th span {
+  display: inline-block;
+  margin-inline-start: 3px;
+  padding: 1px 6px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: 5px;
+  font: 12px/1.6 ui-monospace, monospace;
+}
+.yb-catalog table td a {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  border: none;
+  text-decoration: none;
+  line-height: 1.4;
+}
+.yb-catalog table td a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.yb-catalog table td a span {
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  opacity: .7;
+}
 @media (max-width: 480px) {
-  .yb-catalog table { font-size: 12px; }
+  .yb-catalog table { font-size: 13px; }
   .yb-catalog table :is(th, td) { padding-inline: 2px; }
-  .yb-catalog table tr > :first-child { width: 40%; }
+  .yb-catalog table tr > :first-child { width: 39%; }
+  .yb-catalog tbody th span { margin-inline-start: 0; }
 }
 
 .yb-site .platform__kind {

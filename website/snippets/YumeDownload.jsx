@@ -78,7 +78,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
         const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
         const response = await fetch(index + key + ".json" + refresh, { signal: controller.signal });
         if (!response.ok) throw new Error(response.statusText);
-        const { tag, files: sizes, checksums } = await response.json();
+        const { tag, files: sizes } = await response.json();
         if (key === "latest" ? !/^v\d+\.\d+\.\d+$/.test(tag) : tag !== key) {
           throw new Error("Mismatched release channel");
         }
@@ -101,7 +101,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
         }
         if (!Object.keys(files).length) throw new Error("No packages");
         if (!controller.signal.aborted) {
-          setCatalogs(prev => ({ ...prev, [key]: { files, tag, checksums: checksums && base + "SHA256SUMS" } }));
+          setCatalogs(prev => ({ ...prev, [key]: { files } }));
         }
       } catch {
         if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));

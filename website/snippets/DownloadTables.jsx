@@ -1,37 +1,50 @@
 export const DownloadTables = ({ copy, repo, stable, nightly, reload, back }) => {
   const loading = !stable || !nightly;
-  const channels = [stable, nightly];
-  const series = [...new Set(channels.flatMap(release =>
+  const series = [...new Set([stable, nightly].flatMap(release =>
     (release?.files?.openwrt || []).map(file => file.format)))].sort();
 
-  function packageTable(os, active) {
+  function packageTable(os, firmware) {
+    const channels = [stable, nightly].map((release, index) => {
+      const files = release.files?.[os];
+      return {
+        label: index === 0 ? copy.stable : copy.nightly,
+        files: firmware ? files?.filter(file => file.format === firmware) : files,
+      };
+    }).filter(channel => channel.files?.length);
+    if (!channels.length) return <p>{copy.unavailable}</p>;
+
     const rows = new Map();
-    channels.forEach((release, i) => {
-      for (const file of release?.files?.[os] || []) {
-        if (os === "openwrt" && file.format !== active) continue;
+    channels.forEach(({ files }, i) => {
+      for (const file of files) {
         // The unified Android APK, like the legacy builtin APK, includes Geo data.
         const format = file.format === "apk" ? "builtin" : file.format;
         const key = (file.arch || "") + ":" + format;
-        if (!rows.has(key)) rows.set(key, { key, arch: file.arch, format, files: [null, null] });
+        if (!rows.has(key)) rows.set(key, { key, arch: file.arch, format, files: [] });
         rows.get(key).files[i] = file;
       }
     });
-    if (!rows.size) return null;
     return (
-      <table aria-label={active || os}>
+      <table aria-label={firmware || os}>
         <thead><tr>
           <th scope="col">{os === "openwrt" ? "DISTRIB_ARCH" : copy.packages}</th>
-          <th scope="col">{copy.stable}</th><th scope="col">{copy.nightly}</th>
+          {channels.map(({ label }) => <th scope="col" key={label}>{label}</th>)}
         </tr></thead>
         <tbody>
           {[...rows.values()].map(row => (
             <tr key={row.key}>
               <th scope="row">{packageName(os, row)}</th>
-              {row.files.map((file, i) => (
-                <td key={i}>{file ? <a href={file.href} title={file.name} aria-label={file.name}>
-                  {(file.size / 1048576).toFixed(1)} MiB
-                </a> : "—"}</td>
-              ))}
+              {channels.map(({ label }, i) => {
+                const file = row.files[i];
+                return (
+                  <td key={label}>
+                    {file ? (
+                      <a href={file.href} title={file.name} aria-label={label + " · " + file.name}>
+                        {copy.download}<span>{(file.size / 1048576).toFixed(1)} MiB</span>
+                      </a>
+                    ) : "—"}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
@@ -41,22 +54,20 @@ export const DownloadTables = ({ copy, repo, stable, nightly, reload, back }) =>
 
   function packageName(os, row) {
     if (os === "openwrt") return row.arch;
-    if (os === "android") return "ARM64 APK · " + copy[row.format];
-    if (os === "web") return "ZIP";
+    if (os === "android") return <>ARM64 · {copy[row.format]} <span>APK</span></>;
+    if (os === "web") return <>Web <span>ZIP</span></>;
     const arch = os === "macos" ? (row.arch === "arm64" ? copy.apple : "Intel") : row.arch === "amd64" ? "x64" : "ARM64";
     const format = ["AppImage", "tar.gz"].includes(row.format) ? row.format : row.format.toUpperCase();
-    return arch + " · " + format;
+    return <>{arch} <span>{format}</span></>;
   }
 
   return (
     <div className="yb-catalog">
-      <p><a href={back}>{copy.auto}</a> · <a href={repo + "/releases"}>GitHub Releases</a></p>
       {loading && <p role="status">{copy.loading}</p>}
       {(stable?.error || nightly?.error) && (
         <p role="alert">{copy.error} <button onClick={reload}>{copy.retry}</button></p>
       )}
       {!loading && !(stable.error && nightly.error) && (
-        <>
           <Tabs sync={false}>
             <Tab title="Android" id="android"><p>{copy.android}</p>{packageTable("android")}</Tab>
             <Tab title="Windows" id="windows"><p>{copy.windows}</p>{packageTable("windows")}</Tab>
@@ -65,20 +76,20 @@ export const DownloadTables = ({ copy, repo, stable, nightly, reload, back }) =>
             <Tab title="Web" id="web"><p>{copy.web}</p>{packageTable("web")}</Tab>
             <Tab title="OpenWrt" id="openwrt">
               <p>{copy.openwrt} <a href={repo + "/blob/Moe/openwrt/README.md#离线安装"}>{copy.guide}</a></p>
-              {series.length > 0 && (
+              {series.length ? (
                 <Tabs sync={false} defaultTabIndex={Math.max(0, series.findLastIndex(value => value !== "SNAPSHOT"))}>
                   {series.map(value => (
                     <Tab key={value} title={value} id={"wrt-" + value}>{packageTable("openwrt", value)}</Tab>
                   ))}
                 </Tabs>
-              )}
+              ) : <p>{copy.unavailable}</p>}
             </Tab>
           </Tabs>
-          <p>{channels.map(release => release.checksums && (
-            <a key={release.tag} href={release.checksums}>{release.tag} · SHA256SUMS</a>
-          ))}</p>
-        </>
       )}
+      <div className="yb-catalog-links">
+        <a href={back}>{copy.auto}</a>
+        <a href={repo + "/releases"}>GitHub Releases</a>
+      </div>
     </div>
   );
 };
