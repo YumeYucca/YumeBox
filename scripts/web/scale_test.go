@@ -19,6 +19,45 @@ package web
 
 import "testing"
 
+func TestHighRefreshPressureRequiresFastFrames(t *testing.T) {
+	for _, hz := range []float64{60, 90, 120, 144} {
+		s := frameScale{android: true}
+		for now := 1000.; now <= 9000; now += 1000 / hz {
+			s.observe(now)
+		}
+		if s.level != 0 {
+			t.Fatalf("smooth %.0f Hz display reduced to level %d", hz, s.level)
+		}
+	}
+	// Every fourth frame misses one refresh. All intervals still look fine
+	// when tested only against a 60 Hz display's threshold.
+	s := frameScale{android: true, touches: 1}
+	now := 1000.
+	for i := 0; now < 7100; i++ {
+		now += 1000. / 120
+		if i%4 == 3 {
+			now += 1000. / 120
+		}
+		s.observe(now)
+	}
+	if s.level != 0 {
+		t.Fatal("resized a live gesture")
+	}
+	s.touches = 0
+	now += 1000. / 120
+	s.observe(now)
+	if s.level != 1 {
+		t.Fatalf("120 Hz misses did not trigger a single step: %+v", s)
+	}
+	for end := now + 12500; now < end; {
+		now += 1000. / 120
+		s.observe(now)
+	}
+	if s.level != 0 {
+		t.Fatal("did not recover native resolution after sustained smooth frames")
+	}
+}
+
 func TestScaleHysteresis(t *testing.T) {
 	s := frameScale{android: true, touches: 1}
 	for now := 1000.; now <= 6500; now += 40 {

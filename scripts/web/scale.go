@@ -26,6 +26,7 @@ type frameScale struct {
 	level                   int
 	last, start, changed    float64
 	frames, slow, bad, good int
+	fast, missed120         int
 	pending                 int
 }
 
@@ -37,6 +38,7 @@ func (s *frameScale) observe(now float64) {
 	s.last = now
 	if dt <= 0 || dt > 100 || now < 1000 {
 		s.start, s.frames, s.slow = now, 0, 0
+		s.fast, s.missed120 = 0, 0
 		s.bad, s.good, s.pending = 0, 0, 0
 		return
 	}
@@ -44,7 +46,20 @@ func (s *frameScale) observe(now float64) {
 	if dt > 25 {
 		s.slow++
 	}
+	// A 16.7 ms interval is smooth at 60 Hz but misses a frame at
+	// 120 Hz. Use the tighter threshold only in a window with repeated
+	// high-refresh timestamps, never from the device or browser name.
+	const budget = 1000.0 / 120
+	if dt <= 1.15*budget {
+		s.fast++
+	}
+	if dt > 1.5*budget {
+		s.missed120++
+	}
 	if now-s.start >= 2000 {
+		if s.fast*3 >= s.frames {
+			s.slow = s.missed120
+		}
 		switch {
 		case s.slow*5 >= s.frames:
 			s.bad++
@@ -56,6 +71,7 @@ func (s *frameScale) observe(now float64) {
 			s.good, s.bad = 0, 0
 		}
 		s.start, s.frames, s.slow = now, 0, 0
+		s.fast, s.missed120 = 0, 0
 		if s.bad >= 2 && s.level < 3 {
 			s.pending = 1
 		} else if s.good >= 5 && s.level > 0 {
