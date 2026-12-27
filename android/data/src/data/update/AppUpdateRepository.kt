@@ -19,6 +19,7 @@
 
 package com.github.yumeyucca.yumebox.data.update
 
+import java.io.IOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -30,6 +31,8 @@ import kotlinx.serialization.json.Json
 import timber.log.Timber
 
 class AppUpdateRepository {
+    class PackageUnavailable : IOException("Update package no longer available")
+
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun fetchLatest(baseUrl: String, channel: String): AppUpdateManifest? =
@@ -101,7 +104,11 @@ class AppUpdateRepository {
                 connection.instanceFollowRedirects = true
                 connection.useCaches = false
                 connection.setRequestProperty("User-Agent", "YumeBox")
-                check(connection.responseCode == 200)
+                val status = connection.responseCode
+                if (status == HttpURLConnection.HTTP_NOT_FOUND || status == HttpURLConnection.HTTP_GONE) {
+                    throw PackageUnavailable()
+                }
+                check(status == HttpURLConnection.HTTP_OK)
                 check(connection.contentLengthLong < 0 || connection.contentLengthLong == expectedSize)
                 val digest = MessageDigest.getInstance("SHA-256")
                 connection.inputStream.use { input ->

@@ -5,7 +5,7 @@ on:
     branches: [Yume, Moe, Dev]
     paths-ignore: ['**.md', 'docs/**', 'website/**', 'analytics/**', '.gitignore']
   schedule:
-    - cron: '0 18 * * 0'
+    - cron: '0 18 * * *' # 02:00 Asia/Shanghai
   workflow_dispatch:
     inputs:
       macos_only:

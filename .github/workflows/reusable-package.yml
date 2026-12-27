@@ -127,6 +127,10 @@ jobs:
             ${{ steps.go.outputs.GOCACHE }}
           key: pages-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
           restore-keys: pages-${{ steps.go.outputs.go-version }}-
+      - name: Test shared Go pages on page-only builds
+        if: inputs.scope == 'pages'
+        working-directory: desktop
+        run: go test ./pages
       - name: Test Web and OpenWrt controller behavior
         run: node --test scripts/web/*.test.mjs openwrt/tests/router.mjs
       - name: Build and verify static MyGo sites
@@ -217,6 +221,12 @@ jobs:
           path: desktop/build/geo
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
+      - name: Run desktop Go tests with the packaged Mihomo core
+        if: matrix.target == 'linux-amd64'
+        working-directory: desktop
+        env:
+          YUMEBOX_TEST_CORE_DIR: ${{ github.workspace }}/desktop/build/linux-amd64
+        run: go test ./...
       - name: Sign Windows payload, portable build and NSIS installer
         if: runner.os == 'Windows' && inputs.channel == 'stable' && vars.WINDOWS_SIGNING == 'true'
         shell: pwsh

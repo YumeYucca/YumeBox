@@ -94,6 +94,8 @@ internal object AppUpdateInstaller {
                 completed = true
             } catch (cancellation: CancellationException) {
                 throw cancellation
+            } catch (unavailable: AppUpdateRepository.PackageUnavailable) {
+                throw unavailable
             } catch (error: Exception) {
                 Timber.w(error, "Failed to download the app update")
                 return@withContext false

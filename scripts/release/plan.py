@@ -3,10 +3,20 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 from assets import check_files, digest, release_files, release_groups, release_tag, verification_files
 from version import current
+
+
+def check_stable_upgrade(version, tag, previous_code=None):
+    if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag):
+        raise ValueError(f'Unrecognized Latest tag: {tag}')
+    if tuple(map(int, version['base'].split('.'))) <= tuple(map(int, tag[1:].split('.'))):
+        raise ValueError(f"v{version['base']} must be newer than Latest ({tag})")
+    if previous_code is not None and version['code'] <= previous_code:
+        raise ValueError(f"Build {version['code']} must be newer than {previous_code}")
 
 
 def report(version, *, links=False, scope='all'):
@@ -63,11 +73,18 @@ if __name__ == '__main__':
     mode.add_argument('--links', action='store_true')
     mode.add_argument('--tag', action='store_true')
     mode.add_argument('--verify-draft', action='store_true')
+    mode.add_argument('--check-latest', metavar='TAG', help='check Latest and its optional Android manifest on stdin')
     mode.add_argument('--stdin', action='store_true', help='read the version JSON from scripts/version.py')
     args = parser.parse_args()
     scope = os.environ.get('BUILD_SCOPE', 'all')
     if args.tag:
         print(release_tag(current()))
+    elif args.check_latest is not None:
+        raw = sys.stdin.read()
+        manifest = json.loads(raw) if raw else None
+        if raw and (manifest['channel'] != 'stable' or type(manifest['versionCode']) is not int):
+            raise ValueError('Invalid stable update manifest')
+        check_stable_upgrade(current(), args.check_latest, manifest['versionCode'] if raw else None)
     elif args.verify_draft:
         uploaded = [json.loads(line) for line in sys.stdin]
         size = verify_draft(Path('publish'), current(), uploaded, scope)

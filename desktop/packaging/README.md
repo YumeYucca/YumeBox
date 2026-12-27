@@ -11,7 +11,7 @@
 
 ### 版本与文件名
 
-准备新版本时修改根目录 `product.properties` 的 `project.version.name`，同步 `desktop/mygo.json` 的 `version` 和 `versionName`。CI 检查基础版本和构建号起点。正式版按 `v1.1.0` 这样的独立标签永久保留，拒绝覆盖已有标签。若发布后的公开下载校验失败，在 Actions 重跑失败的作业，无需重新发版。
+准备新版本时修改根目录 `product.properties` 的 `project.version.name`，同步 `desktop/mygo.json` 的 `version` 和 `versionName`。CI 检查基础版本和构建号起点。正式版按 `v1.1.0` 这样的独立标签永久保留，拒绝覆盖已有标签。新版本必须高于当前 Latest；已有 Android 清单时，构建号也必须递增。若发布后的公开下载校验失败，在 Actions 重跑失败的作业，无需重新发版。
 
 完整历史的提交数记为 N。CI 构建号为 `project.version.code + 3 × N + 渠道偏移`，Nightly 和 PR 偏移为 0，正式版为 2。同一提交的正式版可覆盖安装在 Nightly 上。Nightly 和 PR 文件分别带 `-n.<短哈希>`、`-pr.<短哈希>`。PR 和仅验证 macOS 的运行不发布。
 
@@ -26,6 +26,8 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 ## Nightly 和 Android 自动更新
 
 [Nightly 工作流](../../.github/workflows/ci-channel.yml) 将主仓库 Moe、Yume、Dev 分支的构建串行发布到[固定标签 `pre-release`](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release)，不切换 Latest。按 Android、桌面、Web/OpenWrt 三组分别比较构建号，只替换更新的组。其余附件和清单保留，`SHA256SUMS` 始终覆盖合并后的文件。各组实际提交见发布页，勿手动修改该页的清单或附件。仅正式版提供 GPG 签名及公钥。
+
+除推送和手动运行外，每天北京时间 02:00 定时构建；相同构建号不会重复发布。为让已收到更新提示的用户继续下载，每次 Android 更新还保留上一版 APK，计入合并后的校验清单，不计入下表本次生成数。更早的 APK 失效时，新客户端将重新检查更新，确认后再下载。
 
 | 构建范围 | 本次生成数 | 内容 |
 | --- | ---: | --- |

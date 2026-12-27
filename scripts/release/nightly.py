@@ -13,7 +13,10 @@ from assets import NIGHTLY_TAG, check_files, release_files, release_groups
 MARKER = '<!-- yumebox-nightly '
 POINTERS = ('SHA256SUMS', 'latest.json')
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
-PLATFORMS = {'android': 'Android', 'desktop': 'Desktop', 'pages': 'Web / OpenWrt'}
+PLATFORMS = {
+    'android': 'Android', 'desktop': 'Desktop', 'pages': 'Web / OpenWrt',
+    'previous_android': 'Previous Android',
+}
 VERSION = r'-v\d+\.\d+\.\d+-n\.[0-9a-f]{8}'
 
 
@@ -160,6 +163,10 @@ def publish(folder, version, scope, commit, repo):
     remote = assets(release_id)
     reconcile(remote, before)
     changed = select(builds, version, scope, commit, hashes)
+    if 'android' in changed and 'android' in builds:
+        previous = builds['android']
+        apk = {name: sha for name, sha in previous['files'].items() if name.endswith('.apk')}
+        builds['previous_android'] = {**previous, 'files': apk}
     builds.update(changed)
     expected, sums = inventory(builds)
     newest = max(builds.values(), key=lambda build: build['code'])
@@ -193,7 +200,7 @@ def publish(folder, version, scope, commit, repo):
             print(f'Legacy Android 302: `/releases/nightly/latest.json` → `{url}`', file=summary)
     reconcile(assets(release_id), expected)
     # Recover notifications on a failed job retry, never on a later run of the same commit.
-    notify = {group for group, build in builds.items() if group != 'pages'
+    notify = {group for group, build in builds.items() if group in ('android', 'desktop')
               and build['run'] == os.environ['GITHUB_RUN_ID']
               and all(hashes.get(n) == sha for n, sha in build['files'].items() if n != 'latest.json')}
     return 'all' if len(notify) == 2 else next(iter(notify), '')

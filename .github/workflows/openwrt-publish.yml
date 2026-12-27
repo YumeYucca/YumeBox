@@ -17,7 +17,7 @@ jobs:
     environment: openwrt-signing
     concurrency:
       group: openwrt-feed
-      cancel-in-progress: false
+      queue: max
     env:
       YUME_VERSION: ${{ inputs.version }}
       FEED_URL: https://github.com/${{ github.repository }}/releases/latest/download

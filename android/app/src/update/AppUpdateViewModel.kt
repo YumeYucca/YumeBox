@@ -125,7 +125,7 @@ class AppUpdateViewModel(
         _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Downloading(null), downloadError = null) }
         downloadJob = viewModelScope.launch {
             var lastPercent: Int? = null
-            val installed =
+            val installed = try {
                 AppUpdateInstaller.downloadAndInstall(application, repository, info) { progress ->
                     val percent = progress?.let { (it * 100).toInt() }
                     if (percent != lastPercent) {
@@ -136,6 +136,13 @@ class AppUpdateViewModel(
                         }
                     }
                 }
+            } catch (_: AppUpdateRepository.PackageUnavailable) {
+                // A rolling release may have retired this APK. Show the new version before downloading it.
+                downloadJob = null
+                _uiState.update { it.copy(downloadState = AppUpdateDownloadState.Idle) }
+                refresh()
+                return@launch
+            }
             if (installed) {
                 dismissedVersionCode = info.versionCode
                 _uiState.update { it.copy(update = null, downloadState = AppUpdateDownloadState.Idle) }

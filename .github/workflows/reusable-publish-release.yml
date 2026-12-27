@@ -48,14 +48,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '{id, tag_name}' > previous-release.json
+          previous=$(jq -er .id previous-release.json)
+          previous_tag=$(jq -er .tag_name previous-release.json)
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$previous/assets?per_page=100" \
             --jq '.[] | {name, id}' > previous-assets.jsonl
           android=$(jq -r 'select(.name == "latest.json") | .id' previous-assets.jsonl)
+          previous_manifest=/dev/null
           if [[ -n "$android" ]]; then
-            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$android" \
-              | jq -e --argjson build "$YUME_VERSION" '.channel == "stable" and (.versionCode | type == "number") and .versionCode < $build.code'
+            previous_manifest=previous-android.json
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$android" > "$previous_manifest"
+            test -s "$previous_manifest"
           fi
+          python3 scripts/release/plan.py --check-latest "$previous_tag" < "$previous_manifest"
           manifest=$(jq -r 'select(.name == "feed.json") | .id' previous-assets.jsonl)
           if [[ -n "$manifest" ]]; then
             test -s publish/feed.json || { echo '::error::The previous release provides a signed OpenWrt feed'; exit 1; }

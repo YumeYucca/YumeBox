@@ -16,7 +16,7 @@ import nightly
 from assets import (ASSETS, GEO, SIGNATURE_FILES, android_manifest, apk_name, check_files, checksums,
                     digest, groups, release_files, release_tag, verification_files, verify_apk)
 from manifests import render
-from plan import report, verify_draft
+from plan import check_stable_upgrade, report, verify_draft
 from version import ROOT, ci_version, resolve
 from yumebot import deliveries, send
 
@@ -33,6 +33,15 @@ class ReleaseTest(unittest.TestCase):
         self.assertLess(versions[-1]['code'], ci_version('nightly', 124, 'abcdef01')['code'])
         with self.assertRaises(ValueError):
             ci_version('stable', 65535)
+
+    def test_stable_upgrade_requires_a_newer_package_version(self):
+        version = dict(base='1.10.0', code=7000)
+        check_stable_upgrade(version, 'v1.9.9')
+        check_stable_upgrade(version, 'v1.9.9', 6999)
+        for tag, code in [('v1.10.0', 6999), ('v1.11.0', 6999), ('v1.11.0', None),
+                          ('v1.9.9', 7000), ('v1.9.9', 7001), ('pre-release', None)]:
+            with self.subTest(tag=tag, code=code), self.assertRaises(ValueError):
+                check_stable_upgrade(version, tag, code)
 
     def test_public_inventory(self):
         for feed, total in [('false', 106), ('true', 257)]:
@@ -238,7 +247,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.tag[:8], '0000000e')
         self.assertEqual(self.roll(16, 'pages'), '')
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
-        self.assertEqual(len(self.files), 32)
+        self.assertEqual(len(self.files), 33)
         self.assertEqual(self.files['latest.json'], android)
         self.assertIn('-n.00000010.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
         self.assertIn('-n.0000000f.exe', next(n for n in self.files if n.endswith('.exe')))
@@ -246,6 +255,20 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.roll(11, 'all', run=17), '')
         self.assertEqual(self.roll(16, 'pages', run=18), '')
         self.assertEqual(self.files, previous)
+
+    def test_previous_apk_survives_until_the_next_android_roll(self):
+        self.roll(1, 'android')
+        first = json.loads(self.files['latest.json'])['packages'][0]['fileName']
+        original = self.files[first]
+        self.assertEqual(self.roll(2, 'android'), 'android')
+        second = json.loads(self.files['latest.json'])['packages'][0]['fileName']
+        self.roll(3, 'desktop')
+        self.assertEqual(self.roll(1, 'android'), '')
+        self.assertEqual(self.files[first], original)
+        self.assertEqual(self.roll(4, 'all'), 'all')
+        self.assertNotIn(first, self.files)
+        self.assertIn(second, self.files)
+        self.assertEqual(sum(n.endswith('.apk') for n in self.files), 2)
 
     def test_failed_manifest_swap_restores_downloads_and_can_retry(self):
         self.roll(20, 'all')
