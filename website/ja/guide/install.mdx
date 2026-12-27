@@ -7,6 +7,7 @@ icon: terminal
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
+import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 ## Android
 
@@ -65,14 +66,18 @@ OpenWrt 24.10、25.12、SNAPSHOT に対応しています。firewall4 と、フ�
 ### オフラインでインストール
 
 1. ルーターで `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"` を実行し、[ダウンロード一覧](/ja/guide/download#openwrt)から対応するアーカイブを取得します。150 MiB 以上の空き容量を確保し、ファームウェアの依存パッケージを用意します。
-2. 安定版のアーカイブは、パソコンで[リリースのチェックサムを検証（中国語）](/maintainers/release#产物和签名)してから、ルーター上の空のディレクトリへ転送します。そのディレクトリで次を実行します。
+2. 安定版では、同じリリースから `yumebox-archive-key.asc`、`SHA256SUMS.asc`、`SHA256SUMS` をダウンロードしてアーカイブと同じディレクトリに置きます。`gpg --show-keys --fingerprint yumebox-archive-key.asc` で、主鍵が一つだけあり、指紋が `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2` であることを確認します。そのディレクトリで署名とアーカイブを検証します。
+
+   <VerifyRelease />
+
+3. アーカイブの検証結果が `OK` であることを確認し、ルーター上の空のディレクトリに転送してから、そこで次を実行します。
 
    ```sh
    tar -xzf YumeBox-openwrt-*.tar.gz &&
      sha256sum -c SHA256SUMS
    ```
 
-3. 検証に成功したら、24.10 では `opkg install ./*.ipk`、25.12 と SNAPSHOT では `apk add --allow-untrusted ./*.apk` を実行します。`--allow-untrusted` はこの検証済みローカルパッケージにのみ使用し、カーネル ABI の検証は無効にしないでください。
+4. 検証に成功したら、24.10 では `opkg install ./*.ipk`、25.12 と SNAPSHOT では `apk add --allow-untrusted ./*.apk` を実行します。`--allow-untrusted` はこの検証済みローカルパッケージにのみ使用し、カーネル ABI の検証は無効にしないでください。
 
 ### 旧統合パッケージから移行
 

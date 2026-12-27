@@ -1,0 +1,5 @@
+```sh
+gpg --dearmor --output yumebox-archive-key.gpg yumebox-archive-key.asc &&
+  gpgv --keyring ./yumebox-archive-key.gpg SHA256SUMS.asc SHA256SUMS &&
+  sha256sum --check --ignore-missing SHA256SUMS
+```

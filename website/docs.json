@@ -59,10 +59,6 @@
 										]
 									}
 								]
-							},
-							{
-								"group": "项目维护",
-								"pages": ["/maintainers/release", "/maintainers/aur"]
 							}
 						]
 					},

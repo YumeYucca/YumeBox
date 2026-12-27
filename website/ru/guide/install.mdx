@@ -7,6 +7,7 @@ icon: terminal
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
+import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 ## Android
 
@@ -65,14 +66,18 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 ### Установка без подключения к сети
 
 1. На маршрутизаторе выполните `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"` и [скачайте подходящий архив](/ru/guide/download#openwrt). Освободите не менее 150 МиБ и заранее подготовьте зависимости для прошивки.
-2. Для стабильной версии [проверьте контрольную сумму архива (на китайском)](/maintainers/release#产物和签名) на компьютере, затем скопируйте архив в пустой каталог на маршрутизаторе. В этом каталоге выполните:
+2. Для стабильной версии скачайте из того же релиза `yumebox-archive-key.asc`, `SHA256SUMS.asc` и `SHA256SUMS` в каталог с архивом. Командой `gpg --show-keys --fingerprint yumebox-archive-key.asc` убедитесь, что файл содержит один основной ключ с отпечатком `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2`. В том же каталоге проверьте подпись и архив:
+
+   <VerifyRelease />
+
+3. Убедитесь, что напротив архива указано `OK`. Перенесите его в пустой каталог на маршрутизаторе и выполните:
 
    ```sh
    tar -xzf YumeBox-openwrt-*.tar.gz &&
      sha256sum -c SHA256SUMS
    ```
 
-3. Если проверка прошла успешно, выполните `opkg install ./*.ipk` для 24.10 или `apk add --allow-untrusted ./*.apk` для 25.12 и SNAPSHOT. Используйте `--allow-untrusted` только для этих проверенных локальных пакетов. Не отключайте проверку ABI ядра.
+4. Если проверка прошла успешно, выполните `opkg install ./*.ipk` для 24.10 или `apk add --allow-untrusted ./*.apk` для 25.12 и SNAPSHOT. Используйте `--allow-untrusted` только для этих проверенных локальных пакетов. Не отключайте проверку ABI ядра.
 
 ### Переход со старого объединённого пакета
 

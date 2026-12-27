@@ -101,35 +101,8 @@ logread -e yumebox
 
 旧配置位于 `/etc/yumebox/profile.yaml`，多配置库和活动项索引保存在 `/etc/yumebox/profiles/`，运行副本为 `/var/run/yumebox/config.yaml`。无效上传不会替换已保存的有效配置。运行目录和内核下载的缓存会在重启后清空，请确保配置引用的外部资源届时仍可访问。
 
-## 从源码构建
-
-在仓库根目录运行以下命令。ARM64 将两处 `amd64` 换成 `arm64`。
-
-```sh
-python3 scripts/build.py openwrt
-python3 scripts/build.py openwrt-mihomo-amd64
-python3 scripts/openwrt.py amd64
-```
-
-将整个 `openwrt/` 目录作为本地 feed 链接到对应的 OpenWrt SDK，保留生成的 `dist/`，并启用 LuCI feed。依次编译上表中的四个包。具体步骤见 [OpenWrt packages](https://github.com/YumeYucca/YumeBox/blob/Moe/.github/workflows/openwrt.yml)。
-
-## 架构与发布
+## 支持的架构
 
 OpenWrt 包只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihomo/releases)提供的 CPU 和浮点规格，仍从与 Desktop 相同的固定源码版本编译。[架构表](https://github.com/YumeYucca/YumeBox/blob/Moe/scripts/ci/openwrt_targets.py)将 29 个包架构映射到 10 种内核构建参数，覆盖 x86、x86_64、ARMv5 至 ARMv7、ARM64、32 位 MIPS 大小端、LoongArch64 和 RISC-V 64。OpenWrt 的 MIPS64 目标使用软浮点，Mihomo 官方仅发布硬浮点版本，因此暂不提供 MIPS64 包。
 
 共 82 个发行目标，24.10 有 28 个，25.12 和 SNAPSHOT 各 27 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。
-
-每次 CI 选中 OpenWrt（PR、Nightly、正式版或手动运行 **OpenWrt packages**），都构建全部 82 个目标。SDK 任务最多并行 32 个；实际并发受 GitHub runner 配额限制。每个 SDK 生成四包、索引和 SHA256SUMS。Nightly 滚动替换离线包，只有正式版签署校验清单并可更新原生软件源。
-
-首次上线前，在可信环境生成并备份两套长期密钥。以下命令仅用于首次配置，私钥不要放入仓库。
-
-```sh
-umask 077
-usign -G -s key-build -p key-build.pub
-openssl genrsa -out private-key.pem 4096
-```
-
-1. 在 GitHub 创建仅允许 `Moe` 分支的 `openwrt-signing` 环境，将三个文件的完整文本分别保存为 `OPENWRT_USIGN_KEY`、`OPENWRT_USIGN_PUB` 和 `OPENWRT_APK_KEY`。APK 公钥由发布任务导出。
-2. 在 `Moe` 上手动运行 **OpenWrt packages** 并勾选 `sign`，可下载 `openwrt-feed` 构件检查完整签名源。手动打包不会发布或修改 Release。
-3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，按[发布说明](/maintainers/release)更新版本后运行 **Release** 的 `stable` 选项。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
-4. 设备通过 `https://update.yumebox.yumeyuka.moe/openwrt/stable` 读取签名索引和安装包；Worker 重定向到对应的正式版附件。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。CI 不会覆盖已发布的正式版。

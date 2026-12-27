@@ -7,6 +7,7 @@ icon: terminal
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
+import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 ## Android
 
@@ -65,14 +66,18 @@ After installation, open **Services → YumeBox** in LuCI, import a profile, and
 ### Install offline
 
 1. On the router, run `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"`, then [download the matching bundle](/en/guide/download#openwrt). Allow at least 150 MiB of space and prepare the firmware dependencies beforehand.
-2. For a stable bundle, [verify the release checksums (Chinese)](/maintainers/release#产物和签名) on your computer before copying the archive to an empty directory on the router. In that directory, run:
+2. For a stable bundle, download `yumebox-archive-key.asc`, `SHA256SUMS.asc`, and `SHA256SUMS` from the same release into the directory containing the archive. Use `gpg --show-keys --fingerprint yumebox-archive-key.asc` to confirm it contains one primary key with the fingerprint `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2`. Verify the signature and the archive from that directory:
+
+   <VerifyRelease />
+
+3. Confirm the archive itself is reported as `OK`, then copy it to an empty directory on the router and run:
 
    ```sh
    tar -xzf YumeBox-openwrt-*.tar.gz &&
      sha256sum -c SHA256SUMS
    ```
 
-3. After the checks pass, run `opkg install ./*.ipk` on 24.10, or `apk add --allow-untrusted ./*.apk` on 25.12 and SNAPSHOT. Use `--allow-untrusted` only for these verified local packages. Do not bypass kernel ABI checks.
+4. After the checks pass, run `opkg install ./*.ipk` on 24.10, or `apk add --allow-untrusted ./*.apk` on 25.12 and SNAPSHOT. Use `--allow-untrusted` only for these verified local packages. Do not bypass kernel ABI checks.
 
 ### Migrate the old combined package
 
