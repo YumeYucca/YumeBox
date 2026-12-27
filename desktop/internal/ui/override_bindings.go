@@ -16,7 +16,23 @@ import (
 type overrideBindingDraft struct {
 	profileID string
 	name      string
-	chain     *Signal[[]model.OverrideBinding]
+	rows      *Signal[[]overrideBindingRow]
+}
+
+type overrideBindingRow struct {
+	overrideChoice
+	enabled  *Signal[bool]
+	attached bool
+}
+
+func (d *overrideBindingDraft) bindings() []model.OverrideBinding {
+	var chain []model.OverrideBinding
+	for _, row := range d.rows.Peek() {
+		if row.attached || row.enabled.Peek() {
+			chain = append(chain, model.OverrideBinding{ID: row.id, Enabled: row.enabled.Peek()})
+		}
+	}
+	return chain
 }
 
 type overrideChoice struct {
@@ -38,11 +54,28 @@ func (a *workspace) overrideChoices(library *model.OverrideLibrary) []overrideCh
 }
 
 func (a *workspace) openOverrideBindings(p model.Profile) {
-	bindings := a.cfg.Peek().OverrideLibrary.Bindings(p.ID)
+	library := a.cfg.Peek().OverrideLibrary
+	choices := a.overrideChoices(library)
+	available := make(map[string]overrideChoice, len(choices))
+	for _, choice := range choices {
+		available[choice.id] = choice
+	}
+	rows := make([]overrideBindingRow, 0, len(choices))
+	for _, binding := range library.Bindings(p.ID) {
+		choice, ok := available[binding.ID]
+		if !ok {
+			continue
+		}
+		rows = append(rows, overrideBindingRow{choice, NewSignal(binding.Enabled), true})
+		delete(available, binding.ID)
+	}
+	for _, choice := range choices {
+		if _, ok := available[choice.id]; ok {
+			rows = append(rows, overrideBindingRow{choice, NewSignal(false), false})
+		}
+	}
 	a.overrideDraft.Set(&overrideBindingDraft{
-		profileID: p.ID,
-		name:      p.Name,
-		chain:     NewSignalFunc(slices.Clone(bindings), slices.Equal[[]model.OverrideBinding]),
+		profileID: p.ID, name: p.Name, rows: NewSignalFunc(rows, slices.Equal),
 	})
 	a.overrideDialogOpen.Set(true)
 }
@@ -73,19 +106,19 @@ func (a *workspace) overrideBindingDialog(pal *palette) {
 			if draft == nil {
 				return
 			}
-			ui.Row().Style(s.NoShrink(true), s.Padding(18, 16, 10, 22), s.Align(s.Center), s.Gap(8)).Children(func() {
-				workspaceTitle(pal, title).Style(s.Grow(1))
+			ui.Row().Style(s.NoShrink(true), s.Padding(18, 16, 14, 22), s.Align(s.Center), s.Gap(12)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+					workspaceTitle(pal, title)
+					ui.Text(draft.name).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+				})
 				roundAction(pal, "profile-overrides-close", "x", a.tr("关闭")).Disabled(locked).
 					OnClick(func() { a.overrideDialogOpen.Set(false) })
 			})
-			ui.ScrollView().Key("profile-overrides-list").Style(s.MinHeight(0), s.MinWidth(0)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 22, 12, 22), s.Gap(10)).Children(func() {
-					ui.Text(draft.name).Style(s.TextColor(pal.textMuted))
-					ui.Text(a.tr("已启用的覆写按列表顺序执行。")).Style(s.TextColor(pal.textMuted))
-					ui.Show(func() bool { return strings.TrimSpace(a.cfg.Get().DefaultOverride) != "" }, func() {
-						ui.Text(a.tr("全局默认覆写先于此列表执行。")).Style(s.TextColor(pal.textMuted))
-					})
-					a.overrideBindingRows(pal, draft, locked)
+			a.overrideBindingRows(pal, draft, locked)
+			ui.Column().Style(s.NoShrink(true), s.Padding(10, 22, 6, 22), s.Gap(3), s.TextColor(pal.textMuted), s.FontSize(fontPx(12))).Children(func() {
+				ui.Text(a.tr("拖动调整顺序，仅执行已启用的覆写。"))
+				ui.Show(func() bool { return strings.TrimSpace(a.cfg.Get().DefaultOverride) != "" }, func() {
+					ui.Text(a.tr("全局默认覆写先于此列表执行。"))
 				})
 			})
 			ui.Dynamic(func() {
@@ -99,11 +132,12 @@ func (a *workspace) overrideBindingDialog(pal *palette) {
 				ui.Button(a.tr("取消")).Disabled(locked).OnClick(func() { a.overrideDialogOpen.Set(false) })
 				primaryBtn("profile-overrides-save", a.tr("保存"), pal).Disabled(locked).OnClick(func() {
 					library := a.cfg.Peek().OverrideLibrary
-					if slices.Equal(library.Bindings(draft.profileID), draft.chain.Peek()) {
+					chain := draft.bindings()
+					if slices.Equal(library.Bindings(draft.profileID), chain) {
 						a.overrideDialogOpen.Set(false)
 						return
 					}
-					a.changeOverrideLibrary(library.WithBindings(draft.profileID, draft.chain.Peek()), draft.profileID, nil,
+					a.changeOverrideLibrary(library.WithBindings(draft.profileID, chain), draft.profileID, nil,
 						func() { a.overrideDialogOpen.Set(false) })
 				})
 			})
@@ -112,75 +146,36 @@ func (a *workspace) overrideBindingDialog(pal *palette) {
 }
 
 func (a *workspace) overrideBindingRows(pal *palette, draft *overrideBindingDraft, locked func() bool) {
-	ui.Dynamic(func() {
-		chain := draft.chain.Get()
-		choices := a.overrideChoices(a.cfg.Get().OverrideLibrary)
-		attached := make(map[string]bool, len(chain))
-		for i, binding := range chain {
-			attached[binding.ID] = true
-			name := binding.ID
-			for _, choice := range choices {
-				if choice.id == binding.ID {
-					name = choice.name
-					break
-				}
+	height := max(62, fontPx(40)+22)
+	list := ui.List(draft.rows, func(row overrideBindingRow) string { return row.id }, func(row overrideBindingRow, state ui.ListRow) {
+		state.Element().OnClick(func() {
+			if !locked() {
+				row.enabled.Set(!row.enabled.Peek())
 			}
-			ui.Row().Style(s.MinWidth(0), s.Align(s.Center), s.Gap(5)).Children(func() {
-				toggle := ui.ButtonBase().Key("override-toggle-"+binding.ID).Role(ui.RoleCheckBox).Label(name).
-					Checked(func() bool { return binding.Enabled }).Disabled(locked).Style(
-					s.Grow(1), s.MinWidth(0), s.Height(34), s.Gap(6), s.Align(s.Center), s.Justify(s.Start),
-				).OnClick(func() {
-					rows := slices.Clone(draft.chain.Peek())
-					if index := bindingIndex(rows, binding.ID); index >= 0 {
-						rows[index].Enabled = !rows[index].Enabled
-						draft.chain.Set(rows)
-					}
-				})
-				toggle.Children(func() {
-					icon := "square"
-					if binding.Enabled {
-						icon = "check"
-					}
-					symbol(icon, 14)
-					ui.Text(name).Style(s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				})
-				move := func(offset int) {
-					rows := slices.Clone(draft.chain.Peek())
-					index := bindingIndex(rows, binding.ID)
-					target := index + offset
-					if index >= 0 && target >= 0 && target < len(rows) {
-						rows[index], rows[target] = rows[target], rows[index]
-						draft.chain.Set(rows)
-					}
+		})
+		ui.Row().Style(s.Height(height-4), s.Width(s.Fill), s.Align(s.Center), s.Gap(12),
+			s.Padding(0, 14), s.Radius(12), s.Background(pal.card),
+			s.When(row.enabled, s.Background(pal.rowSelected)), s.Hover(s.Background(pal.rowHover)),
+		).Children(func() {
+			ui.Box().Style(s.Width(14), s.Height(20), s.NoShrink(true), s.Cursor(s.CursorGrab)).Draw(func(p *ui.Painter, r ui.Rect) {
+				for i := range 6 {
+					x, y := r.X+3+float32(i%2)*6, r.Y+3+float32(i/2)*6
+					p.Fill(ui.Rect{X: x, Y: y, W: 3, H: 3}, pal.textFaint, 1.5)
 				}
-				roundAction(pal, "override-up-"+binding.ID, "chevron-up", a.tr("上移")).Disabled(
-					func() bool { return i == 0 || locked() }).OnClick(func() { move(-1) })
-				roundAction(pal, "override-down-"+binding.ID, "chevron-down", a.tr("下移")).Disabled(
-					func() bool { return i == len(chain)-1 || locked() }).OnClick(func() { move(1) })
-				roundAction(pal, "override-remove-"+binding.ID, "x", a.tr("移除")).Disabled(locked).OnClick(func() {
-					rows := slices.Clone(draft.chain.Peek())
-					draft.chain.Set(slices.DeleteFunc(rows, func(row model.OverrideBinding) bool { return row.ID == binding.ID }))
-				})
 			})
-		}
-		for _, choice := range choices {
-			if attached[choice.id] {
-				continue
-			}
-			ui.Row().Style(s.MinWidth(0), s.Align(s.Center), s.Gap(8)).Children(func() {
-				ui.Text(choice.name).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				ui.Button(a.tr("添加")).Key("override-add-" + choice.id).Disabled(locked).OnClick(func() {
-					// Android attaches entries disabled until explicitly checked.
-					rows := draft.chain.Peek()
-					if bindingIndex(rows, choice.id) < 0 {
-						draft.chain.Set(append(slices.Clone(rows), model.OverrideBinding{ID: choice.id}))
-					}
-				})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+				ui.Text(row.name).Style(s.FontSize(fontPx(14)), s.FontWeight(600), s.TextColor(pal.text),
+					s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+				ui.Text(a.overrideCaption(row.overrideChoice)).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
+					s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 			})
+			SettingSwitch("override-toggle-"+row.id, row.name, row.enabled.Get, row.enabled.Set).Disabled(locked)
+		})
+	})
+	list.RowHeight(height).MoveAnimation(navMotion).Reorder(func(rows []int, to int) {
+		if !locked() {
+			draft.rows.Set(ui.MoveItems(draft.rows.Peek(), rows, to))
 		}
 	})
-}
-
-func bindingIndex(rows []model.OverrideBinding, id string) int {
-	return slices.IndexFunc(rows, func(row model.OverrideBinding) bool { return row.ID == id })
+	list.Element.Key("profile-overrides-list").Style(s.MinHeight(0), s.Margin(0, 16), s.MaxHeight(height*7)).Disabled(locked)
 }

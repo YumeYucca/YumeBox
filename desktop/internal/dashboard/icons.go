@@ -101,6 +101,7 @@ func init() {
 		"download":         lucide.Download(),
 		"plus":             lucide.Plus(),
 		"edit":             lucide.Pencil(),
+		"eye":              lucide.Eye(),
 		"delete":           lucide.Trash2(),
 		"search":           lucide.Search(),
 		"globe":            lucide.Globe(),

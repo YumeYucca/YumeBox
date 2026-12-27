@@ -18,33 +18,42 @@
 package dashboard
 
 import (
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
 
 func ProfileToolbar(pal *Palette, tr func(string) string, input *ui.Signal[string], layout ui.Reader[Layout], submit, button func()) {
+	ImportToolbar(pal, tr, input, layout, "subscription-url", "粘贴订阅链接", "订阅链接", submit, button)
+}
+
+func ImportToolbar(pal *Palette, tr func(string) string, input *ui.Signal[string], layout ui.Reader[Layout], key, placeholder, short string, submit, button func()) {
 	ui.Spacer()
 	ui.Row().Style(s.Gap(ToolbarGap), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		ToolbarInput(pal, "subscription-url", input, func() float32 {
+		ToolbarInput(pal, key, input, func() float32 {
 			d := layout.Get()
 			return min(280, max(52, d.Tools-d.Tab-ToolbarGap))
 		}, toolbarH, InputOptions{
-			Icon: Symbols["link"], Placeholder: tr("粘贴订阅链接"), Short: tr("订阅链接"), Minimal: "URL", Clear: tr("清空"), Submit: submit,
+			Icon: Symbols["link"], Placeholder: tr(placeholder), Short: tr(short), Minimal: "URL", Clear: tr("清空"), Submit: submit,
 		})
 		ui.Dynamic(button)
 	})
 }
 
 func ImportButton(pal *Palette, tr func(string) string, input *ui.Signal[string], width func() float32, blocked func(bool) func() bool, submit func()) {
+	FileImportButton(pal, tr, input, width, "profile-import", "打开本地配置", "导入远程配置", blocked, submit)
+}
+
+func FileImportButton(pal *Palette, tr func(string) string, input *ui.Signal[string], width func() float32, key, localHint, remoteHint string, blocked func(bool) func() bool, submit func()) {
 	ui.DynamicOn(func() bool { return strings.TrimSpace(input.Get()) != "" }, func(remote bool) {
-		icon, hint := "folder", "打开本地配置"
+		icon, hint := "folder", localHint
 		if remote {
-			icon, hint = "download", "导入远程配置"
+			icon, hint = "download", remoteHint
 		}
 		title := tr("导入")
-		ui.ButtonBase().Key("profile-import").Label(title).Tooltip(tr(hint)).Style(
+		ui.ButtonBase().Key(key).Label(title).Tooltip(tr(hint)).Style(
 			s.Width(width), s.Height(toolbarH), s.Radius(toolbarH/2), s.Gap(5), s.Padding(0, 8), pal.toolButton(),
 		).Disabled(blocked(remote)).OnClick(submit).Children(func() {
 			Symbol(icon, 16)

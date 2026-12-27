@@ -4,6 +4,9 @@
 package override
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -46,6 +49,42 @@ func TestOverrideImportUsesPackagedParser(t *testing.T) {
 	} {
 		if err := CheckNative(t.Context(), assets, []Input{invalid}); err == nil {
 			t.Fatalf("packaged parser accepted invalid %s", invalid.Ext)
+		}
+	}
+}
+
+func TestOverrideURLImport(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/link":
+			http.Redirect(w, r, "/dns.YML?key=hidden", http.StatusFound)
+		case "/dns.YML":
+			io.WriteString(w, "dns: {enable: true}")
+		case "/attachment":
+			w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''test%20script.js")
+			io.WriteString(w, "function main(p) {return p}")
+		case "/source":
+			io.WriteString(w, "const main=p=>p;")
+		case "/bad.yaml":
+			io.WriteString(w, "<html>invalid</html>")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	for _, sample := range []struct{ source, name, ext string }{
+		{"/link", "dns.YML", "yaml"},
+		{"/attachment", "test script.js", "js"},
+		{"/source", "source.js", "js"},
+	} {
+		file, err := ImportURL(t.Context(), server.URL+sample.source)
+		if err != nil || file.Name != sample.name || file.Ext != sample.ext || file.ID == "" {
+			t.Fatalf("import %q = %+v, %v", sample.source, file, err)
+		}
+	}
+	for _, source := range []string{"file:///rules.yaml", "https://user@example.invalid/", server.URL + "/missing", server.URL + "/bad.yaml"} {
+		if _, err := ImportURL(t.Context(), source); err == nil {
+			t.Fatalf("accepted %s", source)
 		}
 	}
 }

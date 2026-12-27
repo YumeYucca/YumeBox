@@ -1,4 +1,12 @@
 {
+  "粘贴覆写链接": "Paste override URL",
+  "覆写链接": "Override URL",
+  "打开本地覆写": "Open local override",
+  "导入远程覆写": "Import remote override",
+  "覆写链接无效": "Invalid override URL",
+  "覆写下载失败，请检查地址和网络": "Couldn’t download the override. Check the URL and your connection.",
+  "当前覆写有未保存的修改": "This override has unsaved changes",
+  "拖动调整顺序，仅执行已启用的覆写。": "Drag to reorder. Only enabled overrides run.",
   "查看覆写": "View override",
   "覆写必须是单个 YAML 映射": "An override must be a single YAML mapping",
   "配置覆写": "Profile overrides",

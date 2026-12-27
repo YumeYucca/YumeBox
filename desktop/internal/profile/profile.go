@@ -78,25 +78,7 @@ func Fetch(ctx context.Context, p Profile) (Profile, error) {
 	if err != nil {
 		return p, errors.New("订阅地址无效")
 	}
-	req.Header.Set("User-Agent", UserAgent)
-	client := &http.Client{
-		Timeout: 45 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 6 || req.URL.User != nil {
-				return errors.New("订阅重定向次数过多或地址无效")
-			}
-			if req.URL.Scheme != "https" && req.URL.Scheme != "http" {
-				return errors.New("订阅重定向协议无效")
-			}
-			for _, prev := range via {
-				if prev.URL.Scheme == "https" && req.URL.Scheme != "https" {
-					return errors.New("禁止从 HTTPS 重定向到 HTTP")
-				}
-			}
-			return nil
-		},
-	}
-	response, err := client.Do(req)
+	response, err := Download(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return p, ctx.Err()
@@ -158,4 +140,28 @@ func Fetch(ctx context.Context, p Profile) (Profile, error) {
 		}
 	}
 	return p, nil
+}
+
+// Download uses the same redirect policy and timeout for profile and override imports.
+// The caller owns the response body.
+func Download(req *http.Request) (*http.Response, error) {
+	req.Header.Set("User-Agent", UserAgent)
+	client := &http.Client{
+		Timeout: 45 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 6 || req.URL.User != nil {
+				return errors.New("订阅重定向次数过多或地址无效")
+			}
+			if req.URL.Scheme != "https" && req.URL.Scheme != "http" {
+				return errors.New("订阅重定向协议无效")
+			}
+			for _, prev := range via {
+				if prev.URL.Scheme == "https" && req.URL.Scheme != "https" {
+					return errors.New("禁止从 HTTPS 重定向到 HTTP")
+				}
+			}
+			return nil
+		},
+	}
+	return client.Do(req)
 }

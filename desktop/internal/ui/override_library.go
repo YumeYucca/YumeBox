@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	secretsvc "github.com/YumeYucca/YumeBox/desktop/internal/features/secrets"
@@ -22,9 +23,17 @@ func overrideType(ext string) string {
 	return "YAML"
 }
 
-func (a *workspace) viewOverride(choice overrideChoice, selectFile func(*model.OverrideFile)) {
+func (a *workspace) viewOverride(choice overrideChoice) {
+	if w := a.overrideWindows.Peek()[choice.id]; w != nil {
+		focusCodeWindow(w)
+		return
+	}
+	if choice.id == "" {
+		a.openOverrideFile(model.OverrideFile{Name: choice.name, Ext: "yaml", Content: a.cfg.Peek().DefaultOverride})
+		return
+	}
 	if file, ok := a.cfg.Peek().OverrideLibrary.Find(choice.id); ok {
-		selectFile(&file)
+		a.openOverrideFile(file)
 		return
 	}
 	for _, builtin := range override.BuiltIns() {
@@ -36,33 +45,49 @@ func (a *workspace) viewOverride(choice overrideChoice, selectFile func(*model.O
 			a.problem.Set(err.Error())
 			return
 		}
-		selectFile(&model.OverrideFile{ID: builtin.ID, Name: choice.name, Ext: builtin.Ext, Content: content})
+		a.openOverrideFile(model.OverrideFile{ID: builtin.ID, Name: choice.name, Ext: builtin.Ext, Content: content})
 		return
 	}
 }
 
-func (a *workspace) importOverrides(selectFile func(*model.OverrideFile)) {
+func (a *workspace) importOverrides() {
+	source := strings.TrimSpace(a.overrideURL.Peek())
 	library := a.cfg.Peek().OverrideLibrary
 	title := a.tr("导入覆写")
 	parent := a.win.Load()
-	a.run(runtimeChange|dialogTask, "导入覆写", func(ctx context.Context) (completion, error) {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent: parent, Title: title, Multiple: true,
-			Filters: []mygo.FileFilter{{Name: "YAML / JavaScript", Extensions: []string{"yaml", "yml", "js"}}},
-		})
-		if err != nil || len(paths) == 0 {
-			return nil, err
-		}
-		files := make([]model.OverrideFile, 0, len(paths))
-		for _, path := range paths {
-			file, err := override.Import(path)
+	scope := runtimeChange
+	if source == "" {
+		scope |= dialogTask
+	}
+	a.problem.Set("")
+	a.run(scope, "导入覆写", func(ctx context.Context) (completion, error) {
+		var files []model.OverrideFile
+		if source != "" {
+			file, err := override.ImportURL(ctx, source)
 			if err != nil {
 				return nil, err
 			}
+			files = append(files, file)
+		} else {
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+				Parent: parent, Title: title, Multiple: true,
+				Filters: []mygo.FileFilter{{Name: "YAML / JavaScript", Extensions: []string{"yaml", "yml", "js"}}},
+			})
+			if err != nil || len(paths) == 0 {
+				return nil, err
+			}
+			for _, path := range paths {
+				file, err := override.Import(path)
+				if err != nil {
+					return nil, err
+				}
+				files = append(files, file)
+			}
+		}
+		for _, file := range files {
 			if err := a.checkOverrideFile(ctx, file); err != nil {
 				return nil, err
 			}
-			files = append(files, file)
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -73,7 +98,10 @@ func (a *workspace) importOverrides(selectFile func(*model.OverrideFile)) {
 		}
 		return func() {
 			a.publishOverrideLibrary(next)
-			selectFile(&files[0])
+			if strings.TrimSpace(a.overrideURL.Peek()) == source {
+				a.overrideURL.Set("")
+			}
+			a.openOverrideFile(files[0])
 		}, nil
 	})
 }

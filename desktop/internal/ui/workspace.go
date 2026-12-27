@@ -20,7 +20,7 @@ package ui
 import (
 	"context"
 	"fmt"
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"maps"
 	"os"
 	"slices"
 	"sync"
@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/kernels"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/providers"
@@ -100,8 +101,8 @@ type workspace struct {
 	profileDialogOpen    *Signal[bool]
 	overrideDialogOpen   *Signal[bool]
 	overrideDraft        *Signal[*overrideBindingDraft]
-	overrideEditorOpen   *Signal[bool]
-	overrideEditor       *Signal[*model.OverrideFile]
+	overrideURL          *Signal[string]
+	overrideWindows      *Signal[map[string]*mygo.Window]
 	overrideAssets       string
 	controllerGen        uint64
 	scrolls              pageScrolls
@@ -182,6 +183,9 @@ func newMonitor(cfg model.Settings) *monitor {
 // integrations only after the platform has prepared them.
 func newDashboardWorkspace(ctx context.Context, cfg model.Settings, session *session, page *Signal[string], metrics *Signal[*traffic.Metrics]) *workspace {
 	return &workspace{
+		overrideURL:     NewSignal(""),
+		overrideWindows: NewSignalFunc(make(map[string]*mygo.Window), maps.Equal),
+
 		background:    ctx,
 		cfg:           NewSignal(cfg),
 		session:       session,
@@ -308,8 +312,6 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	a.profileDialogOpen = NewSignal(false)
 	a.overrideDialogOpen = NewSignal(false)
 	a.overrideDraft = NewSignal[*overrideBindingDraft](nil)
-	a.overrideEditorOpen = NewSignal(false)
-	a.overrideEditor = NewSignal[*model.OverrideFile](nil)
 	a.overrideAssets = assets
 	a.kernelList = NewSignalFunc([]model.KernelInfo(nil), slices.Equal)
 	a.kernelProgress = NewSignal(kernelDownloadState{})
@@ -342,6 +344,13 @@ func (a *workspace) update(fn func()) {
 		}
 		if a.editWin != nil && !a.editWin.IsDestroyed() {
 			a.editWin.Update(func() {})
+		}
+		if a.overrideWindows != nil {
+			for _, w := range a.overrideWindows.Peek() {
+				if !w.IsDestroyed() {
+					w.Update(func() {})
+				}
+			}
 		}
 		if a.settings.pacWin != nil && !a.settings.pacWin.IsDestroyed() {
 			a.settings.pacWin.Update(func() {})

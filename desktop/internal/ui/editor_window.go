@@ -56,8 +56,11 @@ func (a *workspace) openEditor(d *draft) {
 }
 
 func (a *workspace) focusEditor() {
-	w := a.editWin
-	if w == nil {
+	focusCodeWindow(a.editWin)
+}
+
+func focusCodeWindow(w *mygo.Window) {
+	if w == nil || w.IsDestroyed() {
 		return
 	}
 	if w.IsMinimized() {
@@ -95,12 +98,18 @@ func (a *workspace) codeWindow(opts mygo.WindowOptions, feedbackScope taskScope,
 }
 
 func (a *workspace) codeHeader(pal *palette, title string, scope taskScope, save func()) {
+	a.editorHeader(pal, title, scope, save, nil)
+}
+
+func (a *workspace) editorHeader(pal *palette, title string, scope taskScope, save, actions func()) {
 	layout := a.dashboardLayout()
-	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
-		if a.activeJob(scope) == nil {
-			save()
-		}
-	})
+	if save != nil {
+		ui.Shortcut(ui.Cmd, ui.KeyS, func() {
+			if a.activeJob(scope) == nil {
+				save()
+			}
+		})
+	}
 	ui.Row().Style(
 		s.NoShrink(true), s.Height(headerH), s.Align(s.Center), s.Gap(8),
 		s.Padding(func() s.Edges {
@@ -109,6 +118,12 @@ func (a *workspace) codeHeader(pal *palette, title string, scope taskScope, save
 		}),
 	).DragWindow().Children(func() {
 		ui.Text(title).Style(s.FontSize(fontPx(16)), s.FontWeight(650), s.TextColor(pal.text), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+		if actions != nil {
+			actions()
+		}
+		if save == nil {
+			return
+		}
 		saveLabel := a.tr("保存")
 		ui.ButtonBase().Key("editor-save").Label(saveLabel).Tooltip(saveLabel).Style(
 			s.Height(toolbarH), s.Radius(toolbarH/2), s.Padding(0, 12), s.Gap(5), s.NoShrink(true), pal.toolButton(),
