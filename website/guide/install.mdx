@@ -17,13 +17,13 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
 
 [下载 Windows 安装包](/download?channel=nightly#windows)，选择 x64 或 ARM64，运行 `EXE` 按提示安装。便携版在[下载列表](/guide/download?channel=nightly#windows)，解压整个 `ZIP` 后打开 `YumeBox.exe`。
 
-<Accordion title="备选：用 PowerShell 一键安装">
-  退出 YumeBox，在 PowerShell 里执行以下命令。脚本会选对架构，校验安装包，再为当前用户安装。
+### 备选：用 PowerShell 一键安装
 
-  <InstallWindows />
+退出 YumeBox，在 PowerShell 里执行以下命令。脚本会选对架构，校验安装包，再为当前用户安装。
 
-  正式版提供 Windows 安装包后，去掉 `-Nightly` 即可安装正式版。
-</Accordion>
+<InstallWindows />
+
+正式版提供 Windows 安装包后，去掉 `-Nightly` 即可安装正式版。
 
 ## macOS
 
@@ -35,13 +35,13 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
 
 需要 GTK 4.14+ 和 WebKitGTK 6.0；启用特权服务还需要 systemd 和 polkit。
 
-<Accordion title="备选：在终端一键安装">
-  以普通用户运行。脚本会校验安装包，按系统选择 `DEB`、`RPM` 或 `AppImage`。如果装的是 AppImage，运行 `~/.local/bin/YumeBox.AppImage`。
+### 备选：在终端一键安装
 
-  <InstallUnix />
+以普通用户运行。脚本会校验安装包，按系统选择 `DEB`、`RPM` 或 `AppImage`。如果装的是 AppImage，运行 `~/.local/bin/YumeBox.AppImage`。
 
-  正式版提供 Linux 安装包后，去掉 `--nightly` 即可安装正式版。
-</Accordion>
+<InstallUnix />
+
+正式版提供 Linux 安装包后，去掉 `--nightly` 即可安装正式版。
 
 ## Web
 

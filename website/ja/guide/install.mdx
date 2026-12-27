@@ -17,13 +17,13 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
 
 [Windows 版をダウンロード](/ja/download?channel=nightly#windows)します。x64 または ARM64 の `EXE` を実行してください。ポータブル版は[ダウンロード一覧](/ja/guide/download?channel=nightly#windows)から `ZIP` を取得し、すべて展開してから `YumeBox.exe` を開きます。
 
-<Accordion title="別の方法：PowerShell で一括インストール">
-  YumeBox を終了してから PowerShell で実行します。アーキテクチャに合うファイルを選択して検証し、現在のユーザーにインストールします。
+### 別の方法：PowerShell で一括インストール
 
-  <InstallWindows />
+YumeBox を終了してから PowerShell で実行します。アーキテクチャに合うファイルを選択して検証し、現在のユーザーにインストールします。
 
-  安定版に Windows 用インストーラーが追加されたら、`-Nightly` を外すと安定版をインストールできます。
-</Accordion>
+<InstallWindows />
+
+安定版に Windows 用インストーラーが追加されたら、`-Nightly` を外すと安定版をインストールできます。
 
 ## macOS
 
@@ -35,13 +35,13 @@ Apple シリコンまたは Intel に合う [macOS 版をダウンロード](/ja
 
 GTK 4.14 以上と WebKitGTK 6.0 が必要です。特権サービスを使う場合は systemd と polkit も必要です。
 
-<Accordion title="別の方法：ターミナルで一括インストール">
-  一般ユーザーで実行します。環境に合う `DEB`、`RPM`、`AppImage` を検証してインストールします。AppImage は `~/.local/bin/YumeBox.AppImage` から起動します。
+### 別の方法：ターミナルで一括インストール
 
-  <InstallUnix />
+一般ユーザーで実行します。環境に合う `DEB`、`RPM`、`AppImage` を検証してインストールします。AppImage は `~/.local/bin/YumeBox.AppImage` から起動します。
 
-  安定版に Linux 用パッケージが追加されたら、`--nightly` を外すと安定版をインストールできます。
-</Accordion>
+<InstallUnix />
+
+安定版に Linux 用パッケージが追加されたら、`--nightly` を外すと安定版をインストールできます。
 
 ## Web
 

@@ -17,13 +17,13 @@ To update, install a newer APK with the same signature over the existing app.
 
 [Download the Windows installer](/en/download?channel=nightly#windows) for x64 or ARM64 and run the `EXE`. For the portable version, get the `ZIP` from the [download list](/en/guide/download?channel=nightly#windows). Extract it before opening `YumeBox.exe`.
 
-<Accordion title="Alternative: one-command install with PowerShell">
-  Quit YumeBox and run this in PowerShell. The script selects the architecture, verifies the installer, and installs for the current user.
+### Alternative: one-command install with PowerShell
 
-  <InstallWindows />
+Quit YumeBox and run this in PowerShell. The script selects the architecture, verifies the installer, and installs for the current user.
 
-  Omit `-Nightly` once the stable release includes a Windows installer.
-</Accordion>
+<InstallWindows />
+
+Omit `-Nightly` once the stable release includes a Windows installer.
 
 ## macOS
 
@@ -35,13 +35,13 @@ To update, install a newer APK with the same signature over the existing app.
 
 You need GTK 4.14+ and WebKitGTK 6.0. The privileged service also needs systemd and polkit.
 
-<Accordion title="Alternative: one-command install from a terminal">
-  Run this as your regular user. The script verifies and installs the matching `DEB`, `RPM`, or `AppImage`. If it installs an AppImage, launch `~/.local/bin/YumeBox.AppImage`.
+### Alternative: one-command install from a terminal
 
-  <InstallUnix />
+Run this as your regular user. The script verifies and installs the matching `DEB`, `RPM`, or `AppImage`. If it installs an AppImage, launch `~/.local/bin/YumeBox.AppImage`.
 
-  Omit `--nightly` once the stable release includes a Linux package.
-</Accordion>
+<InstallUnix />
+
+Omit `--nightly` once the stable release includes a Linux package.
 
 ## Web
 
