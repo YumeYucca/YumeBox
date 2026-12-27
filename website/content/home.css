@@ -1189,18 +1189,12 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 .yb-catalog section h2 { margin-block: 1.5rem .5rem; }
 .yb-catalog section h3 { margin-block: 1.25rem .25rem; font-size: 1rem; }
 
-.yb-catalog .yb-catalog-tabs[role="tablist"] {
-  width: 100%;
-  justify-content: space-between;
-}
-
 .yb-catalog table {
   display: table;
   width: 100%;
   table-layout: fixed;
   margin-block: .25rem 1rem;
   font-size: 14px;
-  font-variant-numeric: tabular-nums;
 }
 
 .yb-catalog table :is(th, td) {
@@ -1214,7 +1208,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 
 .yb-catalog table tr > :first-child { width: 48%; text-align: left; }
 .yb-catalog tbody th { font-weight: 500; }
-.yb-catalog tbody td:nth-child(2) { opacity: .72; white-space: nowrap; }
 .yb-catalog table a { text-underline-offset: 3px; }
 @media (max-width: 480px) {
   .yb-catalog table { font-size: 13px; }

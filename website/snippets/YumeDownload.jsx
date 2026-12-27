@@ -55,13 +55,12 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     function readChannel() {
       const params = new URLSearchParams(window.location.search);
       const tag = params.get("tag");
-      setTarget(params.get("channel") === "nightly" || (tables && window.location.hash === "#nightly")
-        ? "pre-release" : /^v\d+\.\d+\.\d+$/.test(tag) ? tag : "latest");
+      setTarget(params.get("channel") === "nightly" ? "pre-release" : /^v\d+\.\d+\.\d+$/.test(tag) ? tag : "latest");
     }
     readChannel();
     window.addEventListener("popstate", readChannel);
     return () => window.removeEventListener("popstate", readChannel);
-  }, [tables]);
+  }, []);
 
   function switchChannel(next) {
     window.history.pushState(null, "", "?channel=" + next + window.location.hash);
@@ -110,8 +109,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     if (!target) return null;
     return <DownloadTables copy={copy} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]} preferNightly={nightly}
-      stableBack={basePath + "/download" + (pinned ? query : "?channel=stable")}
-      nightlyBack={basePath + "/download?channel=nightly"}
+      back={basePath + "/download" + query}
       installGuide={installGuide} openwrtGuide={openwrtGuide} />;
   }
 
