@@ -19,8 +19,7 @@ package dashboard
 
 import (
 	"fmt"
-	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -31,36 +30,34 @@ import (
 // extraction from node names (ProxyNameFormat / ProxyDisplayPresentation),
 // protocol labels and the latency buckets used by NodeCard.
 
-var countryNameToCode = func() map[string]string {
-	out := make(map[string]string, 256)
+// Match at the first position with an alias, preferring the longest name
+// there ("中国香港" before "中国"). Only aliases with the same initial need
+// to be considered when mounting a virtualized node card.
+type countryAlias struct {
+	name []rune
+	code string
+}
+
+var countriesByInitial = func() map[rune][]countryAlias {
+	out := make(map[rune][]countryAlias)
 	for _, c := range countryAliases {
-		for _, name := range c.names {
-			out[strings.ToLower(name)] = c.code
+		for _, alias := range c.names {
+			name := []rune(strings.ToLower(alias))
+			out[name[0]] = append(out[name[0]], countryAlias{name, c.code})
 		}
 	}
+	for _, names := range out {
+		slices.SortFunc(names, func(a, b countryAlias) int { return len(b.name) - len(a.name) })
+	}
 	return out
 }()
 
-var countryCodes = func() map[string]bool {
-	out := make(map[string]bool, len(countryAliases))
+var countryCodes = func() map[[2]rune]string {
+	out := make(map[[2]rune]string, len(countryAliases))
 	for _, c := range countryAliases {
-		out[c.code] = true
+		out[[2]rune{rune(c.code[0]), rune(c.code[1])}] = c.code
 	}
 	return out
-}()
-
-var countryNameRegex = func() *regexp.Regexp {
-	names := make([]string, 0, len(countryNameToCode))
-	for name := range countryNameToCode {
-		names = append(names, name)
-	}
-	sort.SliceStable(names, func(i, j int) bool {
-		return len([]rune(names[i])) > len([]rune(names[j]))
-	})
-	for i, name := range names {
-		names[i] = regexp.QuoteMeta(name)
-	}
-	return regexp.MustCompile("(?i)" + strings.Join(names, "|"))
 }()
 
 type FlaggedName struct {
@@ -114,25 +111,32 @@ func ExtractName(raw string) FlaggedName {
 		}
 		return FlaggedName{code, display}
 	}
-	code := countryCodeFromName(name)
+	// The display name stays untouched. Reuse the flag scan's scratch
+	// runes so even case mappings that change UTF-8 width compare correctly.
+	for i, r := range runes {
+		runes[i] = unicode.ToLower(r)
+	}
+	code := countryCodeFromName(runes)
 	if code == "" {
-		code = countryCodeAbbreviation(name)
+		code = countryCodeAbbreviation(runes)
 	}
 	return FlaggedName{code, name}
 }
 
-func countryCodeFromName(name string) string {
-	match := countryNameRegex.FindString(name)
-	if match == "" {
-		return ""
+func countryCodeFromName(name []rune) string {
+	for i, r := range name {
+		for _, alias := range countriesByInitial[r] {
+			if len(name)-i >= len(alias.name) && slices.Equal(name[i:i+len(alias.name)], alias.name) {
+				return alias.code
+			}
+		}
 	}
-	return countryNameToCode[strings.ToLower(match)]
+	return ""
 }
 
 // Node numbers may follow the code directly ("HK01", "US-02"), but
 // letters inside a word such as "russia" must not match "US".
-func countryCodeAbbreviation(name string) string {
-	runes := []rune(name)
+func countryCodeAbbreviation(runes []rune) string {
 	isAlnum := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 	for i := 0; i+1 < len(runes); i++ {
 		if !unicode.IsLetter(runes[i]) || !unicode.IsLetter(runes[i+1]) {
@@ -144,8 +148,8 @@ func countryCodeAbbreviation(name string) string {
 		if i+2 < len(runes) && unicode.IsLetter(runes[i+2]) {
 			continue
 		}
-		code := strings.ToUpper(string(runes[i : i+2]))
-		if countryCodes[code] {
+		pair := [2]rune{unicode.ToUpper(runes[i]), unicode.ToUpper(runes[i+1])}
+		if code, ok := countryCodes[pair]; ok {
 			return code
 		}
 	}

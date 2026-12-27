@@ -153,6 +153,10 @@ func (a *workspace) connections(pal *palette, tab int) {
 		table.Children(func() {
 			ui.Dynamic(func() {
 				cols, tight, icons := columns.Get(), compact.Get(), showIcon.Get()
+				cells := make([]panel.ConnectionColumn, len(cols))
+				for i, field := range cols {
+					cells[i] = field.Column(st, tight)
+				}
 				header := max(33, fontPx(28))
 				ui.Dynamic(func() { a.connectionHeader(pal, cols, header, tight, icons) })
 				ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
@@ -175,8 +179,8 @@ func (a *workspace) connections(pal *palette, tab int) {
 								if icons {
 									glyph = func() { a.processGlyph(pal, c.Metadata.ProcessPath, max(16, fontPx(15))) }
 								}
-								for _, f := range cols {
-									panel.ConnectionCell(st, f, c, current, tight, glyph)
+								for _, cell := range cells {
+									cell.Render(c, current, glyph)
 								}
 							})
 						})

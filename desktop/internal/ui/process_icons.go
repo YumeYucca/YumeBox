@@ -97,12 +97,17 @@ func (a *workspace) loadProcessIcons() {
 
 func (a *workspace) processGlyph(pal *palette, path string, size float32) {
 	icon := a.processIcon(path)
+	style := s.Of(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(pal.textMuted))
+	if icon == nil {
+		// Remote paths never acquire an OS icon. Keep the placeholder in
+		// the same glyph atlas as the rest of the row.
+		ui.Icon(symbols["cpu"]).Style(style)
+		return
+	}
 	ui.Image(func() ui.ImageSource {
-		if icon != nil {
-			if bitmap := icon.Get(); bitmap != nil {
-				return bitmap
-			}
+		if bitmap := icon.Get(); bitmap != nil {
+			return bitmap
 		}
 		return symbols["cpu"]
-	}).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(pal.textMuted))
+	}).Style(style)
 }

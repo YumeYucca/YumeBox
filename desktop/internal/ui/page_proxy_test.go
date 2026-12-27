@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -25,6 +26,41 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/egoist/mygo/ui"
 )
+
+func TestProxyExpansionMountsCardsAsRowsAppear(t *testing.T) {
+	a := &workspace{
+		session: newSession("", ""), cfg: NewSignal(model.Settings{}),
+		layout: NewSignal("卡片"), order: NewSignal("原始顺序"), search: NewSignal(""),
+		browser: &browserHost{hideTimeout: NewSignal(false)},
+	}
+	a.latencyTests = newProxyTests(t.Context())
+	members := make([]proxy.Member, 600)
+	for i := range members {
+		members[i] = proxy.Member("JP " + strconv.Itoa(i))
+	}
+	a.data.Set(proxy.NewSnapshot("rule", map[string]proxy.Node{"Group": {Type: "Selector", All: members}}))
+	v := ui.NewTester(func() { a.proxies(paletteFor()) }, 390, 750)
+	defer v.Close()
+	if len(a.latencyTests.readings) != 2 {
+		t.Fatalf("mounted %d cards while folded", len(a.latencyTests.readings))
+	}
+	if err := v.Click("Group"); err != nil {
+		t.Fatal(err)
+	}
+	first := len(a.latencyTests.readings)
+	v.Advance(time.Second)
+	visible := len(a.latencyTests.readings)
+	if first >= visible || visible > 40 || !v.HasExactText("JP 4") {
+		t.Fatalf("cards at start=%d, after expansion=%d", first, visible)
+	}
+	if err := v.Click("Group"); err != nil {
+		t.Fatal(err)
+	}
+	v.Advance(time.Second)
+	if v.HasExactText("JP 4") {
+		t.Fatal("collapsed cards stayed mounted")
+	}
+}
 
 func TestProxyPageWithFixedAndExpandableGroups(t *testing.T) {
 	a := &workspace{

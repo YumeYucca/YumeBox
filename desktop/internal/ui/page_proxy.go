@@ -478,17 +478,27 @@ func (a *workspace) proxyColumn(pal *palette, state *proxy.Snapshot, groups []*p
 					ui.Text(a.tr("暂无节点")).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 5))
 					return
 				}
-				ui.Row().Style(s.Width(s.Fill), s.Height(height), s.NoShrink(true), s.Gap(layout.gap), s.Align(s.Stretch), s.Justify(s.Center)).Children(func() {
-					for col := range layout.columns {
-						cell := ui.Box().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
-						if !layout.list && a.browser == nil {
-							cell.Style(s.MaxWidth(max(proxyMaxWidth, fontPx(proxyMaxWidth))))
+				renderNodes := func() {
+					ui.Row().Style(s.Width(s.Fill), s.Height(height), s.NoShrink(true), s.Gap(layout.gap), s.Align(s.Stretch), s.Justify(s.Center)).Children(func() {
+						for col := range layout.columns {
+							cell := ui.Box().Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+							if !layout.list && a.browser == nil {
+								cell.Style(s.MaxWidth(max(proxyMaxWidth, fontPx(proxyMaxWidth))))
+							}
+							if i := row.first + col; i < len(group.members) {
+								cell.Children(func() { a.proxyNodeCard(pal, state, group.name, group.members[i], layout) })
+							}
 						}
-						if i := row.first + col; i < len(group.members) {
-							cell.Children(func() { a.proxyNodeCard(pal, state, group.name, group.members[i], layout) })
-						}
-					}
-				})
+					})
+				}
+				offset := (row.first - layout.limit) / layout.columns
+				if row.open && offset >= 0 && offset < group.animatedRows {
+					// The virtual list reserves a screen of zero-height rows
+					// during expansion. Only mount cards as their row appears.
+					ui.Show(func() bool { return group.reveal.Get() > float32(offset) }, renderNodes)
+				} else {
+					renderNodes()
+				}
 			})
 		})
 		list.EstimatedRowHeight(height + layout.gap)

@@ -101,28 +101,49 @@ func SameConnectionRows(previous, next []*connection.Record) bool {
 	})
 }
 
-func ConnectionCell(st Style, f ConnectionField, c *connection.Record, current func() *connection.Record, compact bool, glyph func()) {
-	cell := f.Layout(st, compact)
+// ConnectionColumn shares the immutable styles of a column across the
+// virtual rows mounted while scrolling or sorting.
+type ConnectionColumn struct {
+	ConnectionField
+	cell, text s.Attr
+}
+
+func (f ConnectionField) Column(st Style, compact bool) ConnectionColumn {
 	size := float32(13)
 	if compact && f.Numeric() {
 		size = 12
 	}
+	cell := f.Layout(st, compact)
 	text := s.Of(s.FontSize(st.Px(size)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+	switch {
+	case f.ID == connection.Process:
+		text = s.Of(text, s.FontWeight(500))
+	case f.Numeric():
+		text = s.Of(cell, text, s.TextAlign(s.End), s.FontFeatures("tnum"))
+	case f.ID == connection.Host:
+		text = s.Of(cell, text)
+	default:
+		text = s.Of(cell, text, s.TextColor(st.Muted))
+	}
+	return ConnectionColumn{ConnectionField: f, cell: cell, text: text}
+}
+
+func (f ConnectionColumn) Render(c *connection.Record, current func() *connection.Record, glyph func()) {
 	if f.Numeric() {
-		ui.Text(func() string { return f.Value(current()) }).Style(cell, text, s.TextAlign(s.End), s.FontFeatures("tnum")).TooltipTruncated()
+		ui.Text(func() string { return f.Value(current()) }).Style(f.text).TooltipTruncated()
 		return
 	}
 	value := f.Value(c)
 	if f.ID == connection.Process {
 		if value == "" {
-			ui.Box().Style(cell)
+			ui.Box().Style(f.cell)
 			return
 		}
-		ui.Row().Style(cell, s.Align(s.Center), s.Gap(7)).Children(func() {
+		ui.Row().Style(f.cell, s.Align(s.Center), s.Gap(7)).Children(func() {
 			if glyph != nil {
 				glyph()
 			}
-			name := ui.Text(value).Style(text, s.FontWeight(500))
+			name := ui.Text(value).Style(f.text)
 			if path := c.Metadata.ProcessPath; path != "" {
 				name.Tooltip(path)
 			} else {
@@ -134,10 +155,7 @@ func ConnectionCell(st Style, f ConnectionField, c *connection.Record, current f
 	if value == "" {
 		value = "—"
 	}
-	label := ui.Text(value).Style(cell, text).TooltipTruncated()
-	if f.ID != connection.Host {
-		label.Style(s.TextColor(st.Muted))
-	}
+	ui.Text(value).Style(f.text).TooltipTruncated()
 }
 
 type Field struct{ Label, Value string }

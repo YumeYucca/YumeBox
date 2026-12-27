@@ -28,18 +28,22 @@ import (
 
 // Keep the idle icon or reading in the layout while the gauge fades over it.
 func LatencyOverlay(idle ui.Element, running func() bool, size float32) {
-	showGauge := func() float32 {
-		if running() {
-			return 1
-		}
-		return 0
-	}
 	fade := ui.Animate(&ui.Transition{Opacity: true, Animation: navMotion})
-	idle.Style(s.Opacity(func() float32 { return 1 - showGauge() }), fade)
-	ui.Box().PassThrough(true).Style(
-		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0),
-		s.Align(s.Center), s.Justify(s.Center), s.Opacity(showGauge), fade,
-	).Children(func() { LatencyGauge(running, size) })
+	idle.Style(s.Opacity(func() float32 {
+		if running() {
+			return 0
+		}
+		return 1
+	}), fade)
+	// Inactive rows need neither a rotating icon nor an animation clock.
+	// The absolute overlay leaves the measured label width unchanged.
+	ui.Show(running, func() {
+		ui.Box().PassThrough(true).Style(
+			s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Bottom(0),
+			s.Align(s.Center), s.Justify(s.Center),
+			s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)), fade,
+		).Children(func() { LatencyGauge(running, size) })
+	})
 }
 
 type Reading struct {
