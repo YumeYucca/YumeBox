@@ -147,10 +147,13 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
       <main className="download">
         <section className="wrapper download-head">
           <h1 className="display">{copy.heading}</h1>
-          <div className="download-head__version">
+          <p className="lead">
+            {nightly ? copy.nightlyLead : copy.lead}
             <a href={allPackages}>{copy.more}</a>
+            {copy.actionJoin}
             <button type="button" onClick={() => switchChannel(other)}>{copy[other]}</button>
-          </div>
+            {copy.actionEnd}
+          </p>
           {current?.error && <p role="alert">{copy.catalogError}</p>}
         </section>
         <section className="wrapper platforms" aria-busy={!current}>

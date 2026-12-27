@@ -1071,19 +1071,17 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 .yb-site:lang(zh) .download-head .display { font-weight: 510; }
 .yb-site .platform p a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 
-.yb-site .download-head__version {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px 24px;
-  margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+.yb-site .download-head .lead {
+  max-width: 76rem;
+  text-wrap: balance;
 }
 
-.yb-site .download-head__version :is(a, button) {
+.yb-site .download-head .lead :is(a, button) {
+  color: var(--text);
+  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 4px;
+  white-space: nowrap;
 }
 
 .yb-site .platforms {
