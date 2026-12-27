@@ -180,6 +180,10 @@ type proxyRow struct {
 	last, endOfList bool
 }
 
+// Spread the creation of newly visible rows over the existing transition.
+// A steep initial curve can mount several rows in the same frame.
+var proxyRevealMotion = ui.Animation{Duration: pageMotion.Duration, Ease: ui.CubicBezier(.24, 0, .5, 1)}
+
 func (a *workspace) proxySections(state *proxy.Snapshot, term, order string) []*proxySection {
 	var readings *proxy.Snapshot
 	if a.browser != nil && a.browser.hideTimeout.Get() {
@@ -232,7 +236,7 @@ func (grid proxyGrid) animate(groups []*proxySection, choices *Signal[map[string
 				return float32(group.animatedRows)
 			}
 			return 0
-		}, pageMotion)
+		}, proxyRevealMotion)
 	}
 }
 

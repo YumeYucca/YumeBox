@@ -36,7 +36,7 @@ def validate(site):
     html = (site / 'index.html').read_text(encoding='utf8')
     wasm, = site.glob('*.wasm')
     if (wasm.name not in html or hashlib.sha256(wasm.read_bytes()).hexdigest()[:12] != wasm.name.split('.')[-2]
-            or 'instantiateStreaming(response' not in html or 'window.yumeboxInstances =' not in html):
+            or 'instantiateStreaming(response' not in html or 'window.yumeboxDrawInstances =' not in html):
         raise ValueError('Invalid WASM loader or digest')
     manifest = json.loads(html.split('window.yumeboxAssets = ', 1)[1].split('\n', 1)[0])
     if SCENES.union({'asn'}) != set(manifest):
@@ -159,10 +159,11 @@ def browser_module(work):
     gl = module / 'internal/gpu/gl'
     optimize_fragment_shader(gl / 'shader.glsl')
     patch_backend(gl / 'load_js.go', {
-        'func glVertexAttribPointer(': '''var instances = js.Global().Get("yumeboxInstances")
+        'func glVertexAttribPointer(': '''var instances = js.Global().Get("yumeboxDrawInstances")
 
-func bindInstances(buffer uint32, offset uintptr, stride int) bool {
-	return instances.Type() == js.TypeFunction && instances.Invoke(cur.v, object(buffer), offset, stride).Bool()
+func drawInstances(buffer uint32, offset uintptr, stride int, x, y, w, h, count int32) bool {
+	return instances.Type() == js.TypeFunction &&
+		instances.Invoke(cur.v, object(buffer), offset, stride, x, y, w, h, count).Bool()
 }
 
 func glVertexAttribPointer(''',
@@ -170,6 +171,8 @@ func glVertexAttribPointer(''',
     pointers = '''		for i := range uint32(attributes) {
 			glVertexAttribPointer(i, 4, glFloat, false, int32(gpu.InstanceSize), offset+uintptr(i)*16)
 		}'''
+    clip = 'in.Left, int32(s.Height)-in.Bottom, in.Right-in.Left, in.Bottom-in.Top'
+    draw = f'glScissor({clip})\n\t\t\t\tglDrawArraysInstanced(glTriangleStrip, 0, 4, int32(bt.Count))'
     check = '''	if e := glGetError(); e != glNoError {
 		return fmt.Errorf("gl: drawing failed (error %#x)", e)
 	}'''
@@ -180,8 +183,10 @@ func glVertexAttribPointer(''',
         'cl := bt.Classes()\n\tif cl&(1<<gpu.ClassGeneral) == 0 && cl < 1<<gpu.NumClasses {':
             'cl := normalizeClasses(bt.Classes())\n'
             '\tif cl&(cl-1) == 0 && cl&(1<<gpu.ClassGeneral) == 0 && cl < 1<<gpu.NumClasses {',
-        pointers: '\t\tif !bindInstances(r.buf, offset, gpu.InstanceSize) {\n'
-                  '\t\t\tglBindVertexArray(r.vao)\n' + indent(pointers, '\t') + '\n\t\t}',
+        pointers: '',
+        draw: f'if drawInstances(r.buf, offset, gpu.InstanceSize, {clip}, int32(bt.Count)) {{\n'
+              '\t\t\t\t\tcontinue\n\t\t\t\t}\n\t\t\t\tglBindVertexArray(r.vao)\n' +
+              indent(pointers, '\t\t') + '\n\t\t\t\t' + draw,
         # getError is a synchronous GPU round trip. Preserve the startup
         # checks, context-loss handling and periodic diagnostics.
         check: '\tif r.frame%120 == 1 {\n' + indent(check, '\t') + '\n\t}',

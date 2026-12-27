@@ -1,11 +1,11 @@
 // Each MyGo batch starts at a different offset in the same streaming buffer.
 // Replacing the buffer's storage keeps its identity and all VAO bindings.
 // A restored WebGL context gets a new buffer and therefore an empty cache.
-window.yumeboxInstances = (() => {
+window.yumeboxDrawInstances = (() => {
   const buffers = new WeakMap()
   const capacity = 256
 
-  return (gl, buffer, offset, stride) => {
+  function bind(gl, buffer, offset, stride) {
     let cache = buffers.get(buffer)
     if (!cache) {
       cache = new Map()
@@ -36,6 +36,14 @@ window.yumeboxInstances = (() => {
     for (let i = 0; i < stride / 16; i++)
       gl.vertexAttribPointer(i, 4, gl.FLOAT, false, stride, offset + 16 * i)
     cache.set(offset, array)
+    return true
+  }
+
+  // Submit each clipped batch in the same WASM call as its vertex state.
+  return (gl, buffer, offset, stride, x, y, w, h, count) => {
+    if (!bind(gl, buffer, offset, stride)) return false
+    gl.scissor(x, y, w, h)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
     return true
   }
 })()
