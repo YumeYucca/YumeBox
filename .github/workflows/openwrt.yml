@@ -140,7 +140,7 @@ jobs:
         run: python3 scripts/openwrt.py --bundle ${{ matrix.series }} ${{ matrix.arch }}
       - uses: ./.github/actions/upload-file
         with:
-          path: YumeBox-wrt-*.tar.gz
+          path: YumeBox-openwrt-*.tar.gz
           retention-days: 7
 
   sign:

@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 
-from assets import NIGHTLY_TAG, check_files, digest, release_files, release_groups
+from assets import NIGHTLY_TAG, check_files, digest, download_targets, release_files, release_groups
 from plan import NIGHTLY_WARNING, checksum_links, download_links
 from version import resolve
 
@@ -108,7 +108,7 @@ def reconcile(remote, expected, *, allow_missing=False):
     verify(remote, expected)
     for name in remote.keys() - expected.keys():
         if name in METADATA or re.fullmatch(
-                r'YumeBox-(?:android|win-.+|linux-.+|macos-.+|web|wrt-.+)' + VERSION + r'\..+', name):
+                r'YumeBox-(?:android|web|(?:windows|win|linux|macos|openwrt|wrt)-.+)' + VERSION + r'\..+', name):
             delete(remote[name])
     return expected
 
@@ -130,9 +130,18 @@ def complete(builds):
     # Compare formats and architectures, not counts. Each group can be from a
     # different commit, and the retained APK cannot substitute for Android.
     version = dict(resolve(), channel='nightly')
+
+    def shape(name):
+        # Compare legacy assets by target without changing their inventory keys or URLs.
+        if name.startswith('YumeBox-win-'):
+            name = 'YumeBox-windows-' + name.removeprefix('YumeBox-win-')
+        elif name.startswith('YumeBox-wrt-'):
+            name = 'YumeBox-openwrt-' + name.removeprefix('YumeBox-wrt-')
+        return re.sub(VERSION, '-v' + version['name'], name)
+
     for group, names in grouped_files(version, 'all').items():
         files = builds.get(group, {}).get('files', {})
-        if {re.sub(VERSION, '-v' + version['name'], name) for name in files} != set(names):
+        if {shape(name) for name in files} != set(names):
             return False
     return True
 
@@ -140,11 +149,13 @@ def complete(builds):
 def select(builds, version, scope, commit, hashes):
     # A slow all-platform job may still have a new desktop build but an obsolete APK.
     selected = {}
+    targets = download_targets(version, scope)
     for group, names in grouped_files(version, scope).items():
         if version['code'] <= builds.get(group, {}).get('code', 0):
             continue
         selected[group] = dict(code=version['code'], sha=commit, run=os.environ['GITHUB_RUN_ID'],
-                               files={name: hashes[name] for name in names})
+                               files={name: hashes[name] for name in names},
+                               downloads={name: targets[name] for name in names if name in targets})
     return selected
 
 

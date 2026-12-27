@@ -71,75 +71,9 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     if (!target) return;
     const controller = new AbortController();
     const options = { signal: controller.signal };
-    async function getReleaseCatalog(key) {
-      const endpoint = key === "latest" ? "latest" : "tags/" + key;
-      const root = "https://api.github.com/repos/YumeYucca/YumeBox/releases/";
-      const response = await fetch(root + endpoint, options);
-      if (!response.ok) throw new Error(response.statusText);
-      const release = await response.json();
-      if (release.draft || release.prerelease !== (key === "pre-release")) throw new Error("Unexpected release");
-
-      // Nightly keeps a previous APK and stages new assets before changing the
-      // release body. Only offer the three groups committed in that body.
-      let published;
-      if (release.prerelease) {
-        const marker = release.body.match(/<!-- yumebox-nightly (.+) -->\s*$/);
-        if (!marker) throw new Error("Missing Nightly inventory");
-        const builds = JSON.parse(marker[1]);
-        published = { ...builds.android.files, ...builds.desktop.files, ...builds.pages.files };
-      }
-      const files = {};
-      for (let page = 1; ; page++) {
-        const assetsResponse = await fetch(`${root}${release.id}/assets?per_page=100&page=${page}`, options);
-        if (!assetsResponse.ok) throw new Error(assetsResponse.statusText);
-        const assets = await assetsResponse.json();
-        for (const asset of assets) {
-          if (!asset.name.startsWith("YumeBox-") || asset.state !== "uploaded") continue;
-          if (published && asset.digest !== "sha256:" + published[asset.name]) continue;
-          files[asset.name] = asset.size;
-        }
-        if (assets.length < 100) break;
-      }
-      return { tag: release.tag_name, files };
-    }
-
-    function readPackages(key, { tag, files: sizes }) {
-      if (key === "latest" ? !/^v\d+\.\d+\.\d+$/.test(tag) : tag !== key) {
-        throw new Error("Mismatched release channel");
-      }
-      const base = repo + "/releases/download/" + tag + "/";
-      const files = {};
-      for (const [name, size] of Object.entries(sizes)) {
-        const match = name.match(/^YumeBox-(android|web|win|linux|macos|wrt)(?:-(.+))?-v\d+\.\d+\.\d+(?:-n\.[a-f0-9]{8})?\.(.+)$/);
-        if (!match) continue;
-        let [, platform, arch, format] = match;
-        if (platform === "wrt") {
-          if (!arch?.includes("-")) continue;
-          platform = "openwrt";
-          const split = arch.indexOf("-");
-          format = arch.slice(0, split);
-          arch = arch.slice(split + 1);
-        } else if (platform === "win") platform = "windows";
-        if (!files[platform]) files[platform] = [];
-        files[platform].push({ arch, format, href: base + encodeURIComponent(name), size, name });
-      }
-      // Legacy stable releases still need one APK link when no unified APK exists.
-      if (!files.android && tag !== "pre-release") {
-        const version = tag.slice(1);
-        for (const variant of ["builtin", "external"]) {
-          const name = `YumeBox-${variant}-${version}.apk`;
-          if (!sizes[name]) continue;
-          files.android = [{ format: "apk", href: base + name, size: sizes[name], name }];
-          break;
-        }
-      }
-      if (!Object.keys(files).length) throw new Error("No packages");
-      return files;
-    }
-
     async function load(key) {
       try {
-        let files;
+        let catalog;
         const published = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
         const local = location.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
         const sources = local ? ["http://127.0.0.1:3148/", published] : [published];
@@ -148,39 +82,40 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
           try {
             const response = await fetch(source + key + ".json" + refresh, options);
             if (!response.ok) continue;
-            files = readPackages(key, await response.json());
+            const data = await response.json();
+            const matches = key === "latest" ? /^v\d+\.\d+\.\d+$/.test(data.tag) : data.tag === key;
+            if (!matches || !data.packages || !Object.keys(data.packages).length) continue;
+            catalog = data;
             break;
           } catch {
             if (controller.signal.aborted) return;
           }
         }
         if (controller.signal.aborted) return;
-        files ??= readPackages(key, await getReleaseCatalog(key));
-        if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { files } }));
+        if (!catalog) throw new Error("No published package catalog");
+        setCatalogs(prev => ({ ...prev, [key]: catalog }));
       } catch {
         if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));
       }
     }
     load(target);
-    if (tables) load(nightly ? "latest" : "pre-release");
     return () => controller.abort();
-  }, [target, tables]);
+  }, [target]);
 
   const current = catalogs[target];
   const other = nightly ? "stable" : "nightly";
   if (tables) {
-    return <DownloadTables copy={copy} platforms={platforms}
-      stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
-      preferNightly={nightly} back={basePath + "/download" + query}
+    return <DownloadTables copy={copy} platforms={platforms} catalog={current}
+      back={basePath + "/download" + query}
       installGuide={installGuide} openwrtGuide={openwrtGuide} />;
   }
 
-  const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
+  const labels = { apk: "APK", dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
 
   function downloads({ os: platform, name }) {
-    if (!current?.files) return null;
+    if (!current?.packages) return null;
     const button = platform === os ? "button button--primary" : "button";
-    const files = current.files[platform];
+    const files = current.packages[platform];
     if (!files) return <div className="platform__files">{copy.unavailable}</div>;
     const kind = platform === "android" ? "APK" : name;
     if (platform === "openwrt") return (
@@ -228,7 +163,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
               <div className="platform__head">
                 <HomeIcon name={p.icon} size={26} />
                 <h2>{p.name}</h2>
-                {p.os === os && <span className="platform__badge">{current?.files?.[p.os] ? copy.recommended : copy.yours}</span>}
+                {p.os === os && <span className="platform__badge">{current?.packages?.[p.os] ? copy.recommended : copy.yours}</span>}
               </div>
               <p>{copy[p.os]} {p.os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
               {downloads(p)}

@@ -7,6 +7,7 @@ import lzma
 import os
 import sys
 from pathlib import Path
+from urllib.parse import quote
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,9 +16,11 @@ from geo import ASSETS
 
 
 DESKTOP = ('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'macos')
+DESKTOP_PLATFORMS = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS'}
 GEO = {'assets/geoip.metadb.xz': 'geoip.metadb', 'assets/geosite.dat.xz': 'geosite.dat',
        'assets/ASN.mmdb.xz': 'GeoLite2-ASN.mmdb'}
 SIGNATURE_FILES = ['SHA256SUMS', 'SHA256SUMS.asc', 'yumebox-archive-key.asc']
+DOWNLOAD_MANIFEST = 'download-manifest.json'
 NIGHTLY_TAG = 'pre-release'
 
 
@@ -42,7 +45,7 @@ def package_web(site, output):
                 archive.write(path, path.relative_to(site))
 
 
-def desktop_files(target, version):
+def _desktop_packages(target, version):
     """Keep the numeric package revision in MyGo paths, not in download names."""
     base = version['base']
     tag = 'v' + version['name']
@@ -54,25 +57,30 @@ def desktop_files(target, version):
             folder = Path(f'darwin-{arch}')
             for ext in ('dmg', 'pkg', 'zip'):
                 source = f'{stem}-macos-{arch}' if ext == 'zip' else f'{stem}-{arch}'
-                yield folder / f'{source}.{ext}', f'{public}-{arch}-{tag}.{ext}'
+                yield folder / f'{source}.{ext}', f'{public}-{arch}-{tag}.{ext}', arch, ext
         return
     system, arch = target.split('-')
     if system == 'windows':
-        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', f'YumeBox-win-{arch}-{tag}.exe'
-        yield Path(f'{stem}-{target}-portable.zip'), f'YumeBox-win-{arch}-{tag}.zip'
+        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', f'{public}-{tag}.exe', arch, 'exe'
+        yield Path(f'{stem}-{target}-portable.zip'), f'{public}-{tag}.zip', arch, 'zip'
         return
     rpm = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
     linux = f'{public}-{tag}'
-    yield Path(target) / f'yumebox_{revision}_{arch}.deb', f'{linux}.deb'
-    yield Path(target) / f'{stem}-1.{rpm}.rpm', f'{linux}.rpm'
+    yield Path(target) / f'yumebox_{revision}_{arch}.deb', f'{linux}.deb', arch, 'deb'
+    yield Path(target) / f'{stem}-1.{rpm}.rpm', f'{linux}.rpm', arch, 'rpm'
     for ext in ('tar.gz', 'AppImage'):
-        yield Path(target) / f'{stem}-{target}.{ext}', f'{linux}.{ext}'
+        yield Path(target) / f'{stem}-{target}.{ext}', f'{linux}.{ext}', arch, ext
+
+
+def desktop_files(target, version):
+    for source, name, _, _ in _desktop_packages(target, version):
+        yield source, name
 
 
 def groups(version):
     result = {'Android': [apk_name(version)]}
     for target in DESKTOP:
-        platform = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS'}[target.split('-')[0]]
+        platform = DESKTOP_PLATFORMS[target.split('-')[0]]
         result.setdefault(platform, []).extend(name for _, name in desktop_files(target, version))
     return result
 
@@ -81,28 +89,66 @@ def release_tag(version):
     return NIGHTLY_TAG if version.get('channel') == 'nightly' else 'v' + version['name']
 
 
-def release_groups(version, scope='all'):
+def download_targets(version, scope='all'):
+    """Describe only the installable downloads supplied by each package producer."""
     channel = version.get('channel', 'stable')
     if channel not in ('stable', 'nightly'):
         raise ValueError('Only release builds have a public inventory')
     if scope != 'all' and (channel != 'nightly' or scope not in ('android', 'desktop', 'pages')):
         raise ValueError(f'Invalid {channel} scope: {scope}')
-    packages = groups(version)
-    if scope == 'android':
-        packages = {'Android': packages['Android']}
-    elif scope == 'desktop':
-        del packages['Android']
-    elif scope == 'pages':
-        packages = {}
+    downloads = {}
+    if scope in ('all', 'android'):
+        downloads[apk_name(version)] = dict(platform='android', arch='arm64', format='apk')
+    if scope in ('all', 'desktop'):
+        for target in DESKTOP:
+            platform = target.split('-')[0]
+            for _, name, arch, fmt in _desktop_packages(target, version):
+                downloads[name] = dict(platform=platform, arch=arch, format=fmt)
     if scope != 'android':
-        packages['Web'] = [web_name(version)]
+        downloads[web_name(version)] = dict(platform='web', arch='', format='zip')
         for row in targets(full=channel == 'stable'):
-            packages.setdefault('OpenWrt ' + row['series'], []).append(bundle(row, version))
+            downloads[bundle(row, version)] = dict(platform='openwrt', arch=row['arch'],
+                                                   format='tar.gz', firmware=row['series'])
+    return downloads
+
+
+def download_manifest(repo, tag, targets, sizes):
+    base = f'https://github.com/{repo}/releases/download/{quote(tag, safe="")}'
+    packages = {}
+    for name in sorted(targets):
+        target = targets[name]
+        size = sizes[name]
+        if size <= 0:
+            raise ValueError(f'Empty package for {tag}: {name}')
+        record = dict(name=name, href=f'{base}/{quote(name, safe="")}', size=size,
+                      arch=target['arch'], format=target['format'])
+        if 'firmware' in target:
+            record['firmware'] = target['firmware']
+        packages.setdefault(target['platform'], []).append(record)
+    return dict(tag=tag, packages=packages, checksums=True)
+
+
+def release_groups(version, scope='all'):
+    platforms = {'android': 'Android', **DESKTOP_PLATFORMS, 'web': 'Web'}
+    packages = {}
+    for name, target in download_targets(version, scope).items():
+        if target['platform'] == 'openwrt':
+            platform = 'OpenWrt ' + target['firmware']
+        else:
+            platform = platforms[target['platform']]
+        packages.setdefault(platform, []).append(name)
     if 'Android' in packages:
         packages['Android updates'] = ['latest.json']
-    if channel == 'stable' and os.environ.get('OPENWRT_FEED') == 'true':
-        packages['OpenWrt feed'] = list(feed_files(version))
+    if version.get('channel', 'stable') == 'stable':
+        packages['Download manifest'] = [DOWNLOAD_MANIFEST]
+        if os.environ.get('OPENWRT_FEED') == 'true':
+            packages['OpenWrt feed'] = list(feed_files(version))
     return packages
+
+
+def _write_manifest(path, manifest):
+    with path.open('x', encoding='utf8', newline='\n') as stream:
+        print(json.dumps(manifest, ensure_ascii=False, indent=2), file=stream)
 
 
 def release_files(version, scope='all'):
@@ -191,13 +237,16 @@ def main():
         names = release_files(version, scope)
         if 'latest.json' in names:
             from ci_release_notes import changelog_notes, commit_notes
-            check_files(publish, [name for name in names if name != 'latest.json'])
             commit = os.environ['GITHUB_SHA']
             notes = changelog_notes(Path('CHANGELOG.md')) if version['channel'] == 'stable' else ''
             manifest = android_manifest(publish, version, scope, os.environ['GITHUB_REPOSITORY'],
                                         commit, notes or commit_notes(commit))
-            (publish / 'latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n',
-                                                 encoding='utf8', newline='\n')
+            _write_manifest(publish / 'latest.json', manifest)
+        if DOWNLOAD_MANIFEST in names:
+            downloads = download_targets(version, scope)
+            sizes = {name: (publish / name).stat().st_size for name in downloads}
+            manifest = download_manifest(os.environ['GITHUB_REPOSITORY'], release_tag(version), downloads, sizes)
+            _write_manifest(publish / DOWNLOAD_MANIFEST, manifest)
         check_files(publish, names)
         checksums(publish, names, publish / 'SHA256SUMS')
         return

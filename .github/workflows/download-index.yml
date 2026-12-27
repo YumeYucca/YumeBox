@@ -1,7 +1,11 @@
-name: Website download index
+name: Publish website download manifests
 
 on:
   workflow_call:
+    inputs:
+      channel:
+        type: string
+        default: all
   workflow_dispatch:
   push:
     branches: [Moe, Yume, Dev]
@@ -20,12 +24,13 @@ jobs:
     timeout-minutes: 5
     concurrency:
       group: website-download-index
-      cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Refresh stable and Nightly downloads from published assets
+      - name: Publish complete download manifests from released artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/release/download_index.py
+          CHANNEL: ${{ inputs.channel || 'all' }}
+        run: python3 scripts/release/download_index.py --channel "$CHANNEL"

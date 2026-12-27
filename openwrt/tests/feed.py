@@ -90,7 +90,7 @@ class FeedTest(unittest.TestCase):
         self.assertEqual({r['core'] for r in ROWS}, set(CORES))
         self.assertEqual({goarch for goarch, _, _ in CORES.values()}, set(MACHINES))
         self.assertEqual({bundle(r, VERSION) for r in ROWS},
-                         {name for name in release_files(VERSION) if name.startswith('YumeBox-wrt-')})
+                         {name for name in release_files(VERSION) if name.startswith('YumeBox-openwrt-')})
         with patch.dict(os.environ, OPENWRT_FEED='false'):
             base = set(release_files(VERSION))
         with patch.dict(os.environ, OPENWRT_FEED='true'):

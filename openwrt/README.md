@@ -67,12 +67,12 @@ df -h / /tmp
 free
 ```
 
-选择与输出匹配的 `YumeBox-wrt-<系列>-<架构>-v<版本>.tar.gz`。例如 ImmortalWrt 25.12.0 的 `aarch64_cortex-a53` 选择 `25.12-aarch64_cortex-a53`。不要强制跳过 kmod 的内核 ABI 检查。
+选择与输出匹配的 `YumeBox-openwrt-<系列>-<架构>-v<版本>.tar.gz`。例如 ImmortalWrt 25.12.0 的 `aarch64_cortex-a53` 选择 `25.12-aarch64_cortex-a53`。不要强制跳过 kmod 的内核 ABI 检查。
 
 从可信来源取得压缩包。正式发布版请先核对发布页签名的 SHA256SUMS，再将压缩包传到路由器的空目录。以下命令假定目录中只有目标架构的一个压缩包。
 
 ```sh
-tar -xzf YumeBox-wrt-*.tar.gz
+tar -xzf YumeBox-openwrt-*.tar.gz
 sha256sum -c SHA256SUMS
 ```
 

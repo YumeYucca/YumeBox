@@ -15,8 +15,11 @@ $base = "https://github.com/YumeYucca/YumeBox/releases/$path"
 $version = 'v[0-9]+\.[0-9]+\.[0-9]+'
 if ($Nightly) { $version += '-n\.[0-9a-f]{8}' }
 
-function Get-VerifiedFile([string]$Pattern) {
+function Get-VerifiedFile([string]$Pattern, [string]$FallbackPattern) {
     $entries = [regex]::Matches($sums, "(?m)^([0-9a-f]{64})  ($Pattern)\r?$")
+    if ($entries.Count -eq 0 -and $FallbackPattern) {
+        $entries = [regex]::Matches($sums, "(?m)^([0-9a-f]{64})  ($FallbackPattern)\r?$")
+    }
     if ($entries.Count -ne 1) { throw "Expected one $channel release asset matching $Pattern." }
     $name = $entries[0].Groups[2].Value
     $file = Join-Path $work $name
@@ -71,7 +74,7 @@ try {
             Write-Host "Web root: $directory"
         }
     } else {
-        $file = Get-VerifiedFile "YumeBox-win-$arch-$version\.exe"
+        $file = Get-VerifiedFile "YumeBox-windows-$arch-$version\.exe" "YumeBox-win-$arch-$version\.exe"
         if (!$VerifyOnly) {
             $process = Start-Process -FilePath $file -ArgumentList '/S /CurrentUser' -Wait -PassThru
             if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))" }

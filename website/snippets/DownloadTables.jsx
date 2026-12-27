@@ -1,74 +1,72 @@
-export const DownloadTables = ({ copy, platforms, stable, nightly, preferNightly, back, installGuide, openwrtGuide }) => {
-  const loading = !stable || !nightly;
-  const failed = stable?.error && nightly?.error;
-  const releases = preferNightly ? [nightly, stable] : [stable, nightly];
+export const DownloadTables = ({ catalog, copy, platforms, back, installGuide, openwrtGuide }) => {
+  const loading = catalog === undefined;
+  const failed = catalog?.error;
+  const [initialHash, setInitialHash] = useState(null);
 
+  // Read the fragment before mounting Tabs; catalog updates should not reset the active platform.
   useEffect(() => {
-    if (loading || !window.location.hash) return;
-    const heading = document.getElementById(window.location.hash.slice(1));
-    if (heading?.closest(".yb-catalog")) heading.scrollIntoView();
-  }, [loading]);
+    setInitialHash(window.location.hash.slice(1));
+  }, []);
 
-  function architecture(os, file) {
-    if (os === "openwrt") return file.arch;
-    if (os === "web") return "Web";
-    if (os === "android") return "ARM64";
-    if (os === "macos") return file.arch === "arm64" ? copy.apple : "Intel";
-    return file.arch === "amd64" ? "x64" : "ARM64";
+  const linkedPlatform = initialHash?.startsWith("wrt-") ? "openwrt" : initialHash;
+  const platformIndex = Math.max(0, platforms.findIndex(({ os }) => os === linkedPlatform));
+
+  function packageName(os, { arch, format }) {
+    if (os === "openwrt") return arch;
+    const formatName = ["AppImage", "tar.gz"].includes(format) ? format : format.toUpperCase();
+    if (os === "web") return formatName;
+    const archName = os === "macos" ? (arch === "arm64" ? copy.apple : "Intel")
+      : arch === "amd64" ? "x64" : arch === "arm64" ? "ARM64" : arch;
+    return archName + " · " + formatName;
   }
 
-  function format(os, file) {
-    if (os === "android") return "APK";
-    if (os === "openwrt") return "tar.gz";
-    return ["AppImage", "tar.gz"].includes(file.format) ? file.format : file.format.toUpperCase();
-  }
-
-  function packageTable(os, release, files, version) {
-    const channel = release === nightly ? "nightly" : "stable";
-    const id = os + "-" + channel + (version ? "-" + version : "");
+  function packageTable(os, label, rows) {
     return (
-      <div key={id}>
-        <h3 id={id}>{copy[channel]}{version && " · " + version}</h3>
-        <table aria-labelledby={id}>
-          <thead><tr>
-            <th scope="col">{os === "openwrt" ? "DISTRIB_ARCH" : copy.arch}</th>
-            <th scope="col">{copy.size}</th>
-            <th scope="col">{copy.download}</th>
-          </tr></thead>
-          <tbody>
-            {files.map(file => (
-              <tr key={file.name}>
-                <th scope="row">{architecture(os, file)}</th>
-                <td>{(file.size / 1048576).toFixed(1)} MiB</td>
-                <td><a href={file.href} title={file.name} aria-label={file.name}>{format(os, file)}</a></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <table aria-label={label}>
+        <thead><tr>
+          <th scope="col">{copy.packages}</th>
+          <th scope="col">{copy.size}</th>
+          <th scope="col">{copy.download}</th>
+        </tr></thead>
+        <tbody>
+          {rows.map(file => (
+            <tr key={file.name}>
+              <th scope="row">{packageName(os, file)}</th>
+              <td>{(file.size / 1048576).toFixed(1)} MiB</td>
+              <td>
+                <a href={file.href} title={file.name} aria-label={copy.download + " · " + file.name}>{copy.download}</a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     );
   }
 
-  function platformTables(os) {
-    const tables = [];
-    for (const release of releases) {
-      const files = release?.files?.[os];
-      if (!files) continue;
-      if (os !== "openwrt") {
-        tables.push(packageTable(os, release, files));
-        continue;
-      }
-      const series = new Map();
-      for (const file of files) {
-        if (!series.has(file.format)) series.set(file.format, []);
-        series.get(file.format).push(file);
-      }
-      for (const [version, packages] of series) {
-        tables.push(packageTable(os, release, packages, version));
-      }
+  function platformTables(os, name) {
+    if (loading) return null;
+    const rows = catalog.packages[os];
+    if (!rows?.length) return <p>{copy.unavailable}</p>;
+    if (os !== "openwrt") return packageTable(os, name, rows);
+
+    const groups = new Map();
+    for (const file of rows) {
+      if (!groups.has(file.firmware)) groups.set(file.firmware, []);
+      groups.get(file.firmware).push(file);
     }
-    if (tables.length) return tables;
-    return stable?.files && nightly?.files ? <p>{copy.unavailable}</p> : null;
+
+    const series = [...groups.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const linkedIndex = series.findIndex(firmware => "wrt-" + firmware === initialHash);
+    const defaultIndex = Math.max(0, series.findLastIndex(firmware => firmware !== "SNAPSHOT"));
+    return (
+      <Tabs className="yb-catalog-tabs" sync={false} defaultTabIndex={linkedIndex === -1 ? defaultIndex : linkedIndex}>
+        {series.map(firmware => (
+          <Tab key={firmware} title={firmware} id={"wrt-" + firmware}>
+            {packageTable(os, name + " " + firmware, groups.get(firmware))}
+          </Tab>
+        ))}
+      </Tabs>
+    );
   }
 
   return (
@@ -77,15 +75,17 @@ export const DownloadTables = ({ copy, platforms, stable, nightly, preferNightly
         <a href={back}>{copy.auto}</a>
         <a href={installGuide}>{copy.guide}</a>
       </div>
-      {stable?.error && <p role="alert">{copy.stable} · {copy.catalogError}</p>}
-      {nightly?.error && <p role="alert">{copy.nightly} · {copy.catalogError}</p>}
-      {!failed && platforms.map(({ os, name }) => (
-        <section key={os}>
-          <h2 id={os}>{name}</h2>
-          <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
-          {platformTables(os)}
-        </section>
-      ))}
+      {failed && <p role="alert">{copy.catalogError}</p>}
+      {!failed && initialHash !== null && (
+        <Tabs className="yb-catalog-tabs" sync={false} defaultTabIndex={platformIndex}>
+          {platforms.map(({ os, name }) => (
+            <Tab key={os} title={name} id={os}>
+              <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
+              {platformTables(os, name)}
+            </Tab>
+          ))}
+        </Tabs>
+      )}
     </div>
   );
 };

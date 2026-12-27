@@ -15,8 +15,17 @@ fetch() {
 
 # Only use filenames constructed from known targets and a numeric release version.
 verified() {
-    awk -v pattern="^$1$" '
-        NF == 2 && length($1) == 64 && $1 ~ /^[a-f0-9]+$/ && $2 ~ pattern {print $1 "  " $2}
+    awk -v pattern="^$1$" -v fallback="^${2-}$" '
+        NF == 2 && length($1) == 64 && $1 ~ /^[a-f0-9]+$/ {
+            if ($2 ~ pattern) {
+                print $1 "  " $2
+                matched = 1
+            } else if (!matched && $2 ~ fallback) {
+                alternate = $1 "  " $2
+                alternatives++
+            }
+        }
+        END { if (!matched && alternatives == 1) print alternate }
     ' sums > selected
     [ "$(wc -l < selected)" -eq 1 ] || die "Expected one matching $channel asset: $1"
     read -r _ file < selected
@@ -57,7 +66,8 @@ router() {
         [ "$verify" = yes ] || sh "$file" "$mode"
         return
     fi
-    verified "YumeBox-wrt-$(printf '%s' "$series" | sed 's/[.]/[.]/g')-$DISTRIB_ARCH-$version[.]tar[.]gz"
+    asset_suffix="$(printf '%s' "$series" | sed 's/[.]/[.]/g')-$DISTRIB_ARCH-$version[.]tar[.]gz"
+    verified "YumeBox-openwrt-$asset_suffix" "YumeBox-wrt-$asset_suffix"
     tar -xzf "$file"
     sha256sum -c SHA256SUMS
     [ "$verify" = no ] || return 0

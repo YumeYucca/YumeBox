@@ -77,6 +77,8 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/download-index.yml
+    with:
+      channel: nightly
 
   telegram:
     needs: [packages, release]

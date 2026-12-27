@@ -23,7 +23,7 @@ GitHub 发布正文链接到[官网下载页](https://yumebox.yumeyuka.moe/downl
 
 完整历史的提交数记为 N。CI 构建号为 `project.version.code + 3 × N + 渠道偏移`，Nightly 和 PR 偏移为 0，正式版为 2。同一提交的正式版可覆盖安装在 Nightly 上。Nightly 和 PR 文件分别带 `-n.<短哈希>`、`-pr.<短哈希>`。PR 和仅验证 macOS 的运行不发布。
 
-下载名采用 `YumeBox-平台[-架构]-v版本.扩展名`。`YumeBox-android-v1.1.0.apk` 内置 GeoIP、GeoSite 和 ASN 数据，初装与更新使用同一份 APK。`YumeBox-win-amd64-v1.1.0.exe` 为安装版，同名 ZIP 是便携版。`YumeBox-web-v1.1.0.zip` 解压后可直接部署到静态服务器。原生软件源的包名和固定更新 URL 遵循各包管理器的约定。
+下载名采用 `YumeBox-平台[-固件系列][-架构]-v版本.扩展名`。`YumeBox-android-v1.1.0.apk` 内置 GeoIP、GeoSite 和 ASN 数据，初装与更新使用同一份 APK。`YumeBox-windows-amd64-v1.1.0.exe` 为安装版，同名 ZIP 是便携版。`YumeBox-web-v1.1.0.zip` 解压后可直接部署到静态服务器。原生软件源的包名和固定更新 URL 遵循各包管理器的约定。
 
 本地在仓库根目录可用 PowerShell 预览正式版清单。软件源开关读取环境变量 `OPENWRT_FEED`。
 

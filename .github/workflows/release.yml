@@ -37,10 +37,11 @@ jobs:
 
   packages:
     if: inputs.channel == 'stable'
-    name: CI
+    name: Package all platforms
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: stable
+      scope: all
     secrets: inherit
 
   release:
@@ -58,6 +59,8 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/download-index.yml
+    with:
+      channel: stable
 
   distribution:
     if: inputs.channel == 'stable'

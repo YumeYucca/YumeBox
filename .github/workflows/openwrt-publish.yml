@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: YumeBox-wrt-*.tar.gz
+          pattern: YumeBox-openwrt-*.tar.gz
           skip-decompress: true
           merge-multiple: true
           path: bundles
