@@ -1,4 +1,5 @@
 """Exercise the release and updater contracts without credentials or platform builds."""
+from contextlib import chdir
 import hashlib
 import io
 import json
@@ -18,7 +19,7 @@ from assets import (ASSETS, GEO, SIGNATURE_FILES, android_manifest, apk_name, ch
 from manifests import render
 from plan import check_stable_upgrade, report, verify_draft
 from version import ROOT, ci_version, resolve
-from yumebot import deliveries, send
+from yumebot import deliveries, main as notify, send
 
 
 class ReleaseTest(unittest.TestCase):
@@ -156,13 +157,27 @@ class ReleaseTest(unittest.TestCase):
                     send(android['Android'], receipt)
                     self.assertTrue(post.call_args.args[0].full_url.endswith('/sendDocument'))
                     self.assertEqual(receipt.read_text(), 'sent')
-                for names in groups(v).values():
-                    for name in names:
-                        if name.endswith(('.apk', '.exe', '.AppImage', '.dmg')):
-                            (folder / name).write_bytes(b'fixture')
-                delivery = deliveries(folder, v, 'all')
-                self.assertEqual(delivery['Android'], android['Android'])
-                self.assertEqual(len(delivery['Desktop']['media']), 6)
+                desktop = [f"YumeBox-{platform}-{arch}-v{v['name']}.{ext}"
+                           for platform, ext in [('win', 'exe'), ('linux', 'AppImage'), ('macos', 'dmg')]
+                           for arch in ('amd64', 'arm64')]
+                for scope in ('android', 'desktop', 'all'):
+                    work = Path(tmp) / scope
+                    publish = work / 'publish'
+                    publish.mkdir(parents=True)
+                    expected = []
+                    if scope != 'desktop':
+                        (publish / name).write_bytes(b'fixture')
+                        expected.append({'document': (publish / name).resolve().as_uri()})
+                    if scope != 'android':
+                        for filename in desktop:
+                            (publish / filename).write_bytes(b'fixture')
+                        expected.append({'media': [{'type': 'document', 'media': (publish / f).resolve().as_uri()}
+                                                   for f in desktop]})
+                    with (self.subTest(channel=channel, scope=scope), chdir(work),
+                          patch.dict(os.environ, YUME_VERSION=json.dumps(v), BUILD_SCOPE=scope, GITHUB_RUN_ID='1'),
+                          patch('yumebot.send') as post, patch('yumebot.time.sleep')):
+                        notify()
+                        self.assertEqual([call.args[0] for call in post.call_args_list], expected)
 
 
 class RollingNightlyTest(unittest.TestCase):

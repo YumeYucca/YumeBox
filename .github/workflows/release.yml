@@ -110,7 +110,6 @@ jobs:
     needs: [packages, release]
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
-      channel: stable
       scope: all
       version: ${{ needs.packages.outputs.version }}
     secrets: inherit

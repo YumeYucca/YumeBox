@@ -6,9 +6,6 @@ on:
       version:
         type: string
         required: true
-      channel:
-        type: string
-        required: true
       scope:
         type: string
         required: true
@@ -57,7 +54,6 @@ jobs:
         shell: bash
         env:
           YUME_VERSION: ${{ inputs.version }}
-          CHANNEL: ${{ inputs.channel }}
           BUILD_SCOPE: ${{ inputs.scope }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}

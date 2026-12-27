@@ -1,4 +1,4 @@
-"""Send a preview, Android document and desktop album via the local Telegram Bot API."""
+"""Send Android and desktop installers via the local Telegram Bot API."""
 
 import json
 import os
@@ -6,29 +6,9 @@ import re
 import time
 import urllib.error
 import urllib.request
-from html import escape
 from pathlib import Path
 
-from assets import check_files, groups, release_tag
-
-
-def preview(version, channel, include_android):
-    photo = Path('website/images/brand/project-preview.webp').resolve(strict=True)
-    tag = release_tag(version)
-    run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}"
-    run = escape(run)
-    if channel == 'nightly':
-        lines = ['<b>YumeBox Nightly</b>', '', '⚠️ Nightly builds may be unstable. Use with caution.']
-    else:
-        lines = [f"<b>YumeBox {escape(version['name'])} ({version['code']})</b>"]
-    lines.extend([
-        '',
-        '<b>GitHub Release</b>',
-        f'<a href="{run}">{run}</a>',
-    ])
-    if include_android:
-        lines.extend(['', 'The Android APK includes Geo data for both installs and updates.'])
-    return {'photo': photo.as_uri(), 'caption': '\n'.join(lines), 'parse_mode': 'HTML'}
+from assets import check_files, groups
 
 
 def deliveries(directory, version, scope):
@@ -70,12 +50,7 @@ def retry_after(reply):
 
 
 def send(payload, receipt):
-    if 'photo' in payload:
-        method = 'sendPhoto'
-    elif 'document' in payload:
-        method = 'sendDocument'
-    else:
-        method = 'sendMediaGroup'
+    method = 'sendDocument' if 'document' in payload else 'sendMediaGroup'
     url = f"http://127.0.0.1:8081/bot{os.environ['BOT_TOKEN']}/{method}"
     data = {'chat_id': os.environ['CHAT_ID'], **payload}
     if os.getenv('MESSAGE_THREAD_ID'):
@@ -107,10 +82,7 @@ def send(payload, receipt):
 
 def main():
     version = json.loads(os.environ['YUME_VERSION'])
-    channel = os.environ['CHANNEL']
-    # Validate all selected files before announcing the build.
-    packages = deliveries(Path('publish'), version, os.environ['BUILD_SCOPE'])
-    messages = {'preview': preview(version, channel, 'Android' in packages), **packages}
+    messages = deliveries(Path('publish'), version, os.environ['BUILD_SCOPE'])
     progress = Path('telegram-progress') / os.environ['GITHUB_RUN_ID']
     progress.mkdir(parents=True, exist_ok=True)
     sent = False

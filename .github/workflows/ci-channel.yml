@@ -77,7 +77,6 @@ jobs:
     if: needs.release.outputs.notify_scope != ''
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
-      channel: nightly
       version: ${{ needs.packages.outputs.version }}
       scope: ${{ needs.release.outputs.notify_scope }}
     secrets: inherit

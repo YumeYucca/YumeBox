@@ -62,7 +62,7 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 | 渠道 | 已有配置 | 发布前要确认 |
 | --- | --- | --- |
 | [GitHub Actions](../../.github/workflows/reusable-package.yml) | PR、Nightly 和稳定版共用 Android、Windows、Linux、macOS 构建矩阵。[Nightly 实例](https://github.com/YumeYucca/YumeBox/actions/runs/51626363886) 已生成两个 Linux 架构的 CI 产物。 | CI 附件会过期。桌面稳定版要用新标签和公开的 Release 附件。 |
-| [Telegram](../../.github/workflows/reusable-notify-telegram.yml) | GitHub 发布成功后才准备 Bot，发送实际更新的 APK、EXE、AppImage、DMG 及发布页链接。PR、纯页面和没有更新的构建不发送。 | 需要对应的 Bot、会话和 API 配置。通知失败不阻塞 GitHub 发布。 |
+| [Telegram](../../.github/workflows/reusable-notify-telegram.yml) | GitHub 发布成功后只发送本次更新的 Android APK 和桌面安装包（Windows EXE、Linux AppImage、macOS DMG），不另发预览图或链接。PR、纯页面和没有更新的构建不发送。 | 需要对应的 Bot、会话和 API 配置。通知失败不阻塞 GitHub 发布。 |
 | [Android 更新](../../scripts/release/assets.py) | 正式版和含 Android 的 Nightly 将 `latest.json` 与 APK 一起发布到 GitHub Releases。 | 上传完成后检查公开清单与本地文件是否相同。 |
 | Windows、Linux 软件源 | 下文列出 WinGet、Scoop、APT 和 RPM 的准备工作。AppImage 可作为 Release 附件直接分发。 | 分别验证客户端安装、升级和卸载，再启用相应写入开关。 |
 | macOS | 发布 amd64、arm64 的 DMG、PKG 和 ZIP，应用使用临时签名，未做 Apple 公证。 | 接入 Homebrew Cask 前先确认公开版本链接、签名、公证和 Gatekeeper 安装结果。 |
