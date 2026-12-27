@@ -1,17 +1,19 @@
 ---
-title: Install YumeBox on OpenWrt
+title: Install and update on OpenWrt
 sidebarTitle: OpenWrt installation
-description: Install the service and LuCI dashboard over SSH, import a profile and check the service.
+description: OpenWrt 24.10, 25.12 and SNAPSHOT with firewall4.
 icon: router
 ---
 
+import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
+import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-The default is the [latest stable release](https://github.com/YumeYucca/YumeBox/releases/latest). If it has no matching package, installation stops without switching to Nightly.
+Connect over SSH as `root` and choose A or B. Back up `/etc/config/yumebox` and `/etc/yumebox/` before upgrading. For the old combined package, see the [migration notes](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md).
 
-## Check your router
+<Accordion title="Check firmware, architecture and storage">
 
-Connect over SSH as `root` and run:
+You need HTTPS support in `wget` and firmware repositories matching your kernel. Allow at least 150 MiB plus space in `/tmp` for the archive and extracted files.
 
 ```sh
 . /etc/openwrt_release
@@ -21,13 +23,21 @@ df -h / /tmp
 free
 ```
 
-You need firewall4, HTTPS support in `wget` and firmware repositories matching your kernel. Allow at least 150 MiB for installation plus space in `/tmp` for the archive and extracted files. Back up `/etc/config/yumebox` and `/etc/yumebox/` before upgrading. For older combined packages, see the [migration notes](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md).
+</Accordion>
 
-## Install the stable release
+## A. Install from the feed (recommended)
 
-Supported series are 24.10 (opkg), 25.12 and SNAPSHOT (apk). Match the firmware and `DISTRIB_ARCH`, not `uname -m`.
+**1. Add the signed feed once.** The [latest stable release](https://github.com/YumeYucca/YumeBox/releases/latest) must include `install.sh` and `feed.json`. The script verifies the key and index signature, then refreshes package lists.
 
-The script verifies the stable feed installer and uses it to add the signed feed and install all four packages. For archive-only releases it verifies the archive and its contents and installs without adding a feed. Both methods include Mihomo Alpha, the service, Web dashboard and LuCI integration.
+<InstallOpenWrtFeed />
+
+**2. Install.** Search for `luci-app-yumebox` under **System → Software** in LuCI or run the command for your firmware. Use `yumebox` instead for a CLI-only setup.
+
+<InstallOpenWrtPackages />
+
+## B. Install from a release
+
+This downloads and verifies the stable archive for your firmware and `DISTRIB_ARCH` without adding a feed. Run it again to update:
 
 <InstallOpenWrt />
 
@@ -62,41 +72,7 @@ If the menu is missing, run `/etc/init.d/rpcd restart` and sign in again. Check 
 logread -e yumebox
 ```
 
-## Stable: add the signed feed
-
-<Warning>Only use this after the latest stable release includes both `install.sh` and `feed.json`. The repository script is a template. This feed does not update Nightly builds.</Warning>
-
-Download the installer and verify the target, key digest and signed index. `--check` does not change system configuration. If it succeeds, choose **one** of the following methods.
-
-```sh
-base=https://github.com/YumeYucca/YumeBox/releases/latest/download
-wget -O /tmp/yumebox-install.sh "$base/install.sh" &&
-  sh /tmp/yumebox-install.sh --check
-```
-
-**Full installation** adds the feed and installs all four components.
-
-```sh
-sh /tmp/yumebox-install.sh --install
-```
-
-**Feed only** registers the key and repository and refreshes package lists. Use this to connect an existing offline installation to the stable feed.
-
-```sh
-sh /tmp/yumebox-install.sh --feed-only
-```
-
-Install `luci-app-yumebox` in LuCI under **System → Software** or use the matching command below. It pulls in the other three components. For a CLI-only setup, install `yumebox` instead.
-
-```sh OpenWrt 24.10
-opkg install luci-app-yumebox
-```
-
-```sh OpenWrt 25.12 / SNAPSHOT
-apk add luci-app-yumebox
-```
-
-## Update stable packages
+## Update from the feed
 
 Refresh the package list in LuCI or check for updates over SSH, then apply them if needed:
 

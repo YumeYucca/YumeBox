@@ -1,17 +1,19 @@
 ---
-title: 在 OpenWrt 上安装 YumeBox
+title: OpenWrt 安装和更新
 sidebarTitle: OpenWrt 安装
-description: 通过 SSH 安装路由器服务和 LuCI 面板，导入配置并检查运行状态。
+description: 适用于 OpenWrt 24.10、25.12 和 SNAPSHOT，需安装 firewall4。
 icon: router
 ---
 
+import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
+import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-默认安装[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)。如果正式版尚未提供适合设备的包，安装会停止，不会改装每夜版。
+以 `root` 通过 SSH 登录路由器。首次安装选择 A 或 B，升级前备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。旧合包用户先看[迁移说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)。
 
-## 检查路由器
+<Accordion title="检查固件、架构和剩余空间">
 
-用 `root` 通过 SSH 登录路由器，执行：
+需要支持 HTTPS 的 `wget` 和匹配当前内核的固件源。建议至少预留 150 MiB 安装空间，`/tmp` 还需容纳压缩包和解压文件。
 
 ```sh
 . /etc/openwrt_release
@@ -21,17 +23,25 @@ df -h / /tmp
 free
 ```
 
-需要 firewall4、支持 HTTPS 的 `wget` 和与当前内核匹配的固件源。建议至少预留 150 MiB 安装空间，`/tmp` 还需容纳压缩包和解压文件。升级前备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。旧合包用户请先按[迁移说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)处理。
+</Accordion>
 
-## 一键安装正式版
+## A. 从软件源安装（推荐）
 
-支持 24.10（opkg）、25.12 和 SNAPSHOT（apk）。按固件系列和 `DISTRIB_ARCH` 选包。例如 `25.12.0 aarch64_cortex-a53` 对应 **25.12 / aarch64_cortex-a53**，不要按 `uname -m` 猜包名。
+**1. 添加签名源，只需一次。** [最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)需包含 `install.sh` 和 `feed.json`。脚本校验公钥和索引签名后刷新软件列表。
 
-正式版提供签名源时，脚本校验并运行该版的安装器，自动加源并安装四个组件。只有离线包时，脚本校验压缩包和包内文件后安装，不添加软件源。两种方式均包含 Mihomo Alpha、服务、Web 面板和 LuCI 入口。
+<InstallOpenWrtFeed />
+
+**2. 安装。** 在 LuCI「系统 → 软件包」搜索 `luci-app-yumebox`，或按固件选择一条命令。仅需命令行时将包名换成 `yumebox`。
+
+<InstallOpenWrtPackages />
+
+## B. 从发行版安装
+
+自动匹配固件和 `DISTRIB_ARCH`，下载并校验最新正式版压缩包，不添加软件源。更新时重新执行：
 
 <InstallOpenWrt />
 
-`--allow-untrusted` 仅用于上面从官方 Release 下载并核对过的本地 apk。校验和能检查文件完整性，不能替代签名。不要关闭系统签名检查，也不要跳过内核模块的 ABI 检查。
+`--allow-untrusted` 仅用于已核验的本地 apk，不要关闭系统签名或内核 ABI 检查。
 
 ### 路由器无法访问 GitHub
 
@@ -62,41 +72,7 @@ apk update && apk add --allow-untrusted ./*.apk
 logread -e yumebox
 ```
 
-## 正式版：添加签名源
-
-<Warning>仅在最新正式版同时提供 `install.sh` 和 `feed.json` 后使用。仓库里的 `openwrt/install.sh` 是模板，不能直接运行。每夜版不通过此源更新。</Warning>
-
-下载正式版脚本并检查架构、公钥摘要和索引签名。`--check` 不写入系统配置。检查通过后，下面两种安装方式**任选一种**。
-
-```sh
-base=https://github.com/YumeYucca/YumeBox/releases/latest/download
-wget -O /tmp/yumebox-install.sh "$base/install.sh" &&
-  sh /tmp/yumebox-install.sh --check
-```
-
-**直接安装**：添加源并安装全部四个组件。
-
-```sh
-sh /tmp/yumebox-install.sh --install
-```
-
-**只加源**：注册公钥、写入独立的源配置并刷新列表。已有离线安装的设备也可用此方式接入正式版源。
-
-```sh
-sh /tmp/yumebox-install.sh --feed-only
-```
-
-在 LuCI **系统 → 软件包** 中安装 `luci-app-yumebox`，或按固件执行相应命令。LuCI 包会拉取其余三个组件。仅需命令行时将包名换成 `yumebox`。
-
-```sh OpenWrt 24.10
-opkg install luci-app-yumebox
-```
-
-```sh OpenWrt 25.12 / SNAPSHOT
-apk add luci-app-yumebox
-```
-
-## 更新正式版
+## 从软件源更新
 
 已加源的设备可在 LuCI **系统 → 软件包** 更新列表，或先检查、再按需升级已安装的 YumeBox 组件：
 

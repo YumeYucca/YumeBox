@@ -1,17 +1,19 @@
 ---
-title: OpenWrt に YumeBox をインストールする
+title: OpenWrt でのインストールと更新
 sidebarTitle: OpenWrt への導入
-description: SSH でサービスと LuCI パネルを導入し、プロファイルを読み込んで動作を確認します。
+description: firewall4 が有効な OpenWrt 24.10、25.12、SNAPSHOT に対応しています。
 icon: router
 ---
 
+import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
+import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-既定では[最新の安定版](https://github.com/YumeYucca/YumeBox/releases/latest)を使用します。対象パッケージがない場合は Nightly に切り替えず停止します。
+SSH で `root` として接続し、A または B を選びます。更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップしてください。旧統合パッケージの場合は[移行手順](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)を確認してください。
 
-## ルーターの確認
+<Accordion title="ファームウェア、アーキテクチャ、空き容量を確認">
 
-SSH で `root` としてログインし、次を実行します。
+HTTPS 対応の `wget` とカーネルに合うリポジトリが必要です。インストール先には 150 MiB 以上、`/tmp` にはアーカイブと展開用の領域を確保します。
 
 ```sh
 . /etc/openwrt_release
@@ -21,13 +23,21 @@ df -h / /tmp
 free
 ```
 
-firewall4、HTTPS 対応の `wget`、カーネルに合うファームウェアのリポジトリが必要です。インストール先には 150 MiB 以上、`/tmp` にはアーカイブと展開用の領域を確保してください。更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップします。旧統合パッケージの場合は[移行手順](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)を確認してください。
+</Accordion>
 
-## 安定版のインストール
+## A. フィードからインストール（推奨）
 
-対象は 24.10（opkg）、25.12 と SNAPSHOT（apk）です。`uname -m` ではなく、ファームウェア系列と `DISTRIB_ARCH` を確認してください。
+**1. 署名付きフィードを追加します（初回のみ）。** [最新の安定版](https://github.com/YumeYucca/YumeBox/releases/latest)に `install.sh` と `feed.json` が必要です。公開鍵とインデックスの署名を確認し、パッケージ一覧を更新します。
 
-署名付きフィードがある場合は、安定版インストーラーを検証してフィードを登録し、4 パッケージを導入します。アーカイブのみの場合はフィードを追加せず、アーカイブと中身を検証して導入します。どちらも Mihomo Alpha、サービス、Web パネル、LuCI 連携を含みます。
+<InstallOpenWrtFeed />
+
+**2. インストールします。** LuCI の「システム → ソフトウェア」で `luci-app-yumebox` を検索するか、ファームウェアに対応するコマンドを実行します。CLI のみの場合は `yumebox` を指定します。
+
+<InstallOpenWrtPackages />
+
+## B. リリースからインストール
+
+ファームウェアと `DISTRIB_ARCH` に合う最新安定版のアーカイブを検証してインストールします。フィードは追加しません。更新時も同じコマンドを実行します。
 
 <InstallOpenWrt />
 
@@ -62,41 +72,7 @@ LuCI の **サービス → YumeBox** で YAML（最大 8 MiB）または HTTPS 
 logread -e yumebox
 ```
 
-## 安定版の署名付きフィード
-
-<Warning>最新の安定版に `install.sh` と `feed.json` がそろってから使用してください。リポジトリ内のスクリプトはテンプレートです。このフィードでは Nightly を更新できません。</Warning>
-
-スクリプトを取得し、対象機種、公開鍵のダイジェスト、インデックスの署名を確認します。`--check` は設定を変更しません。成功後に次の方法を **1 つ** 選択します。
-
-```sh
-base=https://github.com/YumeYucca/YumeBox/releases/latest/download
-wget -O /tmp/yumebox-install.sh "$base/install.sh" &&
-  sh /tmp/yumebox-install.sh --check
-```
-
-**一括インストール**：フィードを追加し、4 パッケージを導入します。
-
-```sh
-sh /tmp/yumebox-install.sh --install
-```
-
-**フィードのみ**：公開鍵とフィードを登録し、一覧を更新します。オフラインで導入済みの場合にも使えます。
-
-```sh
-sh /tmp/yumebox-install.sh --feed-only
-```
-
-LuCI の **システム → ソフトウェア** または下のコマンドで `luci-app-yumebox` をインストールすると、残りの 3 パッケージも入ります。CLI のみなら `yumebox` を指定してください。
-
-```sh OpenWrt 24.10
-opkg install luci-app-yumebox
-```
-
-```sh OpenWrt 25.12 / SNAPSHOT
-apk add luci-app-yumebox
-```
-
-## 安定版の更新
+## フィードからの更新
 
 LuCI でパッケージ一覧を更新するか、SSH で更新を確認して必要な場合に適用します。
 

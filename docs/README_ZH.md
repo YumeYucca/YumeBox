@@ -7,7 +7,7 @@
 
 [![已收录于 Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
-**[下载](https://yumebox.yumeyuka.moe/download)** · [更新日志](https://yumebox.yumeyuka.moe/update/history) · [OpenWrt](../openwrt/README.md)
+**[下载](https://yumebox.yumeyuka.moe/download)** · [安装和更新](https://yumebox.yumeyuka.moe/guide/install) · [更新日志](https://yumebox.yumeyuka.moe/update/history) · [OpenWrt](../openwrt/README.md)
 
 [GitHub APK 下载量累计超过 21,000 次](https://github.com/YumeYucca/YumeBox/releases) · [APK 构建来源证明](https://github.com/YumeYucca/YumeBox/attestations)
 

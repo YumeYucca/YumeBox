@@ -7,7 +7,7 @@
 
 [![Awesome MyGo に掲載](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
-**[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history) · [OpenWrt](../openwrt/README.md)
+**[ダウンロード](https://yumebox.yumeyuka.moe/ja/download)** · [インストールと更新](https://yumebox.yumeyuka.moe/ja/guide/install) · [更新履歴](https://yumebox.yumeyuka.moe/ja/update/history) · [OpenWrt](../openwrt/README.md)
 
 [GitHub で APK を累計 21,000 回以上ダウンロード](https://github.com/YumeYucca/YumeBox/releases) · [APK のビルド来歴証明](https://github.com/YumeYucca/YumeBox/attestations)
 

@@ -9,34 +9,21 @@
 | `yumebox-dashboard` | 本地 Web 面板，路径为 `/yumebox/` |
 | `luci-app-yumebox` | LuCI 服务入口、上传和设置管理 |
 
-## 一键安装正式版
+## 安装和更新
 
-用 `root` 登录路由器，运行以下命令。脚本优先使用[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)的签名源；若只发布了离线包，则按固件和架构校验并安装。没有匹配的正式版时停止，不会切换渠道。
+支持 OpenWrt 24.10、25.12 和 SNAPSHOT。需要 firewall4、支持 HTTPS 的 `wget` 和匹配当前内核的固件源。通过 SSH 以 `root` 登录，以下两种方式任选一种。
 
-```sh
-wget -O- https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | sh -s --
-```
+升级前备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。从旧合包迁移时，先停服并卸载旧的 `luci-app-yumebox` 和 `yumebox`，再安装并恢复配置。
 
-## 正式版：添加签名源与安装
+### A. 从软件源安装（推荐）
 
-支持 OpenWrt 24.10（opkg）、25.12 和 SNAPSHOT（apk），以及使用相同包架构和包管理器的兼容固件。需要 firewall4、HTTPS 下载支持和匹配当前内核的软件源。升级前请妥善备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。从旧合包迁移时，先停服并卸载旧的 `luci-app-yumebox` 和 `yumebox`，再安装并恢复配置。
-
-首次发布签名源后，以 root 执行一次安装命令。脚本会检查设备架构、公钥摘要和索引签名，添加 GitHub Releases 软件源并安装四个包。安装后从 LuCI「服务 → YumeBox」进入面板。
+**1. 添加签名源**（只需一次）。[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)需包含 `install.sh` 和 `feed.json`。脚本验证公钥和索引签名后刷新软件列表。
 
 ```sh
-wget -O /tmp/yumebox-install.sh https://github.com/YumeYucca/YumeBox/releases/latest/download/install.sh && sh /tmp/yumebox-install.sh
+wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --feed-only
 ```
 
-`--check` 只检查兼容性和签名，不写系统配置。需要像常规第三方源一样先加源、再选包时，**改用**下面的命令。已离线安装的设备也可以这样补加正式版源。
-
-```sh
-base=https://github.com/YumeYucca/YumeBox/releases/latest/download
-wget -O /tmp/yumebox-install.sh "$base/install.sh" &&
-  sh /tmp/yumebox-install.sh --check &&
-  sh /tmp/yumebox-install.sh --feed-only
-```
-
-成功后，脚本已经刷新索引。可在 LuCI「系统 → 软件包」搜索 `luci-app-yumebox`，或按固件选择一条命令。安装 LuCI 包会一并拉取服务、内核和面板；只用命令行时将包名换成 `yumebox`。
+**2. 安装。** 在 LuCI「系统 → 软件包」搜索 `luci-app-yumebox`，或按固件执行下面对应的命令。安装 LuCI 包会一并拉取服务、内核和面板；只用命令行时将包名换成 `yumebox`。
 
 ```sh
 # 24.10
@@ -48,9 +35,17 @@ opkg install luci-app-yumebox
 apk add luci-app-yumebox
 ```
 
-软件源配置分别保存在 `/etc/opkg/yumebox.conf` 或 `/etc/apk/repositories.d/yumebox.list`。仓库中的 `install.sh` 是模板，请使用 Release 附件。
+### B. 从发行版安装
 
-### 检查和升级
+按固件和架构下载最新正式版压缩包，校验后安装，不添加软件源。更新时重新执行同一条命令。
+
+```sh
+wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --archive
+```
+
+安装后从 LuCI「服务 → YumeBox」进入面板。
+
+### 从软件源更新
 
 打开 LuCI「系统 → 软件包」，点击「更新列表」，在「可升级」中搜索 `yumebox`。也可通过 SSH 执行以下命令。
 

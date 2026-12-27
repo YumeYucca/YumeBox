@@ -45,9 +45,16 @@ router() {
             die 'Back up and migrate the old combined package first. See openwrt/README.md.'
         fi
     fi
-    if [ "$channel" = stable ] && grep -q '  install[.]sh$' sums; then
+    case "$target" in
+        feed-only) mode=--feed-only ;;
+        auto)
+            mode=
+            if [ "$channel" = stable ] && grep -q '  install[.]sh$' sums; then mode=--install; fi ;;
+        archive) mode= ;;
+    esac
+    if [ -n "$mode" ]; then
         verified 'install[.]sh'
-        if [ "$verify" = no ]; then sh "$file" --install; fi
+        [ "$verify" = yes ] || sh "$file" "$mode"
         return
     fi
     verified "YumeBox-wrt-$(printf '%s' "$series" | sed 's/[.]/[.]/g')-$DISTRIB_ARCH-$version[.]tar[.]gz"
@@ -107,11 +114,20 @@ main() {
                 [ "$target" = auto ] && [ -n "${2:-}" ] || die 'Expected --web NEW_DIRECTORY'
                 target=web; shift
                 case "$1" in /*) root=$1 ;; *) root=$PWD/$1 ;; esac ;;
-            --android) [ "$target" = auto ] || die 'Choose one target'; target=android ;;
-            *) die 'Usage: sh install.sh [--nightly] [--verify-only] [--web NEW_DIRECTORY | --android]' ;;
+            --android|--feed-only|--archive)
+                [ "$target" = auto ] || die 'Choose one target'
+                target=${1#--} ;;
+            *) die 'Usage: sh install.sh [--nightly] [--verify-only] [--web NEW_DIRECTORY | --android | --feed-only | --archive]' ;;
         esac
         shift
     done
+    case "$target" in
+        feed-only|archive)
+            [ -r /etc/openwrt_release ] || die 'This option requires OpenWrt'
+            if [ "$target" = feed-only ] && [ "$channel" != stable ]; then
+                die 'The signed feed is available only for stable releases'
+            fi ;;
+    esac
     version='v[0-9]+[.][0-9]+[.][0-9]+'
     base=https://github.com/YumeYucca/YumeBox/releases
     if [ "$channel" = nightly ]; then
@@ -126,6 +142,7 @@ main() {
     fetch SHA256SUMS sums || die "Cannot fetch $base/SHA256SUMS. Check network and $channel release availability."
     case "$target" in
         auto) if [ -r /etc/openwrt_release ]; then router; else desktop; fi ;;
+        feed-only|archive) router ;;
         web)
             verified "YumeBox-web-$version[.]zip"
             [ "$verify" = no ] || return 0

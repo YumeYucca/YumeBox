@@ -1,73 +1,96 @@
 ---
-title: 安装指南
-description: 手机上直接安装 APK，电脑和路由器可用一条命令安装 YumeBox。
+title: 安装和更新
+description: 以下命令安装最新正式版，安装前自动校验 SHA-256。
 icon: terminal
 ---
 
+import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
+import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
-import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWeb from "/snippets/InstallWeb.mdx";
-
-想手动安装？打开[推荐下载](/download)，或在[全部安装包](/guide/download)中选择架构和格式。
-
-**默认安装最新正式版。** 脚本只从 GitHub Releases 下载，安装前校验 SHA-256。缺包或校验失败时停止，不会改装每夜版。
-
-## Windows
-
-退出正在运行的 YumeBox，在 **PowerShell** 中执行。脚本识别 x64 或 ARM64，校验 EXE 后静默安装到当前用户。按系统提示确认授权，然后从开始菜单打开 YumeBox。
-
-<InstallWindows />
-
-手动安装可双击 [EXE](/guide/download#windows)；便携版请先完整解压 ZIP，再运行 `YumeBox.exe`。
-
-## Linux
-
-在桌面用户的终端执行。脚本识别 x64 或 ARM64，Debian / Ubuntu 用 APT 安装 DEB，Fedora 用 DNF 安装 RPM，openSUSE 用 Zypper。系统安装可能需要输入 `sudo` 密码。
-
-<InstallUnix />
-
-其他发行版默认保存为 `~/.local/bin/YumeBox.AppImage`，直接执行该文件。手动下载 [AppImage](/guide/download#linux) 后先赋予执行权限。桌面需要 GTK 4.14+、WebKitGTK 6.0，特权服务还需要 systemd 和 polkit。
-
-## macOS
-
-在「终端」执行，输入管理员密码。脚本自动选择 Apple 芯片或 Intel 的 PKG，安装到「应用程序」。
-
-<InstallUnix />
-
-也可打开 [DMG](/guide/download#macos)，将 YumeBox 拖入「应用程序」。当前版本未经 Apple 公证；如果系统阻止打开，请先确认来源，不要关闭系统安全保护。
-
-## OpenWrt
-
-通过 SSH 以 `root` 登录路由器，先备份已有配置。脚本优先使用正式版签名源；若该版只提供离线包，则按固件和 `DISTRIB_ARCH` 匹配并校验后安装。
-
-<InstallOpenWrt />
-
-在 LuCI **服务 → YumeBox** 导入配置并启动。支持的架构、离线安装和正式版加源步骤见 [OpenWrt 安装与更新](/guide/openwrt)。
 
 ## Android
 
-在 Android 13 及以上的 ARM64 手机上打开[下载页](/download#android)，下载 APK 并点开安装。首次安装如有提示，只为当前浏览器或文件管理器授权。更新时用相同签名的 APK 覆盖安装，不需要先卸载。
+1. 在手机上[下载正式版 APK](/download#android)（Android 13 及以上，ARM64）。
+2. 点开 APK 安装。首次安装时，按提示允许当前浏览器安装应用。
 
-**可选：电脑通过 ADB 安装。** 安装 Android 平台工具，将一台开启 USB 调试的设备连接到电脑并确认授权。以下命令在电脑上执行，Linux 和 macOS 还需 Python 3。完成后可关闭 USB 调试。
+更新时直接覆盖安装同一签名的 APK，无需卸载。
 
-<InstallAndroid />
+<Accordion title="用电脑通过 ADB 安装">
+  电脑安装 Android SDK Platform-Tools，Linux 和 macOS 还需要 Python 3。手机开启 USB 调试，连接电脑并确认授权。在电脑上执行对应命令：
+
+  <InstallAndroid />
+</Accordion>
+
+## Windows
+
+退出 YumeBox，打开 **PowerShell**，执行以下命令安装或更新：
+
+<InstallWindows />
+
+手动安装：[运行 EXE 或下载便携版 ZIP](/guide/download#windows)。便携版解压后运行 `YumeBox.exe`。
+
+## macOS
+
+打开「终端」执行，按提示输入管理员密码。脚本自动选择 Apple 芯片或 Intel 版。
+
+<InstallUnix />
+
+手动安装：打开 [DMG](/guide/download#macos)，将 YumeBox 拖入「应用程序」。构建未经 Apple 公证，请核对来源，不要关闭系统安全保护。
+
+## Linux
+
+以普通用户在终端执行，脚本自动选择 DEB、RPM 或 AppImage：
+
+<InstallUnix />
+
+- Debian / Ubuntu 使用 APT，Fedora 使用 DNF，openSUSE 使用 Zypper。
+- 其他发行版运行 `~/.local/bin/YumeBox.AppImage`。也可[手动下载](/guide/download#linux)。
+
+桌面需要 GTK 4.14+ 和 WebKitGTK 6.0。特权服务还需要 systemd 和 polkit。
+
+## OpenWrt
+
+以 `root` 通过 SSH 登录路由器，任选一种方式。
+
+**A. 从软件源安装（推荐）**
+
+1. 添加签名源，只需执行一次。
+
+<InstallOpenWrtFeed />
+
+2. 在 LuCI「系统 → 软件包」安装 `luci-app-yumebox`，或按固件选择一条命令：
+
+<InstallOpenWrtPackages />
+
+**B. 从发行版安装**
+
+<InstallOpenWrt />
+
+此方式不添加软件源。安装后打开 LuCI「服务 → YumeBox」。[首次配置、离线安装和更新](/guide/openwrt)
 
 ## Web
 
-以下命令将面板解压到当前目录下新建的 `yumebox-web`，不会覆盖已有目录。Linux 和 macOS 需要 `unzip`。也可手动解压 [Web ZIP](/guide/download#web)。
+将面板解压到新目录 `yumebox-web`。Linux 和 macOS 需要 `unzip`，也可[手动下载 ZIP](/guide/download#web)。
 
 <InstallWeb />
 
-将该目录设为静态站点根目录，确保 `.wasm` 使用 `application/wasm`。也可在该目录的上一级运行下面的命令，然后访问 `http://127.0.0.1:8080/`。Web 只提供面板，需连接运行中的 Mihomo 实例，勿将控制端口暴露到公网。
+将该目录设为静态站点根目录，`.wasm` 使用 `application/wasm`。更新时解压到新目录，再切换站点根目录。
 
-```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
-```
+<Accordion title="在本机预览 Web 面板">
+  在 `yumebox-web` 的上一级目录执行：
 
-## 只校验，不安装
+  ```sh
+  python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
+  ```
 
-以上命令会运行 GitHub 仓库中的 [PowerShell 脚本](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1)或 [Shell 脚本](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh)。如需先检查，可下载并阅读脚本，在命令末尾追加 `-VerifyOnly`（PowerShell）或 `--verify-only`（Shell）。脚本核对 Release 的 SHA-256 后清理临时文件，不运行安装程序。
+  打开 `http://127.0.0.1:8080/`，连接运行中的 Mihomo。不要将控制端口暴露到公网。
+</Accordion>
 
-仅在主动测试每夜版时，才在命令末尾追加 `-Nightly`（PowerShell）或 `--nightly`（Shell）。
+<Accordion title="安装脚本和可选参数">
+  - [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1)：追加 `-VerifyOnly` 只校验，追加 `-Nightly` 选择每夜版。
+  - [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh)：对应参数为 `--verify-only` 和 `--nightly`。签名源仅提供正式版。
+</Accordion>

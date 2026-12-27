@@ -1,74 +1,97 @@
 ---
-title: Руководство по установке
+title: Установка и обновление
 sidebarTitle: Установка
-description: Установите APK на телефоне или выполните одну команду на компьютере или маршрутизаторе.
+description: Команды устанавливают последнюю стабильную версию после проверки SHA-256.
 icon: terminal
 ---
 
+import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
+import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
-import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWeb from "/snippets/InstallWeb.mdx";
-
-Для ручной установки откройте [страницу загрузки](/ru/download) или выберите архитектуру и формат в разделе [Все пакеты](/ru/guide/download).
-
-**По умолчанию устанавливается последняя стабильная версия.** Скрипт скачивает файлы с GitHub Releases и проверяет SHA-256. Если пакет отсутствует или проверка не пройдена, установка остановится без перехода на ночную сборку.
-
-## Windows
-
-Закройте YumeBox и выполните команду в **PowerShell**. Скрипт определит архитектуру x64 или ARM64, проверит EXE и установит приложение без мастера для текущего пользователя. Подтвердите запрос Windows, если он появится, и запустите YumeBox из меню «Пуск».
-
-<InstallWindows />
-
-Можно также запустить [EXE](/ru/guide/download#windows) вручную. Для переносной версии распакуйте весь ZIP и запустите `YumeBox.exe`.
-
-## Linux
-
-Выполните команду от обычного пользователя. Для x64 и ARM64 скрипт установит DEB через APT в Debian и Ubuntu или RPM через DNF в Fedora и Zypper в openSUSE. При необходимости введите пароль `sudo`.
-
-<InstallUnix />
-
-В других дистрибутивах запустите `~/.local/bin/YumeBox.AppImage`. Если скачали [AppImage](/ru/guide/download#linux) вручную, разрешите запуск файла. Нужны GTK 4.14+ и WebKitGTK 6.0, а для привилегированной службы — systemd и polkit.
-
-## macOS
-
-Выполните команду в Терминале и введите пароль администратора. Скрипт выберет PKG для Apple Silicon или Intel и установит YumeBox в папку «Программы».
-
-<InstallUnix />
-
-Можно открыть [DMG](/ru/guide/download#macos) и перетащить YumeBox в «Программы». Сборки не прошли нотариальное заверение Apple. Если запуск заблокирован, проверьте источник, не отключая защиту системы.
-
-## OpenWrt
-
-Сохраните копию настроек и подключитесь по SSH от имени `root`. Скрипт использует подписанный репозиторий стабильного выпуска, если он доступен. Если есть только архивы, скрипт выберет пакет по прошивке и `DISTRIB_ARCH` и проверит его перед установкой.
-
-<InstallOpenWrt />
-
-В LuCI откройте **Службы → YumeBox**, импортируйте профиль и запустите службу. Архитектуры, установка без сети и стабильный репозиторий описаны в [руководстве для OpenWrt](/ru/guide/openwrt).
 
 ## Android
 
-На устройстве ARM64 с Android 13 или новее откройте [страницу загрузки](/ru/download#android), скачайте APK и откройте его. Если потребуется, разрешите установку только для используемого браузера или файлового менеджера. Для обновления установите APK с той же подписью поверх приложения.
+1. [Скачайте стабильный APK](/ru/download#android) на телефон с Android 13 или новее (ARM64).
+2. Откройте APK. При запросе разрешите установку приложений из используемого браузера.
 
-**Дополнительно: установка с компьютера через ADB.** Установите Android SDK Platform-Tools, включите отладку по USB на одном устройстве, подключите его и подтвердите доступ. Выполните команду на компьютере. Для Linux и macOS также нужен Python 3. После установки отключите отладку по USB.
+Для обновления установите APK с той же подписью поверх приложения. Удалять старую версию не нужно.
 
-<InstallAndroid />
+<Accordion title="Установка с компьютера через ADB">
+  Установите Android SDK Platform-Tools на компьютер. Для Linux и macOS также нужен Python 3. Включите отладку по USB, подключите один телефон и подтвердите доступ. Выполните команду на компьютере:
+
+  <InstallAndroid />
+</Accordion>
+
+## Windows
+
+Закройте YumeBox и выполните команду в **PowerShell** для установки или обновления:
+
+<InstallWindows />
+
+Вручную: [запустите EXE или скачайте переносную версию в ZIP](/ru/guide/download#windows). Полностью распакуйте ZIP перед запуском `YumeBox.exe`.
+
+## macOS
+
+Выполните команду в Терминале и введите пароль администратора. Скрипт выберет пакет для Apple Silicon или Intel.
+
+<InstallUnix />
+
+Вручную: откройте [DMG](/ru/guide/download#macos) и перетащите YumeBox в «Программы». Сборки не прошли нотариальное заверение Apple. Проверьте источник, не отключая защиту системы.
+
+## Linux
+
+Выполните команду от обычного пользователя. Скрипт выберет DEB, RPM или AppImage:
+
+<InstallUnix />
+
+- Debian и Ubuntu используют APT, Fedora — DNF, openSUSE — Zypper.
+- В других дистрибутивах запустите `~/.local/bin/YumeBox.AppImage` или [скачайте пакет вручную](/ru/guide/download#linux).
+
+Нужны GTK 4.14+ и WebKitGTK 6.0, а для привилегированной службы — systemd и polkit.
+
+## OpenWrt
+
+Подключитесь по SSH от имени `root` и выберите один способ.
+
+**A. Из репозитория (рекомендуется)**
+
+1. Добавьте подписанный репозиторий. Это нужно сделать один раз.
+
+<InstallOpenWrtFeed />
+
+2. Установите `luci-app-yumebox` в меню LuCI «Система → Программное обеспечение» или выполните команду для своей прошивки:
+
+<InstallOpenWrtPackages />
+
+**B. Из архива выпуска**
+
+<InstallOpenWrt />
+
+Репозиторий не добавляется. Откройте «Службы → YumeBox» в LuCI. [Первый запуск, установка без сети и обновление](/ru/guide/openwrt)
 
 ## Web
 
-Скрипт распакует панель в новый каталог `yumebox-web`, не перезаписывая существующий. Для Linux и macOS нужен `unzip`. Можно также распаковать [Web ZIP](/ru/guide/download#web) вручную.
+Распакуйте панель в новый каталог `yumebox-web`. Для Linux и macOS нужен `unzip`. Можно [скачать ZIP вручную](/ru/guide/download#web).
 
 <InstallWeb />
 
-Назначьте каталог корнем статического сайта и задайте для `.wasm` тип `application/wasm`. Для локальной проверки выполните команду из родительского каталога и откройте `http://127.0.0.1:8080/`. Панель подключается к работающему экземпляру Mihomo. Не открывайте порт управления для доступа из интернета.
+Назначьте каталог корнем статического сайта и задайте для `.wasm` тип `application/wasm`. Для обновления распакуйте файлы в новый каталог и переключите корень сайта.
 
-```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
-```
+<Accordion title="Локальный просмотр панели">
+  Выполните команду из родительского каталога `yumebox-web`:
 
-## Проверка без установки
+  ```sh
+  python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
+  ```
 
-Изучите скрипт [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1) или [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh) на GitHub. Добавьте `-VerifyOnly` для PowerShell или `--verify-only` для Shell. Скрипт проверит SHA-256 и удалит временные файлы без запуска установки.
+  Откройте `http://127.0.0.1:8080/` и подключитесь к работающему экземпляру Mihomo. Не открывайте порт управления для доступа из интернета.
+</Accordion>
 
-Только для тестирования ночной сборки добавьте `-Nightly` в PowerShell или `--nightly` в Shell.
+<Accordion title="Параметры установки">
+  - [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1): добавьте `-VerifyOnly` для проверки без установки или `-Nightly` для выбора ночной сборки.
+  - [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh): используйте `--verify-only` или `--nightly`. Подписанный репозиторий содержит только стабильные версии.
+</Accordion>

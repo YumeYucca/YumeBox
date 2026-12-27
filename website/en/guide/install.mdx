@@ -1,73 +1,96 @@
 ---
-title: Installation guide
-description: Install the APK on your phone or run one command on a computer or router.
+title: Install and update
+description: These commands install the latest stable release and verify SHA-256 before installation.
 icon: terminal
 ---
 
+import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
+import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
-import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWeb from "/snippets/InstallWeb.mdx";
-
-For manual installation, use the [recommended download](/en/download) or choose an architecture and format under [All packages](/en/guide/download).
-
-**The commands install the latest stable release.** Downloads come directly from GitHub Releases. A missing package or failed SHA-256 check stops installation without switching to Nightly.
-
-## Windows
-
-Quit YumeBox and run this in **PowerShell**. The script detects x64 or ARM64, verifies the EXE and runs setup silently for the current user. Approve the Windows prompt if shown, then launch YumeBox from Start.
-
-<InstallWindows />
-
-Alternatively, run the [EXE](/en/guide/download#windows). For the portable edition, extract the entire ZIP and run `YumeBox.exe`.
-
-## Linux
-
-Run as your desktop user. The script detects x64 or ARM64 and uses APT for DEB on Debian or Ubuntu, DNF for RPM on Fedora, or Zypper on openSUSE. System installation may prompt for your `sudo` password.
-
-<InstallUnix />
-
-On other distributions run `~/.local/bin/YumeBox.AppImage` after installation. Make a manually downloaded [AppImage](/en/guide/download#linux) executable first. The desktop requires GTK 4.14+ and WebKitGTK 6.0. The privileged service also requires systemd and polkit.
-
-## macOS
-
-Run this in Terminal and enter your administrator password. The script chooses the Apple silicon or Intel PKG and installs to Applications.
-
-<InstallUnix />
-
-Alternatively, open the [DMG](/en/guide/download#macos) and drag YumeBox to Applications. Builds are not notarized by Apple. Verify the source if blocked; do not disable system security.
-
-## OpenWrt
-
-Back up your configuration and connect over SSH as `root`. The script uses the stable signed feed when available. For archive-only releases it matches the firmware and `DISTRIB_ARCH` and verifies the package before installation.
-
-<InstallOpenWrt />
-
-Import a profile and start YumeBox under **Services → YumeBox** in LuCI. See [OpenWrt installation](/en/guide/openwrt) for supported targets, offline installation and the stable feed.
 
 ## Android
 
-On an ARM64 phone running Android 13 or later, open the [download page](/en/download#android), download the APK and tap it to install. If prompted, allow installation only from the browser or file manager you used. Update in place with an APK signed by the same key.
+1. [Download the stable APK](/en/download#android) on your phone (Android 13 or later, ARM64).
+2. Tap the APK. If prompted, allow your browser to install apps.
 
-**Optional: install from a computer via ADB.** Install Android SDK Platform-Tools, enable USB debugging on one device, connect it and authorize the computer. Run the command on the computer. Linux and macOS also require Python 3. Turn off USB debugging afterwards.
+To update, install the new APK with the same signature over the existing app.
 
-<InstallAndroid />
+<Accordion title="Install from a computer with ADB">
+  Install Android SDK Platform-Tools on your computer. Linux and macOS also need Python 3. Enable USB debugging, connect one phone and approve the prompt. Run the matching command on your computer:
+
+  <InstallAndroid />
+</Accordion>
+
+## Windows
+
+Quit YumeBox and run this in **PowerShell** to install or update:
+
+<InstallWindows />
+
+Manual install: [run the EXE or download the portable ZIP](/en/guide/download#windows). Extract the entire ZIP before running `YumeBox.exe`.
+
+## macOS
+
+Run this in Terminal and enter your administrator password. The script selects the Apple silicon or Intel package.
+
+<InstallUnix />
+
+Manual install: open the [DMG](/en/guide/download#macos) and drag YumeBox to Applications. Builds are not notarized by Apple. Check the source rather than disabling system protection.
+
+## Linux
+
+Run as your regular user. The script selects DEB, RPM or AppImage:
+
+<InstallUnix />
+
+- Debian and Ubuntu use APT, Fedora uses DNF and openSUSE uses Zypper.
+- Otherwise run `~/.local/bin/YumeBox.AppImage` or [download a package](/en/guide/download#linux).
+
+The desktop needs GTK 4.14+ and WebKitGTK 6.0. The privileged service also needs systemd and polkit.
+
+## OpenWrt
+
+Connect over SSH as `root` and choose one method.
+
+**A. Install from the feed (recommended)**
+
+1. Add the signed feed once.
+
+<InstallOpenWrtFeed />
+
+2. Install `luci-app-yumebox` under **System → Software** in LuCI or run the command for your firmware:
+
+<InstallOpenWrtPackages />
+
+**B. Install from a release**
+
+<InstallOpenWrt />
+
+This leaves your feeds unchanged. Open **Services → YumeBox** in LuCI. [First start, offline installation and updates](/en/guide/openwrt)
 
 ## Web
 
-Extract the dashboard to a new `yumebox-web` directory. An existing directory is never overwritten. Linux and macOS require `unzip`. You can also extract the [Web ZIP](/en/guide/download#web) manually.
+Extract the dashboard to a new `yumebox-web` directory. Linux and macOS require `unzip`. You can also [download the ZIP](/en/guide/download#web).
 
 <InstallWeb />
 
-Serve the directory as your static site root with `application/wasm` for `.wasm`. To preview locally, run this from the parent directory and visit `http://127.0.0.1:8080/`. The dashboard connects to an existing Mihomo instance. Do not expose the controller port to the internet.
+Use this directory as the static site root and serve `.wasm` as `application/wasm`. To update, extract to a new directory and switch the site root.
 
-```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
-```
+<Accordion title="Preview the dashboard locally">
+  Run this from the parent of `yumebox-web`:
 
-## Verify without installing
+  ```sh
+  python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
+  ```
 
-Review the [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1) or [shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh) script on GitHub. Append `-VerifyOnly` (PowerShell) or `--verify-only` (shell) to verify the release SHA-256 and remove temporary files without running the installer.
+  Open `http://127.0.0.1:8080/` and connect to a running Mihomo instance. Keep the controller port private.
+</Accordion>
 
-Only for testing Nightly, append `-Nightly` (PowerShell) or `--nightly` (shell).
+<Accordion title="Installer options">
+  - [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1): append `-VerifyOnly` to check without installing or `-Nightly` to select Nightly.
+  - [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh): use `--verify-only` or `--nightly`. The signed feed only serves stable releases.
+</Accordion>

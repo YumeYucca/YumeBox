@@ -7,7 +7,7 @@
 
 [![В каталоге Awesome MyGo](https://awesomemygo.dev/badge.svg)](https://awesomemygo.dev/apps/yumebox)
 
-**[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [История версий](https://yumebox.yumeyuka.moe/ru/update/history) · [OpenWrt](../openwrt/README.md)
+**[Скачать](https://yumebox.yumeyuka.moe/ru/download)** · [Установка и обновление](https://yumebox.yumeyuka.moe/ru/guide/install) · [История версий](https://yumebox.yumeyuka.moe/ru/update/history) · [OpenWrt](../openwrt/README.md)
 
 [Более 21 000 скачиваний APK на GitHub](https://github.com/YumeYucca/YumeBox/releases) · [Подтверждение происхождения сборок APK](https://github.com/YumeYucca/YumeBox/attestations)
 
