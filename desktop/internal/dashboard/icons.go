@@ -75,7 +75,6 @@ func init() {
 		"pencil-ruler":     lucide.PencilRuler(),
 		"settings-2":       lucide.Settings2(),
 		"settings":         lucide.Settings(),
-		"info":             lucide.Info(),
 		"play":             lucide.Play(),
 		"square":           lucide.Square(),
 		"zap":              lucide.Zap(),

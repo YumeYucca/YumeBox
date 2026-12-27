@@ -88,7 +88,7 @@ func TestRouterLanguages(t *testing.T) {
 	}
 }
 
-func TestOfflineAbout(t *testing.T) {
+func TestOfflineAboutAtEndOfSettings(t *testing.T) {
 	const version = "1.2.3-n.abcdef12 (12345)"
 	defer mygo.App.SetVersion(mygo.App.Version())
 	defer mygo.App.SetName(mygo.App.Name())
@@ -96,9 +96,9 @@ func TestOfflineAbout(t *testing.T) {
 	for _, platform := range []string{"Web", "OpenWrt"} {
 		t.Run(platform, func(t *testing.T) {
 			var host *Router
-			initial := "设置"
+			last := "访问密钥"
 			if platform == "OpenWrt" {
-				initial = "首页"
+				last = "TUN 路由"
 				host = &Router{Call: func(_ string, _ Settings, done func(*RouterStatus, bool)) {
 					done(&RouterStatus{Writable: true}, false)
 				}}
@@ -108,17 +108,27 @@ func TestOfflineAbout(t *testing.T) {
 			l := newPanelLanguage("Zh", "System")
 			v := ui.NewTester(func() { pageWithLanguage(platform, "", host, l) }, 320, 720)
 			defer v.Close()
-			panelClick(t, v, initial)
-			v.Advance(time.Second)
-			panelClick(t, v, "关于")
+			if host != nil {
+				panelClick(t, v, "首页")
+				v.Advance(time.Second)
+				panelClick(t, v, "设置")
+			}
 			for _, code := range panelLanguages[1:] {
 				l.choice.Set(code)
+				tr := func(key string) string { return locale.Text(code, key) }
 				for _, width := range []float32{320, 390, 500, 1280} {
 					v.Resize(width, 720)
 					v.Advance(time.Second)
-					for _, label := range []string{name, locale.Text(code, "版本") + " " + version, locale.Text(code, "源代码"), "GitHub Issues"} {
+					v.Scroll(ui.Point{X: width * 0.75, Y: 350}, 0, 4000)
+					v.Advance(time.Second)
+					before, ok := v.Find(tr(last))
+					about, found := v.Find(tr("关于"))
+					if !ok || !found || about.Y < before.Y+before.H || about.Y < 50 {
+						t.Fatalf("%s at %.0f: last setting %+v, about %+v", code, width, before, about)
+					}
+					for _, label := range []string{name, tr("版本") + " " + version, tr("源代码"), "GitHub Issues"} {
 						box, ok := v.Find(label)
-						if !ok || box.X < 9 || box.X+box.W > width-9 || box.Y+box.H > 720 {
+						if !ok || box.X < 9 || box.X+box.W > width-9 || box.Y < about.Y+about.H || box.Y+box.H > 720 {
 							t.Fatalf("%s at %.0f: %s not visible: %+v, texts %v", code, width, label, box, v.Texts())
 						}
 					}

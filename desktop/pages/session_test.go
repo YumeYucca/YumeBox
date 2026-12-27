@@ -546,7 +546,6 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 		t.Fatal("offline proxy tab duplicated the controller form")
 	}
 	click("连接外部控制器")
-	v.Advance(time.Second) // Let the settings switch slide into the viewport.
 	awaitPanelText(t, v, "设置")
 	awaitPanelText(t, v, "连接控制器")
 	click("连接控制器")
@@ -580,15 +579,6 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 			}
 		}
 	}
-	click("设置")
-	v.Advance(time.Second)
-	click("关于")
-	v.Advance(time.Second)
-	awaitPanelText(t, v, "源代码")
-	click("关于")
-	v.Advance(time.Second)
-	click("设置")
-	v.Advance(time.Second)
 	click("断开")
 	awaitPanelText(t, v, "连接控制器")
 	if login.Load() != 1 {
@@ -824,15 +814,12 @@ func TestMobileRouterHeader(t *testing.T) {
 			continue
 		}
 		panelClick(t, v, "首页")
-		v.MoveTo(ui.Point{X: 4, Y: 300}) // The opening strip slides under the pointer.
 		v.Advance(time.Second)
-		// At 320px the nine 32px buttons need part of the header's side padding.
-		inset := min(float32(18), (width-9*32-8)/2)
-		right := inset
-		for _, tab := range []string{"首页", "代理", "配置", "资源", "规则", "连接", "日志", "设置", "关于"} {
+		right := float32(18)
+		for _, tab := range []string{"首页", "代理", "配置", "资源", "规则", "连接", "日志", "设置"} {
 			box, ok := v.Find(tab)
-			if !ok || box.X < right || box.X+box.W > width-inset || box.W < 32 || box.Y > 24 {
-				t.Fatalf("%.0f: bad tab %s %+v after %.1f, visible %v", width, tab, box, right, v.Texts())
+			if !ok || box.X < right || box.X+box.W > width-18 || box.W < 32 || box.Y > 24 {
+				t.Fatalf("%.0f: bad tab %s %+v", width, tab, box)
 			}
 			right = box.X + box.W
 		}

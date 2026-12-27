@@ -33,7 +33,7 @@ type Navigator struct {
 	Hint     func(string) string
 	Toolbar  func()
 	Profiles bool // the host has a profile library
-	Settings bool // settings and About are pages rather than native window actions
+	Settings bool // an in-panel settings page is available on small screens
 }
 
 const (
@@ -46,11 +46,7 @@ var backIcon = glyph("lucide-chevron-left")
 var mainPages = [...]navigationItem{
 	{"首页", "house"}, {"代理", "rocket"}, {"配置", "package-check"},
 	{"资源", "database"}, {"规则", "pencil-ruler"}, {"连接", "link-horizontal"}, {"日志", "clipboard-clock"},
-	{"设置", "settings"}, {"关于", "info"},
 }
-
-// The two trailing actions open a separate window on desktop.
-const NativePageCount = len(mainPages) - 2
 
 func mainPageIndex(page string) int {
 	for i, item := range mainPages {
@@ -187,13 +183,7 @@ func (a *Navigator) header(pal *Palette, layout ui.Reader[Layout], draggable, co
 	}, ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.CubicBezier(.3, 0, .15, 1)})
 	row := ui.Row().Key("main-header").Style(
 		s.Height(height), s.NoShrink(true), s.Align(s.Center), s.ZIndex(1),
-		s.Padding(func() s.Edges {
-			d := layout.Get()
-			// Borrow the side insets only while all nine tabs are open on a small phone.
-			_, _, strip := a.stripMetrics(compact)
-			extra := max(0, toolbarH+strip-d.Tab-d.Tools-compactGap) * reveal.Get() / 2
-			return s.Pad(0, max(0, d.Right-extra), 0, max(0, d.Left-extra))
-		}),
+		s.Padding(func() s.Edges { d := layout.Get(); return s.Pad(0, d.Right, 0, d.Left) }),
 	)
 	if draggable {
 		row.DragWindow()
@@ -226,13 +216,12 @@ func Action(pal *Palette, key, icon, label string, tone s.Color, compact func() 
 }
 
 func (a *Navigator) adjacentPage(page string, step int) string {
-	count := len(mainPages)
-	if !a.Settings {
-		count = NativePageCount
+	if page == "设置" && step > 0 {
+		return mainPages[0].title
 	}
-	i := (mainPageIndex(page) + step + count) % count
+	i := (mainPageIndex(page) + step + len(mainPages)) % len(mainPages)
 	if !a.Profiles && mainPages[i].title == "配置" {
-		i = (i + step + count) % count
+		i = (i + step + len(mainPages)) % len(mainPages)
 	}
 	return mainPages[i].title
 }
@@ -295,17 +284,15 @@ func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *u
 }
 
 func (a *Navigator) stripMetrics(compact bool) (count int, gap, minWidth float32) {
-	// The current page occupies the trigger, outside the strip.
-	count, gap = len(mainPages)-1, 6
+	// All available pages plus the gear, minus the current page pill.
+	count, gap = len(mainPages), 6
 	if !a.Profiles {
 		count--
 	}
 	if compact {
 		gap = 3
 		if !a.Settings {
-			count -= len(mainPages) - NativePageCount
-		} else if a.Profiles {
-			gap = 1
+			count--
 		}
 	}
 	return count, gap, float32(count) * (toolbarH + gap)
@@ -322,8 +309,8 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 	expanded := func() float32 {
 		d := layout.Get()
 		width := min(d.Tab, expandedWidth.Get())
-		// Make the current tab icon-only too if the entire strip would not fit.
-		if d.Tab+d.Tools+margin < width+minStrip {
+		// On the smallest phones make the current tab icon-only too.
+		if compact && d.Tab+d.Tools+margin < width+minStrip {
 			return toolbarH
 		}
 		return width
@@ -352,6 +339,10 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 	trigger.Children(func() {
 		ui.Show(showIcon, func() {
 			ui.DynamicOn(a.Page.Get, func(page string) {
+				if page == "设置" {
+					Symbol("settings", 16)
+					return
+				}
 				Symbol(mainPages[mainPageIndex(page)].icon, 16)
 			})
 		})
@@ -375,6 +366,9 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 				n++
 			}
 		}
+		if n < count {
+			items[n] = navigationItem{"设置", "settings"}
+		}
 		// Decide which labels fit at rest, never from the animated width.
 		type stripLayout struct {
 			width  float32
@@ -384,7 +378,7 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 			d := stripLayout{width: minStrip}
 			bar := layout.Get()
 			room := bar.Tools + margin + bar.Tab - expanded()
-			for _, width := range widths[:count] {
+			for _, width := range widths[:n] {
 				if d.width+width-toolbarH > room {
 					break
 				}

@@ -21,37 +21,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
-
-func TestDesktopAboutNavigation(t *testing.T) {
-	a := &workspace{cfg: NewSignal(model.Settings{Language: "Zh"}), page: NewSignal("首页")}
-	var target string
-	v := ui.NewTester(func() {
-		nav := dashboard.Navigator{
-			Page: a.page, Tr: a.tr, Hint: a.tr, Profiles: true, Toolbar: func() {},
-			Navigate: func(page string) { target = page },
-		}
-		nav.Header(dashboard.Colors(false), a.dashboardLayout(), true)
-	}, 650, 550)
-	defer v.Close()
-	if err := v.Click("首页"); err != nil {
-		t.Fatal(err)
-	}
-	v.MoveTo(ui.Point{X: 4, Y: 300})
-	v.Advance(time.Second)
-	settings, found := v.Find("设置")
-	about, ok := v.Find("关于")
-	if !found || !ok || about.X < settings.X+settings.W || about.X+about.W > 650-controlsRoom() {
-		t.Fatalf("settings %+v, about %+v", settings, about)
-	}
-	if err := v.Click("关于"); err != nil || target != "关于" || pageID(target) != "about" {
-		t.Fatalf("About action targeted %q: %v", target, err)
-	}
-}
 
 func TestDesktopLogNavigation(t *testing.T) {
 	cfg := model.Settings{Language: "Zh", LogLevel: "全部", EventFilter: "全部"}
@@ -63,8 +36,7 @@ func TestDesktopLogNavigation(t *testing.T) {
 		pal := paletteFor()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			a.tabBar(pal, "日志", logTabs, a.logsSource, tabEqual)
-			d := Dashboard{native: a}
-			pageBody(pageMaxWidth, a.dashboardLocation, d.dashboardBackward, func(loc dashboardLocation) { a.logsPage(pal, loc.tab) })
+			pageBody(pageMaxWidth, a.dashboardLocation, dashboardBackward, func(loc dashboardLocation) { a.logsPage(pal, loc.tab) })
 		})
 	}, 800, 480)
 	defer v.Close()

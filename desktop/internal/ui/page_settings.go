@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/settings"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
@@ -311,16 +312,31 @@ func (a *workspace) controllerPage(pal *palette) {
 const projectURL = "https://github.com/YumeYucca/YumeBox"
 
 func (a *workspace) settingsAboutPage(pal *palette) {
-	aboutPage(pal, a.tr, func() string {
-		// The first call starts the background version probe.
-		_ = a.clock.Get()
-		return a.kernels.Label(a.cfg.Get().Kernel)
+	name := mygo.App.Name()
+	version := mygo.App.Version()
+	ui.Column().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
+		ui.Image(icon).Fit(ui.Contain).Style(s.Width(84), s.Height(84), s.NoShrink(true))
+		ui.Column().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+			ui.Text(name).Style(s.FontSize(fontPx(22)), s.FontWeight(650), s.TextColor(pal.text))
+			ui.Text(a.tr("版本")+" "+version).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.TextAlign(s.Center))
+		})
+	})
+	settingsGroup(pal, "", "", func() {
+		settingRow(pal, a.tr("内核"), "", func() {
+			ui.Text(func() string {
+				// The first call starts the background version probe.
+				_ = a.clock.Get()
+				return a.kernels.Label(a.cfg.Get().Kernel)
+			}).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 6))
+		})
+		AboutLinks(a.tr)
 	})
 }
 
-func aboutPage(pal *palette, tr func(string) string, kernel func() string) {
-	name := mygo.App.Name()
-	version := mygo.App.Version()
+// AboutLinks follows the kernel or application version row in the About group.
+func AboutLinks(tr func(string) string) {
+	pal := paletteFor()
+	colors := dashboard.Colors(pal.dark)
 	open := func(url string) func() {
 		return func() {
 			if err := mygo.Shell.OpenExternal(url); err != nil {
@@ -330,51 +346,37 @@ func aboutPage(pal *palette, tr func(string) string, kernel func() string) {
 	}
 	link := s.Of(s.Gap(5), s.Align(s.Center), s.Padding(4, 6), s.Radius(6), s.TextColor(pal.textMuted),
 		s.Hover(s.Background(pal.rowHover), s.TextColor(pal.text)), s.Pressed(s.Background(pal.rowPressed)))
-	ui.Column().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
-		ui.Image(icon).Fit(ui.Contain).Style(s.Width(84), s.Height(84), s.NoShrink(true))
-		ui.Column().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
-			ui.Text(name).Style(s.FontSize(fontPx(22)), s.FontWeight(650), s.TextColor(pal.text))
-			ui.Text(tr("版本")+" "+version).Selectable().Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.TextAlign(s.Center), s.MaxWidth(s.Fill))
-		})
+	showLicense := ui.NewSignal(false)
+	fontLicense := tr("内置字体许可")
+	dashboard.SettingRow(colors, true, fontLicense, "", func() {
+		ui.ButtonBase().Key("about-font").Label(fontLicense + " · " + model.DefaultFont).Style(link).Children(func() {
+			ui.Text(model.DefaultFont).Style(s.FontSize(fontPx(13)), s.FontWeight(500))
+			ui.Dynamic(func() {
+				if showLicense.Get() {
+					symbol("chevron-down", 14)
+				} else {
+					symbol("right", 14)
+				}
+			})
+		}).OnClick(func() { showLicense.Set(!showLicense.Peek()) })
 	})
-	settingsGroup(pal, "", "", func() {
-		if kernel != nil {
-			settingRow(pal, tr("内核"), "", func() {
-				ui.Text(kernel).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 6))
-			})
-		}
-		showLicense := ui.NewSignal(false)
-		fontLicense := tr("内置字体许可")
-		settingRow(pal, fontLicense, "", func() {
-			ui.ButtonBase().Key("about-font").Label(fontLicense + " · " + model.DefaultFont).Style(link).Children(func() {
-				ui.Text(model.DefaultFont).Style(s.FontSize(fontPx(13)), s.FontWeight(500))
-				ui.Dynamic(func() {
-					if showLicense.Get() {
-						symbol("chevron-down", 14)
-					} else {
-						symbol("right", 14)
-					}
-				})
-			}).OnClick(func() { showLicense.Set(!showLicense.Peek()) })
-		})
-		ui.Dynamic(func() {
-			if showLicense.Get() {
-				ui.Text(resources.OPPOSansLicense).Selectable().Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
-					s.LineHeight(1.4), s.MinWidth(0), s.Padding(0, 0, 12, 0))
-			}
-		})
-		for _, item := range []struct{ key, title, value, url string }{
-			{"license", "开源协议", "AGPL-3.0-only", "https://www.gnu.org/licenses/agpl-3.0.html"},
-			{"source", "源代码", "GitHub", projectURL},
-			{"issues", "反馈问题", "GitHub Issues", projectURL + "/issues"},
-		} {
-			title := tr(item.title)
-			settingRow(pal, title, "", func() {
-				ui.ButtonBase().Key("about-" + item.key).Label(title + " · " + item.value).Tooltip(item.url).Style(link).Children(func() {
-					ui.Text(item.value).Style(s.FontSize(fontPx(13)), s.FontWeight(500))
-					symbol("arrow-up-right", 14)
-				}).OnClick(open(item.url))
-			})
+	ui.Dynamic(func() {
+		if showLicense.Get() {
+			ui.Text(resources.OPPOSansLicense).Selectable().Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
+				s.LineHeight(1.4), s.MinWidth(0), s.Padding(0, 0, 12, 0))
 		}
 	})
+	for _, item := range []struct{ key, title, value, url string }{
+		{"license", "开源协议", "AGPL-3.0-only", "https://www.gnu.org/licenses/agpl-3.0.html"},
+		{"source", "源代码", "GitHub", projectURL},
+		{"issues", "反馈问题", "GitHub Issues", projectURL + "/issues"},
+	} {
+		title := tr(item.title)
+		dashboard.SettingRow(colors, true, title, "", func() {
+			ui.ButtonBase().Key("about-" + item.key).Label(title + " · " + item.value).Tooltip(item.url).Style(link).Children(func() {
+				ui.Text(item.value).Style(s.FontSize(fontPx(13)), s.FontWeight(500))
+				symbol("arrow-up-right", 14)
+			}).OnClick(open(item.url))
+		})
+	}
 }

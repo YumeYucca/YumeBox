@@ -352,6 +352,9 @@ func settingsColumn(content func(inset func() float32, field s.Attr)) {
 func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage, tunnel bool) {
 	settingsColumn(func(inset func() float32, field s.Attr) {
 		r.networkSettings(pal, inset, field, language, tunnel)
+		if tunnel {
+			panelAbout(pal, r.tr, inset)
+		}
 	})
 }
 

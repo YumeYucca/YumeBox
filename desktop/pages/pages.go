@@ -70,6 +70,15 @@ type controllerStore struct {
 
 var browserControllerStore controllerStore
 
+func panelAbout(pal *dashboard.Palette, tr func(string) string, inset func() float32) {
+	dashboard.SettingsGroupWithInset(pal, tr("关于"), "", inset, func() {
+		dashboard.SettingRow(pal, false, mygo.App.Name(), "", func() {
+			ui.Text(tr("版本")+" "+mygo.App.Version()).Selectable().Style(muted, s.MaxWidth(s.Fill))
+		})
+		desktop.AboutLinks(tr)
+	})
+}
+
 func pageWithStore(platform, endpoint string, management *Router, language panelLanguage, store controllerStore) {
 	ui.Current().SetThemes(dashboard.Colors(false).Theme(), dashboard.Colors(true).Theme())
 	tr := func(k string) string {
@@ -302,6 +311,7 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 			controllerCards(pal, tr, inset, address, secret, online, busy, connect, disconnect, func() {
 				restorePending, restored = false, false
 			})
+			panelAbout(pal, tr, inset)
 		})
 	}
 	tabs := dashboard.Tabs{Tr: tr}
