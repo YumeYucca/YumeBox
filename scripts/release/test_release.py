@@ -97,7 +97,7 @@ class ReleaseTest(unittest.TestCase):
                 folder.mkdir()
                 names = release_files(v, scope)
                 tag = release_tag(v)
-                self.assertEqual(tag, 'nightly')
+                self.assertEqual(tag, 'pre-release')
                 self.assertIn(f'{total} assets', report(v, scope=scope))
                 self.assertIn(f'/download/{tag}/', report(v, scope=scope, links=True))
                 self.assertEqual('latest.json' in names, scope in ('android', 'all'))
@@ -116,9 +116,9 @@ class ReleaseTest(unittest.TestCase):
                     self.assertIn('  latest.json\n', (folder / 'SHA256SUMS').read_text())
                     manifest = json.loads((folder / 'latest.json').read_text(encoding='utf8'))
                     self.assertEqual(manifest['packages'][0]['sha256'], digest(folder / apk_name(v)))
-                    self.assertEqual(manifest['releaseUrl'], 'https://github.com/test/YumeBox/releases/tag/nightly')
+                    self.assertEqual(manifest['releaseUrl'], 'https://github.com/test/YumeBox/releases/tag/pre-release')
                     self.assertEqual(manifest['packages'][0]['downloadUrl'],
-                                     f'https://github.com/test/YumeBox/releases/download/nightly/{apk_name(v)}')
+                                     f'https://github.com/test/YumeBox/releases/download/pre-release/{apk_name(v)}')
         with self.assertRaises(ValueError):
             release_files(ci_version('pr', 123, '12345678'))
 
@@ -160,7 +160,7 @@ class RollingNightlyTest(unittest.TestCase):
     """Exercise publishing, including failed swaps, without access to a GitHub repository."""
 
     def setUp(self):
-        self.release = dict(id=7, tag_name='nightly', draft=True, prerelease=True, body=nightly.MARKER + '{} -->')
+        self.release = dict(id=7, tag_name='pre-release', draft=True, prerelease=True, body=nightly.MARKER + '{} -->')
         self.files = {}
         self.tag = ''
         self.fail_swap = False
@@ -192,9 +192,9 @@ class RollingNightlyTest(unittest.TestCase):
         elif path == 'releases/7':
             self.release.update(fields)
             return self.release.copy()
-        elif path == 'git/ref/tags/nightly':
+        elif path == 'git/ref/tags/pre-release':
             return {'object': {'sha': self.tag}}
-        elif path == 'git/refs/tags/nightly':
+        elif path == 'git/refs/tags/pre-release':
             self.tag = fields['sha']
         else:
             self.fail(path)
@@ -221,7 +221,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertTrue(self.release['prerelease'])
         self.assertEqual(self.release['make_latest'], 'false')
         for name in self.files:
-            self.assertIn('/download/nightly/' + name + ')', self.release['body'])
+            self.assertIn('/download/pre-release/' + name + ')', self.release['body'])
         if 'latest.json' in self.files:
             package, = json.loads(self.files['latest.json'])['packages']
             self.assertEqual(expected[package['fileName']], package['sha256'])

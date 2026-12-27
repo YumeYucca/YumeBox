@@ -25,7 +25,7 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 
 ## Nightly 和 Android 自动更新
 
-[Nightly 工作流](../../.github/workflows/ci-channel.yml) 将主仓库 Moe、Yume、Dev 分支的构建串行发布到[同一个预发布版](https://github.com/YumeYucca/YumeBox/releases/tag/nightly)，不切换 Latest。按 Android、桌面、Web/OpenWrt 三组分别比较构建号，只替换更新的组。其余附件和清单保留，`SHA256SUMS` 始终覆盖合并后的文件。各组实际提交见发布页，勿手动修改该页的清单或附件。仅正式版提供 GPG 签名及公钥。
+[Nightly 工作流](../../.github/workflows/ci-channel.yml) 将主仓库 Moe、Yume、Dev 分支的构建串行发布到[固定标签 `pre-release`](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release)，不切换 Latest。按 Android、桌面、Web/OpenWrt 三组分别比较构建号，只替换更新的组。其余附件和清单保留，`SHA256SUMS` 始终覆盖合并后的文件。各组实际提交见发布页，勿手动修改该页的清单或附件。仅正式版提供 GPG 签名及公钥。
 
 | 构建范围 | 本次生成数 | 内容 |
 | --- | ---: | --- |
@@ -34,7 +34,7 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 | `desktop` | 30 | 桌面 18 份及 pages 的全部文件 |
 | `all` | 32 | desktop 的全部文件、APK 和更新清单 |
 
-首次可手动运行完整 Nightly。增量发布不会补齐尚未构建过的平台。Android 直接读取[正式版清单](https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json)或 [Nightly 清单](https://github.com/YumeYucca/YumeBox/releases/download/nightly/latest.json)，不查询 GitHub API。新版安装前校验 APK 大小和 SHA-256。
+首次可手动运行完整 Nightly。增量发布不会补齐尚未构建过的平台。Android 直接读取[正式版清单](https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json)或 [Nightly 清单](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/latest.json)，不查询 GitHub API。新版安装前校验 APK 大小和 SHA-256。
 
 ### 迁移旧版
 
@@ -43,7 +43,7 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 | 原路径 | 跳转目标 |
 | --- | --- |
 | `/releases/stable/latest.json` | `https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json` |
-| `/releases/nightly/latest.json` | `https://github.com/YumeYucca/YumeBox/releases/download/nightly/latest.json` |
+| `/releases/nightly/latest.json` | `https://github.com/YumeYucca/YumeBox/releases/download/pre-release/latest.json` |
 
 两个目标都应先确认构建号高于旧客户端，并用原签名包验证覆盖安装。旧清单和书签中的 `/releases/<渠道>/YumeBox-external.apk`、`YumeBox-android.apk` 仍是文件直链，迁移期保留原文件或单独跳转到对应 APK，不能跳到网页。旧下载站首页可跳转到 [Releases](https://github.com/YumeYucca/YumeBox/releases)。若停用原更新域名，未迁移用户需要手动覆盖安装一次。确认迁移完成后再单独处理旧存储、域名绑定和访问密钥。
 

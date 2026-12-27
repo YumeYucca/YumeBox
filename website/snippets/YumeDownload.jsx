@@ -5,7 +5,7 @@ import { HomeIcon } from "/snippets/HomeIcon.jsx";
 export const YumeDownload = ({ locale, copy }) => {
   const repo = "https://github.com/YumeYucca/YumeBox";
   const releases = repo + "/releases";
-  const nightly = releases + "/tag/nightly";
+  const nightly = releases + "/tag/pre-release";
   const [os, setOS] = useState("");
 
   useEffect(() => {

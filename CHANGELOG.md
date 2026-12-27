@@ -1,6 +1,6 @@
 # What's Changed
 
-- [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/nightly) now keeps the latest build for each platform on one release page. Stable versions remain available under their own tags.
+- [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release) now keeps the latest build for each platform on one release page. Stable versions remain available under their own tags.
 
 ### Desktop
 

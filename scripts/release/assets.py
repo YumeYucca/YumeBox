@@ -18,6 +18,7 @@ DESKTOP = ('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'maco
 GEO = {'assets/geoip.metadb.xz': 'geoip.metadb', 'assets/geosite.dat.xz': 'geosite.dat',
        'assets/ASN.mmdb.xz': 'GeoLite2-ASN.mmdb'}
 SIGNATURE_FILES = ['SHA256SUMS', 'SHA256SUMS.asc', 'yumebox-archive-key.asc']
+NIGHTLY_TAG = 'pre-release'
 
 
 def apk_name(version):
@@ -77,7 +78,7 @@ def groups(version):
 
 
 def release_tag(version):
-    return 'nightly' if version.get('channel') == 'nightly' else 'v' + version['name']
+    return NIGHTLY_TAG if version.get('channel') == 'nightly' else 'v' + version['name']
 
 
 def release_groups(version, scope='all'):

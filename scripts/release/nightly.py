@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 
-from assets import check_files, release_files, release_groups
+from assets import NIGHTLY_TAG, check_files, release_files, release_groups
 
 
 MARKER = '<!-- yumebox-nightly '
@@ -27,12 +27,12 @@ def api(path, method='GET', **fields):
 
 def get_release(commit):
     # gh release view also finds an unpublished draft left by an interrupted first upload.
-    args = ['gh', 'release', 'view', 'nightly', '--json', 'databaseId']
+    args = ['gh', 'release', 'view', NIGHTLY_TAG, '--json', 'databaseId']
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode:
         if result.stderr.strip() != 'release not found':
             raise RuntimeError(result.stderr.strip())
-        return api('releases', 'POST', tag_name='nightly', name='YumeBox Nightly', draft=True,
+        return api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
                    prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
     return api('releases/' + str(json.loads(result.stdout)['databaseId']))
 
@@ -52,7 +52,7 @@ def delete(asset):
 
 
 def upload(paths):
-    subprocess.run(['gh', 'release', 'upload', 'nightly', *paths], check=True)
+    subprocess.run(['gh', 'release', 'upload', NIGHTLY_TAG, *paths], check=True)
 
 
 def inventory(builds):
@@ -116,9 +116,9 @@ def notes(repo, builds):
         links = []
         for name in build['files']:
             short = re.sub(VERSION, '', name.removeprefix('YumeBox-'))
-            links.append(f'[{short}]({url}/releases/download/nightly/{name})')
+            links.append(f'[{short}]({url}/releases/download/{NIGHTLY_TAG}/{name})')
         lines.append(f"| {label} | [{build['code']} · {sha[:8]}]({url}/commit/{sha}) | {' · '.join(links)} |")
-    lines += ['', f'[SHA256SUMS]({url}/releases/download/nightly/SHA256SUMS)', '',
+    lines += ['', f'[SHA256SUMS]({url}/releases/download/{NIGHTLY_TAG}/SHA256SUMS)', '',
               MARKER + json.dumps(builds, separators=(',', ':')) + ' -->']
     return '\n'.join(lines)
 
@@ -151,7 +151,7 @@ def publish(folder, version, scope, commit, repo):
         raise ValueError('Unexpected Nightly checksum inventory')
     release = get_release(commit)
     body = release['body'] or ''
-    if (release['tag_name'] != 'nightly' or not release['prerelease'] or release.get('immutable')
+    if (release['tag_name'] != NIGHTLY_TAG or not release['prerelease'] or release.get('immutable')
             or MARKER not in body or not body.rstrip().endswith(' -->')):
         raise ValueError('Refusing to modify an unmanaged or immutable release')
     builds = json.loads(body.rsplit(MARKER, 1)[1].rstrip()[:-4])
@@ -173,7 +173,8 @@ def publish(folder, version, scope, commit, repo):
             verify(assets(release_id), expected)
             updated = api(f'releases/{release_id}', 'PATCH', body=notes(repo, builds), draft=False,
                           prerelease=True, make_latest='false', target_commitish=newest['sha'])
-            if updated['draft'] or not updated['prerelease'] or updated['tag_name'] != 'nightly' or updated['body'] == body:
+            if (updated['draft'] or not updated['prerelease'] or updated['tag_name'] != NIGHTLY_TAG
+                    or updated['body'] == body):
                 raise ValueError('Nightly must be a published pre-release with the updated inventory')
         except (OSError, ValueError, subprocess.CalledProcessError):
             # A lost API response can mean the PATCH succeeded. Consult GitHub before rollback.
@@ -181,10 +182,10 @@ def publish(folder, version, scope, commit, repo):
             if current['body'] == body:
                 reconcile(assets(release_id), before)
             raise
-    if api('git/ref/tags/nightly')['object']['sha'] != newest['sha']:
-        api('git/refs/tags/nightly', 'PATCH', sha=newest['sha'], force=True)
+    if api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != newest['sha']:
+        api(f'git/refs/tags/{NIGHTLY_TAG}', 'PATCH', sha=newest['sha'], force=True)
     if 'latest.json' in expected:
-        url = f'https://github.com/{repo}/releases/download/nightly/latest.json'
+        url = f'https://github.com/{repo}/releases/download/{NIGHTLY_TAG}/latest.json'
         data = subprocess.check_output(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', url])
         if hashlib.sha256(data).hexdigest() != expected['latest.json']:
             raise ValueError('Published Android manifest differs from the verified asset')

@@ -39,11 +39,11 @@ class AppUpdateRepository {
                 val path =
                     when (channel) {
                         "stable" -> "latest/download"
-                        "nightly" -> "download/nightly"
+                        "nightly" -> "download/$NIGHTLY_TAG"
                         else -> return@withContext null
                     }
                 val manifest = json.decodeFromString<AppUpdateManifest>(readJson("$releases/$path/latest.json"))
-                val tag = if (channel == "nightly") "nightly" else "v${manifest.versionName}"
+                val tag = if (channel == "nightly") NIGHTLY_TAG else "v${manifest.versionName}"
                 val apk = manifest.packages.singleOrNull { it.abi == "arm64-v8a" } ?: return@withContext null
                 val file = "YumeBox-android-v${manifest.versionName}.apk"
                 manifest.takeIf {
@@ -126,6 +126,7 @@ class AppUpdateRepository {
     }
 
     private companion object {
+        const val NIGHTLY_TAG = "pre-release"
         val SHA256 = Regex("[0-9a-f]{64}")
         const val BUFFER_SIZE = 64 * 1024
         const val MAX_MANIFEST_CHARS = 1 * 1024 * 1024
