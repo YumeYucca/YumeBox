@@ -82,7 +82,7 @@ func (a *Profiles) Render(pal *Palette) {
 		}
 		a.Scroll(func() {
 			ui.Column().Style(s.PaddingTop(18), s.Gap(12)).Children(func() {
-				CardGrid(a.Width, len(profiles), 160+fontPx(240), func(i int) {
+				LibraryCardGrid(a.Width, len(profiles), func(i int) {
 					p := profiles[i]
 					a.profileCard(pal, p)
 					// The menu is a sibling so it never activates the card.
@@ -106,17 +106,6 @@ func (a *Profiles) profileSource(p model.Profile) string {
 
 func (a *Profiles) profileCard(pal *Palette, p model.Profile) {
 	active := ui.NewMemo(func() bool { return a.Library().Active == p.ID })
-	card := ui.Column().Style(s.Radius(24), s.MinWidth(0)).Key("profile-"+p.ID).Style(
-		s.Grow(1), s.Padding(12, 16, 16, 16), s.Gap(10),
-	).Role(ui.RoleRadio).Label(p.Name).Checked(active.Get).Focusable()
-	card.MaterialFunc(func() ui.Material {
-		surface := Surface{Fill: pal.Panel, Hover: pal.Panel.Mix(pal.Text, .04), Pressed: pal.RowSelected}
-		if active.Get() {
-			surface.Outline, surface.OutlinePx = pal.Text, 1
-		}
-		return surface
-	})
-	card.OnClick(func() { a.Select(p.ID) })
 	source := a.profileSource(p)
 	hint := source
 	if p.UpdatedAt > 0 {
@@ -124,20 +113,15 @@ func (a *Profiles) profileCard(pal *Palette, p model.Profile) {
 		source += "  ·  " + at.Format("01/02 15:04")
 		hint += " · " + a.Tr("更新时间") + " " + at.Format(time.DateTime)
 	}
-	card.Children(func() {
-		ui.Row().Style(s.MinHeight(32), s.PaddingRight(36), s.Align(s.Center)).Children(func() {
-			ui.Text(p.Name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(16)), s.FontWeight(650),
-				s.TextColor(pal.Text), s.SingleLine(true), s.Ellipsis("…")).Tooltip(p.Name + " · " + hint)
-		})
+	LibraryCard(pal, "profile-"+p.ID, p.Name, hint, ui.RoleRadio, active.Get, func() { a.Select(p.ID) }, func() {
 		a.profileSummary(pal, p, source)
-	})
+	}).Checked(active.Get)
 }
 
 func (a *Profiles) profileSummary(pal *Palette, p model.Profile, source string) {
 	if p.Total <= 0 {
 		ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text(source).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(13)), s.TextColor(pal.TextMuted),
-				s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+			LibraryCardSubtitle(pal, source)
 			a.profileExpiry(pal, p.Expire)
 		})
 		return
@@ -246,25 +230,7 @@ func profileWave(pal *Palette, color s.Color, ratio float32, left string) {
 }
 
 func (a *Profiles) profileMenu(pal *Palette, p model.Profile) {
-	trigger := roundButton(pal, "profile-more-"+p.ID, a.Tr("更多")).Style(
-		s.Position(s.Absolute), s.Top(10), s.Right(10), s.ZIndex(1), s.Width(36), s.Height(36), s.Radius(12),
-	).Children(func() { Symbol("ellipsis", 20) })
-	open := ui.NewSignal(false)
-	trigger.Style(s.When(open, s.Background(pal.RowSelected)))
-	m := trigger.MenuBase(open)
-	m.Popup(func(panel ui.Element) {
-		panel.Scrollbars(false).Style(s.Width(max(168, fontPx(156))), s.Padding(5), s.Radius(13), s.Gap(2), s.Background(pal.Popover), s.Shadow(
-			s.BoxShadow{Spread: 1, Color: pal.CardBorder, Inset: true}, s.BoxShadow{Y: 1, Blur: 3, Color: pal.CardShadow}, s.BoxShadow{Y: 8, Blur: 24, Color: pal.FloatShadow}))
-		item := func(icon, title string) ui.Element {
-			label := a.Tr(title)
-			return m.Item().Label(label).Style(
-				s.Height(max(34, fontPx(26))), s.NoShrink(true), s.Padding(0, 10, 0, 9), s.Gap(7), s.Align(s.Center), s.Justify(s.Start), s.Radius(8),
-				s.Hover(s.Background(pal.RowHover)), s.Pressed(s.Background(pal.RowPressed)), s.TextColor(pal.Text), s.Focused(s.Background(pal.RowHover)), s.Disabled(s.TextColor(pal.TextFaint)),
-			).Children(func() {
-				Symbol(icon, 16)
-				ui.Text(label).Style(s.FontSize(fontPx(13)), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-			})
-		}
+	LibraryCardMenu(pal, "profile-more-"+p.ID, a.Tr, func(item func(string, string) ui.Element) {
 		locked := func() bool { return a.Locked(p) }
 		if a.SelectInMenu {
 			item("check", "启用配置").Disabled(func() bool {
@@ -284,5 +250,5 @@ func (a *Profiles) profileMenu(pal *Palette, p model.Profile) {
 		}
 		workspaceRule(pal)
 		item("delete", "删除").Style(s.TextColor(pal.Danger)).Disabled(locked).OnClick(func() { a.Delete(p) })
-	}, ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 6, EdgeMargin: 8})
+	})
 }

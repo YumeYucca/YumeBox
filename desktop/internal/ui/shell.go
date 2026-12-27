@@ -133,7 +133,8 @@ func (d *Dashboard) dashboardFeedback(pal *palette, a *workspace) {
 	}
 	ui.Dynamic(func() {
 		if a != nil && a.browser == nil && (a.profileDialogOpen.Get() ||
-			a.overrideDialogOpen != nil && a.overrideDialogOpen.Get()) {
+			a.overrideDialogOpen != nil && a.overrideDialogOpen.Get() ||
+			a.overrideEditorOpen != nil && a.overrideEditorOpen.Get()) {
 			return
 		}
 		var message string
@@ -222,7 +223,7 @@ func (a *workspace) mountDashboard() {
 		HomeTools:    func(layout ui.Reader[dashboardLayout]) { a.homeToolbar(pal, layout) },
 		Profiles:     func() dashboard.Profiles { return a.profiles(pal) },
 		ProfileTools: func(layout ui.Reader[dashboardLayout]) { a.profileToolbar(pal, layout) },
-		Overrides:    func() { a.overridePage(dashboard.Colors(pal.dark)) },
+		Overrides:    func() { a.overrideLibraryPage(dashboard.Colors(pal.dark)) },
 		ShowLogs:     func() bool { return a.cfg.Get().ShowLogs },
 	}
 	panes := d.Mount()
@@ -234,6 +235,7 @@ func (a *workspace) mountDashboard() {
 	a.mainControls(pal)
 	a.profileEditDialog(pal)
 	a.overrideBindingDialog(pal)
+	a.overrideFileDialog(pal)
 	if a.confirm != nil {
 		a.confirmDialog(pal, &a.confirm)
 	}

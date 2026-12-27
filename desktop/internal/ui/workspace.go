@@ -100,6 +100,8 @@ type workspace struct {
 	profileDialogOpen    *Signal[bool]
 	overrideDialogOpen   *Signal[bool]
 	overrideDraft        *Signal[*overrideBindingDraft]
+	overrideEditorOpen   *Signal[bool]
+	overrideEditor       *Signal[*model.OverrideFile]
 	overrideAssets       string
 	controllerGen        uint64
 	scrolls              pageScrolls
@@ -306,6 +308,8 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	a.profileDialogOpen = NewSignal(false)
 	a.overrideDialogOpen = NewSignal(false)
 	a.overrideDraft = NewSignal[*overrideBindingDraft](nil)
+	a.overrideEditorOpen = NewSignal(false)
+	a.overrideEditor = NewSignal[*model.OverrideFile](nil)
 	a.overrideAssets = assets
 	a.kernelList = NewSignalFunc([]model.KernelInfo(nil), slices.Equal)
 	a.kernelProgress = NewSignal(kernelDownloadState{})
