@@ -77,12 +77,23 @@ def desktop_files(target, version):
         yield source, name
 
 
-def groups(version):
-    result = {'Android': [apk_name(version)]}
-    for target in DESKTOP:
-        platform = DESKTOP_PLATFORMS[target.split('-')[0]]
-        result.setdefault(platform, []).extend(name for _, name in desktop_files(target, version))
-    return result
+def telegram_groups(version, scope):
+    if scope not in ('all', 'android', 'desktop'):
+        raise ValueError(f'Invalid Telegram scope: {scope}')
+    selected = {}
+    if scope != 'desktop':
+        selected['Android'] = [apk_name(version)]
+    if scope != 'android':
+        selected['Desktop'] = [
+            next(name for _, name, arch, fmt in _desktop_packages(target, version)
+                 if (arch, fmt) == (architecture, extension))
+            for target, architecture, extension in (
+                ('windows-amd64', 'amd64', 'exe'),
+                ('linux-amd64', 'amd64', 'AppImage'),
+                ('macos', 'arm64', 'dmg'),
+            )
+        ]
+    return selected
 
 
 def release_tag(version):

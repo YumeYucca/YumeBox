@@ -27,6 +27,9 @@ jobs:
     concurrency:
       group: yumebox-telegram
       queue: max
+    env:
+      YUME_VERSION: ${{ inputs.version }}
+      BUILD_SCOPE: ${{ inputs.scope }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -36,9 +39,14 @@ jobs:
           name: telegram-bot-api
           skip-decompress: true
           path: bot
+      - name: Select only the packages to send
+        id: packages
+        run: |
+          pattern=$(python3 scripts/release/yumebot.py --artifact-pattern)
+          printf 'pattern=%s\n' "$pattern" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: ${{ inputs.scope == 'android' && 'YumeBox-*.apk' || inputs.scope == 'desktop' && 'YumeBox-*.{exe,AppImage,dmg}' || 'YumeBox-*.{apk,exe,AppImage,dmg}' }}
+          pattern: ${{ steps.packages.outputs.pattern }}
           skip-decompress: true
           merge-multiple: true
           path: publish
@@ -53,8 +61,6 @@ jobs:
         id: send
         shell: bash
         env:
-          YUME_VERSION: ${{ inputs.version }}
-          BUILD_SCOPE: ${{ inputs.scope }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           MESSAGE_THREAD_ID: ${{ vars.MESSAGE_THREAD_ID }}

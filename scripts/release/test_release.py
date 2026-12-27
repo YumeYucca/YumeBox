@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import nightly
 from assets import (ASSETS, DOWNLOAD_MANIFEST, GEO, SIGNATURE_FILES, android_manifest, apk_name,
-                    checksums, digest, download_targets, groups, release_files,
+                    checksums, digest, download_targets, release_files,
                     release_tag, verification_files, verify_apk)
 from manifests import render
 from plan import check_stable_upgrade, report, verify_draft
@@ -212,7 +212,6 @@ class ReleaseTest(unittest.TestCase):
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
                 name = f"YumeBox-android-v{v['name']}.apk"
-                self.assertEqual(groups(v)['Android'], [name])
                 (folder / name).write_bytes(b'fixture')
                 manifest = android_manifest(folder, v, 'all', 'test/YumeBox', '12345678', 'notes')
                 package, = manifest['packages']
@@ -230,8 +229,9 @@ class ReleaseTest(unittest.TestCase):
                     self.assertTrue(post.call_args.args[0].full_url.endswith('/sendDocument'))
                     self.assertEqual(receipt.read_text(), 'sent')
                 desktop = [f"YumeBox-{platform}-{arch}-v{v['name']}.{ext}"
-                           for platform, ext in [('windows', 'exe'), ('linux', 'AppImage'), ('macos', 'dmg')]
-                           for arch in ('amd64', 'arm64')]
+                           for platform, arch, ext in [('windows', 'amd64', 'exe'),
+                                                       ('linux', 'amd64', 'AppImage'),
+                                                       ('macos', 'arm64', 'dmg')]]
                 for scope in ('android', 'desktop', 'all'):
                     work = Path(tmp) / scope
                     publish = work / 'publish'
@@ -250,6 +250,10 @@ class ReleaseTest(unittest.TestCase):
                           patch('yumebot.send') as post, patch('yumebot.time.sleep')):
                         notify()
                         self.assertEqual([call.args[0] for call in post.call_args_list], expected)
+                        wanted = ([name] if scope != 'desktop' else []) + (desktop if scope != 'android' else [])
+                        pattern = subprocess.check_output(
+                            [sys.executable, ROOT / 'scripts/release/yumebot.py', '--artifact-pattern'], text=True).strip()
+                        self.assertEqual(pattern, wanted[0] if len(wanted) == 1 else '{' + ','.join(wanted) + '}')
 
 
 class RollingNightlyTest(unittest.TestCase):

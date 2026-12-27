@@ -1,5 +1,6 @@
 """Send Android and desktop installers via the local Telegram Bot API."""
 
+import argparse
 import json
 import os
 import re
@@ -8,21 +9,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from assets import check_files, groups
+from assets import check_files, telegram_groups
 
 
 def deliveries(directory, version, scope):
-    packages = groups(version)
-    # Keep one desktop download per architecture. Other formats remain on the release.
-    desktop = [
-        name
-        for platform, suffix in (('Windows', '.exe'), ('Linux', '.AppImage'), ('macOS', '.dmg'))
-        for name in packages[platform] if name.endswith(suffix)
-    ]
-    selected = {'Android': packages['Android'], 'Desktop': desktop}
-    if scope != 'all':
-        platform = scope.capitalize()
-        selected = {platform: selected[platform]}
+    selected = telegram_groups(version, scope)
     check_files(directory, [name for names in selected.values() for name in names])
     result = {}
     for platform, names in selected.items():
@@ -35,6 +26,11 @@ def deliveries(directory, version, scope):
         else:
             result[platform] = {'media': [{'type': 'document', 'media': p.resolve().as_uri()} for p in paths]}
     return result
+
+
+def artifact_pattern(version, scope):
+    files = [name for names in telegram_groups(version, scope).values() for name in names]
+    return files[0] if len(files) == 1 else '{' + ','.join(files) + '}'
 
 
 def retry_after(reply):
@@ -100,4 +96,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--artifact-pattern', action='store_true', help='print the exact GitHub Actions artifact glob')
+    if parser.parse_args().artifact_pattern:
+        print(artifact_pattern(json.loads(os.environ['YUME_VERSION']), os.environ['BUILD_SCOPE']))
+    else:
+        main()
