@@ -62,9 +62,9 @@ jobs:
     secrets: inherit
 
   pages:
-    name: Publish OpenWrt, Web and signed APT/RPM repositories
+    name: Deploy the stable Web dashboard and optional Linux repositories
     needs: [packages, release]
-    if: inputs.channel == 'stable' && vars.PUBLISH_LINUX_REPO == 'true'
+    if: inputs.channel == 'stable' && github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -73,7 +73,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: https://yumeyucca.github.io/YumeBox/webpage/
     steps:
       - name: Check the Pages destination and latest stable tag
         env:
@@ -86,8 +86,24 @@ jobs:
             echo '::error::Refusing to replace the Pages site with an older release'
             exit 1
           fi
-      - id: deploy
-        uses: actions/deploy-pages@v5.0.1
+      - name: Refuse to replace a live Linux repository with a Web-only site
+        if: needs.release.outputs.linux_site != 'true'
+        run: |
+          status=$(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' \
+            https://yumeyucca.github.io/YumeBox/yumebox-archive-key.asc)
+          if [[ "$status" != 404 ]]; then
+            echo "::error::Linux key returned HTTP $status. Check the live site and PUBLISH_LINUX_REPO before replacing it."
+            exit 1
+          fi
+      - uses: actions/deploy-pages@v5.0.1
+      - name: Verify the live dashboard matches the stable Web ZIP
+        env:
+          EXPECTED: ${{ needs.release.outputs.web_index_sha256 }}
+        run: |
+          url=https://yumeyucca.github.io/YumeBox/webpage/
+          curl -fsSL --retry 5 --retry-all-errors "${url}?deployment=$GITHUB_RUN_ID" -o index.html
+          echo "$EXPECTED  index.html" | sha256sum -c -
+          echo "[YumeBox Web]($url)" >> "$GITHUB_STEP_SUMMARY"
 
   telegram:
     if: inputs.channel == 'stable'

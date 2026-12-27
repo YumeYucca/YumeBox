@@ -4,10 +4,16 @@
 
 | 选项 | GitHub Release 附件 | 其他渠道 |
 | --- | ---: | --- |
-| `stable` | 106 | 含 Android 更新清单 `latest.json`，切换 Latest，发送 Telegram，按开关发布软件源 |
+| `stable` | 106 | 含 Android 更新清单 `latest.json`，切换 Latest，部署 Web 面板，发送 Telegram，按开关发布软件源 |
 | `stable` 且 `PUBLISH_OPENWRT_REPO=true` | 257 | 另含 151 个原生软件源文件，供路由器安装与升级 |
 
 正式版含 Android 1 份、Windows 4 份、Linux 8 份、macOS 6 份、独立 Web ZIP 1 份、82 份含面板的 [OpenWrt 离线包](../../openwrt/README.md)、Android 更新清单、`SHA256SUMS`、其签名和公钥。数量不含 GitHub 自动生成的源码归档。Geo、内核、构建工具和软件源站点等中间工件只在 Actions 中保留。
+
+### 在线 Web 面板
+
+主仓库 `Moe` 分支发布正式版并验证 Latest 后，GitHub Actions 将该版 Web ZIP 部署到 [YumeBox Web](https://yumeyucca.github.io/YumeBox/webpage/)。PR、Nightly 和 `plan` 不更新线上面板。仓库 Settings → Pages 的来源应为 GitHub Actions，`github-pages` 环境需允许 `Moe` 部署。
+
+默认仅发布 Web 面板，站点根目录跳转至 `webpage/`。启用 `PUBLISH_LINUX_REPO` 后，根目录改为软件源安装页，Web 地址不变。Pages 每次替换整个站点；若检测到已上线的 Linux 公钥，工作流会拒绝仅部署 Web，以免删除现有软件源。
 
 ### 版本与文件名
 
@@ -91,7 +97,7 @@ gpgv --keyring ./yumebox-archive-key.gpg SHA256SUMS.asc SHA256SUMS &&
 
 ## 软件源
 
-[稳定版工作流](../../.github/workflows/reusable-publish-release.yml) 生成的 `distribution` 产物包含 WinGet 三份 YAML 和 Scoop 的 `yumebox.json`。稳定版公开后，[分发工作流](../../.github/workflows/reusable-distribution.yml) 按开关处理 WinGet 和 Scoop，[Release 的 Pages 作业](../../.github/workflows/release.yml) 单独处理 APT 和 RPM。
+[稳定版工作流](../../.github/workflows/reusable-publish-release.yml) 生成的 `distribution` 产物包含 WinGet 三份 YAML 和 Scoop 的 `yumebox.json`。稳定版公开后，[分发工作流](../../.github/workflows/reusable-distribution.yml) 按开关处理 WinGet 和 Scoop，[Release 的 Pages 作业](../../.github/workflows/release.yml) 部署 Web 面板和可选的 APT、RPM 软件源。
 
 **AUR 已暂停。** 稳定版跳过配方生成、Arch 试打包和 AUR 提交，不需要 AUR 账号或密钥。Linux tar.gz 仍照常构建。原有[模板和恢复说明](aur/README.md)保留。
 
@@ -99,7 +105,7 @@ gpgv --keyring ./yumebox-archive-key.gpg SHA256SUMS.asc SHA256SUMS &&
 | --- | --- | --- |
 | `PUBLISH_WINGET` | 维护账号先 fork `microsoft/winget-pkgs`，配置 Secret `WINGET_TOKEN`，允许写入该 fork 并向上游提 PR | 提交 `YumeYucca.YumeBox` 的 x64、ARM64 安装清单。首次根据 PR 提示处理 CLA 和审核。已有相同分支但 PR 失败时先检查分支并手动续提。 |
 | `PUBLISH_SCOOP` | 初始化 `YumeYucca/scoop-bucket` 默认分支，Secret `SCOOP_TOKEN` 仅需该仓库的内容写权限 | 更新 `bucket/yumebox.json`，持久化便携版的 `data` 目录。 |
-| `PUBLISH_LINUX_REPO` | 在仓库 Settings → Pages 选择 GitHub Actions，允许 `Moe` 分支部署到 `github-pages` 环境 | 使用本次运行的 GitHub 临时令牌部署完整软件源，替换该仓库整个 Pages 站点。无需额外的存储桶、域名或发布令牌。 |
+| `PUBLISH_LINUX_REPO` | 确认签名公钥和软件源配置 | 在同一 Pages 站点同时发布 Web、OpenWrt 面板和签名的 APT/RPM 软件源。无需额外的存储桶、域名或发布令牌。 |
 
 首次审查可以将 `distribution` 解压到本地并运行 `winget validate --manifest distribution/winget`。Windows x64 稳定版作业会在临时 runner 上执行静默安装、同版本更新和卸载。正式上架前另测旧版本升级、ARM64 安装、运行中的服务及配置保留。
 
@@ -116,7 +122,7 @@ scoop install yumeyucca/yumebox
 
 DEB、RPM 的包内版本为 `<稳定版本>.<构建号>`，RPM 的 Release 字段为 `1`。签名前核对两个架构的包名、版本和架构，生成 APT 索引后再核对其中的版本与包路径。公开下载名只带稳定版本。
 
-从 `YumeYucca/YumeBox` 的 `Moe` 分支发布。首次启用前确认 Pages 站点可整体替换，并在独立可信渠道公开主密钥指纹。[稳定版工作流](../../.github/workflows/reusable-publish-release.yml) 只打包 `repository/`，其中包含本版两个架构的 DEB、RPM、签名索引、公钥和[安装页面](linux/index.html)。开启发布时生成 `github-pages` 产物，保留 7 天。部署前会核对 Pages 地址与最新稳定版标签。只有部署作业获得 Pages 写权限。
+首次启用前确认 Pages 站点可整体替换，并在独立可信渠道公开主密钥指纹。启用后站点包含两个架构的 DEB、RPM、签名索引、公钥和[安装页面](linux/index.html)。`github-pages` 产物保留 7 天。部署前会核对 Pages 地址与最新稳定版标签，部署后核对线上面板与正式版首页的 SHA-256。只有部署作业获得 Pages 写权限。
 
 站点保留当前稳定版，旧安装包保存在 [GitHub Releases](https://github.com/YumeYucca/YumeBox/releases)。[Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)为站点 1 GB、每月流量软上限 100 GB。发布时会检查站点大小。若换版后客户端仍请求旧文件，刷新软件源缓存后重试。
 

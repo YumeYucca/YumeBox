@@ -9,6 +9,11 @@ on:
       build_aur:
         type: boolean
         default: false
+    outputs:
+      web_index_sha256:
+        value: ${{ jobs.publish.outputs.web_index_sha256 }}
+      linux_site:
+        value: ${{ jobs.publish.outputs.linux_site }}
 
 permissions:
   contents: write
@@ -22,6 +27,8 @@ jobs:
     timeout-minutes: 60
     outputs:
       downloads: ${{ steps.downloads.outputs.hashes }}
+      web_index_sha256: ${{ steps.site.outputs.web_index_sha256 }}
+      linux_site: ${{ steps.site.outputs.linux_site }}
     env:
       YUME_VERSION: ${{ inputs.version }}
       CHANNEL: ${{ fromJSON(inputs.version).channel }}
@@ -165,10 +172,24 @@ jobs:
           path: repository/
           compression-level: 0
           if-no-files-found: error
+      - name: Select the public Pages content
+        id: site
+        if: github.repository == 'YumeYucca/YumeBox'
+        env:
+          LINUX_SITE: ${{ vars.PUBLISH_LINUX_REPO == 'true' }}
+        run: |
+          echo "web_index_sha256=$(sha256sum repository/webpage/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "linux_site=$LINUX_SITE" >> "$GITHUB_OUTPUT"
+          if [[ "$LINUX_SITE" != true ]]; then
+            mkdir pages
+            mv repository/webpage pages/
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><title>YumeBox Web</title>' \
+              '<meta http-equiv="refresh" content="0;url=webpage/"><a href="webpage/">YumeBox Web</a>' > pages/index.html
+          fi
       - uses: actions/upload-pages-artifact@v5.0.1
-        if: vars.PUBLISH_LINUX_REPO == 'true'
+        if: github.repository == 'YumeYucca/YumeBox'
         with:
-          path: repository/
+          path: ${{ steps.site.outputs.linux_site == 'true' && 'repository/' || 'pages/' }}
           retention-days: 7
       - uses: actions/attest-build-provenance@v4.2.2
         with:
