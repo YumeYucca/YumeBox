@@ -138,6 +138,38 @@ func TestTableKeyboardSelectionAfterClick(t *testing.T) {
 	connectionTestAbsent(t, v, "连接详情")
 }
 
+func TestConnectionPollChangesOnlyLiveValues(t *testing.T) {
+	a := newSession(nil)
+	row := connectionTestRecord("a", "one", "first.example", 2048)
+	row.Metadata.Process = "test-browser"
+	publish := func() { a.metrics.Set(&traffic.Metrics{Connections: []connection.Record{row}}) }
+	publish()
+	v := connectionTestView(t, a, 390)
+	connectionTestFind(t, v, "2.0 KiB")
+	center := connectionTestFind(t, v, row.Host()).Center()
+	v.FingerDown(center)
+	v.Advance(180 * time.Millisecond)
+	row.Download, row.Upload = 4096, 512
+	publish()
+	v.Advance(50 * time.Millisecond)
+	connectionTestFind(t, v, "4.0 KiB")
+	connectionTestFind(t, v, "512.0 B")
+	connectionTestAbsent(t, v, "2.0 KiB")
+	v.FingerUp(center)
+	v.Advance(time.Second)
+	connectionTestFind(t, v, "连接详情")
+	panelClick(t, v, "暂停")
+	row.Download = 8192
+	row.Metadata.Process = "another-browser"
+	publish()
+	v.Advance(200 * time.Millisecond)
+	connectionTestFind(t, v, "4.0 KiB")
+	connectionTestAbsent(t, v, "8.0 KiB")
+	panelClick(t, v, "继续")
+	connectionTestFind(t, v, "8.0 KiB")
+	connectionTestFind(t, v, row.Metadata.Process)
+}
+
 func TestCompactConnectionDetailsFollowSelection(t *testing.T) {
 	a := newSession(nil)
 	row := connectionTestRecord("id", "2026-10-02T05:06:07Z", "node.example", 123456)

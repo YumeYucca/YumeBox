@@ -131,6 +131,15 @@ func assertClosedHistory(t *testing.T, got, want []connection.Record) {
 	}
 }
 
+func TestFormatBytesAtUnitBoundaries(t *testing.T) {
+	for _, n := range []int64{-1, 0, 1, 1023, 1024, 1280, 4095, 1048575, 1 << 20, 1 << 30, 1 << 40, 1<<63 - 1} {
+		scale, unit := ByteScale(n)
+		if got, want := FormatBytes(n), fmt.Sprintf("%.1f %s", float64(n)/scale, unit); got != want {
+			t.Fatalf("FormatBytes(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
 func TestCompareMixedPrefixAndReorderedSuffix(t *testing.T) {
 	at := time.Unix(1_700_000_000, 0)
 	old := Metrics{Sampled: at, Connections: []connection.Record{

@@ -19,6 +19,7 @@ package panel
 
 import (
 	"net"
+	"slices"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
@@ -90,14 +91,28 @@ func (f ConnectionField) Layout(st Style, compact bool) s.Attr {
 	return s.Of(s.Basis(0), s.Grow(f.Weight), s.MinWidth(0), padding)
 }
 
-func ConnectionCell(st Style, f ConnectionField, c *connection.Record, compact bool, glyph func()) {
-	value := f.Value(c)
+// SameConnectionRows compares the stable cells and selection keys of
+// active rows. Transfers have their own bindings on visible rows.
+func SameConnectionRows(previous, next []*connection.Record) bool {
+	return slices.EqualFunc(previous, next, func(a, b *connection.Record) bool {
+		return a == b || a.ID == b.ID && a.Start == b.Start && a.Host() == b.Host() &&
+			a.Metadata.Process == b.Metadata.Process && a.Metadata.ProcessPath == b.Metadata.ProcessPath &&
+			a.Metadata.Network == b.Metadata.Network && a.Rule == b.Rule && slices.Equal(a.Chains, b.Chains)
+	})
+}
+
+func ConnectionCell(st Style, f ConnectionField, c *connection.Record, current func() *connection.Record, compact bool, glyph func()) {
 	cell := f.Layout(st, compact)
 	size := float32(13)
 	if compact && f.Numeric() {
 		size = 12
 	}
 	text := s.Of(s.FontSize(st.Px(size)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+	if f.Numeric() {
+		ui.Text(func() string { return f.Value(current()) }).Style(cell, text, s.TextAlign(s.End), s.FontFeatures("tnum")).TooltipTruncated()
+		return
+	}
+	value := f.Value(c)
 	if f.ID == connection.Process {
 		if value == "" {
 			ui.Box().Style(cell)
@@ -120,9 +135,7 @@ func ConnectionCell(st Style, f ConnectionField, c *connection.Record, compact b
 		value = "—"
 	}
 	label := ui.Text(value).Style(cell, text).TooltipTruncated()
-	if f.Numeric() {
-		label.Style(s.TextAlign(s.End), s.FontFeatures("tnum"))
-	} else if f.ID != connection.Host {
+	if f.ID != connection.Host {
 		label.Style(s.TextColor(st.Muted))
 	}
 }

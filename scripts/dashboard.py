@@ -116,6 +116,13 @@ def browser_module(work):
 	}
 	_, pressure := device(e)''',
         'r.Get("height").Float(), devicePixelRatio()': 'r.Get("height").Float(), s.pacing.ratio(devicePixelRatio(), s.gl != nil)',
+        # The existing ResizeObserver and window resize listener already
+        # measure geometry. Only resample synchronously for a ratio change
+        # or where there is no observer.
+        's.measure()\n\tpw, ph := s.pixels()': '''if s.observer.IsUndefined() || s.scale != s.pacing.ratio(devicePixelRatio(), s.gl != nil) {
+		s.measure()
+	}
+	pw, ph := s.pixels()''',
     })
     # The WebGL renderer streams every frame into the same buffer. Bind
     # a cached offset once per batch instead of crossing syscall/js for

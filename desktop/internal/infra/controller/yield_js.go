@@ -25,13 +25,10 @@ import (
 )
 
 // Only called by controller goroutines. Gosched does not release the
-// browser thread. A scheduler continuation lets pending inputs and frames
-// run without the increasing delay of nested setTimeout calls.
+// browser thread. Post ordinary tasks so a chain of boosted continuations
+// doesn't keep input and timers waiting for the entire response.
 func init() {
-	scheduler := js.Global().Get("scheduler")
-	if scheduler.Truthy() && scheduler.Get("yield").Type() == js.TypeFunction {
-		yieldDecode = func() { webasset.Await(scheduler.Call("yield")) }
-	} else if ctor := js.Global().Get("MessageChannel"); ctor.Type() == js.TypeFunction {
+	if ctor := js.Global().Get("MessageChannel"); ctor.Type() == js.TypeFunction {
 		// One channel for the lifetime of this WASM instance. Each task
 		// resumes one waiting reader, including overlapping controller calls.
 		channel := ctor.New()
@@ -45,6 +42,8 @@ func init() {
 			sender.Call("postMessage", 0)
 			<-next
 		}
+	} else if scheduler := js.Global().Get("scheduler"); scheduler.Truthy() && scheduler.Get("yield").Type() == js.TypeFunction {
+		yieldDecode = func() { webasset.Await(scheduler.Call("yield")) }
 	} else {
 		yieldDecode = func() { time.Sleep(time.Millisecond) }
 	}

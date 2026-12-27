@@ -17,11 +17,13 @@
 
 package traffic
 
-import "fmt"
+import "strconv"
 
 func FormatBytes(n int64) string {
 	scale, unit := ByteScale(n)
-	return fmt.Sprintf("%.1f %s", float64(n)/scale, unit)
+	var buf [32]byte
+	text := strconv.AppendFloat(buf[:0], float64(n)/scale, 'f', 1, 64)
+	return string(append(append(text, ' '), unit...))
 }
 
 func ByteScale(n int64) (float64, string) {

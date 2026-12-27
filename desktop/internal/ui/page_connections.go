@@ -98,6 +98,12 @@ func (a *workspace) connections(pal *palette, tab int) {
 		key = func(c *connection.Record) connectionKey { return keys.Peek()[c] }
 	}
 	rows := ui.NewMemoFunc(func() []*connection.Record { return connection.View(records(), a.connQuery.Get(), a.connOrder.Get()) }, slices.Equal)
+	// Keep the virtual list mounted on rate-only changes. Selection and
+	// details always read the new snapshot, even when its layout is equal.
+	items := rows
+	if tab == 0 {
+		items = ui.NewMemoFunc(rows.Get, panel.SameConnectionRows)
+	}
 	ui.OnCleanup(func() { a.connSelected.Set(nil) })
 	ui.Watch(func() *connection.Record {
 		id := a.connFocus.Get()
@@ -152,14 +158,25 @@ func (a *workspace) connections(pal *palette, tab int) {
 				ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 					height := max(34, fontPx(28))
 					scrollViewport(scroll, func() ui.Element {
-						list := ui.List(rows, key, func(c *connection.Record, r ui.ListRow) {
+						list := ui.List(items, key, func(c *connection.Record, r ui.ListRow) {
+							current := func() *connection.Record {
+								// During a reorder the old row can still be mounted
+								// until the next layout. Never borrow its neighbor's data.
+								if tab == 0 {
+									list, i := rows.Get(), r.Index()
+									if i >= 0 && i < len(list) && list[i].ID == c.ID && list[i].Start == c.Start {
+										return list[i]
+									}
+								}
+								return c
+							}
 							a.tableRow(pal, r, height, c.Host(), func() { a.connFocus.Set(key(c)) }, func() {
 								var glyph func()
 								if icons {
 									glyph = func() { a.processGlyph(pal, c.Metadata.ProcessPath, max(16, fontPx(15))) }
 								}
 								for _, f := range cols {
-									panel.ConnectionCell(st, f, c, tight, glyph)
+									panel.ConnectionCell(st, f, c, current, tight, glyph)
 								}
 							})
 						})
