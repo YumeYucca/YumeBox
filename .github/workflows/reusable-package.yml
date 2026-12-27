@@ -20,7 +20,7 @@ permissions:
 jobs:
   plan:
     name: Version
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -76,7 +76,7 @@ jobs:
     needs: plan
     if: inputs.scope != 'pages'
     name: Geo
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
@@ -117,10 +117,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {target: windows-amd64, label: Windows amd64, runner: windows-2025}
-          - {target: windows-arm64, label: Windows arm64, runner: windows-2025}
-          - {target: linux-amd64, label: Linux amd64, runner: ubuntu-24.04}
-          - {target: linux-arm64, label: Linux arm64, runner: ubuntu-24.04-arm}
+          - {target: windows-amd64, label: Windows amd64, runner: windows-latest}
+          - {target: windows-arm64, label: Windows arm64, runner: windows-latest}
+          - {target: linux-amd64, label: Linux amd64, runner: ubuntu-26.04}
+          - {target: linux-arm64, label: Linux arm64, runner: ubuntu-26.04-arm}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
     env:
@@ -131,9 +131,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7.1.0
         with:
-          python-version: '3.13'
+          python-version: '3.15'
       - uses: actions/setup-go@v7.1.0
         id: go
         with:
@@ -239,7 +239,7 @@ jobs:
     name: macOS
     if: inputs.scope != 'android' && inputs.scope != 'pages'
     needs: [plan, geo]
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 70
     permissions:
       contents: read
@@ -274,7 +274,7 @@ jobs:
           path: desktop/build/geo
       - name: Provision Xcode for the Swift network helper
         id: xcode
-        uses: owngoal-dev/xcodebuild-linux-action-arm64@77bd7c74a290c1eebfb6f4f64ed63a7158b561f1
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@0e217dab9b4aa8656b2f12c4d65c9d89686805cb # v1.3.0
         with:
           enable-network: 'false'
           toolchain-extras-asset: ''

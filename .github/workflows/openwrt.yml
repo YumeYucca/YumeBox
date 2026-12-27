@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   plan:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       version: ${{ inputs.version || steps.version.outputs.version }}
@@ -47,7 +47,7 @@ jobs:
   dashboard:
     name: Build OpenWrt dashboard
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       YUME_VERSION: ${{ needs.plan.outputs.version }}
@@ -78,7 +78,7 @@ jobs:
   openwrt-mihomo:
     name: OpenWrt Mihomo ${{ matrix.goarch }}
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     permissions:
       contents: read
@@ -119,7 +119,7 @@ jobs:
   openwrt-packages:
     name: OpenWrt ${{ matrix.series }} ${{ matrix.arch }}
     needs: [plan, dashboard, openwrt-mihomo]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
       contents: read

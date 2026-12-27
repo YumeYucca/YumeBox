@@ -34,4 +34,4 @@ CI 在断网容器中运行 [makepkg](https://man.archlinux.org/man/makepkg.8.en
 
 | 开关 | 首次准备 | 发布行为 |
 | --- | --- | --- |
-| `PUBLISH_AUR` | 用 AUR 维护账号登记 CI 专用 SSH 公钥，Secret `AUR_SSH_KEY` 配套，变量 `AUR_NAME` 和 `AUR_EMAIL` 用作公开提交身份，`AUR_KNOWN_HOSTS` 填经 [AUR 官网](https://aur.archlinux.org/) 指纹核对的完整 known_hosts 行 | 用 Ubuntu 24.04 自带 SSH 客户端推送 `yumebox-bin` 的打包规则。须使用该客户端支持的独立部署密钥。已存在的包须有维护权。 |
+| `PUBLISH_AUR` | 用 AUR 维护账号登记 CI 专用 SSH 公钥，Secret `AUR_SSH_KEY` 配套，变量 `AUR_NAME` 和 `AUR_EMAIL` 用作公开提交身份，`AUR_KNOWN_HOSTS` 填经 [AUR 官网](https://aur.archlinux.org/) 指纹核对的完整 known_hosts 行 | 用 GitHub Ubuntu 运行器自带的 SSH 客户端推送 `yumebox-bin` 的打包规则。须使用该客户端支持的独立部署密钥。已存在的包须有维护权。 |

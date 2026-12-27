@@ -21,7 +21,7 @@ permissions:
 jobs:
   plan:
     if: inputs.channel == 'plan'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7.0.1
@@ -64,7 +64,7 @@ jobs:
   download-catalog:
     needs: release
     if: github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != '' && needs.release.outputs.download_catalog != ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -96,7 +96,7 @@ jobs:
     if: >-
       inputs.channel == 'stable' && vars.PUBLISH_LINUX_REPO == 'true' &&
       github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read

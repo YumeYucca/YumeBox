@@ -12,7 +12,7 @@ env:
 jobs:
   build:
     name: API
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - name: Cache Telegram Bot API
@@ -20,7 +20,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: telegram-bot-api-install
-          key: telegram-api-ubuntu24-${{ runner.arch }}-${{ env.TELEGRAM_BOT_API_COMMIT }}
+          key: telegram-api-ubuntu26-${{ runner.arch }}-${{ env.TELEGRAM_BOT_API_COMMIT }}
 
       - name: Checkout Telegram Bot API
         if: steps.cache.outputs.cache-hit != 'true'

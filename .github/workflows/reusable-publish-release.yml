@@ -23,7 +23,7 @@ permissions:
 jobs:
   publish:
     environment: linux-signing
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     outputs:
       downloads: ${{ steps.downloads.outputs.hashes }}
@@ -215,7 +215,7 @@ jobs:
   # A CDN delay must be retryable without rebuilding or replacing a published tag.
   verify:
     needs: publish
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read

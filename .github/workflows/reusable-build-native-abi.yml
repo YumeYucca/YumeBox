@@ -12,14 +12,14 @@ jobs:
       fail-fast: false
       matrix:
         component: [core, runtime]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     defaults:
       run:
         working-directory: android
         shell: bash
     env:
-      RUST_NIGHTLY: nightly-2026-12-09
+      RUST_NIGHTLY: nightly-2026-12-27
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -65,7 +65,7 @@ jobs:
           cmp jniLibs/arm64-v8a/libmihomocore.so build/native/kernels/alpha/arm64-v8a/libmihomocore.so
           for file in libmihomo.so libpreview.so libmihomocore.so core-version.properties; do test -s "jniLibs/arm64-v8a/$file"; done
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         if: matrix.component == 'runtime'
         with:
           toolchain: ${{ env.RUST_NIGHTLY }}

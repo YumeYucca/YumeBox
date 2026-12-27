@@ -52,7 +52,7 @@ jobs:
     if: >-
       github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe' &&
       github.event_name != 'schedule' && vars.PUBLISH_LINUX_REPO != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -110,7 +110,7 @@ jobs:
       contains(fromJSON('["success","skipped"]'), needs.web.result) &&
       !inputs.macos_only && github.repository == 'YumeYucca/YumeBox' &&
       contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 35
     outputs:
       notify_scope: ${{ steps.publish.outputs.notify_scope }}

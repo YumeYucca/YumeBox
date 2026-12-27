@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   feed:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     environment: openwrt-signing
     concurrency:
