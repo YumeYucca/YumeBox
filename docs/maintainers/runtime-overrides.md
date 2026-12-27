@@ -97,6 +97,23 @@
 
 每份配置只执行显式绑定并启用的覆写，按绑定顺序应用。YAML 可以写任意字段，JS 可以返回修改后的完整文档。工作区的空覆写链保持源 YAML，但运行模式仍可能接管控制器和 TUN。「禁用所有覆写」开启后还跳过覆写链、Provider 预取及启动路径准备、Root 托管 TUN 参数与 APP 注入的 VPN DNS 和系统 HTTP 代理。Android VPN 仍要接入系统网卡，实际生效字段见下表。
 
+### 默认自动处理的配置字段
+
+这里按新安装的默认内核 Mihomo Alpha、未绑 YAML 或 JS、未开启「禁用所有覆写」统计。默认运行模式为 VPN Service，控制通道为 IPC 优先，DNS 劫持和 Root 托管 TUN 默认关闭。VPN 网卡、文件描述符、接口地址、MTU、系统路由、按应用接管和系统代理提示都属于宿主控制，不计入这张字段表。
+
+| 字段 | 默认 VPN 启动时做什么 | 何时有不同结果 |
+| --- | --- | --- |
+| `proxy-providers.<名称>.path`、`rule-providers.<名称>.path` | 配置含 Provider 时，启动准备会把既有路径绑定到当前配置的 Provider 目录。非内联 Provider 有 URL 且无路径时，补按 URL 计算的本地路径。写入交给内核的副本。 | 开启「禁用所有覆写」时跳过这一步。 |
+| `external-controller-unix` | 内核解析 YAML 后，以 YumeBox 为当前会话分配的私有 `clash.sock` 取代配置值，缺省时也会补上。 | 开启「禁用所有覆写」时优先使用配置已有的 Unix 地址，缺省才补私有 socket。 |
+| `external-controller-tls`、`external-controller-pipe` | 适配器清空这两个字段在内核中的值。 | 开启「禁用所有覆写」时保留原配置。 |
+| `external-controller` | 适配器接管设置过程。有显式 HTTP 地址就用回该地址，没有地址时默认 VPN 不新增监听。 | 常规 Root Tun / eBPF 没有配置地址时会准备随机回环 HTTP 备用端口。VPN 改选 HTTP 控制通道时也会这样处理。开启「禁用所有覆写」时以 YAML 为准。 |
+| `secret` | 取配置值。默认 VPN IPC 优先且缺少 HTTP 地址时不会生成新密钥。 | 生成上述 HTTP 备用监听时，同时生成随机密钥。开启「禁用所有覆写」时以 YAML 为准。 |
+| `tun.dns-hijack` | 默认 VPN 在读取 YAML 之前移除 Mihomo 的通配 DNS 劫持默认值，配置显式写的劫持列表仍会被读取。 | 打开 Android 的 DNS 劫持开关且配置 `dns.enable: true` 时，宿主传入 `--dns`，可替换原列表。透传会跳过 `--dns`，VPN 解析仍会移除缺省的通配值。 |
+
+这条路径没有内置 YAML 补丁给 `sniffer.enable`、`dns.enable`、`dns.enhanced-mode`、`dns.nameserver`、`dns.fake-ip-range`、`global-ua`、`geox-url`、`rules` 或 `proxy-groups` 赋值。资源预取与解包只影响文件可用性。内置覆写包、预览隔离、用户开启的 Root 托管 TUN 和切换后的内核适配器另见下文。
+
+相关实现见 [实际偏好默认值](../../android/data/src/data/store/NetworkSettingsStore.kt)、[默认内核](../../android/kernel/channels.json)、[编译请求](../../android/runtime/service/src/runtime/service/session/CompiledConfigPipeline.kt)、[启动 YAML 准备](../../android/runtime/service/src/runtime/service/session/RuntimeSpec.kt)、[控制器启动计划](../../android/runtime/service/src/runtime/service/core/CoreProcess.kt)、[Mihomo 控制器适配](../../android/kernel/adapters/mihomo/native/run.go)、[Mihomo DNS 劫持默认值处理](../../android/kernel/adapters/mihomo/native/config.go) 和 [VPN 劫持开关](../../android/runtime/service/src/runtime/service/session/VpnTunTransport.kt)。
+
 ### 内置覆写包
 
 这些包只有绑定并启用后才会写对应字段。
