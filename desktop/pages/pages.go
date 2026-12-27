@@ -57,9 +57,6 @@ func page(platform, endpoint string, management *Router) {
 func pageWithLanguage(platform, endpoint string, management *Router, language panelLanguage) {
 	ui.Current().SetThemes(dashboard.Colors(false).Theme(), dashboard.Colors(true).Theme())
 	tr := func(k string) string {
-		if management == nil && k == "配置" {
-			k = "面板配置"
-		}
 		if management != nil && k == "请先启动内核、预览节点或连接远程控制器" {
 			k = "请先启动内核"
 		}
@@ -164,7 +161,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 
 	ui.Watch(controllerProblem, func(msg, _ string) {
 		if router == nil && msg != "" && !online.Get() {
-			pageName.Set("配置")
+			pageName.Set("设置")
 		}
 	})
 	ui.Watch(online.Get, func(ready, _ bool) {
@@ -176,7 +173,13 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 			go current.Peek().poll(ui.Current())
 		}
 	})
-	configure := func() { pageName.Set("配置") }
+	configure := func() {
+		if router != nil {
+			pageName.Set("配置")
+		} else {
+			pageName.Set("设置")
+		}
+	}
 	confirmed := ui.NewMemo(func() *session {
 		if online.Get() {
 			return current.Get()
@@ -234,34 +237,41 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		bindExitPrivacy(platform, home.HideExit)
 	}
 	watchChecks(&home, confirmed)
-	config := func() {
+	settings := func() {
 		if router != nil {
 			router.settings(pal, language, false)
 			return
 		}
-		language.picker(pal, func() float32 { return 12 }, s.Of(s.Width(140), s.Height(34)))
-		ui.Show(online, func() {
-			a := confirmed.Peek()
-			dashboard.SettingsGroup(pal, tr("外部控制器"), "", func() {
-				dashboard.SettingRow(pal, false, tr("控制器地址"), a.client.Endpoint(), func() {
-					ui.Button(tr("断开")).OnClick(disconnect)
-				})
-			})
-			a.coreTools()
-		}, func() {
-			dashboard.SettingsGroup(pal, tr("连接外部控制器"), tr("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。"), func() {
-				ui.Column().Style(s.Padding(12, 0), s.Gap(10)).Children(func() {
-					ui.Text(tr("Mihomo 控制器地址")).Style(muted)
-					ui.TextInput(address).Label(tr("控制器地址")).Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
-					ui.Text(tr("访问密钥")).Style(muted)
-					ui.TextInput(secret).Password(true).Placeholder(tr("未设置密钥时留空")).OnSubmit(connect).Label(tr("访问密钥")).Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
-					ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
-						ui.Text(tr("HTTP 会明文传输密钥，请仅在可信网络使用。")).Style(s.TextColor(s.Palette.Warning))
+		settingsColumn(func(inset func() float32, field s.Attr) {
+			// Keep the loopback URL and port visible even at 320px.
+			field = s.Of(field, s.MinWidth(166))
+			language.picker(pal, inset, field)
+			ui.Show(online, func() {
+				a := confirmed.Peek()
+				dashboard.SettingsGroupWithInset(pal, tr("外部控制器"), "", inset, func() {
+					dashboard.SettingRow(pal, false, tr("控制器地址"), a.client.Endpoint(), func() {
+						ui.Button(tr("断开")).OnClick(disconnect)
 					})
-					ui.Show(busy, func() {
-						ui.Button(tr("取消连接")).Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
-					}, func() {
-						ui.PrimaryButton(tr("连接控制器")).Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
+				})
+				a.coreTools()
+			}, func() {
+				note := tr("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。")
+				dashboard.SettingsGroupWithInset(pal, tr("连接外部控制器"), note, inset, func() {
+					dashboard.SettingRow(pal, false, tr("Mihomo 控制器地址"), "", func() {
+						ui.TextInput(address).Label(tr("控制器地址")).Style(field).Disabled(busy).OnChange(disconnect)
+					})
+					dashboard.SettingRow(pal, true, tr("访问密钥"), "", func() {
+						ui.TextInput(secret).Password(true).Placeholder(tr("未设置密钥时留空")).OnSubmit(connect).Label(tr("访问密钥")).Disabled(busy).Style(field)
+					})
+					ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
+						ui.Text(tr("HTTP 会明文传输密钥，请仅在可信网络使用。")).Style(s.TextColor(s.Palette.Warning), s.PaddingBottom(10))
+					})
+					ui.Row().Style(s.Justify(s.End), s.PaddingBottom(11)).Children(func() {
+						ui.Show(busy, func() {
+							ui.Button(tr("取消连接")).Style(field).OnClick(disconnect)
+						}, func() {
+							ui.PrimaryButton(tr("连接控制器")).Style(field).OnClick(connect)
+						})
 					})
 				})
 			})
@@ -269,7 +279,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 	}
 	tabs := dashboard.Tabs{Tr: tr}
 	view := desktop.Dashboard{
-		Page: pageName, Tr: tr, Home: homeView, Settings: config, Problem: problem,
+		Page: pageName, Tr: tr, Home: homeView, Settings: settings, Problem: problem,
 		Browser: func() *desktop.Browser {
 			if a := confirmed.Get(); a != nil {
 				return a.monitor
@@ -292,7 +302,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 					}, setMode)
 					return
 				}
-				controllerActions(pal, tr, layout, online, busy, configure, connect, disconnect)
+				controllerActions(pal, tr, layout, online, busy, connect, disconnect)
 			})
 		},
 	}
@@ -301,6 +311,13 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		view.ProfileTools = func(layout ui.Reader[dashboard.Layout]) { router.profileToolbar(pal, tr, layout) }
 		view.Profiles = func() dashboard.Profiles { return router.profiles(pal, tr) }
 		view.Offline = func(page string) { router.offline(pal, page, configure) }
+	} else {
+		var empty dashboard.EmptyStates
+		view.Offline = func(page string) {
+			empty.Fill(pal, pal.Card, page, dashboard.EmptySceneOffline, tr("未连接"), "", func() ui.Element {
+				return ui.PrimaryButton(tr("连接外部控制器")).OnClick(configure)
+			})
+		}
 	}
 	// Rebuild translated controls without reconnecting, losing form values
 	// or reissuing requests to the router.

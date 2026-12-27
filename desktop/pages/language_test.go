@@ -87,6 +87,44 @@ func TestRouterLanguages(t *testing.T) {
 	}
 }
 
+func TestWebSettingsNavigation(t *testing.T) {
+	l := newPanelLanguage("Zh", "System")
+	v := ui.NewTester(func() { pageWithLanguage("Web", "http://127.0.0.1:9090", nil, l) }, 320, 844)
+	defer v.Close()
+	for _, code := range panelLanguages[1:] {
+		l.choice.Set(code)
+		tr := func(key string) string { return locale.Text(code, key) }
+		for _, width := range []float32{320, 390, 500, 1280} {
+			v.Resize(width, 844)
+			v.Advance(time.Second)
+			panelClick(t, v, tr("首页"))
+			v.Advance(time.Second)
+			if _, ok := v.Find(tr("配置")); ok {
+				t.Fatalf("%s at %.0f: profile library in Web navigation", code, width)
+			}
+			gear, ok := v.Find(tr("设置"))
+			if !ok || gear.W < 30 || gear.X+gear.W > width-9 {
+				t.Fatalf("%s at %.0f: settings clipped: %+v", code, width, gear)
+			}
+			panelClick(t, v, tr("设置"))
+			v.Advance(time.Second)
+			for _, key := range []string{"语言", "控制器地址", "访问密钥", "连接控制器"} {
+				box, ok := v.Find(tr(key))
+				if !ok || box.X < 0 || box.X+box.W > width || box.Y+box.H > 844 {
+					t.Fatalf("%s at %.0f: %s not visible: %+v", code, width, key, box)
+				}
+			}
+			address, _ := v.Find(tr("控制器地址"))
+			connect, _ := v.Find(tr("连接控制器"))
+			if address.W < 166 || address.X != connect.X || address.W != connect.W {
+				t.Fatalf("%s at %.0f: controller address %+v, connect button %+v", code, width, address, connect)
+			}
+			panelClick(t, v, tr("首页"))
+			v.Advance(time.Second)
+		}
+	}
+}
+
 func TestPanelErrorFollowsLanguage(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
@@ -97,6 +135,8 @@ func TestPanelErrorFollowsLanguage(t *testing.T) {
 	defer v.Close()
 	panelClick(t, v, "Connect")
 	awaitPanelText(t, v, "Controller returned HTTP 502")
+	awaitPanelText(t, v, "Settings")
+	awaitPanelText(t, v, "Connect to controller")
 	if box, ok := v.Find("Controller returned HTTP 502"); !ok || box.Y < 740 {
 		t.Fatalf("disconnected feedback not at bottom: %+v", box)
 	}
@@ -128,7 +168,9 @@ func TestWebLanguageSwitchKeepsSession(t *testing.T) {
 	l := newPanelLanguage("En", "System")
 	v := ui.NewTester(func() { pageWithLanguage("Web", server.URL, nil, l) }, 390, 844)
 	defer v.Close()
-	panelClick(t, v, "Controller")
+	panelClick(t, v, "Home")
+	v.Advance(time.Second)
+	panelClick(t, v, "Settings")
 	awaitPanelText(t, v, "Connect to controller")
 	l.choice.Set("Ja")
 	v.Advance(time.Second)

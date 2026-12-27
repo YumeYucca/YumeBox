@@ -179,7 +179,7 @@ func (d *Dashboard) body(pal *palette, a *workspace, selected *Signal[*panel.Rul
 			profiles.Render(dashboard.Colors(pal.dark))
 		case d.Offline != nil && loc.page != "设置":
 			d.Offline(loc.page)
-		case d.Settings != nil:
+		case loc.page == "设置" && d.Settings != nil:
 			ui.DynamicOn(func() bool {
 				return d.SettingsRight != nil && browserColumnsFit(dashboard.PaneWidth())
 			}, func(split bool) {

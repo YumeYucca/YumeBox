@@ -52,26 +52,17 @@ func (d *Dashboard) header(pal *palette, current ui.Reader[*workspace]) {
 		hint, navigate, layout = a.pageHint, a.navigate, a.dashboardLayout()
 	} else {
 		layout = dashboard.HeaderLayout(d.Tr, nil, monitorMinWidth(len(logTabs), true))
-		if d.Profiles == nil {
-			navigate = func(page string) {
-				if page == "设置" {
-					page = "配置"
-				}
-				d.Page.Set(page)
-			}
-		}
 	}
 	nav := dashboard.Navigator{
-		Page: d.Page, Tr: d.Tr, Hint: hint, Navigate: navigate, Settings: d.Settings != nil && d.Profiles != nil,
+		Page: d.Page, Tr: d.Tr, Hint: hint, Navigate: navigate,
+		Profiles: d.Profiles != nil, Settings: d.Settings != nil,
 		Toolbar: func() {
 			ui.DynamicOn(d.Page.Get, func(page string) {
 				switch page {
 				case "首页":
 					d.HomeTools(layout)
 				case "配置":
-					if d.ProfileTools == nil {
-						d.HomeTools(layout)
-					} else {
+					if d.ProfileTools != nil {
 						d.ProfileTools(layout)
 					}
 				case "设置":

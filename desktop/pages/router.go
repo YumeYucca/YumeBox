@@ -324,7 +324,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 		})
 }
 
-func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage, tunnel bool) {
+func settingsColumn(content func(inset func() float32, field s.Attr)) {
 	// Match the compact toolbar's 10 DIP inset inside the shared scroll area.
 	gutter := func() float32 {
 		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
@@ -332,28 +332,33 @@ func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage, tu
 		}
 		return dashboard.PageInset
 	}
-	width := func() float32 { return dashboard.PaneWidth() - 2*gutter() }
-	ui.Column().Style(s.Margin(func() s.Edges {
-		x := gutter() - dashboard.PageInset
-		return s.Pad(0, x, 0, x)
-	}), s.Padding(10, 0, 2, 0), s.Gap(16)).Children(func() {
-		r.networkSettings(pal, width, language, tunnel)
-	})
-}
-
-func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float32, language panelLanguage, tunnel bool) {
 	inset := func() float32 {
 		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
 			return 12
 		}
 		return 20
 	}
+	fieldWidth := func() float32 {
+		return min(218, max(140, dashboard.PaneWidth()-2*gutter()-2*inset()-140))
+	}
+	ui.Column().Style(s.Margin(func() s.Edges {
+		x := gutter() - dashboard.PageInset
+		return s.Pad(0, x, 0, x)
+	}), s.Padding(10, 0, 2, 0), s.Gap(16)).Children(func() {
+		content(inset, s.Of(s.Width(fieldWidth), s.MaxWidth(s.Fill), s.Height(34)))
+	})
+}
+
+func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage, tunnel bool) {
+	settingsColumn(func(inset func() float32, field s.Attr) {
+		r.networkSettings(pal, inset, field, language, tunnel)
+	})
+}
+
+func (r *routerView) networkSettings(pal *dashboard.Palette, inset func() float32, field s.Attr, language panelLanguage, tunnel bool) {
 	group := func(title, note string, rows func()) {
 		dashboard.SettingsGroupWithInset(pal, r.tr(title), r.tr(note), inset, rows)
 	}
-	// Reserve space for the label and row gap before widening the control.
-	fieldWidth := func() float32 { return min(218, max(140, width()-2*inset()-140)) }
-	field := s.Of(s.Width(fieldWidth), s.MaxWidth(s.Fill), s.Height(34))
 	f := &r.inbound
 	locked := func() bool {
 		action := r.pending.Get()

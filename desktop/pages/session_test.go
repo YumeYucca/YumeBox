@@ -529,7 +529,19 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	if _, ok := v.Find("连接外部控制器"); ok {
 		t.Fatal("connection form replaced the home screen")
 	}
-	click("配置")
+	click("首页")
+	v.Advance(time.Second)
+	if _, ok := v.Find("配置"); ok {
+		t.Fatal("standalone Web exposed the profile library tab")
+	}
+	click("代理")
+	v.Advance(time.Second)
+	awaitPanelText(t, v, "未连接")
+	if _, ok := v.Find("访问密钥"); ok {
+		t.Fatal("offline proxy tab duplicated the controller form")
+	}
+	click("连接外部控制器")
+	awaitPanelText(t, v, "设置")
 	awaitPanelText(t, v, "连接控制器")
 	click("连接控制器")
 	awaitPanelText(t, v, "服务检测")
@@ -541,11 +553,18 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	click("代理")
 	v.Advance(time.Second)
 	awaitPanelText(t, v, "当前配置没有代理组")
+	// The arrows must also skip the router-only library.
+	click("资源")
+	v.Advance(time.Second)
 	click("代理")
 	v.Advance(time.Second)
-	click("配置")
+	click("代理")
+	v.Advance(time.Second)
+	click("设置")
 	v.Advance(time.Second)
 	awaitPanelText(t, v, "外部控制器")
+	awaitPanelText(t, v, "运行状态")
+	awaitPanelText(t, v, "DNS 查询")
 	click("断开")
 	awaitPanelText(t, v, "连接外部控制器")
 	if login.Load() != 1 {
@@ -554,7 +573,6 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	click("连接控制器")
 	awaitPanelText(t, v, "服务检测")
 	awaitPanelText(t, v, "断开")
-
 }
 
 func TestDashboardCoreStatusAndDNS(t *testing.T) {

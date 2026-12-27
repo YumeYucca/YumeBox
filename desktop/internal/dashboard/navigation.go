@@ -32,6 +32,7 @@ type Navigator struct {
 	Navigate func(string)
 	Hint     func(string) string
 	Toolbar  func()
+	Profiles bool // the host has a profile library
 	Settings bool // an in-panel settings page is available on small screens
 }
 
@@ -195,8 +196,9 @@ func (a *Navigator) header(pal *Palette, layout ui.Reader[Layout], draggable, co
 				ui.Row().Style(s.Width(func() float32 { return layout.Get().Tools }), s.NoShrink(true), s.Align(s.Center)).Children(func() {
 					a.Toolbar()
 				})
+				_, _, minStrip := a.stripMetrics(compact)
 				headerFade(pal, s.Right(0), 270, func() float32 {
-					return pageStripMinWidth * reveal.Get()
+					return minStrip * reveal.Get()
 				})
 			})
 		})
@@ -213,11 +215,15 @@ func Action(pal *Palette, key, icon, label string, tone s.Color, compact func() 
 	})
 }
 
-func adjacentPage(page string, step int) string {
+func (a *Navigator) adjacentPage(page string, step int) string {
 	if page == "设置" && step > 0 {
 		return mainPages[0].title
 	}
-	return mainPages[(mainPageIndex(page)+step+len(mainPages))%len(mainPages)].title
+	i := (mainPageIndex(page) + step + len(mainPages)) % len(mainPages)
+	if !a.Profiles && mainPages[i].title == "配置" {
+		i = (i + step + len(mainPages)) % len(mainPages)
+	}
+	return mainPages[i].title
 }
 
 func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *ui.Signal[bool], reveal *ui.Animated, compact bool) {
@@ -228,10 +234,10 @@ func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *u
 	closeTabs := func() { open.Set(false) }
 	move := func(step int) {
 		closeTabs()
-		a.Navigate(adjacentPage(a.Page.Peek(), step))
+		a.Navigate(a.adjacentPage(a.Page.Peek(), step))
 	}
 	arrow := func(key string, icon *ui.SVG, step int) {
-		target := func() string { return adjacentPage(a.Page.Get(), step) }
+		target := func() string { return a.adjacentPage(a.Page.Get(), step) }
 		ui.ButtonBase().Key(key).Label(func() string { return a.Tr(target()) }).
 			Tooltip(func() string { return a.Hint(target()) }).Style(
 			s.Width(pageArrowW), s.Height(pageArrowW), s.Radius(pageArrowW/2), s.NoShrink(true),
@@ -277,20 +283,27 @@ func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *u
 	})
 }
 
-const (
-	pageTabGap        = 6
-	pageStripMinWidth = float32(len(mainPages) * (toolbarH + pageTabGap))
-)
-
-func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Signal[bool], reveal *ui.Animated, compact bool) {
-	count, gap, margin := len(mainPages), float32(pageTabGap), float32(dragGap)
+func (a *Navigator) stripMetrics(compact bool) (count int, gap, minWidth float32) {
+	// All available pages plus the gear, minus the current page pill.
+	count, gap = len(mainPages), 6
+	if !a.Profiles {
+		count--
+	}
 	if compact {
-		gap, margin = 3, compactGap
+		gap = 3
 		if !a.Settings {
 			count--
 		}
 	}
-	minStrip := float32(count) * (toolbarH + gap)
+	return count, gap, float32(count) * (toolbarH + gap)
+}
+
+func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Signal[bool], reveal *ui.Animated, compact bool) {
+	count, gap, minStrip := a.stripMetrics(compact)
+	margin := float32(dragGap)
+	if compact {
+		margin = compactGap
+	}
 	// Keep the opening page's width through dismissal, even after selection changes.
 	expandedWidth := ui.NewSignal(float32(0))
 	expanded := func() float32 {
@@ -347,13 +360,13 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 		pageWidths := ui.Untrack(func() *[len(mainPages)]float32 { return layout.Get().PageWidths })
 		n := 0
 		for i, item := range mainPages {
-			if item.title != current {
+			if item.title != current && (a.Profiles || item.title != "配置") {
 				items[n] = item
 				widths[n] = pageWidths[i]
 				n++
 			}
 		}
-		if n < len(items) {
+		if n < count {
 			items[n] = navigationItem{"设置", "settings"}
 		}
 		// Decide which labels fit at rest, never from the animated width.

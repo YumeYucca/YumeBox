@@ -28,15 +28,14 @@ func (a *session) setMode(mode string) {
 	a.refresh(func(ctx context.Context) error { return a.client.SetMode(ctx, mode) })
 }
 
-func controllerActions(pal *dashboard.Palette, tr func(string) string, layout ui.Reader[dashboard.Layout], online ui.Reader[bool], busy func() bool, configure, connect, disconnect func()) {
-	actions := dashboard.ActionWidth(tr("配置")) + max(dashboard.ActionWidth(tr("面板连接")), dashboard.ActionWidth(tr("断开")))
-	minimum := actions + 2*dashboard.ToolbarGap + dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
-	compact := func() bool { return layout.Get().Tools < max(320, minimum) }
+func controllerActions(pal *dashboard.Palette, tr func(string) string, layout ui.Reader[dashboard.Layout], online ui.Reader[bool], busy func() bool, connect, disconnect func()) {
+	width := max(dashboard.ActionWidth(tr("面板连接")), dashboard.ActionWidth(tr("断开")))
+	compact := func() bool {
+		return layout.Get().Tools < width+dashboard.ToolbarGap+dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
+	}
 	ui.Show(online.Get, func() {
-		dashboard.Action(pal, "configure", "settings", tr("配置"), pal.ToolIcon, compact, configure)
 		dashboard.Action(pal, "disconnect", "square", tr("断开"), pal.Danger, compact, disconnect)
 	}, func() {
-		dashboard.Action(pal, "configure", "server-cog", tr("配置"), pal.ToolIcon, compact, configure)
 		dashboard.Action(pal, "connect", "power", tr("面板连接"), pal.ToolActive, compact, connect).Disabled(busy)
 	})
 }
