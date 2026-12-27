@@ -88,8 +88,8 @@ class FeedTest(unittest.TestCase):
         self.assertNotIn(('24.10', 'riscv64_generic'), pairs)
         self.assertEqual({r['core'] for r in ROWS}, set(CORES))
         self.assertEqual({goarch for goarch, _, _ in CORES.values()}, set(MACHINES))
-        nightly = dict(VERSION, channel='nightly', name='1.2.3-n.12345678', suffix='n.12345678')
-        for version, stamp in ((VERSION, '1.2.3'), (nightly, '1.2.3-g12345678')):
+        nightly = dict(VERSION, channel='nightly', build_date='261227')
+        for version, stamp in ((VERSION, '1.2.3'), (nightly, '1.2.3-261227.42')):
             expected = {bundle(row, stamp) for row in ROWS}
             actual = {name for name in release_files(version) if name.startswith('YumeBox-openwrt-')}
             self.assertEqual(expected, actual)
@@ -100,7 +100,7 @@ class FeedTest(unittest.TestCase):
         self.assertEqual({r['core'] for r in rows}, {'amd64', 'arm64'})
         self.assertEqual({name for name in release_files(nightly, openwrt_full=False)
                           if name.startswith('YumeBox-openwrt-')},
-                         {bundle(row, '1.2.3-g12345678') for row in rows})
+                         {bundle(row, '1.2.3-261227.42') for row in rows})
         with patch.dict(os.environ, OPENWRT_FEED='false'):
             base = set(release_files(VERSION))
         with patch.dict(os.environ, OPENWRT_FEED='true'):

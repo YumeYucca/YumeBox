@@ -25,6 +25,7 @@ jobs:
   changes:
     uses: ./.github/workflows/reusable-changes.yml
     with:
+      nightly: ${{ !inputs.macos_only }}
       openwrt_full: ${{ inputs.openwrt_full == true && !inputs.macos_only }}
     permissions:
       contents: read
@@ -43,6 +44,7 @@ jobs:
     with:
       channel: ${{ inputs.macos_only && 'pr' || 'nightly' }}
       scope: ${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
+      build_date: ${{ needs.changes.outputs.build_date }}
       openwrt_full: ${{ needs.changes.outputs.openwrt_full == 'true' }}
     secrets: inherit
 
@@ -56,6 +58,7 @@ jobs:
     with:
       channel: nightly
       scope: ${{ needs.changes.outputs.scope }}
+      build_date: ${{ needs.changes.outputs.build_date }}
 
   pages:
     name: Deploy Web to GitHub Pages

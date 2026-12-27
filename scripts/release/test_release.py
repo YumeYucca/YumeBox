@@ -32,6 +32,11 @@ EXPECTED_NIGHTLY_NOTES = (
     'automatically recommends the right installer for your device.**'
     '\n\n_Nightly builds may be unstable. Use with caution._'
 )
+NIGHTLY_DATE = '261227'
+
+
+def nightly_stamp(count):
+    return f"{NIGHTLY_DATE}.{resolve()['code'] + 3 * count}"
 
 
 class ReleaseTest(unittest.TestCase):
@@ -40,13 +45,19 @@ class ReleaseTest(unittest.TestCase):
         desktop = json.loads((ROOT / 'desktop/mygo.json').read_text(encoding='utf8'))
         self.assertEqual((desktop['version'], desktop['versionName'], desktop['versionCode']),
                          (local['base'], local['name'], local['code']))
-        versions = [ci_version(channel, 123, '0123456789') for channel in ('nightly', 'stable')]
+        versions = [ci_version(channel, 123, '0123456789', build_date=NIGHTLY_DATE if channel == 'nightly' else '')
+                    for channel in ('nightly', 'stable')]
         self.assertEqual([v['name'] for v in versions], [local['base'] + '-n.01234567', local['base']])
-        self.assertEqual(apk_name(versions[0]), f"YumeBox-android-v{local['base']}-g01234567.apk")
+        self.assertEqual(apk_name(versions[0]), f"YumeBox-android-v{local['base']}-{nightly_stamp(123)}.apk")
         self.assertEqual(apk_name(ci_version('pr', 123, '0123456789')),
                          f"YumeBox-android-v{local['base']}-pr.01234567.apk")
         self.assertEqual([v['code'] for v in versions], [local['code'] + 369, local['code'] + 371])
-        self.assertLess(versions[-1]['code'], ci_version('nightly', 124, 'abcdef01')['code'])
+        self.assertLess(versions[-1]['code'], ci_version('nightly', 124, 'abcdef01', build_date=NIGHTLY_DATE)['code'])
+        self.assertNotEqual(apk_name(versions[0]),
+                            apk_name(ci_version('nightly', 124, 'abcdef01', build_date=NIGHTLY_DATE)))
+        for invalid in ('', '20261227', '260229', '261332'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                ci_version('nightly', 123, '0123456789', build_date=invalid)
         with self.assertRaises(ValueError):
             ci_version('stable', 65535)
 
@@ -176,7 +187,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_nightly_scopes(self):
         sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, env=os.environ.copy(), text=True).strip()
-        v = ci_version('nightly', 123, sha)
+        v = ci_version('nightly', 123, sha, build_date=NIGHTLY_DATE)
         for scope, total in [('android', 3), ('desktop', 102), ('pages', 84), ('all', 104)]:
             with self.subTest(scope=scope), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / 'publish'
@@ -216,11 +227,11 @@ class ReleaseTest(unittest.TestCase):
     @patch.dict(os.environ, GITHUB_REPOSITORY='YumeYucca/YumeBox', BOT_TOKEN='test', CHAT_ID='test')
     def test_delivery(self):
         for channel in ('nightly', 'stable'):
-            v = ci_version(channel, 123, '12345678')
+            v = ci_version(channel, 123, '12345678', build_date=NIGHTLY_DATE if channel == 'nightly' else '')
             with tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
-                stamp = v['base'] + ('-g12345678' if channel == 'nightly' else '')
+                stamp = v['base'] + (f'-{nightly_stamp(123)}' if channel == 'nightly' else '')
                 name = f'YumeBox-android-v{stamp}.apk'
                 (folder / name).write_bytes(b'fixture')
                 manifest = android_manifest(folder, v, 'all', 'test/YumeBox', '12345678', 'notes')
@@ -312,7 +323,7 @@ class RollingNightlyTest(unittest.TestCase):
 
     def roll(self, count, scope, run=None, website_catalog=None, *, openwrt_full=True):
         commit = f'{count:08x}' + '0' * 32
-        v = ci_version('nightly', count, commit)
+        v = ci_version('nightly', count, commit, build_date=NIGHTLY_DATE)
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_RUN_ID=str(run or count),
                                                              GITHUB_STEP_SUMMARY=os.devnull):
             folder = Path(tmp)
@@ -412,15 +423,15 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
         self.assertEqual(len(self.files), 105)
         self.assertEqual(self.files['latest.json'], android)
-        self.assertIn('-g00000010.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
-        self.assertIn('-g0000000f.exe', next(n for n in self.files if n.endswith('.exe')))
+        self.assertIn(f'-{nightly_stamp(16)}.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
+        self.assertIn(f'-{nightly_stamp(15)}.exe', next(n for n in self.files if n.endswith('.exe')))
         builds = nightly.managed_builds(self.release)
         self.assertEqual(builds['android']['sha'][:8], '0000000e')
         self.assertEqual(builds['desktop']['sha'][:8], '0000000f')
         self.assertEqual(builds['pages']['sha'][:8], '00000010')
         for group, count, scope in [('android', 14, 'android'), ('desktop', 15, 'desktop'), ('pages', 16, 'pages')]:
             build = builds[group]
-            targets = download_targets(ci_version('nightly', count, build['sha']), scope)
+            targets = download_targets(ci_version('nightly', count, build['sha'], build_date=NIGHTLY_DATE), scope)
             actual = build['downloads']
             if group == 'desktop':
                 targets = {name: target for name, target in targets.items()
@@ -429,7 +440,7 @@ class RollingNightlyTest(unittest.TestCase):
                 actual = actual | builds[nightly.OPENWRT_EXTRA]['downloads']
             self.assertEqual(actual, targets)
         self.assertIn(json.loads(android)['packages'][0]['fileName'], builds['android']['files'])
-        self.assertIn('YumeBox-openwrt-25.12-aarch64_cortex-a53-v' + resolve()['base'] + '-g00000010.tar.gz',
+        self.assertIn(f"YumeBox-openwrt-25.12-aarch64_cortex-a53-v{resolve()['base']}-{nightly_stamp(16)}.tar.gz",
                       builds['pages']['files'])
         previous = self.files.copy()
         self.assertEqual(self.roll(11, 'all', run=17), '')
@@ -443,12 +454,13 @@ class RollingNightlyTest(unittest.TestCase):
         for key in ('files', 'downloads'):
             builds['pages'][key].update(extra[key])
         legacy_by_group = {}
-        for group, canonical, legacy in [('desktop', 'YumeBox-windows-', 'YumeBox-win-'),
-                                         ('pages', 'YumeBox-openwrt-', 'YumeBox-wrt-')]:
+        for group, canonical, legacy, suffix in [
+                ('desktop', 'YumeBox-windows-', 'YumeBox-win-', 'g00000001'),
+                ('pages', 'YumeBox-openwrt-', 'YumeBox-wrt-', 'n.00000001')]:
             del builds[group]['downloads']
             files = builds[group]['files']
             renamed = {
-                name: legacy + name.removeprefix(canonical).replace('-g00000001.', '-n.00000001.')
+                name: legacy + name.removeprefix(canonical).replace(f'-{nightly_stamp(1)}.', f'-{suffix}.')
                 for name in files if name.startswith(canonical)
             }
             legacy_by_group[group] = set(renamed.values())
@@ -487,7 +499,7 @@ class RollingNightlyTest(unittest.TestCase):
         expected = (set(before['desktop']['downloads']) | set(before['pages']['downloads'])
                     | set(before[nightly.OPENWRT_EXTRA]['downloads']))
         android, = manifest['packages']['android']
-        checked = apk_name(ci_version('nightly', 2, '00000002' + '0' * 32))
+        checked = f"YumeBox-android-v{resolve()['base']}-{nightly_stamp(2)}.apk"
         expected.add(checked)
         self.assertEqual(android['href'], f'https://github.com/owner/repo/releases/download/pre-release/{checked}')
         self.assertEqual({item['name']: (item['size'], item['sha256'])
@@ -522,17 +534,17 @@ class RollingNightlyTest(unittest.TestCase):
             self.assertEqual(len(full), 82)
             self.assertEqual({pair: full[pair] for pair in common}, common)
             extra = {pair: name for pair, name in full.items() if pair not in common}
-            self.assertTrue(all('-g00000002.' in name for name in extra.values()))
+            self.assertTrue(all(f'-{nightly_stamp(2)}.' in name for name in extra.values()))
 
             self.roll(4, 'pages', website_catalog=path, openwrt_full=False)
             updated = packages()
-            self.assertTrue(all('-g00000004.' in updated[pair] for pair in common))
+            self.assertTrue(all(f'-{nightly_stamp(4)}.' in updated[pair] for pair in common))
             self.assertEqual({pair: updated[pair] for pair in extra}, extra)
             self.assertTrue(set(extra.values()) <= self.files.keys())
             self.assertTrue(nightly.ready_for_increment())
             self.roll(5, 'all', website_catalog=path)
             self.assertEqual(packages().keys(), full.keys())
-            self.assertTrue(all('-g00000005.' in name for name in packages().values()))
+            self.assertTrue(all(f'-{nightly_stamp(5)}.' in name for name in packages().values()))
 
     def test_previous_desktop_and_web_catalog_retires_after_the_deployment_grace_period(self):
         self.roll(1, 'all')

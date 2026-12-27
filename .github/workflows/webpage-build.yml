@@ -9,6 +9,8 @@ on:
       scope:
         type: string
         required: true
+      build_date:
+        type: string
     outputs:
       archive:
         value: ${{ jobs.build.outputs.archive }}
@@ -34,7 +36,8 @@ jobs:
         env:
           CHANNEL: ${{ inputs.channel }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT"
+          BUILD_DATE: ${{ inputs.build_date }}
+        run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT" --date="$BUILD_DATE"
       - uses: actions/setup-go@v7.1.0
         id: go
         with:

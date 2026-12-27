@@ -19,8 +19,8 @@ POINTERS = ('SHA256SUMS', 'latest.json')
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
 OPENWRT_EXTRA = 'openwrt_extra'
 PLATFORMS = ('android', 'desktop', 'pages', OPENWRT_EXTRA)
-# Match older published assets while their platform groups roll forward.
-VERSION = r'-v\d+\.\d+\.\d+-(?:g|n\.)[0-9a-f]{8}'
+# Older hash-named packages stay valid until their platform groups roll forward.
+VERSION = r'-v\d+\.\d+\.\d+-(?:(?:g|n\.)[0-9a-f]{8}|[0-9]{6}\.[0-9]{1,5})(?=\.)'
 CATALOG_GRACE_SECONDS = 2 * 60 * 60
 
 
@@ -179,7 +179,7 @@ def asset_shape(name, version=''):
 
 
 def legacy_targets():
-    version = dict(resolve(), channel='nightly')
+    version = resolve()
     stamp = f"-v{version['name']}."
     return {name.replace(stamp, '.'): target for name, target in download_targets(version).items()}
 
@@ -187,7 +187,7 @@ def legacy_targets():
 def complete(builds):
     # Compare formats and architectures, not counts. Each group can be from a
     # different commit, and the retained APK cannot substitute for Android.
-    version = dict(resolve(), channel='nightly')
+    version = resolve()
 
     for group, names in grouped_files(download_targets(version)).items():
         if group == OPENWRT_EXTRA and group not in builds:

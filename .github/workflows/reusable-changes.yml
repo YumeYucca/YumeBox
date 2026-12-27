@@ -3,12 +3,17 @@ name: Select build platforms
 on:
   workflow_call:
     inputs:
+      nightly:
+        type: boolean
+        default: false
       openwrt_full:
         type: boolean
         default: false
     outputs:
       scope:
         value: ${{ jobs.changes.outputs.scope }}
+      build_date:
+        value: ${{ jobs.changes.outputs.build_date }}
       openwrt_full:
         value: ${{ jobs.changes.outputs.openwrt_full }}
 
@@ -22,7 +27,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       scope: ${{ steps.select.outputs.scope }}
-      openwrt_full: ${{ steps.openwrt.outputs.full }}
+      build_date: ${{ steps.nightly.outputs.build_date }}
+      openwrt_full: ${{ steps.nightly.outputs.openwrt_full }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -36,19 +42,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: python3 scripts/ci/build_scope.py
-      - name: Select the OpenWrt matrix
-        id: openwrt
+      - name: Resolve the Nightly date and OpenWrt matrix
+        id: nightly
+        if: inputs.nightly
         env:
-          GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
+          GH_TOKEN: ${{ github.token }}
           FORCE_FULL: ${{ inputs.openwrt_full }}
         run: |
+          # created_at stays the same on reruns, unlike the current runner date.
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
+          seconds=$(date -u -d "$created" +%s)
+          shanghai=$(( seconds + 8 * 3600 ))
+          build_date=$(date -u -d "@$shanghai" +%y%m%d)
           full="$FORCE_FULL"
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            # Use the original run date (including on reruns). Cron's day-of-month
-            # steps would reset at month boundaries instead of spanning three days.
-            created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
-            seconds=$(date -u -d "$created" +%s)
-            shanghai_day=$(( (seconds + 8 * 3600) / 86400 ))
-            if (( shanghai_day % 3 == 0 )); then full=true; fi
+          # Count days since the epoch so the three-day cadence survives month boundaries.
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]] && (( shanghai / 86400 % 3 == 0 )); then
+            full=true
           fi
-          printf 'full=%s\n' "$full" >> "$GITHUB_OUTPUT"
+          printf 'build_date=%s\nopenwrt_full=%s\n' "$build_date" "$full" >> "$GITHUB_OUTPUT"

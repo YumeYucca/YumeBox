@@ -9,6 +9,8 @@ on:
       scope:
         type: string
         default: all
+      build_date:
+        type: string
       openwrt_full:
         type: boolean
         default: false
@@ -37,7 +39,8 @@ jobs:
         env:
           CHANNEL: ${{ inputs.channel }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT"
+          BUILD_DATE: ${{ inputs.build_date }}
+        run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT" --date="$BUILD_DATE"
       - name: Check release names, channels and package manager manifests
         run: python3 scripts/release/test_release.py
       - name: Preview the release and refuse published versions
