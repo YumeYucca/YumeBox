@@ -1055,6 +1055,7 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   display: flex;
   flex-direction: column;
   flex: 1;
+  padding-block-end: clamp(32px, 5vw, 64px);
 }
 
 .yb-site .download-head {
