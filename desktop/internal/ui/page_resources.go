@@ -195,7 +195,7 @@ func (a *workspace) resourceTable(pal *palette, scroll *ui.ScrollState, rows []r
 				if entry == nil {
 					message := row.group.title + " · " + a.tr("读取失败")
 					if a.browser != nil && len(row.group.entries) > 0 {
-						message += " · 列表已过期"
+						message += " · " + a.tr("列表已过期")
 					}
 					cell(message).Style(name, s.TextColor(pal.danger))
 					actionBtn("retry-"+row.group.key, a.tr("重试"), pal).Disabled(a.blocked(providerTask)).
@@ -304,7 +304,7 @@ func controllerGeoFiles(sizes map[string]int64, err error) []geoFile {
 }
 
 func (a *workspace) confirmGeoUpdate() {
-	a.confirm = &confirmation{open: true, title: "更新地理数据", detail: "Mihomo 将一起更新当前配置启用的地理数据库。", action: "更新", run: func() {
+	a.confirm = &confirmation{open: true, title: a.tr("更新地理数据"), detail: a.tr("Mihomo 将一起更新当前配置启用的地理数据库。"), action: a.tr("更新"), run: func() {
 		a.run(geoTask, "更新地理数据", func(ctx context.Context) (completion, error) {
 			err := a.client.UpdateGeo(ctx)
 			return func() { a.geoRev.Update(func(n int) int { return n + 1 }) }, err

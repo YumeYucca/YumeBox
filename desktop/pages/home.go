@@ -55,20 +55,20 @@ func (a *session) coreTools() {
 	}
 	readVersion()
 	pal := dashboard.Colors(ui.Current().Theme().Dark)
-	dashboard.SettingsGroup(pal, "运行状态", "", func() {
+	dashboard.SettingsGroup(pal, a.tr("运行状态"), "", func() {
 		ui.Column().Style(s.Padding(12, 0), s.Gap(8)).Children(func() {
 			ui.Row().Style(row).Children(func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 					ui.Show(func() bool { return version.Get() != "" }, func() {
-						ui.Text(func() string { return "内核版本  " + version.Get() }).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
+						ui.Text(func() string { return a.tr("内核版本") + "  " + version.Get() }).Style(s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 					})
 					ui.Text(a.client.Endpoint()).Style(muted, s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 				})
-				ui.Button("刷新").Disabled(a.busy).OnClick(func() { a.refresh(nil); readVersion() })
+				ui.Button(a.tr("刷新")).Disabled(a.busy).OnClick(func() { a.refresh(nil); readVersion() })
 			})
 			ui.Row().Style(row).Children(func() {
-				ui.Text(func() string { return "内存 " + traffic.FormatBytes(a.metrics.Get().Memory) }).Style(muted)
-				ui.Text(func() string { return fmt.Sprintf("%d 个活动连接", len(a.metrics.Get().Connections)) }).Style(muted)
+				ui.Text(func() string { return a.tr("内存") + " " + traffic.FormatBytes(a.metrics.Get().Memory) }).Style(muted)
+				ui.Text(func() string { return fmt.Sprintf(a.tr("%d 个活动连接"), len(a.metrics.Get().Connections)) }).Style(muted)
 			})
 		})
 	})
@@ -97,11 +97,11 @@ func (a *session) dnsLookup(ctx context.Context) {
 		}, func(err error) {
 			loading.Set(false)
 			if err != nil {
-				problem.Set(err.Error())
+				problem.Set(controller.Message(err, a.tr))
 				return
 			}
 			if len(answers) == 0 {
-				result.Set("没有匹配的 DNS 记录")
+				result.Set(a.tr("没有匹配的 DNS 记录"))
 				return
 			}
 			labels := map[uint16]string{1: "A", 2: "NS", 5: "CNAME", 15: "MX", 16: "TXT", 28: "AAAA"}
@@ -116,17 +116,17 @@ func (a *session) dnsLookup(ctx context.Context) {
 			result.Set(strings.Join(lines, "\n"))
 		})
 	}
-	dashboard.SettingsGroup(dashboard.Colors(ui.Current().Theme().Dark), "DNS 查询", "", func() {
+	dashboard.SettingsGroup(dashboard.Colors(ui.Current().Theme().Dark), a.tr("DNS 查询"), "", func() {
 		ui.Column().Style(s.Padding(12, 0), s.Gap(8)).Children(func() {
 			ui.Row().Style(row).Children(func() {
-				ui.TextInput(name).Placeholder("example.org").OnSubmit(lookup).Label("查询域名").Disabled(loading).Style(s.Grow(1), s.MinWidth(125), s.Height(36))
+				ui.TextInput(name).Placeholder("example.org").OnSubmit(lookup).Label(a.tr("查询域名")).Disabled(loading).Style(s.Grow(1), s.MinWidth(125), s.Height(36))
 				ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-					ui.Select(kind, []string{"A", "AAAA", "CNAME", "MX", "TXT", "NS"}).Label("记录类型").Disabled(loading).Style(s.MinWidth(100), s.Width(100), s.Height(36))
+					ui.Select(kind, []string{"A", "AAAA", "CNAME", "MX", "TXT", "NS"}).Label(a.tr("记录类型")).Disabled(loading).Style(s.MinWidth(100), s.Width(100), s.Height(36))
 					ui.PrimaryButton(func() string {
 						if loading.Get() {
-							return "查询中"
+							return a.tr("查询中")
 						}
-						return "查询"
+						return a.tr("查询")
 					}).Disabled(loading).OnClick(lookup).Style(s.Width(72), s.Height(36))
 				})
 			})

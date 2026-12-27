@@ -81,7 +81,7 @@ func (a *Home) homeServices(pal *Palette, width func() float32, compact ui.Reade
 	summary := homeSummaryStyle(pal)
 	ui.Column().Key("home-services").Style(s.MinWidth(0), s.Padding(homeSectionPadding, 0), s.Gap(homeSectionGap)).Children(func() {
 		// The address and privacy button arrive independently of the samples.
-		homeSectionHeader().Children(func() {
+		homeSectionHeader().Style(s.Wrap(true)).Children(func() {
 			ui.Text(a.Tr("服务检测")).Style(summary, s.NoShrink(true), s.TextColor(pal.Text))
 			a.homeExitAddress(pal, compact, summary)
 		})

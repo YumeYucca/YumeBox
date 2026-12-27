@@ -20,45 +20,46 @@ package pages
 import "testing"
 
 func TestTransparentInbounds(t *testing.T) {
+	tr := func(key string) string { return key }
 	f := newInbounds()
 	s := Settings{Tun: "auto", LAN: "auto"}
-	if problem := f.read(&s); problem != "" || s.TCPMode != "off" || s.UDPMode != "off" || s.TunRoute != "auto" ||
+	if problem := f.read(&s, tr); problem != "" || s.TCPMode != "off" || s.UDPMode != "off" || s.TunRoute != "auto" ||
 		s.TProxyPort+s.RedirPort+s.HTTPPort+s.SocksPort+s.Port != "" {
 		t.Fatalf("unexpected default overrides: %+v, %s", s, problem)
 	}
 	f.enabled.Set("1")
-	if f.read(&s) == "" {
+	if f.read(&s, tr) == "" {
 		t.Fatal("accepted empty protocols")
 	}
 	f.tcp.Set("tproxy")
 	f.udp.Set("tproxy")
 	s.Tun, s.LAN = "0", "0"
-	if problem := f.read(&s); problem != "" || s.TProxyPort != "" || s.Tun != "0" || s.LAN != "0" {
+	if problem := f.read(&s, tr); problem != "" || s.TProxyPort != "" || s.Tun != "0" || s.LAN != "0" {
 		t.Fatalf("transparent mode requires unrelated listeners: %+v, %s", s, problem)
 	}
 	f.tproxy.Set(" 7892 ")
 	f.http.Set("7892")
-	if f.read(&s) == "" {
+	if f.read(&s, tr) == "" {
 		t.Fatal("accepted duplicate ports")
 	}
 	f.http.Set("65536")
-	if f.read(&s) == "" {
+	if f.read(&s, tr) == "" {
 		t.Fatal("accepted invalid port")
 	}
 	f.http.Set("")
 	f.clients.Set("0")
 	f.local.Set("0")
-	if f.read(&s) == "" {
+	if f.read(&s, tr) == "" {
 		t.Fatal("accepted empty scope")
 	}
 	f.clients.Set("1")
 	s.Tun = "1"
 	f.route.Set("1")
-	if f.read(&s) == "" {
+	if f.read(&s, tr) == "" {
 		t.Fatal("accepted double interception")
 	}
 	f.route.Set("0")
-	if problem := f.read(&s); problem != "" || s.TProxyPort != "7892" {
+	if problem := f.read(&s, tr); problem != "" || s.TProxyPort != "7892" {
 		t.Fatal(problem)
 	}
 }

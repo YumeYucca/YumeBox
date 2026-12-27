@@ -118,6 +118,17 @@ func parseLocaleTag(raw string) (string, bool) {
 	}
 }
 
+// FromTag resolves a browser or host language tag to a catalog code.
+func FromTag(tag string) string {
+	if code, ok := parseLocaleTag(tag); ok {
+		return code
+	}
+	return "En"
+}
+
+// Tag returns the BCP 47 language tag for a catalog.
+func Tag(code string) string { return languageDirs[Resolve(code)] }
+
 func parseAppleLanguages(output string) string {
 	for _, line := range strings.Split(output, "\n") {
 		line = strings.TrimSpace(line)

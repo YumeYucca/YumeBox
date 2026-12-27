@@ -139,6 +139,11 @@ func pageTabWidth(label string) float32 {
 	return 2*tabInset + 16 + tabIconGap + float32(math.Ceil(float64(text.Width)))
 }
 
+// ActionWidth includes the icon, gap, horizontal padding and rounding room.
+func ActionWidth(label string) float32 {
+	return 16 + 5 + 2*8 + 2 + ui.Current().ShapeText(label, PageTabFont(), 0).Width
+}
+
 func HeaderPill(layout ui.Reader[Layout]) ui.Element {
 	return ui.ButtonBase().Style(
 		s.Width(func() float32 { return layout.Get().Tab }), s.Height(toolbarH), s.Radius(toolbarH/2),
@@ -301,25 +306,34 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 		fixed := layout.Get().Tab
 		return fixed + (expanded()-fixed)*reveal.Get()
 	}
+	// Drop the icon first, then use an icon-only pill when even the
+	// translated page name cannot fit. Keep its accessible name throughout.
+	labelWidth := ui.NewMemo(func() float32 {
+		return 2*8 + ui.Current().ShapeText(a.Tr(a.Page.Get()), PageTabFont(), 0).Width
+	})
+	showText := func() bool { return triggerWidth() >= labelWidth.Get() }
+	showIcon := func() bool { return !showText() || triggerWidth() >= labelWidth.Get()+16+tabIconGap }
 	trigger := HeaderPill(layout).Key("page-menu").Expanded(open).
 		Label(func() string { return a.Tr(a.Page.Get()) }).Tooltip(func() string { return a.Hint(a.Page.Get()) }).
 		Style(s.Width(triggerWidth), s.Gap(tabIconGap), s.Justify(s.Center), s.NoShrink(true),
 			pal.toolButton(), s.TextColor(pal.Text), s.When(open, s.Background(pal.RowSelected))).
 		OnClick(func() {
 			if !open.Peek() {
-				expandedWidth.Set(layout.Get().PageWidths[mainPageIndex(a.Page.Peek())])
+				expandedWidth.Set(pageTabWidth(a.Tr(a.Page.Peek())))
 			}
 			open.Set(!open.Peek())
 		})
 	trigger.Children(func() {
-		ui.DynamicOn(a.Page.Get, func(page string) {
-			if page == "设置" {
-				Symbol("settings", 16)
-				return
-			}
-			Symbol(mainPages[mainPageIndex(page)].icon, 16)
+		ui.Show(showIcon, func() {
+			ui.DynamicOn(a.Page.Get, func(page string) {
+				if page == "设置" {
+					Symbol("settings", 16)
+					return
+				}
+				Symbol(mainPages[mainPageIndex(page)].icon, 16)
+			})
 		})
-		ui.Show(func() bool { return !compact || triggerWidth() >= compactTabMin }, func() {
+		ui.Show(showText, func() {
 			ui.Text(func() string { return a.Tr(a.Page.Get()) }).ContentTransition(ui.ContentTransition{Animation: navMotion}).
 				Style(PageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
 		})

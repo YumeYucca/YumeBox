@@ -54,6 +54,24 @@ var (
 	}()
 )
 
+// Keep status codes separate from the message until the UI chooses a language.
+type responseError struct {
+	format string
+	code   int
+}
+
+func (e responseError) Error() string { return fmt.Sprintf(e.format, e.code) }
+
+func Message(err error, tr func(string) string) string {
+	if err == nil {
+		return ""
+	}
+	if e, ok := err.(responseError); ok {
+		return fmt.Sprintf(tr(e.format), e.code)
+	}
+	return tr(err.Error())
+}
+
 // Client talks to one local, preview or remote controller over HTTP(S).
 type Client struct {
 	endpoint    string
@@ -232,7 +250,7 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return errors.New("控制器拒绝访问，请检查密钥和权限")
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
-		return fmt.Errorf("控制器返回 HTTP %d", resp.StatusCode)
+		return responseError{"控制器返回 HTTP %d", resp.StatusCode}
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
@@ -303,7 +321,7 @@ func (c *Client) readLogs(ctx context.Context, level string, emit func(model.Log
 		return errors.New("控制器拒绝访问，请检查密钥和权限")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("控制器返回 HTTP %d", resp.StatusCode)
+		return responseError{"控制器返回 HTTP %d", resp.StatusCode}
 	}
 	scanner := bufio.NewScanner(responseBody(ctx, resp.Body))
 	scanner.Buffer(make([]byte, 64*1024), 1<<20)
@@ -386,7 +404,7 @@ func (c *Client) QueryDNS(ctx context.Context, name, kind string) ([]DNSAnswer, 
 	case 3:
 		return nil, errors.New("域名不存在")
 	default:
-		return nil, fmt.Errorf("DNS 查询失败，响应码 %d", *result.Status)
+		return nil, responseError{"DNS 查询失败，响应码 %d", *result.Status}
 	}
 }
 

@@ -1,0 +1,143 @@
+// This file is part of YumeBox.
+//
+// YumeBox is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// Copyright (c)  YumeYucca 2025 - Present
+
+package pages
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+	"unicode"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
+	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
+	"github.com/egoist/mygo/ui"
+)
+
+func TestRouterLanguages(t *testing.T) {
+	reads := 0
+	host := &Router{Call: func(action string, _ Settings, done func(*RouterStatus, bool)) {
+		if action == "status" {
+			reads++
+			done(&RouterStatus{Writable: true, Configured: true}, false)
+		}
+	}}
+	l := newPanelLanguage(locale.FromTag("zh-TW"), "invalid")
+	v := ui.NewTester(func() { pageWithLanguage("OpenWrt", "", host, l) }, 320, 800)
+	defer v.Close()
+	awaitPanelText(t, v, "啟動")
+	panelClick(t, v, "啟動")
+	for _, code := range panelLanguages[1:] {
+		l.choice.Set(code)
+		tr := func(key string) string { return locale.Text(code, key) }
+		for _, width := range []float32{320, 390, 500} {
+			v.MoveTo(ui.Point{X: 4, Y: 300})
+			v.Resize(width, 800)
+			v.Advance(time.Second)
+			power, ok := v.Find(tr("启动中"))
+			modes, found := v.Find(tr("运行模式"))
+			if !ok || !found || power.X+power.W > width-18 || modes.X+modes.W > power.X {
+				t.Fatalf("%s at %.0f: modes %+v, power %+v", code, width, modes, power)
+			}
+		}
+		v.Resize(320, 800)
+		v.Advance(time.Second)
+		panelClick(t, v, tr("首页"))
+		v.Advance(time.Second)
+		for _, title := range dashboard.PageTitles() {
+			if _, ok := v.Find(tr(title)); !ok {
+				t.Fatalf("%s: missing tab %q", code, tr(title))
+			}
+		}
+		panelClick(t, v, tr("设置"))
+		v.Advance(time.Second)
+		for _, key := range []string{"语言", "启用透明代理", "TUN 参数", "保存并应用"} {
+			awaitPanelText(t, v, tr(key))
+		}
+		if code == "Ru" || code == "En" {
+			for _, label := range v.Texts() {
+				if strings.ContainsFunc(label, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+					t.Fatalf("%s: untranslated settings label %q", code, label)
+				}
+			}
+		}
+		panelClick(t, v, tr("首页"))
+		v.Advance(time.Second)
+	}
+	if reads != 1 {
+		t.Fatalf("language changes triggered %d status reads", reads)
+	}
+}
+
+func TestPanelErrorFollowsLanguage(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	l := newPanelLanguage("En", "")
+	v := ui.NewTester(func() { pageWithLanguage("Web", server.URL, nil, l) }, 390, 844)
+	defer v.Close()
+	panelClick(t, v, "Connect")
+	awaitPanelText(t, v, "Controller returned HTTP 502")
+	l.choice.Set("ZhHant")
+	v.Advance(time.Second)
+	awaitPanelText(t, v, "控制器傳回 HTTP 502")
+}
+
+func TestWebLanguageSwitchKeepsSession(t *testing.T) {
+	var reads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/configs":
+			reads.Add(1)
+			fmt.Fprint(w, `{"mode":"rule"}`)
+		case "/proxies":
+			fmt.Fprint(w, `{"proxies":{}}`)
+		case "/connections":
+			fmt.Fprint(w, `{"connections":[]}`)
+		default:
+			fmt.Fprint(w, "{}")
+		}
+	}))
+	defer server.Close()
+	l := newPanelLanguage("En", "System")
+	v := ui.NewTester(func() { pageWithLanguage("Web", server.URL, nil, l) }, 390, 844)
+	defer v.Close()
+	panelClick(t, v, "Controller")
+	awaitPanelText(t, v, "Connect to controller")
+	l.choice.Set("Ja")
+	v.Advance(time.Second)
+	panelClick(t, v, locale.Text("Ja", "连接控制器"))
+	awaitPanelText(t, v, locale.Text("Ja", "服务检测"))
+	l.choice.Set("Ru")
+	v.Advance(time.Second)
+	panelClick(t, v, locale.Text("Ru", "首页"))
+	v.Advance(time.Second)
+	panelClick(t, v, locale.Text("Ru", "代理"))
+	v.Advance(time.Second)
+	awaitPanelText(t, v, locale.Text("Ru", "全部测速"))
+	l.choice.Set("System")
+	v.Advance(time.Second)
+	awaitPanelText(t, v, locale.Text("En", "全部测速"))
+	if reads.Load() != 1 {
+		t.Fatalf("reconnected %d times", reads.Load())
+	}
+}

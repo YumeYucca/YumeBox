@@ -167,9 +167,9 @@ func (a *workspace) runJob(j *job, work func(context.Context) (completion, error
 			a.removeJob(j)
 			if a.browser != nil && ctx.Err() == nil {
 				if err != nil {
-					a.recordEvent("异常", title+" · "+err.Error())
+					a.recordEvent("异常", a.tr(title)+" · "+controller.Message(err, a.tr))
 				} else {
-					a.recordEvent("内核", title)
+					a.recordEvent("内核", a.tr(title))
 				}
 			}
 			// Publish committed writes and recovery even when cancellation raced completion.
@@ -177,7 +177,7 @@ func (a *workspace) runJob(j *job, work func(context.Context) (completion, error
 				apply()
 			}
 			if err != nil && (ctx.Err() == nil || !errors.Is(err, context.Canceled)) {
-				failed := &job{scope: scope, title: title, failure: err.Error()}
+				failed := &job{scope: scope, title: title, failure: controller.Message(err, a.tr)}
 				jobs := slices.DeleteFunc(slices.Clone(a.jobs.Peek()), func(old *job) bool {
 					return old.failure != "" && old.scope == scope && old.title == title
 				})

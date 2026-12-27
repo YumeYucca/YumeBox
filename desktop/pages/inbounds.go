@@ -19,6 +19,7 @@ package pages
 
 import (
 	"cmp"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -65,7 +66,7 @@ func (f *inboundForm) load(s Inbounds) {
 	f.tproxy.Set(s.TProxyPort)
 }
 
-func (f *inboundForm) read(s *Settings) string {
+func (f *inboundForm) read(s *Settings, tr func(string) string) string {
 	s.Inbounds = Inbounds{
 		ProxyEnabled: f.enabled.Peek(),
 		TCPMode:      f.tcp.Peek(), UDPMode: f.udp.Peek(), TunRoute: f.route.Peek(),
@@ -101,11 +102,11 @@ func (f *inboundForm) read(s *Settings) string {
 		}
 		n, err := strconv.ParseUint(v, 10, 16)
 		if err != nil || n == 0 {
-			return port.label + "请填 1–65535，留空跟随配置。"
+			return fmt.Sprintf(tr("%s请填 1–65535，留空跟随配置。"), tr(port.label))
 		}
 		v = strconv.FormatUint(n, 10)
 		if other := used[v]; other != "" {
-			return port.label + "与" + other + "不能重复。"
+			return fmt.Sprintf(tr("%s与%s不能重复。"), tr(port.label), tr(other))
 		}
 		used[v], *port.value = port.label, v
 	}

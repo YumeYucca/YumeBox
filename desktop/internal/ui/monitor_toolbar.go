@@ -115,7 +115,7 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 		case "连接":
 			toolbarAction(pal, "conn-close-all", "x", a.tr("关闭全部")).Label(func() string {
 				if a.browser != nil && strings.TrimSpace(a.connQuery.Get()) != "" {
-					return "断开匹配项"
+					return a.tr("断开匹配项")
 				}
 				return a.tr("关闭全部")
 			}).Disabled(func() bool {

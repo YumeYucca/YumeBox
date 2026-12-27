@@ -42,9 +42,9 @@ type browserHost struct {
 	hideTimeout *Signal[bool]
 }
 
-func NewBrowser(ctx context.Context, client *controller.Client, page *Signal[string], data *Signal[*proxy.Snapshot], group *Signal[string], metrics *Signal[*traffic.Metrics], stale *Signal[string]) *Browser {
+func NewBrowser(ctx context.Context, language string, client *controller.Client, page *Signal[string], data *Signal[*proxy.Snapshot], group *Signal[string], metrics *Signal[*traffic.Metrics], stale *Signal[string]) *Browser {
 	cfg := model.Defaults()
-	cfg.Appearance.Language = "Zh"
+	cfg.Appearance.Language = language
 	cfg.ControllerEnabled = true
 	a := newDashboardWorkspace(ctx, cfg, newSession("", ""), page, metrics)
 	a.browser = &browserHost{view: ui.Current(), stale: stale, hideTimeout: NewSignal(false)}
@@ -52,6 +52,12 @@ func NewBrowser(ctx context.Context, client *controller.Client, page *Signal[str
 	a.latencyTests = newProxyTests(ctx)
 	a.latencyTests.ordered.Set(data.Peek())
 	return &Browser{a: a}
+}
+
+func (b *Browser) SetLanguage(code string) {
+	cfg := b.a.cfg.Peek()
+	cfg.Language = code
+	b.a.cfg.Set(cfg)
 }
 
 func (b *Browser) SetDownload(fn func(string)) { b.a.browser.download = fn }
@@ -68,7 +74,7 @@ func (b *Browser) Busy() bool { return b.a.running(controllerTasks) }
 
 func (b *Browser) Publish(next *proxy.Snapshot) {
 	if b.a.data.Peek() == nil {
-		b.a.recordEvent("内核", "已连接 Mihomo")
+		b.a.recordEvent("内核", b.a.tr("已连接 Mihomo"))
 	}
 	b.a.publish(next)
 }

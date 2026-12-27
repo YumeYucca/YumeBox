@@ -31,7 +31,7 @@ func ProfileToolbar(pal *Palette, tr func(string) string, input *ui.Signal[strin
 			d := layout.Get()
 			return min(280, max(52, d.Tools-d.Tab-ToolbarGap))
 		}, toolbarH, InputOptions{
-			Icon: Symbols["link"], Placeholder: tr("粘贴订阅链接"), Short: tr("订阅链接"), Clear: tr("清空"), Submit: submit,
+			Icon: Symbols["link"], Placeholder: tr("粘贴订阅链接"), Short: tr("订阅链接"), Minimal: "URL", Clear: tr("清空"), Submit: submit,
 		})
 		ui.Dynamic(button)
 	})
@@ -71,10 +71,10 @@ func fieldFrame(frame ui.Element, pal *Palette, resting s.Attr) ui.Element {
 }
 
 type InputOptions struct {
-	Icon                      *ui.SVG
-	Placeholder, Short, Clear string
-	Popover                   *ui.Signal[bool]
-	Submit                    func()
+	Icon                               *ui.SVG
+	Placeholder, Short, Minimal, Clear string
+	Popover                            *ui.Signal[bool]
+	Submit                             func()
 }
 
 func ToolbarInput(pal *Palette, key string, value *ui.Signal[string], width func() float32, height float32, opts InputOptions) ui.Element {
@@ -94,8 +94,12 @@ func ToolbarInput(pal *Palette, key string, value *ui.Signal[string], width func
 		}))
 		field := ui.TextInputBase(value).OnSubmit(opts.Submit)
 		textWidth := ui.Current().ShapeText(opts.Placeholder, s.FontSize(fontPx(13)), 0).Width
+		shortWidth := ui.Current().ShapeText(opts.Short, s.FontSize(fontPx(13)), 0).Width
 		size := field.Size()
 		field.Placeholder(func() string {
+			if opts.Minimal != "" && size.Get().Width < shortWidth+4 {
+				return opts.Minimal
+			}
 			if size.Get().Width < textWidth+4 {
 				return opts.Short
 			}

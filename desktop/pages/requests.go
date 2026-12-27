@@ -47,7 +47,7 @@ func (s *session) write(work func(context.Context) error, finish func(error)) {
 		return
 	}
 	s.busy.Set(true)
-	s.err.Set("")
+	s.err.Set(nil)
 	s.run(s.ctx, work, func(err error) {
 		s.busy.Set(false)
 		finish(err)

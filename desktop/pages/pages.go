@@ -51,7 +51,20 @@ var (
 )
 
 func page(platform, endpoint string, management *Router) {
+	pageWithLanguage(platform, endpoint, management, browserLanguage(platform))
+}
+
+func pageWithLanguage(platform, endpoint string, management *Router, language panelLanguage) {
 	ui.Current().SetThemes(dashboard.Colors(false).Theme(), dashboard.Colors(true).Theme())
+	tr := func(k string) string {
+		if management == nil && k == "配置" {
+			k = "面板配置"
+		}
+		if management != nil && k == "请先启动内核、预览节点或连接远程控制器" {
+			k = "请先启动内核"
+		}
+		return locale.Text(language.code(), k)
+	}
 	var router *routerView
 	pageName := ui.NewSignal("首页")
 	address, secret := ui.NewSignal(endpoint), ui.NewSignal("")
@@ -63,12 +76,12 @@ func page(platform, endpoint string, management *Router) {
 	}
 	problem := func() string {
 		if router != nil && router.failure.Get() != "" {
-			return router.failure.Get()
+			return tr(router.failure.Get())
 		}
 		if a := current.Get(); a != nil {
-			return a.err.Get()
+			return controller.Message(a.err.Get(), tr)
 		}
-		return invalid.Get()
+		return tr(invalid.Get())
 	}
 	cancel := func() {
 		if a := current.Peek(); a != nil {
@@ -99,12 +112,13 @@ func page(platform, endpoint string, management *Router) {
 			return
 		}
 		a := newSession(client)
+		a.language = language.code()
 		a.mount(pageName)
 		current.Set(a)
 		a.refresh(nil)
 	}
 	if management != nil {
-		router = newRouter(management, func(running bool) {
+		router = newRouter(management, tr, func(running bool) {
 			cancel()
 			if running {
 				connect()
@@ -150,12 +164,6 @@ func page(platform, endpoint string, management *Router) {
 		}
 		return empty
 	})
-	tr := func(k string) string {
-		if router != nil && k == "请先启动内核、预览节点或连接远程控制器" {
-			return "请先启动内核"
-		}
-		return locale.Text("Zh", k)
-	}
 	pal := dashboard.Colors(ui.Current().Theme().Dark)
 
 	home := dashboard.Home{
@@ -174,7 +182,7 @@ func page(platform, endpoint string, management *Router) {
 					label = active.Name
 				}
 				if !st.Configured {
-					label = "请先导入配置"
+					label = tr("请先导入配置")
 				}
 				return dashboard.Source{Icon: "folder", Label: label, Configured: st.Configured}
 			}
@@ -182,7 +190,7 @@ func page(platform, endpoint string, management *Router) {
 			if a := confirmed.Get(); a != nil {
 				label = a.client.Endpoint()
 			} else if busy() {
-				label = "正在连接…"
+				label = tr("正在连接…")
 			}
 			return dashboard.Source{Icon: "server", Label: label, Configured: true}
 		},
@@ -196,31 +204,32 @@ func page(platform, endpoint string, management *Router) {
 	watchChecks(&home, confirmed)
 	config := func() {
 		if router != nil {
-			router.settings(pal)
+			router.settings(pal, language)
 			return
 		}
+		language.picker(pal, func() float32 { return 12 }, s.Of(s.Width(140), s.Height(34)))
 		ui.Show(online, func() {
 			a := confirmed.Peek()
-			dashboard.SettingsGroup(pal, "外部控制器", "", func() {
-				dashboard.SettingRow(pal, false, "控制器地址", a.client.Endpoint(), func() {
-					ui.Button("断开").OnClick(disconnect)
+			dashboard.SettingsGroup(pal, tr("外部控制器"), "", func() {
+				dashboard.SettingRow(pal, false, tr("控制器地址"), a.client.Endpoint(), func() {
+					ui.Button(tr("断开")).OnClick(disconnect)
 				})
 			})
 			a.coreTools()
 		}, func() {
-			dashboard.SettingsGroup(pal, "连接外部控制器", "密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。", func() {
+			dashboard.SettingsGroup(pal, tr("连接外部控制器"), tr("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。"), func() {
 				ui.Column().Style(s.Padding(12, 0), s.Gap(10)).Children(func() {
-					ui.Text("Mihomo 控制器地址").Style(muted)
-					ui.TextInput(address).Label("控制器地址").Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
-					ui.Text("访问密钥").Style(muted)
-					ui.TextInput(secret).Password(true).Placeholder("未设置密钥时留空").OnSubmit(connect).Label("访问密钥").Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
+					ui.Text(tr("Mihomo 控制器地址")).Style(muted)
+					ui.TextInput(address).Label(tr("控制器地址")).Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
+					ui.Text(tr("访问密钥")).Style(muted)
+					ui.TextInput(secret).Password(true).Placeholder(tr("未设置密钥时留空")).OnSubmit(connect).Label(tr("访问密钥")).Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
 					ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
-						ui.Text("HTTP 会明文传输密钥，请仅在可信网络使用。").Style(s.TextColor(s.Palette.Warning))
+						ui.Text(tr("HTTP 会明文传输密钥，请仅在可信网络使用。")).Style(s.TextColor(s.Palette.Warning))
 					})
 					ui.Show(busy, func() {
-						ui.Button("取消连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
+						ui.Button(tr("取消连接")).Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
 					}, func() {
-						ui.PrimaryButton("连接控制器").Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
+						ui.PrimaryButton(tr("连接控制器")).Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
 					})
 				})
 			})
@@ -245,7 +254,7 @@ func page(platform, endpoint string, management *Router) {
 					router.toolbar(pal, layout, configure)
 					return
 				}
-				controllerActions(pal, layout, online, busy, configure, connect, disconnect)
+				controllerActions(pal, tr, layout, online, busy, configure, connect, disconnect)
 			})
 		},
 	}
@@ -254,9 +263,19 @@ func page(platform, endpoint string, management *Router) {
 		view.Profiles = func() dashboard.Profiles { return router.profiles(pal, tr) }
 		view.Offline = func(page string) { router.offline(pal, page, configure) }
 	}
-	view.Mount()
+	// Rebuild translated controls without reconnecting, losing form values
+	// or reissuing requests to the router.
+	ui.DynamicOn(language.choice.Get, func(string) {
+		if a := current.Peek(); a != nil {
+			a.language = language.code()
+			a.monitor.SetLanguage(a.language)
+		}
+		view.Mount()
+		if router != nil {
+			router.dialogs(pal)
+		}
+	})
 	if router != nil {
-		router.dialogs(pal)
 		router.run("status")
 	}
 }

@@ -452,7 +452,7 @@ func (a *workspace) confirmMatchingConnections() {
 		return
 	}
 	client := a.client
-	a.confirm = &confirmation{open: true, title: "断开匹配项", detail: fmt.Sprintf("断开选中的 %d 个连接？", len(selected)), action: a.tr("确认关闭"), run: func() {
+	a.confirm = &confirmation{open: true, title: a.tr("断开匹配项"), detail: fmt.Sprintf(a.tr("断开选中的 %d 个连接？"), len(selected)), action: a.tr("确认关闭"), run: func() {
 		if client == nil || a.client != client || a.connectionsStale() || a.connFrozen.Peek() != nil || a.connKind.Peek() != 0 || query != a.connQuery.Peek() {
 			return
 		}
@@ -463,15 +463,16 @@ func (a *workspace) confirmMatchingConnections() {
 			}
 		}
 		if len(ids) == 0 {
-			a.problem.Set("所选连接已结束")
+			a.problem.Set(a.tr("所选连接已结束"))
 			return
 		}
+		failure := a.tr("已断开 %d/%d 个连接，%w")
 		a.run(connectionTask, "断开匹配项", func(ctx context.Context) (completion, error) {
 			ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			defer cancel()
 			for i, id := range ids {
 				if err := client.CloseConnection(ctx, id); err != nil {
-					return nil, fmt.Errorf("已断开 %d/%d 个连接，%w", i, len(ids), err)
+					return nil, fmt.Errorf(failure, i, len(ids), err)
 				}
 			}
 			return nil, nil

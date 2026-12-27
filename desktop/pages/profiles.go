@@ -92,8 +92,14 @@ func (r *routerView) profileToolbar(pal *dashboard.Palette, tr func(string) stri
 		}
 		r.execute("subscribe", Settings{Name: u.Hostname(), Subscription: link})
 	}
-	width := func() float32 { return layout.Get().Tab }
-	dashboard.ProfileToolbar(pal, tr, r.subscription, layout, submit, func() {
+	minimum := dashboard.ActionWidth(tr("导入"))
+	profileLayout := ui.NewMemo(func() dashboard.Layout {
+		d := layout.Get()
+		d.Tab = max(d.Tab, minimum)
+		return d
+	})
+	width := func() float32 { return profileLayout.Get().Tab }
+	dashboard.ProfileToolbar(pal, tr, r.subscription, profileLayout, submit, func() {
 		dashboard.ImportButton(pal, tr, r.subscription, width, func(bool) func() bool { return r.locked }, submit)
 	})
 }
@@ -113,7 +119,7 @@ func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) da
 		Remote:  func(p model.Profile) bool { return r.library().remote[p.ID] },
 		Clock:   clock.Get, Tr: tr,
 		Empty: func() {
-			r.empty.Fill(pal, pal.Card, "profiles", dashboard.EmptySceneInbox, tr("导入第一份配置"), "粘贴订阅链接，或点击导入选择 YAML 文件。", nil)
+			r.empty.Fill(pal, pal.Card, "profiles", dashboard.EmptySceneInbox, tr("导入第一份配置"), tr("粘贴订阅链接，或点击导入选择 YAML 文件。"), nil)
 		},
 		Select: func(id string) {
 			if !r.locked() && id != r.library().Active {
@@ -167,15 +173,15 @@ func (r *routerView) dialogs(pal *dashboard.Palette) {
 				if d == nil {
 					return
 				}
-				title, save, action := "编辑配置", "保存", "edit"
+				title, save, action := r.tr("编辑配置"), r.tr("保存"), "edit"
 				if d.action == "read" {
 					title = d.name.Peek()
 					action = "save_file"
 					panel.Style(s.Width(960), s.Height(680))
 				}
 				if d.action == "delete" {
-					title = "确认删除配置？"
-					save = "确认删除"
+					title = r.tr("确认删除配置？")
+					save = r.tr("确认删除")
 					action = "delete"
 				}
 				ui.Text(title).Style(heading)
@@ -185,17 +191,17 @@ func (r *routerView) dialogs(pal *dashboard.Palette) {
 				case "read":
 					dashboard.CodeView(pal, d.doc)
 				default:
-					ui.Text("配置名称").Style(muted)
-					ui.TextInput(d.name).Label("配置名称").Style(s.Width(s.Fill), s.Height(36))
+					ui.Text(r.tr("配置名称")).Style(muted)
+					ui.TextInput(d.name).Label(r.tr("配置名称")).Style(s.Width(s.Fill), s.Height(36))
 					if r.library().remote[d.id] {
-						ui.Text("订阅链接").Style(muted)
-						ui.TextInput(d.source).Password(true).Label("订阅链接").Style(s.Width(s.Fill), s.Height(36))
+						ui.Text(r.tr("订阅链接")).Style(muted)
+						ui.TextInput(d.source).Password(true).Label(r.tr("订阅链接")).Style(s.Width(s.Fill), s.Height(36))
 					}
 				}
-				ui.Show(func() bool { return r.failure.Get() != "" }, func() { ui.Text(r.failure).Style(s.TextColor(pal.Danger)) })
+				ui.Show(func() bool { return r.failure.Get() != "" }, func() { ui.Text(func() string { return r.tr(r.failure.Get()) }).Style(s.TextColor(pal.Danger)) })
 				ui.Row().Style(row).Children(func() {
 					ui.Spacer()
-					ui.Button("取消").Disabled(r.busy).OnClick(func() { open.Set(false) })
+					ui.Button(r.tr("取消")).Disabled(r.busy).OnClick(func() { open.Set(false) })
 					ui.PrimaryButton(save).Disabled(r.locked).OnClick(func() {
 						draft := Settings{ID: d.id, Name: strings.TrimSpace(d.name.Peek()), Subscription: strings.TrimSpace(d.source.Peek())}
 						if d.doc != nil {

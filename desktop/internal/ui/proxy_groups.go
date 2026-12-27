@@ -105,7 +105,7 @@ func (a *workspace) proxyDisplayOptions(pal *palette) {
 	actionMenu(options, pal, s.End, 205, func(m *ui.MenuParts) {
 		if a.browser != nil {
 			hide := a.browser.hideTimeout
-			menuRow(m.Item().OnClick(func() { hide.Set(!hide.Peek()) }), "隐藏超时", hide.Peek(), pal)
+			menuRow(m.Item().OnClick(func() { hide.Set(!hide.Peek()) }), a.tr("隐藏超时"), hide.Peek(), pal)
 			workspaceRule(pal)
 		}
 		for i, part := range []struct {

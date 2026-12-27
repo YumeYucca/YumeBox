@@ -611,7 +611,7 @@ func (a *workspace) nodeLatencyChip(pal *palette, group string, member proxy.Mem
 	running := func() bool { return tests.measuring(source) }
 	chip := dashboard.LatencyChip(dashboard.Colors(pal.dark), group, member, a.tr("测试"), value, running, func() { a.measure(source, []proxy.Member{member}) })
 	if a.browser != nil {
-		chip.Label("测速 · " + group + " / " + node)
+		chip.Label(a.tr("测速") + " · " + group + " / " + node)
 	}
 	return chip
 }

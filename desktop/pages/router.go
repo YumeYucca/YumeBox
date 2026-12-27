@@ -18,6 +18,7 @@
 package pages
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -48,6 +49,7 @@ type RouterStatus struct {
 }
 
 type routerView struct {
+	tr                           func(string) string
 	inbound                      inboundForm
 	empty                        dashboard.EmptyStates
 	editor                       *ui.Signal[*profileEdit]
@@ -63,8 +65,8 @@ type routerView struct {
 	sync                         func(bool)
 }
 
-func newRouter(host *Router, sync func(bool)) *routerView {
-	return &routerView{editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
+func newRouter(host *Router, tr func(string) string, sync func(bool)) *routerView {
+	return &routerView{tr: tr, editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
 		pending: ui.NewSignal(""), message: ui.NewSignal(""), failure: ui.NewSignal(""),
 		inbound: newInbounds(), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
@@ -127,7 +129,7 @@ func (r *routerView) execute(action string, draft Settings) {
 		}
 	}
 	if action == "save" {
-		if problem := r.inbound.read(&draft); problem != "" {
+		if problem := r.inbound.read(&draft, r.tr); problem != "" {
 			r.failure.Set(problem)
 			return
 		}
@@ -204,10 +206,13 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 	importing := func() bool { return !running() && !r.state.Get().Configured }
 	// Reserve the longest power label even when the page pill shrinks. Give
 	// the mode tabs priority over the optional TUN shortcut's text.
-	const powerWidth = 96
+	powerWidth := float32(96)
+	for _, key := range []string{"面板启动", "启动中", "停止", "停止中", "处理中", "面板导入配置"} {
+		powerWidth = max(powerWidth, dashboard.ActionWidth(r.tr(key)))
+	}
 	font := s.Of(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true))
-	const tunTitle = "TUN 接管"
-	const proxyTitle = "透明代理"
+	tunTitle := r.tr("TUN 接管")
+	proxyTitle := r.tr("透明代理")
 	tunWidth := 4 + 2*10 + 16 + 5 + max(ui.Current().ShapeText(tunTitle, font, 0).Width, ui.Current().ShapeText(proxyTitle, font, 0).Width) + 2
 	tunRoom := func() float32 {
 		return layout.Get().Tools - powerWidth - 2*dashboard.ToolbarGap - dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
@@ -222,7 +227,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 				if proxy {
 					control = dashboard.NetworkSwitch{ID: "proxy", Title: proxyTitle, Icon: "shield", On: func() bool { return r.state.Get().ProxyActive }, Toggle: func() { r.run("proxy") }}
 				}
-				dashboard.NetworkControls(pal, "流量接管", []dashboard.NetworkSwitch{control}, font, compact, r.locked)
+				dashboard.NetworkControls(pal, r.tr("流量接管"), []dashboard.NetworkSwitch{control}, font, compact, r.locked)
 			})
 		})
 	})
@@ -230,19 +235,19 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 		if action := r.pending.Get(); action != "" {
 			switch action {
 			case "start":
-				return "启动中"
+				return r.tr("启动中")
 			case "stop":
-				return "停止中"
+				return r.tr("停止中")
 			}
-			return "处理中"
+			return r.tr("处理中")
 		}
 		if importing() {
-			return "导入配置"
+			return r.tr("面板导入配置")
 		}
 		if running() {
-			return "停止"
+			return r.tr("停止")
 		}
-		return "启动"
+		return r.tr("面板启动")
 	}
 	dashboard.PowerButton(pal, func() float32 { return powerWidth }, title, title,
 		func() *ui.SVG {
@@ -270,7 +275,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 		})
 }
 
-func (r *routerView) settings(pal *dashboard.Palette) {
+func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage) {
 	// Match the compact toolbar's 10 DIP inset inside the shared scroll area.
 	gutter := func() float32 {
 		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
@@ -283,11 +288,11 @@ func (r *routerView) settings(pal *dashboard.Palette) {
 		x := gutter() - dashboard.PageInset
 		return s.Pad(0, x, 0, x)
 	}), s.Padding(10, 0, 2, 0), s.Gap(16)).Children(func() {
-		r.networkSettings(pal, width)
+		r.networkSettings(pal, width, language)
 	})
 }
 
-func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float32) {
+func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float32, language panelLanguage) {
 	inset := func() float32 {
 		if dashboard.PaneWidth() < dashboard.CompactPaneWidth {
 			return 12
@@ -295,26 +300,27 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		return 20
 	}
 	group := func(title, note string, rows func()) {
-		dashboard.SettingsGroupWithInset(pal, title, note, inset, rows)
+		dashboard.SettingsGroupWithInset(pal, r.tr(title), r.tr(note), inset, rows)
 	}
 	// Reserve space for the label and row gap before widening the control.
 	field := s.Of(s.Width(func() float32 {
 		return min(218, max(140, width()-2*inset()-140))
 	}), s.MaxWidth(s.Fill), s.Height(34))
+	language.picker(pal, inset, field)
 	tunLocked := func() bool { return r.locked() || r.tun.Get() != "1" }
 	selector := func(divider bool, label, detail string, value *ui.Signal[string], disabled func() bool, options ...string) {
-		dashboard.SettingRow(pal, divider, label, detail, func() {
+		dashboard.SettingRow(pal, divider, r.tr(label), r.tr(detail), func() {
 			ui.SelectNamed(value, options, func(v string) string {
-				return map[string]string{"auto": "跟随配置", "1": "开启", "0": "关闭", "off": "不接管", "redirect": "Redirect", "tproxy": "TProxy"}[v]
-			}).Label(label).Disabled(disabled).Style(field)
+				return map[string]string{"auto": r.tr("跟随配置"), "1": r.tr("开启"), "0": r.tr("面板关闭"), "off": r.tr("不接管"), "redirect": "Redirect", "tproxy": "TProxy"}[v]
+			}).Label(r.tr(label)).Disabled(disabled).Style(field)
 		})
 	}
 	choice := func(divider bool, label, detail string, value *ui.Signal[string], disabled func() bool) {
 		selector(divider, label, detail, value, disabled, "auto", "1", "0")
 	}
 	input := func(label, hint string, value *ui.Signal[string], disabled func() bool) {
-		dashboard.SettingRow(pal, true, label, "", func() {
-			ui.TextInput(value).Label(label).Placeholder(hint).Disabled(disabled).Style(field)
+		dashboard.SettingRow(pal, true, r.tr(label), "", func() {
+			ui.TextInput(value).Label(r.tr(label)).Placeholder(r.tr(hint)).Disabled(disabled).Style(field)
 		})
 	}
 
@@ -338,10 +344,10 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		choice(true, "自动路由", "开启时自动重定向本机和 LAN 流量。", f.route, tunLocked)
 	})
 	group("TUN 参数", "留空沿用配置或内核默认值。", func() {
-		dashboard.SettingRow(pal, false, "协议栈", "", func() {
+		dashboard.SettingRow(pal, false, r.tr("协议栈"), "", func() {
 			ui.SelectNamed(r.stack, []string{"auto", "mips", "gvisor", "mixed", "system"}, func(v string) string {
-				return map[string]string{"auto": "跟随配置", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
-			}).Label("协议栈").Disabled(tunLocked).Style(field)
+				return map[string]string{"auto": r.tr("跟随配置"), "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
+			}).Label(r.tr("协议栈")).Disabled(tunLocked).Style(field)
 		})
 		input("网卡名称", "跟随配置", r.device, tunLocked)
 		input("MTU", "跟随配置", r.mtu, tunLocked)
@@ -358,9 +364,9 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		input("混合端口", "跟随配置", r.port, r.locked)
 	})
 	ui.Row().Style(row).Children(func() {
-		ui.Text(r.message).Style(muted, s.Grow(1))
-		ui.Button("刷新").Disabled(r.busy).OnClick(func() { r.run("status") })
-		ui.PrimaryButton("保存并应用").Disabled(r.locked).OnClick(func() { r.run("save") })
+		ui.Text(func() string { return r.tr(r.message.Get()) }).Style(muted, s.Grow(1))
+		ui.Button(r.tr("刷新")).Disabled(r.busy).OnClick(func() { r.run("status") })
+		ui.PrimaryButton(r.tr("保存并应用")).Disabled(r.locked).OnClick(func() { r.run("save") })
 	})
 }
 
@@ -368,24 +374,24 @@ func (r *routerView) offline(pal *dashboard.Palette, page string, configure func
 	ui.Dynamic(func() {
 		st := r.state.Get()
 		scene := dashboard.EmptySceneOffline
-		title := "启动内核后查看" + page
+		title := fmt.Sprintf(r.tr("启动内核后查看%s"), r.tr(page))
 		if page == "代理" {
-			title = "启动内核后查看代理组和节点"
+			title = r.tr("启动内核后查看代理组和节点")
 		}
 		var action func() ui.Element
 		switch {
 		case r.busy():
-			title = "正在加载"
+			title = r.tr("正在加载")
 		case st.Running:
-			title = "正在读取内核状态"
-			action = func() ui.Element { return ui.Button("刷新").OnClick(func() { r.run("status") }) }
+			title = r.tr("正在读取内核状态")
+			action = func() ui.Element { return ui.Button(r.tr("刷新")).OnClick(func() { r.run("status") }) }
 		case !st.Configured:
-			title = "导入第一份配置"
+			title = r.tr("导入第一份配置")
 			scene = dashboard.EmptySceneInbox
-			action = func() ui.Element { return ui.PrimaryButton("导入").OnClick(configure) }
+			action = func() ui.Element { return ui.PrimaryButton(r.tr("导入")).OnClick(configure) }
 		default:
 			action = func() ui.Element {
-				return ui.PrimaryButton("启动").Disabled(r.locked).OnClick(func() { r.run("start") })
+				return ui.PrimaryButton(r.tr("面板启动")).Disabled(r.locked).OnClick(func() { r.run("start") })
 			}
 		}
 		r.empty.Fill(pal, pal.Card, page, scene, title, "", action)
