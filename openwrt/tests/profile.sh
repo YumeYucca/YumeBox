@@ -17,6 +17,7 @@ running() { [ "${service_running:-0}" = 1 ]; }
 stop() { stopped=1; rm -f "$RUN/config.yaml"; }
 routing_ready() { [ "${healthy:-1}" = 1 ]; }
 logger() { :; }
+migrate_network() { :; }
 # Do not inspect the build host's real sockets.
 netstat() {
 	case "$1" in
@@ -28,7 +29,12 @@ lan_device() { printf '%s\n' "${test_device-br-home.20}"; }
 config_get() {
 	case "$3" in
 		tun_enabled) tun_enabled=${test_tun:-$4} ;;
-		tun_route) route=${test_route:-$4} ;;
+		tun_auto_route) route=${test_route:-$4} ;;
+		tun_auto_redirect) redirect=${test_redirect:-$4} ;;
+		tun_auto_detect) detect=${test_detect:-$4} ;;
+		tun_include_interface) include=${test_include:-$4} ;;
+		tun_exclude_interface) omit=${test_omit:-$4} ;;
+		bind_address) bind=${test_bind:-$4} ;;
 		tcp_mode) tcp=${test_tcp:-$4} ;;
 		udp_mode) udp=${test_udp:-$4} ;;
 		proxy_enabled) intercept=${test_enabled:-$4} ;;
@@ -68,6 +74,9 @@ cmp "$work/original" "$RUN/config.yaml"
 # Enabling TUN must also work when the key is absent.
 test_tun=1
 reload_service
+"$CORE" yq -e '.tun.enable == true and (.tun | length) == 1' "$RUN/config.yaml" >/dev/null
+test_route=1 test_redirect=1 test_detect=1 test_include=lo,br-home.20 test_omit='[]'
+reload_service
 "$CORE" yq -e '
 	.tun.enable == true and .tun.auto-route == true and .tun.auto-redirect == true and
 	.tun.stack == null and .tun.strict-route == null and .tun.mtu == null and .tun.device == null and
@@ -82,8 +91,8 @@ cmp "$work/original" "$DATA/profile.yaml"
 cp "$RUN/config.yaml" "$work/previous"
 service_running=1
 stopped=0
-if test_device='' reload_service 2>/dev/null; then
-	echo 'Accepted an empty LAN device' >&2
+if test_include='br lan' reload_service 2>/dev/null; then
+	echo 'Accepted an invalid interface' >&2
 	exit 1
 fi
 cmp "$work/previous" "$RUN/config.yaml"
@@ -124,12 +133,13 @@ rules: ["RULE-SET,local,DIRECT", "MATCH,REJECT"]
 allow-lan: false
 EOF
 test_device=br-lan
+test_include=lo,br-lan
 cp "$work/original" "$RUN/download.yaml"
 replace_profile "$RUN/download.yaml"
 cmp "$work/original" "$DATA/profile.yaml"
 "$CORE" yq -e '
 	.tun.auto-route and .tun.auto-redirect and .tun.auto-detect-interface and
-	(.tun.include-interface | join(",")) == "lo,br-lan" and .tun.exclude-interface == null and
+	(.tun.include-interface | join(",")) == "lo,br-lan" and (.tun.exclude-interface | length) == 0 and
 	.tun.stack == "system" and .tun.route-exclude-address[0] == "10.0.0.0/8" and
 	.tun.strict-route == true and .tun.device == "profile0" and .tun.mtu == 1492 and
 	.tun.dns-mode == "disabled" and .tun.dns-hijack[0] == "tcp://any:53" and
@@ -160,7 +170,10 @@ unset test_name
 if test_stack=unknown reload_service 2>/dev/null; then exit 1; fi
 if test_strict=yes reload_service 2>/dev/null; then exit 1; fi
 cmp "$work/previous" "$RUN/config.yaml"
+unset test_route test_redirect test_detect test_include test_omit
 test_stack=mixed test_mtu=1400 test_tun=auto reload_service
+"$CORE" yq -e '.tun.mtu == 1400 and .tun.stack == "mixed" and .tun.auto-route == false' "$RUN/config.yaml" >/dev/null
+test_tun=auto reload_service
 cmp "$work/original" "$RUN/config.yaml"
 
 # Disabling the resolver in the original profile must also survive explicit TUN.
@@ -226,9 +239,13 @@ cmp "$DATA/profile.yaml" "$RUN/config.yaml"
 test ! -s "$RUN/route"
 test_tcp=redirect test_udp=tproxy test_redir=7991 test_tproxy=7992 test_router=0 test_v6=0 reload_service
 grep -qx 'redirect tproxy 0 br-lan 1 0 7991 7992' "$RUN/route"
-test_tun=1 test_route=0 test_tcp=tproxy reload_service
+test_tun=1 test_route=0 test_redirect=0 test_tcp=tproxy reload_service
 "$CORE" yq -e '.tun.enable and .tun.auto-route == false and .tun.auto-redirect == false' "$RUN/config.yaml" >/dev/null
-if test_tun=1 test_route=1 test_tcp=tproxy reload_service 2>/dev/null; then exit 1; fi
+test_tun=1 test_route=1 test_redirect=1 test_tcp=tproxy reload_service
+"$CORE" yq -e '.tun.enable and .tun.auto-route == false and .tun.auto-redirect == false' "$RUN/config.yaml" >/dev/null
+test_enabled=0 test_tun=1 test_route=1 test_redirect=1 reload_service
+"$CORE" yq -e '.tun.auto-route and .tun.auto-redirect' "$RUN/config.yaml" >/dev/null
+if test_enabled=0 test_tun=1 test_route=0 test_redirect=1 reload_service 2>/dev/null; then exit 1; fi
 if test_tcp=redirect test_udp=redirect reload_service 2>/dev/null; then exit 1; fi
 if test_tcp=tproxy test_tproxy=65536 reload_service 2>/dev/null; then exit 1; fi
 if test_tcp=tproxy test_tproxy=7888 reload_service 2>/dev/null; then exit 1; fi
@@ -254,3 +271,33 @@ if test_http=7888 reload_service 2>/dev/null; then echo 'accepted duplicate port
 if test_enabled=1 test_udp=tproxy test_tproxy=7888 reload_service 2>/dev/null; then exit 1; fi
 sockets='udp 0 0 :::7888 :::* 456/other'
 if reload_service 2>/dev/null; then echo 'accepted occupied UDP port' >&2; exit 1; fi
+
+# Current global choices survive a source change. Only the two automatic
+# takeover fields are paused, and only while transparent routing owns them.
+sockets=
+cat > "$PROFILE" <<'EOF'
+mixed-port: 7890
+allow-lan: true
+ipv6: false
+tun: {enable: true, auto-route: true, auto-redirect: true, auto-detect-interface: false, include-interface: [lan0], mtu: 1420}
+sniffer: {enable: false}
+EOF
+cp "$PROFILE" "$work/original"
+test_enabled=1 test_tcp=tproxy test_udp=tproxy test_tproxy=7893 test_tun=0 prepare_profile "$PROFILE"
+"$CORE" yq -e '.tun.enable == false and .tun.auto-route == true and .listeners[0].port == 7893 and .mixed-port == 7890' "$RUN/next.yaml" >/dev/null
+test_enabled=1 test_tcp=tproxy test_udp=tproxy test_tproxy=7893 prepare_profile "$PROFILE"
+"$CORE" yq -e '.tun.enable and .tun.auto-route == false and .tun.auto-redirect == false and
+	.tun.auto-detect-interface == false and .tun.include-interface[0] == "lan0" and .tun.mtu == 1420 and .sniffer.enable == false' "$RUN/next.yaml" >/dev/null
+test_redirect=0 test_bind=127.0.0.1 prepare_profile "$PROFILE"
+"$CORE" yq -e '.tun.auto-route and .tun.auto-redirect == false and .tun.auto-detect-interface == false and
+	.tun.include-interface[0] == "lan0" and .bind-address == "127.0.0.1"' "$RUN/next.yaml" >/dev/null
+prepare_profile "$PROFILE"
+cmp "$work/original" "$RUN/next.yaml"
+cmp "$work/original" "$PROFILE"
+printf 'listeners: [{name: original, type: tproxy, listen: "::", port: 7001, udp: true}]\n' > "$work/listener"
+test_enabled=1 test_tcp=tproxy test_udp=tproxy prepare_profile "$work/listener"
+"$CORE" yq -e '(.listeners | length) == 1 and .listeners[0].name == "original"' "$RUN/next.yaml" >/dev/null
+grep -qx 'tproxy tproxy 1 br-lan 1 1 0 7001' "$RUN/next.route"
+printf 'allow-lan: true\nmixed-port: 8000\n' > "$RUN/download.yaml"
+if unattended=1 replace_profile "$RUN/download.yaml" 2>/dev/null; then exit 1; fi
+cmp "$work/original" "$PROFILE"

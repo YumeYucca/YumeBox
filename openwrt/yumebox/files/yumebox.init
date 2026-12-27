@@ -14,6 +14,8 @@ extra_command 'validate_candidate' 'Check a library candidate without changing t
 extra_command 'import_profile' 'Validate and activate the profile uploaded from YumeBox'
 extra_command 'update_subscription' 'Fetch and validate the configured HTTPS subscription'
 extra_command 'routing_ready' 'Check the live LAN interception rules'
+extra_command 'network_preview' 'Preview the effective network settings'
+extra_command 'migrate_network' 'Migrate legacy managed TUN settings once'
 
 fail() {
 	logger -t yumebox "$1"
@@ -47,10 +49,34 @@ lan_device() {
 	ubus call network.interface.lan status | jsonfilter -q -e '@.l3_device'
 }
 
+migrate_network() {
+	[ "$(uci -q get yumebox.main.network_version)" != 2 ] || return 0
+	local tun route lan backup=/etc/yumebox/network-v1.backup
+	tun=$(uci -q get yumebox.main.tun_enabled)
+	route=$(uci -q get yumebox.main.tun_route)
+	umask 077
+	mkdir -p "$DATA" || return 1
+	[ -e "$backup" ] || cp -p /etc/config/yumebox "$backup" || return 1
+	if [ "$tun" = 1 ]; then
+		case "${route:-1}" in
+			1)
+				lan=$(lan_device) && [ -n "$lan" ] && [ "$lan" != lo ] || return 1
+				uci set yumebox.main.tun_auto_route=1 &&
+					uci set yumebox.main.tun_auto_redirect=1 &&
+					uci set yumebox.main.tun_auto_detect=1 &&
+					uci set "yumebox.main.tun_include_interface=lo,$lan" &&
+					uci set 'yumebox.main.tun_exclude_interface=[]' || return 1 ;;
+			0) uci set yumebox.main.tun_auto_route=0 && uci set yumebox.main.tun_auto_redirect=0 || return 1 ;;
+		esac
+	fi
+	uci -q delete yumebox.main.tun_route || :
+	uci set yumebox.main.network_version=2 && uci commit yumebox
+}
+
 # A running controller can outlive a firewall flush. Check the live device,
 # policy table and both sides of the fw4 forward chain before reporting ready.
 routing_ready() {
-	local config tun table lan forward family
+	local config tun table forward family
 	if [ -s "$RUN/route" ]; then
 		"$TRANSPARENT" ready
 		return
@@ -59,10 +85,9 @@ routing_ready() {
 		jsonfilter -e '@.tun') || return 1
 	tun=$(jsonfilter -s "$config" -e '@.device') || return 1
 	table=$(jsonfilter -s "$config" -e '@["iproute2-table-index"]') || table=""
-	lan=$(lan_device) || return 1
-	[ -n "$tun" ] && [ -n "$lan" ] || return 1
-	jsonfilter -s "$config" -e '@["include-interface"][*]' | grep -Fxq -- "$lan" || return 1
+	[ -n "$tun" ] || return 1
 	ip link show up dev "$tun" | grep -q . || return 1
+	[ "$(jsonfilter -s "$config" -e '@["auto-route"]')" = true ] || return 0
 	# A fallback after the main table alone cannot intercept forwarded traffic.
 	for family in 4 6; do
 		if [ "$family" = 6 ] && ! jsonfilter -s "$config" -e '@["inet6-address"][0]' >/dev/null; then
@@ -71,6 +96,7 @@ routing_ready() {
 		ip "-$family" rule show | grep -Eq "(fwmark|iif) .*lookup ${table:-2022}([[:space:]]|$)" || return 1
 		ip "-$family" route show table "${table:-2022}" dev "$tun" | grep -q . || return 1
 	done
+	[ "$(jsonfilter -s "$config" -e '@["auto-redirect"]')" = true ] || return 0
 	nft list chain inet mihomo prerouting | grep -q 'redirect to' || return 1
 	forward=$(nft list chain inet fw4 forward) || return 1
 	printf '%s\n' "$forward" | grep -F "iifname \"$tun\"" | grep -q 'accept' &&
@@ -82,19 +108,75 @@ valid_port() {
 	[ "$1" -le 65535 ]
 }
 
-# Only explicit choices affect the runtime copy. Never re-encode a profile
-# when all controls follow the profile, or edit the stored subscription.
+# Only explicitly listed network fields may cross the LuCI boundary.
+network_summary() {
+	"$CORE" yq --yaml-fix-merge-anchor-to-spec -o=json -I=0 'explode(.) | {
+		"tun_enabled": .tun.enable, "tun_auto_route": .tun.auto-route,
+		"tun_auto_redirect": .tun.auto-redirect, "tun_auto_detect": .tun.auto-detect-interface,
+		"tun_stack": .tun.stack, "tun_device": .tun.device, "tun_mtu": .tun.mtu,
+		"tun_strict_route": .tun.strict-route, "tun_dns_hijack": .tun.dns-hijack,
+		"tun_include_interface": .tun.include-interface, "tun_exclude_interface": .tun.exclude-interface,
+		"tun_route_exclude": .tun.route-exclude-address, "tproxy_port": .tproxy-port,
+		"redir_port": .redir-port, "mixed_port": .mixed-port, "http_port": .port,
+		"socks_port": .socks-port, "allow_lan": .allow-lan, "bind_address": .bind-address,
+		"ipv6": .ipv6, "mark": .routing-mark
+	}' "$1" 2>/dev/null
+}
+
+network_preview() {
+	procd_lock
+	load_settings || return 1
+	local input="$PROFILE" key value revision source effective changed=true prior
+	case "$1" in
+		inspect) [ -s "$input" ] && network_summary "$input" || echo '{}'; return ;;
+		candidate) input="$DATA/profiles/.candidate" ;;
+		settings) ;;
+		*) return 1 ;;
+	esac
+	local API_SOCKET="$RUN/api.sock"
+	local RUN="$RUN/preview"
+	mkdir -p "$RUN" || return 1
+	trap 'rm -f /var/run/yumebox/preview/next.yaml /var/run/yumebox/preview/next.route /var/run/yumebox/preview/changes' EXIT
+	echo '{}' > "$RUN/changes"
+	while IFS='=' read -r key value; do
+		config_set main "$key" "$value" || return 1
+	done < "$RUN/input"
+	if [ -s "$input" ]; then
+		check_size "$input" || return 1
+		source=$(network_summary "$input") || return 1
+	else
+		[ "$1" = settings ] || return 1
+		input="$RUN/empty"
+		echo '{}' > "$input"
+		source='{}'
+	fi
+	stage_profile "$input" || return 1
+	effective=$(network_summary "$RUN/next.yaml") || return 1
+	if [ "$1" = candidate ] && [ -s "$PROFILE" ]; then
+		# A provider refresh that only replaced nodes or rules needs no dialog.
+		prior=$(network_policy "$PROFILE") &&
+			[ "$prior" = "$(policy_fields)" ] && changed=false
+	fi
+	revision=$({
+		sha256sum /etc/config/yumebox "$input" "$RUN/input" "$RUN/next.yaml" "$RUN/next.route"
+		if [ -f "$DATA/profiles/library.json" ]; then sha256sum "$DATA/profiles/library.json"; fi
+	} | sha256sum | cut -d ' ' -f 1)
+	printf '{"source":%s,"effective":%s,"revision":"%s","changed":%s,"changes":' "$source" "$effective" "$revision" "$changed"
+	cat "$RUN/changes"
+	echo '}'
+}
+
+# All fields default to inheritance. A dormant override is retained in UCI
+# but never creates a TUN or opens a listener on its own.
 stage_profile() {
-	local tun_enabled allow_lan mixed_port device=""
+	local tun_enabled allow_lan mixed_port device="" bind
 	local stack=auto name="" mtu="" strict=auto hijack="" exclude=""
-	local route tcp udp router="" lan="" v4 v6 http socks redir tproxy port managed=0 intercept
+	local route=auto redirect=auto detect=auto include="" omit="" use_tun=0 flag list
+	local tcp udp router="" lan="" v4 v6 http socks redir tproxy port managed=0 intercept
 	: > "$RUN/next.route" || return 1
 	config_get tun_enabled main tun_enabled auto
-	route=auto
-	# Before tun_route was introduced an explicit 1 meant managed TUN.
-	if [ "$tun_enabled" = 1 ]; then config_get route main tun_route 1; fi
-	config_get tcp main tcp_mode off
-	config_get udp main udp_mode off
+	config_get tcp main tcp_mode tproxy
+	config_get udp main udp_mode tproxy
 	config_get intercept main proxy_enabled 0
 	case "$intercept" in
 		0) tcp=off; udp=off ;;
@@ -105,16 +187,17 @@ stage_profile() {
 	config_get socks main socks_port ""
 	config_get redir main redir_port ""
 	config_get tproxy main tproxy_port ""
-	# Pausing interception must not turn its overrides into exposed LAN
-	# listeners. Leave unrelated ports supplied by the profile untouched.
 	[ "$tcp" = redirect ] || redir=""
 	if [ "$tcp" != tproxy ] && [ "$udp" != tproxy ]; then tproxy=""; fi
 	config_get allow_lan main allow_lan auto
+	config_get bind main bind_address ""
 	config_get mixed_port main mixed_port ""
 	case "$tcp" in off|redirect|tproxy) ;; *) return 1 ;; esac
 	case "$udp" in off|tproxy) ;; *) return 1 ;; esac
-	case "$route" in auto|1|0) ;; *) return 1 ;; esac
-	if [ "$tcp$udp" != offoff ]; then
+	case "$tun_enabled" in auto|1|0) ;; *) return 1 ;; esac
+	case "$allow_lan" in auto|1|0) ;; *) return 1 ;; esac
+	case "$bind" in "*"|"") ;; *[!a-fA-F0-9.:]*) return 1 ;; esac
+	if [ "$intercept" = 1 ]; then
 		managed=1
 		config_get router main router_proxy 1
 		config_get lan main lan_proxy 1
@@ -124,25 +207,23 @@ stage_profile() {
 		case "$v4" in 0|1) ;; *) return 1 ;; esac
 		case "$v6" in auto|0|1) ;; *) return 1 ;; esac
 	fi
-	if [ "$tun_enabled" = auto ] && [ "$allow_lan" = auto ] && [ "$managed" = 0 ] &&
-		[ -z "$mixed_port$http$socks$redir$tproxy" ]; then
-		cp "$1" "$RUN/next.yaml" || return 1
-		prepare_inbounds off off "" "" "" ""
-		return
-	fi
-	case "$tun_enabled" in auto|1|0) ;; *) return 1 ;; esac
-	case "$allow_lan" in auto|1|0) ;; *) return 1 ;; esac
 	for port in "$mixed_port" "$http" "$socks" "$redir" "$tproxy"; do
 		[ -z "$port" ] || valid_port "$port" || return 1
 	done
-	# Never guess an ingress interface when netifd is not ready.
-	if [ "$tun_enabled:$route" = 1:1 ] || [ "$managed:$lan" = 1:1 ]; then
+	if [ "$lan" = 1 ]; then
 		device=$(lan_device) && [ -n "$device" ] && [ "$device" != lo ] || {
 			fail 'Cannot determine the OpenWrt LAN device.'; return 1
 		}
 		case "$device" in *[!a-zA-Z0-9_.-]*) return 1 ;; esac
 	fi
-	if [ "$tun_enabled" = 1 ]; then
+	if [ "$tun_enabled" = 1 ] || { [ "$tun_enabled" = auto ] &&
+		[ "$("$CORE" yq --yaml-fix-merge-anchor-to-spec 'explode(.) | .tun.enable == true' "$1" 2>/dev/null)" = true ]; }; then
+		use_tun=1
+		config_get route main tun_auto_route auto
+		config_get redirect main tun_auto_redirect auto
+		config_get detect main tun_auto_detect auto
+		config_get include main tun_include_interface ""
+		config_get omit main tun_exclude_interface ""
 		config_get stack main tun_stack auto
 		config_get name main tun_device ""
 		config_get mtu main tun_mtu ""
@@ -150,34 +231,45 @@ stage_profile() {
 		config_get hijack main tun_dns_hijack ""
 		config_get exclude main tun_route_exclude ""
 		case "$stack" in auto|mips|system|mixed|gvisor) ;; *) return 1 ;; esac
-		case "$strict" in auto|1|0) ;; *) return 1 ;; esac
+		for flag in "$strict" "$route" "$redirect" "$detect"; do
+			case "$flag" in auto|1|0) ;; *) return 1 ;; esac
+		done
 		case "$name" in lo|.|..|*[!a-zA-Z0-9_.-]*|????????????????*) return 1 ;; esac
 		if [ -n "$name" ]; then
 			[ "$name" != "${device:-$(lan_device)}" ] || return 1
 		fi
+		for list in "$include" "$omit"; do
+			case "$list" in ""|"[]") ;; *[!a-zA-Z0-9_.,-]*|,*|*,|*,,*) return 1 ;; esac
+		done
 		case "$mtu" in
 			"") ;;
 			[1-9][0-9][0-9][0-9]) [ "$mtu" -ge 1280 ] && [ "$mtu" -le 9000 ] || return 1 ;;
 			*) return 1 ;;
 		esac
 	fi
-	YB_TUN="$tun_enabled" YB_DEVICE="$device" YB_LAN="$allow_lan" YB_PORT="$mixed_port" \
+	local changed="$mixed_port$http$socks$redir$tproxy$bind$name$mtu$hijack$exclude$include$omit"
+	for flag in "$tun_enabled" "$allow_lan" "$route" "$redirect" "$detect" "$strict" "$stack"; do
+		[ "$flag" = auto ] || changed=1
+	done
+	if [ -z "$changed" ] && [ "$managed" = 0 ]; then
+		cp "$1" "$RUN/next.yaml" || return 1
+		prepare_inbounds off off "" "" "" ""
+		return
+	fi
+	YB_TUN="$tun_enabled" YB_USE_TUN="$use_tun" YB_LAN="$allow_lan" YB_PORT="$mixed_port" \
+	YB_REDIRECT="$redirect" YB_DETECT="$detect" YB_INCLUDE="$include" YB_OMIT="$omit" YB_BIND="$bind" \
 	YB_ROUTE="$route" YB_HTTP="$http" YB_SOCKS="$socks" YB_REDIR="$redir" YB_TPROXY="$tproxy" \
 	YB_STACK="$stack" YB_NAME="$name" YB_MTU="$mtu" YB_STRICT="$strict" YB_HIJACK="$hijack" YB_EXCLUDE="$exclude" \
 		"$CORE" yq eval-all --yaml-fix-merge-anchor-to-spec -e -p=yaml -o=yaml '
 			[.] | select(length == 1) | .[0] | select(kind == "map") | explode(.) |
 			with(select(strenv(YB_TUN) != "auto"); .tun.enable = (strenv(YB_TUN) == "1")) |
-			with(select(strenv(YB_TUN) == "1" and strenv(YB_ROUTE) == "1");
-				.tun.auto-route = true |
-				.tun.auto-redirect = true |
-				.tun.auto-detect-interface = true |
-				.tun.include-interface = ["lo", strenv(YB_DEVICE)] |
-				del(.tun.exclude-interface)
-			) |
-			with(select(strenv(YB_TUN) == "1" and strenv(YB_ROUTE) == "0");
-				.tun.auto-route = false | .tun.auto-redirect = false
-			) |
-			with(select(strenv(YB_TUN) == "1");
+			with(select(strenv(YB_BIND) != ""); .bind-address = strenv(YB_BIND)) |
+			with(select(strenv(YB_USE_TUN) == "1");
+				with(select(strenv(YB_ROUTE) != "auto"); .tun.auto-route = (strenv(YB_ROUTE) == "1")) |
+				with(select(strenv(YB_REDIRECT) != "auto"); .tun.auto-redirect = (strenv(YB_REDIRECT) == "1")) |
+				with(select(strenv(YB_DETECT) != "auto"); .tun.auto-detect-interface = (strenv(YB_DETECT) == "1")) |
+				with(select(strenv(YB_INCLUDE) != ""); .tun.include-interface = (strenv(YB_INCLUDE) | split(",") | map(select(. != "[]")))) |
+				with(select(strenv(YB_OMIT) != ""); .tun.exclude-interface = (strenv(YB_OMIT) | split(",") | map(select(. != "[]")))) |
 				with(select(strenv(YB_STACK) != "auto"); .tun.stack = strenv(YB_STACK)) |
 				with(select(strenv(YB_NAME) != ""); .tun.device = strenv(YB_NAME)) |
 				with(select(strenv(YB_MTU) != ""); .tun.mtu = (strenv(YB_MTU) | tonumber)) |
@@ -198,7 +290,7 @@ stage_profile() {
 # The running instance may still own the ports that will be reused.
 ports_available() {
 	local owner
-	owner=$(netstat -lxnp 2>/dev/null | awk -v sock="$RUN/api.sock" '$NF == sock { split($(NF-1), p, "/"); print p[1]; exit }')
+	owner=$(netstat -lxnp 2>/dev/null | awk -v sock="${API_SOCKET:-$RUN/api.sock}" '$NF == sock { split($(NF-1), p, "/"); print p[1]; exit }')
 	netstat -lnptu 2>/dev/null | awk -v owner="$owner" -v bind="$1" -v http="$2" -v both="$3" -v wildcard="$4" -v udp="$5" '
 		/^(tcp|udp)/ {
 			split($NF, p, "/")
@@ -215,17 +307,54 @@ ports_available() {
 
 prepare_inbounds() {
 	local tcp="$1" udp="$2" router="$3" device="$4" v4="$5" v6="$6"
-	local fields redir tproxy conflict ipv6 http socks mixed mark port used="" allow bind
-	fields=$("$CORE" yq -r '[
+	local fields redir tproxy conflict ipv6 http socks mixed mark port used="" allow bind invalid reuse_red=0 reuse_tp=0
+	fields=$("$CORE" yq --yaml-fix-merge-anchor-to-spec -r 'explode(.) | [
 		(.redir-port // 0), (.tproxy-port // 0),
 		(.tun.enable == true and (.tun.auto-route != false or .tun.auto-redirect == true)),
+		(.tun.enable == true and .tun.auto-route == false and .tun.auto-redirect == true),
 		(.ipv6 != false), (.port // 0), (.socks-port // 0), (.mixed-port // 0), (.routing-mark // 0),
 		(.allow-lan == true), (.bind-address // "*")
 	] | join(" ")' "$RUN/next.yaml") || return 1
-	read -r redir tproxy conflict ipv6 http socks mixed mark allow bind <<EOF
+	read -r redir tproxy conflict invalid ipv6 http socks mixed mark allow bind <<EOF
 $fields
 EOF
 	[ "$allow" = true ] || bind=127.0.0.1
+	if [ "$tcp$udp" = offoff ] && [ "$invalid" = true ]; then
+		fail 'YB_ROUTE_REQUIRED'; return 1
+	fi
+	if [ "$tcp$udp" != offoff ]; then
+		# An existing wildcard listener is usable only if it supports the
+		# selected protocols and address families. Never guess among candidates.
+		local listeners type addr number supports_udp
+		listeners=$("$CORE" yq -r '.listeners[]? |
+			[.type, (.listen // "0.0.0.0"), .port, (.udp != false)] | join(" ")' "$RUN/next.yaml") || return 1
+		local want_tp="$tproxy" want_red="$redir"
+		while read -r type addr number supports_udp; do
+			valid_port "$number" || continue
+			if { [ "$tcp" = tproxy ] || [ "$udp" = tproxy ]; } && [ "$number" = "$want_tp" ]; then
+				[ "$type" = tproxy ] && { [ "$udp" != tproxy ] || [ "$supports_udp" = true ]; } || { fail 'YB_PORT_CONFLICT'; return 1; }
+			elif [ "$tcp" = redirect ] && [ "$number" = "$want_red" ]; then
+				[ "$type" = redir ] || { fail 'YB_PORT_CONFLICT'; return 1; }
+			fi
+			case "$addr" in
+				::) ;;
+				0.0.0.0) [ "$v6" = 0 ] || { [ "$v6" = auto ] && [ "$ipv6" = false ]; } || continue ;;
+				*) continue ;;
+			esac
+			if [ "$type" = tproxy ] && { [ "$tcp" = tproxy ] || [ "$udp" = tproxy ]; }; then
+				[ "$want_tp" = 0 ] || [ "$number" = "$want_tp" ] || continue
+				[ "$udp" != tproxy ] || [ "$supports_udp" = true ] || continue
+				[ "$reuse_tp" = 0 ] || { fail 'YB_TPROXY_PORT'; return 1; }
+				tproxy="$number"; reuse_tp=1
+			elif [ "$type" = redir ] && [ "$tcp" = redirect ]; then
+				[ "$want_red" = 0 ] || [ "$number" = "$want_red" ] || continue
+				[ "$reuse_red" = 0 ] || { fail 'YB_REDIR_PORT'; return 1; }
+				redir="$number"; reuse_red=1
+			fi
+		done <<EOF
+$listeners
+EOF
+	fi
 	# Check the effective ports, including values inherited from the profile.
 	for port in "$redir" "$tproxy" "$http" "$socks" "$mixed"; do
 		[ "$port" != 0 ] || continue
@@ -237,7 +366,6 @@ EOF
 		ports_available "$bind" "$http" " $socks $mixed " "" 0 || { fail 'YB_PORT_BUSY'; return 1; }
 		return 0
 	fi
-	[ "$conflict" = false ] || { fail 'YB_TUN_CONFLICT'; return 1; }
 	[ "$mark" != 22851 ] || { fail 'YB_MARK_CONFLICT'; return 1; }
 	if [ "$tcp" = redirect ]; then
 		valid_port "$redir" || { fail 'YB_REDIR_PORT'; return 1; }
@@ -253,17 +381,23 @@ EOF
 		[ "$ipv6" != true ] || v6=1
 	fi
 	[ "$v4$v6" != 00 ] || { fail 'YB_NO_FAMILY'; return 1; }
+	if [ -n "${API_SOCKET:-}" ]; then
+		printf '{"paused":%s,"redir":%s,"tproxy":%s,"reuseRedir":%s,"reuseTProxy":%s,"v6":%s}\n' \
+			"$conflict" "$redir" "$tproxy" "$reuse_red" "$reuse_tp" "$v6" > "$RUN/changes"
+	fi
 	# Isolate transparent sockets from allow-lan and the manual proxy bind
 	# address. Never expose HTTP, SOCKS or mixed to make TProxy work.
-	YB_LOCAL="$router" YB_UDP="$udp" YB_RED="$redir" YB_TP="$tproxy" \
+	YB_LOCAL="$router" YB_UDP="$udp" YB_RED="$redir" YB_TP="$tproxy" YB_PAUSE="$conflict" \
+	YB_REUSE_RED="$reuse_red" YB_REUSE_TP="$reuse_tp" \
 	"$CORE" yq -i '
+		with(select(strenv(YB_PAUSE) == "true"); .tun.auto-route = false | .tun.auto-redirect = false) |
 		with(select(strenv(YB_LOCAL) == "1" and (.routing-mark // 0) == 0); .routing-mark = 22850) |
-		with(select(strenv(YB_RED) != "0");
-			del(.redir-port) |
+		with(select(strenv(YB_RED) != "0"); del(.redir-port)) |
+		with(select(strenv(YB_TP) != "0"); del(.tproxy-port)) |
+		with(select(strenv(YB_RED) != "0" and strenv(YB_REUSE_RED) == "0");
 			.listeners += [{"name":"yumebox-redir","type":"redir","listen":"::","port":(strenv(YB_RED) | tonumber)}]
 		) |
-		with(select(strenv(YB_TP) != "0");
-			del(.tproxy-port) |
+		with(select(strenv(YB_TP) != "0" and strenv(YB_REUSE_TP) == "0");
 			.listeners += [{"name":"yumebox-tproxy","type":"tproxy","listen":"::","port":(strenv(YB_TP) | tonumber),"udp":(strenv(YB_UDP) == "tproxy")}]
 		)
 	' "$RUN/next.yaml" || return 1
@@ -303,6 +437,7 @@ register_instance() {
 }
 
 start_service() {
+	migrate_network || return 1
 	load_settings || return 1
 	[ "$enabled" = 1 ] || return 0
 	prepare_profile "${PROFILE:-$DATA/profile.yaml}" && install_runtime && register_instance
@@ -310,6 +445,7 @@ start_service() {
 
 # Validate before replacing procd's running instance on Save & Apply.
 reload_service() {
+	migrate_network || return 1
 	load_settings || return 1
 	if [ "$enabled" = 0 ]; then
 		# Validate an offline edit without preventing an actual stop.
@@ -324,10 +460,9 @@ reload_service() {
 	prepare_profile "${PROFILE:-$DATA/profile.yaml}" || return 1
 	# procd ignores identical configurations. Recreate the core-owned rules
 	# when reapplying the switch after a firewall or policy routing flush.
-	local tun_enabled route
+	local tun_enabled
 	config_get tun_enabled main tun_enabled auto
-	config_get route main tun_route 1
-	if { [ "$tun_enabled:$route" = 1:1 ] || [ -s "$RUN/next.route" ]; } &&
+	if { [ "$tun_enabled" = 1 ] || [ -s "$RUN/next.route" ]; } &&
 		cmp -s "$RUN/next.yaml" "$RUN/config.yaml" && cmp -s "$RUN/next.route" "$RUN/route" &&
 		running && ! routing_ready >/dev/null 2>&1; then
 		stop
@@ -371,6 +506,22 @@ fetch_subscription() {
 		--user-agent 'clash.meta/YumeBox' --output "$RUN/download.yaml" 2>/dev/null
 }
 
+policy_fields() {
+	network_summary "$RUN/next.yaml" || return 1
+	"$CORE" yq -o=json -I=0 '[.listeners[]? | [.type, .listen, .port, .udp]]' "$RUN/next.yaml" || return 1
+	cat "$RUN/next.route" "$RUN/changes"
+}
+
+network_policy() (
+	API_SOCKET="${API_SOCKET:-$RUN/api.sock}"
+	RUN="$RUN/policy"
+	mkdir -p "$RUN" || exit 1
+	trap 'rm -f "$RUN/next.yaml" "$RUN/next.route" "$RUN/changes"' EXIT
+	echo '{}' > "$RUN/changes"
+	stage_profile "$1" || exit 1
+	policy_fields
+)
+
 replace_profile() {
 	local source="$1"
 	# Claim the upload before validating it. The candidate must be on the
@@ -380,8 +531,15 @@ replace_profile() {
 	else
 		cp "$source" "$DATA/.candidate" || return 1
 	fi
-	chmod 0600 "$DATA/.candidate" && prepare_profile "$DATA/.candidate" &&
-		mv -f "$DATA/.candidate" "${PROFILE:-$DATA/profile.yaml}" || return 1
+	chmod 0600 "$DATA/.candidate" && prepare_profile "$DATA/.candidate" || return 1
+	# An unattended update cannot obtain confirmation. Compare actual
+	# listener and routing policy, never subscription contents or rules.
+	if [ "${unattended:-0}" = 1 ] && [ -s "$PROFILE" ]; then
+		local before after
+		before=$(network_policy "$PROFILE") && after=$(network_policy "$DATA/.candidate") || return 1
+		[ "$before" = "$after" ] || { fail 'Network policy changed. Review the update in LuCI.'; return 1; }
+	fi
+	mv -f "$DATA/.candidate" "${PROFILE:-$DATA/profile.yaml}" || return 1
 	if [ "$enabled" = 1 ]; then
 		activate_profile
 	else
@@ -406,7 +564,7 @@ import_profile() {
 update_subscription() {
 	procd_lock
 	load_settings || return 1
-	trap 'rm -f "$RUN/download.yaml" "$DATA/.candidate" "$RUN/next.yaml"' EXIT
+	trap 'rm -f "$RUN/download.yaml" "$DATA/.candidate" "$RUN/next.yaml" "$RUN/next.route"' EXIT
 	fetch_subscription || { fail 'Failed to download the HTTPS subscription.'; return 1; }
-	replace_profile "$RUN/download.yaml"
+	unattended=1 replace_profile "$RUN/download.yaml"
 }

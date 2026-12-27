@@ -5,6 +5,7 @@
 	const dir = root + '/profiles';
 	const indexFile = dir + '/library.json';
 	const candidate = dir + '/.candidate';
+	const review = dir + '/.review';
 	const headers = '/var/run/yumebox/subscription.headers';
 	const id = http.formvalue('id');
 	const name = http.formvalue('name');
@@ -85,7 +86,80 @@
 			die('Invalid candidate');
 	}
 
+	// Only network fields are accepted, and only fixed service commands run.
+	// The library lock covers staging and the revision check before commit.
+	const previewDir = '/var/run/yumebox/preview';
+	function preview(mode, values) {
+		const allowed = split('enabled proxy_enabled tcp_mode udp_mode router_proxy lan_proxy ipv4_proxy ipv6_proxy ' +
+			'allow_lan bind_address http_port socks_port mixed_port redir_port tproxy_port tun_enabled tun_stack ' +
+			'tun_device tun_mtu tun_strict_route tun_dns_hijack tun_route_exclude tun_auto_route tun_auto_redirect ' +
+			'tun_auto_detect tun_include_interface tun_exclude_interface', ' ');
+		if (type(values) != 'object')
+			die('Invalid draft');
+		let input = '';
+		for (let key in sort(keys(values))) {
+			let value = values[key];
+			if (index(allowed, key) < 0 || type(value) != 'string' || length(value) > 2048 ||
+			    match(value, /[^a-zA-Z0-9_:.,*\/\[\]-]/))
+				die('Invalid option');
+			input += key + '=' + value + '\n';
+		}
+		fs.mkdir(previewDir, 0700);
+		if (fs.writefile(previewDir + '/input', input) != length(input))
+			die('Cannot stage draft');
+		const pipe = fs.popen('/etc/init.d/yumebox network_preview ' + mode + ' 2>' + previewDir + '/error', 'r');
+		const output = pipe.read('all');
+		const code = pipe.close();
+		fs.unlink(previewDir + '/input');
+		if (code != 0) {
+			let reason = match(fs.readfile(previewDir + '/error') || '', /YB_[A-Z_]+/);
+			return { error: reason ? reason[0] : 'YB_INVALID' };
+		}
+		const result = json(output);
+		// A malformed or aliased YAML value must never return a nested block.
+		for (let summary in (mode == 'inspect' ? [result] : [result.source, result.effective])) {
+			for (let key, value in summary) {
+				if (type(value) == 'object' || (type(value) == 'array' && length(filter(value, item => type(item) != 'string'))))
+					delete summary[key];
+			}
+		}
+		return result;
+	}
+
+	function network() {
+		const draft = json(http.formvalue('body'));
+		let plan = preview('settings', draft);
+		const revision = http.formvalue('revision');
+		if (!plan.error && revision) {
+			if (revision !== plan.revision)
+				return http.write_json({ error: 'YB_STALE' });
+			const cursor = require('uci').cursor();
+			for (let key, value in draft) {
+				if (value == '' || value == 'auto') {
+					if (cursor.get('yumebox', 'main', key) != null && !cursor.delete('yumebox', 'main', key))
+						die('Cannot clear override');
+				}
+				else if (!cursor.set('yumebox', 'main', key, value))
+					die('Cannot save override');
+			}
+			if (!cursor.commit('yumebox'))
+				die('Cannot commit network settings');
+		}
+		http.write_json(plan);
+	}
+
 	function handle() {
+		if (operation == 'network')
+			return network();
+		if (operation == 'inspect')
+			return http.write_json(preview('inspect', {}));
+		if (operation == 'discard') {
+			if (fs.stat(previewDir + '/pending') && json(fs.readfile(previewDir + '/pending')).token === id) {
+				fs.unlink(review);
+				fs.unlink(previewDir + '/pending');
+			}
+			return http.write_json({});
+		}
 		let lib = library();
 		if (operation == 'list')
 			return publish(lib);
@@ -147,12 +221,39 @@
 			p.CustomName = true;
 		}
 		else if (adding || operation == 'update' || operation == 'save_file') {
-			if (operation == 'subscribe')
-				p.Source = source;
-			if (operation == 'subscribe' || operation == 'update')
-				download(p);
-			else if (!fs.rename(root + '/upload.yaml', candidate))
-				die('Missing upload');
+			const token = http.formvalue('review');
+			if (token) {
+				const pending = json(fs.readfile(previewDir + '/pending'));
+				if (pending.token !== token || pending.id !== id || pending.operation !== operation ||
+				    !fs.rename(review, candidate))
+					die('Stale candidate');
+				if (previous != id)
+					return http.write_json({ error: 'YB_STALE' });
+				lib.Profiles[index(lib.Profiles, p)] = pending.profile;
+				p = pending.profile;
+				fs.unlink(previewDir + '/pending');
+			}
+			else {
+				if (operation == 'subscribe')
+					p.Source = source;
+				if (operation == 'subscribe' || operation == 'update')
+					download(p);
+				else if (!fs.rename(root + '/upload.yaml', candidate))
+					die('Missing upload');
+			}
+			if (previous && previous == id && !adding) {
+				const plan = preview('candidate', {});
+				if (plan.error)
+					return http.write_json(plan);
+				if (!token) {
+					const saved = sprintf('%J', { token: plan.revision, id, operation, profile: p });
+					if (!fs.chmod(candidate, 0600) || !fs.rename(candidate, review) || fs.writefile(previewDir + '/pending', saved) != length(saved))
+						die('Cannot stage review');
+					return http.write_json({ preview: plan });
+				}
+				if (token !== plan.revision)
+					return http.write_json({ error: 'YB_STALE' });
+			}
 			validate();
 			old = p.File;
 			updated = p.File = uuid();
@@ -169,6 +270,15 @@
 		if (selected && lib.Selected != updated && (operation == 'select' || operation == 'delete')) {
 			if (system('cp ' + path(lib.Selected) + ' ' + candidate) != 0)
 				die('Cannot stage profile');
+			if (operation == 'select') {
+				const plan = preview('candidate', {});
+				if (plan.error)
+					return http.write_json(plan);
+				if (!http.formvalue('review'))
+					return http.write_json({ preview: plan });
+				if (http.formvalue('review') !== plan.revision)
+					return http.write_json({ error: 'YB_STALE' });
+			}
 			validate();
 		}
 		if (previous && (operation == 'select' || (updated && p.ID == previous)) &&

@@ -61,6 +61,14 @@
 			include('yumebox/library', { operation: 'list' });
 			return;
 		}
+		if (path == '/preview' && method == 'NETWORK' && !dispatched.readonly && type(body) == 'string' && length(body) <= 16384) {
+			include('yumebox/library', { operation: 'network' });
+			return;
+		}
+		if (path == '/preview' && method == 'GET') {
+			include('yumebox/library', { operation: 'inspect' });
+			return;
+		}
 		if (method === 'PROFILE' && path === '/library' && !dispatched.readonly) {
 			include('yumebox/library', { operation: http.formvalue('action') });
 			return;
