@@ -146,8 +146,8 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
 
   return (
     <YumeSite locale={locale} download={true} downloadQuery={query}>
-      <main className="download">
-        <section className="wrapper download-head">
+      <main className="wrapper download">
+        <section className="download-head">
           <h1 className="display">{copy.heading}</h1>
           <p className="lead">
             {nightly ? copy.nightlyLead : copy.lead}
@@ -158,7 +158,7 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
           </p>
           {current?.error && <p role="alert">{copy.catalogError}</p>}
         </section>
-        <section className="wrapper platforms" aria-busy={current === undefined}>
+        <section className="platforms" aria-busy={current === undefined}>
           {platforms.map(p => (
             <article id={p.os} className={p.os === os ? "platform is-yours" : "platform"} key={p.os}>
               <div className="platform__head">
