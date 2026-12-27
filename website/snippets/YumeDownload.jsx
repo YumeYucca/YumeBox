@@ -120,7 +120,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   }
 
   if (tables) {
-    return <DownloadTables platforms={platforms} copy={copy} repo={repo} reload={reload}
+    return <DownloadTables copy={copy} repo={repo} reload={reload}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
       back={basePath + "/download" + query} />;
   }

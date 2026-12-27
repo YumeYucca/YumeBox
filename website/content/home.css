@@ -1165,27 +1165,19 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 /* Package reference in the documentation, outside the custom landing page. */
-.yb-catalog nav,
-.yb-catalog .yb-firmware,
 .yb-catalog > p:last-child {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
 }
 
-.yb-catalog section { scroll-margin-top: 9rem; }
-.yb-catalog .yb-firmware { gap: 8px; }
-.yb-catalog button {
+.yb-catalog [role="alert"] button {
   font: inherit;
   font-size: 14px;
   padding: 4px 10px;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   cursor: pointer;
-}
-.yb-catalog button[aria-pressed="true"] {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  border-color: currentColor;
 }
 
 .yb-catalog table {
