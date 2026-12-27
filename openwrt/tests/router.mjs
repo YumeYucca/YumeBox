@@ -7,10 +7,10 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision, previewProfile = false, beforeCommit } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision, previewProfile = false, beforeCommit, unchanged = false } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
-	const profiles = [];
+	const profiles = [], requests = [];
 	let running = false;
 	const methods = {
 		get: () => ({ values }),
@@ -41,6 +41,7 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			assert.equal(options.credentials, 'same-origin');
 			assert.equal(options.body.get('token'), 'fixture');
 			const path = options.body.get('path');
+			requests.push([path, options.body.get('direct')]);
 			if (path === '/preview') {
 				if (options.body.get('method') === 'GET')
 					return {ok:true, json:()=>({tun_enabled:profileTun})};
@@ -79,12 +80,12 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 				}
 				profiles.push([options.body.get('action'), options.body.get('id')]);
 			}
-			return { ok: true, json: () => ({ configured: true, Active: 'second', revision }) };
+			return { ok: true, json: () => ({ configured: true, Active: 'second', revision, unchanged }) };
 		}
 	});
 	view.render();
 	const call = (action, settings = {}) => window.yumeboxRouter(action, settings);
-	return { call, actions, values, profiles };
+	return { call, actions, values, profiles, requests };
 }
 
 test('power controls start and stop the local core without saving a draft', async () => {
@@ -300,6 +301,22 @@ test('concurrent changes still invalidate the pending network revision', async (
 	assert.equal(values.mixed_port, '8080');
 	assert.equal(values.proxy_enabled, undefined);
 	assert.deepEqual(actions, []);
+});
+
+test('select requests one locked validation and uses the committed library', async () => {
+	const {call, requests} = fixture();
+	const result = await call('select', {id:'second'});
+	assert.equal(result.library.Active, 'second');
+	assert.deepEqual(requests.filter(([path]) => ['/library','/status'].includes(path)), [['/library','1']]);
+});
+
+test('identical profiles still change the active ID and confirm without reloading a running core', async () => {
+	const {call, profiles, actions} = fixture({unchanged:true, revision:'token'});
+	await call('start');
+	const result = await call('select', {id:'second'});
+	assert.equal(result.library.Active, 'second');
+	assert.deepEqual(actions, ['reload']);
+	assert.deepEqual(profiles, [['select','second'], ['confirm','token']]);
 });
 
 test('subscription updates and profile switches apply the staged revision directly', async () => {

@@ -104,6 +104,35 @@ func (r *routerView) profileToolbar(pal *dashboard.Palette, tr func(string) stri
 	})
 }
 
+// Keep only the latest choice while a selection or an automatic settings
+// save owns the router. Never overlap two reloads or retry a failed write.
+func (r *routerView) selectProfile(id string) {
+	st := r.state.Peek()
+	if !st.Writable || st.Library == nil || r.host.Call == nil {
+		return
+	}
+	if _, ok := st.Library.Find(id); !ok {
+		return
+	}
+	switch r.pending.Peek() {
+	case "select", "save":
+		r.selection.Set(id)
+	case "":
+		if id != st.Library.Active {
+			r.selection.Set(id)
+			r.execute("select", Settings{ID: id})
+		}
+	}
+}
+
+func (r *routerView) finishSelection(sent string, failed bool) {
+	next := r.selection.Peek()
+	r.selection.Set("")
+	if !failed && next != "" && next != sent {
+		r.selectProfile(next)
+	}
+}
+
 func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) dashboard.Profiles {
 	actions := func(action string) func(model.Profile) {
 		return func(p model.Profile) { r.execute(action, Settings{ID: p.ID, Name: p.Name}) }
@@ -121,11 +150,7 @@ func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) da
 		Empty: func() {
 			r.empty.Fill(pal, pal.Card, "profiles", dashboard.EmptySceneInbox, tr("导入第一份配置"), tr("粘贴订阅链接，或点击导入选择 YAML 文件。"), nil)
 		},
-		Select: func(id string) {
-			if !r.locked() && id != r.library().Active {
-				r.execute("select", Settings{ID: id})
-			}
-		},
+		Select: r.selectProfile, Selecting: r.selection.Get,
 		EditFile: actions("read"), Edit: actions("details"), Update: actions("update"), EditLocked: r.locked,
 		Locked: func(model.Profile) bool { return r.locked() },
 		Delete: func(p model.Profile) {

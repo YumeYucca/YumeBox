@@ -209,6 +209,7 @@ func TestProxyGroupActionsKeepUntestedMembers(t *testing.T) {
 }
 
 func TestProxyPageProbesDeduplicateAndKeepConfirmedExit(t *testing.T) {
+	var snapshotReads atomic.Int32
 	probeStarted := make(chan string, 12)
 	selected := make(chan string, 1)
 	permitProbe, permitWrite := make(chan struct{}), make(chan struct{})
@@ -216,8 +217,10 @@ func TestProxyPageProbesDeduplicateAndKeepConfirmedExit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/configs":
+			snapshotReads.Add(1)
 			fmt.Fprint(w, `{"mode":"rule"}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/proxies":
+			snapshotReads.Add(1)
 			exit := "old"
 			if changed.Load() {
 				exit = "new"
@@ -300,6 +303,9 @@ func TestProxyPageProbesDeduplicateAndKeepConfirmedExit(t *testing.T) {
 	}
 	close(permitWrite)
 	proxyPageAwait(t, view, func() bool { return a.data.Peek().Proxies["Nested"].Now == "new" })
+	if n := snapshotReads.Load(); n != 0 {
+		t.Fatalf("confirmed selection waited for %d full snapshot requests", n)
+	}
 	close(permitProbe)
 	proxyPageAwait(t, view, func() bool { return a.data.Peek().Proxies["other"].Delay() == 42 })
 	snap := a.data.Peek()

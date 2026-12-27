@@ -34,8 +34,14 @@ func (a *workspace) home(pal *palette) func() {
 			}
 			return ""
 		},
-		Configure: func() { a.openSettings("controller") },
-		Data:      a.data, Metrics: a.metrics, LastChecks: a.lastChecks, HomeDelay: a.homeDelay, HideExit: a.hideExit, CheckRev: a.checkRev, NodeRev: a.nodeRev,
+		Configure: func() {
+			if a.remote.Peek() {
+				a.openSettings("controller")
+			} else {
+				a.navigate("配置")
+			}
+		},
+		Data: a.data, Metrics: a.metrics, LastChecks: a.lastChecks, HomeDelay: a.homeDelay, HideExit: a.hideExit, CheckRev: a.checkRev, NodeRev: a.nodeRev,
 	}
 	return h.Mount(dashboard.Colors(pal.dark))
 }

@@ -35,7 +35,7 @@
 		}] };
 	}
 
-	function publish(lib, revision) {
+	function publish(lib, revision, unchanged) {
 		let output = [];
 		for (let p in lib.Profiles) {
 			let item = { ...p, Remote: !!p.Source };
@@ -43,7 +43,7 @@
 			delete item.File;
 			push(output, item);
 		}
-		http.write_json({ configured: !!length(lib.Active), Active: lib.Active, Profiles: output, revision });
+		http.write_json({ configured: !!length(lib.Active), Active: lib.Active, Profiles: output, revision, unchanged });
 	}
 
 	function validateURL(url) {
@@ -81,9 +81,12 @@
 
 	function validate() {
 		const size = fs.stat(candidate)?.size;
-		if (!size || size > 8388608 || !fs.chmod(candidate, 0600) ||
-		    system('/etc/init.d/yumebox validate_candidate >/dev/null 2>&1') != 0)
+		if (!size || size > 8388608 || !fs.chmod(candidate, 0600))
 			die('Invalid candidate');
+		const pipe = fs.popen('/etc/init.d/yumebox validate_candidate 2>&1 >/dev/null', 'r');
+		const reason = match(pipe.read('all'), /YB_[A-Z_]+/);
+		if (pipe.close() != 0)
+			return reason ? reason[0] : 'YB_INVALID';
 	}
 
 	// Only network fields are accepted, and only fixed service commands run.
@@ -261,7 +264,9 @@
 				if (token !== plan.revision)
 					return http.write_json({ error: 'YB_STALE' });
 			}
-			validate();
+			const error = validate();
+			if (error)
+				return http.write_json({ error });
 			old = p.File;
 			updated = p.File = uuid();
 			p.UpdatedAt = time() * 1000;
@@ -273,11 +278,15 @@
 		}
 
 		const selected = filter(lib.Profiles, e => e.ID == lib.Active)[0];
+		const previousFile = lib.Selected || (previous == 'legacy' ? 'legacy' : '');
+		let unchanged = false;
 		lib.Selected = selected?.File || '';
 		if (selected && lib.Selected != updated && (operation == 'select' || operation == 'delete')) {
 			if (system('cp ' + path(lib.Selected) + ' ' + candidate) != 0)
 				die('Cannot stage profile');
-			if (operation == 'select') {
+			// There is no user confirmation between preview and commit for
+			// direct selections. Keep the full validation and the undo record.
+			if (operation == 'select' && (http.formvalue('direct') !== '1' || http.formvalue('review'))) {
 				const plan = preview('candidate', {});
 				if (plan.error)
 					return http.write_json(plan);
@@ -286,7 +295,11 @@
 				if (http.formvalue('review') !== plan.revision)
 					return http.write_json({ error: 'YB_STALE' });
 			}
-			validate();
+			const error = validate();
+			if (error)
+				return http.write_json({ error });
+			if (operation == 'select' && previousFile)
+				unchanged = system('cmp -s ' + path(previousFile) + ' ' + candidate) == 0;
 		}
 		if (previous && (operation == 'select' || (updated && p.ID == previous)) &&
 		    require('uci').cursor().get('yumebox', 'main', 'enabled') == '1') {
@@ -307,7 +320,7 @@
 			fs.unlink(path(old));
 		if (undo?.Profile && operation != 'rollback')
 			fs.unlink(path(undo.Profile.File));
-		publish(lib, lib.Undo?.Revision);
+		publish(lib, lib.Undo?.Revision, unchanged);
 	}
 
 	fs.mkdir(dir, 0700);

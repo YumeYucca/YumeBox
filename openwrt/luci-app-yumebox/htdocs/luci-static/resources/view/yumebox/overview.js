@@ -54,6 +54,10 @@ async function api(path, fields = {}) {
 
 async function profileAction(action, settings) {
 	const fields = { method: 'PROFILE', action, id: settings.id, name: settings.name, source: settings.subscription };
+	// Existing library entries can be validated and selected in one locked
+	// request. Older LuCI templates still return a two-step preview.
+	if (action === 'select')
+		fields.direct = '1';
 	if (action === 'upload') {
 		const file = await pickFile();
 		if (!file)
@@ -77,7 +81,7 @@ async function profileAction(action, settings) {
 	if (saved && settings.id === result.Active) {
 		const finish = action => api('/library', { method: 'PROFILE', action, id: result.revision });
 		try {
-			if (saved.enabled === '1')
+			if (saved.enabled === '1' && !(result.unchanged && (await list(service))[service]?.running))
 				await apply(saved);
 		} catch (err) {
 			if (result.revision) {
@@ -91,9 +95,9 @@ async function profileAction(action, settings) {
 			throw err;
 		}
 		if (result.revision)
-			await finish('confirm');
+			result = await finish('confirm');
 	}
-	return state();
+	return state(result);
 }
 
 function intercepts(values) {
@@ -101,9 +105,9 @@ function intercepts(values) {
 		(['redirect', 'tproxy'].includes(values.tcp_mode || 'tproxy') || (values.udp_mode || 'tproxy') === 'tproxy');
 }
 
-async function state() {
+async function state(library) {
 	const [ { values }, services, profile, source ] = await Promise.all([
-		get(service, 'main'), list(service), api('/status'), api('/preview').catch(() => ({}))
+		get(service, 'main'), list(service), library || api('/status'), api('/preview').catch(() => ({}))
 	]);
 	const config = services[service]?.running ? await api('/configs').catch(() => null) : null;
 	const running = !!config;

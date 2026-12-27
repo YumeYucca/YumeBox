@@ -25,7 +25,6 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
-	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 
@@ -623,18 +622,49 @@ func (a *workspace) nodeLatencyChip(pal *palette, group string, member proxy.Mem
 }
 
 func (a *workspace) switchNode(group, node string) {
+	c := a.client
+	if c == nil {
+		return
+	}
 	profileID := a.local.Peek().ProfileID
 	local := !a.remote.Peek() && profileID != ""
-	a.operation("切换节点", func(ctx context.Context, c *controller.Client) error {
-		return c.SelectProxy(ctx, group, node)
-	}, func(next *proxy.Snapshot) (completion, error) {
-		if next.Proxies[group].Now != node {
-			return nil, nil
+	a.run(snapshotTask, "切换节点", func(ctx context.Context) (completion, error) {
+		confirmed, err := c.SelectProxyConfirmed(ctx, group, node)
+		if err != nil {
+			return nil, err
 		}
-		var err error
-		if local {
+		var next *proxy.Snapshot
+		if !confirmed {
+			next, err = c.Read(ctx)
+			if err != nil {
+				return nil, err
+			}
+			confirmed = next.Proxies[group].Now == node
+		}
+		if local && confirmed {
 			err = a.db.SaveSelection(profileID, selectionKey(profileID, group), selectionKey(profileID, node))
 		}
-		return func() { a.group.Set(group) }, err
+		return func() {
+			if c != a.client {
+				return
+			}
+			if next == nil {
+				// Probes may have finished while the PUT was in flight.
+				latest := a.data.Peek()
+				if latest == nil || !slices.Contains(latest.Proxies[group].All, proxy.Member(node)) {
+					return
+				}
+				updated := *latest
+				updated.Proxies = maps.Clone(latest.Proxies)
+				g := updated.Proxies[group]
+				g.Now = node
+				updated.Proxies[group] = g
+				next = &updated
+			}
+			if confirmed {
+				a.group.Set(group)
+			}
+			a.publish(next)
+		}, err
 	})
 }

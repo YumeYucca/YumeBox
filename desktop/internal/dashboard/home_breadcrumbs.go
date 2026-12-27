@@ -65,6 +65,9 @@ func (a *Home) heroBreadcrumbs(pal *Palette, metaRow s.Attr, source ui.Reader[So
 	ui.Dynamic(func() {
 		root := source.Get()
 		row := ui.Row().Style(metaRow, s.MarginTop(20), homeFade)
+		if root.Icon == "folder" && a.Configure != nil {
+			row.Role(ui.RoleButton).Focusable().Label(root.Label).OnClick(a.Configure)
+		}
 		if !root.Configured {
 			row.Children(func() {
 				Symbol(root.Icon, heroMetaIcon).Style(s.TextColor(pal.TextMuted))

@@ -21,10 +21,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	"net/http"
 	"net/url"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/features/connectivity"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 )
 
@@ -44,14 +44,23 @@ func (c *Client) Read(ctx context.Context) (*proxy.Snapshot, error) {
 }
 
 func (c *Client) SelectProxy(ctx context.Context, group, name string) error {
+	_, err := c.SelectProxyConfirmed(ctx, group, name)
+	return err
+}
+
+// Mihomo acknowledges a completed selection with 204. Other successful
+// responses (including 202) require a read before updating the UI.
+func (c *Client) SelectProxyConfirmed(ctx context.Context, group, name string) (bool, error) {
 	if group == "." || group == ".." || group == "" || name == "" {
-		return errors.New("代理组或节点名称无效")
+		return false, errors.New("代理组或节点名称无效")
 	}
 	body, err := json.Marshal(map[string]string{"name": name})
 	if err != nil {
-		return err
+		return false, err
 	}
-	return c.request(ctx, http.MethodPut, "/proxies/"+url.PathEscape(group), body, nil)
+	var status writeStatus
+	err = c.request(ctx, http.MethodPut, "/proxies/"+url.PathEscape(group), body, &status)
+	return status == http.StatusNoContent, err
 }
 
 func (c *Client) Probe(ctx context.Context, name proxy.Member) int {
@@ -69,6 +78,14 @@ func (c *Client) ProbeService(ctx context.Context, name proxy.Member, index int)
 func (c *Client) probeURL(ctx context.Context, name proxy.Member, target string) int {
 	if name == "." || name == ".." || name == "" {
 		return 0
+	}
+	if c.probeSlots != nil {
+		select {
+		case c.probeSlots <- struct{}{}:
+			defer func() { <-c.probeSlots }()
+		case <-ctx.Done():
+			return 0
+		}
 	}
 	var out struct{ Delay int }
 	path := "/proxies/" + url.PathEscape(string(name)) + "/delay?timeout=5000&url=" + url.QueryEscape(target)

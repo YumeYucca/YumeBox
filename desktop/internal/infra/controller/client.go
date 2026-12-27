@@ -79,6 +79,7 @@ type Client struct {
 	secret      string
 	csrf        string
 	client      *http.Client
+	probeSlots  chan struct{}
 	connections atomic.Pointer[connectionCache]
 }
 
@@ -93,14 +94,18 @@ func New(address, secret string) (*Client, error) {
 		return nil, errors.New("密钥中包含换行符")
 	}
 	endpoint := strings.TrimRight(u.String(), "/")
-	return &Client{
+	c := &Client{
 		endpoint: endpoint, base: endpoint, secret: secret,
 		client: &http.Client{
 			Transport: controllerTransport,
 			// A controller redirect must never carry a bearer token or replay a write.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-	}, nil
+	}
+	if runtime.GOOS == "js" {
+		c.probeSlots = make(chan struct{}, 3)
+	}
+	return c, nil
 }
 
 // IsCleartextRemote reports whether address is a valid HTTP (non-HTTPS)
@@ -141,6 +146,8 @@ func NewLuCI(address, token string) (*Client, error) {
 		return nil, err
 	}
 	c.csrf = token
+	// Leave HTTP workers available for writes, polling and LuCI itself.
+	c.probeSlots = make(chan struct{}, 3)
 	c.endpoint = "Mihomo Alpha · OpenWrt"
 	return c, nil
 }
@@ -215,6 +222,8 @@ func (r *browserReader) Read(p []byte) (int, error) {
 	return r.body.Read(p[:min(len(p), 8<<10)])
 }
 
+type writeStatus int
+
 func (c *Client) request(ctx context.Context, method, path string, body []byte, out any) error {
 	// Respect longer caller deadlines (e.g. 30-45s reloads/provider updates),
 	// while bounding calls that pass a context without a deadline.
@@ -251,6 +260,10 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		return errors.New("控制器拒绝访问，请检查密钥和权限")
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
 		return responseError{"控制器返回 HTTP %d", resp.StatusCode}
+	}
+	if status, ok := out.(*writeStatus); ok {
+		*status = writeStatus(resp.StatusCode)
+		out = nil
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))

@@ -22,7 +22,46 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
+
+func TestLuCIProbesLeaveCapacityForSelection(t *testing.T) {
+	started := make(chan struct{}, 6)
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("method") == "PUT" && r.FormValue("path") == "/proxies/Choice" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		started <- struct{}{}
+		<-release
+		w.Write([]byte(`{"delay":42}`))
+	}))
+	defer srv.Close()
+	defer close(release)
+	client, err := NewLuCI(srv.URL, "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	for range 6 {
+		go client.Probe(ctx, "test")
+	}
+	for range 3 {
+		select {
+		case <-started:
+		case <-ctx.Done():
+			t.Fatal("probes did not start")
+		}
+	}
+	if confirmed, err := client.SelectProxyConfirmed(ctx, "Choice", "target"); err != nil || !confirmed {
+		t.Fatalf("selection blocked by probes: %v", err)
+	}
+	if len(started) != 0 {
+		t.Fatal("bulk measurements occupied more than three requests")
+	}
+}
 
 func TestClientBypassesEnvProxyAndSetsHeaderTimeout(t *testing.T) {
 	c, err := New("http://127.0.0.1:9090", "secret-token")

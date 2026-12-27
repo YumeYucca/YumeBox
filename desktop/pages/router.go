@@ -60,6 +60,7 @@ type routerView struct {
 	host                         *Router
 	state                        *ui.Signal[RouterStatus]
 	pending                      *ui.Signal[string]
+	selection                    *ui.Signal[string]
 	failure                      *ui.Signal[string]
 	tun, lan, port, subscription *ui.Signal[string]
 	stack, device, mtu, strict   *ui.Signal[string]
@@ -70,7 +71,7 @@ type routerView struct {
 
 func newRouter(host *Router, tr func(string) string, sync func(string, bool)) *routerView {
 	r := &routerView{tr: tr, editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
-		pending: ui.NewSignal(""), failure: ui.NewSignal(""),
+		pending: ui.NewSignal(""), selection: ui.NewSignal(""), failure: ui.NewSignal(""),
 		inbound: newInbounds(), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
@@ -171,6 +172,9 @@ func (r *routerView) execute(action string, draft Settings) {
 		r.view.Post(func() {
 			r.pending.Set("")
 			defer r.flushSettings()
+			if action == "select" || action == "save" {
+				defer r.finishSelection(draft.ID, failed || result == nil)
+			}
 			if failed {
 				if result != nil && result.Problem != "" {
 					r.failure.Set(result.Problem)
