@@ -1175,44 +1175,38 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 
 .yb-site .platform__more:hover { background: var(--pill); }
 
-.yb-site .package-dialog {
-  width: min(400px, calc(100% - 32px));
-  max-height: 90dvh;
-  margin: auto;
-  padding: 0;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--stroke);
-  border-radius: 16px;
-}
-
-.yb-site .package-dialog::backdrop { background: #0009; }
-.yb-site .package-dialog__body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-}
-
-.yb-site .package-dialog .platform__head { justify-content: space-between; }
-.yb-site .package-dialog .platform__kind { overflow-wrap: anywhere; color: var(--text-3); }
-
-.yb-site .platform__files select {
-  appearance: auto;
-  width: 100%;
+.yb-site .platform__files button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.yb-site .platform__options {
+  flex-basis: 100%;
   min-width: 0;
-  max-width: 100%;
-  padding: 8px 10px;
-  height: 40px;
-  color: var(--text);
-  font: inherit;
-  background: var(--pill);
-  border: 1px solid var(--stroke);
-  border-radius: 8px;
-  cursor: pointer;
+  margin-top: 12px;
+  border-top: 1px solid var(--stroke);
+  font-size: 14px;
 }
 
-.yb-site .platform__files select:hover { border-color: var(--text-3); }
+.yb-site .platform__options a,
+.yb-site .platform__series {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--stroke);
+  overflow-wrap: anywhere;
+}
+
+.yb-site .platform__options a:hover,
+.yb-site .platform__options svg { color: var(--brand); }
+.yb-site .platform__options svg { display: inline; margin-left: 6px; }
+.yb-site .platform__options .platform__kind { white-space: nowrap; color: var(--text-3); }
+.yb-site .platform__series { justify-content: start; flex-wrap: wrap; }
+.yb-site .platform__series button { padding: 4px 8px; color: var(--text-3); }
+.yb-site .platform__series button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--pill);
+  border-radius: 6px;
+}
+
 .yb-site .platform__kind {
   font-family: var(--font-mono);
   font-size: 12px;

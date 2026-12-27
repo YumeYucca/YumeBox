@@ -5,9 +5,12 @@ import { HomeIcon } from "/snippets/HomeIcon.jsx";
 export const YumeDownload = ({ locale, copy }) => {
   const repo = "https://github.com/YumeYucca/YumeBox";
   const [os, setOS] = useState("");
+  const [arch, setArch] = useState("");
+  const [linuxFormat, setLinuxFormat] = useState("AppImage");
   const [target, setTarget] = useState("");
   const [release, setRelease] = useState(null);
-  const [selection, setSelection] = useState({});
+  const [expanded, setExpanded] = useState("");
+  const [firmware, setFirmware] = useState("");
   const [retry, setRetry] = useState(0);
   const nightly = target === "pre-release";
   const pinned = target && !nightly && target !== "latest";
@@ -24,10 +27,25 @@ export const YumeDownload = ({ locale, copy }) => {
 
   useEffect(() => {
     const agent = navigator.userAgent;
-    if (/Android/i.test(agent)) setOS("android");
-    else if (/Windows/i.test(agent)) setOS("windows");
-    else if (/Macintosh/i.test(agent) && navigator.maxTouchPoints < 2) setOS("macos");
-    else if (/Linux/i.test(agent)) setOS("linux");
+    const system = /Android/i.test(agent) ? "android"
+      : /Windows/i.test(agent) ? "windows"
+      : /Macintosh/i.test(agent) && navigator.maxTouchPoints < 2 ? "macos"
+      : /Linux/i.test(agent) ? "linux" : "";
+    setOS(system);
+    if (system === "linux") {
+      if (/Debian|Ubuntu|Linux Mint/i.test(agent)) setLinuxFormat("deb");
+      else if (/Fedora|Red Hat|openSUSE/i.test(agent)) setLinuxFormat("rpm");
+    }
+    if (system && system !== "android") {
+      // Reduced user agents can report Intel on Apple silicon or x64 on Windows ARM.
+      const hint = agent + " " + navigator.platform;
+      if (/aarch64|arm64/i.test(hint)) setArch("arm64");
+      else if (/x86_64|amd64|x64|Win64|WOW64/i.test(hint)) setArch("amd64");
+      navigator.userAgentData?.getHighEntropyValues?.(["architecture"]).then(({ architecture }) => {
+        if (architecture === "arm") setArch("arm64");
+        if (architecture === "x86") setArch("amd64");
+      }, () => { /* The browser may decline client hints. Keep the platform default. */ });
+    }
 
     function readChannel() {
       const params = new URLSearchParams(window.location.search);
@@ -47,6 +65,7 @@ export const YumeDownload = ({ locale, copy }) => {
 
   useEffect(() => {
     if (!target) return;
+    setExpanded("");
     const controller = new AbortController();
     // The public GitHub API is rate-limited by IP. CI publishes a small, public
     // catalog for each channel and keeps stable catalogs at their original tags.
@@ -66,9 +85,9 @@ export const YumeDownload = ({ locale, copy }) => {
         for (const [name, size] of Object.entries(sizes)) {
           // v1.0.0 predates the unified Android APK.
           const legacy = name.match(/^YumeBox-(builtin|external)-(\d+\.\d+\.\d+)\.apk$/);
-          const match = name.match(/^YumeBox-(android|web|win|linux|macos|wrt)(?:-(.+))?-v(\d+\.\d+\.\d+(?:-n\.[a-f0-9]{8})?)\.(.+)$/);
+          const match = name.match(/^YumeBox-(android|web|win|linux|macos|wrt)(?:-(.+))?-v\d+\.\d+\.\d+(?:-n\.[a-f0-9]{8})?\.(.+)$/);
           if (!match && !legacy) continue;
-          let [, platform, arch, version, format] = match || [null, "android", "", legacy[2], legacy[1]];
+          let [, platform, arch, format] = match || [null, "android", "", legacy[1]];
           if (platform === "wrt") {
             platform = "openwrt";
             const split = arch.indexOf("-");
@@ -76,7 +95,7 @@ export const YumeDownload = ({ locale, copy }) => {
             arch = arch.slice(split + 1);
           } else if (platform === "win") platform = "windows";
           if (!files[platform]) files[platform] = [];
-          files[platform].push({ arch, format, version, href: base + encodeURIComponent(name), size, name });
+          files[platform].push({ arch, format, href: base + encodeURIComponent(name), size, name });
         }
         if (!Object.keys(files).length) throw new Error("No packages");
         if (!controller.signal.aborted) setRelease({ target, files, tag, checksums: checksums && base + "SHA256SUMS" });
@@ -105,77 +124,60 @@ export const YumeDownload = ({ locale, copy }) => {
       </div>
     );
     const router = platform === "openwrt";
-    const options = selection[platform] || {};
-    const primary = router ? "format" : "arch";
-    const secondary = router ? "arch" : "format";
-    const first = [...new Set(files.map(file => file[primary]))];
-    const preferred = platform === "macos" ? "arm64" : router ? "25.12" : "amd64";
-    const selected = first.includes(options[primary]) ? options[primary] : first.includes(preferred) ? preferred : first[0];
-    const variants = files.filter(file => file[primary] === selected);
-    const second = variants.map(file => file[secondary]);
-    const defaultFormat = { android: "builtin", windows: "exe", macos: "dmg", linux: "AppImage" }[platform];
-    const chosen = variants.find(file => file[secondary] === options[secondary]) ||
-      (router ? null : variants.find(file => file.format === defaultFormat) || variants[0]);
-    function picker(field, values, value) {
-      if (values.length < 2 && value) return null;
-      if (!values[0]) return null;
-      const label = field === "arch" ? copy.arch : router ? copy.firmware : copy.format;
-      return (
-        <select aria-label={label} value={value} onChange={event => setSelection({ ...selection,
-          [platform]: { ...options, [field]: event.target.value } })}>
-          {!value && <option value="" disabled>{label}</option>}
-          {values.map(key => (
-            <option key={key} value={key}>{platform === "macos" && field === "arch"
-              ? (key === "arm64" ? copy.apple : "Intel") : key === "amd64" ? "x64" : key === "arm64" ? "ARM64" : labels[key] || key}</option>
-          ))}
-        </select>
-      );
-    }
-    const dialogId = "packages-" + platform;
-    const open = () => document.getElementById(dialogId).showModal();
-    const caption = <>{nightly ? copy.nightly : copy.stable} <span className="platform__kind">{kind}</span></>;
+    const preferredArch = (platform === os && arch) || (platform === "macos" ? "arm64" : "amd64");
+    const preferredFormat = { android: "builtin", windows: "exe", macos: "dmg", linux: linuxFormat }[platform];
+    const recommended = !router && (files.find(file => file.arch === preferredArch && file.format === preferredFormat)
+      || files.find(file => file.format === preferredFormat) || files[0]);
+    const archLabel = key => platform === "macos" ? (key === "arm64" ? copy.apple : "Intel")
+      : key === "amd64" ? "x64" : key === "arm64" ? "ARM64" : key;
+    const formatLabel = key => labels[key] || key;
+    const channel = nightly ? copy.nightly : copy.stable;
+    const open = expanded === platform;
+    const toggle = () => setExpanded(open ? "" : platform);
+    const id = "packages-" + platform;
+    const series = router && open ? [...new Set(files.map(file => file.format))] : [];
+    const active = series.includes(firmware) ? firmware : series.filter(value => value !== "SNAPSHOT").at(-1) || series[0];
     return (
       <div className="platform__files">
         {router ? (
-          <button className={button} onClick={open} aria-haspopup="dialog">
-            {caption} <HomeIcon name="down" size={16} />
+          <button className={button} onClick={toggle} aria-expanded={open} aria-controls={id}>
+            {channel} <span className="platform__kind">{kind}</span> <HomeIcon name="down" size={16} />
           </button>
         ) : (
-          <a className={button} href={chosen.href} title={chosen.name}>
-            <HomeIcon name="download" size={16} />{caption}
+          <a className={button} href={recommended.href} title={recommended.name}>
+            <HomeIcon name="download" size={16} />{channel}
+            <span className="platform__kind">{recommended.arch
+              ? archLabel(recommended.arch) + " " + formatLabel(recommended.format) : kind}</span>
           </a>
         )}
         {!router && files.length > 1 && (
-          <button className="platform__more" onClick={open} aria-haspopup="dialog"
-            aria-label={kind + " · " + copy.format} title={copy.format}>
+          <button className="platform__more" onClick={toggle} aria-expanded={open} aria-controls={id}
+            aria-label={kind + " · " + copy.more} title={copy.more}>
             <HomeIcon name="down" size={16} />
           </button>
         )}
-        {(router || files.length > 1) && (
-          <dialog id={dialogId} className="package-dialog" aria-label={name}
-            onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
-            <div className="package-dialog__body">
-              <div className="platform__head">
-                <h2>{name}</h2>
-                <button className="icon-link" aria-label={copy.close}
-                  onClick={event => event.currentTarget.closest("dialog").close()}>
-                  <HomeIcon name="close" />
-                </button>
+        {open && (
+          <div className="platform__options" id={id}>
+            {router && (
+              <div className="platform__series" role="group" aria-label={copy.firmware}>
+                {series.map(value => (
+                  <button key={value} aria-pressed={value === active} onClick={() => setFirmware(value)}>{value}</button>
+                ))}
               </div>
-              <p>{copy[platform]}</p>
-              {picker(primary, first, selected)}
-              {picker(secondary, second, chosen?.[secondary] || "")}
-              {chosen && (
-                <>
-                  <span className="platform__kind">{chosen.name} · {(chosen.size / 1048576).toFixed(1)} MiB</span>
-                  <a className="button" href={chosen.href}>
-                    <HomeIcon name="download" size={16} />{copy.download}
-                  </a>
-                </>
-              )}
-              {current.checksums && <a className="platform__kind" href={current.checksums}>SHA256SUMS</a>}
-            </div>
-          </dialog>
+            )}
+            {files.map(file => {
+              if (router && file.format !== active) return null;
+              return (
+                <a key={file.name} href={file.href} title={file.name}>
+                  <span>{archLabel(file.arch)} {!router && formatLabel(file.format)}
+                    {file === recommended && <HomeIcon name="check" size={14} />}
+                  </span>
+                  <span className="platform__kind">{(file.size / 1048576).toFixed(1)} MiB</span>
+                </a>
+              );
+            })}
+            {current.checksums && <a href={current.checksums}>SHA256SUMS</a>}
+          </div>
         )}
       </div>
     );
@@ -205,7 +207,7 @@ export const YumeDownload = ({ locale, copy }) => {
               <div className="platform__head">
                 <HomeIcon name={p.icon} size={26} />
                 <h2>{p.name}</h2>
-                {p.os === os && <span className="platform__badge">{copy.yours}</span>}
+                {p.os === os && <span className="platform__badge">{current?.files?.[p.os] ? copy.recommended : copy.yours}</span>}
               </div>
               <p>{copy[p.os]} {p.os === "openwrt" && current?.files?.openwrt &&
                 <a href={repo + "/blob/" + current.tag + "/openwrt/README.md#离线安装"}>{copy.guide}</a>}</p>
