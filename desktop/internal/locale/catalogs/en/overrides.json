@@ -1,4 +1,5 @@
 {
+  "查看覆写": "View override",
   "覆写必须是单个 YAML 映射": "An override must be a single YAML mapping",
   "配置覆写": "Profile overrides",
   "覆写库": "Override library",

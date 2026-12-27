@@ -66,6 +66,10 @@ func (d *Dashboard) header(pal *palette, current ui.Reader[*workspace]) {
 					if d.ProfileTools != nil {
 						d.ProfileTools(layout)
 					}
+				case "覆写":
+					if d.native != nil {
+						d.native.overrideToolbar(pal, layout)
+					}
 				case "设置":
 					ui.Spacer()
 					dashboard.Action(colors, "back-home", "house", d.Tr("首页"), colors.ToolIcon, func() bool { return false }, func() { navigate("首页") })

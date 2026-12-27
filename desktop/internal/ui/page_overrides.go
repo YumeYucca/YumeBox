@@ -9,7 +9,6 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
 	secretsvc "github.com/YumeYucca/YumeBox/desktop/internal/features/secrets"
-	"github.com/YumeYucca/YumeBox/desktop/internal/override"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -37,22 +36,6 @@ func OverrideCode(pal *dashboard.Palette, title string, doc *editor.State) {
 		doc.Theme = &editor.Theme{Background: pal.Card, LineNumber: pal.TextFaint, Cursor: pal.Accent}
 		editor.View(doc).Label(title).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
 	})
-}
-
-func (a *workspace) overridePage(pal *dashboard.Palette) {
-	a.overrideLibraryPage(pal)
-	doc := dashboard.Document(a.cfg.Peek().DefaultOverride, "override.yaml")
-	OverrideEditor(pal, a.tr, doc, "保存后自动应用到本地配置。", a.blocked(runtimeChange), func(patch string) {
-		if err := override.ValidateNativePatch(patch); err != nil {
-			a.problem.Set(err.Error())
-			return
-		}
-		a.saveDefaultOverride(patch, func() {
-			if patch == "" {
-				doc.Buffer.Reset("")
-			}
-		})
-	}, nil)
 }
 
 func (a *workspace) saveDefaultOverride(patch string, done func()) {

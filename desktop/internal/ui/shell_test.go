@@ -127,3 +127,74 @@ func TestProfileOverrideDialogAttachesDisablesAndSorts(t *testing.T) {
 		t.Fatal("cancel published the draft")
 	}
 }
+
+func TestDesktopOverrideCardsUseProfileGridAndMenu(t *testing.T) {
+	cfg := model.Defaults()
+	cfg.Language = "Zh"
+	cfg.DefaultOverride = "mode: rule\n"
+	name := "一份名称很长、需要在卡片内截断显示的本地导入覆写文件.yaml"
+	cfg.OverrideLibrary = cfg.OverrideLibrary.WithFiles(model.OverrideFile{
+		ID: "local", Name: name, Ext: "yaml", Content: "mode: direct\n",
+	})
+	a := newDashboardWorkspace(t.Context(), cfg, newSession("", ""), NewSignal("配置"), NewSignal(new(traffic.Metrics)))
+	a.library = NewSignal(&profile.Library{Profiles: []model.Profile{
+		{ID: "first", Name: "测试订阅一", Source: "https://example.invalid/first"},
+		{ID: "second", Name: "测试订阅二", Source: "https://example.invalid/second"},
+	}})
+	a.form = NewSignal[*draft](nil)
+	a.subscriptionURL = NewSignal("")
+	a.profileDialogOpen = NewSignal(false)
+	a.overrideEditorOpen = NewSignal(false)
+	a.overrideEditor = NewSignal[*model.OverrideFile](nil)
+	v := ui.NewTester(a.mountDashboard, 1180, 760)
+	defer v.Close()
+	find := func(label string) ui.Rect {
+		t.Helper()
+		r, ok := v.Find(label)
+		if !ok || r.W <= 0 || r.H <= 0 {
+			t.Fatalf("missing %q in %v", label, v.Texts())
+		}
+		return r
+	}
+	click := func(label string) {
+		t.Helper()
+		if err := v.Click(label); err != nil {
+			t.Fatalf("click %q: %v", label, err)
+		}
+		v.Advance(time.Second)
+	}
+	profileLeft, profileRight := find("测试订阅一"), find("测试订阅二")
+	a.navigate("覆写")
+	v.Advance(time.Second)
+	find("导入覆写")
+	left, right := find("防止 DNS 泄露"), find("添加直连规则")
+	if left != profileLeft || right != profileRight {
+		t.Fatalf("override cards %v %v do not match profile grid %v %v", left, right, profileLeft, profileRight)
+	}
+	v.ClickAt(ui.Point{X: left.X + left.W - 28, Y: left.Y + 28})
+	v.Advance(time.Second)
+	find("查看覆写")
+	if a.overrideEditorOpen.Peek() {
+		t.Fatal("opening the card menu also opened the editor")
+	}
+	v.Key(0, ui.KeyEscape)
+	v.Advance(time.Second)
+	v.Resize(720, 760)
+	v.Advance(time.Second)
+	left, right = find("防止 DNS 泄露"), find("添加直连规则")
+	if left.X != right.X || left.W != right.W || right.Y < left.Y+left.H {
+		t.Fatalf("narrow override cards did not stack: %v %v", left, right)
+	}
+	find(name)
+	click("默认覆写")
+	find("清除覆写")
+	click("关闭")
+	if a.overrideEditorOpen.Peek() {
+		t.Fatal("default override editor stayed open after closing")
+	}
+	click(name)
+	if file := a.overrideEditor.Peek(); file == nil || file.ID != "local" {
+		t.Fatal("imported card did not open its file")
+	}
+	find("保存覆写")
+}
