@@ -1144,17 +1144,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 /* Package reference in the documentation, outside the custom landing page. */
-@keyframes yb-reveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.yb-catalog section > div,
-.yb-site .platform__files { animation: yb-reveal .22s ease-out both; }
-@media (prefers-reduced-motion: reduce) {
-  .yb-catalog section > div,
-  .yb-site .platform__files { animation: none; }
-}
-
 .yb-catalog :is(h2, h3) { scroll-margin-top: 10rem; }
 .yb-catalog section + section {
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);

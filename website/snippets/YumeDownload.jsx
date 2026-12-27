@@ -7,8 +7,7 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   const [os, setOS] = useState("");
   const [arch, setArch] = useState("");
   const [linuxFormat, setLinuxFormat] = useState("AppImage");
-  const [target, setTarget] = useState("");
-  const [catalogs, setCatalogs] = useState({});
+  const [target, setTarget] = useState("latest");
   const nightly = target === "pre-release";
   const pinned = target && !nightly && target !== "latest";
   const query = nightly ? "?channel=nightly" : "?channel=stable" + (pinned ? "&tag=" + target : "");
@@ -16,14 +15,27 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   const allPackages = basePath + "/guide/download" + query;
   const installGuide = basePath + "/guide/install";
   const openwrtGuide = installGuide + "#openwrt";
+  const desktop = (formats) => ["amd64", "arm64"].flatMap(arch => formats.map(format => ({ arch, format })));
+  const openwrt = ["24.10", "25.12"].flatMap(firmware =>
+    ["x86_64", "aarch64_generic", "aarch64_cortex-a53", "aarch64_cortex-a72", "aarch64_cortex-a76"]
+      .map(arch => ({ arch, format: "tar.gz", firmware })));
+  // v1.0.0 only published Android. Do not offer stable links that return 404.
   const platforms = [
-    { os: "android", name: "Android", icon: "phone" },
-    { os: "windows", name: "Windows", icon: "windows" },
-    { os: "macos", name: "macOS", icon: "apple" },
-    { os: "linux", name: "Linux", icon: "linux" },
-    { os: "web", name: "Web", icon: "web" },
-    { os: "openwrt", name: "OpenWrt", icon: "openwrt" },
+    { os: "android", name: "Android", icon: "phone", primary: "apk", stable: true, files: [{ arch: "arm64", format: "apk" }] },
+    { os: "windows", name: "Windows", icon: "windows", primary: "exe", files: desktop(["exe", "zip"]) },
+    { os: "macos", name: "macOS", icon: "apple", primary: "dmg", files: desktop(["dmg", "pkg", "zip"]) },
+    { os: "linux", name: "Linux", icon: "linux", files: desktop(["AppImage", "deb", "rpm", "tar.gz"]) },
+    { os: "web", name: "Web", icon: "web", primary: "zip", files: [{ format: "zip" }] },
+    { os: "openwrt", name: "OpenWrt", icon: "openwrt", files: openwrt },
   ];
+
+  function downloadHref(channel, platform, { arch, format, firmware }) {
+    const params = new URLSearchParams({ channel, platform, format, output: "redirect" });
+    if (channel === "stable" && pinned) params.set("tag", target);
+    if (arch) params.set("arch", arch);
+    if (firmware) params.set("firmware", firmware);
+    return "https://update.yumebox.yumeyuka.moe/api/downloads?" + params;
+  }
 
   useEffect(() => {
     if (tables) return;
@@ -65,71 +77,35 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
     setTarget(next === "nightly" ? "pre-release" : "latest");
   }
 
-  useEffect(() => {
-    if (!target) return;
-    const controller = new AbortController();
-    async function load(key, queryString) {
-      try {
-        const response = await fetch("https://update.yumebox.yumeyuka.moe/api/downloads" + queryString, {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("No published package catalog");
-        const catalog = await response.json();
-        const matches = key === "latest" ? /^v\d+\.\d+\.\d+$/.test(catalog.tag) : catalog.tag === key;
-        if (!matches || !catalog.packages || !Object.keys(catalog.packages).length) {
-          throw new Error("Invalid published package catalog");
-        }
-        if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: catalog }));
-      } catch {
-        if (!controller.signal.aborted) {
-          setCatalogs(prev => prev[key] === undefined ? { ...prev, [key]: null } : prev);
-        }
-      }
-    }
-    load(target, query);
-    if (tables) {
-      const alternate = nightly ? ["latest", "?channel=stable"] : ["pre-release", "?channel=nightly"];
-      load(...alternate);
-    }
-    return () => controller.abort();
-  }, [target, query, tables, nightly]);
-
-  const current = catalogs[target];
   const other = nightly ? "stable" : "nightly";
   if (tables) {
-    if (!target) return null;
-    return <DownloadTables copy={copy} platforms={platforms}
-      stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]} preferNightly={nightly}
-      openwrtGuide={openwrtGuide}>{children}</DownloadTables>;
+    return <DownloadTables copy={copy} platforms={platforms} preferNightly={nightly}
+      downloadHref={downloadHref} openwrtGuide={openwrtGuide}>{children}</DownloadTables>;
   }
 
   const labels = { apk: "APK", dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
 
-  function downloads({ os: platform, name }) {
-    if (!current?.packages) return null;
+  function downloads({ os: platform, primary, stable, files }) {
     const button = platform === os ? "button button--primary" : "button";
-    const files = current.packages[platform];
-    if (!files) return <div className="platform__files">{copy.unavailable}</div>;
-    const kind = platform === "android" ? "APK" : name;
+    if (!nightly && !stable) return <div className="platform__files">{copy.unavailable}</div>;
     if (platform === "openwrt") return (
       <div className="platform__files">
         <a className={button} href={allPackages + "#openwrt"}>{copy.firmware}</a>
       </div>
     );
     const preferredArch = (platform === os && arch) || (platform === "macos" ? "arm64" : "amd64");
-    const preferredFormat = { android: "apk", windows: "exe", macos: "dmg", linux: linuxFormat }[platform];
+    const preferredFormat = platform === "linux" ? linuxFormat : primary;
     const recommended = files.find(file => file.arch === preferredArch && file.format === preferredFormat)
-      || files.find(file => file.format === preferredFormat) || files[0];
+      || files.find(file => file.format === preferredFormat);
     const archLabel = key => platform === "macos" ? (key === "arm64" ? copy.apple : "Intel")
-      : key === "amd64" ? "x64" : key === "arm64" ? "ARM64" : key;
-    const formatLabel = key => labels[key] || key;
-    const channel = nightly ? copy.nightly : copy.stable;
+      : key === "amd64" ? "x64" : "ARM64";
+    const channel = nightly ? "nightly" : "stable";
     return (
       <div className="platform__files">
-        <a className={button} href={recommended.href} title={recommended.name}>
-          <HomeIcon name="download" size={16} />{channel}
-          <span className="platform__kind">{recommended.arch
-            ? archLabel(recommended.arch) + " " + formatLabel(recommended.format) : kind}</span>
+        <a className={button} href={downloadHref(channel, platform, recommended)}>
+          <HomeIcon name="download" size={16} />{copy[channel]}
+          <span className="platform__kind">{recommended.arch ? archLabel(recommended.arch) + " " : ""}
+            {labels[recommended.format] || recommended.format}</span>
         </a>
       </div>
     );
@@ -147,15 +123,14 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
             <button type="button" onClick={() => switchChannel(other)}>{copy[other]}</button>
             {copy.actionEnd}
           </p>
-          {current?.error && <p role="alert">{copy.catalogError}</p>}
         </section>
-        <section className="platforms" aria-busy={current === undefined}>
+        <section className="platforms">
           {platforms.map(p => (
             <article id={p.os} className={p.os === os ? "platform is-yours" : "platform"} key={p.os}>
               <div className="platform__head">
                 <HomeIcon name={p.icon} size={26} />
                 <h2>{p.name}</h2>
-                {p.os === os && <span className="platform__badge">{current?.packages?.[p.os] ? copy.recommended : copy.yours}</span>}
+                {p.os === os && <span className="platform__badge">{nightly || p.stable ? copy.recommended : copy.yours}</span>}
               </div>
               <p>{copy[p.os]} {p.os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
               {downloads(p)}
