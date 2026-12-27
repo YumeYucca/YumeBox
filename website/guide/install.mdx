@@ -6,18 +6,21 @@ icon: terminal
 
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ## Android
 
-在手机上[下载安装包](/download#android)，打开 APK 并按提示安装。需要 Android 13 或更新版本及 ARM64 设备；首次安装推荐内置 Geo 数据的 APK。
+在手机上[下载 APK](/download#android)，打开并按提示安装。需要 Android 13 或更新版本及 ARM64 设备。
 
 更新时直接安装同一签名的新版 APK，不用先卸载。
 
 ## Windows
 
+### 手动下载安装
+
 [下载 Windows 安装包](/download?channel=nightly#windows)，选择 x64 或 ARM64，运行 `EXE` 按提示安装。便携版在[下载列表](/guide/download?channel=nightly#windows)，解压整个 `ZIP` 后打开 `YumeBox.exe`。
 
-### 备选：用 PowerShell 一键安装
+### PowerShell 一键安装
 
 退出 YumeBox，在 PowerShell 里执行以下命令。脚本会选对架构，校验安装包，再为当前用户安装。
 
@@ -31,11 +34,13 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
 
 ## Linux
 
+### 手动安装软件包
+
 [下载 Linux 安装包](/download?channel=nightly#linux)。在[下载列表](/guide/download?channel=nightly#linux)可按 x64 或 ARM64 选择格式：Debian、Ubuntu 选 `DEB`，Fedora、openSUSE 选 `RPM`；其他发行版可下载 `AppImage`，赋予执行权限后打开。
 
 需要 GTK 4.14+ 和 WebKitGTK 6.0；启用特权服务还需要 systemd 和 polkit。
 
-### 备选：在终端一键安装
+### Shell 一键安装
 
 以普通用户运行。脚本会校验安装包，按系统选择 `DEB`、`RPM` 或 `AppImage`。如果装的是 AppImage，运行 `~/.local/bin/YumeBox.AppImage`。
 
@@ -49,4 +54,12 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
 
 ## OpenWrt
 
-路由器要按固件和软件包架构安装。见 [OpenWrt 安装和更新](/guide/openwrt)：可以用脚本匹配发行包，也可以在电脑下载后上传到路由器。
+以 `root` 通过 SSH 登录启用了 firewall4 的路由器，执行：
+
+<InstallOpenWrt />
+
+脚本会按固件和架构安装匹配的每夜版。**更新时再执行一次。** 旧合包需先[迁移](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新)。
+
+装好后，打开 LuCI 的「服务 → YumeBox」，导入配置并启动。
+
+脚本不可用时，[下载对应的发行包](/guide/download?channel=nightly#openwrt)，按[手动安装说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装)操作。

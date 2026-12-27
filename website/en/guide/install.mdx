@@ -6,18 +6,21 @@ icon: terminal
 
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ## Android
 
-[Download the APK](/en/download#android) on your phone, then open it and follow the prompts. You need an ARM64 device running Android 13 or later. For a first install, choose the APK with built-in Geo data.
+[Download the APK](/en/download#android) on your phone, then open it and follow the prompts. You need an ARM64 device running Android 13 or later.
 
 To update, install a newer APK with the same signature over the existing app.
 
 ## Windows
 
+### Manual download and installation
+
 [Download the Windows installer](/en/download?channel=nightly#windows) for x64 or ARM64 and run the `EXE`. For the portable version, get the `ZIP` from the [download list](/en/guide/download?channel=nightly#windows). Extract it before opening `YumeBox.exe`.
 
-### Alternative: one-command install with PowerShell
+### Install with PowerShell
 
 Quit YumeBox and run this in PowerShell. The script selects the architecture, verifies the installer, and installs for the current user.
 
@@ -31,11 +34,13 @@ Omit `-Nightly` once the stable release includes a Windows installer.
 
 ## Linux
 
+### Manual package installation
+
 [Download a Linux package](/en/download?channel=nightly#linux). The [download list](/en/guide/download?channel=nightly#linux) has formats for x64 and ARM64: `DEB` for Debian or Ubuntu, `RPM` for Fedora or openSUSE, and `AppImage` for other distributions. Make the `AppImage` executable before running it.
 
 You need GTK 4.14+ and WebKitGTK 6.0. The privileged service also needs systemd and polkit.
 
-### Alternative: one-command install from a terminal
+### Install with a shell script
 
 Run this as your regular user. The script verifies and installs the matching `DEB`, `RPM`, or `AppImage`. If it installs an AppImage, launch `~/.local/bin/YumeBox.AppImage`.
 
@@ -49,4 +54,12 @@ Omit `--nightly` once the stable release includes a Linux package.
 
 ## OpenWrt
 
-Use a package that matches your firmware and package architecture. See [Install and update on OpenWrt](/en/guide/openwrt) to install with the script or download an archive and transfer it to the router.
+Connect over SSH as `root` to an OpenWrt router running firewall4 and run:
+
+<InstallOpenWrt />
+
+The script installs the Nightly package for your firmware and architecture. **Run it again to update.** If you installed the old combined package, [migrate it first](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
+
+After installation, open **Services → YumeBox** in LuCI, import a profile, and start the service.
+
+If the script is unavailable, [download the matching package](/en/guide/download?channel=nightly#openwrt) and follow the [manual installation instructions](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).

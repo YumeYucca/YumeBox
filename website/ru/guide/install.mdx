@@ -6,18 +6,21 @@ icon: terminal
 
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ## Android
 
-[Скачайте APK](/ru/download#android) на телефон, откройте его и следуйте подсказкам. Нужен Android 13 или новее на устройстве ARM64. Для первой установки выберите APK со встроенными данными Geo.
+[Скачайте APK](/ru/download#android) на телефон, откройте его и следуйте подсказкам. Нужен Android 13 или новее на устройстве ARM64.
 
 Для обновления установите новый APK с той же подписью поверх приложения.
 
 ## Windows
 
+### Ручная загрузка и установка
+
 [Скачайте установщик Windows](/ru/download?channel=nightly#windows) для x64 или ARM64 и запустите `EXE`. Для переносной версии возьмите `ZIP` из [списка загрузок](/ru/guide/download?channel=nightly#windows), полностью распакуйте его и откройте `YumeBox.exe`.
 
-### Другой способ: установка одной командой в PowerShell
+### Установка через PowerShell
 
 Закройте YumeBox и выполните команду в PowerShell. Скрипт выберет и проверит установщик для вашей архитектуры, а затем установит программу для текущего пользователя.
 
@@ -31,11 +34,13 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
 
 ## Linux
 
+### Ручная установка пакета
+
 [Скачайте пакет Linux](/ru/download?channel=nightly#linux). В [списке загрузок](/ru/guide/download?channel=nightly#linux) выберите формат для x64 или ARM64: `DEB` для Debian и Ubuntu, `RPM` для Fedora и openSUSE. В других дистрибутивах скачайте `AppImage`, сделайте его исполняемым и запустите.
 
 Нужны GTK 4.14+ и WebKitGTK 6.0. Для привилегированной службы также нужны systemd и polkit.
 
-### Другой способ: установка одной командой в терминале
+### Установка через скрипт
 
 Выполните команду от обычного пользователя. Скрипт проверит и установит подходящий `DEB`, `RPM` или `AppImage`. Если установлен AppImage, запустите `~/.local/bin/YumeBox.AppImage`.
 
@@ -49,4 +54,12 @@ import InstallUnix from "/snippets/InstallUnix.mdx";
 
 ## OpenWrt
 
-Выберите пакет под свою прошивку и архитектуру. Скрипт установки и перенос скачанного архива описаны на странице [Установка и обновление на OpenWrt](/ru/guide/openwrt).
+Подключитесь по SSH от имени `root` к маршрутизатору OpenWrt с firewall4 и выполните:
+
+<InstallOpenWrt />
+
+Скрипт установит ночную сборку для вашей прошивки и архитектуры. **Для обновления повторите команду.** Если установлен старый объединённый пакет, [сначала выполните переход](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新).
+
+После установки откройте в LuCI «Службы → YumeBox», импортируйте профиль и запустите службу.
+
+Если скрипт недоступен, [скачайте подходящий пакет](/ru/guide/download?channel=nightly#openwrt) и [установите его вручную](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装).

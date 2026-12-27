@@ -12,7 +12,7 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, stableU
   function architecture(os, file) {
     if (os === "openwrt") return file.arch;
     if (os === "web") return "Web";
-    if (os === "android") return "ARM64 · " + (file.format === "external" ? copy.external : copy.builtin);
+    if (os === "android") return "ARM64";
     if (os === "macos") return file.arch === "arm64" ? copy.apple : "Intel";
     return file.arch === "amd64" ? "x64" : "ARM64";
   }

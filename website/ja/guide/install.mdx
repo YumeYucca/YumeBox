@@ -6,18 +6,21 @@ icon: terminal
 
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ## Android
 
-スマートフォンで [APK をダウンロード](/ja/download#android)し、ファイルを開いて画面の指示に従います。Android 13 以上の ARM64 端末が必要です。初回は Geo データ内蔵版を選んでください。
+スマートフォンで [APK をダウンロード](/ja/download#android)し、ファイルを開いて画面の指示に従います。Android 13 以上の ARM64 端末が必要です。
 
 更新時は同じ署名の新しい APK を上書きインストールします。
 
 ## Windows
 
+### 手動でダウンロードしてインストール
+
 [Windows 版をダウンロード](/ja/download?channel=nightly#windows)します。x64 または ARM64 の `EXE` を実行してください。ポータブル版は[ダウンロード一覧](/ja/guide/download?channel=nightly#windows)から `ZIP` を取得し、すべて展開してから `YumeBox.exe` を開きます。
 
-### 別の方法：PowerShell で一括インストール
+### PowerShell で一括インストール
 
 YumeBox を終了してから PowerShell で実行します。アーキテクチャに合うファイルを選択して検証し、現在のユーザーにインストールします。
 
@@ -31,11 +34,13 @@ Apple シリコンまたは Intel に合う [macOS 版をダウンロード](/ja
 
 ## Linux
 
+### パッケージを手動でインストール
+
 [Linux パッケージをダウンロード](/ja/download?channel=nightly#linux)します。[ダウンロード一覧](/ja/guide/download?channel=nightly#linux)では x64 と ARM64 の形式を選べます。Debian・Ubuntu は `DEB`、Fedora・openSUSE は `RPM` を選びます。ほかのディストリビューションでは `AppImage` に実行権限を付けて起動できます。
 
 GTK 4.14 以上と WebKitGTK 6.0 が必要です。特権サービスを使う場合は systemd と polkit も必要です。
 
-### 別の方法：ターミナルで一括インストール
+### シェルスクリプトでインストール
 
 一般ユーザーで実行します。環境に合う `DEB`、`RPM`、`AppImage` を検証してインストールします。AppImage は `~/.local/bin/YumeBox.AppImage` から起動します。
 
@@ -49,4 +54,12 @@ GTK 4.14 以上と WebKitGTK 6.0 が必要です。特権サービスを使う�
 
 ## OpenWrt
 
-ファームウェアとパッケージアーキテクチャに合うビルドを使います。スクリプトでの導入や手動でのアーカイブ転送は、[OpenWrt でのインストールと更新](/ja/guide/openwrt)を参照してください。
+firewall4 が有効な OpenWrt ルーターに `root` で SSH 接続し、次のコマンドを実行します。
+
+<InstallOpenWrt />
+
+ファームウェアとアーキテクチャに合う Nightly 版をインストールします。**更新時も同じコマンドを実行します。** 旧統合パッケージを使用している場合は、先に[移行](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#一键安装与更新)してください。
+
+インストール後、LuCI の「サービス → YumeBox」でプロファイルをインポートし、サービスを起動します。
+
+スクリプトが使えない場合は、[対応するパッケージをダウンロード](/ja/guide/download?channel=nightly#openwrt)し、[手動でインストール](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#离线安装)してください。

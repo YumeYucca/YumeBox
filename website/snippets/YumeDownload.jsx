@@ -19,7 +19,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const basePath = locale === "zh-Hans" ? "" : "/" + locale;
   const allPackages = basePath + "/guide/download" + query;
   const installGuide = basePath + "/guide/install";
-  const openwrtGuide = basePath + "/guide/openwrt";
+  const openwrtGuide = installGuide + "#openwrt";
   const platforms = [
     { os: "android", name: "Android", icon: "phone" },
     { os: "windows", name: "Windows", icon: "windows" },
@@ -105,11 +105,9 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
       const base = repo + "/releases/download/" + tag + "/";
       const files = {};
       for (const [name, size] of Object.entries(sizes)) {
-        // v1.0.0 predates the unified Android APK.
-        const legacy = name.match(/^YumeBox-(builtin|external)-(\d+\.\d+\.\d+)\.apk$/);
         const match = name.match(/^YumeBox-(android|web|win|linux|macos|wrt)(?:-(.+))?-v\d+\.\d+\.\d+(?:-n\.[a-f0-9]{8})?\.(.+)$/);
-        if (!match && !legacy) continue;
-        let [, platform, arch, format] = match || [null, "android", "", legacy[1]];
+        if (!match) continue;
+        let [, platform, arch, format] = match;
         if (platform === "wrt") {
           if (!arch?.includes("-")) continue;
           platform = "openwrt";
@@ -119,6 +117,16 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
         } else if (platform === "win") platform = "windows";
         if (!files[platform]) files[platform] = [];
         files[platform].push({ arch, format, href: base + encodeURIComponent(name), size, name });
+      }
+      // Legacy stable releases still need one APK link when no unified APK exists.
+      if (!files.android && tag !== "pre-release") {
+        const version = tag.slice(1);
+        for (const variant of ["builtin", "external"]) {
+          const name = `YumeBox-${variant}-${version}.apk`;
+          if (!sizes[name]) continue;
+          files.android = [{ format: "apk", href: base + name, size: sizes[name], name }];
+          break;
+        }
       }
       if (!Object.keys(files).length) throw new Error("No packages");
       return files;
@@ -177,7 +185,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
       </div>
     );
     const preferredArch = (platform === os && arch) || (platform === "macos" ? "arm64" : "amd64");
-    const preferredFormat = { android: "builtin", windows: "exe", macos: "dmg", linux: linuxFormat }[platform];
+    const preferredFormat = { android: "apk", windows: "exe", macos: "dmg", linux: linuxFormat }[platform];
     const recommended = files.find(file => file.arch === preferredArch && file.format === preferredFormat)
       || files.find(file => file.format === preferredFormat) || files[0];
     const archLabel = key => platform === "macos" ? (key === "arm64" ? copy.apple : "Intel")
