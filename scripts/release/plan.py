@@ -6,7 +6,8 @@ from pathlib import Path
 import re
 import sys
 
-from assets import check_files, digest, release_files, release_groups, release_tag, verification_files
+from assets import (check_files, digest, download_catalog, download_targets, release_files,
+                    release_groups, release_tag, verification_files)
 from version import current
 
 
@@ -83,12 +84,23 @@ def verify_draft(folder, version, uploaded, scope='all'):
     return sum((folder / name).stat().st_size for name in names)
 
 
+def stable_catalog(folder, version, repo, verified):
+    hashes = {asset['name']: asset['digest'].removeprefix('sha256:') for asset in verified}
+    sizes = {name: (folder / name).stat().st_size for name in hashes}
+    return download_catalog(repo, release_tag(version), download_targets(version), sizes, hashes)
+
+
+def uploaded_assets():
+    return [json.loads(line) for line in sys.stdin]
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--links', action='store_true')
     mode.add_argument('--tag', action='store_true')
     mode.add_argument('--verify-draft', action='store_true')
+    mode.add_argument('--export-catalog', type=Path, help='export a catalog from the verified stable draft receipt')
     mode.add_argument('--check-latest', metavar='TAG', help='check Latest and its optional Android manifest on stdin')
     mode.add_argument('--stdin', action='store_true', help='read the version JSON from scripts/version.py')
     args = parser.parse_args()
@@ -102,8 +114,11 @@ if __name__ == '__main__':
             raise ValueError('Invalid stable update manifest')
         check_stable_upgrade(current(), args.check_latest, manifest['versionCode'] if raw else None)
     elif args.verify_draft:
-        uploaded = [json.loads(line) for line in sys.stdin]
+        uploaded = uploaded_assets()
         size = verify_draft(Path('publish'), current(), uploaded, scope)
         print(f'Verified {len(uploaded)} assets, {size:,} bytes')
+    elif args.export_catalog is not None:
+        catalog = stable_catalog(Path('publish'), current(), os.environ['GITHUB_REPOSITORY'], uploaded_assets())
+        args.export_catalog.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
     else:
         print(report(json.load(sys.stdin) if args.stdin else current(), links=args.links, scope=scope))

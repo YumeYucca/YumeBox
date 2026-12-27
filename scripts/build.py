@@ -40,7 +40,7 @@ def android(args):
     if args.channel:
         update = 'pre' if args.channel == 'nightly' else args.channel
         repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
-        base = '' if args.channel == 'pr' else f'https://github.com/{repo}'
+        base = 'https://update.yumebox.yumeyuka.moe' if args.channel != 'pr' and repo == 'YumeYucca/YumeBox' else ''
         options.extend(['-Pupdate.channel=' + update, '-Pupdate.baseUrl=' + base,
                         '-Papk.output.tail=v' + version['name']])
     subprocess.run([*gradle, 'package' + args.variant.capitalize(), '--no-daemon', '--build-cache', *options],

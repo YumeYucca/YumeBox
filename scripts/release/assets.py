@@ -128,6 +128,20 @@ def download_manifest(repo, tag, targets, sizes):
     return dict(tag=tag, packages=packages, checksums=True)
 
 
+def download_catalog(repo, tag, targets, sizes, hashes):
+    """Extend the public inventory with verified downloads and release attachments."""
+    catalog = download_manifest(repo, tag, targets, sizes)
+    for packages in catalog['packages'].values():
+        for package in packages:
+            package['sha256'] = hashes[package['name']]
+    base = f'https://github.com/{repo}/releases/download/{quote(tag, safe="")}'
+    catalog['assets'] = {
+        name: dict(href=f'{base}/{quote(name, safe="")}', size=sizes[name], sha256=hashes[name])
+        for name in sorted(hashes.keys() - targets.keys())
+    }
+    return catalog
+
+
 def release_groups(version, scope='all'):
     platforms = {'android': 'Android', **DESKTOP_PLATFORMS, 'web': 'Web'}
     packages = {}

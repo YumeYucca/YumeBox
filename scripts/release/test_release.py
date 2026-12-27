@@ -15,10 +15,9 @@ from unittest.mock import patch
 
 import nightly
 from assets import (ASSETS, DOWNLOAD_MANIFEST, GEO, SIGNATURE_FILES, android_manifest, apk_name,
-                    checksums, digest, download_manifest, download_targets, groups, release_files,
+                    checksums, digest, download_targets, groups, release_files,
                     release_tag, verification_files, verify_apk)
 from manifests import render
-from download_index import catalog
 from plan import check_stable_upgrade, report, verify_draft
 from version import ROOT, ci_version, resolve
 from yumebot import deliveries, main as notify, send
@@ -46,43 +45,6 @@ class ReleaseTest(unittest.TestCase):
                           ('v1.9.9', 7000), ('v1.9.9', 7001), ('pre-release', None)]:
             with self.subTest(tag=tag, code=code), self.assertRaises(ValueError):
                 check_stable_upgrade(version, tag, code)
-
-    def test_website_catalog_keeps_packages_not_repository_metadata(self):
-        version = ci_version('stable', 123)
-        release = dict(tag_name=release_tag(version), draft=False, prerelease=False)
-        with patch.dict(os.environ, OPENWRT_FEED='true'):
-            remote = {name: dict(size=123) for name in release_files(version) + SIGNATURE_FILES}
-        published = download_manifest('YumeYucca/YumeBox', release['tag_name'], download_targets(version),
-                                      {name: asset['size'] for name, asset in remote.items()})
-        result = catalog(release, remote, published)
-        self.assertEqual(result, published)
-        self.assertTrue(result['checksums'])
-        self.assertEqual(result['tag'], release_tag(version))
-        self.assertEqual(sum(map(len, result['packages'].values())), 102)
-        expected_formats = {
-            'android': {'apk'}, 'windows': {'exe', 'zip'}, 'macos': {'dmg', 'pkg', 'zip'},
-            'linux': {'deb', 'rpm', 'AppImage', 'tar.gz'}, 'web': {'zip'}, 'openwrt': {'tar.gz'},
-        }
-        self.assertEqual({os: {record['format'] for record in records}
-                          for os, records in result['packages'].items()}, expected_formats)
-        name = apk_name(version)
-        self.assertEqual(result['packages']['android'], [
-            dict(name=name, href=f'https://github.com/YumeYucca/YumeBox/releases/download/{release["tag_name"]}/{name}',
-                 size=123, arch='arm64', format='apk'),
-        ])
-        for platform in ('windows', 'macos', 'linux'):
-            self.assertEqual({(record['arch'], record['format']) for record in result['packages'][platform]},
-                             {(arch, fmt) for arch in ('amd64', 'arm64') for fmt in expected_formats[platform]})
-        openwrt = result['packages']['openwrt']
-        self.assertIn((f"YumeBox-openwrt-SNAPSHOT-aarch64_generic-v{version['name']}.tar.gz",
-                       'SNAPSHOT', 'aarch64_generic'),
-                      {(record['name'], record['firmware'], record['arch']) for record in openwrt})
-        names = {record['name'] for records in result['packages'].values() for record in records}
-        self.assertNotIn(DOWNLOAD_MANIFEST, names)
-        self.assertNotIn('latest.json', names)
-        self.assertNotIn('install.sh', names)
-        with self.assertRaises(ValueError):
-            catalog(dict(release, draft=True), remote, published)
 
     def test_public_inventory(self):
         for feed, total in [('false', 107), ('true', 258)]:
@@ -132,6 +94,44 @@ class ReleaseTest(unittest.TestCase):
                     for invalid in (draft[:-1], draft + draft[:1], [*draft[:-1], dict(draft[-1], digest='bad')]):
                         with self.assertRaises(ValueError):
                             verify_draft(directory, v, invalid)
+                    catalog_path = directory.parent / 'download-catalog.json'
+                    subprocess.run([sys.executable, '-B', ROOT / 'scripts/release/plan.py',
+                                    '--export-catalog', catalog_path], env=env, cwd=tmp, check=True,
+                                   text=True, input=''.join(json.dumps(asset) + '\n' for asset in draft))
+                    catalog = json.loads(catalog_path.read_text(encoding='utf8'))
+                    self.assertTrue(catalog['checksums'])
+                    self.assertEqual(catalog['tag'], manifest['tag'])
+                    self.assertEqual(sum(map(len, catalog['packages'].values())), 102)
+                    base = f'https://github.com/test/YumeBox/releases/download/{release_tag(v)}'
+                    self.assertEqual(catalog['assets'], {
+                        name: dict(href=f'{base}/{name}', sha256=digest(directory / name),
+                                   size=(directory / name).stat().st_size)
+                        for name in names + SIGNATURE_FILES if name not in records
+                    })
+                    self.assertEqual(catalog['packages'], {
+                        platform: [dict(row, sha256=digest(directory / row['name'])) for row in rows]
+                        for platform, rows in manifest['packages'].items()
+                    })
+                    expected_formats = {
+                        'android': {'apk'}, 'windows': {'exe', 'zip'}, 'macos': {'dmg', 'pkg', 'zip'},
+                        'linux': {'deb', 'rpm', 'AppImage', 'tar.gz'}, 'web': {'zip'}, 'openwrt': {'tar.gz'},
+                    }
+                    self.assertEqual({platform: {row['format'] for row in rows}
+                                      for platform, rows in catalog['packages'].items()}, expected_formats)
+                    for platform in ('windows', 'macos', 'linux'):
+                        self.assertEqual({(row['arch'], row['format']) for row in catalog['packages'][platform]},
+                                         {(arch, fmt) for arch in ('amd64', 'arm64')
+                                          for fmt in expected_formats[platform]})
+                    self.assertIn((f"YumeBox-openwrt-SNAPSHOT-aarch64_generic-v{v['name']}.tar.gz",
+                                   'SNAPSHOT', 'aarch64_generic'),
+                                  {(row['name'], row['firmware'], row['arch'])
+                                   for row in catalog['packages']['openwrt']})
+                    self.assertEqual(catalog['packages']['android'], [
+                        dict(name=apk_name(v), href=f'{base}/{apk_name(v)}', size=len(apk_name(v)),
+                             arch='arm64', format='apk', sha256=digest(directory / apk_name(v))),
+                    ])
+                    self.assertEqual(digest(manifest_path), catalog['assets'][DOWNLOAD_MANIFEST]['sha256'])
+                    self.assertEqual(json.loads(manifest_path.read_text(encoding='utf8')), manifest)
                     output = directory / 'distribution'
                     render(v, sums, output, build_aur=True)
                     scoop = json.loads((output / 'yumebox.json').read_text())
@@ -435,9 +435,14 @@ class RollingNightlyTest(unittest.TestCase):
         _, self.files['SHA256SUMS'] = nightly.inventory(builds)
 
         self.assertTrue(nightly.ready_for_increment())
-        self.roll(2, 'pages')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'catalog.json'
+            self.roll(2, 'pages', website_catalog=path)
+            result = json.loads(path.read_text(encoding='utf8'))
+        self.assertEqual({row['format'] for row in result['packages']['windows']}, {'exe', 'zip'})
+        self.assertEqual({row['name'] for row in result['packages']['windows']}, legacy_by_group['desktop'])
         self.assertTrue(legacy_by_group['desktop'] <= self.files.keys())
-        self.assertFalse(legacy_by_group['pages'] & self.files.keys())
+        self.assertTrue(legacy_by_group['pages'] <= self.files.keys())
         self.roll(3, 'desktop')
         self.assertFalse(legacy_by_group['desktop'] & self.files.keys())
         self.assertTrue(nightly.ready_for_increment())
@@ -458,8 +463,32 @@ class RollingNightlyTest(unittest.TestCase):
         checked = apk_name(ci_version('nightly', 2, '00000002' + '0' * 32))
         expected.add(checked)
         self.assertEqual(android['href'], f'https://github.com/owner/repo/releases/download/pre-release/{checked}')
-        self.assertEqual({item['name']: item['size'] for files in manifest['packages'].values() for item in files},
-                         {name: len(self.files[name]) for name in expected})
+        self.assertEqual({item['name']: (item['size'], item['sha256'])
+                          for files in manifest['packages'].values() for item in files}, {
+            name: (len(self.files[name]), hashlib.sha256(self.files[name]).hexdigest()) for name in expected
+        })
+        self.assertTrue(manifest['checksums'])
+        self.assertEqual(manifest['assets'], {
+            name: dict(href=f'https://github.com/owner/repo/releases/download/pre-release/{name}',
+                       size=len(self.files[name]), sha256=hashlib.sha256(self.files[name]).hexdigest())
+            for name in ('latest.json', 'SHA256SUMS')
+        })
+
+    def test_previous_desktop_and_web_catalog_retires_after_the_deployment_grace_period(self):
+        self.roll(1, 'all')
+        builds = nightly.managed_builds(self.release)
+        old = (builds['desktop']['files'].keys() | builds['pages']['files'].keys())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'catalog.json'
+            with patch.object(nightly, 'time', return_value=100):
+                self.roll(2, 'desktop', website_catalog=path)
+            self.assertTrue(old <= self.files.keys())
+            exposed = {file['name'] for files in json.loads(path.read_text())['packages'].values() for file in files}
+            self.assertFalse(old & exposed)
+            with patch.object(nightly, 'time', return_value=101 + nightly.CATALOG_GRACE_SECONDS):
+                self.roll(3, 'desktop', website_catalog=path)
+        self.assertFalse(old & self.files.keys())
+        self.assertTrue(exposed <= self.files.keys())
 
     def test_previous_apk_survives_until_the_next_android_roll(self):
         self.roll(1, 'all')
@@ -473,14 +502,6 @@ class RollingNightlyTest(unittest.TestCase):
             second: dict(platform='android', arch='arm64', format='apk'),
         })
         self.assertEqual(set(builds['previous_android']['files']), {first})
-        remote = self.assets(self.release['id'])
-        remote['YumeBox-android-v1.1.0-n.12345678.apk'] = dict(size=42)
-        package, = catalog(self.release, remote)['packages']['android']
-        self.assertEqual(package['name'], second)
-        self.assertEqual(package['size'], len(self.files[second]))
-        remote[second]['digest'] = 'sha256:' + '0' * 64
-        with self.assertRaises(ValueError):
-            catalog(self.release, remote)
         visible, _ = self.release['body'].split(nightly.MARKER)
         self.assertNotIn(first, visible)
         self.assertNotIn(second, visible)

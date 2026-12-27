@@ -3,13 +3,19 @@ set -euo pipefail
 
 manifest=$1
 repo=$2
-tag=$(jq -er 'select((.packages | type) == "object" and (.packages | length) > 0) |
+tag=$(jq -er 'select((.packages | type) == "object" and (.packages | length) > 0 and (.assets | type) == "object") |
   .tag | strings | select(test("^(pre-release|v[0-9]+\\.[0-9]+\\.[0-9]+)$"))' "$manifest")
 
+mkdir -p "$repo/catalogs"
 cp "$manifest" "$repo/catalogs/$tag.json"
 files=("catalogs/$tag.json")
-if [[ $tag != pre-release ]]; then
-  cp "$manifest" "$repo/catalogs/latest.json"
+latest="$repo/catalogs/latest.json"
+# A replay may add an older tagged catalog, but must not move Latest backwards.
+if [[ $tag != pre-release ]] && { [[ ! -f $latest ]] || jq -e --arg tag "$tag" '
+  def version: ltrimstr("v") | split(".") | map(tonumber);
+  ($tag | version) >= (.tag | version)
+' "$latest" >/dev/null; }; then
+  cp "$manifest" "$latest"
   files+=(catalogs/latest.json)
 fi
 

@@ -6,8 +6,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from time import time
 
-from assets import NIGHTLY_TAG, check_files, digest, download_manifest, download_targets, release_files, release_groups
+from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files, release_groups
 from plan import NIGHTLY_WARNING, checksum_links, download_links
 from version import resolve
 
@@ -19,6 +20,7 @@ PLATFORMS = {
     'android': 'Android', 'desktop': '桌面端 / Desktop', 'pages': 'Web / OpenWrt',
 }
 VERSION = r'-v\d+\.\d+\.\d+-n\.[0-9a-f]{8}'
+CATALOG_GRACE_SECONDS = 2 * 60 * 60
 
 
 def api(path, method='GET', **fields):
@@ -113,6 +115,19 @@ def reconcile(remote, expected, *, allow_missing=False):
     return expected
 
 
+def retain_catalog_downloads(builds, before, now):
+    # Keep links from the previous deployment working without retaining staged uploads.
+    previous = builds.pop('retired_downloads', {}).get('expires', {})
+    current = {name for build in builds.values() for name in build['files']}
+    expires = {}
+    for name in sorted(before.keys() - current - METADATA):
+        deadline = previous.get(name, now + CATALOG_GRACE_SECONDS)
+        if deadline > now:
+            expires[name] = deadline
+    if expires:
+        builds['retired_downloads'] = {'files': {name: before[name] for name in expires}, 'expires': expires}
+
+
 def grouped_files(version, scope):
     groups = {}
     for platform, names in release_groups(version, scope).items():
@@ -126,24 +141,39 @@ def grouped_files(version, scope):
     return groups
 
 
+def asset_shape(name, version=''):
+    if name.startswith('YumeBox-win-'):
+        name = 'YumeBox-windows-' + name.removeprefix('YumeBox-win-')
+    elif name.startswith('YumeBox-wrt-'):
+        name = 'YumeBox-openwrt-' + name.removeprefix('YumeBox-wrt-')
+    return re.sub(VERSION, version, name)
+
+
 def complete(builds):
     # Compare formats and architectures, not counts. Each group can be from a
     # different commit, and the retained APK cannot substitute for Android.
     version = dict(resolve(), channel='nightly')
 
-    def shape(name):
-        # Compare legacy assets by target without changing their inventory keys or URLs.
-        if name.startswith('YumeBox-win-'):
-            name = 'YumeBox-windows-' + name.removeprefix('YumeBox-win-')
-        elif name.startswith('YumeBox-wrt-'):
-            name = 'YumeBox-openwrt-' + name.removeprefix('YumeBox-wrt-')
-        return re.sub(VERSION, '-v' + version['name'], name)
-
     for group, names in grouped_files(version, 'all').items():
         files = builds.get(group, {}).get('files', {})
-        if {shape(name) for name in files} != set(names):
+        if {asset_shape(name, '-v' + version['name']) for name in files} != set(names):
             return False
     return True
+
+
+def catalog_targets(builds, version):
+    downloads = {}
+    legacy = None
+    for group in PLATFORMS:
+        build = builds[group]
+        if 'downloads' in build:
+            downloads.update(build['downloads'])
+        else:
+            # Records published before download metadata keep their original URLs.
+            if legacy is None:
+                legacy = {asset_shape(name): target for name, target in download_targets(version).items()}
+            downloads.update((name, legacy[asset_shape(name)]) for name in build['files'] if name != 'latest.json')
+    return downloads
 
 
 def select(builds, version, scope, commit, hashes):
@@ -227,10 +257,8 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
     builds.update(changed)
     if not complete(builds):
         raise ValueError('Incomplete Nightly inventory; a newer full build is required')
-    if website_catalog is not None:
-        if any('downloads' not in builds[group] for group in PLATFORMS):
-            raise ValueError('Rerun Nightly with all platforms to export the website catalog')
-        downloads = {name: target for group in PLATFORMS for name, target in builds[group]['downloads'].items()}
+    if changed and website_catalog is not None:
+        retain_catalog_downloads(builds, before, int(time()))
     expected, sums = inventory(builds)
     # On a same-commit retry the version gate keeps the original files. Restore
     # missing ones only from byte-identical inputs, never downgrade newer groups.
@@ -248,7 +276,7 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
         upload([folder / name for name in missing])
         verify(assets(release_id), {name: expected[name] for name in missing})
         before.update((name, expected[name]) for name in missing)
-    newest = max(builds.values(), key=lambda build: build['code'])
+    newest = max((builds[group] for group in PLATFORMS), key=lambda build: build['code'])
     if changed:
         try:
             staged = stage(folder, release_id, changed, expected, sums)
@@ -280,7 +308,12 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
     published = assets(release_id)
     reconcile(published, expected)
     if website_catalog is not None:
-        catalog = download_manifest(repo, NIGHTLY_TAG, downloads, {name: published[name]['size'] for name in downloads})
+        downloads = catalog_targets(builds, version)
+        active = {name for group in PLATFORMS for name in builds[group]['files']}
+        active.add('SHA256SUMS')
+        sizes = {name: published[name]['size'] for name in active}
+        digests = {name: published[name]['digest'].removeprefix('sha256:') for name in active}
+        catalog = download_catalog(repo, NIGHTLY_TAG, downloads, sizes, digests)
         website_catalog.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
     # Recover notifications on a failed job retry, never on a later run of the same commit.
     notify = {group for group, build in builds.items() if group in ('android', 'desktop')

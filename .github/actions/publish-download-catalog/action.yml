@@ -4,8 +4,8 @@ inputs:
   repository:
     description: Downloads repository (owner/name)
     required: true
-  token:
-    description: Token with contents write access to the downloads repository only
+  deploy-key:
+    description: SSH deploy key with write access to the downloads repository only
     required: true
   manifest:
     description: Path to the exported catalog
@@ -16,7 +16,7 @@ runs:
     - uses: actions/checkout@v7.0.1
       with:
         repository: ${{ inputs.repository }}
-        token: ${{ inputs.token }}
+        ssh-key: ${{ inputs.deploy-key }}
         ref: main
         path: .download-catalog-repo
         fetch-depth: 0

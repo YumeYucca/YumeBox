@@ -68,40 +68,31 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   useEffect(() => {
     if (!target) return;
     const controller = new AbortController();
-    const options = { signal: controller.signal };
-    async function load(key) {
+    async function load(key, queryString) {
       try {
-        let catalog;
-        const published = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
-        const local = location.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-        const sources = local ? ["http://127.0.0.1:3148/", published] : [published];
-        const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
-        for (const source of sources) {
-          try {
-            const response = await fetch(source + key + ".json" + refresh, options);
-            if (!response.ok) continue;
-            const data = await response.json();
-            const matches = key === "latest" ? /^v\d+\.\d+\.\d+$/.test(data.tag) : data.tag === key;
-            if (!matches || !data.packages || !Object.keys(data.packages).length) continue;
-            catalog = data;
-            break;
-          } catch {
-            if (controller.signal.aborted) return;
-          }
+        const response = await fetch("https://update.yumebox.yumeyuka.moe/api/downloads" + queryString, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("No published package catalog");
+        const catalog = await response.json();
+        const matches = key === "latest" ? /^v\d+\.\d+\.\d+$/.test(catalog.tag) : catalog.tag === key;
+        if (!matches || !catalog.packages || !Object.keys(catalog.packages).length) {
+          throw new Error("Invalid published package catalog");
         }
-        if (controller.signal.aborted) return;
-        if (!catalog) throw new Error("No published package catalog");
-        setCatalogs(prev => ({ ...prev, [key]: catalog }));
+        if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: catalog }));
       } catch {
         if (!controller.signal.aborted) {
           setCatalogs(prev => prev[key] === undefined ? { ...prev, [key]: null } : prev);
         }
       }
     }
-    load(target);
-    if (tables) load(nightly ? "latest" : "pre-release");
+    load(target, query);
+    if (tables) {
+      const alternate = nightly ? ["latest", "?channel=stable"] : ["pre-release", "?channel=nightly"];
+      load(...alternate);
+    }
     return () => controller.abort();
-  }, [target, tables]);
+  }, [target, query, tables, nightly]);
 
   const current = catalogs[target];
   const other = nightly ? "stable" : "nightly";

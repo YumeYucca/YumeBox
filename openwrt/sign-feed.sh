@@ -17,7 +17,7 @@ usign -S -m sdk-feeds/Packages -s "$keydir/usign.key" -x public/Packages.sig
 usign -V -m sdk-feeds/Packages -p public/key-build.pub -x public/Packages.sig
 
 # apk uses the signed filename pattern relative to the .adb URL. All files
-# live alongside the index, so GitHub's latest/download redirect works.
+# live alongside the index and the Worker routes each name to its released file.
 cd public
 shopt -s nullglob
 for dir in ../sdk-feeds/*/*/yumebox; do

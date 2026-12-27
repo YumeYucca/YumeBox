@@ -10,22 +10,25 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $channel = if ($Nightly) { 'nightly' } else { 'stable' }
-$path = if ($Nightly) { 'download/pre-release' } else { 'latest/download' }
-$base = "https://github.com/YumeYucca/YumeBox/releases/$path"
-$version = 'v[0-9]+\.[0-9]+\.[0-9]+'
-if ($Nightly) { $version += '-n\.[0-9a-f]{8}' }
+$api = "https://update.yumebox.yumeyuka.moe/api/downloads?channel=$channel&output=tsv"
 
-function Get-VerifiedFile([string]$Pattern, [string]$FallbackPattern) {
-    $entries = [regex]::Matches($sums, "(?m)^([0-9a-f]{64})  ($Pattern)\r?$")
-    if ($entries.Count -eq 0 -and $FallbackPattern) {
-        $entries = [regex]::Matches($sums, "(?m)^([0-9a-f]{64})  ($FallbackPattern)\r?$")
+function Get-VerifiedFile([string]$Selector) {
+    try {
+        $response = Invoke-WebRequest -UseBasicParsing -Uri "$api&$Selector"
+    } catch {
+        throw "Cannot query $channel downloads (${Selector}): $_"
     }
-    if ($entries.Count -ne 1) { throw "Expected one $channel release asset matching $Pattern." }
-    $name = $entries[0].Groups[2].Value
+    $row = $response.Content
+    if ($row -is [byte[]]) { $row = [Text.Encoding]::UTF8.GetString($row) }
+    $entry = [regex]::Match($row, '\A([A-Za-z0-9][A-Za-z0-9._-]*)\t(https://[A-Za-z0-9.-]+/[!-~]+)\t([a-f0-9]{64})\r?\n\z')
+    $name = $entry.Groups[1].Value
+    if (!$entry.Success -or $name.EndsWith('.') -or $name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') {
+        throw "Invalid $channel download response: $Selector"
+    }
     $file = Join-Path $work $name
     Write-Host "Downloading $name"
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $file
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entries[0].Groups[1].Value) {
+    Invoke-WebRequest -UseBasicParsing -Uri $entry.Groups[2].Value -OutFile $file
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.Groups[3].Value) {
         throw "SHA-256 mismatch: $name"
     }
     Write-Host "SHA-256 OK: $name"
@@ -48,33 +51,21 @@ if ($Android) {
 
 $work = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName()))).FullName
 try {
-    $list = Join-Path $work 'SHA256SUMS'
-    try {
-        Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $list
-    } catch {
-        throw "Cannot fetch $base/SHA256SUMS. Check the network and whether the $channel release provides checksums. $_"
-    }
-    $sums = Get-Content -LiteralPath $list -Raw -Encoding ASCII
     if ($Android) {
-        # A rolling release can retain the previous APK for in-flight updates.
-        $manifest = Get-VerifiedFile 'latest\.json'
-        $update = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
-        $name = $update.packages[0].fileName
-        if ($update.channel -ne $channel -or $name -cnotmatch "^YumeBox-android-$version\.apk$") { throw 'Invalid Android manifest' }
-        $file = Get-VerifiedFile ([regex]::Escape($name))
+        $file = Get-VerifiedFile 'platform=android&arch=arm64&format=apk'
         if (!$VerifyOnly) {
             & $adb install -r $file
             if ($LASTEXITCODE -ne 0) { throw "adb install failed ($LASTEXITCODE)" }
         }
     } elseif ($Web) {
-        $file = Get-VerifiedFile "YumeBox-web-$version\.zip"
+        $file = Get-VerifiedFile 'platform=web&format=zip'
         if (!$VerifyOnly) {
             $directory = (New-Item -ItemType Directory -Path $Web).FullName
             Expand-Archive -LiteralPath $file -DestinationPath $directory
             Write-Host "Web root: $directory"
         }
     } else {
-        $file = Get-VerifiedFile "YumeBox-windows-$arch-$version\.exe" "YumeBox-win-$arch-$version\.exe"
+        $file = Get-VerifiedFile "platform=windows&arch=$arch&format=exe"
         if (!$VerifyOnly) {
             $process = Start-Process -FilePath $file -ArgumentList '/S /CurrentUser' -Wait -PassThru
             if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))" }

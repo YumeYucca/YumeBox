@@ -54,17 +54,9 @@ jobs:
     with:
       version: ${{ needs.packages.outputs.version }}
 
-  download-index:
-    needs: release
-    permissions:
-      contents: write
-    uses: ./.github/workflows/download-index.yml
-    with:
-      channel: stable
-
   download-catalog:
     needs: release
-    if: ${{ !cancelled() && github.repository == 'YumeYucca/YumeBox' && needs.release.outputs.download_catalog != '' }}
+    if: github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != '' && needs.release.outputs.download_catalog != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -75,13 +67,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: website-stable-catalog
-          path: website-catalog
+          artifact-ids: ${{ needs.release.outputs.download_catalog }}
+          path: download-catalog
       - uses: ./.github/actions/publish-download-catalog
         with:
           repository: ${{ vars.DOWNLOAD_CATALOG_REPO }}
-          token: ${{ secrets.DOWNLOAD_CATALOG_TOKEN }}
-          manifest: website-catalog/download-manifest.json
+          deploy-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
+          manifest: download-catalog/download-catalog.json
 
   distribution:
     if: inputs.channel == 'stable'

@@ -1,5 +1,5 @@
 Types: deb
-URIs: https://yumeyucca.github.io/YumeBox/apt
+URIs: https://update.yumebox.yumeyuka.moe/apt
 Suites: stable
 Components: main
 Architectures: amd64 arm64

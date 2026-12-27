@@ -38,20 +38,15 @@ class AppUpdateRepository {
     suspend fun fetchLatest(baseUrl: String, channel: String): AppUpdateManifest? =
         withContext(Dispatchers.IO) {
             try {
-                val releases = "$baseUrl/releases"
-                val path =
-                    when (channel) {
-                        "stable" -> "latest/download"
-                        "nightly" -> "download/$NIGHTLY_TAG"
-                        else -> return@withContext null
-                    }
-                val manifest = json.decodeFromString<AppUpdateManifest>(readJson("$releases/$path/latest.json"))
+                if (channel != "stable" && channel != "nightly") return@withContext null
+                val manifest =
+                    json.decodeFromString<AppUpdateManifest>(readJson("$baseUrl/releases/$channel/latest.json"))
                 val tag = if (channel == "nightly") NIGHTLY_TAG else "v${manifest.versionName}"
                 val apk = manifest.packages.singleOrNull { it.abi == "arm64-v8a" } ?: return@withContext null
                 val file = "YumeBox-android-v${manifest.versionName}.apk"
                 manifest.takeIf {
-                    it.schemaVersion == 1 && it.channel == channel && it.releaseUrl == "$releases/tag/$tag" &&
-                        apk.fileName == file && apk.downloadUrl == "$releases/download/$tag/$file" &&
+                    it.schemaVersion == 1 && it.channel == channel && it.releaseUrl == "$RELEASES/tag/$tag" &&
+                        apk.fileName == file && apk.downloadUrl == "$RELEASES/download/$tag/$file" &&
                         apk.size > 0 && SHA256.matches(apk.sha256)
                 }
             } catch (error: CancellationException) {
@@ -133,6 +128,7 @@ class AppUpdateRepository {
     }
 
     private companion object {
+        const val RELEASES = "https://github.com/YumeYucca/YumeBox/releases"
         const val NIGHTLY_TAG = "pre-release"
         val SHA256 = Regex("[0-9a-f]{64}")
         const val BUFFER_SIZE = 64 * 1024

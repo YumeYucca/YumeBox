@@ -31,13 +31,13 @@ GitHub 发布正文链接到[官网下载页](https://yumebox.yumeyuka.moe/downl
 python scripts/version.py --ci --channel stable | python -X utf8 scripts/release/plan.py --stdin
 ```
 
-正式版和每夜版发布后，**Website download index** 会把公开附件的文件名和大小更新到独立的 `release-index` 分支。官网按渠道选包，下载仍直连 GitHub Releases，不消耗访客的 GitHub API 配额。旧正式版链接按标签保留。若索引更新失败，可在 Actions 单独重跑此工作流，不必重新构建或发版。
+正式版和每夜版发布后，CI 将已验证的下载清单写入 `DOWNLOAD_CATALOG_REPO` 所指的 `download` 子仓，使用只可写该子仓的 SSH 部署密钥 `DOWNLOAD_CATALOG_DEPLOY_KEY`。正式版写入当前版本及对应标签；每夜版写入已发布的有效构建组合。Cloudflare Worker 从子仓读取清单，按系统、架构、格式、固件系列返回直链。清单更新无需重新部署 Worker；安装包仍在 GitHub Releases。正式版同步失败时可重跑同步作业，不必重新构建或发版。
 
 ## Nightly 和 Android 自动更新
 
 [Nightly 工作流](../../.github/workflows/ci-channel.yml) 将主仓库 Moe、Yume、Dev 分支的构建串行发布到[固定标签 `pre-release`](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release)，不切换 Latest。发布正文链接到[官网下载页的每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)。按 Android、桌面、Web/OpenWrt 三组分别比较构建号，只替换更新的组。其余附件和清单保留，`SHA256SUMS` 始终覆盖合并后的文件。各组实际提交见发布页的构建记录，勿手动修改正文中的隐藏清单或附件。仅正式版提供 GPG 签名及公钥。
 
-除推送和手动运行外，每天北京时间 02:00 定时构建；相同构建号不会重复发布。为让已收到更新提示的用户继续下载，每次 Android 更新还保留上一版 APK，计入合并后的校验清单，不计入下表本次生成数。更早的 APK 失效时，新客户端将重新检查更新，确认后再下载。
+除推送和手动运行外，每天北京时间 02:00 定时构建；相同构建号不会重复发布。每次 Android 更新保留上一版 APK，其他被替换的安装包至少保留两小时，给下载清单部署留出时间。保留文件计入校验清单，但不会出现在 Worker 的新下载列表；到期文件在后续发布时清理。更早的 APK 失效时，新客户端将重新检查更新。
 
 | 构建范围 | 本次生成数 | 内容 |
 | --- | ---: | --- |
@@ -48,18 +48,13 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 
 首次发布、只有草稿、缺少平台或附件时，主仓库下一次涉及构建的推送会自动选择 `all`。只有三个平台组和附件都完整时才按改动增量构建。定时和手动运行默认全量构建；手动选择 `macos_only` 只验证 macOS，不发布。已有附件校验和不符时停止发布，避免覆盖异常文件。
 
-Android 直接读取[正式版清单](https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json)或 [Nightly 清单](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/latest.json)，不查询 GitHub API。新版安装前校验 APK 大小和 SHA-256。
+Android 从更新域名读取[正式版清单](https://update.yumebox.yumeyuka.moe/releases/stable/latest.json)或 [Nightly 清单](https://update.yumebox.yumeyuka.moe/releases/nightly/latest.json)。Worker 将请求转到对应 Release 中的清单；安装前仍校验 APK 大小和 SHA-256。
 
 ### 迁移旧版
 
-旧版的更新地址已编译进 APK。首次发布新包并核对清单后，可在原域名 `update.yumebox.yumeyuka.moe` 上配置以下临时 HTTPS 302 跳转，保留域名和证书即可。下载走 GitHub，无需代理文件或继续向 R2 写入数据。
+先同步两个渠道的清单，可在 `download` 子仓执行 `pnpm exec wrangler deploy --env preview`，核对查询、签名源和 Android 清单。确认旧客户端仍能更新后，再运行 `pnpm run deploy` 接管下载路由。
 
-| 原路径 | 跳转目标 |
-| --- | --- |
-| `/releases/stable/latest.json` | `https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json` |
-| `/releases/nightly/latest.json` | `https://github.com/YumeYucca/YumeBox/releases/download/pre-release/latest.json` |
-
-两个目标都应先确认构建号高于旧客户端，并用原签名包验证覆盖安装。旧清单和书签中的 `/releases/<渠道>/YumeBox-external.apk`、`YumeBox-android.apk` 仍是文件直链，迁移期保留原文件或单独跳转到对应 APK，不能跳到网页。旧下载站首页可跳转到 [Releases](https://github.com/YumeYucca/YumeBox/releases)。若停用原更新域名，未迁移用户需要手动覆盖安装一次。确认迁移完成后再单独处理旧存储、域名绑定和访问密钥。
+原来的 `/releases/{stable,nightly}/latest.json` 继续可用。没有新清单附件的旧正式版，以及版本号匹配的旧 APK 缓存链接，从已有 R2 读取；新包仍直连 GitHub。保留 R2 的域名绑定和旧文件，避免让旧客户端失去更新入口。
 
 ## 渠道现状
 
@@ -136,8 +131,8 @@ DEB、RPM 的包内版本为 `<稳定版本>.<构建号>`，RPM 的 Release 字�
 
 | 系统 | 源配置 | 刷新与安装 |
 | --- | --- | --- |
-| Debian / Ubuntu | [yumebox.sources](linux/yumebox.sources) 使用 `https://yumeyucca.github.io/YumeBox/apt` | `sudo apt update && sudo apt install yumebox` |
-| Fedora | [yumebox.repo](linux/yumebox.repo) 使用 `https://yumeyucca.github.io/YumeBox/rpm/$basearch/` | `sudo dnf --refresh install yumebox` |
+| Debian / Ubuntu | [yumebox.sources](linux/yumebox.sources) 使用 `https://update.yumebox.yumeyuka.moe/apt` | `sudo apt update && sudo apt install yumebox` |
+| Fedora | [yumebox.repo](linux/yumebox.repo) 使用 `https://update.yumebox.yumeyuka.moe/rpm/$basearch/` | `sudo dnf --refresh install yumebox` |
 
 openSUSE 使用对应架构的 `rpm/x86_64/` 或 `rpm/aarch64/` 仓库，核实签名密钥后用 Zypper 安装。
 

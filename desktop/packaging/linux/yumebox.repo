@@ -1,6 +1,6 @@
 [yumebox]
 name=YumeBox
-baseurl=https://yumeyucca.github.io/YumeBox/rpm/$basearch/
+baseurl=https://update.yumebox.yumeyuka.moe/rpm/$basearch/
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1

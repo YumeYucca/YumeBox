@@ -5,33 +5,49 @@ set -eu
 die() { printf 'YumeBox: %s\n' "$*" >&2; exit 1; }
 has() { command -v "$1" >/dev/null 2>&1; }
 
-fetch() {
+# Resolve a single release asset. Only an explicit HTTP 404 means it is absent.
+select_asset() {
+    url="$api&$1"
     if has curl; then
-        curl -fsSL --proto '=https' -o "$2" "$base/$1"
-    else
-        wget -O "$2" "$base/$1"
+        status=$(curl -sS --proto '=https' -o .selection -w '%{http_code}' "$url") ||
+            die "Cannot query $channel downloads: $1"
+        case "$status" in
+            200) ;;
+            404) return 1 ;;
+            *) die "Cannot query $channel downloads (HTTP $status): $1" ;;
+        esac
+    elif ! LC_ALL=C wget -O .selection "$url" 2>.response; then
+        # OpenWrt uclient-fetch, BusyBox wget and GNU wget report HTTP failures differently.
+        if grep -Eq '^(HTTP error 404|wget: server returned error: HTTP/[0-9.]+ 404([[:space:]].*)?|[0-9-]+ [0-9:]+ ERROR 404: .*)$' .response; then
+            return 1
+        fi
+        cat .response >&2
+        die "Cannot query $channel downloads: $1"
     fi
+    LC_ALL=C awk -F '\t' '
+        NR == 1 && NF == 3 && $1 ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/ && $1 !~ /[.]$/ &&
+        $2 ~ /^https:\/\/[A-Za-z0-9.-]+\/[!-~]+$/ &&
+        length($3) == 64 && $3 ~ /^[a-f0-9]+$/ { valid = 1 }
+        END { exit !(NR == 1 && valid) }
+    ' .selection && IFS="$(printf '\t')" read -r file href sha256 < .selection ||
+        die "Invalid $channel download response: $1"
 }
 
-# Only use filenames constructed from known targets and a numeric release version.
-verified() {
-    awk -v pattern="^$1$" -v fallback="^${2-}$" '
-        NF == 2 && length($1) == 64 && $1 ~ /^[a-f0-9]+$/ {
-            if ($2 ~ pattern) {
-                print $1 "  " $2
-                matched = 1
-            } else if (!matched && $2 ~ fallback) {
-                alternate = $1 "  " $2
-                alternatives++
-            }
-        }
-        END { if (!matched && alternatives == 1) print alternate }
-    ' sums > selected
-    [ "$(wc -l < selected)" -eq 1 ] || die "Expected one matching $channel asset: $1"
-    read -r _ file < selected
+download_verified() {
     printf 'Downloading %s\n' "$file"
-    fetch "$file" "$file"
-    if has sha256sum; then sha256sum -c selected; else shasum -a 256 -c selected; fi
+    if has curl; then
+        curl -fsSL --globoff --proto '=https' --proto-redir '=https' -o "$file" "$href" ||
+            die "Cannot download $file"
+    else
+        wget -O "$file" "$href" || die "Cannot download $file"
+    fi
+    printf '%s  %s\n' "$sha256" "$file" > .checksum
+    if has sha256sum; then sha256sum -c .checksum; else shasum -a 256 -c .checksum; fi
+}
+
+verified() {
+    select_asset "$1" || die "No matching $channel download: $1"
+    download_verified
 }
 
 as_root() {
@@ -55,19 +71,18 @@ router() {
         fi
     fi
     case "$target" in
-        feed-only) mode=--feed-only ;;
+        feed-only)
+            verified 'asset=install.sh'
+            [ "$verify" = yes ] || sh "$file" --feed-only
+            return ;;
         auto)
-            mode=
-            if [ "$channel" = stable ] && grep -q '  install[.]sh$' sums; then mode=--install; fi ;;
-        archive) mode= ;;
+            if [ "$channel" = stable ] && select_asset 'asset=install.sh'; then
+                download_verified
+                [ "$verify" = yes ] || sh "$file" --install
+                return
+            fi ;;
     esac
-    if [ -n "$mode" ]; then
-        verified 'install[.]sh'
-        [ "$verify" = yes ] || sh "$file" "$mode"
-        return
-    fi
-    asset_suffix="$(printf '%s' "$series" | sed 's/[.]/[.]/g')-$DISTRIB_ARCH-$version[.]tar[.]gz"
-    verified "YumeBox-openwrt-$asset_suffix" "YumeBox-wrt-$asset_suffix"
+    verified "platform=openwrt&arch=$DISTRIB_ARCH&format=tar.gz&firmware=$series"
     tar -xzf "$file"
     sha256sum -c SHA256SUMS
     [ "$verify" = no ] || return 0
@@ -96,7 +111,7 @@ desktop() {
             else format=AppImage; fi ;;
         *) die "Unsupported desktop: $system. Use install.ps1 on Windows." ;;
     esac
-    verified "YumeBox-$os-$arch-$version[.]$format"
+    verified "platform=$os&arch=$arch&format=$format"
     [ "$verify" = no ] || return 0
     case "$format" in
         deb) as_root apt-get install -y "./$file" ;;
@@ -138,41 +153,21 @@ main() {
                 die 'The signed feed is available only for stable releases'
             fi ;;
     esac
-    version='v[0-9]+[.][0-9]+[.][0-9]+'
-    base=https://github.com/YumeYucca/YumeBox/releases
-    if [ "$channel" = nightly ]; then
-        base=$base/download/pre-release
-        version="$version-n[.][a-f0-9]+"
-    else
-        base=$base/latest/download
-    fi
+    api="https://update.yumebox.yumeyuka.moe/api/downloads?channel=$channel&output=tsv"
     work=$(mktemp -d /tmp/yumebox.XXXXXXXX)
     trap 'rm -rf "$work"' EXIT
     cd "$work"
-    fetch SHA256SUMS sums || die "Cannot fetch $base/SHA256SUMS. Check network and $channel release availability."
     case "$target" in
         auto) if [ -r /etc/openwrt_release ]; then router; else desktop; fi ;;
         feed-only|archive) router ;;
         web)
-            verified "YumeBox-web-$version[.]zip"
+            verified 'platform=web&format=zip'
             [ "$verify" = no ] || return 0
             mkdir "$root" || die 'Choose a new Web directory'
             unzip -q "$file" -d "$root"
             printf 'Web root: %s\n' "$root" ;;
         android)
-            verified 'latest[.]json'
-            # Nightly retains a previous APK. Use only the active updater entry.
-            name=$(python3 - "$channel" "$version" <<'PY'
-import json, re, sys
-with open("latest.json", encoding="utf8") as manifest:
-    data = json.load(manifest)
-name = data["packages"][0]["fileName"]
-if data["channel"] != sys.argv[1] or not re.fullmatch("YumeBox-android-" + sys.argv[2] + "[.]apk", name):
-    sys.exit("Invalid Android manifest")
-print(name.replace(".", "[.]"))
-PY
-            )
-            verified "$name"
+            verified 'platform=android&arch=arm64&format=apk'
             if [ "$verify" = no ]; then adb install -r "$file"; fi ;;
     esac
 }

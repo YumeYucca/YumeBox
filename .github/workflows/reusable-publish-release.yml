@@ -211,17 +211,17 @@ jobs:
             sha256sum "${files[@]}"
             echo EOF
           } >> "$GITHUB_OUTPUT"
-      - name: Verify the draft before publishing
+      - name: Verify and publish the release, then export its download catalog
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/publish.sh
       - uses: actions/upload-artifact@v7.0.2
         id: catalog
-        if: github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != ''
+        if: github.repository == 'YumeYucca/YumeBox'
         with:
-          name: website-stable-catalog
-          path: publish/download-manifest.json
+          name: stable-download-catalog
+          path: download-catalog.json
           if-no-files-found: error
           retention-days: 7
 
