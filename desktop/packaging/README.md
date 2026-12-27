@@ -48,13 +48,11 @@ python scripts/version.py --ci --channel stable | python -X utf8 scripts/release
 
 首次发布、只有草稿、缺少平台或附件时，主仓库下一次涉及构建的推送会自动选择 `all`。只有三个平台组和附件都完整时才按改动增量构建。定时和手动运行默认全量构建；手动选择 `macos_only` 只验证 macOS，不发布。已有附件校验和不符时停止发布，避免覆盖异常文件。
 
-Android 从更新域名读取[正式版清单](https://update.yumebox.yumeyuka.moe/releases/stable/latest.json)或 [Nightly 清单](https://update.yumebox.yumeyuka.moe/releases/nightly/latest.json)。Worker 将请求转到对应 Release 中的清单；安装前仍校验 APK 大小和 SHA-256。
+Android 通过更新域名的 `/api/downloads?channel=stable&asset=latest.json&output=redirect` 查询应用更新；每夜版传 `channel=nightly`。Worker 将请求转到对应 Release 中的清单；安装前仍校验 APK 大小和 SHA-256。
 
-### 迁移旧版
+### 部署下载入口
 
-先同步两个渠道的清单，可在 `download` 子仓执行 `pnpm exec wrangler deploy --env preview`，核对查询、签名源和 Android 清单。确认旧客户端仍能更新后，再运行 `pnpm run deploy` 接管下载路由。
-
-原来的 `/releases/{stable,nightly}/latest.json` 继续可用。没有新清单附件的旧正式版，以及版本号匹配的旧 APK 缓存链接，从已有 R2 读取；新包仍直连 GitHub。保留 R2 的域名绑定和旧文件，避免让旧客户端失去更新入口。
+先同步两个渠道的清单，在 `download` 子仓运行 `pnpm exec wrangler deploy --env preview` 验证，再运行 `pnpm run deploy` 发布。已有旧版本请从官网重新下载安装包。
 
 ## 渠道现状
 

@@ -39,8 +39,8 @@ class AppUpdateRepository {
         withContext(Dispatchers.IO) {
             try {
                 if (channel != "stable" && channel != "nightly") return@withContext null
-                val manifest =
-                    json.decodeFromString<AppUpdateManifest>(readJson("$baseUrl/releases/$channel/latest.json"))
+                val url = "$baseUrl/api/downloads?channel=$channel&asset=latest.json&output=redirect"
+                val manifest = json.decodeFromString<AppUpdateManifest>(readJson(url))
                 val tag = if (channel == "nightly") NIGHTLY_TAG else "v${manifest.versionName}"
                 val apk = manifest.packages.singleOrNull { it.abi == "arm64-v8a" } ?: return@withContext null
                 val file = "YumeBox-android-v${manifest.versionName}.apk"

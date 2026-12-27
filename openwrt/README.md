@@ -176,4 +176,4 @@ openssl genrsa -out private-key.pem 4096
 1. 在 GitHub 创建仅允许 `Moe` 分支的 `openwrt-signing` 环境，将三个文件的完整文本分别保存为 `OPENWRT_USIGN_KEY`、`OPENWRT_USIGN_PUB` 和 `OPENWRT_APK_KEY`。APK 公钥由发布任务导出。
 2. 在 `Moe` 上手动运行 **OpenWrt packages** 并勾选 `sign`，可下载 `openwrt-feed` 构件检查完整签名源。手动打包不会发布或修改 Release。
 3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，按[发布说明](../desktop/packaging/README.md)更新版本后运行 **Release** 的 `stable` 选项。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
-4. 设备通过 `https://update.yumebox.yumeyuka.moe/releases/stable` 读取签名索引和安装包；Worker 重定向到对应的正式版附件。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。CI 不会覆盖已发布的正式版。
+4. 设备通过 `https://update.yumebox.yumeyuka.moe/openwrt/stable` 读取签名索引和安装包；Worker 重定向到对应的正式版附件。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。CI 不会覆盖已发布的正式版。

@@ -246,4 +246,4 @@ jobs:
             curl -fsSL --retry 5 --retry-all-errors "$base/$file" -o "$file"
             echo "$hash  $file" | sha256sum -c -
           done <<< "$HASHES"
-          printf 'Legacy Android 302: `/releases/stable/latest.json` → `%s/latest.json`\n' "$base" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Verified Android update manifest: `%s/latest.json`\n' "$base" >> "$GITHUB_STEP_SUMMARY"

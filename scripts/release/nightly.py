@@ -304,7 +304,7 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
         if hashlib.sha256(data).hexdigest() != expected['latest.json']:
             raise ValueError('Published Android manifest differs from the verified asset')
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as summary:
-            print(f'Legacy Android 302: `/releases/nightly/latest.json` → `{url}`', file=summary)
+            print(f'Verified Android update manifest: `{url}`', file=summary)
     published = assets(release_id)
     reconcile(published, expected)
     if website_catalog is not None:

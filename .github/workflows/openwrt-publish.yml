@@ -20,7 +20,7 @@ jobs:
       queue: max
     env:
       YUME_VERSION: ${{ inputs.version }}
-      FEED_URL: https://update.yumebox.yumeyuka.moe/releases/stable
+      FEED_URL: https://update.yumebox.yumeyuka.moe/openwrt/stable
     steps:
       - name: Check the release source
         run: |
