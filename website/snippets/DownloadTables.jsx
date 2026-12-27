@@ -1,5 +1,12 @@
 export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back }) => {
   const loading = !stable || !nightly;
+  const releases = preferNightly ? [nightly, stable] : [stable, nightly];
+
+  useEffect(() => {
+    if (loading || !window.location.hash) return;
+    const heading = document.getElementById(window.location.hash.slice(1));
+    if (heading?.closest(".yb-catalog")) heading.scrollIntoView();
+  }, [loading]);
 
   function architecture(os, file) {
     if (os === "openwrt") return file.arch;
@@ -15,81 +22,70 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferN
     return ["AppImage", "tar.gz"].includes(file.format) ? file.format : file.format.toUpperCase();
   }
 
-  function channelTabs(os) {
-    const groups = [];
-    for (const release of [stable, nightly]) {
+  function packageTable(os, release, files, version) {
+    const channel = release === nightly ? "nightly" : "stable";
+    const id = os + "-" + channel + (version ? "-" + version : "");
+    return (
+      <div key={id}>
+        <h3 id={id}>{copy[channel]}{version && " · " + version}</h3>
+        <table aria-labelledby={id}>
+          <thead><tr>
+            <th scope="col">{os === "openwrt" ? "DISTRIB_ARCH" : copy.arch}</th>
+            <th scope="col">{copy.size}</th>
+            <th scope="col">{copy.download}</th>
+          </tr></thead>
+          <tbody>
+            {files.map(file => (
+              <tr key={file.name}>
+                <th scope="row">{architecture(os, file)}</th>
+                <td>{(file.size / 1048576).toFixed(1)} MiB</td>
+                <td><a href={file.href} title={file.name} aria-label={file.name}>{format(os, file)}</a></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  function platformTables(os) {
+    const tables = [];
+    for (const release of releases) {
       const files = release.files?.[os];
       if (!files) continue;
-      const channel = release === nightly ? "nightly" : "stable";
-      const title = copy[channel];
       if (os !== "openwrt") {
-        groups.push({ channel, title, files, release });
+        tables.push(packageTable(os, release, files));
         continue;
       }
-      // Keep firmware and channel on one tab bar instead of nesting a third level.
       const series = new Map();
       for (const file of files) {
         if (!series.has(file.format)) series.set(file.format, []);
         series.get(file.format).push(file);
       }
       for (const [version, packages] of series) {
-        groups.push({ channel, title: title + " · " + version, version, files: packages, release });
+        tables.push(packageTable(os, release, packages, version));
       }
     }
-    if (!groups.length) return <p>{copy.unavailable}</p>;
-    const preferred = preferNightly ? "nightly" : "stable";
-    const channel = groups.some(group => group.channel === preferred) ? preferred : groups[0].channel;
-    const initial = groups.findLastIndex(group => group.channel === channel && group.version !== "SNAPSHOT");
-    return (
-      <Tabs sync={false} defaultTabIndex={Math.max(0, initial)}>
-        {groups.map(({ channel, title, version, files, release }) => {
-          const id = os + "-" + channel + (version ? "-" + version : "");
-          const query = channel === "nightly" ? "?channel=nightly" : "?channel=stable&tag=" + release.tag;
-          return (
-            <Tab title={title} id={id} key={id}>
-              <table aria-label={title}>
-                <thead><tr>
-                  <th scope="col">{os === "openwrt" ? "DISTRIB_ARCH" : copy.arch}</th>
-                  <th scope="col">{copy.size}</th>
-                  <th scope="col">{copy.download}</th>
-                </tr></thead>
-                <tbody>
-                  {files.map(file => (
-                    <tr key={file.name}>
-                      <th scope="row">{architecture(os, file)}</th>
-                      <td>{(file.size / 1048576).toFixed(1)} MiB</td>
-                      <td><a href={file.href} title={file.name} aria-label={file.name}>{format(os, file)}</a></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="yb-catalog-links">
-                <a href={back + query}>{copy.auto}</a>
-                <a href={repo + "/releases/tag/" + release.tag}>GitHub Releases</a>
-              </div>
-            </Tab>
-          );
-        })}
-      </Tabs>
-    );
+    return tables.length ? tables : <p>{copy.unavailable}</p>;
   }
 
   return (
     <div className="yb-catalog">
       {loading && <p role="status">{copy.loading}</p>}
       {(stable?.error || nightly?.error) && (
-        <p role="alert">{copy.error} <button onClick={reload}>{copy.retry}</button> · <a href={repo + "/releases"}>GitHub Releases</a></p>
+        <p role="alert">{copy.error} <button onClick={reload}>{copy.retry}</button></p>
       )}
-      {!loading && !(stable.error && nightly.error) && (
-        <Tabs sync={false}>
-          {platforms.map(({ os, name }) => (
-            <Tab title={name} id={os} key={os}>
-              <p>{copy[os]} {os === "openwrt" && <a href={repo + "/blob/Moe/openwrt/README.md#离线安装"}>{copy.guide}</a>}</p>
-              {channelTabs(os)}
-            </Tab>
-          ))}
-        </Tabs>
-      )}
+      <div className="yb-catalog-links">
+        <a href={back}>{copy.auto}</a>
+        <a href={repo + "/releases"}>GitHub Releases</a>
+      </div>
+      {!loading && !(stable.error && nightly.error) && platforms.map(({ os, name }) => (
+        <section key={os}>
+          <h2 id={os}>{name}</h2>
+          <p>{copy[os]} {os === "openwrt" && <a href={repo + "/blob/Moe/openwrt/README.md#离线安装"}>{copy.guide}</a>}</p>
+          {platformTables(os)}
+        </section>
+      ))}
     </div>
   );
 };

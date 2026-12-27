@@ -150,7 +150,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   if (tables) {
     return <DownloadTables copy={copy} repo={repo} reload={reload} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
-      preferNightly={nightly} back={basePath + "/download"} />;
+      preferNightly={nightly} back={basePath + "/download" + query} />;
   }
 
   const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
