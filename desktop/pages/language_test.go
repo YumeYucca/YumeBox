@@ -29,6 +29,7 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
+	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -85,6 +86,41 @@ func TestRouterLanguages(t *testing.T) {
 	}
 	if reads != 1 {
 		t.Fatalf("language changes triggered %d status reads", reads)
+	}
+}
+
+func TestRouterWidePowerLabel(t *testing.T) {
+	const label = "Import configuration"
+	tr := func(key string) string {
+		if key == "面板导入配置" {
+			return label
+		}
+		return locale.Text("En", key)
+	}
+	opened := false
+	v := ui.NewTester(func() {
+		pal := dashboard.Colors(false)
+		r := newRouter(nil, tr, nil)
+		r.state.Set(RouterStatus{Writable: true})
+		layout := ui.NewMemo(func() dashboard.Layout { return dashboard.Layout{Tools: ui.Current().Size().Get().Width} })
+		tabs := dashboard.Tabs{Tr: tr}
+		tabs.HomeToolbar(pal, func() *proxy.Snapshot { return nil }, r.busy, nil, func() {
+			r.toolbar(pal, layout, func() { opened = true }, nil, nil)
+		})
+	}, 210, 64)
+	defer v.Close()
+	for _, width := range []float32{210, 400, 210} {
+		v.Resize(width, 64)
+		v.Advance(time.Second)
+		modes, ok := v.Find(tr("运行模式"))
+		power, found := v.Find(label)
+		if !ok || !found || modes.X+modes.W+dashboard.MinModeGap > power.X || power.X+power.W > width {
+			t.Fatalf("%.0f: modes %+v, power %+v", width, modes, power)
+		}
+	}
+	panelClick(t, v, label)
+	if !opened {
+		t.Fatal("narrow import button did not open configuration")
 	}
 }
 

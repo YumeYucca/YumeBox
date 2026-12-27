@@ -220,11 +220,16 @@ func (r *routerView) execute(action string, draft Settings) {
 func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.Layout], configure func(), currentMode func() string, setMode func(string)) {
 	running := func() bool { return r.state.Get().Running }
 	importing := func() bool { return !running() && !r.state.Get().Configured }
-	// Reserve the longest power label even when the page pill shrinks. Give
-	// the mode tabs priority over the optional TUN shortcut's text.
-	powerWidth := float32(96)
+	// Keep the button steady across status changes, but let its text ellipsize
+	// before a wide translation can push the mode picker out of the toolbar.
+	const minPowerWidth = 96
+	preferredWidth := float32(minPowerWidth)
 	for _, key := range []string{"面板启动", "启动中", "停止", "停止中", "处理中", "面板导入配置"} {
-		powerWidth = max(powerWidth, dashboard.ActionWidth(r.tr(key)))
+		preferredWidth = max(preferredWidth, dashboard.ActionWidth(r.tr(key)))
+	}
+	modeWidth := dashboard.MiniTabsWidth(len(dashboard.RoutingModes)) + dashboard.MinModeGap
+	powerWidth := func() float32 {
+		return min(preferredWidth, max(minPowerWidth, layout.Get().Tools-modeWidth))
 	}
 	font := s.Of(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true))
 	controls := []dashboard.NetworkSwitch{
@@ -237,7 +242,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 	}
 	ui.Show(running, func() {
 		ui.DynamicOn(func() int {
-			room := layout.Get().Tools - powerWidth - dashboard.ToolbarGap - dashboard.MinModeGap - dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
+			room := layout.Get().Tools - powerWidth() - dashboard.ToolbarGap - modeWidth
 			if room >= full {
 				return 2
 			}
@@ -298,7 +303,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 		}
 		return r.tr("面板启动")
 	}
-	dashboard.PowerButton(pal, func() float32 { return powerWidth }, title, title,
+	dashboard.PowerButton(pal, powerWidth, title, title,
 		func() *ui.SVG {
 			if running() {
 				return dashboard.Symbols["square"]
