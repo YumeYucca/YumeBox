@@ -1,7 +1,8 @@
-export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms, back, installGuide, openwrtGuide }) => {
+export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms, back, installGuide, openwrtGuide, children }) => {
   const loading = !stable || !nightly;
   const channels = preferNightly ? ["nightly", "stable"] : ["stable", "nightly"];
   const catalogs = { stable, nightly };
+  const sections = Array.isArray(children) ? children : [children];
 
   useEffect(() => {
     if (loading || !window.location.hash) return;
@@ -71,13 +72,18 @@ export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms
       {channels.map(channel => catalogs[channel]?.error && (
         <p key={channel} role="alert">{copy[channel]} · {copy.catalogError}</p>
       ))}
-      {(stable?.packages || nightly?.packages) && platforms.map(({ os, name }) => (
-        <section key={os}>
-          <h2 id={os}>{name}</h2>
-          <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
-          {platformTables(os, name)}
-        </section>
-      ))}
+      {sections.map(section => {
+        const os = section?.props?.["data-platform"];
+        const platform = platforms.find(p => p.os === os);
+        if (!platform) return null;
+        return (
+          <section key={os}>
+            {section.props.children}
+            <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
+            {platformTables(os, platform.name)}
+          </section>
+        );
+      })}
     </div>
   );
 };

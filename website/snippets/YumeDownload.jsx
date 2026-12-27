@@ -3,7 +3,7 @@ import { YumeSite } from "/snippets/YumeSite.jsx";
 import { HomeIcon } from "/snippets/HomeIcon.jsx";
 import { DownloadTables } from "/snippets/DownloadTables.jsx";
 
-export const YumeDownload = ({ locale, copy, tables = false }) => {
+export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   const repo = "https://github.com/YumeYucca/YumeBox";
   const [os, setOS] = useState("");
   const [arch, setArch] = useState("");
@@ -110,7 +110,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     return <DownloadTables copy={copy} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]} preferNightly={nightly}
       back={basePath + "/download" + query}
-      installGuide={installGuide} openwrtGuide={openwrtGuide} />;
+      installGuide={installGuide} openwrtGuide={openwrtGuide}>{children}</DownloadTables>;
   }
 
   const labels = { apk: "APK", dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
