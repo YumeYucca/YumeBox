@@ -26,6 +26,7 @@ import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.service.core.CoreArtifacts
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import timber.log.Timber
 
@@ -33,7 +34,7 @@ import timber.log.Timber
  * Validates a profile's main `config.yaml` with the packaged mihomo shell (`libmihomo.so --test`), without applying
  * overrides or runtime patches. Used on first import so a broken main config is rejected before commit.
  *
- * This test is the gate that decides whether a subscription is importable at all.
+ * The runtime form sends the compiled configuration over stdin before changing the running core.
  */
 class ProfileConfigTester(private val artifacts: CoreArtifacts) {
     private val TAG = "ProfileConfigTester"
@@ -60,23 +61,49 @@ class ProfileConfigTester(private val artifacts: CoreArtifacts) {
             Timber.tag(TAG).i("Skip mihomo test for age-encrypted profile config")
             return Result.success(Unit)
         }
+        return validate(context, configFile.absolutePath)
+    }
 
+    fun validateRuntimeConfigOrThrow(
+        context: Context,
+        configBytes: ByteArray,
+        sensitive: Boolean,
+        root: Boolean = false,
+    ) {
+        if (artifacts.activeKernelRuntime(context) != "mihomo") return
+        check(configBytes.isNotEmpty()) { "compiled configuration is empty" }
+        validate(context, "-", configBytes, sensitive, root).getOrThrow()
+    }
+
+    private fun validate(
+        context: Context,
+        configPath: String,
+        configBytes: ByteArray? = null,
+        sensitive: Boolean = false,
+        root: Boolean = false,
+    ): Result<Unit> {
         val binary =
-            resolveCoreBinary(context)
+            (if (root) artifacts.shell(context) else resolveCoreBinary(context))
                 ?: return reject(IllegalStateException("mihomo core binary unavailable for config test"))
         val homeDir = context.runtimeHomeDir.apply { mkdirs() }
         return try {
+            val args =
+                listOf(
+                    binary.absolutePath,
+                    CoreArtifacts.LIBRARY_OPTION,
+                    artifacts.library(context).absolutePath,
+                    "--test",
+                    "--home",
+                    homeDir.absolutePath,
+                    "--config",
+                    configPath,
+                )
+            val command =
+                if (root) {
+                    listOf("su", "-c", "exec " + args.joinToString(" ") { "'" + it.replace("'", "'\\''") + "'" })
+                } else args
             val process =
-                ProcessBuilder(
-                        binary.absolutePath,
-                        CoreArtifacts.LIBRARY_OPTION,
-                        artifacts.library(context).absolutePath,
-                        "--test",
-                        "--home",
-                        homeDir.absolutePath,
-                        "--config",
-                        configFile.absolutePath,
-                    )
+                ProcessBuilder(command)
                     .directory(homeDir)
                     .redirectErrorStream(true)
                     .also { builder ->
@@ -86,6 +113,14 @@ class ProfileConfigTester(private val artifacts: CoreArtifacts) {
                         env["LD_LIBRARY_PATH"] = if (existing.isBlank()) nativeLibDir else "$nativeLibDir:$existing"
                     }
                     .start()
+            val input = configBytes?.let { bytes ->
+                FutureTask<Unit> { process.outputStream.use { it.write(bytes) } }.also { writer ->
+                    Thread(writer, "mihomo-config-test-input").apply {
+                        isDaemon = true
+                        start()
+                    }
+                }
+            }
             val output = StringBuilder()
             val drained = CountDownLatch(1)
             Thread(
@@ -96,7 +131,7 @@ class ProfileConfigTester(private val artifacts: CoreArtifacts) {
                                 while (true) {
                                     val count = input.read(buffer)
                                     if (count < 0) break
-                                    if (output.length < MAX_OUTPUT_CHARS) {
+                                    if (!sensitive && output.length < MAX_OUTPUT_CHARS) {
                                         output.append(buffer, 0, count.coerceAtMost(MAX_OUTPUT_CHARS - output.length))
                                     }
                                 }
@@ -119,11 +154,14 @@ class ProfileConfigTester(private val artifacts: CoreArtifacts) {
             }
             drained.await(1, TimeUnit.SECONDS)
             if (process.exitValue() == 0) {
+                input?.get(1, TimeUnit.SECONDS)
                 Result.success(Unit)
             } else {
-                reject(IllegalArgumentException(readableError(output.toString())))
+                val reason = if (sensitive) "compiled configuration test failed" else readableError(output.toString())
+                reject(IllegalArgumentException(reason))
             }
         } catch (error: Exception) {
+            if (sensitive) return reject(IllegalStateException("compiled configuration test failed to run"))
             Timber.tag(TAG).e(error, "mihomo config test failed to run")
             reject(
                 IllegalStateException(

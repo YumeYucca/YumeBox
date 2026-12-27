@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
@@ -50,7 +51,7 @@ func stageProviders(home string, p profile.Profile, cfg map[string]any) error {
 				return fmt.Errorf("%s.%s 格式无效", field, name)
 			}
 			kind, _ := item["type"].(string)
-			path, _ := item["path"].(string)
+			path := providerPath(item["path"])
 			file := strings.EqualFold(kind, "file")
 			if strings.EqualFold(kind, "inline") || !file && path == "" {
 				continue
@@ -82,6 +83,20 @@ func stageProviders(home string, p profile.Profile, cfg map[string]any) error {
 func providerTail(path string) string {
 	normalized := strings.TrimPrefix(filepath.ToSlash(path), "./")
 	return trimProviderContainers(normalized)
+}
+
+// Mihomo's weak string decoder formats numbers before resolving file paths.
+func providerPath(value any) string {
+	switch value := value.(type) {
+	case string:
+		return value
+	case int, int64, uint64:
+		return fmt.Sprint(value)
+	case float64:
+		return strconv.FormatFloat(value, 'E', -1, 64)
+	default:
+		return ""
+	}
 }
 
 func providerDest(home, path string) (string, error) {

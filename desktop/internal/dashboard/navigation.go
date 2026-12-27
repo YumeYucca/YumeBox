@@ -27,14 +27,15 @@ import (
 
 type navigationItem struct{ title, icon string }
 type Navigator struct {
-	Page     *ui.Signal[string]
-	Tr       func(string) string
-	Navigate func(string)
-	Hint     func(string) string
-	Toolbar  func()
-	Profiles bool // the host has a profile library
-	ShowLogs func() bool
-	Settings bool // an in-panel settings page is available on small screens
+	Page      *ui.Signal[string]
+	Tr        func(string) string
+	Navigate  func(string)
+	Hint      func(string) string
+	Toolbar   func()
+	Profiles  bool // the host has a profile library
+	Overrides bool // the host can build an override before applying it
+	ShowLogs  func() bool
+	Settings  bool // an in-panel settings page is available on small screens
 }
 
 const (
@@ -234,6 +235,8 @@ func (a *Navigator) available(page string) bool {
 	switch page {
 	case "配置":
 		return a.Profiles
+	case "覆写":
+		return a.Overrides
 	case "日志":
 		return a.ShowLogs != nil && a.ShowLogs()
 	default:
@@ -302,6 +305,9 @@ func (a *Navigator) stripMetrics(compact bool) (count int, gap, minWidth float32
 	// All available pages plus the gear, minus the current page pill.
 	count, gap = len(mainPages), 6
 	if !a.Profiles {
+		count--
+	}
+	if !a.Overrides {
 		count--
 	}
 	if !a.available("日志") {

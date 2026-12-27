@@ -102,7 +102,7 @@ jobs:
         id: core-cache
         with:
           path: openwrt/dist/bin/${{ matrix.goarch }}
-          key: openwrt-core-v1-${{ matrix.goarch }}-${{ hashFiles('desktop/go.mod', 'desktop/internal/override/*.go', 'desktop/cmd/yumebox-override/*.go', 'scripts/build.py', 'scripts/desktop/alpha.py', 'scripts/ci/openwrt_targets.py', 'desktop/resources/licenses/Mihomo.txt') }}
+          key: openwrt-core-v1-${{ matrix.goarch }}-${{ hashFiles('desktop/go.mod', 'desktop/internal/override/*.go', 'desktop/cmd/yumebox-override/*.go', 'override/mihomo.json', 'scripts/build.py', 'scripts/desktop/alpha.py', 'scripts/ci/openwrt_targets.py', 'desktop/resources/licenses/Mihomo.txt') }}
       - uses: actions/setup-go@v7.1.0
         if: steps.core-cache.outputs.cache-hit != 'true'
         with:

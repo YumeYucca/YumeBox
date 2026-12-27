@@ -68,7 +68,7 @@ class CompiledConfigPipeline(private val context: Context) {
         withContext(Dispatchers.Default) {
             val request = buildRequest(spec)
             val requestJson = PersistedJson.encodeToString(CompileRequest.serializer(), request)
-            if (spec.passthrough || !File(request.profilePath).isAgeEncryptedSource()) {
+            if (request.passthrough || !File(request.profilePath).isAgeEncryptedSource()) {
                 val result =
                     PersistedJson.decodeFromString(CompileResult.serializer(), Compiler.nativeCompile(requestJson))
                 check(result.success) { result.error ?: "override compile failed" }
@@ -97,7 +97,7 @@ class CompiledConfigPipeline(private val context: Context) {
             overrides = spec.overrideSpecs,
             outputPath = profileDir.resolve("runtime.yaml").absolutePath,
             ageSecretKey = spec.ageSecretKey,
-            passthrough = spec.passthrough,
+            passthrough = spec.passthrough || spec.overrideSpecs.isEmpty(),
         )
     }
 

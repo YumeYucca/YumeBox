@@ -3,15 +3,19 @@ import argparse
 from datetime import datetime, timezone
 from pathlib import Path
 import hashlib
+import json
 import os
 import subprocess
 import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2] / 'desktop'
-REV = '4cd419e204b2a60b1ea28399983fce9403f42951'
-SHA256 = '94e8211d50c4f718a0305d25d9c8217a6e53fb929b2530f696737aa3cb18540f'
-SIZE = 1357635
+LOCK = json.loads((ROOT.parent / 'override/mihomo.json').read_text(encoding='utf-8'))
+REV = LOCK['revision']
+SHA256 = LOCK['archiveSha256']
+SIZE = LOCK['archiveSize']
+YAML_MODULE = 'go.yaml.in/yaml/v3'
+INPUT_VERSION = REV + ' ' + LOCK['yamlVersion']
 
 
 def host_platform():
@@ -26,7 +30,7 @@ def binary_name(system):
 def is_current(output, system):
     rev_file = output / '.mihomo-alpha.rev'
     return (rev_file.is_file()
-            and rev_file.read_text(encoding='ascii').strip() == REV
+            and rev_file.read_text(encoding='ascii').strip() == INPUT_VERSION
             and (output / binary_name(system)).is_file())
 
 
@@ -64,6 +68,16 @@ def build(system=None, arch=None, dest=None, host=None, force=False, openwrt=Fal
             timestamp = source.next().mtime
             source.extractall(tmp_path, filter='data')
         path = tmp_path / ('mihomo-' + REV)
+        host_env = dict(os.environ, GOOS=host[0], GOARCH=host[1], CGO_ENABLED='0')
+        subprocess.run(['go', 'run', './internal/genschema', '-check', path / 'config/config.go'],
+                       cwd=ROOT.parent / 'override/yaml', env=host_env, check=True)
+        yaml_dependency = f"{YAML_MODULE}@{LOCK['yamlVersion']}"
+        subprocess.run(['go', 'mod', 'edit', '-require=' + yaml_dependency], cwd=path, env=env, check=True)
+        subprocess.run(['go', 'mod', 'download', yaml_dependency], cwd=path, env=env, check=True)
+        selected = subprocess.check_output(['go', 'list', '-mod=readonly', '-m', YAML_MODULE],
+                                           cwd=path, env=env, text=True).strip()
+        if selected != f"{YAML_MODULE} {LOCK['yamlVersion']}":
+            raise ValueError(f'Unexpected Mihomo YAML module: {selected}')
         staged = tmp_path / 'output'
         staged.mkdir()
         name = binary_name(system)
@@ -81,7 +95,7 @@ def build(system=None, arch=None, dest=None, host=None, force=False, openwrt=Fal
         if (system, arch) == tuple(host):
             subprocess.run([str(staged / name), '-v'], check=True)
         os.replace(staged / name, binary)
-        (output / '.mihomo-alpha.rev').write_text(REV + '\n', encoding='ascii')
+        (output / '.mihomo-alpha.rev').write_text(INPUT_VERSION + '\n', encoding='ascii')
         return binary
 
 

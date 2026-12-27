@@ -19,7 +19,6 @@ package pages
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -502,7 +501,6 @@ func TestRouterProfileLibrary(t *testing.T) {
 
 func TestPanelNavigationAndManagement(t *testing.T) {
 	var login atomic.Int32
-	var applied atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/version", "/dns/query":
@@ -510,15 +508,8 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 			http.NotFound(w, r)
 		case "/configs":
 			if r.Method == http.MethodPut {
-				var request struct{ Payload string }
-				if err := json.NewDecoder(r.Body).Decode(&request); err != nil ||
-					request.Payload != "rules:\n    - MATCH,DIRECT\nmode: global\n" || r.URL.Query().Get("force") != "true" {
-					t.Errorf("unexpected override reload: %+v, %v", request, err)
-					w.WriteHeader(400)
-					return
-				}
-				applied.Store(true)
-				w.WriteHeader(204)
+				t.Error("navigation unexpectedly reloaded the controller configuration")
+				w.WriteHeader(http.StatusMethodNotAllowed)
 				return
 			}
 			login.Add(1)
@@ -572,19 +563,14 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	click("代理")
 	v.Advance(time.Second)
 	awaitPanelText(t, v, "当前配置没有代理组")
-	// The arrows must also skip the router-only library.
-	click("覆写")
-	v.Advance(time.Second)
-	awaitPanelText(t, v, "原始配置 YAML")
-	click("覆写 YAML")
-	v.Type("mode: global")
-	click("原始配置 YAML")
-	v.Type("rules: [\"MATCH,DIRECT\"]")
-	click("应用覆写")
-	awaitPanelText(t, v, "覆写已应用")
-	if !applied.Load() {
-		t.Fatal("no override reload reached the controller")
+	// An ordinary Mihomo connection exposes neither management tab.
+	for _, label := range []string{"配置", "覆写"} {
+		if _, ok := v.Find(label); ok {
+			t.Fatalf("standalone Web exposed a management tab: %s", label)
+		}
 	}
+	click("资源")
+	v.Advance(time.Second)
 	click("代理")
 	v.Advance(time.Second)
 	click("代理")
@@ -605,7 +591,7 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	}
 	click("断开")
 	awaitPanelText(t, v, "连接控制器")
-	if login.Load() != 2 {
+	if login.Load() != 1 {
 		t.Fatalf("reads=%d", login.Load())
 	}
 	click("连接控制器")

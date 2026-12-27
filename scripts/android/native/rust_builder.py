@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import shutil
 
 from .command import command_failure, execute_command
@@ -14,7 +15,8 @@ class RustBuilder:
         self.config = config
         self.ndk_tools = ndk_tools
         self.root = config.project_root
-        self.source_dir = self.root / "lib/native/rust"
+        self.source_dir = self.root.parent / "override/rust"
+        self.target_dir = Path(os.environ.get("CARGO_TARGET_DIR") or self.source_dir / "target").resolve()
         self.output_dir = self.root / "build/native/rust"
 
     def build_all(self) -> None:
@@ -40,8 +42,8 @@ class RustBuilder:
         toolchain = os.environ.get("RUSTUP_TOOLCHAIN", "nightly")
         result = execute_command(
             [
-                "cargo", "ndk", "-t", abi, "rustc", "--release", "--lib",
-                "--crate-type", "staticlib", "--target-dir", str(self.source_dir / "target"),
+                "cargo", "ndk", "-t", abi, "rustc", "--release", "--locked", "--lib",
+                "--crate-type", "staticlib", "--target-dir", str(self.target_dir),
             ],
             working_dir=self.source_dir,
             environment={
@@ -60,7 +62,7 @@ class RustBuilder:
 
         # Android supports Go c-shared but not c-archive. Let Go do the final link
         # and retain Rust's JNI entry points, which have no callers in the Go code.
-        archive = self.source_dir / "target/aarch64-linux-android/release/liboverride.a"
+        archive = self.target_dir / "aarch64-linux-android/release/liboverride.a"
         exports = self.source_dir / "override.map"
         link_flags = (
             "-Wl,-soname,liboverride.so,-z,nodelete,-z,defs,--gc-sections "
@@ -77,7 +79,7 @@ class RustBuilder:
                 "-ldflags", f"-s -w '-extldflags={link_flags}'",
                 "-o", str(source_lib), "./cmd/yaml",
             ],
-            working_dir=self.root / "lib/native/yaml",
+            working_dir=self.source_dir.parent / "yaml",
             environment={
                 "CGO_ENABLED": "1",
                 "GOOS": "android",

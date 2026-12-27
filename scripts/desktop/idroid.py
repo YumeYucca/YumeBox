@@ -27,7 +27,8 @@ def verify_bundle(app, arch, config):
             info['CFBundleShortVersionString'] != config['version']):
         raise ValueError(f'Incorrect bundle version: {app}')
     cpu = {'amd64': 0x01000007, 'arm64': 0x0100000c}[arch]
-    for path in ('MacOS/YumeBox', 'Resources/mihomo-alpha', 'Resources/yumebox-network'):
+    for path in ('MacOS/YumeBox', 'Resources/mihomo-alpha', 'Resources/yumebox-network',
+                 'Resources/override', 'Resources/profile-yaml'):
         binary = contents / path
         with binary.open('rb') as stream:
             if stream.read(8) != struct.pack('<II', 0xfeedfacf, cpu) or not os.access(binary, os.X_OK):
@@ -38,7 +39,7 @@ def verify_bundle(app, arch, config):
 def package_macos(app: Path, arch, config, revision):
     folder = app.parent
     stem = f"{config['slug']}-{revision}"
-    for helper in ('mihomo-alpha', 'yumebox-network'):
+    for helper in ('mihomo-alpha', 'yumebox-network', 'override', 'profile-yaml'):
         subprocess.run(['rcodesign', 'sign', app / 'Contents/Resources' / helper], check=True)
     subprocess.run(['rcodesign', 'sign', app], check=True)
     verify_bundle(app, arch, config)

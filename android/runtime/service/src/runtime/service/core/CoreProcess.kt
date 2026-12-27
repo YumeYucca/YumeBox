@@ -37,6 +37,7 @@ import com.github.yumeyucca.yumebox.core.runtime.runtimeHomeDir
 import com.github.yumeyucca.yumebox.runtime.service.session.RuntimeProfile
 import com.github.yumeyucca.yumebox.runtime.api.CoreApi
 import com.github.yumeyucca.yumebox.runtime.api.RuntimeOwner
+import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileConfigTester
 import com.github.yumeyucca.yumebox.runtime.service.profile.fileProviderPaths
 import com.github.yumeyucca.yumebox.runtime.service.util.SocketOwnerResolver
 import com.github.yumeyucca.yumebox.runtime.service.util.awaitProcessGone
@@ -232,6 +233,7 @@ class CoreProcess(
      */
     fun startVpn(
         config: RuntimeProfile,
+        configBytes: ByteArray,
         profileDir: String,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
         passthrough: Boolean = false,
@@ -242,7 +244,7 @@ class CoreProcess(
         }
         reapBeforeLaunch()
         val tunnel = openTunnel()
-        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, profileDir, controlChannel, passthrough)
+        launchVpn(tunnel.fd, tunnel.gateway, tunnel.dns, config, configBytes, profileDir, controlChannel, passthrough)
     }
 
     private fun launchVpn(
@@ -250,6 +252,7 @@ class CoreProcess(
         gateway: String,
         dns: String,
         config: RuntimeProfile,
+        bytes: ByteArray,
         profileDir: String,
         controlChannel: ControlChannel,
         passthrough: Boolean,
@@ -268,7 +271,6 @@ class CoreProcess(
                     kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
                 )
 
-            val bytes = config.launchBytes(profileDir, passthrough)
             val tunOptions = if (dns.isEmpty()) emptyArray() else arrayOf("--dns", dns)
             val args =
                 arrayOf(
@@ -545,19 +547,24 @@ class CoreProcess(
         config: RuntimeProfile,
         profileUuid: String,
         managedTun: String?,
+        sensitive: Boolean,
         controlChannel: ControlChannel = ControlChannel.IpcFirst,
         passthrough: Boolean = false,
     ): CoreEndpoint = withLifecycleLock {
         check(artifacts.activeKernelShellAbi(context) >= 3) {
             "Update the kernel to use profile-owned configuration"
         }
+        val profileDir = context.importedDir.resolve(profileUuid)
+        val configBytes = config.launchBytes(profileDir.absolutePath, passthrough)
+        ProfileConfigTester(artifacts).validateRuntimeConfigOrThrow(context, configBytes, sensitive, root = true)
         reapBeforeLaunch()
-        launchRoot(mode, config, profileUuid, managedTun, controlChannel, passthrough)
+        launchRoot(mode, config, configBytes, profileUuid, managedTun, controlChannel, passthrough)
     }
 
     private fun launchRoot(
         mode: String,
         config: RuntimeProfile,
+        configBytes: ByteArray,
         profileUuid: String,
         managedTun: String?,
         controlChannel: ControlChannel,
@@ -577,7 +584,6 @@ class CoreProcess(
                 kernelRuntime = if (passthrough) artifacts.activeKernelRuntime(context) else "mihomo",
             )
 
-        val configBytes = config.launchBytes(profileDir.absolutePath, passthrough)
         File(home, LEGACY_ROOT_CONFIG).delete()
         val fifo = File(home, ROOT_CONFIG_PIPE).apply { delete() }
         Os.mkfifo(fifo.absolutePath, ROOT_PIPE_MODE)

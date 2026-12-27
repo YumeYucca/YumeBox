@@ -42,6 +42,8 @@ func newPanelLanguage(system, saved string) panelLanguage {
 
 // Non-browser hosts (including the panel test harness) use the source language.
 var browserLanguage = func(string) panelLanguage { return newPanelLanguage("Zh", "") }
+var panelPref = func(platform, key string) string { return "" }
+var savePanelPref = func(platform, key, value string) bool { return false }
 
 func (l panelLanguage) code() string {
 	if code := l.choice.Peek(); code != "System" {

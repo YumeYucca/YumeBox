@@ -387,7 +387,6 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 		view.Profiles = func() dashboard.Profiles { return router.profiles(pal, tr) }
 		view.Offline = func(page string) { router.offline(pal, page, configure) }
 	} else {
-		view.Overrides = webOverridePage(pal, tr, confirmed.Get, busy)
 		var empty dashboard.EmptyStates
 		view.Offline = func(page string) {
 			empty.Fill(pal, pal.Card, page, dashboard.EmptySceneOffline, tr("未连接"), "", func() ui.Element {

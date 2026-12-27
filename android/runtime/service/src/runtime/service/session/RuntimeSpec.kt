@@ -93,10 +93,11 @@ class RuntimeProfile(val yaml: String) {
     )
 }
 
-/** A spec together with its one compile result; everything downstream reuses this YAML. */
+/** The compiled document and the exact bytes validated for launch. */
 class LoadedRuntime(
     val spec: RuntimeSpec,
     val config: RuntimeProfile,
+    val configBytes: ByteArray,
 )
 
 /** Only the document goes to the editor. The launch spec also contains the age identity. */

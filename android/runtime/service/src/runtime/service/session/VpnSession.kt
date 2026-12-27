@@ -30,13 +30,14 @@ import com.github.yumeyucca.yumebox.runtime.service.core.CoreProcess
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonProbe
 import com.github.yumeyucca.yumebox.runtime.service.core.RootDaemonState
 import com.github.yumeyucca.yumebox.runtime.service.log.RuntimeLog
+import com.github.yumeyucca.yumebox.runtime.service.profile.ProfileConfigTester
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The VPN data plane of one `TunService` instance: one compile per start/reload, one fork, then a `/group` readiness
- * probe. Callers serialize all calls; cancellation aborts between the blocking steps.
+ * The VPN data plane of one `TunService` instance. Compile and validate the profile before launch, then probe
+ * the controller. Callers serialize all calls.
  */
 internal class VpnSession(
     service: VpnService,
@@ -48,6 +49,7 @@ internal class VpnSession(
 ) {
     private val context = service.appContextOrSelf
     private val pipeline = CompiledConfigPipeline(context)
+    private val configTester = ProfileConfigTester(artifacts)
     private val transport = VpnTunTransport(service, settings, artifacts, components, rootDaemonState, rootDaemonProbe)
     private val log = RuntimeLog.writer(context, RuntimeLog.Source.LocalTun)
 
@@ -76,7 +78,13 @@ internal class VpnSession(
                 "ebpf" -> error("An eBPF listener requires eBPF mode")
             }
         }
-        return LoadedRuntime(spec, config)
+        val bytes =
+            withContext(Dispatchers.IO) {
+                config.launchBytes(spec.profileDir, spec.passthrough).also { payload ->
+                    configTester.validateRuntimeConfigOrThrow(context, payload, sensitive = spec.ageSecretKey != null)
+                }
+            }
+        return LoadedRuntime(spec, config, bytes)
     }
 
     /**
@@ -85,11 +93,6 @@ internal class VpnSession(
      */
     suspend fun reload(spec: RuntimeSpec) {
         val previous = checkNotNull(loaded) { "runtime not started" }
-        if (spec.passthrough && !previous.spec.passthrough) {
-            withContext(Dispatchers.IO) { transport.stop() }
-            loaded = null
-            return start(spec)
-        }
         log.i(RuntimeLog.Type.Reload, "begin profile=${spec.profileName}")
         val runtime =
             try {
@@ -100,6 +103,11 @@ internal class VpnSession(
                 log.e(RuntimeLog.Type.Reload, "rejected; previous config still running", error)
                 throw ReloadRejectedException(previous.spec, error)
             }
+        if (spec.passthrough && !previous.spec.passthrough) {
+            withContext(Dispatchers.IO) { transport.stop() }
+            loaded = null
+            return launch(runtime)
+        }
         try {
             launch(runtime)
         } catch (error: CancellationException) {

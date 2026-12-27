@@ -19,15 +19,47 @@ package config
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/metacubex/age"
 )
+
+func TestSharedOverrideIsValidatedWithPlatformFields(t *testing.T) {
+	assets := os.Getenv("YUMEBOX_TEST_CORE_DIR")
+	if assets == "" {
+		t.Skip("set YUMEBOX_TEST_CORE_DIR to packaged core and override tools")
+	}
+	c := New(t.TempDir(), assets)
+	profile := model.Profile{
+		ID:      "9f0b4b3a-7fa2-4629-909e-047539514f93",
+		Content: []byte("mode: direct\nmixed-port: 7787\nrules: ['MATCH,DIRECT']\n"),
+	}
+	settings := model.Defaults()
+	settings.Network = model.CoreOnly
+	settings.DefaultOverride = "mode: rule\nmixed-port: 7788\nrules-end: ['DOMAIN,example.invalid,DIRECT']\n"
+	settings.Overrides.Port = true
+	settings.Port = 7789
+	spec, err := c.Compile(context.Background(), profile, "", settings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(spec.Config)
+	if spec.State.Port != 7789 || !strings.Contains(text, "mode: rule") ||
+		!strings.Contains(text, "DOMAIN,example.invalid,DIRECT") {
+		t.Fatalf("unexpected compiled configuration: %s", text)
+	}
+	settings.DefaultOverride = "mode: invalid\n"
+	if _, err := c.Compile(context.Background(), profile, "", settings, nil); err == nil {
+		t.Fatal("installed core accepted an invalid compiled configuration")
+	}
+}
 
 func TestSourceBytesSurviveCompilation(t *testing.T) {
 	const yaml = "\xef\xbb\xbf# 原文\r\n---\r\nmode: 'rule'  # keep\r\nsecret: 00123\r\nrules: &rs ['MATCH,DIRECT']"
