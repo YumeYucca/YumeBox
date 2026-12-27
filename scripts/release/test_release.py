@@ -295,7 +295,7 @@ class RollingNightlyTest(unittest.TestCase):
         else:
             self.fail(path)
 
-    def roll(self, count, scope, run=None):
+    def roll(self, count, scope, run=None, website_catalog=None):
         commit = f'{count:08x}' + '0' * 32
         v = ci_version('nightly', count, commit)
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_RUN_ID=str(run or count),
@@ -309,7 +309,7 @@ class RollingNightlyTest(unittest.TestCase):
                 manifest = android_manifest(folder, v, scope, 'owner/repo', commit, '')
                 (folder / 'latest.json').write_text(json.dumps(manifest))
             checksums(folder, names, folder / 'SHA256SUMS')
-            notify = nightly.publish(folder, v, scope, commit, 'owner/repo')
+            notify = nightly.publish(folder, v, scope, commit, 'owner/repo', website_catalog=website_catalog)
         expected = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items() if name != 'SHA256SUMS'}
         self.assertEqual({name: sha for sha, name in (line.split('  ') for line in
                           self.files['SHA256SUMS'].decode().splitlines())}, expected)
@@ -441,6 +441,25 @@ class RollingNightlyTest(unittest.TestCase):
         self.roll(3, 'desktop')
         self.assertFalse(legacy_by_group['desktop'] & self.files.keys())
         self.assertTrue(nightly.ready_for_increment())
+
+    def test_website_catalog_uses_all_active_build_groups_after_an_incremental_release(self):
+        self.roll(1, 'all')
+        before = nightly.managed_builds(self.release)
+        previous, = before['android']['downloads']
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'catalog.json'
+            self.roll(2, 'android', website_catalog=path)
+            manifest = json.loads(path.read_text(encoding='utf8'))
+
+        self.assertEqual(manifest['tag'], 'pre-release')
+        self.assertIn(previous, self.files)
+        expected = set(before['desktop']['downloads']) | set(before['pages']['downloads'])
+        android, = manifest['packages']['android']
+        checked = apk_name(ci_version('nightly', 2, '00000002' + '0' * 32))
+        expected.add(checked)
+        self.assertEqual(android['href'], f'https://github.com/owner/repo/releases/download/pre-release/{checked}')
+        self.assertEqual({item['name']: item['size'] for files in manifest['packages'].values() for item in files},
+                         {name: len(self.files[name]) for name in expected})
 
     def test_previous_apk_survives_until_the_next_android_roll(self):
         self.roll(1, 'all')

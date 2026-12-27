@@ -14,6 +14,8 @@ on:
         value: ${{ jobs.publish.outputs.web_index_sha256 }}
       linux_site:
         value: ${{ jobs.publish.outputs.linux_site }}
+      download_catalog:
+        value: ${{ jobs.publish.outputs.download_catalog }}
 
 permissions:
   contents: write
@@ -29,6 +31,7 @@ jobs:
       downloads: ${{ steps.downloads.outputs.hashes }}
       web_index_sha256: ${{ steps.site.outputs.web_index_sha256 }}
       linux_site: ${{ steps.site.outputs.linux_site }}
+      download_catalog: ${{ steps.catalog.outputs.artifact-id }}
     env:
       YUME_VERSION: ${{ inputs.version }}
       CHANNEL: ${{ fromJSON(inputs.version).channel }}
@@ -213,6 +216,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/publish.sh
+      - uses: actions/upload-artifact@v7.0.2
+        id: catalog
+        if: github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != ''
+        with:
+          name: website-stable-catalog
+          path: publish/download-manifest.json
+          if-no-files-found: error
+          retention-days: 7
 
   # A CDN delay must be retryable without rebuilding or replacing a published tag.
   verify:

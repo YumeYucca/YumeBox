@@ -1,0 +1,26 @@
+name: Publish download catalog
+description: Copy a verified release inventory into the downloads repository.
+inputs:
+  repository:
+    description: Downloads repository (owner/name)
+    required: true
+  token:
+    description: Token with contents write access to the downloads repository only
+    required: true
+  manifest:
+    description: Path to the exported catalog
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7.0.1
+      with:
+        repository: ${{ inputs.repository }}
+        token: ${{ inputs.token }}
+        ref: main
+        path: .download-catalog-repo
+        fetch-depth: 0
+    - shell: bash
+      env:
+        MANIFEST: ${{ inputs.manifest }}
+      run: bash "$GITHUB_ACTION_PATH/publish.sh" "$MANIFEST" .download-catalog-repo

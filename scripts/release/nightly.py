@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 
-from assets import NIGHTLY_TAG, check_files, digest, download_targets, release_files, release_groups
+from assets import NIGHTLY_TAG, check_files, digest, download_manifest, download_targets, release_files, release_groups
 from plan import NIGHTLY_WARNING, checksum_links, download_links
 from version import resolve
 
@@ -195,7 +195,7 @@ def stage(folder, release_id, changed, expected, sums):
     return {name: staged[name + '.next'] for name in pointers}
 
 
-def publish(folder, version, scope, commit, repo):
+def publish(folder, version, scope, commit, repo, *, website_catalog=None):
     if version['channel'] != 'nightly' or version['suffix'] != 'n.' + commit[:8]:
         raise ValueError('Expected a Nightly build of the checked-out commit')
     names = release_files(version, scope)
@@ -227,6 +227,10 @@ def publish(folder, version, scope, commit, repo):
     builds.update(changed)
     if not complete(builds):
         raise ValueError('Incomplete Nightly inventory; a newer full build is required')
+    if website_catalog is not None:
+        if any('downloads' not in builds[group] for group in PLATFORMS):
+            raise ValueError('Rerun Nightly with all platforms to export the website catalog')
+        downloads = {name: target for group in PLATFORMS for name, target in builds[group]['downloads'].items()}
     expected, sums = inventory(builds)
     # On a same-commit retry the version gate keeps the original files. Restore
     # missing ones only from byte-identical inputs, never downgrade newer groups.
@@ -273,7 +277,11 @@ def publish(folder, version, scope, commit, repo):
             raise ValueError('Published Android manifest differs from the verified asset')
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as summary:
             print(f'Legacy Android 302: `/releases/nightly/latest.json` → `{url}`', file=summary)
-    reconcile(assets(release_id), expected)
+    published = assets(release_id)
+    reconcile(published, expected)
+    if website_catalog is not None:
+        catalog = download_manifest(repo, NIGHTLY_TAG, downloads, {name: published[name]['size'] for name in downloads})
+        website_catalog.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
     # Recover notifications on a failed job retry, never on a later run of the same commit.
     notify = {group for group, build in builds.items() if group in ('android', 'desktop')
               and build['run'] == os.environ['GITHUB_RUN_ID']
@@ -282,7 +290,9 @@ def publish(folder, version, scope, commit, repo):
 
 
 if __name__ == '__main__':
+    catalog = os.environ.get('DOWNLOAD_CATALOG_PATH')
     scope = publish(Path('publish'), json.loads(os.environ['YUME_VERSION']), os.environ['BUILD_SCOPE'],
-                    os.environ['GITHUB_SHA'], os.environ['GITHUB_REPOSITORY'])
+                    os.environ['GITHUB_SHA'], os.environ['GITHUB_REPOSITORY'],
+                    website_catalog=Path(catalog) if catalog else None)
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as output:
         print(f'notify_scope={scope}', file=output)

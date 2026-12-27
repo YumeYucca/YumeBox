@@ -70,7 +70,14 @@ jobs:
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
+          DOWNLOAD_CATALOG_PATH: ${{ vars.DOWNLOAD_CATALOG_REPO != '' && 'website-nightly-catalog.json' || '' }}
         run: python3 scripts/release/nightly.py
+      - uses: ./.github/actions/publish-download-catalog
+        if: vars.DOWNLOAD_CATALOG_REPO != ''
+        with:
+          repository: ${{ vars.DOWNLOAD_CATALOG_REPO }}
+          token: ${{ secrets.DOWNLOAD_CATALOG_TOKEN }}
+          manifest: website-nightly-catalog.json
 
   download-index:
     needs: release
