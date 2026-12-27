@@ -77,8 +77,12 @@ func (a *workspace) mode(mode string) {
 }
 
 func (a *workspace) navigate(page string) {
-	if page == "设置" {
-		a.after(0, func() { a.openSettings("") })
+	if page == "设置" || page == "关于" {
+		target := ""
+		if page == "关于" {
+			target = "about"
+		}
+		a.after(0, func() { a.openSettings(target) })
 		return
 	}
 	page = mainPages[mainPageIndex(page)]

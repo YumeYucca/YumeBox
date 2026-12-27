@@ -29,6 +29,7 @@ import (
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -84,6 +85,46 @@ func TestRouterLanguages(t *testing.T) {
 	}
 	if reads != 1 {
 		t.Fatalf("language changes triggered %d status reads", reads)
+	}
+}
+
+func TestOfflineAbout(t *testing.T) {
+	const version = "1.2.3-n.abcdef12 (12345)"
+	defer mygo.App.SetVersion(mygo.App.Version())
+	defer mygo.App.SetName(mygo.App.Name())
+	mygo.App.SetVersion(version)
+	for _, platform := range []string{"Web", "OpenWrt"} {
+		t.Run(platform, func(t *testing.T) {
+			var host *Router
+			initial := "设置"
+			if platform == "OpenWrt" {
+				initial = "首页"
+				host = &Router{Call: func(_ string, _ Settings, done func(*RouterStatus, bool)) {
+					done(&RouterStatus{Writable: true}, false)
+				}}
+			}
+			name := "YumeBox · " + platform
+			mygo.App.SetName(name)
+			l := newPanelLanguage("Zh", "System")
+			v := ui.NewTester(func() { pageWithLanguage(platform, "", host, l) }, 320, 720)
+			defer v.Close()
+			panelClick(t, v, initial)
+			v.Advance(time.Second)
+			panelClick(t, v, "关于")
+			for _, code := range panelLanguages[1:] {
+				l.choice.Set(code)
+				for _, width := range []float32{320, 390, 500, 1280} {
+					v.Resize(width, 720)
+					v.Advance(time.Second)
+					for _, label := range []string{name, locale.Text(code, "版本") + " " + version, locale.Text(code, "源代码"), "GitHub Issues"} {
+						box, ok := v.Find(label)
+						if !ok || box.X < 9 || box.X+box.W > width-9 || box.Y+box.H > 720 {
+							t.Fatalf("%s at %.0f: %s not visible: %+v, texts %v", code, width, label, box, v.Texts())
+						}
+					}
+				}
+			}
+		})
 	}
 }
 

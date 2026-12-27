@@ -32,10 +32,17 @@ def digest(data):
     return base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
 
 
+def version_label(version):
+    return f"{version['name']} ({version['code']})"
+
+
 def validate(site):
     html = (site / 'index.html').read_text(encoding='utf8')
     wasm, = site.glob('*.wasm')
-    if (wasm.name not in html or hashlib.sha256(wasm.read_bytes()).hexdigest()[:12] != wasm.name.split('.')[-2]
+    binary = wasm.read_bytes()
+    if version_label(current()).encode() not in binary:
+        raise ValueError('Dashboard version does not match this build')
+    if (wasm.name not in html or hashlib.sha256(binary).hexdigest()[:12] != wasm.name.split('.')[-2]
             or 'instantiateStreaming(response' not in html or 'window.yumeboxDrawInstances =' not in html):
         raise ValueError('Invalid WASM loader or digest')
     manifest = json.loads(html.split('window.yumeboxAssets = ', 1)[1].split('\n', 1)[0])
@@ -205,11 +212,16 @@ def build(target):
     from geo import prepare_browser_asn
 
     asn = prepare_browser_asn()
+    version = current()
     env = os.environ.copy()
     env['GOFLAGS'] = (env.get('GOFLAGS', '') + ' -tags=yumebox_assets').strip()
+    # MyGo's web target omits the native package metadata from the WASM binary.
+    label = version_label(version)
+    flags = f"-X 'github.com/YumeYucca/YumeBox/desktop/pages.buildVersion={label}'"
+    env['MYGO_LDFLAGS'] = (env.get('MYGO_LDFLAGS', '') + ' ' + flags).strip()
     with tempfile.TemporaryDirectory(prefix='yb-web-') as work:
         mod = browser_module(Path(work))
         env['GOFLAGS'] += ' "-modfile=' + mod.as_posix() + '"'
-        subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
+        subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', version['base']],
                        cwd=ROOT / target, env=env, check=True)
     package(ROOT / target / 'dist/web', asn, standalone=target == 'webpage')

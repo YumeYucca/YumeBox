@@ -32,10 +32,15 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// scripts/dashboard.py links the same version name and code as the native app.
+var buildVersion = "dev"
+
 func Run(platform, endpoint string, management *Router) {
+	mygo.App.SetName("YumeBox · " + platform)
+	mygo.App.SetVersion(buildVersion)
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
-			Title:   "YumeBox · " + platform,
+			Title:   mygo.App.Name(),
 			Content: ui.View(func() { page(platform, endpoint, management) }),
 		})
 	})

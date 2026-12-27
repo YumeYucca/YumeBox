@@ -311,12 +311,20 @@ func (a *workspace) controllerPage(pal *palette) {
 const projectURL = "https://github.com/YumeYucca/YumeBox"
 
 func (a *workspace) settingsAboutPage(pal *palette) {
+	aboutPage(pal, a.tr, func() string {
+		// The first call starts the background version probe.
+		_ = a.clock.Get()
+		return a.kernels.Label(a.cfg.Get().Kernel)
+	})
+}
+
+func aboutPage(pal *palette, tr func(string) string, kernel func() string) {
 	name := mygo.App.Name()
 	version := mygo.App.Version()
 	open := func(url string) func() {
 		return func() {
 			if err := mygo.Shell.OpenExternal(url); err != nil {
-				a.settings.toast.Set(err.Error())
+				ui.Current().Toast(err.Error())
 			}
 		}
 	}
@@ -326,19 +334,17 @@ func (a *workspace) settingsAboutPage(pal *palette) {
 		ui.Image(icon).Fit(ui.Contain).Style(s.Width(84), s.Height(84), s.NoShrink(true))
 		ui.Column().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
 			ui.Text(name).Style(s.FontSize(fontPx(22)), s.FontWeight(650), s.TextColor(pal.text))
-			ui.Text(a.tr("版本")+" "+version).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.TextAlign(s.Center))
+			ui.Text(tr("版本")+" "+version).Selectable().Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.TextAlign(s.Center), s.MaxWidth(s.Fill))
 		})
 	})
 	settingsGroup(pal, "", "", func() {
-		settingRow(pal, a.tr("内核"), "", func() {
-			ui.Text(func() string {
-				// The first call starts the background version probe.
-				_ = a.clock.Get()
-				return a.kernels.Label(a.cfg.Get().Kernel)
-			}).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 6))
-		})
+		if kernel != nil {
+			settingRow(pal, tr("内核"), "", func() {
+				ui.Text(kernel).Style(s.FontSize(fontPx(13)), s.TextColor(pal.textMuted), s.Padding(4, 6))
+			})
+		}
 		showLicense := ui.NewSignal(false)
-		fontLicense := a.tr("内置字体许可")
+		fontLicense := tr("内置字体许可")
 		settingRow(pal, fontLicense, "", func() {
 			ui.ButtonBase().Key("about-font").Label(fontLicense + " · " + model.DefaultFont).Style(link).Children(func() {
 				ui.Text(model.DefaultFont).Style(s.FontSize(fontPx(13)), s.FontWeight(500))
@@ -362,7 +368,7 @@ func (a *workspace) settingsAboutPage(pal *palette) {
 			{"source", "源代码", "GitHub", projectURL},
 			{"issues", "反馈问题", "GitHub Issues", projectURL + "/issues"},
 		} {
-			title := a.tr(item.title)
+			title := tr(item.title)
 			settingRow(pal, title, "", func() {
 				ui.ButtonBase().Key("about-" + item.key).Label(title + " · " + item.value).Tooltip(item.url).Style(link).Children(func() {
 					ui.Text(item.value).Style(s.FontSize(fontPx(13)), s.FontWeight(500))

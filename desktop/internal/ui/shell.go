@@ -165,7 +165,7 @@ func (d *Dashboard) body(pal *palette, a *workspace, selected *Signal[*panel.Rul
 	if a != nil {
 		scrolls, location = &a.scrolls, a.dashboardLocation
 	}
-	pageBody(pageMaxWidth, location, dashboardBackward, func(loc dashboardLocation) {
+	pageBody(pageMaxWidth, location, d.dashboardBackward, func(loc dashboardLocation) {
 		if a != nil && a.monitorPage(pal, loc, selected) {
 			return
 		}
@@ -177,8 +177,12 @@ func (d *Dashboard) body(pal *palette, a *workspace, selected *Signal[*panel.Rul
 			profiles.Width = dashboard.ContentWidth
 			profiles.Scroll = func(render func()) { scrollArea("profiles", scrolls.forPage("profiles"), render) }
 			profiles.Render(dashboard.Colors(pal.dark))
-		case d.Offline != nil && loc.page != "设置":
-			d.Offline(loc.page)
+		case loc.page == "关于":
+			scrollArea("about", scrolls.forPage("about"), func() {
+				ui.Column().Style(style.MaxWidth(settingsMaxWidth), style.Width(style.Fill), style.AlignSelf(style.Center), style.Gap(22), style.PaddingTop(16)).Children(func() {
+					aboutPage(pal, d.Tr, nil)
+				})
+			})
 		case loc.page == "设置" && d.Settings != nil:
 			ui.DynamicOn(func() bool {
 				return d.SettingsRight != nil && browserColumnsFit(dashboard.PaneWidth())
@@ -206,6 +210,8 @@ func (d *Dashboard) body(pal *palette, a *workspace, selected *Signal[*panel.Rul
 					column("settings-right", d.SettingsRight)
 				})
 			})
+		case d.Offline != nil:
+			d.Offline(loc.page)
 		}
 	})
 }
@@ -241,13 +247,17 @@ type dashboardLocation struct {
 	tab  int
 }
 
-func dashboardBackward(next, prev dashboardLocation) bool {
+func (d *Dashboard) dashboardBackward(next, prev dashboardLocation) bool {
 	if next.page == prev.page {
 		return next.tab < prev.tab
 	}
 	// Preserve the arrow's direction when stepping across the ends of the list.
+	count := len(mainPages)
+	if d.Settings == nil {
+		count = dashboard.NativePageCount
+	}
 	delta := mainPageIndex(next.page) - mainPageIndex(prev.page)
-	return delta == len(mainPages)-1 || (delta < 0 && delta != 1-len(mainPages))
+	return delta == count-1 || (delta < 0 && delta != 1-count)
 }
 
 func (a *workspace) dashboardLocation() dashboardLocation {
