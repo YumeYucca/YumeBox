@@ -3,9 +3,8 @@ import json
 import os
 import sys
 
-# Use a common CPU baseline within each family. Go's ARM port needs ARMv5+.
-# The 32-bit PowerPC, big-endian ARM and POWER8-incompatible e5500 SDKs
-# have no compatible upstream Go target.
+# Only use CPU baselines published in MetaCubeX/mihomo Linux releases.
+# OpenWrt's MIPS64 targets use softfloat, but upstream only ships hardfloat.
 CORES = {
     'amd64': ('amd64', 'GOAMD64=v1', ['x86_64']),
     '386': ('386', 'GO386=softfloat', ['i386_pentium-mmx', 'i386_pentium4']),
@@ -19,8 +18,6 @@ CORES = {
     'mips': ('mips', 'GOMIPS=softfloat', ['mips_24kc', 'mips_4kec', 'mips_mips32']),
     'mipsle': ('mipsle', 'GOMIPS=softfloat', [
         'mipsel_24kc', 'mipsel_24kc_24kf', 'mipsel_74kc', 'mipsel_mips32']),
-    'mips64': ('mips64', 'GOMIPS64=softfloat', ['mips64_mips64r2', 'mips64_octeonplus']),
-    'mips64le': ('mips64le', 'GOMIPS64=softfloat', ['mips64el_mips64r2']),
     'loong64': ('loong64', '', ['loongarch64_generic']),
     'riscv64': ('riscv64', 'GORISCV64=rva20u64', ['riscv64_riscv64', 'riscv64_generic']),
 }

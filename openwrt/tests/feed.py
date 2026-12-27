@@ -1,4 +1,5 @@
 """Exercise the complete OpenWrt archive/installer contract without any secrets."""
+from collections import Counter
 from contextlib import chdir
 import gzip
 import hashlib
@@ -79,7 +80,9 @@ class FeedTest(unittest.TestCase):
     def test_matrix(self):
         pairs = {(r['series'], r['arch']) for r in ROWS}
         self.assertEqual(len(pairs), len(ROWS))
-        self.assertEqual(len(ROWS), 91)
+        self.assertEqual(Counter(series for series, _ in pairs), {'24.10': 28, '25.12': 27, 'SNAPSHOT': 27})
+        self.assertEqual(len({arch for _, arch in pairs}), 29)
+        self.assertFalse(any(arch.startswith('mips64') for _, arch in pairs))
         self.assertEqual(len(list(targets(False))), 10)
         self.assertIn(('25.12', 'aarch64_cortex-a53'), pairs)
         self.assertNotIn(('25.12', 'mips_4kec'), pairs)
@@ -162,9 +165,9 @@ esac
             self.assertEqual({p.name for p in public.iterdir()},
                              {n for n in feed_files(VERSION) if n.endswith(('.apk', '.ipk', '.gz'))})
             records = gzip.decompress((public / 'Packages.gz').read_bytes()).decode()
-            self.assertEqual(records.count('Filename: '), 34)
+            self.assertEqual(records.count('Filename: '), 31)
             self.assertEqual(records.count('_all.ipk'), 3)
-            self.assertEqual(len(list(public.glob('*.apk'))), 66)
+            self.assertEqual(len(list(public.glob('*.apk'))), 60)
 
     def test_installer(self):
         with tempfile.TemporaryDirectory() as tmp:

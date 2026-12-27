@@ -126,7 +126,9 @@ python3 scripts/openwrt.py amd64
 
 ## 架构与发布
 
-[架构表](../scripts/ci/openwrt_targets.py)把 32 个包架构映射到 12 种内核构建参数。支持 x86、x86_64、ARMv5 至 ARMv7、ARM64、MIPS 和 MIPS64 的大小端、LoongArch64 和 RISC-V 64。24.10 有 31 个目标，25.12 和 SNAPSHOT 各 30 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。上游 Go 没有匹配的 ARMv4、ARM 大端、32 位 PowerPC 和 e5500 目标。小容量设备即使架构匹配也可能无法运行。
+WRT 只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihomo/releases)提供的 CPU 和浮点规格，仍从与 Desktop 相同的固定源码版本编译。[架构表](../scripts/ci/openwrt_targets.py)将 29 个包架构映射到 10 种内核构建参数，覆盖 x86、x86_64、ARMv5 至 ARMv7、ARM64、32 位 MIPS 大小端、LoongArch64 和 RISC-V 64。OpenWrt 的 MIPS64 目标使用软浮点，Mihomo 官方仅发布硬浮点版本，因此暂不提供 MIPS64 包。
+
+共 82 个发行目标，24.10 有 28 个，25.12 和 SNAPSHOT 各 27 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。
 
 PR 和 Nightly 涉及页面构建时只跑两个稳定系列的 x86_64 和四种 ARM64。手动运行 **OpenWrt packages** 或运行正式 **Release** 时构建全部目标。每个 SDK 生成四包、索引和 SHA256SUMS。正式发布还会把各架构压缩包纳入 GitHub Release 签名清单。
 
