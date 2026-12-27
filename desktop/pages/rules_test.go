@@ -28,7 +28,6 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -179,9 +178,7 @@ func TestBrowserRulesCancelRequestOnSessionReplacement(t *testing.T) {
 
 func rulesTestView(t *testing.T, page func(), width float32) *ui.Tester {
 	t.Helper()
-	view := ui.NewTester(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(page)
-	}, width, 768)
+	view := ui.NewTester(page, width, 768)
 	t.Cleanup(view.Close)
 	return view
 }

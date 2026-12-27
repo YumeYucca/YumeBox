@@ -28,18 +28,19 @@ import (
 )
 
 const (
-	toolbarH   = 32
-	toolbarGap = 12
+	toolbarH   = dashboard.ToolbarHeight
+	toolbarGap = dashboard.ToolbarGap
 	pauseWidth = 38
-	miniTabW   = 29
 )
-
-func miniTabsWidth(count int) float32 { return 4 + miniTabW*float32(count) }
 
 var routingModes = dashboard.RoutingModes
 
-func (a *workspace) routingControl(pal *palette, available func() float32) {
-	a.tabs().Modes(dashboard.Colors(pal.dark), available, a.data.Get, func() bool { return a.running(snapshotTask) }, a.mode)
+func monitorMinWidth(count int, actions bool) float32 {
+	width := float32(toolbarH+toolbarGap) + dashboard.MiniTabsWidth(count)
+	if actions {
+		width += pauseWidth + toolbarH + 2*toolbarGap
+	}
+	return width
 }
 
 func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reader[dashboardLayout]) {
@@ -66,12 +67,21 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 	default:
 		return
 	}
-	width := func() float32 { return dashboard.Get().tools }
+	width := func() float32 { return dashboard.Get().Tools }
 	var fixed float32
 	if page == "连接" || page == "日志" {
 		fixed = pauseWidth + toolbarH + 2*toolbarGap
 	}
-	minimum := fixed + toolbarH + toolbarGap + miniTabsWidth(len(items))
+	minimum := monitorMinWidth(len(items), fixed != 0)
+	// Preserve all actions on small screens by taking the shortfall out
+	// of the gaps before shrinking the buttons.
+	gap := func() float32 {
+		gaps := float32(1)
+		if fixed != 0 {
+			gaps = 3
+		}
+		return max(2, toolbarGap-max(0, minimum-width())/gaps)
+	}
 	widths := a.tabs().Measure(tabItems(items))
 	// Search has priority over full-size filters. Keep its input mounted while
 	// the window resizes; only crossing the compact breakpoint changes focus.
@@ -90,7 +100,7 @@ func (a *workspace) monitorToolbar(pal *palette, page string, dashboard ui.Reade
 	layout := ui.NewMemo(func() tabLayout {
 		return widths.Fit(max(minimum, width()) - fixed - toolbarH - toolbarGap)
 	})
-	slot := ui.Row().Key("monitor-toolbar").Style(s.Grow(1), s.Basis(0), s.MinWidth(minimum), s.Height(toolbarH), s.Align(s.Center), s.Justify(s.End), s.Gap(toolbarGap))
+	slot := ui.Row().Key("monitor-toolbar").Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(toolbarH), s.Align(s.Center), s.Justify(s.End), s.Gap(gap))
 	slot.Children(func() {
 		ui.Dynamic(func() {
 			if expanded.Get() {

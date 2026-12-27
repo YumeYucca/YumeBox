@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -104,7 +105,7 @@ func (a *workspace) codeHeader(pal *palette, title string, scope taskScope, save
 		s.NoShrink(true), s.Height(headerH), s.Align(s.Center), s.Gap(8),
 		s.Padding(func() s.Edges {
 			d := layout.Get()
-			return s.Pad(0, d.right, 0, d.left)
+			return s.Pad(0, d.Right, 0, d.Left)
 		}),
 	).DragWindow().Children(func() {
 		ui.Text(title).Style(s.FontSize(fontPx(16)), s.FontWeight(650), s.TextColor(pal.text), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
@@ -113,7 +114,7 @@ func (a *workspace) codeHeader(pal *palette, title string, scope taskScope, save
 			s.Height(toolbarH), s.Radius(toolbarH/2), s.Padding(0, 12), s.Gap(5), s.NoShrink(true), pal.toolButton(),
 		).Disabled(a.blocked(scope)).OnClick(save).Children(func() {
 			symbol("check", 16)
-			ui.Text(saveLabel).Style(pageTabFont())
+			ui.Text(saveLabel).Style(dashboard.PageTabFont())
 		})
 	})
 }

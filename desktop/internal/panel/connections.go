@@ -73,10 +73,31 @@ func ProcessName(name string) string {
 	return name
 }
 
-func ConnectionCell(st Style, f ConnectionField, c *connection.Record, glyph func()) {
+// Keep the numeric columns readable even when the available space is
+// smaller than a desktop table. Headers and cells share these exact widths.
+func ConnectionPadding(compact bool) float32 {
+	if compact {
+		return 3
+	}
+	return 8
+}
+
+func (f ConnectionField) Layout(st Style, compact bool) s.Attr {
+	padding := s.Padding(0, ConnectionPadding(compact))
+	if compact && f.Numeric() {
+		return s.Of(s.Width(st.Px(72)), s.NoShrink(true), padding)
+	}
+	return s.Of(s.Basis(0), s.Grow(f.Weight), s.MinWidth(0), padding)
+}
+
+func ConnectionCell(st Style, f ConnectionField, c *connection.Record, compact bool, glyph func()) {
 	value := f.Value(c)
-	cell := s.Of(s.Basis(0), s.Grow(f.Weight), s.MinWidth(0), s.Padding(0, 8))
-	text := s.Of(s.FontSize(st.Px(13)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+	cell := f.Layout(st, compact)
+	size := float32(13)
+	if compact && f.Numeric() {
+		size = 12
+	}
+	text := s.Of(s.FontSize(st.Px(size)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 	if f.ID == connection.Process {
 		if value == "" {
 			ui.Box().Style(cell)

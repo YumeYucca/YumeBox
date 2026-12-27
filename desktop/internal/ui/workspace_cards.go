@@ -30,9 +30,9 @@ const (
 	listCardRadius      = 16
 	compactCardRadius   = 12
 	workspaceCardGap    = 12
-	paneGap             = 8
-	paneBorder          = 1
-	paneInset           = paneGap + paneBorder
+	paneGap             = dashboard.PaneGap
+	paneBorder          = dashboard.PaneBorder
+	paneInset           = dashboard.PaneInset
 )
 
 // Use the same continuous corners on every platform. Virtualized groups

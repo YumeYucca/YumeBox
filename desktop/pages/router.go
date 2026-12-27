@@ -181,10 +181,10 @@ func (r *routerView) execute(action string, draft Settings) {
 	})
 }
 
-func (r *routerView) toolbar(pal *dashboard.Palette, configure func()) {
+func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.Layout], configure func()) {
 	running := func() bool { return r.state.Get().Running }
 	importing := func() bool { return !running() && !r.state.Get().Configured }
-	ui.Show(func() bool { return running() && paneWidth() >= 435 }, func() {
+	ui.Show(func() bool { return running() && layout.Get().Tools >= 240 }, func() {
 		dashboard.NetworkControls(pal, "出站网络", []dashboard.NetworkSwitch{{
 			ID: "tun", Title: "TUN 接管", Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") },
 		}}, s.Of(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true)), false, r.locked)
@@ -201,12 +201,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, configure func()) {
 		}
 		return "启动"
 	}
-	dashboard.PowerButton(pal, func() float32 {
-		if narrow() {
-			return 78
-		}
-		return 96
-	}, title, title,
+	dashboard.PowerButton(pal, func() float32 { return layout.Get().Tab }, title, title,
 		func() *ui.SVG {
 			if running() {
 				return dashboard.Symbols["square"]

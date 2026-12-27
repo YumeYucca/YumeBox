@@ -71,7 +71,7 @@ func (r *routerView) library() *ProfileLibrary {
 	return &ProfileLibrary{}
 }
 
-func (r *routerView) profileToolbar(pal *dashboard.Palette, tr func(string) string, space func() float32) {
+func (r *routerView) profileToolbar(pal *dashboard.Palette, tr func(string) string, layout ui.Reader[dashboard.Layout]) {
 	submit := func() {
 		if r.locked() {
 			return
@@ -92,18 +92,13 @@ func (r *routerView) profileToolbar(pal *dashboard.Palette, tr func(string) stri
 		}
 		r.execute("subscribe", Settings{Name: u.Hostname(), Subscription: link})
 	}
-	width := func() float32 {
-		if narrow() {
-			return 76
-		}
-		return 96
-	}
-	dashboard.ProfileToolbar(pal, tr, r.subscription, func() float32 { return space() - width() - 12 }, submit, func() {
+	width := func() float32 { return layout.Get().Tab }
+	dashboard.ProfileToolbar(pal, tr, r.subscription, layout, submit, func() {
 		dashboard.ImportButton(pal, tr, r.subscription, width, func(bool) func() bool { return r.locked }, submit)
 	})
 }
 
-func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) {
+func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) dashboard.Profiles {
 	actions := func(action string) func(model.Profile) {
 		return func(p model.Profile) { r.execute(action, Settings{ID: p.ID, Name: p.Name}) }
 	}
@@ -113,10 +108,10 @@ func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) {
 	tick = func() { clock.Set(time.Now()); stop = r.view.After(time.Minute, tick) }
 	tick()
 	ui.OnCleanup(func() { stop() })
-	profiles := dashboard.Profiles{
+	return dashboard.Profiles{
 		Library: func() *model.Library { return &r.library().Library },
 		Remote:  func(p model.Profile) bool { return r.library().remote[p.ID] },
-		Clock:   clock.Get, Tr: tr, Width: contentWidth, Scroll: scrollPage,
+		Clock:   clock.Get, Tr: tr,
 		Empty: func() {
 			r.empty.Fill(pal, pal.Card, "profiles", dashboard.EmptySceneInbox, tr("导入第一份配置"), "粘贴订阅链接，或点击导入选择 YAML 文件。", nil)
 		},
@@ -135,7 +130,6 @@ func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) {
 			r.openEdit("delete", Settings{ID: p.ID, Name: p.Name}, Settings{})
 		},
 	}
-	profiles.Render(pal)
 }
 
 type profileEdit struct {

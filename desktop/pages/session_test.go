@@ -28,8 +28,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
+	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -48,7 +50,8 @@ func panelTestSession(t *testing.T, endpoint string) *session {
 func panelClick(t *testing.T, view *ui.Tester, label string) {
 	t.Helper()
 	if err := view.Click(label); err != nil {
-		t.Fatalf("click %q: %v; view: %v", label, err, view.Texts())
+		rect, _ := view.Find(label)
+		t.Fatalf("click %q at %+v: %v; view: %v", label, rect, err, view.Texts())
 	}
 	view.Advance(150 * time.Millisecond)
 }
@@ -351,17 +354,76 @@ func TestLateControllerResults(t *testing.T) {
 	})
 }
 
-// Exercise the same Desktop toolbar, page and inspector tree as the browser.
+var body = s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.MinWidth(0))
+
+func testDashboard(page *ui.Signal[string], browser *desktop.Browser) desktop.Dashboard {
+	return desktop.Dashboard{
+		Page: page, Tr: func(k string) string { return k },
+		Browser:   func() *desktop.Browser { return browser },
+		HomeTools: func(ui.Reader[dashboard.Layout]) {},
+	}
+}
+
+func scrollPage(content func()) {
+	d := testDashboard(ui.NewSignal("首页"), nil)
+	d.Home = content
+	d.Mount()
+}
+
+// Use the production shell, including its real toolbar width and insets.
 func (a *session) testPage(name string) func() {
 	return func() {
 		page := ui.NewSignal(name)
 		a.mount(page)
-		ui.Column().Style(body).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Height(44), s.Align(s.Center)).Children(func() { a.monitor.Toolbar(name, contentWidth) })
-			ui.Show(func() bool { return a.pollError.Get() != "" }, func() { ui.Text(a.pollError.Get) })
-			a.monitor.Body(func(string) { panic("unexpected fallback") })
+		d := testDashboard(page, a.monitor)
+		d.Mount()
+	}
+}
+
+func TestSharedHeaderFitsWhileResizing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	for _, name := range []string{"连接", "日志", "代理"} {
+		t.Run(name, func(t *testing.T) {
+			a := panelTestSession(t, server.URL)
+			a.data.Set(proxyPageSnapshot("old"))
+			v := ui.NewTester(a.testPage(name), 320, 720)
+			defer v.Close()
+			for _, width := range []float32{320, 360, 369, 390, 499, 500, 560, 880, 1440, 320} {
+				v.MoveTo(ui.Point{X: 4, Y: 300}) // Avoid matching a lingering tooltip.
+				v.Resize(width, 720)
+				v.Advance(time.Second)
+				last := "暂停"
+				if name == "代理" {
+					last = "全部测速"
+				}
+				button, ok := v.Find(last)
+				if !ok || button.W < 31 || button.X+button.W > width-18 || button.Y < 8 {
+					t.Fatalf("%s outside toolbar at %.0f: %+v", last, width, button)
+				}
+				if width < 500 {
+					picker, ok := v.Find("页面")
+					if !ok || picker.X < 18 || picker.W < 64 || picker.W > 96 {
+						t.Fatalf("bad compact picker at %.0f: %+v", width, picker)
+					}
+				}
+				if name == "代理" {
+					continue
+				}
+				panelClick(t, v, "暂停")
+				panelClick(t, v, "继续")
+				if name == "连接" && width <= 390 {
+					for _, label := range []string{"上传", "下载"} {
+						cell := connectionTestFind(t, v, label)
+						if cell.W < 70 {
+							t.Fatalf("truncated %s at %.0f: %+v", label, width, cell)
+						}
+					}
+				}
+			}
 		})
-		a.monitor.Inspectors()
 	}
 }
 

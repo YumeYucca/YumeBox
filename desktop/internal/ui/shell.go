@@ -20,6 +20,7 @@ package ui
 import (
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -30,9 +31,9 @@ const (
 	barMid           = 30
 	topBar           = 2 * barMid
 	headerH          = topBar - 2*paneInset
-	headerRight      = 14
-	pageInset        = 18
-	pageMaxWidth     = 1200
+	headerRight      = dashboard.HeaderInset
+	pageInset        = dashboard.PageInset
+	pageMaxWidth     = dashboard.PageMaxWidth
 	settingsMaxWidth = 920
 	rowH             = 34
 )
@@ -41,11 +42,7 @@ func (a *workspace) dashboardView() {
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.openSettings("") })
 	a.watchServiceChecks(a.lookupExit)
 	a.watchDisplaySettings()
-	ui.Watch(a.notice.Get, func(notice, _ string) {
-		if notice != "" {
-			ui.OnCleanup(ui.Current().After(4*time.Second, func() { a.notice.Set("") }))
-		}
-	})
+	a.watchNotices()
 	a.bindWindowTheme()
 	ui.Dynamic(func() {
 		_ = a.rev.Get()
@@ -53,37 +50,135 @@ func (a *workspace) dashboardView() {
 	})
 }
 
-func (a *workspace) mountDashboard() {
+func (a *workspace) watchNotices() {
+	ui.Watch(a.notice.Get, func(notice, _ string) {
+		if notice != "" {
+			ui.OnCleanup(ui.Current().After(4*time.Second, func() { a.notice.Set("") }))
+		}
+	})
+}
+
+// Dashboard owns the pane, navigation, scrolling and inspectors for every
+// host. Browser sessions can come and go without remounting the header or
+// the host's configuration. Only platform actions and settings are supplied.
+type Dashboard struct {
+	Page         *Signal[string]
+	Tr           func(string) string
+	Home         func()
+	HomeTools    func(ui.Reader[dashboard.Layout])
+	Profiles     func() dashboard.Profiles
+	ProfileTools func(ui.Reader[dashboard.Layout])
+
+	native   *workspace
+	Browser  func() *Browser
+	Problem  func() string
+	Settings func()
+	Offline  func(string)
+}
+
+func (d Dashboard) Mount() ui.Element {
 	pal := paletteFor()
-	home := a.home(pal)
-	selectedRule := ui.NewSignal[*panel.RuleRow](nil)
+	active := ui.NewMemo(func() *workspace {
+		if d.native != nil {
+			return d.native
+		}
+		if b := d.Browser(); b != nil {
+			return b.a
+		}
+		return nil
+	})
+	selected := ui.NewSignal[*panel.RuleRow](nil)
 	panes := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
-	windowDragStrip()
+	if d.native != nil {
+		windowDragStrip()
+	} else {
+		panes.Style(style.Background(pal.frame))
+	}
 	panes.Children(func() {
 		windowPane(pal).Style(style.MarginLeft(paneGap), style.Basis(0)).Children(func() {
-			layout := a.dashboardLayout()
-			a.mainHeader(pal, layout)
-			ui.Dynamic(func() {
-				message, danger, label, dismiss := a.feedbackMessage(^taskScope(0))
-				if a.profileDialogOpen.Get() || message == "" {
-					return
-				}
-				// Progress and notices must not move the rows under the pointer.
-				ui.Row().Style(style.Position(style.Absolute), style.Bottom(18), style.Left(18), style.Right(18), style.Justify(style.Center), style.ZIndex(2)).Children(func() { a.feedback(pal, message, danger, label, dismiss) })
-			})
-			pageBody(pageMaxWidth, a.dashboardLocation, dashboardBackward, func(loc dashboardLocation) {
-				if !a.monitorPage(pal, loc, selectedRule) {
-					if loc.page == "配置" {
-						a.profiles(pal)
-					} else {
-						pageScrollView("home", a.scrolls.forPage("home"), home)
+			d.header(pal, active)
+			if d.Problem != nil {
+				banner(d.Problem, pal.danger)
+			}
+			ui.DynamicOn(active.Get, func(a *workspace) {
+				if a != nil {
+					if a.browser != nil {
+						ui.OnCleanup(func() { selected.Set(nil) })
+						a.watchBrowser()
+						banner(a.browser.stale.Get, pal.attention)
 					}
+					a.dashboardFeedback(pal)
 				}
+				d.body(pal, a, selected)
 			})
 		})
-		a.rulePanel(pal, selectedRule)
-		a.connectionPanel(pal)
+		ui.DynamicOn(active.Get, func(a *workspace) {
+			if a != nil {
+				a.rulePanel(pal, selected)
+				a.connectionPanel(pal)
+				if a.browser != nil {
+					ui.Dynamic(func() { _ = a.rev.Get(); a.confirmDialog(pal, &a.confirm) })
+				}
+			}
+		})
 	})
+	return panes
+}
+
+func banner(message func() string, color style.Color) {
+	ui.Show(func() bool { return message() != "" }, func() {
+		ui.Text(message).Style(style.TextColor(color), style.Padding(4, pageInset), style.Width(style.Fill))
+	})
+}
+
+func (a *workspace) dashboardFeedback(pal *palette) {
+	ui.Dynamic(func() {
+		message, danger, label, dismiss := a.feedbackMessage(^taskScope(0))
+		if message == "" || (a.browser == nil && a.profileDialogOpen.Get()) {
+			return
+		}
+		// Progress and notices must not move the rows under the pointer.
+		ui.Row().Style(style.Position(style.Absolute), style.Bottom(pageInset), style.Left(pageInset), style.Right(pageInset), style.Justify(style.Center), style.ZIndex(2)).Children(func() { a.feedback(pal, message, danger, label, dismiss) })
+	})
+}
+
+func (d *Dashboard) body(pal *palette, a *workspace, selected *Signal[*panel.RuleRow]) {
+	scrolls := new(pageScrolls)
+	location := func() dashboardLocation { return dashboardLocation{page: d.Page.Get()} }
+	if a != nil {
+		scrolls, location = &a.scrolls, a.dashboardLocation
+	}
+	pageBody(pageMaxWidth, location, dashboardBackward, func(loc dashboardLocation) {
+		if a != nil && a.monitorPage(pal, loc, selected) {
+			return
+		}
+		switch {
+		case loc.page == "首页":
+			pageScrollView("home", scrolls.forPage("home"), d.Home)
+		case loc.page == "配置" && d.Profiles != nil:
+			profiles := d.Profiles()
+			profiles.Width = dashboard.ContentWidth
+			profiles.Scroll = func(render func()) { scrollArea("profiles", scrolls.forPage("profiles"), render) }
+			profiles.Render(dashboard.Colors(pal.dark))
+		case d.Offline != nil && loc.page != "设置":
+			d.Offline(loc.page)
+		case d.Settings != nil:
+			scrollArea("settings", scrolls.forPage("settings"), func() {
+				ui.Column().Style(style.Gap(14)).Children(d.Settings)
+			})
+		}
+	})
+}
+
+func (a *workspace) mountDashboard() {
+	pal := paletteFor()
+	d := Dashboard{
+		native: a, Page: a.page, Tr: a.tr, Home: a.home(pal),
+		HomeTools:    func(layout ui.Reader[dashboardLayout]) { a.homeToolbar(pal, layout) },
+		Profiles:     func() dashboard.Profiles { return a.profiles(pal) },
+		ProfileTools: func(layout ui.Reader[dashboardLayout]) { a.profileToolbar(pal, layout) },
+	}
+	panes := d.Mount()
 	panes.OnFileDrop(func(files []string) {
 		if len(files) > 0 {
 			a.update(func() { a.importPath(files[0]) })
@@ -98,7 +193,7 @@ func (a *workspace) mountDashboard() {
 
 // Use the current window size even on the first frame of a resize.
 func (a *workspace) paneWidth() float32 {
-	return min(pageMaxWidth, ui.Current().Size().Get().Width-2*paneInset)
+	return dashboard.PaneWidth()
 }
 
 type dashboardLocation struct {

@@ -72,7 +72,7 @@ func PowerButton(pal *Palette, width func() float32, title, hint func() string, 
 					}
 					return tone()
 				}))
-		ui.Text(title).ContentTransition(HomeContent).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"), move)
+		ui.Text(title).ContentTransition(HomeContent).Style(PageTabFont(), s.MinWidth(0), s.Ellipsis("…"), move)
 	})
 }
 

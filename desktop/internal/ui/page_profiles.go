@@ -22,12 +22,9 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 )
 
-func (a *workspace) profiles(pal *palette) {
-	scroll := a.scrolls.forPage("profiles")
-	profiles := dashboard.Profiles{
+func (a *workspace) profiles(pal *palette) dashboard.Profiles {
+	return dashboard.Profiles{
 		Remote: profile.Profile.Remote, Library: a.library.Get, Clock: a.clock.Get, Tr: a.tr,
-		Width:  func() float32 { return a.paneWidth() - 2*pageInset },
-		Scroll: func(render func()) { scrollArea("profiles", scroll, render) },
 		Empty: func() {
 			a.emptyStateFill(pal, pal.card, "profiles", emptySceneInbox, a.tr("导入第一份配置"), a.tr("拖入 YAML 文件，或添加订阅链接。"), nil)
 		},
@@ -50,5 +47,4 @@ func (a *workspace) profiles(pal *palette) {
 			a.invalidate()
 		},
 	}
-	profiles.Render(dashboard.Colors(pal.dark))
 }

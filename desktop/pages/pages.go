@@ -26,6 +26,7 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
+	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -158,7 +159,7 @@ func page(platform, endpoint string, management *Router) {
 	pal := dashboard.Colors(ui.Current().Theme().Dark)
 
 	home := dashboard.Home{
-		Platform: platform, Tr: tr, PaneWidth: paneWidth, Online: online.Get, Configure: configure, Problem: problem, Data: data, Metrics: metrics,
+		Platform: platform, Tr: tr, PaneWidth: dashboard.PaneWidth, Online: online.Get, Configure: configure, Problem: problem, Data: data, Metrics: metrics,
 		Route: func() dashboard.Route {
 			if a := confirmed.Get(); a != nil {
 				return dashboard.CurrentRoute(data.Get(), a.group.Get())
@@ -194,92 +195,71 @@ func page(platform, endpoint string, management *Router) {
 	}
 	watchChecks(&home, confirmed)
 	config := func() {
-		scrollPage(func() {
-			if router != nil {
-				router.settings(pal)
-				ui.DynamicOn(confirmed.Get, func(a *session) {
-					if a != nil {
-						a.coreTools()
-					}
+		if router != nil {
+			router.settings(pal)
+			ui.DynamicOn(confirmed.Get, func(a *session) {
+				if a != nil {
+					a.coreTools()
+				}
+			})
+			return
+		}
+		ui.Show(online, func() {
+			a := confirmed.Peek()
+			dashboard.SettingsGroup(pal, "外部控制器", "", func() {
+				dashboard.SettingRow(pal, false, "控制器地址", a.client.Endpoint(), func() {
+					ui.Button("断开").OnClick(disconnect)
 				})
-				return
-			}
-			ui.Show(online, func() {
-				a := confirmed.Peek()
-				dashboard.SettingsGroup(pal, "外部控制器", "", func() {
-					dashboard.SettingRow(pal, false, "控制器地址", a.client.Endpoint(), func() {
-						ui.Button("断开").OnClick(disconnect)
+			})
+			a.coreTools()
+		}, func() {
+			dashboard.SettingsGroup(pal, "连接外部控制器", "密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。", func() {
+				ui.Column().Style(s.Padding(12, 0), s.Gap(10)).Children(func() {
+					ui.Text("Mihomo 控制器地址").Style(muted)
+					ui.TextInput(address).Label("控制器地址").Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
+					ui.Text("访问密钥").Style(muted)
+					ui.TextInput(secret).Password(true).Placeholder("未设置密钥时留空").OnSubmit(connect).Label("访问密钥").Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
+					ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
+						ui.Text("HTTP 会明文传输密钥，请仅在可信网络使用。").Style(s.TextColor(s.Palette.Warning))
 					})
-				})
-				a.coreTools()
-			}, func() {
-				dashboard.SettingsGroup(pal, "连接外部控制器", "密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。", func() {
-					ui.Column().Style(s.Padding(12, 0), s.Gap(10)).Children(func() {
-						ui.Text("Mihomo 控制器地址").Style(muted)
-						ui.TextInput(address).Label("控制器地址").Style(s.Width(s.Fill), s.Height(38)).Disabled(busy).OnChange(disconnect)
-						ui.Text("访问密钥").Style(muted)
-						ui.TextInput(secret).Password(true).Placeholder("未设置密钥时留空").OnSubmit(connect).Label("访问密钥").Disabled(busy).Style(s.Width(s.Fill), s.Height(38))
-						ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
-							ui.Text("HTTP 会明文传输密钥，请仅在可信网络使用。").Style(s.TextColor(s.Palette.Warning))
-						})
-						ui.Show(busy, func() {
-							ui.Button("取消连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
-						}, func() {
-							ui.PrimaryButton("连接控制器").Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
-						})
+					ui.Show(busy, func() {
+						ui.Button("取消连接").Style(s.Width(s.Fill), s.Height(38)).OnClick(disconnect)
+					}, func() {
+						ui.PrimaryButton("连接控制器").Style(s.Width(s.Fill), s.Height(38)).OnClick(connect)
 					})
 				})
 			})
 		})
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(pal.Frame), s.Padding(8), s.Align(s.Center)).Children(func() {
-		dashboard.WindowPane(pal).Style(s.Width(s.Fill)).Children(func() {
-			header(pal, tr, pageName, confirmed, data, busy, configure, connect, disconnect, router)
-			ui.Show(func() bool { return problem() != "" }, func() {
-				ui.Text(problem).Style(s.TextColor(pal.Danger), s.Padding(4, 18), s.Width(s.Fill))
-			})
-			ui.Show(func() bool { a := confirmed.Get(); return a != nil && a.pollError.Get() != "" }, func() {
-				ui.Text(func() string {
-					if a := confirmed.Get(); a != nil {
-						return a.pollError.Get()
-					}
-					return ""
-				}).Style(s.TextColor(pal.Attention), s.Padding(4, 18))
-			})
-			ui.DynamicOn(confirmed.Get, func(a *session) {
-				render := func(name string) {
-					switch name {
-					case "首页":
-						scrollPage(homeView)
-					case "配置", "设置":
-						ui.Column().Style(body, s.Padding(0, 18, 18, 18)).Children(func() {
-							if name == "配置" && router != nil {
-								router.profiles(pal, tr)
-								return
-							}
-							config()
-						})
-					default:
-						if router != nil {
-							router.offline(pal, name, configure)
-						} else {
-							config()
-						}
-					}
+	tabs := dashboard.Tabs{Tr: tr}
+	view := desktop.Dashboard{
+		Page: pageName, Tr: tr, Home: homeView, Settings: config, Problem: problem,
+		Browser: func() *desktop.Browser {
+			if a := confirmed.Get(); a != nil {
+				return a.monitor
+			}
+			return nil
+		},
+		HomeTools: func(layout ui.Reader[dashboard.Layout]) {
+			tabs.HomeToolbar(pal, layout, data.Get, busy, func(mode string) {
+				if a := confirmed.Peek(); a != nil {
+					a.setMode(mode)
 				}
-				if a != nil {
-					a.monitor.Body(render)
+			}, func() {
+				if router != nil {
+					router.toolbar(pal, layout, configure)
 					return
 				}
-				ui.Column().Style(body, s.MaxWidth(1200), s.AlignSelf(s.Center)).Children(func() { ui.DynamicOn(pageName.Get, render) })
+				controllerActions(pal, layout, online, busy, configure, connect, disconnect)
 			})
-		})
-		ui.DynamicOn(confirmed.Get, func(a *session) {
-			if a != nil {
-				a.monitor.Inspectors()
-			}
-		})
-	})
+		},
+	}
+	if router != nil {
+		view.ProfileTools = func(layout ui.Reader[dashboard.Layout]) { router.profileToolbar(pal, tr, layout) }
+		view.Profiles = func() dashboard.Profiles { return router.profiles(pal, tr) }
+		view.Offline = func(page string) { router.offline(pal, page, configure) }
+	}
+	view.Mount()
 	if router != nil {
 		router.dialogs(pal)
 		router.run("status")

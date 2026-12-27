@@ -22,22 +22,17 @@ import (
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
-	engine "github.com/YumeYucca/YumeBox/desktop/internal/features/core"
-	"github.com/YumeYucca/YumeBox/desktop/internal/features/providers"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
-	"github.com/YumeYucca/YumeBox/desktop/internal/panel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // Browser owns the controller-backed part of a Desktop workspace. Its lifetime
 // is one authenticated session. No local supervisor, store or tray is opened.
 type Browser struct {
-	a        *workspace
-	selected *Signal[*panel.RuleRow]
+	a *workspace
 }
 
 type browserHost struct {
@@ -50,31 +45,13 @@ type browserHost struct {
 func NewBrowser(ctx context.Context, client *controller.Client, page *Signal[string], data *Signal[*proxy.Snapshot], group *Signal[string], metrics *Signal[*traffic.Metrics], stale *Signal[string]) *Browser {
 	cfg := model.Defaults()
 	cfg.Appearance.Language = "Zh"
-	a := &workspace{
-		browser:       &browserHost{view: ui.Current(), stale: stale, hideTimeout: NewSignal(false)},
-		background:    ctx,
-		cfg:           NewSignal(cfg),
-		session:       newSession("", ""),
-		monitor:       newMonitor(cfg),
-		clock:         NewSignal(time.Now()),
-		providersSvc:  providers.New(),
-		remote:        NewSignal(true),
-		local:         NewSignal(engine.State{}),
-		page:          page,
-		metrics:       metrics,
-		rev:           NewSignal(uint64(0)),
-		notice:        NewSignal(""),
-		search:        NewSignal(""),
-		order:         NewSignal(cfg.Order),
-		layout:        NewSignal(cfg.Layout),
-		resourceQuery: NewSignal(""),
-		geoRev:        NewSignal(0),
-		providerItems: NewSignalFunc(providerList{}, sameProviderRows),
-	}
+	cfg.ControllerEnabled = true
+	a := newDashboardWorkspace(ctx, cfg, newSession("", ""), page, metrics)
+	a.browser = &browserHost{view: ui.Current(), stale: stale, hideTimeout: NewSignal(false)}
 	a.client, a.data, a.group = client, data, group
 	a.latencyTests = newProxyTests(ctx)
 	a.latencyTests.ordered.Set(data.Peek())
-	return &Browser{a, NewSignal[*panel.RuleRow](nil)}
+	return &Browser{a: a}
 }
 
 func (b *Browser) SetDownload(fn func(string)) { b.a.browser.download = fn }
@@ -102,13 +79,10 @@ func (a *workspace) recordEvent(kind, message string) {
 	})
 }
 
-// Header and body share the same filters, tabs, selections and scroll state.
-func (b *Browser) Toolbar(page string, width func() float32) {
-	b.a.monitorToolbar(paletteFor(), page, ui.NewMemo(func() dashboardLayout { return dashboardLayout{tools: width()} }))
-}
-
-func (b *Browser) Body(fallback func(string)) {
-	a, pal := b.a, paletteFor()
+// Only the browser needs to bind its streams to page visibility.
+// Native polling and log collection belong to the supervisor.
+func (a *workspace) watchBrowser() {
+	a.watchNotices()
 	ui.Watch(a.page.Get, func(page, _ string) {
 		a.emptyAnims = nil
 		if page == "资源" && a.activeJob(providerTask) == nil {
@@ -137,29 +111,6 @@ func (b *Browser) Body(fallback func(string)) {
 			ui.OnCleanup(func() { cancel(); a.drainLogs(); a.pendingLogs = nil })
 		}
 	})
-	ui.Watch(a.notice.Get, func(text, _ string) {
-		if text != "" {
-			ui.OnCleanup(ui.Current().After(4*time.Second, func() { a.notice.Set("") }))
-		}
-	})
-	pageBody(pageMaxWidth, a.dashboardLocation, dashboardBackward, func(loc dashboardLocation) {
-		if !a.monitorPage(pal, loc, b.selected) {
-			fallback(loc.page)
-		}
-	})
-	ui.Dynamic(func() {
-		msg, danger, label, dismiss := a.feedbackMessage(^taskScope(0))
-		if msg != "" {
-			ui.Row().Style(s.Position(s.Absolute), s.Bottom(18), s.Left(18), s.Right(18), s.Justify(s.Center), s.ZIndex(2)).Children(func() { a.feedback(pal, msg, danger, label, dismiss) })
-		}
-	})
-}
-
-func (b *Browser) Inspectors() {
-	a, pal := b.a, paletteFor()
-	a.rulePanel(pal, b.selected)
-	a.connectionPanel(pal)
-	ui.Dynamic(func() { _ = a.rev.Get(); a.confirmDialog(pal, &a.confirm) })
 }
 
 func (a *workspace) drainLogs() {

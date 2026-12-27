@@ -118,6 +118,8 @@ func (a *workspace) connections(pal *palette, tab int) {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
 		table := ui.Column().Key("connections").Style(s.Grow(1), s.MinHeight(0))
 		size := table.Size()
+		compact := ui.NewMemo(func() bool { return size.Get().Width < fontPx(460) })
+		showIcon := ui.NewMemo(func() bool { return size.Get().Width >= fontPx(340) })
 		columns := ui.NewMemoFunc(func() []panel.ConnectionField {
 			width := size.Get().Width - 2*tableInset
 			cols := make([]panel.ConnectionField, 0, len(panel.ConnectionFields))
@@ -144,17 +146,20 @@ func (a *workspace) connections(pal *palette, tab int) {
 		})
 		table.Children(func() {
 			ui.Dynamic(func() {
-				cols := columns.Get()
+				cols, tight, icons := columns.Get(), compact.Get(), showIcon.Get()
 				header := max(33, fontPx(28))
-				ui.Dynamic(func() { a.connectionHeader(pal, cols, header) })
+				ui.Dynamic(func() { a.connectionHeader(pal, cols, header, tight, icons) })
 				ui.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 					height := max(34, fontPx(28))
 					scrollViewport(scroll, func() ui.Element {
 						list := ui.List(rows, key, func(c *connection.Record, r ui.ListRow) {
 							ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Padding(0, 4), s.Align(s.Center), s.Radius(8), tableRowStyle(pal, r)).Children(func() {
-								glyph := func() { a.processGlyph(pal, c.Metadata.ProcessPath, max(16, fontPx(15))) }
+								var glyph func()
+								if icons {
+									glyph = func() { a.processGlyph(pal, c.Metadata.ProcessPath, max(16, fontPx(15))) }
+								}
 								for _, f := range cols {
-									panel.ConnectionCell(st, f, c, glyph)
+									panel.ConnectionCell(st, f, c, tight, glyph)
 								}
 							})
 						})
@@ -186,13 +191,14 @@ func (a *workspace) connections(pal *palette, tab int) {
 	})
 }
 
-func (a *workspace) connectionHeader(pal *palette, cols []panel.ConnectionField, height float32) {
+func (a *workspace) connectionHeader(pal *palette, cols []panel.ConnectionField, height float32, compact, icons bool) {
+	st := a.panelStyle(pal)
 	order := a.connOrder.Get()
 	ui.Row().Style(s.Height(height), s.NoShrink(true), s.Padding(0, tableInset+4), s.Align(s.Center)).Children(func() {
 		for _, f := range cols {
-			b := a.sortButton(pal, f.Title, f.Numeric(), order.Column == f.ID, order.Desc).Style(s.Grow(f.Weight), s.Basis(0))
-			if f.ID == connection.Process {
-				b.Style(s.PaddingLeft(8 + max(16, fontPx(15)) + 7))
+			b := a.sortButton(pal, f.Title, f.Numeric(), order.Column == f.ID, order.Desc).Style(f.Layout(st, compact))
+			if icons && f.ID == connection.Process {
+				b.Style(s.PaddingLeft(panel.ConnectionPadding(compact) + max(16, fontPx(15)) + 7))
 			}
 			b.OnClick(func() {
 				desc := f.Numeric()

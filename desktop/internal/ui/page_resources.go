@@ -49,7 +49,7 @@ func (a *workspace) resourceToolbar(pal *palette, layout ui.Reader[dashboardLayo
 	ui.Spacer()
 	ui.Row().Key("resource-toolbar").Style(s.NoShrink(true), s.Gap(toolbarGap), s.Align(s.Center)).Children(func() {
 		a.toolbarSearch(pal, "resource-search", a.resourceQuery, a.tr("搜索资源"), func() float32 {
-			width := layout.Get().tools
+			width := layout.Get().Tools
 			if canUpdate() {
 				width -= toolbarH + toolbarGap
 			}

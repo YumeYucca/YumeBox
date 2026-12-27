@@ -48,7 +48,7 @@ type Home struct {
 }
 
 const (
-	pageInset          = 18
+	pageInset          = PageInset
 	homeSectionPadding = 14
 	homeSectionGap     = 10
 )

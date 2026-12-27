@@ -28,10 +28,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -46,17 +44,14 @@ func proxyPageSnapshot(exit string) *proxy.Snapshot {
 }
 
 func proxyPageView(view func()) *ui.Tester {
-	return ui.NewTester(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Padding(16)).Children(func() {
-			ui.Column().Style(body, s.MaxWidth(880), s.Gap(10)).Children(view)
-		})
-	}, 390, 844)
+	return ui.NewTester(view, 390, 844)
 }
 
 func proxyPageClick(t *testing.T, view *ui.Tester, label string) {
 	t.Helper()
 	if err := view.Click(label); err != nil {
-		t.Fatal(err)
+		rect, _ := view.Find(label)
+		t.Fatalf("click %q at %+v: %v", label, rect, err)
 	}
 }
 
@@ -96,11 +91,7 @@ func TestProxyBrowserColumns(t *testing.T) {
 	snap.Proxies["Choice"] = choice
 	snap.Proxies[long] = proxy.Node{Type: "Shadowsocks", History: []struct{ Delay int }{{1234}}}
 	a.data.Set(snap)
-	view := ui.NewTester(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8)).Children(func() {
-			dashboard.WindowPane(dashboard.Colors(false)).Style(s.Width(s.Fill)).Children(a.testPage("代理"))
-		})
-	}, 320, 844)
+	view := ui.NewTester(a.testPage("代理"), 320, 844)
 	defer view.Close()
 	box := func(label string) ui.Rect {
 		t.Helper()

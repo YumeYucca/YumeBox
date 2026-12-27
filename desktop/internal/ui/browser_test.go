@@ -34,7 +34,7 @@ func TestPausedLogList(t *testing.T) {
 	a.logsSource.Set(1)
 	a.drainLogs()
 	v := ui.NewTester(func() {
-		a.monitorToolbar(paletteFor(), "日志", ui.NewSignal(dashboardLayout{tools: 1100}))
+		a.monitorToolbar(paletteFor(), "日志", ui.NewSignal(dashboardLayout{Tools: 1100}))
 		a.logsPage(paletteFor(), 1)
 	}, 1200, 844)
 	defer v.Close()

@@ -26,10 +26,7 @@ import (
 )
 
 func (a *workspace) profileToolbar(pal *palette, layout ui.Reader[dashboardLayout]) {
-	dashboard.ProfileToolbar(dashboard.Colors(pal.dark), a.tr, a.subscriptionURL, func() float32 {
-		d := layout.Get()
-		return d.tools - d.tab - toolbarGap
-	}, a.importProfile, func() { a.importButton(pal, layout) })
+	dashboard.ProfileToolbar(dashboard.Colors(pal.dark), a.tr, a.subscriptionURL, layout, a.importProfile, func() { a.importButton(pal, layout) })
 }
 
 func (a *workspace) importButton(pal *palette, layout ui.Reader[dashboardLayout]) {
@@ -42,7 +39,7 @@ func (a *workspace) importButton(pal *palette, layout ui.Reader[dashboardLayout]
 			Tooltip(a.tr("添加配置")).Disabled(a.blocked(draftTask)).OnClick(a.showProfileImport)
 		return
 	}
-	dashboard.ImportButton(dashboard.Colors(pal.dark), a.tr, a.subscriptionURL, func() float32 { return layout.Get().tab }, func(remote bool) func() bool {
+	dashboard.ImportButton(dashboard.Colors(pal.dark), a.tr, a.subscriptionURL, func() float32 { return layout.Get().Tab }, func(remote bool) func() bool {
 		if remote {
 			return a.blocked(draftTask | libraryTask)
 		}

@@ -24,10 +24,13 @@ import (
 	"time"
 )
 
-func ProfileToolbar(pal *Palette, tr func(string) string, input *ui.Signal[string], width func() float32, submit, button func()) {
+func ProfileToolbar(pal *Palette, tr func(string) string, input *ui.Signal[string], layout ui.Reader[Layout], submit, button func()) {
 	ui.Spacer()
-	ui.Row().Style(s.Gap(12), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		ToolbarInput(pal, "subscription-url", input, func() float32 { return min(280, max(52, width())) }, toolbarH, InputOptions{
+	ui.Row().Style(s.Gap(ToolbarGap), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		ToolbarInput(pal, "subscription-url", input, func() float32 {
+			d := layout.Get()
+			return min(280, max(52, d.Tools-d.Tab-ToolbarGap))
+		}, toolbarH, InputOptions{
 			Icon: Symbols["link"], Placeholder: tr("粘贴订阅链接"), Short: tr("订阅链接"), Clear: tr("清空"), Submit: submit,
 		})
 		ui.Dynamic(button)
@@ -45,7 +48,7 @@ func ImportButton(pal *Palette, tr func(string) string, input *ui.Signal[string]
 			s.Width(width), s.Height(toolbarH), s.Radius(toolbarH/2), s.Gap(5), s.Padding(0, 8), pal.toolButton(),
 		).Disabled(blocked(remote)).OnClick(submit).Children(func() {
 			Symbol(icon, 16)
-			ui.Text(title).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
+			ui.Text(title).Style(PageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
 		})
 	})
 }

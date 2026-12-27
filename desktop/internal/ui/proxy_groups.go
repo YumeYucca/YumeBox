@@ -35,7 +35,7 @@ func (a *workspace) proxyToolbar(pal *palette, layout ui.Reader[dashboardLayout]
 		a.powerButton(pal, layout, false)
 	})
 	ui.Show(func() bool { return !offline.Get() }, func() {
-		a.proxyControls(pal, func() float32 { return layout.Get().tools })
+		a.proxyControls(pal, func() float32 { return layout.Get().Tools })
 	})
 }
 

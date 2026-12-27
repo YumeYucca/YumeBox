@@ -41,23 +41,13 @@ func (a *workspace) homeToolbar(pal *palette, layout ui.Reader[dashboardLayout])
 	external := ui.NewMemo(func() bool { return a.remote.Get() || a.running(remoteTask) })
 	available := func() float32 {
 		d := layout.Get()
-		return d.tools - d.tab - toolbarGap
+		return d.Tools - d.Tab - toolbarGap
 	}
 	compact := ui.NewMemo(func() bool {
-		return available() < miniTabsWidth(len(routingModes))+toolbarGap+fullWidth
+		return available() < dashboard.MiniTabsWidth(len(routingModes))+toolbarGap+fullWidth
 	})
 
-	ui.Spacer()
-	ui.Row().Key("home-controls").Style(s.NoShrink(true), s.Height(toolbarH), s.Gap(toolbarGap), s.Align(s.Center)).Children(func() {
-		a.routingControl(pal, func() float32 {
-			if external.Get() {
-				return layout.Get().tools
-			}
-			if compact.Get() {
-				return available() - compactNetworkWidth - toolbarGap
-			}
-			return available() - fullWidth - toolbarGap
-		})
+	a.tabs().HomeToolbar(dashboard.Colors(pal.dark), layout, a.data.Get, func() bool { return a.running(snapshotTask) }, a.mode, func() {
 		ui.Show(func() bool { return !external.Get() }, func() {
 			ui.Show(func() bool {
 				_, ok := a.library.Get().Current()
@@ -119,7 +109,7 @@ func (a *workspace) powerButton(pal *palette, layout ui.Reader[dashboardLayout],
 			}
 			return title() + " · " + a.networkLabel(mode)
 		}
-		dashboard.PowerButton(dashboard.Colors(pal.dark), func() float32 { return layout.Get().tab }, title, hint,
+		dashboard.PowerButton(dashboard.Colors(pal.dark), func() float32 { return layout.Get().Tab }, title, hint,
 			func() *ui.SVG { return current.Get().icon }, func() s.Color { return current.Get().tone }, disabled, func() { current.Peek().run() })
 	})
 }

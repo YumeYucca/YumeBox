@@ -18,10 +18,11 @@
 package dashboard
 
 import (
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 	"math"
 	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
 
 type navigationItem struct{ title, icon string }
@@ -31,11 +32,13 @@ type Navigator struct {
 	Navigate func(string)
 	Hint     func(string) string
 	Toolbar  func()
+	Settings bool // an in-panel settings page is available to the compact picker
 }
 
 const (
-	toolbarH = 32
-	headerH  = 42
+	ToolbarHeight = 32
+	toolbarH      = ToolbarHeight
+	headerH       = 42
 )
 
 var backIcon = glyph("lucide-chevron-left")
@@ -70,21 +73,70 @@ const (
 	tabIconGap = 6
 )
 
+const (
+	PaneGap      = 8
+	PaneBorder   = 1
+	PaneInset    = PaneGap + PaneBorder
+	PageInset    = 18
+	PageMaxWidth = 1200
+	HeaderInset  = 14
+	ToolbarGap   = 12
+	compactGap   = 8
+)
+
+func PaneWidth() float32 {
+	return min(PageMaxWidth, ui.Current().Size().Get().Width-2*PaneInset)
+}
+
+func ContentWidth() float32 { return PaneWidth() - 2*PageInset }
+
 type Layout struct {
 	Left, Right, Tab, Tools float32
 	PageWidths              *[len(mainPages)]float32
+	Compact                 bool
 }
 
-func pageTabFont() s.Attr {
+// HeaderLayout reserves native window controls only when the host supplies
+// them. Both toolbars and the page picker use the resulting available width.
+func HeaderLayout(tr func(string) string, controls func() (float32, float32), minControls float32) ui.Reader[Layout] {
+	var widths [len(mainPages)]float32
+	tabWidth := float32(96)
+	for i, item := range mainPages {
+		widths[i] = pageTabWidth(tr(item.title))
+		tabWidth = max(tabWidth, widths[i])
+	}
+	return ui.NewMemo(func() Layout {
+		pane := ui.Current().Size().Get().Width - 2*PaneInset
+		inset := HeaderInset + max(0, (pane-PageMaxWidth)/2)
+		left, right := float32(0), float32(0)
+		if controls != nil {
+			left, right = controls()
+		} else if pane < 482 {
+			const pad = 10
+			room := max(0, pane-2*pad-compactGap)
+			tab := min(96, max(64, room-minControls))
+			return Layout{Compact: true, Left: pad, Right: pad, Tab: tab, Tools: max(0, room-tab), PageWidths: &widths}
+		}
+		left, right = max(inset, left), max(inset, right)
+		room := max(0, pane-left-right-dragGap)
+		const arrows = 2 * (pageArrowW + pageGap)
+		// Reserve the same width for the page pill and power button. The
+		// arrows stay under the pointer when page titles change.
+		tab := max(48, min(tabWidth, (room-arrows-minControls)/2))
+		return Layout{Left: left, Right: right, Tab: tab, Tools: max(0, room-arrows-tab), PageWidths: &widths}
+	})
+}
+
+func PageTabFont() s.Attr {
 	return s.Of(s.FontSize(fontPx(13)), s.FontWeight(550), s.SingleLine(true))
 }
 
-func PageTabWidth(label string) float32 {
-	text := ui.Current().ShapeText(label, pageTabFont(), 0)
+func pageTabWidth(label string) float32 {
+	text := ui.Current().ShapeText(label, PageTabFont(), 0)
 	return 2*tabInset + 16 + tabIconGap + float32(math.Ceil(float64(text.Width)))
 }
 
-func headerPill(layout ui.Reader[Layout]) ui.Element {
+func HeaderPill(layout ui.Reader[Layout]) ui.Element {
 	return ui.ButtonBase().Style(
 		s.Width(func() float32 { return layout.Get().Tab }), s.Height(toolbarH), s.Radius(toolbarH/2),
 		s.Gap(5), s.Padding(0, 8),
@@ -103,6 +155,26 @@ func headerFade(pal *Palette, edge s.Attr, angle float32, travel func() float32)
 }
 
 func (a *Navigator) Header(pal *Palette, layout ui.Reader[Layout], draggable bool) {
+	ui.Show(func() bool { return layout.Get().Compact }, func() {
+		titles := PageTitles()
+		options := titles[:]
+		if a.Settings {
+			options = append(options, "设置")
+		}
+		ui.Row().Key("main-header").Style(
+			s.Width(s.Fill), s.NoShrink(true), s.Height(46), s.Align(s.Center), s.Gap(compactGap),
+			s.Padding(func() s.Edges { d := layout.Get(); return s.Pad(0, d.Right, 0, d.Left) }),
+		).Children(func() {
+			ui.Select(a.Page, options).Label(a.Tr("页面")).Style(
+				s.Width(func() float32 { return layout.Get().Tab }), s.MinWidth(0), s.NoShrink(true), s.Height(toolbarH),
+				s.When(func() bool { return layout.Get().Tab < 80 }, s.Padding(0, 5), s.Gap(3)),
+			)
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Basis(0), s.Align(s.Center)).Children(a.Toolbar)
+		})
+	}, func() { a.wideHeader(pal, layout, draggable) })
+}
+
+func (a *Navigator) wideHeader(pal *Palette, layout ui.Reader[Layout], draggable bool) {
 	open := ui.NewSignal(false)
 	reveal := ui.AnimateTo(func() float32 {
 		if open.Get() {
@@ -139,7 +211,7 @@ func Action(pal *Palette, key, icon, label string, tone s.Color, compact func() 
 		ui.Animate(&ui.Transition{Colors: true, Animation: navMotion}),
 	).OnClick(click).Children(func() {
 		Symbol(icon, 16).Style(s.TextColor(tone))
-		ui.Show(func() bool { return !compact() }, func() { ui.Text(label).Style(pageTabFont()) })
+		ui.Show(func() bool { return !compact() }, func() { ui.Text(label).Style(PageTabFont()) })
 	})
 }
 
@@ -211,7 +283,7 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 		fixed := layout.Get().Tab
 		return fixed + (min(fixed, expandedWidth.Get())-fixed)*reveal.Get()
 	}
-	trigger := headerPill(layout).Key("page-menu").Expanded(open).
+	trigger := HeaderPill(layout).Key("page-menu").Expanded(open).
 		Label(func() string { return a.Tr(a.Page.Get()) }).Tooltip(func() string { return a.Hint(a.Page.Get()) }).
 		Style(s.Width(triggerWidth), s.Gap(tabIconGap), s.Justify(s.Center), s.NoShrink(true),
 			pal.toolButton(), s.TextColor(pal.Text), s.When(open, s.Background(pal.RowSelected))).
@@ -230,7 +302,7 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 			Symbol(mainPages[mainPageIndex(page)].icon, 16)
 		})
 		ui.Text(func() string { return a.Tr(a.Page.Get()) }).ContentTransition(ui.ContentTransition{Animation: navMotion}).
-			Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
+			Style(PageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
 	})
 
 	// Keep the outgoing strip intact until it has slid back behind the trigger.
@@ -296,7 +368,7 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 					}
 					pill.Children(func() {
 						Symbol(item.icon, 16)
-						ui.Show(showLabel, func() { ui.Text(label).Style(pageTabFont()) })
+						ui.Show(showLabel, func() { ui.Text(label).Style(PageTabFont()) })
 					})
 				}
 			})

@@ -27,7 +27,6 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/connection"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -39,11 +38,7 @@ func connectionTestRecord(id, start, host string, download int64) connection.Rec
 
 func connectionTestView(t *testing.T, a *session, width float32) *ui.Tester {
 	t.Helper()
-	view := ui.NewTester(func() {
-		ui.Column().Style(body, s.Padding(16), s.Align(s.Center)).Children(func() {
-			ui.Column().Style(body, s.MaxWidth(880)).Children(a.testPage("连接"))
-		})
-	}, width, 768)
+	view := ui.NewTester(a.testPage("连接"), width, 768)
 	view.Advance(time.Second)
 	t.Cleanup(view.Close)
 	t.Cleanup(a.cancel)
@@ -76,7 +71,12 @@ func TestConnectionsPageWidthsSortingAndCurrentDetails(t *testing.T) {
 	view := connectionTestView(t, a, 390)
 
 	for _, label := range []string{"进程", "主机", "上传", "下载", "alpha.example", "beta.example"} {
-		if box := connectionTestFind(t, view, label); box.X < 16 || box.X+box.W > 374.5 {
+		// Matching host labels also identify the full selectable row.
+		edge := float32(17)
+		if strings.HasSuffix(label, ".example") {
+			edge = 9
+		}
+		if box := connectionTestFind(t, view, label); box.X < edge || box.X+box.W > 390-edge+.5 {
 			t.Fatalf("%q exceeds narrow content bounds: %+v", label, box)
 		}
 	}
@@ -100,13 +100,16 @@ func TestConnectionsPageWidthsSortingAndCurrentDetails(t *testing.T) {
 	connectionTestFind(t, view, "redir-host")
 	connectionTestAbsent(t, view, "fake-ip")
 
-	view.Resize(1024, 768)
-	view.Advance(150 * time.Millisecond)
-	connectionTestFind(t, view, "搜索主机、进程或代理链")
-	connectionTestFind(t, view, "redir-host")
-	for _, label := range []string{"进程", "协议", "代理链路", "下载", alpha.Metadata.Process} {
-		if box := connectionTestFind(t, view, label); box.X < 72 || box.X+box.W > 952.5 {
-			t.Fatalf("%q exceeds wide content bounds: %+v", label, box)
+	for _, width := range []float32{1024, 1440} {
+		view.Resize(width, 768)
+		view.Advance(150 * time.Millisecond)
+		connectionTestFind(t, view, "搜索主机、进程或代理链")
+		connectionTestFind(t, view, "redir-host")
+		inset := max(17, (width-1200)/2+8)
+		for _, label := range []string{"进程", "协议", "代理链路", "下载", alpha.Metadata.Process} {
+			if box := connectionTestFind(t, view, label); box.X < inset || box.X+box.W > width-inset+.5 {
+				t.Fatalf("%q exceeds %.0fpx content bounds: %+v", label, width, box)
+			}
 		}
 	}
 	panelClick(t, view, "关闭")

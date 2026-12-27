@@ -18,9 +18,9 @@
 package ui
 
 import (
-	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"strconv"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -29,78 +29,65 @@ var mainPages = dashboard.PageTitles()
 
 func mainPageIndex(page string) int { return dashboard.PageIndex(page) }
 
-const (
-	pageArrowW = 30
-	pageGap    = 4
-	dragGap    = 24
-	tabInset   = 11
-	tabIconGap = 6
-)
-
-type dashboardLayout struct {
-	left, right, tab, tools float32
-	pageWidths              *[len(mainPages)]float32
-}
-
-func pageTabFont() s.Attr {
-	return s.Of(s.FontSize(fontPx(13)), s.FontWeight(550), s.SingleLine(true))
-}
-
-func headerPill(layout ui.Reader[dashboardLayout]) ui.Element {
-	return ui.ButtonBase().Style(
-		s.Width(func() float32 { return layout.Get().tab }), s.Height(toolbarH), s.Radius(toolbarH/2),
-		s.Gap(5), s.Padding(0, 8),
-	)
-}
+type dashboardLayout = dashboard.Layout
 
 func headerAction(pal *palette, layout ui.Reader[dashboardLayout], key, icon, title string) ui.Element {
-	return headerPill(layout).Key(key).Label(title).Tooltip(title).Style(pal.toolButton()).Children(func() {
+	return dashboard.HeaderPill(layout).Key(key).Label(title).Tooltip(title).Style(pal.toolButton()).Children(func() {
 		symbol(icon, 16)
-		ui.Text(title).Style(pageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
+		ui.Text(title).Style(dashboard.PageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
 	})
 }
 
-// Keep both arrows under the pointer when stepping through different page names.
 func (a *workspace) dashboardLayout() ui.Reader[dashboardLayout] {
-	const arrows = 2 * (pageArrowW + pageGap)
-	// Keep the collapsed pill wide even when every page has a short name.
-	tabWidth := float32(96)
-	var widths [len(mainPages)]float32
-	for i, title := range mainPages {
-		widths[i] = dashboard.PageTabWidth(a.tr(title))
-		tabWidth = max(tabWidth, widths[i])
-	}
-	// The page and power buttons share the room left by the compact controls.
-	minControls := miniTabsWidth(len(routingModes)) + compactNetworkWidth + 2*toolbarGap
-	return ui.NewMemo(func() dashboardLayout {
-		pane := ui.Current().Size().Get().Width - 2*paneInset
-		inset := headerRight + max(0, (pane-pageMaxWidth)/2)
-		left := max(inset, ui.Current().TitleBar().Get().Left+8-paneInset)
-		right := max(inset, headerRight+controlsRoom())
-		room := max(0, pane-left-right-dragGap)
-		tab := max(48, min(tabWidth, (room-arrows-minControls)/2))
-		nav := arrows + tab
-		return dashboardLayout{left: left, right: right, tab: tab, tools: max(0, room-nav), pageWidths: &widths}
-	})
+	return dashboard.HeaderLayout(a.tr, func() (float32, float32) {
+		return ui.Current().TitleBar().Get().Left + paneGap - paneInset, headerRight + controlsRoom()
+	}, dashboard.MiniTabsWidth(len(routingModes))+compactNetworkWidth+2*toolbarGap)
 }
 
-func (a *workspace) mainHeader(pal *palette, layout ui.Reader[dashboardLayout]) {
-	nav := dashboard.Navigator{Page: a.page, Tr: a.tr, Hint: a.pageHint, Navigate: a.navigate, Toolbar: func() {
-		ui.DynamicOn(a.page.Get, func(page string) {
-			switch page {
-			case "首页":
-				a.homeToolbar(pal, layout)
-			case "配置":
-				a.profileToolbar(pal, layout)
-			default:
-				a.monitorToolbar(pal, page, layout)
+func (d *Dashboard) header(pal *palette, current ui.Reader[*workspace]) {
+	colors := dashboard.Colors(pal.dark)
+	hint, navigate := d.Tr, d.Page.Set
+	var layout ui.Reader[dashboardLayout]
+	if a := d.native; a != nil {
+		hint, navigate, layout = a.pageHint, a.navigate, a.dashboardLayout()
+	} else {
+		layout = dashboard.HeaderLayout(d.Tr, nil, monitorMinWidth(len(logTabs), true))
+		if d.Profiles == nil {
+			navigate = func(page string) {
+				if page == "设置" {
+					page = "配置"
+				}
+				d.Page.Set(page)
 			}
-		})
-	}}
-	nav.Header(dashboard.Colors(pal.dark), ui.NewMemo(func() dashboard.Layout {
-		d := layout.Get()
-		return dashboard.Layout{Left: d.left, Right: d.right, Tab: d.tab, Tools: d.tools, PageWidths: d.pageWidths}
-	}), true)
+		}
+	}
+	nav := dashboard.Navigator{
+		Page: d.Page, Tr: d.Tr, Hint: hint, Navigate: navigate, Settings: d.Settings != nil && d.Profiles != nil,
+		Toolbar: func() {
+			ui.DynamicOn(d.Page.Get, func(page string) {
+				switch page {
+				case "首页":
+					d.HomeTools(layout)
+				case "配置":
+					if d.ProfileTools == nil {
+						d.HomeTools(layout)
+					} else {
+						d.ProfileTools(layout)
+					}
+				case "设置":
+					ui.Spacer()
+					dashboard.Action(colors, "back-home", "house", d.Tr("首页"), colors.ToolIcon, func() bool { return false }, func() { navigate("首页") })
+				default:
+					ui.DynamicOn(current.Get, func(a *workspace) {
+						if a != nil {
+							a.monitorToolbar(pal, page, layout)
+						}
+					})
+				}
+			})
+		},
+	}
+	nav.Header(colors, layout, d.native != nil)
 }
 
 func (a *workspace) pageHint(page string) string {

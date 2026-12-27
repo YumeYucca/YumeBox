@@ -193,7 +193,7 @@ func roundButton(pal *Palette, key, label string) ui.Element {
 func WindowPane(pal *Palette) ui.Element {
 	return ui.Column().Style(
 		s.Grow(1), s.MinWidth(0), s.MinHeight(0),
-		s.Background(pal.Card), s.BorderWidth(1), s.BorderColor(pal.CardBorder),
+		s.Background(pal.Card), s.BorderWidth(PaneBorder), s.BorderColor(pal.CardBorder),
 		s.Radius(24), s.Overflow(s.Clip),
 	)
 }

@@ -172,6 +172,32 @@ func newMonitor(cfg model.Settings) *monitor {
 	}
 }
 
+// newDashboardWorkspace initializes all controller-backed pages. Opening a
+// native workspace adds the supervisor, store, tray and operating-system
+// integrations only after the platform has prepared them.
+func newDashboardWorkspace(ctx context.Context, cfg model.Settings, session *session, page *Signal[string], metrics *Signal[*traffic.Metrics]) *workspace {
+	return &workspace{
+		background:    ctx,
+		cfg:           NewSignal(cfg),
+		session:       session,
+		page:          page,
+		metrics:       metrics,
+		clock:         NewSignal(time.Now()),
+		monitor:       newMonitor(cfg),
+		providersSvc:  providers.New(),
+		remote:        NewSignal(cfg.ControllerEnabled),
+		local:         NewSignal(engine.State{Phase: engine.Idle}),
+		notice:        NewSignal(""),
+		rev:           NewSignal(uint64(0)),
+		search:        NewSignal(""),
+		order:         NewSignal(cfg.Order),
+		layout:        NewSignal(cfg.Layout),
+		resourceQuery: NewSignal(""),
+		geoRev:        NewSignal(0),
+		providerItems: NewSignalFunc(providerList{}, sameProviderRows),
+	}
+}
+
 func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	cfg, err := db.LoadSettings()
 	if err != nil {
@@ -260,47 +286,24 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	// Keep the remote credential out of the settings passed to the local core.
 	session := newSession(cfg.ControllerAddress, remoteSecret)
 	cfg.ControllerSecret = ""
-	a := &workspace{
-		clock:             NewSignal(time.Now()),
-		secrets:           secretSvc,
-		settingsSvc:       preferences,
-		providersSvc:      providers.New(),
-		kernels:           kernels.New(kernel.Manager{}, db.RootDir(), kernelDir, core, serviceManager, preferences),
-		geo:               databases,
-		serviceProbing:    NewSignal(false),
-		serviceStatus:     NewSignal(model.ServiceStatus{Supported: service.Supported()}),
-		connected:         NewSignal(""),
-		nextCheck:         make(map[string]time.Time),
-		session:           session,
-		db:                db,
-		root:              db.RootDir(),
-		core:              core,
-		cfg:               NewSignal(cfg),
-		library:           NewSignal(&library),
-		local:             NewSignal(engine.State{Phase: engine.Idle}),
-		lastNetwork:       lastNetwork,
-		page:              NewSignal("首页"),
-		notice:            NewSignal(""),
-		remote:            NewSignal(cfg.ControllerEnabled),
-		form:              NewSignal[*draft](nil),
-		order:             NewSignal(cfg.Order),
-		layout:            NewSignal(cfg.Layout),
-		metrics:           NewSignal(&traffic.Metrics{History: history}),
-		search:            NewSignal(""),
-		profileDialogOpen: NewSignal(false),
-		rev:               NewSignal(uint64(0)),
-		monitor:           newMonitor(cfg),
-		geoRev:            NewSignal(0),
-		kernelList:        NewSignalFunc([]model.KernelInfo(nil), slices.Equal),
-		kernelProgress:    NewSignal(kernelDownloadState{}),
-		subscriptionURL:   NewSignal(""),
-		resourceQuery:     NewSignal(""),
-		providerItems:     NewSignalFunc(providerList{}, sameProviderRows),
-		keys:              make(map[string]string),
-		secretLoaded:      secretLoaded,
-		background:        ctx,
-		shutdown:          cancel,
-	}
+	a := newDashboardWorkspace(ctx, cfg, session, NewSignal("首页"), NewSignal(&traffic.Metrics{History: history}))
+	a.shutdown = cancel
+	a.db, a.root = db, db.RootDir()
+	a.core, a.geo, a.secrets, a.settingsSvc = core, databases, secretSvc, preferences
+	a.kernels = kernels.New(kernel.Manager{}, db.RootDir(), kernelDir, core, serviceManager, preferences)
+	a.serviceProbing = NewSignal(false)
+	a.serviceStatus = NewSignal(model.ServiceStatus{Supported: service.Supported()})
+	a.connected = NewSignal("")
+	a.nextCheck = make(map[string]time.Time)
+	a.library = NewSignal(&library)
+	a.lastNetwork = lastNetwork
+	a.form = NewSignal[*draft](nil)
+	a.profileDialogOpen = NewSignal(false)
+	a.kernelList = NewSignalFunc([]model.KernelInfo(nil), slices.Equal)
+	a.kernelProgress = NewSignal(kernelDownloadState{})
+	a.subscriptionURL = NewSignal("")
+	a.keys = make(map[string]string)
+	a.secretLoaded = secretLoaded
 	a.onHome.Store(true)
 	serviceManager.OnProgress = func(ctx context.Context, message string) {
 		a.update(func() { a.progress(ctx, message) })

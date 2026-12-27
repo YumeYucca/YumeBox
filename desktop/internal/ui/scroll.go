@@ -26,14 +26,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// ScrollPage gives browser pages the same edge motion as the monitor lists
-// while keeping the regular scroll view's draggable scrollbars.
-func ScrollPage(content func(), attrs ...s.Attr) {
-	withOverscroll(ui.NewScrollState(), func() ui.Element {
-		return ui.ScrollView().Style(attrs...).Children(content)
-	})
-}
-
 func scrollViewport(scroll *ui.ScrollState, build func() ui.Element) {
 	withOverscroll(scroll, func() ui.Element { return build().Scrollbars(false) })
 }
