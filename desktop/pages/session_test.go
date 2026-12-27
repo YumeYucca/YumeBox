@@ -128,6 +128,16 @@ func TestRouterUsesLocalService(t *testing.T) {
 	panelClick(t, v, "启动")
 	awaitPanelText(t, v, "停止")
 	awaitPanel(t, v, func() bool { return reads.Load() == 1 })
+	for _, width := range []float32{320, 390, 499, 500, 1024} {
+		v.MoveTo(ui.Point{X: 4, Y: 300})
+		v.Resize(width, 768)
+		v.Advance(time.Second)
+		modes, ok := v.Find("运行模式")
+		stop, found := v.Find("停止")
+		if !ok || !found || modes.X+modes.W > stop.X || stop.X+stop.W > width-18 {
+			t.Fatalf("%.0f: mode tabs %+v, stop button %+v", width, modes, stop)
+		}
+	}
 	panelClick(t, v, "首页")
 	panelClick(t, v, "设置")
 	awaitPanelText(t, v, "TUN 参数")
@@ -426,6 +436,50 @@ func (a *session) testPage(name string) func() {
 	}
 }
 
+func TestMobileRouterHeader(t *testing.T) {
+	host := &Router{Call: func(action string, _ Settings, done func(*RouterStatus, bool)) {
+		if action == "status" {
+			done(&RouterStatus{Writable: true, Configured: true}, false)
+		}
+	}}
+	var labelWidth float32
+	v := ui.NewTester(func() {
+		page("OpenWrt", "", host)
+		labelWidth = ui.Current().ShapeText("导入配置", dashboard.PageTabFont(), 0).Width
+	}, 320, 720)
+	defer v.Close()
+	awaitPanelText(t, v, "启动")
+	panelClick(t, v, "启动")
+	for _, width := range []float32{320, 360, 369, 390, 499, 500, 520} {
+		v.MoveTo(ui.Point{X: 4, Y: 300})
+		v.Resize(width, 720)
+		v.Advance(time.Second)
+		// Both the pending state and the longer import label must fit
+		// alongside the icon, gap and horizontal padding.
+		if button, ok := v.Find("启动中"); !ok || button.W < 16+5+16+labelWidth || button.X+button.W > width-18 {
+			t.Fatalf("%.0f: clipped power button %+v, label width %.1f", width, button, labelWidth)
+		}
+		if width >= 500 {
+			continue
+		}
+		panelClick(t, v, "首页")
+		v.Advance(time.Second)
+		right := float32(18)
+		for _, tab := range []string{"首页", "代理", "配置", "资源", "规则", "连接", "日志", "设置"} {
+			box, ok := v.Find(tab)
+			if !ok || box.X < right || box.X+box.W > width-18 || box.W < 32 || box.Y > 24 {
+				t.Fatalf("%.0f: bad tab %s %+v", width, tab, box)
+			}
+			right = box.X + box.W
+		}
+		panelClick(t, v, "设置")
+		v.Advance(time.Second)
+		awaitPanelText(t, v, "混合端口")
+		panelClick(t, v, "首页")
+		v.Advance(time.Second)
+	}
+}
+
 func TestSharedHeaderFitsWhileResizing(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -450,7 +504,7 @@ func TestSharedHeaderFitsWhileResizing(t *testing.T) {
 					t.Fatalf("%s outside toolbar at %.0f: %+v", last, width, button)
 				}
 				if width < 500 {
-					picker, ok := v.Find("页面")
+					picker, ok := v.Find(name)
 					if !ok || picker.X < 18 || picker.W < 64 || picker.W > 96 {
 						t.Fatalf("bad compact picker at %.0f: %+v", width, picker)
 					}

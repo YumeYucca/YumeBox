@@ -152,7 +152,7 @@ func (r *routerView) dialogs(pal *dashboard.Palette) {
 	ui.Watch(r.editor.Get, func(d, _ *profileEdit) { open.Set(d != nil) })
 	ui.Watch(open.Get, func(visible, was bool) {
 		if !visible && was {
-			if r.busy.Peek() {
+			if r.pending.Peek() != "" {
 				open.Set(true)
 				return
 			}

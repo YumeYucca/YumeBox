@@ -49,7 +49,7 @@ type routerView struct {
 	editor                       *ui.Signal[*profileEdit]
 	host                         *Router
 	state                        *ui.Signal[RouterStatus]
-	busy                         *ui.Signal[bool]
+	pending                      *ui.Signal[string]
 	message                      *ui.Signal[string]
 	failure                      *ui.Signal[string]
 	tun, lan, port, subscription *ui.Signal[string]
@@ -61,13 +61,15 @@ type routerView struct {
 
 func newRouter(host *Router, sync func(bool)) *routerView {
 	return &routerView{editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
-		busy: ui.NewSignal(false), message: ui.NewSignal(""), failure: ui.NewSignal(""),
+		pending: ui.NewSignal(""), message: ui.NewSignal(""), failure: ui.NewSignal(""),
 		stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
 }
 
-func (r *routerView) locked() bool { return r.busy.Get() || !r.state.Get().Writable }
+func (r *routerView) busy() bool { return r.pending.Get() != "" }
+
+func (r *routerView) locked() bool { return r.busy() || !r.state.Get().Writable }
 
 func (r *routerView) run(action string) { r.execute(action, Settings{}) }
 
@@ -98,7 +100,7 @@ func (r *routerView) readTunnel(draft *Settings) string {
 }
 
 func (r *routerView) execute(action string, draft Settings) {
-	if r.busy.Peek() {
+	if r.pending.Peek() != "" {
 		return
 	}
 	r.failure.Set("")
@@ -130,10 +132,10 @@ func (r *routerView) execute(action string, draft Settings) {
 			}
 		}
 	}
-	r.busy.Set(true)
+	r.pending.Set(action)
 	r.host.Call(action, draft, func(result *RouterStatus, failed bool) {
 		r.view.Post(func() {
-			r.busy.Set(false)
+			r.pending.Set("")
 			if failed {
 				r.failure.Set(map[string]string{
 					"status": "无法读取服务状态，请重新登录 LuCI。", "start": "启动失败，请检查配置和系统日志。", "stop": "停止失败，请检查服务状态。",
@@ -182,14 +184,31 @@ func (r *routerView) execute(action string, draft Settings) {
 func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.Layout], configure func()) {
 	running := func() bool { return r.state.Get().Running }
 	importing := func() bool { return !running() && !r.state.Get().Configured }
-	ui.Show(func() bool { return running() && layout.Get().Tools >= 240 }, func() {
-		dashboard.NetworkControls(pal, "出站网络", []dashboard.NetworkSwitch{{
-			ID: "tun", Title: "TUN 接管", Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") },
-		}}, s.Of(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true)), false, r.locked)
+	// Reserve the longest power label even when the page pill shrinks. Give
+	// the mode tabs priority over the optional TUN shortcut's text.
+	const powerWidth = 96
+	font := s.Of(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true))
+	const tunTitle = "TUN 接管"
+	tunWidth := 4 + 2*10 + 16 + 5 + ui.Current().ShapeText(tunTitle, font, 0).Width + 2
+	tunRoom := func() float32 {
+		return layout.Get().Tools - powerWidth - 2*dashboard.ToolbarGap - dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
+	}
+	ui.Show(func() bool { return running() && tunRoom() >= 4+dashboard.ToolbarHeight }, func() {
+		ui.DynamicOn(func() bool { return tunRoom() < tunWidth }, func(compact bool) {
+			dashboard.NetworkControls(pal, "出站网络", []dashboard.NetworkSwitch{{
+				ID: "tun", Title: tunTitle, Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") },
+			}}, font, compact, r.locked)
+		})
 	})
 	title := func() string {
-		if r.busy.Get() {
-			return "处理中…"
+		if action := r.pending.Get(); action != "" {
+			switch action {
+			case "start":
+				return "启动中"
+			case "stop":
+				return "停止中"
+			}
+			return "处理中"
 		}
 		if importing() {
 			return "导入配置"
@@ -199,7 +218,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 		}
 		return "启动"
 	}
-	dashboard.PowerButton(pal, func() float32 { return layout.Get().Tab }, title, title,
+	dashboard.PowerButton(pal, func() float32 { return powerWidth }, title, title,
 		func() *ui.SVG {
 			if running() {
 				return dashboard.Symbols["square"]
@@ -315,7 +334,7 @@ func (r *routerView) offline(pal *dashboard.Palette, page string, configure func
 		}
 		var action func() ui.Element
 		switch {
-		case r.busy.Get():
+		case r.busy():
 			title = "正在加载"
 		case st.Running:
 			title = "正在读取内核状态"

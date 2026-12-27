@@ -32,7 +32,7 @@ type Navigator struct {
 	Navigate func(string)
 	Hint     func(string) string
 	Toolbar  func()
-	Settings bool // an in-panel settings page is available to the compact picker
+	Settings bool // an in-panel settings page is available on small screens
 }
 
 const (
@@ -84,6 +84,7 @@ const (
 	CompactPaneWidth   = 482
 	ToolbarGap         = 12
 	compactGap         = 8
+	compactTabMin      = 64
 )
 
 func PaneWidth() float32 {
@@ -116,7 +117,7 @@ func HeaderLayout(tr func(string) string, controls func() (float32, float32), mi
 		} else if pane < CompactPaneWidth {
 			const pad = CompactHeaderInset
 			room := max(0, pane-2*pad-compactGap)
-			tab := min(96, max(64, room-minControls))
+			tab := min(96, max(compactTabMin, room-minControls))
 			return Layout{Compact: true, Left: pad, Right: pad, Tab: tab, Tools: max(0, room-tab), PageWidths: &widths}
 		}
 		left, right = max(inset, left), max(inset, right)
@@ -157,26 +158,16 @@ func headerFade(pal *Palette, edge s.Attr, angle float32, travel func() float32)
 }
 
 func (a *Navigator) Header(pal *Palette, layout ui.Reader[Layout], draggable bool) {
-	ui.Show(func() bool { return layout.Get().Compact }, func() {
-		titles := PageTitles()
-		options := titles[:]
-		if a.Settings {
-			options = append(options, "设置")
-		}
-		ui.Row().Key("main-header").Style(
-			s.Width(s.Fill), s.NoShrink(true), s.Height(46), s.Align(s.Center), s.Gap(compactGap),
-			s.Padding(func() s.Edges { d := layout.Get(); return s.Pad(0, d.Right, 0, d.Left) }),
-		).Children(func() {
-			ui.Select(a.Page, options).Label(a.Tr("页面")).Style(
-				s.Width(func() float32 { return layout.Get().Tab }), s.MinWidth(0), s.NoShrink(true), s.Height(toolbarH),
-				s.When(func() bool { return layout.Get().Tab < 80 }, s.Padding(0, 5), s.Gap(3)),
-			)
-			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Basis(0), s.Align(s.Center)).Children(a.Toolbar)
-		})
-	}, func() { a.wideHeader(pal, layout, draggable) })
+	ui.DynamicOn(func() bool { return layout.Get().Compact }, func(compact bool) {
+		a.header(pal, layout, draggable, compact)
+	})
 }
 
-func (a *Navigator) wideHeader(pal *Palette, layout ui.Reader[Layout], draggable bool) {
+func (a *Navigator) header(pal *Palette, layout ui.Reader[Layout], draggable, compact bool) {
+	height := float32(headerH)
+	if compact {
+		height = 46
+	}
 	open := ui.NewSignal(false)
 	reveal := ui.AnimateTo(func() float32 {
 		if open.Get() {
@@ -185,7 +176,7 @@ func (a *Navigator) wideHeader(pal *Palette, layout ui.Reader[Layout], draggable
 		return 0
 	}, ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.CubicBezier(.3, 0, .15, 1)})
 	row := ui.Row().Key("main-header").Style(
-		s.Height(headerH), s.NoShrink(true), s.Align(s.Center), s.ZIndex(1),
+		s.Height(height), s.NoShrink(true), s.Align(s.Center), s.ZIndex(1),
 		s.Padding(func() s.Edges { d := layout.Get(); return s.Pad(0, d.Right, 0, d.Left) }),
 	)
 	if draggable {
@@ -193,9 +184,9 @@ func (a *Navigator) wideHeader(pal *Palette, layout ui.Reader[Layout], draggable
 	}
 	row.Children(func() {
 		// Clip at the window controls, not at the moving edge of the navigation.
-		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(headerH), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
-			a.pageSwitcher(pal, layout, open, reveal)
-			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(headerH), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
+		ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(height), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
+			a.pageSwitcher(pal, layout, open, reveal, compact)
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(height), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
 				ui.Row().Style(s.Width(func() float32 { return layout.Get().Tools }), s.NoShrink(true), s.Align(s.Center)).Children(func() {
 					a.Toolbar()
 				})
@@ -224,7 +215,11 @@ func adjacentPage(page string, step int) string {
 	return mainPages[(mainPageIndex(page)+step+len(mainPages))%len(mainPages)].title
 }
 
-func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *ui.Signal[bool], reveal *ui.Animated) {
+func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *ui.Signal[bool], reveal *ui.Animated, compact bool) {
+	gap := float32(dragGap)
+	if compact {
+		gap = compactGap
+	}
 	closeTabs := func() { open.Set(false) }
 	move := func(step int) {
 		closeTabs()
@@ -242,7 +237,7 @@ func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *u
 		}).OnClick(func() { move(step) })
 	}
 	ui.Row().Key("page-switcher").Style(
-		s.NoShrink(true), s.MarginRight(dragGap),
+		s.NoShrink(true), s.MarginRight(gap),
 		s.Gap(pageGap), s.Align(s.Center),
 	).OnPressOutside(closeTabs).OnFocusLeave(closeTabs).OnKey(func(k ui.KeyEvent) bool {
 		if k.Mods != 0 {
@@ -265,11 +260,15 @@ func (a *Navigator) pageSwitcher(pal *Palette, layout ui.Reader[Layout], open *u
 		}
 		return true
 	}).Children(func() {
-		arrow("previous-page", backIcon, -1)
+		if !compact {
+			arrow("previous-page", backIcon, -1)
+		}
 		ui.Row().FocusGroup(ui.Horizontal).Style(s.NoShrink(true), s.Align(s.Center)).Children(func() {
-			a.pageMenu(pal, layout, open, reveal)
+			a.pageMenu(pal, layout, open, reveal, compact)
 		})
-		arrow("next-page", Symbols["right"], 1)
+		if !compact {
+			arrow("next-page", Symbols["right"], 1)
+		}
 	})
 }
 
@@ -278,12 +277,29 @@ const (
 	pageStripMinWidth = float32(len(mainPages) * (toolbarH + pageTabGap))
 )
 
-func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Signal[bool], reveal *ui.Animated) {
+func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Signal[bool], reveal *ui.Animated, compact bool) {
+	count, gap, margin := len(mainPages), float32(pageTabGap), float32(dragGap)
+	if compact {
+		gap, margin = 3, compactGap
+		if !a.Settings {
+			count--
+		}
+	}
+	minStrip := float32(count) * (toolbarH + gap)
 	// Keep the opening page's width through dismissal, even after selection changes.
 	expandedWidth := ui.NewSignal(float32(0))
+	expanded := func() float32 {
+		d := layout.Get()
+		width := min(d.Tab, expandedWidth.Get())
+		// On the smallest phones make the current tab icon-only too.
+		if compact && d.Tab+d.Tools+margin < width+minStrip {
+			return toolbarH
+		}
+		return width
+	}
 	triggerWidth := func() float32 {
 		fixed := layout.Get().Tab
-		return fixed + (min(fixed, expandedWidth.Get())-fixed)*reveal.Get()
+		return fixed + (expanded()-fixed)*reveal.Get()
 	}
 	trigger := HeaderPill(layout).Key("page-menu").Expanded(open).
 		Label(func() string { return a.Tr(a.Page.Get()) }).Tooltip(func() string { return a.Hint(a.Page.Get()) }).
@@ -303,8 +319,10 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 			}
 			Symbol(mainPages[mainPageIndex(page)].icon, 16)
 		})
-		ui.Text(func() string { return a.Tr(a.Page.Get()) }).ContentTransition(ui.ContentTransition{Animation: navMotion}).
-			Style(PageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
+		ui.Show(func() bool { return !compact || triggerWidth() >= compactTabMin }, func() {
+			ui.Text(func() string { return a.Tr(a.Page.Get()) }).ContentTransition(ui.ContentTransition{Animation: navMotion}).
+				Style(PageTabFont(), s.MinWidth(0), s.Ellipsis("…"))
+		})
 	})
 
 	// Keep the outgoing strip intact until it has slid back behind the trigger.
@@ -330,9 +348,9 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 			labels int
 		}
 		strip := ui.NewMemo(func() stripLayout {
-			d := stripLayout{width: pageStripMinWidth}
+			d := stripLayout{width: minStrip}
 			bar := layout.Get()
-			room := bar.Tools + dragGap + max(0, bar.Tab-expandedWidth.Get())
+			room := bar.Tools + margin + bar.Tab - expanded()
 			for _, width := range widths[:n] {
 				if d.width+width-toolbarH > room {
 					break
@@ -349,9 +367,9 @@ func (a *Navigator) pageMenu(pal *Palette, layout ui.Reader[Layout], open *ui.Si
 			ui.Row().Style(
 				s.Width(func() float32 { return strip.Get().width }), s.NoShrink(true),
 				s.X(func() float32 { return strip.Get().width * (reveal.Get() - 1) }),
-				s.PaddingLeft(pageTabGap), s.Gap(pageTabGap), s.Align(s.Center),
+				s.PaddingLeft(gap), s.Gap(gap), s.Align(s.Center),
 			).Children(func() {
-				for i, item := range items {
+				for i, item := range items[:count] {
 					label := a.Tr(item.title)
 					showLabel := func() bool { return i < strip.Get().labels }
 					pill := ui.ButtonBase().Key("nav-"+item.title).Label(label).Style(
