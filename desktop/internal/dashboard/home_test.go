@@ -22,7 +22,35 @@ import (
 	"testing"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
+
+func TestHomeToolbarWideAction(t *testing.T) {
+	// At 320 DIP the Japanese power label reserves 114 of the 210 available
+	// on Linux. The mode picker must stay usable, not just the power button.
+	var selected string
+	v := ui.NewTester(func() {
+		tabs := Tabs{Tr: func(key string) string { return key }}
+		snap := &proxy.Snapshot{Mode: "rule"}
+		ui.Row().Style(s.Width(210), s.Height(ToolbarHeight)).Children(func() {
+			tabs.HomeToolbar(Colors(false), func() *proxy.Snapshot { return snap }, func() bool { return false },
+				func(mode string) { selected = mode }, func() {
+					ui.ButtonBase().Label("起動中").Style(s.Width(114), s.Height(ToolbarHeight))
+				})
+		})
+	}, 320, 800)
+	defer v.Close()
+	v.Frame()
+	if err := v.Click("全局"); err != nil || selected != "global" {
+		t.Fatalf("mode selection: %q, %v", selected, err)
+	}
+	modes, ok := v.Find("运行模式")
+	power, found := v.Find("起動中")
+	if !ok || !found || modes.X+modes.W > power.X || power.X+power.W > 210 {
+		t.Fatalf("modes %+v, power %+v", modes, power)
+	}
+}
 
 func TestHomeRouteAndArtwork(t *testing.T) {
 	if got := CurrentRoute(nil, "missing"); got != (Route{}) {

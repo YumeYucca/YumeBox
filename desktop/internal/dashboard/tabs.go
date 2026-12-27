@@ -170,18 +170,24 @@ func (w TabWidths) Fit(available float32) TabLayout {
 	}
 }
 
+// Keep a visible separation even when the action label needs extra space.
+const MinModeGap = 4
+
 // Give the actions their natural width on the first frame. The mode picker
 // adapts to the remaining space, never moving the power button offscreen.
 func (a *Tabs) HomeToolbar(pal *Palette, snapshot func() *proxy.Snapshot, busy func() bool, setMode func(string), actions func()) {
-	ui.Row().Key("home-controls").Style(s.Width(s.Fill), s.Height(toolbarH), s.Align(s.Center), s.Gap(ToolbarGap)).Children(func() {
+	ui.Row().Key("home-controls").Style(s.Width(s.Fill), s.Height(toolbarH), s.Align(s.Center)).Children(func() {
 		slot := ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(toolbarH), s.Align(s.Center), s.Overflow(s.Clip))
 		size := slot.Size()
-		available := func() float32 { return size.Get().Width }
+		minimum := MiniTabsWidth(len(RoutingModes))
+		gap := func() float32 { return min(ToolbarGap, max(MinModeGap, size.Get().Width-minimum)) }
+		available := func() float32 { return size.Get().Width - gap() }
 		slot.Children(func() {
 			ui.Spacer()
-			ui.Show(func() bool { return available() >= MiniTabsWidth(len(RoutingModes)) }, func() {
+			ui.Show(func() bool { return available() >= minimum }, func() {
 				a.Modes(pal, available, snapshot, busy, setMode)
 			})
+			ui.Box().Style(s.Width(gap), s.NoShrink(true))
 		})
 		ui.Row().Style(s.NoShrink(true), s.Gap(ToolbarGap), s.Align(s.Center)).Children(actions)
 	})

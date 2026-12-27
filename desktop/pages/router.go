@@ -237,7 +237,7 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 	}
 	ui.Show(running, func() {
 		ui.DynamicOn(func() int {
-			room := layout.Get().Tools - powerWidth - 2*dashboard.ToolbarGap - dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
+			room := layout.Get().Tools - powerWidth - dashboard.ToolbarGap - dashboard.MinModeGap - dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
 			if room >= full {
 				return 2
 			}
