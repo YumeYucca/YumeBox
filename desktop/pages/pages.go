@@ -243,37 +243,10 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 			return
 		}
 		settingsColumn(func(inset func() float32, field s.Attr) {
-			// Keep the loopback URL and port visible even at 320px.
-			field = s.Of(field, s.MinWidth(166))
 			language.picker(pal, inset, field)
+			controllerCards(pal, tr, inset, address, secret, online, busy, connect, disconnect)
 			ui.Show(online, func() {
-				a := confirmed.Peek()
-				dashboard.SettingsGroupWithInset(pal, tr("外部控制器"), "", inset, func() {
-					dashboard.SettingRow(pal, false, tr("控制器地址"), a.client.Endpoint(), func() {
-						ui.Button(tr("断开")).OnClick(disconnect)
-					})
-				})
-				a.coreTools()
-			}, func() {
-				note := tr("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。")
-				dashboard.SettingsGroupWithInset(pal, tr("连接外部控制器"), note, inset, func() {
-					dashboard.SettingRow(pal, false, tr("Mihomo 控制器地址"), "", func() {
-						ui.TextInput(address).Label(tr("控制器地址")).Style(field).Disabled(busy).OnChange(disconnect)
-					})
-					dashboard.SettingRow(pal, true, tr("访问密钥"), "", func() {
-						ui.TextInput(secret).Password(true).Placeholder(tr("未设置密钥时留空")).OnSubmit(connect).Label(tr("访问密钥")).Disabled(busy).Style(field)
-					})
-					ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
-						ui.Text(tr("HTTP 会明文传输密钥，请仅在可信网络使用。")).Style(s.TextColor(s.Palette.Warning), s.PaddingBottom(10))
-					})
-					ui.Row().Style(s.Justify(s.End), s.PaddingBottom(11)).Children(func() {
-						ui.Show(busy, func() {
-							ui.Button(tr("取消连接")).Style(field).OnClick(disconnect)
-						}, func() {
-							ui.PrimaryButton(tr("连接控制器")).Style(field).OnClick(connect)
-						})
-					})
-				})
+				confirmed.Peek().coreTools()
 			})
 		})
 	}

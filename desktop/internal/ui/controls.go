@@ -278,12 +278,35 @@ func (a *workspace) switchSignal(key string, sig *Signal[bool], label string, ch
 	}
 	m := a.switches[key]
 	if m == nil {
-		m = &switchMotion{}
-		if sig.Peek() {
-			m.position, m.target = 1, 1
-		}
+		m = newSwitchMotion(sig.Peek())
 		a.switches[key] = m
 	}
+	return m.control(key, sig, label, change)
+}
+
+func newSwitchMotion(on bool) *switchMotion {
+	if on {
+		return &switchMotion{position: 1, target: 1}
+	}
+	return &switchMotion{}
+}
+
+// SettingSwitch uses the desktop switch before a controller session exists.
+// A rejected request must leave the switch in its actual state.
+func SettingSwitch(key, label string, checked func() bool, change func(bool)) ui.Element {
+	selected := NewSignal(ui.Untrack(checked))
+	sw := newSwitchMotion(selected.Peek()).control(key, selected, label, func(on bool) {
+		change(on)
+		selected.Set(checked())
+	})
+	ui.Watch(checked, func(on, _ bool) {
+		selected.Set(on)
+		sw.Repaint()
+	})
+	return sw
+}
+
+func (m *switchMotion) control(key string, sig *Signal[bool], label string, change func(bool)) ui.Element {
 	pal := ui.Untrack(paletteFor)
 	rtl := ui.Untrack(func() bool { return ui.Current().Direction() == ui.RightToLeft })
 	sw := ui.SwitchBase(sig).Key(key).Label(label).Style(

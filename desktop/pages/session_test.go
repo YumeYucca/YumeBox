@@ -526,7 +526,7 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	}
 
 	awaitPanelText(t, v, "服务检测")
-	if _, ok := v.Find("连接外部控制器"); ok {
+	if _, ok := v.Find("访问密钥"); ok {
 		t.Fatal("connection form replaced the home screen")
 	}
 	click("首页")
@@ -562,17 +562,61 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	v.Advance(time.Second)
 	click("设置")
 	v.Advance(time.Second)
-	awaitPanelText(t, v, "外部控制器")
+	awaitPanelText(t, v, "控制其他 Mihomo 实例")
 	awaitPanelText(t, v, "运行状态")
 	awaitPanelText(t, v, "DNS 查询")
 	click("断开")
-	awaitPanelText(t, v, "连接外部控制器")
+	awaitPanelText(t, v, "连接控制器")
 	if login.Load() != 1 {
 		t.Fatalf("reads=%d", login.Load())
 	}
 	click("连接控制器")
 	awaitPanelText(t, v, "服务检测")
 	awaitPanelText(t, v, "断开")
+}
+
+func TestWebControllerSwitchCancelAndRetry(t *testing.T) {
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var slow atomic.Bool
+	slow.Store(true)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if slow.Load() {
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		}
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	defer close(release)
+	v := ui.NewTester(func() { page("Web", server.URL, nil) }, 320, 740)
+	defer v.Close()
+	panelClick(t, v, "首页")
+	v.Advance(time.Second)
+	panelClick(t, v, "设置")
+	v.Advance(time.Second)
+	panelClick(t, v, "连接控制器")
+	awaitPanel(t, v, func() bool { return len(started) > 0 })
+	if !v.Checked("取消连接") {
+		t.Fatal("pending connection did not turn the switch on")
+	}
+	panelClick(t, v, "取消连接")
+	awaitPanelText(t, v, "连接控制器")
+	if v.Checked("连接控制器") {
+		t.Fatal("switch stayed on after cancellation")
+	}
+	slow.Store(false)
+	panelClick(t, v, "连接控制器")
+	awaitPanelText(t, v, "控制器返回 HTTP 502")
+	if v.Checked("连接控制器") {
+		t.Fatal("failed connection left the switch on")
+	}
 }
 
 func TestDashboardCoreStatusAndDNS(t *testing.T) {

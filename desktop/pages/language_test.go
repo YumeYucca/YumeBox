@@ -108,16 +108,36 @@ func TestWebSettingsNavigation(t *testing.T) {
 			}
 			panelClick(t, v, tr("设置"))
 			v.Advance(time.Second)
-			for _, key := range []string{"语言", "控制器地址", "访问密钥", "连接控制器"} {
+			for _, key := range []string{"语言", "控制其他 Mihomo 实例", "控制器地址", "访问密钥", "连接控制器"} {
 				box, ok := v.Find(tr(key))
 				if !ok || box.X < 0 || box.X+box.W > width || box.Y+box.H > 844 {
 					t.Fatalf("%s at %.0f: %s not visible: %+v", code, width, key, box)
 				}
 			}
-			address, _ := v.Find(tr("控制器地址"))
-			connect, _ := v.Find(tr("连接控制器"))
-			if address.W < 166 || address.X != connect.X || address.W != connect.W {
-				t.Fatalf("%s at %.0f: controller address %+v, connect button %+v", code, width, address, connect)
+			var toggle, address, secret ui.Rect
+			for _, node := range v.Access().Nodes {
+				b := node.Bounds
+				rect := ui.Rect{X: float32(b.X), Y: float32(b.Y), W: float32(b.W), H: float32(b.H)}
+				switch {
+				case node.Role == ui.RoleSwitch && node.Label == tr("连接控制器"):
+					toggle = rect
+				case node.Role == ui.RoleTextField && node.Label == tr("控制器地址"):
+					address = rect
+				case node.Role == ui.RoleTextField && node.Label == tr("访问密钥"):
+					secret = rect
+				}
+			}
+			if toggle.W == 0 || toggle.Y+toggle.H >= address.Y || address.Y+address.H >= secret.Y ||
+				address.X != secret.X || address.W != secret.W || address.X+address.W > width-9 {
+				t.Fatalf("%s at %.0f: toggle %+v, address %+v, key %+v", code, width, toggle, address, secret)
+			}
+			if width < 500 {
+				title, _ := v.Find(tr("控制器地址"))
+				if address.W < width-64 || address.Y < title.Y+title.H {
+					t.Fatalf("%s at %.0f: expected a full row below %+v, got %+v", code, width, title, address)
+				}
+			} else if address.W != 300 {
+				t.Fatalf("%s at %.0f: unexpected wide field %+v", code, width, address)
 			}
 			panelClick(t, v, tr("首页"))
 			v.Advance(time.Second)
