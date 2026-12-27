@@ -15,7 +15,7 @@ YumeBox 桌面端采用各系统的代理设置接口，PAC 由本机 HTTP 服�
 
 桌面控制器客户端明确设置 `Transport.Proxy = nil`。此前连接软路由 `192.168.3.1:9090` 的失败发生在控制器 TCP 层。路由器启动参数覆盖了 YAML 中的 HTTP 控制器地址。浏览器通过系统代理访问同一个地址则会走其自己的代理决策。两条路径可以分别验证。参见 [控制器传输](../../desktop/internal/infra/controller/client.go)、[OpenWrt 控制器覆写记录](runtime-overrides.md)。
 
-## YumeBox 当前各平台
+## 调研时的 YumeBox 各平台实现
 
 | 平台 | 手动代理 | PAC / 自动配置 |
 | --- | --- | --- |
@@ -60,3 +60,10 @@ Windows 上，所查 Party 和 Verge 的 PAC 后端还会设置自动发现标�
 4. **保留平台边界，按复现补兼容。** Windows 如需覆盖拨号或特定 VPN，按连接做快照、应用和恢复。明确 PAC URL 与 WPAD 是两个设置。macOS 优先验证从 Wi-Fi 切到有线后的主服务切换，再考虑随服务迁移，保持按原服务 ID 恢复。Linux 优先用 GNOME 和 Plasma 上的支持系统代理应用验证实际读到的设置，再决定是否补跨工具包同步。桌面关闭代理时继续按现有快照判断所有权。 [WinINet 连接项](https://learn.microsoft.com/en-us/windows/win32/api/wininet/ns-wininet-internet_per_conn_optiona)、[macOS 主服务读取及写入](../../desktop/packaging/darwin/Network.swift)、[Linux 后端](../../desktop/internal/infra/platform/proxy_linux.go)、[恢复实现](../../desktop/internal/infra/platform/proxy.go)。
 
 优先验证组合包括混合端口开启、仅 HTTP、仅 SOCKS、两个独立端口、没有入口、监听仅绑定 LAN、切换手动/PAC、退出恢复、应用崩溃后的重启恢复、浏览器打开路由器局域网地址。Windows RAS、macOS 网络切换、GNOME 和 Plasma 上真实客户端读取代理设置需要对应系统测试。
+
+## 重构后的行为
+
+- 桌面从最终配置解析混合、HTTP 和 SOCKS 入站。混合端口可用时仍优先使用它，关掉混合端口后分别使用有效的 `port` 和 `socks-port`。手动需要 HTTP，PAC 可使用其中任一协议。启动检查读取内核状态并探测监听。 [配置编译](../../desktop/internal/infra/config/compiler.go)、[入站验证](../../desktop/internal/infra/process/supervisor.go)。
+- 内置 PAC 直连环回、私有 IPv4、简单主机名和 `.local`，按可用端口生成代理候选，保留原有的直连回退。自定义脚本支持 `%http-port%`、`%socks-port%` 和 `%proxy-chain%`，旧的 `%mixed-port%` 在明确的 HTTP / SOCKS 指令中按协议转换。脚本明确引用缺失的端口时提示错误。 [默认 PAC](../../desktop/internal/model/network.go)、[脚本渲染](../../desktop/internal/infra/platform/pac.go)。
+- Windows 用每连接设置为 LAN 和可枚举的 RAS 连接分别保存与恢复。macOS 在活动网络服务上填写对应的 HTTP/SOCKS 端口，GNOME 和 Plasma 同样按协议写入。操作新服务前先解析目标，找不到目标时不撤销原来的代理快照。 [Windows WinINet](../../desktop/internal/infra/platform/proxy_windows.go)、[macOS](../../desktop/internal/infra/platform/proxy_darwin.go)、[Linux](../../desktop/internal/infra/platform/proxy_linux.go)、[快照顺序](../../desktop/internal/infra/platform/proxy.go)。
+- Android VPN 系统代理继续使用 HTTP 提示，明确绑定在局域网地址的入站不会作为本机环回代理。绕过列表中的 `172.2*` 收紧为 `172.20.*` 到 `172.29.*`，其他现有条目继续生效。 [Android 配置投影](../../android/runtime/service/src/runtime/service/session/RuntimeSpec.kt)、[VPN 代理绕过](../../android/runtime/service/src/runtime/service/session/VpnTunTransport.kt)。

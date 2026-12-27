@@ -109,7 +109,8 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 		return r.state(), nil
 	}
 	if old != nil && old.state.Phase == Running && old.state.ProfileID == p.ID && old.state.Kernel == spec.Kernel &&
-		old.state.Mode == spec.State.Mode && old.state.Port == spec.State.Port && (!old.proxyApplied || old.spec.Proxy == spec.Proxy) &&
+		old.state.Mode == spec.State.Mode && old.state.Port == spec.State.Port && old.state.HTTPPort == spec.State.HTTPPort &&
+		old.state.SOCKSPort == spec.State.SOCKSPort && (!old.proxyApplied || old.spec.Proxy == spec.Proxy) &&
 		canReload(old.spec, spec) {
 		err = r.reload(ctx, old, spec)
 		if err != nil {
@@ -127,7 +128,8 @@ func (r *Coordinator) Start(ctx context.Context, p model.Profile, key string, cf
 		return r.state(), ctx.Err()
 	}
 	recoverOld := old != nil && old.state.Phase == Running
-	keepProxy := recoverOld && old.proxyApplied && model.UsesSystemProxy(spec.State.Mode) && old.state.Port == spec.State.Port && old.spec.Proxy == spec.Proxy
+	keepProxy := recoverOld && old.proxyApplied && model.UsesSystemProxy(spec.State.Mode) &&
+		old.state.LocalProxyPorts() == spec.State.LocalProxyPorts() && old.spec.Proxy == spec.Proxy
 	if old != nil {
 		if err = r.stop(keepProxy); err != nil {
 			r.log.record("异常", "停止旧内核失败 · "+err.Error())
@@ -166,7 +168,7 @@ func (r *Coordinator) launch(ctx context.Context, spec model.CoreSpec, applied b
 		return err
 	}
 	if !applied && model.UsesSystemProxy(spec.State.Mode) {
-		if err := r.host.ApplyProxy(ctx, spec.State.Port, spec.Proxy); err != nil {
+		if err := r.host.ApplyProxy(ctx, spec.State.LocalProxyPorts(), spec.Proxy); err != nil {
 			return errors.Join(fmt.Errorf("应用系统代理失败 · %w", err), proc.Stop())
 		}
 		applied = true
@@ -229,19 +231,20 @@ func (r *Coordinator) SetSystemProxy(ctx context.Context, enabled bool, options 
 	if p == nil || p.state.Phase != Running {
 		return r.state(), errors.New("内核未运行")
 	}
-	if enabled && p.state.LocalProxyPort() == 0 {
-		return r.state(), errors.New("本机系统代理需要可通过 127.0.0.1 访问的混合端口")
+	ports := p.state.LocalProxyPorts()
+	if enabled && !ports.Supports(options.Mode) {
+		return r.state(), errors.New("本机系统代理没有可用的入站端口")
 	}
 	if p.proxyApplied == enabled && (!enabled || p.spec.Proxy == options) {
 		return p.state, nil
 	}
 	var err error
 	if enabled {
-		err = r.host.ApplyProxy(ctx, p.state.Port, options)
+		err = r.host.ApplyProxy(ctx, ports, options)
 		if err != nil && p.proxyApplied {
 			restore, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			rollback := r.host.ApplyProxy(restore, p.state.Port, p.spec.Proxy)
+			rollback := r.host.ApplyProxy(restore, ports, p.spec.Proxy)
 			if rollback == nil {
 				return p.state, err
 			}

@@ -22,6 +22,7 @@ import (
 	"errors"
 	"net"
 	"runtime"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -46,6 +47,8 @@ type State struct {
 	Endpoint             string // private IPC endpoint, never the external HTTP controller
 	Mode                 string
 	Port                 int
+	HTTPPort             int
+	SOCKSPort            int
 	MixedHost            string
 	Managed              bool // owned by the privileged service
 	SkipSelectionRestore bool
@@ -54,18 +57,39 @@ type State struct {
 // The host proxy and the local HTTP probes use 127.0.0.1. A listener
 // bound exclusively to another address cannot serve those requests.
 func (s State) LocalProxyPort() int {
+	return s.LocalProxyPorts().HTTP
+}
+
+func (s State) LocalProxyPorts() ProxyPorts {
 	if s.MixedHost != "" && s.MixedHost != "127.0.0.1" {
-		return 0
+		return ProxyPorts{}
 	}
-	return s.Port
+	if s.Port != 0 {
+		return ProxyPorts{HTTP: s.Port, SOCKS: s.Port}
+	}
+	return ProxyPorts{HTTP: s.HTTPPort, SOCKS: s.SOCKSPort}
 }
 
 func (s State) MixedAddress() string {
+	return s.ProxyAddress(s.Port)
+}
+
+func (s State) ProxyListenerPorts() []int {
+	var ports []int
+	for _, port := range []int{s.Port, s.HTTPPort, s.SOCKSPort} {
+		if port > 0 && !slices.Contains(ports, port) {
+			ports = append(ports, port)
+		}
+	}
+	return ports
+}
+
+func (s State) ProxyAddress(port int) string {
 	host := s.MixedHost
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	return net.JoinHostPort(host, strconv.Itoa(s.Port))
+	return net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 type Event struct {
@@ -100,7 +124,7 @@ type LaunchSettings struct {
 	Secret         string         `yaml:"secret"`
 	TLS            any            `yaml:"tls"`
 	Tun            map[string]any `yaml:"tun"`
-	AllowLAN       any            `yaml:"allow-lan"`
+	AllowLAN       bool           `yaml:"allow-lan"`
 	Bind           string         `yaml:"bind-address"`
 	LogLevel       string         `yaml:"log-level"`
 }

@@ -28,7 +28,7 @@ import (
 
 var errProxyUnavailable = errors.New("当前构建缺少系统代理接口，请选择仅运行内核")
 
-func systemLease(context.Context, int, model.SystemProxySettings, string) (Lease, error) {
+func systemLease(context.Context, model.ProxyPorts, model.SystemProxySettings, string) (Lease, error) {
 	return Lease{}, errProxyUnavailable
 }
 func (Lease) read(context.Context, Setting) (string, error) { return "", errProxyUnavailable }

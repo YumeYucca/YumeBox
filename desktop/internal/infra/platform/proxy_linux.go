@@ -29,12 +29,15 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
-func systemLease(_ context.Context, port int, options model.SystemProxySettings, pacURL string) (Lease, error) {
+func systemLease(_ context.Context, ports model.ProxyPorts, options model.SystemProxySettings, pacURL string) (Lease, error) {
 	desktop := os.Getenv("XDG_CURRENT_DESKTOP")
 	if desktop == "" {
 		desktop = os.Getenv("DESKTOP_SESSION")
 	}
-	return makeLease(strings.ToLower(desktop), port, options, pacURL)
+	if desktop == "" && os.Getenv("KDE_SESSION_VERSION") != "" {
+		desktop = "KDE"
+	}
+	return makeLease(strings.ToLower(desktop), ports, options, pacURL)
 }
 func kdeTool(name string) string {
 	if os.Getenv("KDE_SESSION_VERSION") == "5" {
@@ -79,7 +82,7 @@ func (l Lease) notify(ctx context.Context) error {
 	_, err := command(ctx, "dbus-send", "--session", "--type=signal", "/KIO/Scheduler", "org.kde.KIO.Scheduler.reparseSlaveConfiguration", "string:")
 	return err
 }
-func makeLease(desktop string, port int, options model.SystemProxySettings, pacURL string) (Lease, error) {
+func makeLease(desktop string, ports model.ProxyPorts, options model.SystemProxySettings, pacURL string) (Lease, error) {
 	var l Lease
 	switch {
 	case strings.Contains(desktop, "kde"), strings.Contains(desktop, "plasma"):
@@ -88,14 +91,15 @@ func makeLease(desktop string, port int, options model.SystemProxySettings, pacU
 			l.Changes = []Setting{{Key: "Proxy Config Script", Applied: pacURL}, {Key: "ProxyType", Applied: "2"}}
 			break
 		}
-		l.Changes = append(l.Changes, Setting{Key: "NoProxyFor", Applied: strings.Join(model.NetworkList(options.Bypass), ",")})
-		for _, scheme := range []string{"http", "https", "socks"} {
-			proto := "http"
-			if scheme == "socks" {
-				proto = "socks"
-			}
-			l.Changes = append(l.Changes, Setting{Key: scheme + "Proxy", Applied: fmt.Sprintf("%s://%s %d", proto, options.Host, port)})
+		l.Changes = append(l.Changes, Setting{Key: "NoProxyFor", Applied: strings.Join(options.BypassHosts(), ",")})
+		for _, scheme := range []string{"http", "https"} {
+			l.Changes = append(l.Changes, Setting{Key: scheme + "Proxy", Applied: fmt.Sprintf("http://%s %d", options.Host, ports.HTTP)})
 		}
+		socks := ""
+		if ports.SOCKS != 0 {
+			socks = fmt.Sprintf("socks://%s %d", options.Host, ports.SOCKS)
+		}
+		l.Changes = append(l.Changes, Setting{Key: "socksProxy", Applied: socks})
 		l.Changes = append(l.Changes, Setting{Key: "ProxyType", Applied: "1"})
 	case strings.Contains(desktop, "gnome"), strings.Contains(desktop, "unity"), strings.Contains(desktop, "cinnamon"):
 		l.Backend = "gnome"
@@ -105,13 +109,20 @@ func makeLease(desktop string, port int, options model.SystemProxySettings, pacU
 			break
 		}
 		ignore := "@as []"
-		if items := model.NetworkList(options.Bypass); len(items) > 0 {
+		if items := options.BypassHosts(); len(items) > 0 {
 			ignore = "['" + strings.Join(items, "', '") + "']"
 		}
 		l.Changes = append(l.Changes, Setting{Group: root, Key: "ignore-hosts", Applied: ignore})
 		for _, scheme := range []string{"http", "https", "socks"} {
 			group := "org.gnome.system.proxy." + scheme
-			l.Changes = append(l.Changes, Setting{Group: group, Key: "host", Applied: "'" + options.Host + "'"}, Setting{Group: group, Key: "port", Applied: strconv.Itoa(port)})
+			host, port := options.Host, ports.HTTP
+			if scheme == "socks" {
+				port = ports.SOCKS
+				if port == 0 {
+					host = ""
+				}
+			}
+			l.Changes = append(l.Changes, Setting{Group: group, Key: "host", Applied: "'" + host + "'"}, Setting{Group: group, Key: "port", Applied: strconv.Itoa(port)})
 		}
 		l.Changes = append(l.Changes, Setting{Group: "org.gnome.system.proxy", Key: "mode", Applied: "'manual'"})
 	default:

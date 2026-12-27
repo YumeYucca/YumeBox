@@ -34,6 +34,8 @@ import (
 type runtimeFields struct {
 	Launch         model.LaunchSettings `yaml:",inline"`
 	Port           any                  `yaml:"mixed-port"`
+	HTTPPort       int                  `yaml:"port"`
+	SOCKSPort      int                  `yaml:"socks-port"`
 	Unix           any                  `yaml:"external-controller-unix"`
 	Pipe           any                  `yaml:"external-controller-pipe"`
 	Proxies        []any                `yaml:"proxies"`
@@ -47,6 +49,7 @@ type runtimeFields struct {
 func (f *runtimeFields) values() map[string]any {
 	return map[string]any{
 		"mixed-port": f.Port, "tun": f.Launch.Tun,
+		"port": f.HTTPPort, "socks-port": f.SOCKSPort,
 		"allow-lan": f.Launch.AllowLAN, "bind-address": f.Launch.Bind,
 		"external-controller-unix": f.Unix, "external-controller-pipe": f.Pipe,
 		"proxies": f.Proxies, "proxy-providers": f.ProxyProviders, "rule-providers": f.RuleProviders,

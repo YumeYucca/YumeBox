@@ -210,8 +210,9 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		SkipSelectionRestore: fields.Profile.StoreSelected == false,
 		Kernel:               branch, Phase: model.StartingPhase, ProfileID: p.ID,
 		Endpoint: kernel.Endpoint(), Port: port, MixedHost: MixedHost(cfg),
+		HTTPPort: fields.HTTPPort, SOCKSPort: fields.SOCKSPort,
 	}
-	state.Mode = model.NetworkMode(state.LocalProxyPort() != 0 && model.UsesSystemProxy(settings.Network), tun)
+	state.Mode = model.NetworkMode(state.LocalProxyPorts().Supports(settings.Proxy.Mode) && model.UsesSystemProxy(settings.Network), tun)
 	return model.CoreSpec{
 		Kernel: branch, Executable: executable, Config: raw, Home: home, State: state,
 		Proxy: settings.Proxy, Launch: fields.Launch,

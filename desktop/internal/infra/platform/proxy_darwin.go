@@ -50,7 +50,7 @@ func macNetwork(ctx context.Context, args ...string) (string, error) {
 	}
 	return strings.TrimSpace(string(data)), nil
 }
-func systemLease(ctx context.Context, port int, options model.SystemProxySettings, pacURL string) (Lease, error) {
+func systemLease(ctx context.Context, ports model.ProxyPorts, options model.SystemProxySettings, pacURL string) (Lease, error) {
 	service, err := macNetwork(ctx, "primary")
 	if err != nil {
 		return Lease{}, err
@@ -64,12 +64,20 @@ func systemLease(ctx context.Context, port int, options model.SystemProxySetting
 		values["ProxyAutoConfigEnable"] = 1
 		values["ProxyAutoConfigURLString"] = pacURL
 	} else {
-		for _, scheme := range []string{"HTTP", "HTTPS", "SOCKS"} {
+		for _, scheme := range []string{"HTTP", "HTTPS"} {
 			values[scheme+"Proxy"] = options.Host
-			values[scheme+"Port"] = port
+			values[scheme+"Port"] = ports.HTTP
 			values[scheme+"Enable"] = 1
 		}
-		if bypass := model.NetworkList(options.Bypass); len(bypass) > 0 {
+		if ports.SOCKS != 0 {
+			values["SOCKSProxy"] = options.Host
+			values["SOCKSPort"] = ports.SOCKS
+			values["SOCKSEnable"] = 1
+		}
+		if options.Bypass == "" {
+			values["ExcludeSimpleHostnames"] = 1
+		}
+		if bypass := options.BypassHosts(); len(bypass) > 0 {
 			values["ExceptionsList"] = bypass
 		}
 	}
