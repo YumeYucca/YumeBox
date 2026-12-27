@@ -31,16 +31,19 @@ import (
 
 // Router is only supplied by the authenticated OpenWrt host.
 type Router struct {
+	Confirm         func(*NetworkPreview, func(bool))
 	Endpoint, Token string
 	Call            func(string, Settings, func(*RouterStatus, bool))
 }
 
 type Settings struct {
+	Reset bool
 	Inbounds
 	Tun, LAN, Port, Subscription, ID, Name, Content          string
 	Stack, Device, MTU, StrictRoute, DNSHijack, RouteExclude string
 }
 type RouterStatus struct {
+	Network     *NetworkPreview
 	Problem     string
 	ProxyActive bool
 	Library     *ProfileLibrary
@@ -49,6 +52,9 @@ type RouterStatus struct {
 }
 
 type routerView struct {
+	review                       *ui.Signal[*networkReview]
+	reset                        *ui.Signal[bool]
+	baseline                     map[*ui.Signal[string]]string
 	tr                           func(string) string
 	inbound                      inboundForm
 	empty                        dashboard.EmptyStates
@@ -66,11 +72,17 @@ type routerView struct {
 }
 
 func newRouter(host *Router, tr func(string) string, sync func(bool)) *routerView {
-	return &routerView{tr: tr, editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
+	r := &routerView{tr: tr, editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
+		review: ui.NewSignal[*networkReview](nil), reset: ui.NewSignal(false),
 		pending: ui.NewSignal(""), message: ui.NewSignal(""), failure: ui.NewSignal(""),
 		inbound: newInbounds(), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
+	host.Confirm = func(plan *NetworkPreview, resolve func(bool)) {
+		r.view.Post(func() { r.review.Set(&networkReview{plan, resolve}) })
+	}
+	r.remember()
+	return r
 }
 
 func (r *routerView) busy() bool { return r.pending.Get() != "" }
@@ -80,6 +92,18 @@ func (r *routerView) locked() bool { return r.busy() || !r.state.Get().Writable 
 func (r *routerView) run(action string) { r.execute(action, Settings{}) }
 
 func (r *routerView) readTunnel(draft *Settings) string {
+	for _, v := range []*string{&draft.Include, &draft.Exclude} {
+		names := model.NetworkList(*v)
+		for _, n := range names {
+			if n == "[]" && len(names) == 1 {
+				continue
+			}
+			if len(n) > 15 || n == "." || n == ".." || strings.Trim(n, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != "" {
+				return "接口名称无效，请用逗号分隔。"
+			}
+		}
+		*v = strings.Join(names, ",")
+	}
 	mtu, err := settings.ParseMTU(r.mtu.Peek())
 	if err != nil {
 		return err.Error()
@@ -133,11 +157,15 @@ func (r *routerView) execute(action string, draft Settings) {
 			r.failure.Set(problem)
 			return
 		}
-		if draft.Tun == "1" {
+		draft.Reset = r.reset.Peek()
+		if r.tunEnabled() {
 			if problem := r.readTunnel(&draft); problem != "" {
 				r.failure.Set(problem)
 				return
 			}
+		} else {
+			draft.Stack, draft.Device, draft.MTU, draft.StrictRoute = r.stack.Peek(), r.device.Peek(), r.mtu.Peek(), r.strict.Peek()
+			draft.DNSHijack, draft.RouteExclude = r.hijack.Peek(), r.exclude.Peek()
 		}
 	}
 	r.pending.Set(action)
@@ -171,9 +199,6 @@ func (r *routerView) execute(action string, draft Settings) {
 				r.subscription.Set("")
 			}
 			r.state.Set(*result)
-			if action == "proxy" {
-				r.inbound.enabled.Set(result.ProxyEnabled)
-			}
 			if action == "status" || action == "save" {
 				r.inbound.load(result.Inbounds)
 				r.lan.Set(result.LAN)
@@ -185,8 +210,14 @@ func (r *routerView) execute(action string, draft Settings) {
 				r.hijack.Set(result.DNSHijack)
 				r.exclude.Set(result.RouteExclude)
 			}
-			if action == "status" || action == "save" || action == "tun" {
+			if action == "status" || action == "save" {
 				r.tun.Set(result.Tun)
+				r.reset.Set(false)
+				r.remember()
+			} else if action == "tun" {
+				r.syncQuick(r.tun, result.Tun)
+			} else if action == "proxy" {
+				r.syncQuick(r.inbound.enabled, result.ProxyEnabled)
 			}
 			if action == "save" {
 				r.message.Set("已保存设置")
@@ -198,7 +229,7 @@ func (r *routerView) execute(action string, draft Settings) {
 	})
 }
 
-func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.Layout], configure func()) {
+func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.Layout], configure func(), currentMode func() string, setMode func(string)) {
 	running := func() bool { return r.state.Get().Running }
 	importing := func() bool { return !running() && !r.state.Get().Configured }
 	// Reserve the longest power label even when the page pill shrinks. Give
@@ -208,24 +239,56 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 		powerWidth = max(powerWidth, dashboard.ActionWidth(r.tr(key)))
 	}
 	font := s.Of(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true))
-	tunTitle := r.tr("TUN 接管")
-	proxyTitle := r.tr("透明代理")
-	tunWidth := 4 + 2*10 + 16 + 5 + max(ui.Current().ShapeText(tunTitle, font, 0).Width, ui.Current().ShapeText(proxyTitle, font, 0).Width) + 2
-	tunRoom := func() float32 {
-		return layout.Get().Tools - powerWidth - 2*dashboard.ToolbarGap - dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
+	controls := []dashboard.NetworkSwitch{
+		{ID: "proxy", Title: r.tr("透明代理"), Icon: "globe", On: func() bool { return r.state.Get().ProxyActive }, Toggle: func() { r.run("proxy") }},
+		{ID: "tun", Title: "TUN", Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") }},
 	}
-	ui.Show(func() bool { return running() && tunRoom() >= 4+dashboard.ToolbarHeight }, func() {
-		ui.DynamicOn(func() bool { return tunRoom() < tunWidth }, func(compact bool) {
-			ui.Dynamic(func() {
-				st := r.state.Get()
-				hasProxy := st.TCPMode == "tproxy" || st.TCPMode == "redirect" || st.UDPMode == "tproxy"
-				control := dashboard.NetworkSwitch{ID: "tun", Title: tunTitle, Icon: "shield", On: func() bool { return r.state.Get().TunActive }, Toggle: func() { r.run("tun") }}
-				if st.ProxyEnabled == "1" || (hasProxy && (!st.TunActive || st.TunRoute == "0")) {
-					control = dashboard.NetworkSwitch{ID: "proxy", Title: proxyTitle, Icon: "shield", On: func() bool { return r.state.Get().ProxyActive }, Toggle: func() { r.run("proxy") }}
-				} else if st.TunRoute == "0" {
-					control.Title = "TUN"
-				}
-				dashboard.NetworkControls(pal, r.tr("流量接管"), []dashboard.NetworkSwitch{control}, font, compact, r.locked)
+	full := float32(6)
+	for _, item := range controls {
+		full += 2*10 + 16 + 5 + ui.Current().ShapeText(item.Title, font, 0).Width
+	}
+	ui.Show(running, func() {
+		ui.DynamicOn(func() int {
+			room := layout.Get().Tools - powerWidth - 2*dashboard.ToolbarGap - dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
+			if room >= full {
+				return 2
+			}
+			if room >= 4+2*dashboard.ToolbarHeight {
+				return 1
+			}
+			if room >= dashboard.ToolbarHeight {
+				return 0
+			}
+			return -1
+		}, func(size int) {
+			if size > 0 {
+				dashboard.NetworkControls(pal, r.tr("流量接管"), controls, font, size == 1, r.locked)
+				return
+			}
+			open := ui.NewSignal(false)
+			title := r.tr("流量接管")
+			if size < 0 {
+				title = r.tr("运行模式")
+			}
+			button := ui.ButtonBase().Label(title).Key("network-menu").Style(s.Width(dashboard.ToolbarHeight), s.Height(dashboard.ToolbarHeight), s.Radius(10), s.Background(pal.Track), s.Align(s.Center), s.Justify(s.Center)).Children(func() { dashboard.Symbol("globe", 17) })
+			menu := button.MenuBase(open)
+			menu.Popup(func(panel ui.Element) {
+				panel.Style(s.Width(206), s.Padding(6), s.Gap(3), s.Radius(12), s.Background(pal.Popover)).Children(func() {
+					item := func(label string, active func() bool, choose func()) {
+						menu.Item().Label(label).Disabled(r.locked).Style(s.Height(38), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Hover(s.Background(pal.RowHover))).OnClick(choose).Children(func() {
+							ui.Text(label).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+							ui.Show(active, func() { ui.Text("✓").Style(s.TextColor(pal.ToolActive)) })
+						})
+					}
+					if size < 0 {
+						for _, mode := range dashboard.RoutingModes {
+							item(r.tr(mode.Key), func() bool { return currentMode() == mode.ID }, func() { setMode(mode.ID) })
+						}
+					}
+					for _, part := range controls {
+						item(part.Title, part.On, part.Toggle)
+					}
+				})
 			})
 		})
 	})
@@ -286,7 +349,9 @@ func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage) {
 		x := gutter() - dashboard.PageInset
 		return s.Pad(0, x, 0, x)
 	}), s.Padding(10, 0, 2, 0), s.Gap(16)).Children(func() {
-		r.networkSettings(pal, width, language)
+		ui.DynamicOn(func() *NetworkPreview { return r.state.Get().Network }, func(*NetworkPreview) {
+			r.networkSettings(pal, width, language)
+		})
 	})
 }
 
@@ -305,65 +370,116 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 		return min(218, max(140, width()-2*inset()-140))
 	}), s.MaxWidth(s.Fill), s.Height(34))
 	language.picker(pal, inset, field)
-	tunLocked := func() bool { return r.locked() || r.tun.Get() != "1" }
-	selector := func(divider bool, label, detail string, value *ui.Signal[string], disabled func() bool, options ...string) {
-		dashboard.SettingRow(pal, divider, r.tr(label), r.tr(detail), func() {
-			ui.SelectNamed(value, options, func(v string) string {
-				return map[string]string{"auto": r.tr("跟随配置"), "1": r.tr("开启"), "0": r.tr("面板关闭"), "off": r.tr("不接管"), "redirect": "Redirect", "tproxy": "TProxy"}[v]
-			}).Label(r.tr(label)).Disabled(disabled).Style(field)
-		})
-	}
-	choice := func(divider bool, label, detail string, value *ui.Signal[string], disabled func() bool) {
-		selector(divider, label, detail, value, disabled, "auto", "1", "0")
-	}
-	input := func(label, hint string, value *ui.Signal[string], disabled func() bool) {
-		dashboard.SettingRow(pal, true, r.tr(label), "", func() {
-			ui.TextInput(value).Label(r.tr(label)).Placeholder(r.tr(hint)).Disabled(disabled).Style(field)
-		})
-	}
-
 	f := &r.inbound
+	tunLocked := func() bool { return r.locked() || !r.tunEnabled() }
 	proxyLocked := func() bool { return r.locked() || f.enabled.Get() != "1" }
-	group("透明代理", "按协议接管流量，无需开启 TUN。端口留空时读取配置中的对应端口。", func() {
-		selector(false, "启用透明代理", "", f.enabled, r.locked, "0", "1")
-		selector(true, "TCP 模式", "", f.tcp, r.locked, "off", "tproxy", "redirect")
-		selector(true, "UDP 模式", "", f.udp, r.locked, "off", "tproxy")
-		input("TProxy 端口", "跟随配置", f.tproxy, func() bool { return r.locked() || !f.usesTProxy() })
-		input("Redirect 端口", "跟随配置", f.redir, func() bool { return r.locked() || !f.usesRedirect() })
-	})
-	group("透明代理范围", "仅限 TProxy 和 Redirect。关闭某个 IP 版本会绕过接管，流量仍可直连。", func() {
-		selector(false, "路由器本机", "", f.local, proxyLocked, "1", "0")
-		selector(true, "局域网设备", "接管 LAN 接口转发的流量。", f.clients, proxyLocked, "1", "0")
-		selector(true, "IPv4", "", f.ipv4, proxyLocked, "1", "0")
-		choice(true, "IPv6", "", f.ipv6, proxyLocked)
-	})
-	group("TUN 虚拟网卡", "使用透明代理时，请关闭 TUN 自动路由，避免重复接管。", func() {
-		choice(false, "虚拟网卡 (TUN)", "", r.tun, r.locked)
-		choice(true, "自动路由", "开启时自动重定向本机和 LAN 流量。", f.route, tunLocked)
-	})
-	group("TUN 参数", "留空沿用配置或内核默认值。", func() {
-		dashboard.SettingRow(pal, false, r.tr("协议栈"), "", func() {
-			ui.SelectNamed(r.stack, []string{"auto", "mips", "gvisor", "mixed", "system"}, func(v string) string {
-				return map[string]string{"auto": r.tr("跟随配置"), "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
-			}).Label(r.tr("协议栈")).Disabled(tunLocked).Style(field)
+	options := map[string]string{"auto": r.tr("跟随配置"), "1": r.tr("开启"), "0": r.tr("面板关闭"), "off": r.tr("不接管"), "redirect": "Redirect", "tproxy": "TProxy", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}
+	selector := func(divider bool, label string, value *ui.Signal[string], disabled func() bool, items ...string) {
+		dashboard.SettingRow(pal, divider, r.tr(label), "", func() {
+			ui.SelectNamed(value, items, func(v string) string { return options[v] }).Label(r.tr(label)).Disabled(disabled).Style(field)
 		})
-		input("网卡名称", "跟随配置", r.device, tunLocked)
-		input("MTU", "跟随配置", r.mtu, tunLocked)
+	}
+	group("透明代理", "关闭接管后仍可保留协议和范围设置。", func() {
+		selector(false, "启用透明代理", f.enabled, r.locked, "0", "1")
+		selector(true, "TCP 模式", f.tcp, r.locked, "tproxy", "redirect", "off")
+		selector(true, "UDP 模式", f.udp, r.locked, "tproxy", "off")
+		selector(true, "路由器本机", f.local, proxyLocked, "1", "0")
+		selector(true, "局域网设备", f.clients, proxyLocked, "1", "0")
+		selector(true, "IPv4", f.ipv4, proxyLocked, "1", "0")
+		selector(true, "IPv6", f.ipv6, proxyLocked, "auto", "1", "0")
+		ui.Text(r.tr("仅限 TProxy 和 Redirect。关闭某个 IP 版本会绕过接管，流量仍可直连。")).Style(muted, s.Padding(0, 0, 10, 0))
 	})
-	group("TUN 路由与 DNS", "仅对 TUN 生效。多个地址用逗号分隔，留空跟随配置。", func() {
-		choice(false, "严格路由", "", r.strict, tunLocked)
-		input("DNS 劫持", "跟随配置", r.hijack, tunLocked)
-		input("排除路由", "跟随配置", r.exclude, tunLocked)
-	})
-	group("手动代理入站", "端口留空跟随配置。局域网访问不控制透明代理。", func() {
-		choice(false, "局域网访问", "允许其他设备手动连接下方代理端口。", r.lan, r.locked)
-		input("HTTP 端口", "跟随配置", f.http, r.locked)
-		input("SOCKS 端口", "跟随配置", f.socks, r.locked)
-		input("混合端口", "跟随配置", r.port, r.locked)
+	fields := r.overrides()
+	disabled := func(o overrideField) func() bool {
+		switch o.key {
+		case "tproxy_port":
+			return func() bool { return r.locked() || !f.usesTProxy() }
+		case "redir_port":
+			return func() bool { return r.locked() || !f.usesRedirect() }
+		case "tun_enabled":
+			return r.locked
+		default:
+			if strings.HasPrefix(o.key, "tun_") {
+				return tunLocked
+			}
+		}
+		return r.locked
+	}
+	section := func(title, note string, items []overrideField) {
+		group(title, note, func() {
+			for i, o := range items {
+				lock := disabled(o)
+				dashboard.SettingRow(pal, i > 0, r.tr(o.label), "", func() {
+					label := r.tr(o.label)
+					ui.Column().Style(s.Gap(3), s.MinWidth(0), s.MaxWidth(s.Fill)).Children(func() {
+						if o.inherit == "auto" {
+							choices := []string{"auto", "1", "0"}
+							if o.key == "tun_stack" {
+								choices = []string{"auto", "mips", "gvisor", "mixed", "system"}
+							}
+							ui.SelectNamed(o.value, choices, func(v string) string { return options[v] }).Label(label).Disabled(lock).Style(field)
+						} else {
+							hint := r.tr("跟随配置")
+							if info := r.state.Peek().Network; info != nil && info.Source[o.key] != nil {
+								hint += " · " + r.describe(info.Source[o.key])
+							}
+							ui.TextInput(o.value).Label(label).Placeholder(hint).Disabled(lock).Style(field)
+						}
+						ui.Text(func() string {
+							state := r.state.Get()
+							if (o.key == "tun_auto_route" || o.key == "tun_auto_redirect") && r.tunEnabled() && f.enabled.Get() == "1" {
+								return r.tr("透明代理接管中")
+							}
+							if lock() && !r.locked() {
+								return r.tr("未生效")
+							}
+							status := r.tr("跟随配置")
+							if o.value.Get() != o.inherit {
+								status = r.tr("已覆写")
+							} else if state.Network != nil && state.Network.Source[o.key] == nil {
+								status = r.tr("内核默认")
+							}
+							if state.Network != nil {
+								if live := state.Network.Actual[o.key]; state.Running && live != nil {
+									return status + " · " + fmt.Sprintf(r.tr("当前 %s"), r.describe(live))
+								}
+								if o.inherit == "auto" && state.Network.Source[o.key] != nil {
+									return status + " · " + r.describe(state.Network.Source[o.key])
+								}
+							}
+							return status
+						}).Style(muted, s.SingleLine(true), s.MaxWidth(func() float32 { return min(218, max(140, width()-2*inset()-140)) }), s.Ellipsis("…")).TooltipTruncated()
+					})
+				})
+			}
+		})
+	}
+	section("入站端口", "局域网访问只控制手动代理。端口留空跟随配置。", fields[:7])
+	section("TUN 虚拟网卡", "留空沿用配置或内核默认值。", fields[7:11])
+	section("TUN 路由", "仅对 TUN 生效。多个地址用逗号分隔，留空跟随配置。", fields[11:])
+	count := func() int {
+		n := 0
+		for _, o := range fields {
+			if strings.TrimSpace(o.value.Get()) != o.inherit {
+				n++
+			}
+		}
+		return n
+	}
+	ui.Row().Style(row).Children(func() {
+		ui.Text(func() string { return fmt.Sprintf(r.tr("已覆写 %d 项"), count()) }).Style(muted, s.Grow(1))
+		ui.Button(r.tr("恢复全部跟随")).Disabled(func() bool { return r.locked() || count() == 0 }).OnClick(func() {
+			for _, o := range fields {
+				o.value.Set(o.inherit)
+			}
+			r.reset.Set(true)
+			r.message.Set("")
+			r.failure.Set("")
+		})
 	})
 	ui.Row().Style(row).Children(func() {
 		ui.Text(func() string { return r.tr(r.message.Get()) }).Style(muted, s.Grow(1))
-		ui.Button(r.tr("刷新")).Disabled(r.busy).OnClick(func() { r.run("status") })
+		ui.Button(r.tr("刷新")).Disabled(r.busy).OnClick(r.refreshSettings)
 		ui.PrimaryButton(r.tr("保存并应用")).Disabled(r.locked).OnClick(func() { r.run("save") })
 	})
 }

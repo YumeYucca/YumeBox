@@ -245,13 +245,19 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 			return nil
 		},
 		HomeTools: func(layout ui.Reader[dashboard.Layout]) {
-			tabs.HomeToolbar(pal, layout, data.Get, busy, func(mode string) {
+			setMode := func(mode string) {
 				if a := confirmed.Peek(); a != nil {
 					a.setMode(mode)
 				}
-			}, func() {
+			}
+			tabs.HomeToolbar(pal, layout, data.Get, busy, setMode, func() {
 				if router != nil {
-					router.toolbar(pal, layout, configure)
+					router.toolbar(pal, layout, configure, func() string {
+						if snap := data.Get(); snap != nil {
+							return snap.Mode
+						}
+						return ""
+					}, setMode)
 					return
 				}
 				controllerActions(pal, tr, layout, online, busy, configure, connect, disconnect)

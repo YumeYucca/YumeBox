@@ -46,10 +46,29 @@ async function api(path, fields = {}) {
 	});
 	if (!response.ok)
 		throw new Error('Local service unavailable');
-	return response.json();
+	const result = await response.json();
+	if (result?.error && /^YB_[A-Z_]+$/.test(result.error))
+		throw new Error(result.error);
+	return result;
 }
 
-async function profileAction(action, settings) {
+function review(ask, plan, saved, previous) {
+	if (!ask)
+		throw new Error('YB_STALE');
+	return new Promise(resolve => ask({
+		...plan, settings: networkValuesForPreview(saved),
+		previous: previous && networkValuesForPreview(previous)
+	}, resolve));
+}
+
+// Never pass UCI's subscription URL, credentials or unrelated options to the dialog.
+function networkValuesForPreview(saved) {
+	const allowed = Object.keys(networkValues({tcpMode:'off',stack:'auto'}));
+	const defaults = {proxy_enabled:'0', tcp_mode:'tproxy', udp_mode:'tproxy', router_proxy:'1', lan_proxy:'1', ipv4_proxy:'1', ipv6_proxy:'auto'};
+	return Object.fromEntries(allowed.map(key => [key, saved[key] || defaults[key]]));
+}
+
+async function profileAction(action, settings, ask) {
 	const fields = { method: 'PROFILE', action, id: settings.id, name: settings.name, source: settings.subscription };
 	if (action === 'upload') {
 		const file = await pickFile();
@@ -62,7 +81,18 @@ async function profileAction(action, settings) {
 		await upload(new File([settings.content], 'profile.yaml', { type: 'application/yaml' }));
 	const changesProfile = ['select', 'update', 'save_file'].includes(action);
 	const saved = changesProfile ? (await get(service, 'main')).values : null;
-	const result = await api('/library', fields);
+	let result = await api('/library', fields);
+	if (result.preview) {
+		const plan = result.preview;
+		if (!plan.revision || !saved)
+			throw new Error('YB_STALE');
+		if (plan.changed !== false && !(await review(ask, plan, saved))) {
+			if (action !== 'select')
+				await api('/library', {method:'PROFILE', action:'discard', id:plan.revision});
+			return null;
+		}
+		result = await api('/library', { ...fields, review: plan.revision });
+	}
 	if (action === 'read' || action === 'details')
 		return result;
 	if (saved && settings.id === result.Active) {
@@ -91,29 +121,33 @@ function intercepts(values) {
 	return values.proxy_enabled === '1' && (['redirect', 'tproxy'].includes(values.tcp_mode) || values.udp_mode === 'tproxy');
 }
 
-// A desktop profile may create the device without installing OpenWrt forwarding rules.
-async function tunRouting(tun, setting) {
-	if (!tun?.enable || !tun['auto-route'] || !tun['auto-redirect'])
-		return false;
-	// Profiles in pass-through mode may manage their own interfaces and tables.
-	return setting !== '1' || (await api('/routing')).ready === true;
-}
-
 async function state() {
-	const [ { values }, services, profile ] = await Promise.all([ get(service, 'main'), list(service), api('/status') ]);
+	const [ { values }, services, profile, source ] = await Promise.all([
+		get(service, 'main'), list(service), api('/status'), api('/preview').catch(() => ({}))
+	]);
 	const config = services[service]?.running ? await api('/configs').catch(() => null) : null;
 	const running = !!config;
 	const tun = values.tun_enabled || 'auto';
 	return {
-		tunActive: tun === '1' && ['0', 'auto'].includes(values.tun_route)
-			? !!config?.tun?.enable : await tunRouting(config?.tun, tun).catch(() => false),
+		tunActive: !!config?.tun?.enable, source,
+		actual: config && {
+			tun_enabled: config.tun?.enable, tun_stack: config.tun?.stack, tun_mtu: config.tun?.mtu,
+			tun_device: config.tun?.device, tun_auto_route: config.tun?.['auto-route'],
+			tun_auto_redirect: config.tun?.['auto-redirect'], tun_auto_detect: config.tun?.['auto-detect-interface'],
+			tun_strict_route: config.tun?.['strict-route'], tun_dns_hijack: config.tun?.['dns-hijack'],
+			tun_include_interface: config.tun?.['include-interface'], tun_exclude_interface: config.tun?.['exclude-interface'],
+			tun_route_exclude: config.tun?.['route-exclude-address'], allow_lan: config['allow-lan'],
+			bind_address: config['bind-address'], mixed_port: config['mixed-port'], socks_port: config['socks-port'], http_port: config.port
+		},
 		proxyActive: running && intercepts(values) && await api('/routing').then(v => v.ready).catch(() => false),
 		proxyEnabled: values.proxy_enabled || '0',
 		writable: !!L.hasViewPermission(), running,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
 		tun, allowLAN: values.allow_lan || 'auto', port: values.mixed_port || '',
-		tunRoute: values.tun_route || (tun === '1' ? '1' : 'auto'), storedRoute: values.tun_route || '',
-		tcpMode: values.tcp_mode || 'off', udpMode: values.udp_mode || 'off',
+		tunRoute: values.tun_auto_route || 'auto', redirect: values.tun_auto_redirect || 'auto',
+		detect: values.tun_auto_detect || 'auto', bind: values.bind_address || '',
+		include: values.tun_include_interface || '', exclude: values.tun_exclude_interface || '',
+		tcpMode: values.tcp_mode || 'tproxy', udpMode: values.udp_mode || 'tproxy',
 		routerProxy: values.router_proxy || '1', lanProxy: values.lan_proxy || '1',
 		ipv4Proxy: values.ipv4_proxy || '1', ipv6Proxy: values.ipv6_proxy || 'auto',
 		httpPort: values.http_port || '', socksPort: values.socks_port || '',
@@ -124,7 +158,7 @@ async function state() {
 	};
 }
 
-function networkValues(settings, includeTunnel) {
+function networkValues(settings) {
 	const values = { tun_enabled: settings.tun, allow_lan: settings.allowLAN, mixed_port: settings.port };
 	// An older cached panel cannot edit the new fields.
 	if (settings.tcpMode != null)
@@ -135,9 +169,10 @@ function networkValues(settings, includeTunnel) {
 			ipv4_proxy: settings.ipv4Proxy, ipv6_proxy: settings.ipv6Proxy,
 			http_port: settings.httpPort, socks_port: settings.socksPort,
 			redir_port: settings.redirPort, tproxy_port: settings.tproxyPort,
-			tun_route: settings.tunRoute
+			tun_auto_route: settings.tunRoute, tun_auto_redirect: settings.redirect, tun_auto_detect: settings.detect,
+			tun_include_interface: settings.include, tun_exclude_interface: settings.exclude, bind_address: settings.bind
 		});
-	if (includeTunnel)
+	if (settings.stack != null)
 		Object.assign(values, {
 			tun_stack: settings.stack, tun_device: settings.device, tun_mtu: settings.mtu,
 			tun_strict_route: settings.strictRoute, tun_dns_hijack: settings.dnsHijack,
@@ -154,21 +189,33 @@ async function reload(action) {
 	}
 }
 
-// A live TUN from the previous instance can still answer during a settings change.
+// Verify the effective configuration, including temporary route suppression.
 function matchesTunnel(active, saved) {
-	return (!saved.tun_device || active.device === saved.tun_device) &&
+	if (saved.tun_enabled === '0') return !active?.enable;
+	if (!active?.enable) return saved.tun_enabled !== '1';
+	const flag = (key, value) => !value || value === 'auto' || !!active[key] === (value === '1');
+	// The controller can reorder interface and prefix lists.
+	const list = (key, value) => !value || [...(active[key] || [])].sort().join(',') ===
+		(value === '[]' ? '' : value.split(',').sort().join(','));
+	const managed = intercepts(saved);
+	return flag('auto-route', managed ? '0' : saved.tun_auto_route) &&
+		flag('auto-redirect', managed ? '0' : saved.tun_auto_redirect) &&
+		flag('auto-detect-interface', saved.tun_auto_detect) &&
+		flag('strict-route', saved.tun_strict_route) &&
+		list('include-interface', saved.tun_include_interface) &&
+		list('exclude-interface', saved.tun_exclude_interface) &&
+		list('dns-hijack', saved.tun_dns_hijack) &&
+		list('route-exclude-address', saved.tun_route_exclude) &&
+		(!saved.tun_device || active.device === saved.tun_device) &&
 		(!saved.tun_mtu || active.mtu === Number(saved.tun_mtu)) &&
-		(!saved.tun_stack || saved.tun_stack === 'auto' || active.stack?.toLowerCase() === saved.tun_stack) &&
-		(!saved.tun_dns_hijack || active['dns-hijack']?.join(',') === saved.tun_dns_hijack) &&
-		(!saved.tun_route_exclude || active['route-exclude-address']?.join(',') === saved.tun_route_exclude) &&
-		(!saved.tun_strict_route || saved.tun_strict_route === 'auto' || !!active['strict-route'] === (saved.tun_strict_route === '1'));
+		(!saved.tun_stack || saved.tun_stack === 'auto' || active.stack?.toLowerCase() === saved.tun_stack);
 }
-
 function matchesListeners(config, saved) {
 	return (!saved.http_port || config.port === Number(saved.http_port)) &&
 		(!saved.socks_port || config['socks-port'] === Number(saved.socks_port)) &&
 		(!saved.mixed_port || config['mixed-port'] === Number(saved.mixed_port)) &&
-		(!saved.allow_lan || saved.allow_lan === 'auto' || config['allow-lan'] === (saved.allow_lan === '1'));
+		(!saved.allow_lan || saved.allow_lan === 'auto' || config['allow-lan'] === (saved.allow_lan === '1')) &&
+		(!saved.bind_address || !config['allow-lan'] || config['bind-address'] === saved.bind_address);
 }
 
 async function apply(saved) {
@@ -187,17 +234,11 @@ async function apply(saved) {
 				const config = await api('/configs');
 				if (!matchesListeners(config, saved))
 					continue;
-				if (intercepts(saved) && !(await api('/routing')).ready)
+				if (!matchesTunnel(config.tun, saved))
 					continue;
-				// procd can still be serving the previous instance during a reload.
-				if (tun === '1' || tun === '0') {
-					const applied = tun === '0' ? config.tun?.enable === false
-						: saved.tun_route === 'auto' ? config.tun?.enable
-						: saved.tun_route === '0' ? config.tun?.enable && !config.tun['auto-route'] && !config.tun['auto-redirect']
-						: await tunRouting(config.tun, tun);
-					if (!applied || (tun === '1' && !matchesTunnel(config.tun, saved)))
-						continue;
-				}
+				if ((intercepts(saved) || (config.tun?.enable && config.tun['auto-route'])) &&
+					!(await api('/routing')).ready)
+					continue;
 			} catch (_) { continue; }
 		}
 		return;
@@ -205,34 +246,48 @@ async function apply(saved) {
 	throw new Error('Service not ready');
 }
 
-async function router(action, settings) {
+// Request an authoritative preview before touching UCI. The second call
+// regenerates it under the library lock and rejects a stale revision.
+async function router(action, settings, ask) {
 	if (action === 'status')
 		return state();
 	if (!L.hasViewPermission())
 		throw new Error('Read only');
-
 	if (['upload', 'subscribe', 'update', 'select', 'delete', 'details', 'edit', 'read', 'save_file'].includes(action))
-		return profileAction(action, settings);
+		return profileAction(action, settings, ask);
 	const before = await state();
-	if (!['start', 'stop', 'save', 'tun', 'proxy'].includes(action))
-		throw new Error('Unknown action');
-
-	// Power controls must not save an unfinished subscription or network edit.
-	const enabled = action === 'start' || (action !== 'stop' && before.enabled);
-	const includeTunnel = action === 'save' && settings.tun === '1' && settings.stack != null;
-	if (action === 'tun' && settings.tun === '1' && before.proxyEnabled === '1')
-		throw new Error('YB_TUN_CONFLICT');
-	if (action === 'proxy' && (!['0', '1'].includes(settings.proxyEnabled) ||
-		(before.tcpMode === 'off' && before.udpMode === 'off')))
-		throw new Error('Invalid interception control');
-	const values = action === 'proxy' ? { proxy_enabled: settings.proxyEnabled }
-		: action === 'tun' ? { tun_enabled: settings.tun } : action === 'save'
-		? networkValues(settings, includeTunnel) : { enabled: enabled ? '1' : '0' };
-	const previous = { ...networkValues(before, true), enabled: before.enabled ? '1' : '0' };
-	previous.tun_route = before.storedRoute;
-	try {
+	const previous = { ...networkValues(before), enabled: before.enabled ? '1' : '0' };
+	let values;
+	switch (action) {
+	case 'start': values = { enabled: '1' }; break;
+	case 'stop': values = { enabled: '0' }; break;
+	case 'tun': values = { tun_enabled: settings.tun }; break;
+	case 'proxy': values = { proxy_enabled: settings.proxyEnabled }; break;
+	case 'save': values = networkValues(settings); break;
+	default: throw new Error('Unknown action');
+	}
+	if (action === 'stop') {
+		// An invalid profile must never prevent stopping the service.
 		await set(service, 'main', values);
 		await commit(service);
+	} else {
+		const request = { method: 'NETWORK', body: JSON.stringify(values) };
+		const plan = await api('/preview', request);
+		if (!plan.revision)
+			throw new Error('YB_STALE');
+		const saved = { ...previous, ...values };
+		const exposure = ['allow_lan', 'bind_address', 'http_port', 'socks_port', 'mixed_port'];
+		const changed = keys => keys.some(key => saved[key] !== previous[key]);
+		const routing = changed(['tun_enabled', 'tun_auto_route', 'tun_auto_redirect', 'tun_auto_detect',
+			'tun_include_interface', 'tun_exclude_interface', 'tun_route_exclude', 'tun_dns_hijack',
+			'proxy_enabled', 'tcp_mode', 'udp_mode', 'router_proxy', 'lan_proxy', 'ipv4_proxy', 'ipv6_proxy', 'redir_port', 'tproxy_port']);
+		if (settings?.reset || routing || changed(exposure) || (action === 'start' && (intercepts(saved) || plan.effective?.tun_enabled))) {
+			if (!(await review(ask, plan, saved, previous)))
+				return null;
+		}
+		await api('/preview', { ...request, revision: plan.revision });
+	}
+	try {
 		await apply({ ...previous, ...values });
 	} catch (err) {
 		try {

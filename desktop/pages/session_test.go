@@ -141,10 +141,28 @@ func TestRouterUsesLocalService(t *testing.T) {
 		if !ok || !found || modes.X+modes.W > stop.X || stop.X+stop.W > width-18 {
 			t.Fatalf("%.0f: mode tabs %+v, stop button %+v", width, modes, stop)
 		}
+		if _, direct := v.Find("TUN"); !direct {
+			button := "流量接管"
+			if _, ok := v.Find(button); !ok {
+				button = "运行模式"
+			}
+			panelClick(t, v, button)
+			awaitPanelText(t, v, "TUN")
+			awaitPanelText(t, v, "透明代理")
+			if button == "运行模式" {
+				for _, mode := range []string{"规则", "全局", "直连"} {
+					awaitPanelText(t, v, mode)
+				}
+			}
+			v.Key(0, ui.KeyEscape)
+			v.Advance(time.Second)
+		} else {
+			awaitPanelText(t, v, "透明代理")
+		}
 	}
 	panelClick(t, v, "首页")
 	panelClick(t, v, "设置")
-	awaitPanelText(t, v, "TUN 参数")
+	awaitPanelText(t, v, "TUN 路由")
 	for _, label := range []string{"内核服务", "运行状态", "DNS 查询", "查询域名", "展开", "收起"} {
 		if _, ok := v.Find(label); ok {
 			t.Fatalf("unexpected router control %q", label)
@@ -173,12 +191,12 @@ func TestRouterTunnelSettings(t *testing.T) {
 		}
 		done(&RouterStatus{Configured: true, Writable: true, Settings: current}, false)
 	}}
-	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 2000)
+	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 2800)
 	defer v.Close()
 	awaitPanelText(t, v, "启动")
 	panelClick(t, v, "首页")
 	panelClick(t, v, "设置")
-	for _, label := range []string{"透明代理", "TCP 模式", "UDP 模式", "透明代理范围", "TUN 虚拟网卡", "TUN 参数", "协议栈", "网卡名称", "MTU", "TUN 路由与 DNS", "严格路由", "DNS 劫持", "排除路由", "手动代理入站"} {
+	for _, label := range []string{"透明代理", "TCP 模式", "UDP 模式", "TUN 虚拟网卡", "协议栈", "网卡名称", "MTU", "TUN 路由", "严格路由", "DNS 劫持", "排除路由", "入站端口", "已覆写 7 项"} {
 		awaitPanelText(t, v, label)
 	}
 	panelClick(t, v, "保存并应用")
@@ -199,14 +217,27 @@ func TestRouterTunnelSettings(t *testing.T) {
 		panelClick(t, v, "刷新")
 		panelClick(t, v, "保存并应用")
 		awaitPanelText(t, v, "已保存设置")
-		if saved.Tun != mode || saved.MTU != "" || saved.Stack != "" || saved.DNSHijack != "" {
-			t.Fatalf("inactive overrides submitted: %+v", saved)
+		if saved.Tun != mode || saved.MTU != "1279" || saved.Stack != "mixed" {
+			t.Fatalf("dormant overrides lost: %+v", saved)
 		}
+	}
+	panelClick(t, v, "恢复全部跟随")
+	awaitPanelText(t, v, "已覆写 0 项")
+	if saved.MTU == "" {
+		t.Fatal("reset committed without save")
+	}
+	panelClick(t, v, "刷新")
+	awaitPanelText(t, v, "放弃未保存的修改并刷新？")
+	panelClick(t, v, "取消")
+	awaitPanelText(t, v, "已覆写 0 项")
+	panelClick(t, v, "保存并应用")
+	if !saved.Reset || saved.MTU != "" || saved.Tun != "auto" || saved.TCPMode != "tproxy" {
+		t.Fatalf("reset: %+v", saved)
 	}
 	for _, width := range []float32{320, 369, 390, 412} {
 		v.Resize(width, 844)
 		v.Advance(time.Second)
-		for _, label := range []string{"透明代理", "TUN 参数", "MTU", "严格路由", "DNS 劫持", "排除路由", "手动代理入站", "保存并应用"} {
+		for _, label := range []string{"透明代理", "TUN 路由", "MTU", "严格路由", "DNS 劫持", "排除路由", "入站端口", "保存并应用"} {
 			box, ok := v.Find(label)
 			if !ok || box.X < 0 || box.X+box.W > width {
 				t.Fatalf("width %v, %s bounds %+v, found %v", width, label, box, ok)
@@ -216,7 +247,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 	// Find returns the first label, which can fit even when its field wraps.
 	// Use a tall viewport so the accessibility tree includes every control.
 	for _, width := range []float32{320, 369, 390, 412, 499, 500, 1024, 1440} {
-		v.Resize(width, 2100)
+		v.Resize(width, 3000)
 		v.Advance(time.Second)
 		var x, right float64
 		count := 0
@@ -225,7 +256,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 				continue
 			}
 			switch node.Label {
-			case "启用透明代理", "虚拟网卡 (TUN)", "自动路由", "协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由",
+			case "监听地址", "自动重定向", "自动检测出口接口", "包含接口", "排除接口", "启用透明代理", "虚拟网卡 (TUN)", "自动路由", "协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由",
 				"局域网访问", "混合端口", "HTTP 端口", "SOCKS 端口", "TCP 模式", "UDP 模式", "TProxy 端口", "Redirect 端口",
 				"路由器本机", "局域网设备", "IPv4", "IPv6":
 				label, _ := v.Find(node.Label)
@@ -240,9 +271,55 @@ func TestRouterTunnelSettings(t *testing.T) {
 				count++
 			}
 		}
-		if count != 21 {
+		if count != 26 {
 			t.Fatalf("width %v: found %d network fields", width, count)
 		}
+	}
+}
+
+func TestNetworkPreviewIsIndependentOfDraft(t *testing.T) {
+	host := &Router{}
+	var r *routerView
+	var applied bool
+	host.Call = func(action string, draft Settings, finish func(*RouterStatus, bool)) {
+		if action != "proxy" || draft.ProxyEnabled != "1" {
+			t.Fatal(action, draft)
+		}
+		host.Confirm(&NetworkPreview{
+			Source:    map[string]any{"tun_enabled": true, "allow_lan": false},
+			Effective: map[string]any{"tun_enabled": true, "mark": float64(22850)},
+			Settings:  map[string]any{"proxy_enabled": "1", "tcp_mode": "tproxy", "udp_mode": "tproxy", "tproxy_port": "7893"},
+			Changes:   map[string]any{"paused": true, "tproxy": float64(7893)},
+		}, func(ok bool) {
+			applied = ok
+			if !ok {
+				finish(nil, false)
+				return
+			}
+			finish(&RouterStatus{Writable: true, Settings: Settings{Inbounds: Inbounds{ProxyEnabled: "1"}}}, false)
+		})
+	}
+	v := ui.NewTester(func() {
+		r = newRouter(host, func(k string) string { return k }, func(bool) {})
+		r.state.Set(RouterStatus{Writable: true})
+		r.dialogs(dashboard.Colors(false))
+		ui.Button("toggle").OnClick(func() { r.run("proxy") })
+	}, 369, 758)
+	defer v.Close()
+	r.port.Set("8081")
+	panelClick(t, v, "toggle")
+	awaitPanelText(t, v, "应用网络设置")
+	awaitPanelText(t, v, "透明代理接管期间暂停 TUN 自动路由和自动重定向。")
+	panelClick(t, v, "取消")
+	v.Advance(time.Second)
+	if applied || r.busy() || r.port.Peek() != "8081" {
+		t.Fatal("cancel changed draft")
+	}
+	panelClick(t, v, "toggle")
+	panelClick(t, v, "应用")
+	v.Advance(time.Second)
+	if !applied || r.port.Peek() != "8081" || r.inbound.enabled.Peek() != "1" {
+		t.Fatal("shortcut replaced draft")
 	}
 }
 

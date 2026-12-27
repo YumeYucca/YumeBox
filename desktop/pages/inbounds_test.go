@@ -23,11 +23,13 @@ func TestTransparentInbounds(t *testing.T) {
 	tr := func(key string) string { return key }
 	f := newInbounds()
 	s := Settings{Tun: "auto", LAN: "auto"}
-	if problem := f.read(&s, tr); problem != "" || s.TCPMode != "off" || s.UDPMode != "off" || s.TunRoute != "auto" ||
+	if problem := f.read(&s, tr); problem != "" || s.ProxyEnabled != "0" || s.TCPMode != "tproxy" || s.UDPMode != "tproxy" || s.TunRoute != "auto" ||
 		s.TProxyPort+s.RedirPort+s.HTTPPort+s.SocksPort+s.Port != "" {
 		t.Fatalf("unexpected default overrides: %+v, %s", s, problem)
 	}
 	f.enabled.Set("1")
+	f.tcp.Set("off")
+	f.udp.Set("off")
 	if f.read(&s, tr) == "" {
 		t.Fatal("accepted empty protocols")
 	}
@@ -64,8 +66,8 @@ func TestTransparentInbounds(t *testing.T) {
 	f.clients.Set("1")
 	s.Tun = "1"
 	f.route.Set("1")
-	if f.read(&s, tr) == "" {
-		t.Fatal("accepted double interception")
+	if f.read(&s, tr) != "" || s.TunRoute != "1" {
+		t.Fatal("transparent override must preserve the saved TUN route")
 	}
 	f.route.Set("0")
 	if problem := f.read(&s, tr); problem != "" || s.TProxyPort != "7892" {

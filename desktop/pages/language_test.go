@@ -69,7 +69,7 @@ func TestRouterLanguages(t *testing.T) {
 		}
 		panelClick(t, v, tr("设置"))
 		v.Advance(time.Second)
-		for _, key := range []string{"语言", "启用透明代理", "TUN 参数", "保存并应用"} {
+		for _, key := range []string{"语言", "启用透明代理", "入站端口", "TUN 路由", "恢复全部跟随", "保存并应用"} {
 			awaitPanelText(t, v, tr(key))
 		}
 		if code == "Ru" || code == "En" {

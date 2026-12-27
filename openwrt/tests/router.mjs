@@ -7,10 +7,11 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision, previewProfile = false } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [];
+	const reviews = [];
 	let running = false;
 	const methods = {
 		get: () => ({ values }),
@@ -41,28 +42,46 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			assert.equal(options.credentials, 'same-origin');
 			assert.equal(options.body.get('token'), 'fixture');
 			const path = options.body.get('path');
+			if (path === '/preview') {
+				if (options.body.get('method') === 'GET')
+					return {ok:true, json:()=>({tun_enabled:profileTun})};
+				const draft = JSON.parse(options.body.get('body'));
+				const plan = {revision: JSON.stringify([values, draft]), effective: {tun_enabled:profileTun}};
+				const token = options.body.get('revision');
+				if (token && token !== plan.revision)
+					return {ok:true, json:()=>({error:'YB_STALE'})};
+				if (token)
+					for (const [key, value] of Object.entries(draft)) {
+						if (!value || value === 'auto') delete values[key];
+						else values[key] = value;
+					}
+				return {ok:true,json:()=>plan};
+			}
 			if (path === '/routing')
 				return { ok: true, json: () => ({ ready: typeof routing === 'function' ? routing() : routing }) };
 			if (path === '/configs') {
 				const managed = values.tun_enabled === '1';
 				const enable = managed || (profileTun && values.tun_enabled !== '0');
-				const route = enable && values.tun_route !== '0';
+				const route = enable && values.tun_auto_route !== '0' && values.proxy_enabled !== '1';
 				return { ok: typeof ready === 'function' ? ready() : ready, json: () => ({
 					port: Number(values.http_port || 0), 'socks-port': Number(values.socks_port || 0),
 					'mixed-port': Number(values.mixed_port || 0), 'allow-lan': values.allow_lan === '1', ...listeners,
-					tun: { enable, 'auto-route': route, 'auto-redirect': route && managed && redirect,
+					tun: { enable, 'auto-route': route, 'auto-redirect': route && values.tun_auto_redirect==='1' && redirect,
 						'dns-hijack': values.tun_dns_hijack?.split(','), 'route-exclude-address': values.tun_route_exclude?.split(','), ...active }
 				}) };
 			}
 			if (path === '/library') {
 				assert.equal(options.body.get('method'), 'PROFILE');
+				if (previewProfile && ['update','select'].includes(options.body.get('action')) && !options.body.get('review'))
+					return {ok:true,json:()=>({preview:{revision:'candidate',source:{},effective:{},changes:{}}})};
 				profiles.push([options.body.get('action'), options.body.get('id')]);
 			}
 			return { ok: true, json: () => ({ configured: true, Active: 'second', revision }) };
 		}
 	});
 	view.render();
-	return { call: window.yumeboxRouter, actions, values, profiles };
+	const call = (action, settings={}, ask=(plan,resolve)=>{reviews.push(plan);resolve(true)}) => window.yumeboxRouter(action, settings, ask);
+	return { call, actions, values, profiles, reviews };
 }
 
 test('power controls start and stop the local core without saving a draft', async () => {
@@ -92,17 +111,19 @@ test('explicit TUN waits for the firewall on a slow cold start', async () => {
 	assert.deepEqual(actions, ['reload']);
 });
 
-test('a profile with a TUN device alone does not light up the routing switch', async () => {
+test('TUN device state is independent from automatic redirection', async () => {
 	const { call } = fixture({ profileTun: true });
-	assert.equal((await call('start')).tunActive, false);
+	assert.equal((await call('start')).tunActive, true);
 	assert.equal((await call('tun', { tun: '1' })).tunActive, true);
 });
 
-test('TUN applies LAN routing without opening proxy ports or saving drafts', async () => {
+test('TUN changes only the device without saving drafts', async () => {
 	const { call, values } = fixture();
 	await call('start');
 	assert.equal((await call('tun', { tun: '1', allowLAN: '1', port: '7890' })).tunActive, true);
 	assert.equal(values.allow_lan, undefined);
+	assert.equal(values.tun_auto_route, undefined);
+	assert.equal(values.tun_auto_redirect, undefined);
 	assert.equal(values.mixed_port, undefined);
 	assert.equal((await call('tun', { tun: '0' })).tunActive, false);
 });
@@ -127,25 +148,27 @@ test('TProxy works without TUN or opening manual proxy ports and clears override
 	assert.equal(active.tunActive, false);
 	for (const [key, expected] of Object.entries(intercept))
 		assert.equal(active[key], expected);
-	await assert.rejects(call('tun', {tun: '1'}), /YB_TUN_CONFLICT/);
-	assert.equal(values.tun_enabled, '0');
+	const both = await call('tun',{tun:'1'});
+	assert.equal(both.tunActive, true);
+	assert.equal(both.proxyActive, true);
+	assert.equal(both.actual.tun_auto_route, false);
 	assert.equal((await call('proxy', {proxyEnabled: '0', tproxyPort: '9999'})).proxyActive, false);
-	assert.equal(values.tproxy_port, '');
+	assert.equal(values.tproxy_port, undefined);
 	assert.equal(values.udp_mode, 'tproxy');
 	assert.equal((await call('proxy', {proxyEnabled: '1'})).proxyActive, true);
 	await call('save', {...intercept, tcpMode:'redirect', redirPort:'7891', tproxyPort:'7892'});
 	assert.equal(values.redir_port, '7891');
 	await call('save', intercept);
-	assert.equal(values.redir_port, '');
-	assert.equal(values.tproxy_port, '');
+	assert.equal(values.redir_port, undefined);
+	assert.equal(values.tproxy_port, undefined);
 });
 
 test('failed firewall verification rolls back both protocols and all inbound fields', async () => {
 	const { call, values } = fixture({routing:false});
 	await call('start');
 	await assert.rejects(call('save', {...intercept, tproxyPort:'7892', httpPort:'8080'}), /not ready/);
-	assert.equal(values.tcp_mode, 'off');
-	assert.equal(values.udp_mode, 'off');
+	assert.equal(values.tcp_mode, 'tproxy');
+	assert.equal(values.udp_mode, 'tproxy');
 	assert.equal(values.tproxy_port, '');
 	assert.equal(values.http_port, '');
 	assert.equal(values.allow_lan, 'auto');
@@ -158,10 +181,11 @@ test('TUN options round-trip and only explicit saves change them', async () => {
 		assert.equal(result[key], value);
 	assert.equal(values.tun_mtu, '1400');
 	await call('tun', { tun: '0', mtu: '1500' });
-	await call('save', { ...options, tun: 'auto', mtu: '' });
+	await call('save', { ...options, tun: 'auto' });
 	assert.equal(values.tun_mtu, '1400');
 	const cleared = await call('save', { ...options, mtu: '', stack: 'auto', strictRoute: 'auto' });
 	assert.equal(cleared.mtu, '');
+	assert.equal(values.tun_mtu, undefined);
 	assert.equal(cleared.stack, 'auto');
 	assert.equal(cleared.strictRoute, 'auto');
 });
@@ -190,19 +214,20 @@ test('failure to enable TUN restores the complete previous parameter set', async
 
 test('TUN rolls back when the API is ready but automatic redirection is missing', async () => {
 	const { call, values, actions } = fixture({ redirect: false });
+	values.tun_auto_redirect='1';
 	await call('start');
 	await assert.rejects(call('tun', { tun: '1' }), /not ready/);
 	assert.equal(values.tun_enabled, 'auto');
 	assert.deepEqual(actions, ['reload', 'reload', 'reload']);
 });
 
-test('missing forwarding rules keep the switch off even if the core flags are enabled', async () => {
+test('missing routes fail apply but do not hide the actual TUN device', async () => {
 	const { call, values } = fixture({ routing: false });
 	await call('start');
 	await assert.rejects(call('tun', { tun: '1' }), /not ready/);
 	assert.equal(values.tun_enabled, 'auto');
 	values.tun_enabled = '1';
-	assert.equal((await call('status')).tunActive, false);
+	assert.equal((await call('status')).tunActive, true);
 });
 
 test('a running process without a ready local API rolls back', async () => {
@@ -217,12 +242,12 @@ test('the shortcut preserves the chosen TUN routing policy in both directions', 
 	for (const route of ['0', 'auto', '1']) {
 		const { call, values } = fixture();
 		values.tun_enabled = '0';
-		values.tun_route = route;
+		values.tun_auto_route = route;
 		await call('start');
 		assert.equal((await call('tun', {tun:'1'})).tunActive, true);
-		assert.equal(values.tun_route, route);
+		assert.equal(values.tun_auto_route, route);
 		assert.equal((await call('tun', {tun:'0'})).tunActive, false);
-		assert.equal(values.tun_route, route);
+		assert.equal(values.tun_auto_route, route);
 	}
 });
 
@@ -252,6 +277,71 @@ test('read-only sessions cannot start a service', async () => {
 	const { call, actions } = fixture({ writable: false });
 	await assert.rejects(call('start'), /Read only/);
 	assert.deepEqual(actions, []);
+});
+
+test('network review is cancellable, redacted and invalidated by a newer save', async () => {
+	const {call, values, actions} = fixture();
+	values.subscription = 'must-not-cross';
+	const before = {...values};
+	const canceled = await call('save', intercept, (plan, resolve) => {
+		assert.equal(plan.settings.proxy_enabled, '1');
+		assert.equal(plan.settings.subscription, undefined);
+		assert.deepEqual(values, before);
+		resolve(false);
+	});
+	assert.equal(canceled, null);
+	assert.deepEqual(values, before);
+	assert.deepEqual(actions, []);
+	await assert.rejects(call('save', intercept, (_, resolve) => {
+		values.mixed_port = '8080';
+		resolve(true);
+	}), /YB_STALE/);
+	assert.equal(values.mixed_port, '8080');
+	assert.equal(values.proxy_enabled, undefined);
+	assert.deepEqual(actions, []);
+});
+
+test('subscription review uses global values, cancel never selects or reloads', async () => {
+	const {call, values, profiles, actions} = fixture({previewProfile:true});
+	Object.assign(values,{tproxy_port:'7893',proxy_enabled:'1',tcp_mode:'tproxy',udp_mode:'tproxy',subscription:'private'});
+	await call('start');
+	await call('update',{id:'second'}, (plan,resolve)=>{
+		assert.equal(plan.settings.tproxy_port,'7893');
+		assert.equal(plan.settings.subscription,undefined);
+		resolve(false);
+	});
+	assert.deepEqual(profiles,[['discard','candidate']]);
+	await call('select',{id:'second'});
+	assert.equal(values.tproxy_port,'7893');
+	assert.deepEqual(profiles,[['discard','candidate'],['select','second']]);
+	assert.deepEqual(actions,['reload','reload']);
+});
+
+test('disabling interception restores the three independent TUN choices', async () => {
+	const {call,values} = fixture();
+	await call('start');
+	const both=await call('save',{...intercept,tun:'1',tunRoute:'1',redirect:'1',detect:'0'});
+	assert.equal(both.actual.tun_auto_route,false);
+	assert.equal(both.actual.tun_auto_redirect,false);
+	const tun=await call('proxy',{proxyEnabled:'0'});
+	assert.equal(tun.actual.tun_auto_route,true);
+	assert.equal(tun.actual.tun_auto_redirect,true);
+	assert.equal(values.tun_auto_detect,'0');
+	assert.equal(values.tun_auto_route,'1');
+	assert.equal(values.tun_auto_redirect,'1');
+});
+
+test('reset removes only global overrides and leaves interception choices intact', async () => {
+	const {call, values, reviews} = fixture();
+	await call('save', {...intercept, tproxyPort:'7893', tunRoute:'1', detect:'0', redirect:'1', include:'lo,br-lan'});
+	assert.equal(values.tun_auto_detect,'0');
+	const st = await call('save', {...intercept, reset:true, tun:'auto', allowLAN:'auto', detect:'auto', redirect:'auto', include:''});
+	for (const key of ['tun_enabled','tun_auto_route','tun_auto_redirect','tun_auto_detect','tun_include_interface','allow_lan','tproxy_port'])
+		assert.equal(values[key], undefined);
+	assert.equal(st.proxyEnabled, '1');
+	assert.equal(st.tcpMode, 'tproxy');
+	assert.equal(st.routerProxy, '0');
+	assert.equal(reviews.length, 2);
 });
 
 test('only updates to the selected profile reload a running service', async () => {
