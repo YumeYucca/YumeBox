@@ -1,21 +1,22 @@
 /* Adapted from egoist/kero (MIT), Copyright (c) 2026 EGOIST. See website/LICENSE.kero. */
 import { YumeSite } from "/snippets/YumeSite.jsx";
 import { HomeIcon } from "/snippets/HomeIcon.jsx";
+import { DownloadTables } from "/snippets/DownloadTables.jsx";
 
-export const YumeDownload = ({ locale, copy }) => {
+export const YumeDownload = ({ locale, copy, tables = false }) => {
   const repo = "https://github.com/YumeYucca/YumeBox";
   const [os, setOS] = useState("");
   const [arch, setArch] = useState("");
   const [linuxFormat, setLinuxFormat] = useState("AppImage");
   const [target, setTarget] = useState("");
-  const [release, setRelease] = useState(null);
-  const [expanded, setExpanded] = useState("");
-  const [firmware, setFirmware] = useState("");
+  const [catalogs, setCatalogs] = useState({});
   const [retry, setRetry] = useState(0);
   const nightly = target === "pre-release";
   const pinned = target && !nightly && target !== "latest";
   const query = nightly ? "?channel=nightly" : "?channel=stable" + (pinned ? "&tag=" + target : "");
   const releaseUrl = repo + "/releases/" + (target && target !== "latest" ? "tag/" + target : "latest");
+  const basePath = locale === "zh-Hans" ? "" : "/" + locale;
+  const allPackages = basePath + "/guide/download" + query;
   const platforms = [
     { os: "android", name: "Android", icon: "phone" },
     { os: "windows", name: "Windows", icon: "windows" },
@@ -26,6 +27,7 @@ export const YumeDownload = ({ locale, copy }) => {
   ];
 
   useEffect(() => {
+    if (tables) return;
     const agent = navigator.userAgent;
     const system = /Android/i.test(agent) ? "android"
       : /Windows/i.test(agent) ? "windows"
@@ -46,7 +48,9 @@ export const YumeDownload = ({ locale, copy }) => {
         if (architecture === "x86") setArch("amd64");
       }, () => { /* The browser may decline client hints. Keep the platform default. */ });
     }
+  }, [tables]);
 
+  useEffect(() => {
     function readChannel() {
       const params = new URLSearchParams(window.location.search);
       const tag = params.get("tag");
@@ -65,19 +69,17 @@ export const YumeDownload = ({ locale, copy }) => {
 
   useEffect(() => {
     if (!target) return;
-    setExpanded("");
     const controller = new AbortController();
     // The public GitHub API is rate-limited by IP. CI publishes a small, public
     // catalog for each channel and keeps stable catalogs at their original tags.
     const index = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
-    const refresh = pinned ? "" : "?minute=" + Math.floor(Date.now() / 60000);
-    fetch(index + target + ".json" + refresh, { signal: controller.signal })
-      .then(response => {
+    async function load(key) {
+      try {
+        const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
+        const response = await fetch(index + key + ".json" + refresh, { signal: controller.signal });
         if (!response.ok) throw new Error(response.statusText);
-        return response.json();
-      })
-      .then(({ tag, files: sizes, checksums }) => {
-        if (target === "latest" ? !/^v\d+\.\d+\.\d+$/.test(tag) : tag !== target) {
+        const { tag, files: sizes, checksums } = await response.json();
+        if (key === "latest" ? !/^v\d+\.\d+\.\d+$/.test(tag) : tag !== key) {
           throw new Error("Mismatched release channel");
         }
         const base = repo + "/releases/download/" + tag + "/";
@@ -98,87 +100,65 @@ export const YumeDownload = ({ locale, copy }) => {
           files[platform].push({ arch, format, href: base + encodeURIComponent(name), size, name });
         }
         if (!Object.keys(files).length) throw new Error("No packages");
-        if (!controller.signal.aborted) setRelease({ target, files, tag, checksums: checksums && base + "SHA256SUMS" });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setRelease({ target, error: true });
-      });
+        if (!controller.signal.aborted) {
+          setCatalogs(prev => ({ ...prev, [key]: { files, tag, checksums: checksums && base + "SHA256SUMS" } }));
+        }
+      } catch {
+        if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));
+      }
+    }
+    load(target);
+    if (tables) load(nightly ? "latest" : "pre-release");
     return () => controller.abort();
-  }, [target, retry]);
+  }, [target, tables, retry]);
 
-  const current = release?.target === target ? release : null;
+  const current = catalogs[target];
   const other = nightly ? "stable" : "nightly";
-  const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM", apk: "APK",
-    builtin: copy.builtin, external: copy.external };
+  function reload() {
+    setCatalogs({});
+    setRetry(count => count + 1);
+  }
+
+  if (tables) {
+    return <DownloadTables platforms={platforms} copy={copy} repo={repo} reload={reload}
+      stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
+      back={basePath + "/download" + query} />;
+  }
+
+  const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
 
   function downloads({ os: platform, name }) {
     if (!current || current.error) return null;
     const files = current.files[platform];
     const button = platform === os ? "button button--primary" : "button";
     const kind = platform === "android" ? "APK" : name;
+    if (platform === "openwrt") return (
+      <div className="platform__files">
+        <a className={button} href={allPackages + "#openwrt"}>{copy.firmware}</a>
+      </div>
+    );
     if (!files) return (
       <div className="platform__files">
         <button className={button} onClick={() => switchChannel(other, platform)} title={copy.unavailable}>
-          {copy[other]} <span className="platform__kind">{kind}</span> <HomeIcon name="external" size={15} />
+          {copy[other]} <span className="platform__kind">{kind}</span>
         </button>
       </div>
     );
-    const router = platform === "openwrt";
     const preferredArch = (platform === os && arch) || (platform === "macos" ? "arm64" : "amd64");
     const preferredFormat = { android: "builtin", windows: "exe", macos: "dmg", linux: linuxFormat }[platform];
-    const recommended = !router && (files.find(file => file.arch === preferredArch && file.format === preferredFormat)
-      || files.find(file => file.format === preferredFormat) || files[0]);
+    const recommended = files.find(file => file.arch === preferredArch && file.format === preferredFormat)
+      || files.find(file => file.format === preferredFormat) || files[0];
     const archLabel = key => platform === "macos" ? (key === "arm64" ? copy.apple : "Intel")
       : key === "amd64" ? "x64" : key === "arm64" ? "ARM64" : key;
     const formatLabel = key => labels[key] || key;
     const channel = nightly ? copy.nightly : copy.stable;
-    const open = expanded === platform;
-    const toggle = () => setExpanded(open ? "" : platform);
-    const id = "packages-" + platform;
-    const series = router && open ? [...new Set(files.map(file => file.format))] : [];
-    const active = series.includes(firmware) ? firmware : series.filter(value => value !== "SNAPSHOT").at(-1) || series[0];
     return (
       <div className="platform__files">
-        {router ? (
-          <button className={button} onClick={toggle} aria-expanded={open} aria-controls={id}>
-            {channel} <span className="platform__kind">{kind}</span> <HomeIcon name="down" size={16} />
-          </button>
-        ) : (
-          <a className={button} href={recommended.href} title={recommended.name}>
-            <HomeIcon name="download" size={16} />{channel}
-            <span className="platform__kind">{recommended.arch
-              ? archLabel(recommended.arch) + " " + formatLabel(recommended.format) : kind}</span>
-          </a>
-        )}
-        {!router && files.length > 1 && (
-          <button className="platform__more" onClick={toggle} aria-expanded={open} aria-controls={id}
-            aria-label={kind + " · " + copy.more} title={copy.more}>
-            <HomeIcon name="down" size={16} />
-          </button>
-        )}
-        {open && (
-          <div className="platform__options" id={id}>
-            {router && (
-              <div className="platform__series" role="group" aria-label={copy.firmware}>
-                {series.map(value => (
-                  <button key={value} aria-pressed={value === active} onClick={() => setFirmware(value)}>{value}</button>
-                ))}
-              </div>
-            )}
-            {files.map(file => {
-              if (router && file.format !== active) return null;
-              return (
-                <a key={file.name} href={file.href} title={file.name}>
-                  <span>{archLabel(file.arch)} {!router && formatLabel(file.format)}
-                    {file === recommended && <HomeIcon name="check" size={14} />}
-                  </span>
-                  <span className="platform__kind">{(file.size / 1048576).toFixed(1)} MiB</span>
-                </a>
-              );
-            })}
-            {current.checksums && <a href={current.checksums}>SHA256SUMS</a>}
-          </div>
-        )}
+        <a className={button} href={recommended.href} title={recommended.name}>
+          <HomeIcon name="download" size={16} />{channel}
+          <span className="platform__kind">{recommended.arch
+            ? archLabel(recommended.arch) + " " + formatLabel(recommended.format) : kind}</span>
+        </a>
       </div>
     );
   }
@@ -190,15 +170,14 @@ export const YumeDownload = ({ locale, copy }) => {
           <h1 className="display">{copy.heading}</h1>
           <p className="lead lead--center">{nightly ? copy.nightlyLead : copy.lead}</p>
           <div className="download-head__version">
-            <a href={releaseUrl}>{pinned ? target : copy.releases} <HomeIcon name="external" size={13} /></a>
-            <button className="channel-switch" onClick={() => switchChannel(other)}>
-              {copy[other]} <HomeIcon name="external" size={13} />
-            </button>
+            <a href={releaseUrl}>{pinned ? target : copy.releases}</a>
+            <a href={allPackages}>{copy.more}</a>
+            <button className="channel-switch" onClick={() => switchChannel(other)}>{copy[other]}</button>
             {pinned && <button onClick={() => switchChannel("stable")}>{copy.latest}</button>}
           </div>
           <div role="status">
             {!current && copy.loading}
-            {current?.error && <>{copy.error} <button onClick={() => { setRelease(null); setRetry(retry + 1); }}>{copy.retry}</button></>}
+            {current?.error && <>{copy.error} <button onClick={reload}>{copy.retry}</button></>}
           </div>
         </section>
         <section className="wrapper platforms" aria-busy={!current}>

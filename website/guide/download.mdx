@@ -1,0 +1,19 @@
+---
+title: 全部安装包
+description: 按平台和架构选择安装包。点击文件大小即可从 GitHub 下载，横线表示该渠道未提供此包。
+icon: table
+---
+
+import { YumeDownload } from "/snippets/YumeDownload.jsx";
+
+<YumeDownload locale="zh-Hans" tables={true} copy={{
+  auto: "自动推荐下载", packages: "安装包", stable: "稳定版", nightly: "每夜版",
+  loading: "正在获取安装包…", error: "部分下载清单加载失败。", retry: "重试",
+  builtin: "内置 Geo", external: "外置 Geo", apple: "Apple 芯片", firmware: "固件系列", guide: "安装指南",
+  android: "需要 Android 13 或更高版本。首次安装推荐内置 Geo 数据的 APK。",
+  windows: "通常选 x64 EXE。ARM 设备选 ARM64，免安装请选 ZIP。",
+  macos: "在「关于本机」中查看芯片。推荐 DMG，应用未经 Apple 公证。",
+  linux: "Debian 和 Ubuntu 选 DEB，Fedora 选 RPM。其他发行版可使用 AppImage。",
+  web: "将 ZIP 解压到静态网站根目录，再连接已运行的服务。",
+  openwrt: "先选固件系列，再匹配 /etc/openwrt_release 中的 DISTRIB_ARCH。离线包已含 LuCI。",
+}} />

@@ -33,7 +33,7 @@
 						"groups": [
 							{
 								"group": "开始",
-								"pages": ["/introduction", "/download", "/update/history"]
+								"pages": ["/introduction", "/download", "/guide/download", "/update/history"]
 							},
 							{
 								"group": "覆写",
@@ -185,7 +185,7 @@
 						"groups": [
 							{
 								"group": "Start here",
-								"pages": ["/en/introduction", "/en/download", "/en/update/history"]
+								"pages": ["/en/introduction", "/en/download", "/en/guide/download", "/en/update/history"]
 							},
 							{
 								"group": "Overrides",
@@ -329,7 +329,7 @@
 						"groups": [
 							{
 								"group": "はじめに",
-								"pages": ["/ja/introduction", "/ja/download", "/ja/update/history"]
+								"pages": ["/ja/introduction", "/ja/download", "/ja/guide/download", "/ja/update/history"]
 							},
 							{
 								"group": "オーバーライド",
@@ -374,7 +374,7 @@
 						"groups": [
 							{
 								"group": "Начало",
-								"pages": ["/ru/introduction", "/ru/download", "/ru/update/history"]
+								"pages": ["/ru/introduction", "/ru/download", "/ru/guide/download", "/ru/update/history"]
 							},
 							{
 								"group": "Переопределения",
