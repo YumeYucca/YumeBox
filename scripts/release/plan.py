@@ -13,8 +13,9 @@ from version import current
 
 NIGHTLY_NOTES = (
     '![YumeBox Nightly](https://yumebox.yumeyuka.moe/images/brand/project-preview.webp)\n\n'
-    '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)，'
-    '页面会自动推荐适合你设备的安装包。'
+    "Don't waste time digging through release assets. The "
+    '[Nightly download page](https://yumebox.yumeyuka.moe/en/download?channel=nightly) '
+    'automatically recommends the right installer for your device.'
 )
 
 
