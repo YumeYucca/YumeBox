@@ -138,6 +138,7 @@ def browser_module(work):
         's.frame = js.FuncOf(func(js.Value, []js.Value) any {': '''s.pacing.android = strings.Contains(js.Global().Get("navigator").Get("userAgent").String(), "Android")
 	s.frame = js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if s.pacing.android { s.pacing.observe(args[0].Float()) }''',
+        'w.b.sync(s.drawFrame)': 'w.b.sync(s.drawFrame)\n\t\ts.pacing.waitingForInput = !s.pending',
         '_, pressure := device(e)': '''switch kind {
 	case platform.TouchDown: s.pacing.touches++
 	case platform.TouchUp, platform.TouchCancel: s.pacing.touches = max(0, s.pacing.touches-1)
@@ -173,6 +174,12 @@ func glVertexAttribPointer(''',
 		return fmt.Errorf("gl: drawing failed (error %#x)", e)
 	}'''
     patch_backend(gl / 'gl.go', {
+        # MyGo joins small, dissimilar batches. Reuse the general shader
+        # for these instead of synchronously linking a new combination on
+        # the first scroll or hover. Keep specialized single-class programs.
+        'cl := bt.Classes()\n\tif cl&(1<<gpu.ClassGeneral) == 0 && cl < 1<<gpu.NumClasses {':
+            'cl := normalizeClasses(bt.Classes())\n'
+            '\tif cl&(cl-1) == 0 && cl&(1<<gpu.ClassGeneral) == 0 && cl < 1<<gpu.NumClasses {',
         pointers: '\t\tif !bindInstances(r.buf, offset, gpu.InstanceSize) {\n'
                   '\t\t\tglBindVertexArray(r.vao)\n' + indent(pointers, '\t') + '\n\t\t}',
         # getError is a synchronous GPU round trip. Preserve the startup

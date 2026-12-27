@@ -19,6 +19,19 @@ package web
 
 import "testing"
 
+func TestWheelInputSpacingDoesNotReduceScale(t *testing.T) {
+	s := frameScale{android: true}
+	for now := 1000.; now < 12000; now += 1000. / 30 {
+		s.waitingForInput = true
+		s.observe(now)
+		s.waitingForInput = false
+		s.observe(now + 1000./120)
+	}
+	if s.level != 0 || s.bad != 0 {
+		t.Fatalf("counted a gap between wheel events as GPU pressure: %+v", s)
+	}
+}
+
 func TestHighRefreshPressureRequiresFastFrames(t *testing.T) {
 	for _, hz := range []float64{60, 90, 120, 144} {
 		s := frameScale{android: true}

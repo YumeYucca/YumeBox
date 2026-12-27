@@ -22,6 +22,7 @@ package web
 // gaps are idle time, background throttling or startup, not slow animation.
 type frameScale struct {
 	android                 bool
+	waitingForInput         bool
 	touches                 int
 	level                   int
 	last, start, changed    float64
@@ -40,6 +41,12 @@ func (s *frameScale) observe(now float64) {
 		s.start, s.frames, s.slow = now, 0, 0
 		s.fast, s.missed120 = 0, 0
 		s.bad, s.good, s.pending = 0, 0, 0
+		return
+	}
+	if s.waitingForInput {
+		// Wheel events can arrive at 30 Hz even when the GPU is idle.
+		// Only charge time between consecutively requested frames.
+		s.start += dt
 		return
 	}
 	s.frames++
