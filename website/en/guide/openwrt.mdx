@@ -5,9 +5,9 @@ description: Install the service and LuCI dashboard over SSH, import a profile a
 icon: router
 ---
 
-import OpenWrtNightly from "/snippets/OpenWrtNightly.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-If the [latest stable release](https://github.com/YumeYucca/YumeBox/releases/latest) lacks `install.sh` or `feed.json`, use Nightly below. Nightly is a test build distributed as standalone archives. It does not register a package feed.
+The default is the [latest stable release](https://github.com/YumeYucca/YumeBox/releases/latest). If it has no matching package, installation stops without switching to Nightly.
 
 ## Check your router
 
@@ -23,19 +23,19 @@ free
 
 You need firewall4, HTTPS support in `wget` and firmware repositories matching your kernel. Allow at least 150 MiB for installation plus space in `/tmp` for the archive and extracted files. Back up `/etc/config/yumebox` and `/etc/yumebox/` before upgrading. For older combined packages, see the [migration notes](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md).
 
-## Install Nightly
+## Install the stable release
 
-Nightly supports 24.10 (opkg) and 25.12 (apk) on `x86_64`, `aarch64_generic`, `aarch64_cortex-a53`, `aarch64_cortex-a72` and `aarch64_cortex-a76`. Match `DISTRIB_ARCH`, not `uname -m`.
+Supported series are 24.10 (opkg), 25.12 and SNAPSHOT (apk). Match the firmware and `DISTRIB_ARCH`, not `uname -m`.
 
-Copy the entire block. It selects one matching archive on GitHub, verifies the archive and its contents, then installs Mihomo Alpha, the service, dashboard and LuCI integration. It stops on a missing or ambiguous match or failed check. Back up and run it again to update Nightly.
+The script verifies the stable feed installer and uses it to add the signed feed and install all four packages. For archive-only releases it verifies the archive and its contents and installs without adding a feed. Both methods include Mihomo Alpha, the service, Web dashboard and LuCI integration.
 
-<OpenWrtNightly />
+<InstallOpenWrt />
 
 Use `--allow-untrusted` only for these verified local apk files from the official release. Checksums verify integrity, not authenticity. Never disable system signature or kernel ABI checks.
 
 ### If the router cannot reach GitHub
 
-Download one matching archive from [All packages](/en/guide/download?channel=nightly#openwrt) on a computer and compare its SHA-256 against the [release checksums](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/SHA256SUMS). Transfer it to an empty directory on the router and run there:
+Download the matching stable archive from [All packages](/en/guide/download?channel=stable#openwrt) on a computer and compare its SHA-256 against the [stable checksums](https://github.com/YumeYucca/YumeBox/releases/latest/download/SHA256SUMS). Transfer it to an empty directory on the router and run there:
 
 ```sh
 tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
@@ -47,7 +47,7 @@ Only after all checks pass, run the command for your firmware. Firmware reposito
 opkg update && opkg install ./*.ipk
 ```
 
-```sh OpenWrt 25.12
+```sh OpenWrt 25.12 / SNAPSHOT
 apk update && apk add --allow-untrusted ./*.apk
 ```
 

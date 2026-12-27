@@ -17,6 +17,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const releaseUrl = repo + "/releases/" + (target && target !== "latest" ? "tag/" + target : "latest");
   const basePath = locale === "zh-Hans" ? "" : "/" + locale;
   const allPackages = basePath + "/guide/download" + query;
+  const installGuide = basePath + "/guide/install";
   const openwrtGuide = basePath + "/guide/openwrt";
   const platforms = [
     { os: "android", name: "Android", icon: "phone" },
@@ -62,9 +63,8 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     return () => window.removeEventListener("popstate", readChannel);
   }, []);
 
-  function switchChannel(next, platform) {
-    const hash = platform ? "#" + platform : window.location.hash;
-    window.history.pushState(null, "", "?channel=" + next + hash);
+  function switchChannel(next) {
+    window.history.pushState(null, "", "?channel=" + next + window.location.hash);
     setTarget(next === "nightly" ? "pre-release" : "latest");
   }
 
@@ -151,7 +151,8 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   if (tables) {
     return <DownloadTables copy={copy} repo={repo} reload={reload} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
-      preferNightly={nightly} back={basePath + "/download" + query} openwrtGuide={openwrtGuide} />;
+      preferNightly={nightly} back={basePath + "/download" + query}
+      installGuide={installGuide} openwrtGuide={openwrtGuide} />;
   }
 
   const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
@@ -159,18 +160,12 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   function downloads({ os: platform, name }) {
     if (!current || current.error) return null;
     const files = current.files[platform];
+    if (!files) return <div className="platform__files">{copy.unavailable}</div>;
     const button = platform === os ? "button button--primary" : "button";
     const kind = platform === "android" ? "APK" : name;
     if (platform === "openwrt") return (
       <div className="platform__files">
         <a className={button} href={allPackages + "#openwrt"}>{copy.firmware}</a>
-      </div>
-    );
-    if (!files) return (
-      <div className="platform__files">
-        <button className={button} onClick={() => switchChannel(other, platform)} title={copy.unavailable}>
-          {copy[other]} <span className="platform__kind">{kind}</span>
-        </button>
       </div>
     );
     const preferredArch = (platform === os && arch) || (platform === "macos" ? "arm64" : "amd64");
@@ -201,6 +196,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
           <div className="download-head__version">
             <a href={releaseUrl}>{pinned ? target : copy.releases}</a>
             <a href={allPackages}>{copy.more}</a>
+            <a href={installGuide}>{copy.guide}</a>
             <button className="channel-switch" onClick={() => switchChannel(other)}>{copy[other]}</button>
             {pinned && <button onClick={() => switchChannel("stable")}>{copy.latest}</button>}
           </div>

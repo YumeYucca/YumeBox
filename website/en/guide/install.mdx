@@ -1,0 +1,73 @@
+---
+title: Installation guide
+description: Install the APK on your phone or run one command on a computer or router.
+icon: terminal
+---
+
+import InstallWindows from "/snippets/InstallWindows.mdx";
+import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
+import InstallAndroid from "/snippets/InstallAndroid.mdx";
+import InstallWeb from "/snippets/InstallWeb.mdx";
+
+For manual installation, use the [recommended download](/en/download) or choose an architecture and format under [All packages](/en/guide/download).
+
+**The commands install the latest stable release.** Downloads come directly from GitHub Releases. A missing package or failed SHA-256 check stops installation without switching to Nightly.
+
+## Windows
+
+Quit YumeBox and run this in **PowerShell**. The script detects x64 or ARM64, verifies the EXE and runs setup silently for the current user. Approve the Windows prompt if shown, then launch YumeBox from Start.
+
+<InstallWindows />
+
+Alternatively, run the [EXE](/en/guide/download#windows). For the portable edition, extract the entire ZIP and run `YumeBox.exe`.
+
+## Linux
+
+Run as your desktop user. The script detects x64 or ARM64 and uses APT for DEB on Debian or Ubuntu, DNF for RPM on Fedora, or Zypper on openSUSE. System installation may prompt for your `sudo` password.
+
+<InstallUnix />
+
+On other distributions run `~/.local/bin/YumeBox.AppImage` after installation. Make a manually downloaded [AppImage](/en/guide/download#linux) executable first. The desktop requires GTK 4.14+ and WebKitGTK 6.0. The privileged service also requires systemd and polkit.
+
+## macOS
+
+Run this in Terminal and enter your administrator password. The script chooses the Apple silicon or Intel PKG and installs to Applications.
+
+<InstallUnix />
+
+Alternatively, open the [DMG](/en/guide/download#macos) and drag YumeBox to Applications. Builds are not notarized by Apple. Verify the source if blocked; do not disable system security.
+
+## OpenWrt
+
+Back up your configuration and connect over SSH as `root`. The script uses the stable signed feed when available. For archive-only releases it matches the firmware and `DISTRIB_ARCH` and verifies the package before installation.
+
+<InstallOpenWrt />
+
+Import a profile and start YumeBox under **Services → YumeBox** in LuCI. See [OpenWrt installation](/en/guide/openwrt) for supported targets, offline installation and the stable feed.
+
+## Android
+
+On an ARM64 phone running Android 13 or later, open the [download page](/en/download#android), download the APK and tap it to install. If prompted, allow installation only from the browser or file manager you used. Update in place with an APK signed by the same key.
+
+**Optional: install from a computer via ADB.** Install Android SDK Platform-Tools, enable USB debugging on one device, connect it and authorize the computer. Run the command on the computer. Linux and macOS also require Python 3. Turn off USB debugging afterwards.
+
+<InstallAndroid />
+
+## Web
+
+Extract the dashboard to a new `yumebox-web` directory. An existing directory is never overwritten. Linux and macOS require `unzip`. You can also extract the [Web ZIP](/en/guide/download#web) manually.
+
+<InstallWeb />
+
+Serve the directory as your static site root with `application/wasm` for `.wasm`. To preview locally, run this from the parent directory and visit `http://127.0.0.1:8080/`. The dashboard connects to an existing Mihomo instance. Do not expose the controller port to the internet.
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
+```
+
+## Verify without installing
+
+Review the [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1) or [shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh) script on GitHub. Append `-VerifyOnly` (PowerShell) or `--verify-only` (shell) to verify the release SHA-256 and remove temporary files without running the installer.
+
+Only for testing Nightly, append `-Nightly` (PowerShell) or `--nightly` (shell).

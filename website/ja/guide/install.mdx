@@ -1,0 +1,73 @@
+---
+title: インストール手順
+description: スマートフォンでは APK を直接、PC とルーターではコマンド 1 つで導入できます。
+icon: terminal
+---
+
+import InstallWindows from "/snippets/InstallWindows.mdx";
+import InstallUnix from "/snippets/InstallUnix.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
+import InstallAndroid from "/snippets/InstallAndroid.mdx";
+import InstallWeb from "/snippets/InstallWeb.mdx";
+
+手動で導入する場合は[おすすめのダウンロード](/ja/download)を使うか、[パッケージ一覧](/ja/guide/download)で形式とアーキテクチャを選んでください。
+
+**既定では最新の安定版をインストールします。** GitHub Releases から直接取得し、SHA-256 を検証します。対象ファイルがない場合や検証に失敗した場合は Nightly に切り替えずに停止します。
+
+## Windows
+
+YumeBox を終了し、**PowerShell** で実行します。x64 または ARM64 を自動判別し、EXE を検証後、現在のユーザー用にサイレントインストールします。必要に応じて Windows の確認画面で許可し、スタートメニューから起動します。
+
+<InstallWindows />
+
+手動の場合は [EXE](/ja/guide/download#windows) を実行します。ポータブル版は ZIP 全体を展開し `YumeBox.exe` を起動します。
+
+## Linux
+
+デスクトップの一般ユーザーで実行します。x64 と ARM64 を識別し、Debian と Ubuntu では APT で DEB、Fedora では DNF で RPM、openSUSE では Zypper で RPM を導入します。必要に応じて `sudo` のパスワードを入力します。
+
+<InstallUnix />
+
+その他の環境では `~/.local/bin/YumeBox.AppImage` を実行します。[AppImage](/ja/guide/download#linux) を手動で取得した場合は実行権限を付けてください。GTK 4.14 以上と WebKitGTK 6.0、特権サービスには systemd と polkit が必要です。
+
+## macOS
+
+ターミナルで実行して管理者パスワードを入力します。Apple シリコンまたは Intel 用の PKG が選択され、「アプリケーション」にインストールされます。
+
+<InstallUnix />
+
+[DMG](/ja/guide/download#macos) を開き、YumeBox を「アプリケーション」にドラッグすることもできます。Apple の公証は受けていません。起動がブロックされた場合は入手元を確認し、システムの保護を無効にしないでください。
+
+## OpenWrt
+
+設定をバックアップし、SSH で `root` として接続します。安定版の署名付きフィードがあれば使用し、アーカイブのみの場合はファームウェアと `DISTRIB_ARCH` に合うファイルを検証してから導入します。
+
+<InstallOpenWrt />
+
+LuCI の **サービス → YumeBox** でプロファイルを読み込み、起動します。対応機種、オフライン導入と安定版フィードは [OpenWrt への導入](/ja/guide/openwrt)を参照してください。
+
+## Android
+
+Android 13 以上の ARM64 端末で[ダウンロードページ](/ja/download#android)から APK を取得し、タップしてインストールします。必要な場合は使用したブラウザーまたはファイル管理アプリだけに許可します。更新時は同じ署名の APK を上書きインストールします。
+
+**任意：PC から ADB で導入。** Android SDK Platform-Tools を用意し、USB デバッグを有効にした端末を 1 台接続して PC を許可します。次のコマンドは PC で実行します。Linux と macOS では Python 3 も必要です。完了後に USB デバッグを無効にしてください。
+
+<InstallAndroid />
+
+## Web
+
+新しい `yumebox-web` ディレクトリに展開します。既存のディレクトリは上書きしません。Linux と macOS には `unzip` が必要です。[Web ZIP](/ja/guide/download#web) を手動で展開しても構いません。
+
+<InstallWeb />
+
+このディレクトリを静的サイトのルートに設定し、`.wasm` は `application/wasm` で配信します。ローカルで確認するには親ディレクトリから次を実行し `http://127.0.0.1:8080/` を開きます。稼働中の Mihomo に接続してください。管理ポートはインターネットに公開しないでください。
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
+```
+
+## 検証のみ
+
+GitHub で [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1) または [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh) の内容を確認できます。末尾に `-VerifyOnly`（PowerShell）または `--verify-only`（Shell）を追加すると、SHA-256 を確認して一時ファイルを削除し、インストールは行いません。
+
+Nightly をテストする場合だけ、末尾に `-Nightly`（PowerShell）または `--nightly`（Shell）を追加します。

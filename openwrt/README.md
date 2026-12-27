@@ -9,7 +9,13 @@
 | `yumebox-dashboard` | 本地 Web 面板，路径为 `/yumebox/` |
 | `luci-app-yumebox` | LuCI 服务入口、上传和设置管理 |
 
-> **先看 [最新正式版附件](https://github.com/YumeYucca/YumeBox/releases/latest)。** 只有同时提供 `install.sh` 和 `feed.json` 的正式版才支持加源。没有这两个文件时，请从 [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release) 选择对应架构，按[离线安装](#离线安装)操作。安装 Nightly 不会注册软件源。
+## 一键安装正式版
+
+用 `root` 登录路由器，运行以下命令。脚本优先使用[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)的签名源；若只发布了离线包，则按固件和架构校验并安装。没有匹配的正式版时停止，不会切换渠道。
+
+```sh
+wget -O- https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | sh -s --
+```
 
 ## 正式版：添加签名源与安装
 

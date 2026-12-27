@@ -33,7 +33,7 @@
 						"groups": [
 							{
 								"group": "开始",
-								"pages": ["/introduction", "/download", "/guide/download", "/guide/openwrt", "/update/history"]
+								"pages": ["/introduction", "/download", "/guide/install", "/guide/download", "/guide/openwrt", "/update/history"]
 							},
 							{
 								"group": "覆写",
@@ -185,7 +185,7 @@
 						"groups": [
 							{
 								"group": "Start here",
-								"pages": ["/en/introduction", "/en/download", "/en/guide/download", "/en/guide/openwrt", "/en/update/history"]
+								"pages": ["/en/introduction", "/en/download", "/en/guide/install", "/en/guide/download", "/en/guide/openwrt", "/en/update/history"]
 							},
 							{
 								"group": "Overrides",
@@ -329,7 +329,7 @@
 						"groups": [
 							{
 								"group": "はじめに",
-								"pages": ["/ja/introduction", "/ja/download", "/ja/guide/download", "/ja/guide/openwrt", "/ja/update/history"]
+								"pages": ["/ja/introduction", "/ja/download", "/ja/guide/install", "/ja/guide/download", "/ja/guide/openwrt", "/ja/update/history"]
 							},
 							{
 								"group": "オーバーライド",
@@ -374,7 +374,7 @@
 						"groups": [
 							{
 								"group": "Начало",
-								"pages": ["/ru/introduction", "/ru/download", "/ru/guide/download", "/ru/guide/openwrt", "/ru/update/history"]
+								"pages": ["/ru/introduction", "/ru/download", "/ru/guide/install", "/ru/guide/download", "/ru/guide/openwrt", "/ru/update/history"]
 							},
 							{
 								"group": "Переопределения",

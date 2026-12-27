@@ -1,4 +1,4 @@
-export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back, openwrtGuide }) => {
+export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back, installGuide, openwrtGuide }) => {
   const loading = !stable || !nightly;
   const releases = preferNightly ? [nightly, stable] : [stable, nightly];
 
@@ -77,6 +77,7 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferN
       )}
       <div className="yb-catalog-links">
         <a href={back}>{copy.auto}</a>
+        <a href={installGuide}>{copy.guide}</a>
         <a href={repo + "/releases"}>GitHub Releases</a>
       </div>
       {!loading && !(stable.error && nightly.error) && platforms.map(({ os, name }) => (

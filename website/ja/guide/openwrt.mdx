@@ -5,9 +5,9 @@ description: SSH でサービスと LuCI パネルを導入し、プロファイ
 icon: router
 ---
 
-import OpenWrtNightly from "/snippets/OpenWrtNightly.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-[最新の安定版](https://github.com/YumeYucca/YumeBox/releases/latest)に `install.sh` と `feed.json` がそろっていない場合は、以下の Nightly を使ってください。Nightly はテスト版で、パッケージフィードは追加されません。
+既定では[最新の安定版](https://github.com/YumeYucca/YumeBox/releases/latest)を使用します。対象パッケージがない場合は Nightly に切り替えず停止します。
 
 ## ルーターの確認
 
@@ -23,19 +23,19 @@ free
 
 firewall4、HTTPS 対応の `wget`、カーネルに合うファームウェアのリポジトリが必要です。インストール先には 150 MiB 以上、`/tmp` にはアーカイブと展開用の領域を確保してください。更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップします。旧統合パッケージの場合は[移行手順](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)を確認してください。
 
-## Nightly のインストール
+## 安定版のインストール
 
-対象は 24.10（opkg）と 25.12（apk）の `x86_64`、`aarch64_generic`、`aarch64_cortex-a53`、`aarch64_cortex-a72`、`aarch64_cortex-a76` です。`uname -m` ではなく `DISTRIB_ARCH` を使います。
+対象は 24.10（opkg）、25.12 と SNAPSHOT（apk）です。`uname -m` ではなく、ファームウェア系列と `DISTRIB_ARCH` を確認してください。
 
-次のブロックをまとめて実行します。GitHub で該当するファイルを特定し、アーカイブと中身を検証してから Mihomo Alpha、サービス、Web パネル、LuCI 連携をインストールします。該当ファイルが 1 件でない場合や検証に失敗した場合は停止します。更新時もバックアップ後に再実行します。
+署名付きフィードがある場合は、安定版インストーラーを検証してフィードを登録し、4 パッケージを導入します。アーカイブのみの場合はフィードを追加せず、アーカイブと中身を検証して導入します。どちらも Mihomo Alpha、サービス、Web パネル、LuCI 連携を含みます。
 
-<OpenWrtNightly />
+<InstallOpenWrt />
 
 `--allow-untrusted` は公式リリースの検証済みローカル apk にだけ使います。チェックサムは署名の代わりにはなりません。システムの署名検証やカーネル ABI の確認は無効にしないでください。
 
 ### ルーターから GitHub に接続できない場合
 
-PC で[パッケージ一覧](/ja/guide/download?channel=nightly#openwrt)から該当するアーカイブを 1 個ダウンロードし、[チェックサム一覧](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/SHA256SUMS)と SHA-256 を照合します。ルーターの空のディレクトリに転送し、そこで実行します。
+PC で[パッケージ一覧](/ja/guide/download?channel=stable#openwrt)から対応する安定版アーカイブをダウンロードし、[安定版のチェックサム一覧](https://github.com/YumeYucca/YumeBox/releases/latest/download/SHA256SUMS)と SHA-256 を照合します。ルーターの空のディレクトリに転送し、そこで実行します。
 
 ```sh
 tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
@@ -47,7 +47,7 @@ tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
 opkg update && opkg install ./*.ipk
 ```
 
-```sh OpenWrt 25.12
+```sh OpenWrt 25.12 / SNAPSHOT
 apk update && apk add --allow-untrusted ./*.apk
 ```
 

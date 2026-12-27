@@ -5,9 +5,9 @@ description: 通过 SSH 安装路由器服务和 LuCI 面板，导入配置并�
 icon: router
 ---
 
-import OpenWrtNightly from "/snippets/OpenWrtNightly.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-**第一次安装？** 如果[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)没有 `install.sh` 和 `feed.json`，请用下方的每夜版安装命令。每夜版是测试构建，只提供独立安装包，不会给路由器添加软件源。
+默认安装[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)。如果正式版尚未提供适合设备的包，安装会停止，不会改装每夜版。
 
 ## 检查路由器
 
@@ -23,19 +23,19 @@ free
 
 需要 firewall4、支持 HTTPS 的 `wget` 和与当前内核匹配的固件源。建议至少预留 150 MiB 安装空间，`/tmp` 还需容纳压缩包和解压文件。升级前备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。旧合包用户请先按[迁移说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)处理。
 
-## 安装每夜版
+## 一键安装正式版
 
-支持 24.10（opkg）和 25.12（apk）的 `x86_64`、`aarch64_generic`、`aarch64_cortex-a53`、`aarch64_cortex-a72` 和 `aarch64_cortex-a76`。例如 `25.12.0 aarch64_cortex-a53` 对应 **25.12 / aarch64_cortex-a53**，不要按 `uname -m` 猜包名。
+支持 24.10（opkg）、25.12 和 SNAPSHOT（apk）。按固件系列和 `DISTRIB_ARCH` 选包。例如 `25.12.0 aarch64_cortex-a53` 对应 **25.12 / aarch64_cortex-a53**，不要按 `uname -m` 猜包名。
 
-**整段复制执行。** 命令从 GitHub 匹配唯一的固件和架构，依次校验压缩包与包内文件，再安装 Mihomo Alpha、服务、Web 面板和 LuCI 入口。无匹配或校验失败时停止。更新每夜版时，备份后重新执行即可。
+正式版提供签名源时，脚本校验并运行该版的安装器，自动加源并安装四个组件。只有离线包时，脚本校验压缩包和包内文件后安装，不添加软件源。两种方式均包含 Mihomo Alpha、服务、Web 面板和 LuCI 入口。
 
-<OpenWrtNightly />
+<InstallOpenWrt />
 
 `--allow-untrusted` 仅用于上面从官方 Release 下载并核对过的本地 apk。校验和能检查文件完整性，不能替代签名。不要关闭系统签名检查，也不要跳过内核模块的 ABI 检查。
 
 ### 路由器无法访问 GitHub
 
-在电脑上从[全部安装包](/guide/download?channel=nightly#openwrt)下载匹配的 `tar.gz`，对照[该版校验清单](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/SHA256SUMS)核对 SHA-256。将这一个压缩包传到路由器的空目录，在该目录执行：
+在电脑上从[全部安装包](/guide/download?channel=stable#openwrt)下载匹配的**正式版** `tar.gz`，对照[正式版校验清单](https://github.com/YumeYucca/YumeBox/releases/latest/download/SHA256SUMS)核对 SHA-256。将这一个压缩包传到路由器的空目录，在该目录执行：
 
 ```sh
 tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
@@ -47,7 +47,7 @@ tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
 opkg update && opkg install ./*.ipk
 ```
 
-```sh OpenWrt 25.12
+```sh OpenWrt 25.12 / SNAPSHOT
 apk update && apk add --allow-untrusted ./*.apk
 ```
 

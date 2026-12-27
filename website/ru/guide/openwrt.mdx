@@ -5,9 +5,9 @@ description: Установите службу и панель LuCI по SSH, и
 icon: router
 ---
 
-import OpenWrtNightly from "/snippets/OpenWrtNightly.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-Если в [последнем стабильном выпуске](https://github.com/YumeYucca/YumeBox/releases/latest) нет `install.sh` или `feed.json`, используйте ночную сборку. Это тестовая версия. При её установке репозиторий пакетов не добавляется.
+По умолчанию используется [последний стабильный выпуск](https://github.com/YumeYucca/YumeBox/releases/latest). Если подходящего пакета нет, установка остановится без перехода на ночную сборку.
 
 ## Проверка маршрутизатора
 
@@ -23,19 +23,19 @@ free
 
 Нужны firewall4, `wget` с поддержкой HTTPS и репозитории прошивки, соответствующие ядру. Оставьте не менее 150 МиБ для установки и место в `/tmp` для архива и распаковки. До обновления сохраните копии `/etc/config/yumebox` и `/etc/yumebox/`. Если у вас старый объединённый пакет, см. [порядок перехода](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md).
 
-## Установка ночной сборки
+## Установка стабильной версии
 
-Для 24.10 (opkg) и 25.12 (apk) доступны `x86_64`, `aarch64_generic`, `aarch64_cortex-a53`, `aarch64_cortex-a72` и `aarch64_cortex-a76`. Ориентируйтесь на `DISTRIB_ARCH`, а не на `uname -m`.
+Поддерживаются 24.10 (opkg), 25.12 и SNAPSHOT (apk). Выбирайте пакет по версии прошивки и `DISTRIB_ARCH`, а не `uname -m`.
 
-Скопируйте блок целиком. Команды найдут единственный подходящий архив на GitHub, проверят его и содержимое, затем установят Mihomo Alpha, службу, веб-панель и интеграцию LuCI. Если подходящий архив не найден, найдено несколько или проверка не прошла, установка остановится. Для обновления сделайте резервную копию и повторите команды.
+Если доступен подписанный репозиторий, скрипт проверит установщик стабильного выпуска и добавит репозиторий. Если есть только архивы, скрипт проверит архив и содержимое без добавления репозитория. В обоих случаях устанавливаются Mihomo Alpha, служба, веб-панель и интеграция LuCI.
 
-<OpenWrtNightly />
+<InstallOpenWrt />
 
 Используйте `--allow-untrusted` только для проверенных локальных apk из официального выпуска. Контрольная сумма не заменяет подпись. Не отключайте системную проверку подписей и совместимости с ABI ядра.
 
 ### Если маршрутизатор не видит GitHub
 
-На компьютере скачайте один подходящий архив из раздела [Все пакеты](/ru/guide/download?channel=nightly#openwrt) и сверьте SHA-256 со [списком контрольных сумм](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/SHA256SUMS). Перенесите архив в пустой каталог на маршрутизаторе и выполните там:
+На компьютере скачайте подходящий стабильный архив из раздела [Все пакеты](/ru/guide/download?channel=stable#openwrt) и сверьте SHA-256 со [списком контрольных сумм](https://github.com/YumeYucca/YumeBox/releases/latest/download/SHA256SUMS). Перенесите архив в пустой каталог на маршрутизаторе и выполните там:
 
 ```sh
 tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
@@ -47,7 +47,7 @@ tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
 opkg update && opkg install ./*.ipk
 ```
 
-```sh OpenWrt 25.12
+```sh OpenWrt 25.12 / SNAPSHOT
 apk update && apk add --allow-untrusted ./*.apk
 ```
 
