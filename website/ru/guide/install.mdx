@@ -4,93 +4,49 @@ sidebarTitle: Установка
 icon: terminal
 ---
 
-import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
-import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
-import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
-import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
-import InstallWeb from "/snippets/InstallWeb.mdx";
 
 ## Android
 
-1. [Скачайте стабильный APK](/ru/download#android) на телефон с Android 13 или новее (ARM64).
-2. Откройте APK. При запросе разрешите установку приложений из используемого браузера.
+[Скачайте APK](/ru/download#android) на телефон, откройте его и следуйте подсказкам. Нужен Android 13 или новее на устройстве ARM64. Для первой установки выберите APK со встроенными данными Geo.
 
-Для обновления установите APK с той же подписью поверх приложения. Удалять старую версию не нужно.
-
-<Accordion title="Установка с компьютера через ADB">
-  Установите Android SDK Platform-Tools на компьютер. Для Linux и macOS также нужен Python 3. Включите отладку по USB, подключите один телефон и подтвердите доступ. Выполните команду на компьютере:
-
-  <InstallAndroid />
-</Accordion>
+Для обновления установите новый APK с той же подписью поверх приложения.
 
 ## Windows
 
-Закройте YumeBox и выполните команду в **PowerShell** для установки или обновления:
+[Скачайте установщик Windows](/ru/download?channel=nightly#windows) для x64 или ARM64 и запустите `EXE`. Для переносной версии возьмите `ZIP` из [списка загрузок](/ru/guide/download?channel=nightly#windows), полностью распакуйте его и откройте `YumeBox.exe`.
 
-<InstallWindows />
+<Accordion title="Другой способ: установка одной командой в PowerShell">
+  Закройте YumeBox и выполните команду в PowerShell. Скрипт выберет и проверит установщик для вашей архитектуры, а затем установит программу для текущего пользователя.
 
-Вручную: [запустите EXE или скачайте переносную версию в ZIP](/ru/guide/download#windows). Полностью распакуйте ZIP перед запуском `YumeBox.exe`.
+  <InstallWindows />
+
+  Когда в стабильном выпуске появится установщик Windows, уберите `-Nightly`, чтобы установить стабильную версию.
+</Accordion>
 
 ## macOS
 
-Выполните команду в Терминале и введите пароль администратора. Скрипт выберет пакет для Apple Silicon или Intel.
-
-<InstallUnix />
-
-Вручную: откройте [DMG](/ru/guide/download#macos) и перетащите YumeBox в «Программы». Сборки не прошли нотариальное заверение Apple. Проверьте источник, не отключая защиту системы.
+[Скачайте версию для macOS](/ru/download?channel=nightly#macos) для Apple Silicon или Intel. Откройте `DMG` и перетащите YumeBox в «Программы». Сборки не прошли нотариальное заверение Apple. Проверьте источник, не отключая защиту системы.
 
 ## Linux
 
-Выполните команду от обычного пользователя. Скрипт выберет DEB, RPM или AppImage:
+[Скачайте пакет Linux](/ru/download?channel=nightly#linux). В [списке загрузок](/ru/guide/download?channel=nightly#linux) выберите формат для x64 или ARM64: `DEB` для Debian и Ubuntu, `RPM` для Fedora и openSUSE. В других дистрибутивах скачайте `AppImage`, сделайте его исполняемым и запустите.
 
-<InstallUnix />
+Нужны GTK 4.14+ и WebKitGTK 6.0. Для привилегированной службы также нужны systemd и polkit.
 
-- Debian и Ubuntu используют APT, Fedora — DNF, openSUSE — Zypper.
-- В других дистрибутивах запустите `~/.local/bin/YumeBox.AppImage` или [скачайте пакет вручную](/ru/guide/download#linux).
+<Accordion title="Другой способ: установка одной командой в терминале">
+  Выполните команду от обычного пользователя. Скрипт проверит и установит подходящий `DEB`, `RPM` или `AppImage`. Если установлен AppImage, запустите `~/.local/bin/YumeBox.AppImage`.
 
-Нужны GTK 4.14+ и WebKitGTK 6.0, а для привилегированной службы — systemd и polkit.
+  <InstallUnix />
 
-## OpenWrt
-
-Подключитесь по SSH от имени `root` и выберите один способ.
-
-**A. Из репозитория (рекомендуется)**
-
-1. Добавьте подписанный репозиторий. Это нужно сделать один раз.
-
-<InstallOpenWrtFeed />
-
-2. Установите `luci-app-yumebox` в меню LuCI «Система → Программное обеспечение» или выполните команду для своей прошивки:
-
-<InstallOpenWrtPackages />
-
-**B. Из архива выпуска**
-
-<InstallOpenWrt />
-
-Репозиторий не добавляется. Откройте «Службы → YumeBox» в LuCI. [Первый запуск, установка без сети и обновление](/ru/guide/openwrt)
+  Когда в стабильном выпуске появится пакет Linux, уберите `--nightly`, чтобы установить стабильную версию.
+</Accordion>
 
 ## Web
 
-Распакуйте панель в новый каталог `yumebox-web`. Для Linux и macOS нужен `unzip`. Можно [скачать ZIP вручную](/ru/guide/download#web).
+[Скачайте ZIP с веб-панелью](/ru/download?channel=nightly#web) и распакуйте его в корень статического сайта. Настройте для `.wasm` тип `application/wasm`. Откройте панель в браузере и подключитесь к запущенному Mihomo. В панели нет собственного ядра; не открывайте порт управления в интернет.
 
-<InstallWeb />
+## OpenWrt
 
-Назначьте каталог корнем статического сайта и задайте для `.wasm` тип `application/wasm`. Для обновления распакуйте файлы в новый каталог и переключите корень сайта.
-
-<Accordion title="Локальный просмотр панели">
-  Выполните команду из родительского каталога `yumebox-web`:
-
-  ```sh
-  python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
-  ```
-
-  Откройте `http://127.0.0.1:8080/` и подключитесь к работающему экземпляру Mihomo. Не открывайте порт управления для доступа из интернета.
-</Accordion>
-
-<Accordion title="Параметры установки">
-  - [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1): добавьте `-VerifyOnly` для проверки без установки или `-Nightly` для выбора ночной сборки.
-  - [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh): используйте `--verify-only` или `--nightly`. Подписанный репозиторий содержит только стабильные версии.
-</Accordion>
+Выберите пакет под свою прошивку и архитектуру. Скрипт установки и перенос скачанного архива описаны на странице [Установка и обновление на OpenWrt](/ru/guide/openwrt).

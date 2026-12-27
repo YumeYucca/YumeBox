@@ -4,93 +4,49 @@ sidebarTitle: Install
 icon: terminal
 ---
 
-import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
-import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
-import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
-import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
-import InstallWeb from "/snippets/InstallWeb.mdx";
 
 ## Android
 
-1. [Download the stable APK](/en/download#android) on your phone (Android 13 or later, ARM64).
-2. Tap the APK. If prompted, allow your browser to install apps.
+[Download the APK](/en/download#android) on your phone, then open it and follow the prompts. You need an ARM64 device running Android 13 or later. For a first install, choose the APK with built-in Geo data.
 
-To update, install the new APK with the same signature over the existing app.
-
-<Accordion title="Install from a computer with ADB">
-  Install Android SDK Platform-Tools on your computer. Linux and macOS also need Python 3. Enable USB debugging, connect one phone and approve the prompt. Run the matching command on your computer:
-
-  <InstallAndroid />
-</Accordion>
+To update, install a newer APK with the same signature over the existing app.
 
 ## Windows
 
-Quit YumeBox and run this in **PowerShell** to install or update:
+[Download the Windows installer](/en/download?channel=nightly#windows) for x64 or ARM64 and run the `EXE`. For the portable version, get the `ZIP` from the [download list](/en/guide/download?channel=nightly#windows). Extract it before opening `YumeBox.exe`.
 
-<InstallWindows />
+<Accordion title="Alternative: one-command install with PowerShell">
+  Quit YumeBox and run this in PowerShell. The script selects the architecture, verifies the installer, and installs for the current user.
 
-Manual install: [run the EXE or download the portable ZIP](/en/guide/download#windows). Extract the entire ZIP before running `YumeBox.exe`.
+  <InstallWindows />
+
+  Omit `-Nightly` once the stable release includes a Windows installer.
+</Accordion>
 
 ## macOS
 
-Run this in Terminal and enter your administrator password. The script selects the Apple silicon or Intel package.
-
-<InstallUnix />
-
-Manual install: open the [DMG](/en/guide/download#macos) and drag YumeBox to Applications. Builds are not notarized by Apple. Check the source rather than disabling system protection.
+[Download the macOS installer](/en/download?channel=nightly#macos) for Apple silicon or Intel. Open the `DMG` and drag YumeBox to Applications. Builds are not notarized by Apple; verify the source instead of disabling system protection.
 
 ## Linux
 
-Run as your regular user. The script selects DEB, RPM or AppImage:
+[Download a Linux package](/en/download?channel=nightly#linux). The [download list](/en/guide/download?channel=nightly#linux) has formats for x64 and ARM64: `DEB` for Debian or Ubuntu, `RPM` for Fedora or openSUSE, and `AppImage` for other distributions. Make the `AppImage` executable before running it.
 
-<InstallUnix />
+You need GTK 4.14+ and WebKitGTK 6.0. The privileged service also needs systemd and polkit.
 
-- Debian and Ubuntu use APT, Fedora uses DNF and openSUSE uses Zypper.
-- Otherwise run `~/.local/bin/YumeBox.AppImage` or [download a package](/en/guide/download#linux).
+<Accordion title="Alternative: one-command install from a terminal">
+  Run this as your regular user. The script verifies and installs the matching `DEB`, `RPM`, or `AppImage`. If it installs an AppImage, launch `~/.local/bin/YumeBox.AppImage`.
 
-The desktop needs GTK 4.14+ and WebKitGTK 6.0. The privileged service also needs systemd and polkit.
+  <InstallUnix />
 
-## OpenWrt
-
-Connect over SSH as `root` and choose one method.
-
-**A. Install from the feed (recommended)**
-
-1. Add the signed feed once.
-
-<InstallOpenWrtFeed />
-
-2. Install `luci-app-yumebox` under **System → Software** in LuCI or run the command for your firmware:
-
-<InstallOpenWrtPackages />
-
-**B. Install from a release**
-
-<InstallOpenWrt />
-
-This leaves your feeds unchanged. Open **Services → YumeBox** in LuCI. [First start, offline installation and updates](/en/guide/openwrt)
+  Omit `--nightly` once the stable release includes a Linux package.
+</Accordion>
 
 ## Web
 
-Extract the dashboard to a new `yumebox-web` directory. Linux and macOS require `unzip`. You can also [download the ZIP](/en/guide/download#web).
+[Download the Web dashboard ZIP](/en/download?channel=nightly#web), extract it to your static site's root, and serve `.wasm` as `application/wasm`. Open the dashboard and connect to a running Mihomo instance. The dashboard does not include a core; keep the controller port private.
 
-<InstallWeb />
+## OpenWrt
 
-Use this directory as the static site root and serve `.wasm` as `application/wasm`. To update, extract to a new directory and switch the site root.
-
-<Accordion title="Preview the dashboard locally">
-  Run this from the parent of `yumebox-web`:
-
-  ```sh
-  python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
-  ```
-
-  Open `http://127.0.0.1:8080/` and connect to a running Mihomo instance. Keep the controller port private.
-</Accordion>
-
-<Accordion title="Installer options">
-  - [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1): append `-VerifyOnly` to check without installing or `-Nightly` to select Nightly.
-  - [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh): use `--verify-only` or `--nightly`. The signed feed only serves stable releases.
-</Accordion>
+Use a package that matches your firmware and package architecture. See [Install and update on OpenWrt](/en/guide/openwrt) to install with the script or download an archive and transfer it to the router.

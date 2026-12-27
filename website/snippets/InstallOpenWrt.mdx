@@ -1,3 +1,8 @@
 ```sh
-wget -O - https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh | ash -s -- --archive
+(
+  script="$(mktemp)" || exit 1
+  trap 'rm -f "$script"' EXIT
+  wget -O "$script" https://raw.githubusercontent.com/YumeYucca/YumeBox/Moe/install.sh &&
+    ash "$script" --archive --nightly
+)
 ```

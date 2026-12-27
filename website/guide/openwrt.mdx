@@ -1,0 +1,79 @@
+---
+title: OpenWrt 安装和更新
+sidebarTitle: OpenWrt 安装
+icon: router
+---
+
+import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
+import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
+import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
+
+以 `root` 通过 SSH 登录路由器。需要 firewall4、支持 HTTPS 的 `wget`，以及与当前内核匹配的固件软件源。升级前先备份 `/etc/config/yumebox` 和 `/etc/yumebox/`；旧合包请先按[迁移说明](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#安装和更新)处理。
+
+<Accordion title="检查固件、架构和剩余空间">
+  安装建议预留至少 150 MiB；`/tmp` 也要能放下下载和解压的文件。
+
+  ```sh
+  . /etc/openwrt_release
+  echo "$DISTRIB_RELEASE $DISTRIB_ARCH"
+  command -v fw4
+  df -h / /tmp
+  free
+  ```
+</Accordion>
+
+## 从发行包安装
+
+先在[下载列表](/guide/download?channel=nightly#openwrt)确认有匹配固件系列和 `DISTRIB_ARCH` 的包。OpenWrt 24.10 用 `opkg`，25.12 和 SNAPSHOT 用 `apk`。不能用其他系列的包代替。
+
+一键脚本会选择并校验匹配的发行包，不添加软件源。更新时可重复运行；只有正式版提供匹配的包后，才去掉 `--nightly`。
+
+<InstallOpenWrt />
+
+### 手动下载安装
+
+如果路由器访问不了 GitHub，或脚本入口还不可用，在电脑上[下载对应的发行包](/guide/download?channel=nightly#openwrt)，用同一发行版的 `SHA256SUMS` 校验。将压缩包传到路由器的空目录，再解压并校验里面的包：
+
+```sh
+tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
+```
+
+全部校验通过后，只运行与你的固件对应的命令。完全离线时先备齐依赖，再跳过更新软件列表。`--allow-untrusted` 仅用于这次已核验的本地 `apk` 文件。
+
+```sh OpenWrt 24.10
+opkg update && opkg install ./*.ipk
+```
+
+```sh OpenWrt 25.12 / SNAPSHOT
+apk update && apk add --allow-untrusted ./*.apk
+```
+
+## 首次启动
+
+在 LuCI 打开「服务 → YumeBox」，导入本地 YAML（不超过 8 MiB）或 HTTPS 订阅，选中配置后回到首页点击「启动」。需要接管局域网流量时，在透明代理和 TUN 中选一种，先停掉其他接管服务。
+
+如果 LuCI 没有显示菜单，可执行 `/etc/init.d/rpcd restart` 后重新登录。查看状态和日志：
+
+```sh
+/etc/init.d/yumebox status
+logread -e yumebox
+```
+
+## 从签名软件源安装和更新
+
+[最新正式版](https://github.com/YumeYucca/YumeBox/releases/latest)同时提供 `install.sh` 和 `feed.json` 后，才可用此方式。执行一次下面的命令，校验并添加 YumeBox 软件源：
+
+<InstallOpenWrtFeed />
+
+在 LuCI「系统 → 软件包」安装 `luci-app-yumebox`，也可以执行对应的命令。只需要命令行时，把包名换成 `yumebox`。
+
+<InstallOpenWrtPackages />
+
+更新时可以在 LuCI 刷新软件列表，也可以先检查，再应用更新：
+
+```sh
+yumebox-update
+yumebox-update --apply
+```
+
+如果提示 `Missing YumeBox feed`，先确认正式版已发布签名软件源。缺少 `kmod-*` 或内核 ABI 不匹配时，检查固件软件源，不要强制安装。

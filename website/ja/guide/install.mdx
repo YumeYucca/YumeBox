@@ -4,93 +4,49 @@ sidebarTitle: インストール
 icon: terminal
 ---
 
-import InstallAndroid from "/snippets/InstallAndroid.mdx";
 import InstallWindows from "/snippets/InstallWindows.mdx";
 import InstallUnix from "/snippets/InstallUnix.mdx";
-import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
-import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
-import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
-import InstallWeb from "/snippets/InstallWeb.mdx";
 
 ## Android
 
-1. スマートフォンで[安定版 APK をダウンロード](/ja/download#android)します（Android 13 以上、ARM64）。
-2. APK をタップします。確認画面が出たら、使用中のブラウザーからのインストールを許可します。
+スマートフォンで [APK をダウンロード](/ja/download#android)し、ファイルを開いて画面の指示に従います。Android 13 以上の ARM64 端末が必要です。初回は Geo データ内蔵版を選んでください。
 
-更新時は同じ署名の APK を上書きインストールします。アンインストールは不要です。
-
-<Accordion title="PC から ADB でインストール">
-  PC に Android SDK Platform-Tools を用意します。Linux と macOS では Python 3 も必要です。USB デバッグを有効にした端末を 1 台接続して PC を許可し、PC で次のコマンドを実行します。
-
-  <InstallAndroid />
-</Accordion>
+更新時は同じ署名の新しい APK を上書きインストールします。
 
 ## Windows
 
-YumeBox を終了し、**PowerShell** で次のコマンドを実行してインストールまたは更新します。
+[Windows 版をダウンロード](/ja/download?channel=nightly#windows)します。x64 または ARM64 の `EXE` を実行してください。ポータブル版は[ダウンロード一覧](/ja/guide/download?channel=nightly#windows)から `ZIP` を取得し、すべて展開してから `YumeBox.exe` を開きます。
 
-<InstallWindows />
+<Accordion title="別の方法：PowerShell で一括インストール">
+  YumeBox を終了してから PowerShell で実行します。アーキテクチャに合うファイルを選択して検証し、現在のユーザーにインストールします。
 
-手動の場合は [EXE またはポータブル版 ZIP](/ja/guide/download#windows) を取得します。ZIP はすべて展開してから `YumeBox.exe` を実行します。
+  <InstallWindows />
+
+  安定版に Windows 用インストーラーが追加されたら、`-Nightly` を外すと安定版をインストールできます。
+</Accordion>
 
 ## macOS
 
-ターミナルで実行し、管理者パスワードを入力します。Apple シリコンまたは Intel 用のパッケージが自動で選択されます。
-
-<InstallUnix />
-
-手動の場合は [DMG](/ja/guide/download#macos) を開き、YumeBox を「アプリケーション」にドラッグします。Apple の公証は受けていません。システムの保護を無効にせず、入手元を確認してください。
+Apple シリコンまたは Intel に合う [macOS 版をダウンロード](/ja/download?channel=nightly#macos)します。`DMG` を開き、YumeBox を「アプリケーション」にドラッグします。Apple の公証は受けていません。システムの保護を無効にせず、入手元を確認してください。
 
 ## Linux
 
-一般ユーザーで実行します。DEB、RPM、AppImage が自動で選択されます。
+[Linux パッケージをダウンロード](/ja/download?channel=nightly#linux)します。[ダウンロード一覧](/ja/guide/download?channel=nightly#linux)では x64 と ARM64 の形式を選べます。Debian・Ubuntu は `DEB`、Fedora・openSUSE は `RPM` を選びます。ほかのディストリビューションでは `AppImage` に実行権限を付けて起動できます。
 
-<InstallUnix />
+GTK 4.14 以上と WebKitGTK 6.0 が必要です。特権サービスを使う場合は systemd と polkit も必要です。
 
-- Debian と Ubuntu は APT、Fedora は DNF、openSUSE は Zypper を使用します。
-- その他の環境では `~/.local/bin/YumeBox.AppImage` を実行します。[手動ダウンロード](/ja/guide/download#linux)も可能です。
+<Accordion title="別の方法：ターミナルで一括インストール">
+  一般ユーザーで実行します。環境に合う `DEB`、`RPM`、`AppImage` を検証してインストールします。AppImage は `~/.local/bin/YumeBox.AppImage` から起動します。
 
-GTK 4.14 以上と WebKitGTK 6.0、特権サービスには systemd と polkit が必要です。
+  <InstallUnix />
 
-## OpenWrt
-
-SSH で `root` として接続し、どちらかの方法を選びます。
-
-**A. フィードからインストール（推奨）**
-
-1. 署名付きフィードを追加します。初回のみ必要です。
-
-<InstallOpenWrtFeed />
-
-2. LuCI の「システム → ソフトウェア」で `luci-app-yumebox` をインストールするか、ファームウェアに対応するコマンドを実行します。
-
-<InstallOpenWrtPackages />
-
-**B. リリースからインストール**
-
-<InstallOpenWrt />
-
-フィードは追加しません。LuCI の「サービス → YumeBox」を開きます。[初期設定、オフライン導入と更新](/ja/guide/openwrt)
+  安定版に Linux 用パッケージが追加されたら、`--nightly` を外すと安定版をインストールできます。
+</Accordion>
 
 ## Web
 
-新規ディレクトリ `yumebox-web` に展開します。Linux と macOS では `unzip` が必要です。[ZIP の手動ダウンロード](/ja/guide/download#web)も可能です。
+[Web ダッシュボードの ZIP をダウンロード](/ja/download?channel=nightly#web)し、静的サイトのルートに展開します。`.wasm` は `application/wasm` で配信してください。ブラウザーで開き、稼働中の Mihomo に接続します。ダッシュボードにコアは含まれません。管理ポートを外部に公開しないでください。
 
-<InstallWeb />
+## OpenWrt
 
-このディレクトリを静的サイトのルートに設定し、`.wasm` は `application/wasm` で配信します。更新時は新しいディレクトリに展開し、ルートを切り替えます。
-
-<Accordion title="ローカルでプレビュー">
-  `yumebox-web` の親ディレクトリで実行します。
-
-  ```sh
-  python3 -m http.server 8080 --bind 127.0.0.1 --directory yumebox-web
-  ```
-
-  `http://127.0.0.1:8080/` を開いて稼働中の Mihomo に接続します。管理ポートは外部に公開しないでください。
-</Accordion>
-
-<Accordion title="インストーラーのオプション">
-  - [PowerShell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.ps1)：検証のみは `-VerifyOnly`、Nightly の選択は `-Nightly` を末尾に追加します。
-  - [Shell](https://github.com/YumeYucca/YumeBox/blob/Moe/install.sh)：それぞれ `--verify-only` と `--nightly` を使用します。署名付きフィードは安定版専用です。
-</Accordion>
+ファームウェアとパッケージアーキテクチャに合うビルドを使います。スクリプトでの導入や手動でのアーカイブ転送は、[OpenWrt でのインストールと更新](/ja/guide/openwrt)を参照してください。

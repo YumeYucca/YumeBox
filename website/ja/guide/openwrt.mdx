@@ -8,11 +8,11 @@ import InstallOpenWrtFeed from "/snippets/InstallOpenWrtFeed.mdx";
 import InstallOpenWrtPackages from "/snippets/InstallOpenWrtPackages.mdx";
 import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
-SSH で `root` として接続し、A または B を選びます。更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップしてください。旧統合パッケージの場合は[移行手順](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)を確認してください。
+SSH で `root` として接続します。firewall4、HTTPS 対応の `wget`、実行中のカーネルに合うリポジトリが必要です。更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップしてください。旧統合パッケージの場合は、先に[移行手順](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md#安装和更新)を確認してください。
 
 <Accordion title="ファームウェア、アーキテクチャ、空き容量を確認">
 
-HTTPS 対応の `wget` とカーネルに合うリポジトリが必要です。インストール先には 150 MiB 以上、`/tmp` にはアーカイブと展開用の領域を確保します。
+インストール先には 150 MiB 以上、`/tmp` にはアーカイブと展開用の領域を確保します。
 
 ```sh
 . /etc/openwrt_release
@@ -24,33 +24,23 @@ free
 
 </Accordion>
 
-## A. フィードからインストール（推奨）
+## リリースからインストール
 
-**1. 署名付きフィードを追加します（初回のみ）。** [最新の安定版](https://github.com/YumeYucca/YumeBox/releases/latest)に `install.sh` と `feed.json` が必要です。公開鍵とインデックスの署名を確認し、パッケージ一覧を更新します。
+[ダウンロード一覧](/ja/guide/download?channel=nightly#openwrt)で配布中のファームウェアとアーキテクチャを確認します。OpenWrt 24.10 は `opkg`、25.12 と SNAPSHOT は `apk` を使用します。ファームウェア系列と `DISTRIB_ARCH` の両方が一致するパッケージが必要です。
 
-<InstallOpenWrtFeed />
-
-**2. インストールします。** LuCI の「システム → ソフトウェア」で `luci-app-yumebox` を検索するか、ファームウェアに対応するコマンドを実行します。CLI のみの場合は `yumebox` を指定します。
-
-<InstallOpenWrtPackages />
-
-## B. リリースからインストール
-
-ファームウェアと `DISTRIB_ARCH` に合う最新安定版のアーカイブを検証してインストールします。フィードは追加しません。更新時も同じコマンドを実行します。
+次のコマンドは対応するアーカイブを選んで検証し、フィードを追加せずにインストールします。更新も同じコマンドです。安定版に対応するアーカイブがある場合は `--nightly` を外せます。
 
 <InstallOpenWrt />
 
-`--allow-untrusted` は公式リリースの検証済みローカル apk にだけ使います。チェックサムは署名の代わりにはなりません。システムの署名検証やカーネル ABI の確認は無効にしないでください。
-
 ### ルーターから GitHub に接続できない場合
 
-PC で[ダウンロード一覧](/ja/guide/download?channel=stable#openwrt)から対応する安定版アーカイブをダウンロードし、[安定版のチェックサム一覧](https://github.com/YumeYucca/YumeBox/releases/latest/download/SHA256SUMS)と SHA-256 を照合します。ルーターの空のディレクトリに転送し、そこで実行します。
+ルーターから GitHub やスクリプトにアクセスできない場合は、PC で[対応するアーカイブをダウンロード](/ja/guide/download?channel=nightly#openwrt)し、同じ GitHub リリースの `SHA256SUMS` と照合します。ルーターの空ディレクトリに転送し、そこで実行します。
 
 ```sh
 tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
 ```
 
-すべての検証に成功したら、対象のコマンドだけを実行します。完全にオフラインで使う場合は依存パッケージも事前に用意してください。
+すべての検証に成功したら、対象のファームウェアに対応するコマンドだけを実行します。完全にオフラインの場合は依存パッケージを事前に用意し、パッケージ一覧の更新を省きます。`--allow-untrusted` は検証済みのローカル `apk` ファイルにだけ使用します。
 
 ```sh OpenWrt 24.10
 opkg update && opkg install ./*.ipk
@@ -71,9 +61,17 @@ LuCI の **サービス → YumeBox** で YAML（最大 8 MiB）または HTTPS 
 logread -e yumebox
 ```
 
-## フィードからの更新
+## 署名付きフィードからのインストールと更新
 
-LuCI でパッケージ一覧を更新するか、SSH で更新を確認して必要な場合に適用します。
+[最新の安定版](https://github.com/YumeYucca/YumeBox/releases/latest)に `install.sh` と `feed.json` がある場合のみ利用できます。初回に次のコマンドを実行して YumeBox のフィードを検証、追加します。
+
+<InstallOpenWrtFeed />
+
+LuCI の「システム → ソフトウェア」で `luci-app-yumebox` をインストールするか、対応するコマンドを実行します。CLI のみの場合は `yumebox` を指定します。
+
+<InstallOpenWrtPackages />
+
+更新は LuCI でパッケージ一覧を更新するか、SSH で確認してから適用します。
 
 ```sh
 yumebox-update

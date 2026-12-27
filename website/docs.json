@@ -33,7 +33,7 @@
 						"groups": [
 							{
 								"group": "开始",
-								"pages": ["/introduction", "/guide/install", "/guide/download", "/update/history"]
+								"pages": ["/introduction", "/guide/install", "/guide/download", "/guide/openwrt", "/update/history"]
 							},
 							{
 								"group": "覆写",
