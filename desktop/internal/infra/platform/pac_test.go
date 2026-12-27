@@ -46,3 +46,19 @@ func TestPACPreservesUserScriptAndLegacyTokens(t *testing.T) {
 		t.Fatal("custom PAC silently referenced an absent listener")
 	}
 }
+
+func TestPACDoesNotGuessLegacyPortInComputedDirective(t *testing.T) {
+	script := `function FindProxyForURL(u, h) { var port = %mixed-port%; return "SOCKS5 127.0.0.1:" + port + "; DIRECT"; }`
+	if _, err := renderPAC(script, model.ProxyPorts{HTTP: 7891, SOCKS: 7892}); err == nil {
+		t.Fatal("ambiguous legacy token was assigned a protocol")
+	}
+	mixed, err := renderPAC(script, model.ProxyPorts{HTTP: 7890, SOCKS: 7890})
+	if err != nil || !strings.Contains(mixed, "var port = 7890;") {
+		t.Fatalf("mixed port compatibility lost: %s (%v)", mixed, err)
+	}
+	script = strings.ReplaceAll(script, "%mixed-port%", "%socks-port%")
+	split, err := renderPAC(script, model.ProxyPorts{HTTP: 7891, SOCKS: 7892})
+	if err != nil || !strings.Contains(split, "var port = 7892;") {
+		t.Fatalf("explicit SOCKS port not used: %s (%v)", split, err)
+	}
+}

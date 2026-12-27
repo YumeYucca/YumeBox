@@ -1,4 +1,5 @@
 {
+  "独立入站下请在 PAC 脚本中使用 %http-port% 或 %socks-port%": "Use %http-port% or %socks-port% in the PAC script with separate listeners.",
   "覆写混合端口": "Override mixed port",
   "覆写局域网访问": "Override LAN access",
   "覆写路由模式": "Override routing mode",

@@ -94,6 +94,7 @@ type ConfigCompiler interface {
 
 type Process interface {
 	Alive() bool
+	ProxyPorts(ctx context.Context, state model.State) (model.ProxyPorts, error)
 	Reload(ctx context.Context, raw []byte) error
 	Stop() error
 }

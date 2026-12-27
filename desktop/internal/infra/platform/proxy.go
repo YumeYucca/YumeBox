@@ -129,21 +129,35 @@ func (p Proxy) Apply(ctx context.Context, ports model.ProxyPorts, options model.
 // Recheck the setting before undoing it. A different endpoint belongs to
 // the user or another client, including when both clients use manual mode.
 func (l Lease) restore(ctx context.Context, force bool) error {
-	actual := make([]string, len(l.Changes))
-	for i, c := range l.Changes {
-		value, err := l.read(ctx, c)
-		if err != nil {
-			return err
-		}
-		actual[i] = value
+	if err := l.restoreSettings(ctx, force, l.read, l.write); err != nil {
+		return errors.Join(err, l.notify(ctx))
 	}
+	_ = l.notify(ctx)
+	return nil
+}
+
+func (l Lease) restoreSettings(ctx context.Context, force bool,
+	read func(context.Context, Setting) (string, error),
+	write func(context.Context, Setting, string) error,
+) error {
+	actual := make([]string, len(l.Changes))
+	known := make([]bool, len(l.Changes))
 	var failure error
-	for i := len(l.Changes) - 1; i >= 0; i-- {
-		c := l.Changes[i]
-		if l.Backend == "wininet" && c.Key == "RAS" && actual[i] == missing {
+	for i, c := range l.Changes {
+		value, err := read(ctx, c)
+		if err != nil {
+			failure = errors.Join(failure, err)
 			continue
 		}
-		if actual[i] == c.Old || c.Old == c.Applied || (!force && l.replaced(c, actual)) {
+		actual[i] = value
+		known[i] = true
+	}
+	for i := len(l.Changes) - 1; i >= 0; i-- {
+		c := l.Changes[i]
+		if !known[i] || (l.Backend == "wininet" && c.Key == "RAS" && actual[i] == missing) {
+			continue
+		}
+		if actual[i] == c.Old || c.Old == c.Applied || (!force && l.replaced(c, actual, known)) {
 			continue
 		}
 		var want string
@@ -160,21 +174,17 @@ func (l Lease) restore(ctx context.Context, force bool) error {
 		if want == actual[i] {
 			continue
 		}
-		err := l.write(ctx, c, want)
+		err := write(ctx, c, want)
 		if err == nil {
 			var value string
-			value, err = l.read(ctx, c)
+			value, err = read(ctx, c)
 			if err == nil && value != want {
 				err = errors.New("系统代理恢复校验失败")
 			}
 		}
 		failure = errors.Join(failure, err)
 	}
-	if failure != nil {
-		return errors.Join(failure, l.notify(ctx))
-	}
-	_ = l.notify(ctx)
-	return nil
+	return failure
 }
 
 // WinINet and SystemConfiguration commit a snapshot in one operation, but
@@ -260,9 +270,9 @@ func restoreMacProxies(old, applied, current map[string]json.RawMessage) map[str
 	return current
 }
 
-func (l Lease) replaced(c Setting, actual []string) bool {
+func (l Lease) replaced(c Setting, actual []string, known []bool) bool {
 	for i, other := range l.Changes {
-		if actual[i] == other.Applied || actual[i] == other.Old {
+		if known[i] && (actual[i] == other.Applied || actual[i] == other.Old) {
 			continue
 		}
 		switch l.Backend {

@@ -40,10 +40,9 @@ func renderPAC(script string, ports model.ProxyPorts) (string, error) {
 			}
 			return strings.Replace(entry, "%mixed-port%", token, 1)
 		})
-	}
-	legacyPort := ports.HTTP
-	if legacyPort == 0 {
-		legacyPort = ports.SOCKS
+		if strings.Contains(script, "%mixed-port%") {
+			return "", errors.New("独立入站下请在 PAC 脚本中使用 %http-port% 或 %socks-port%")
+		}
 	}
 	for _, item := range []struct {
 		token string
@@ -51,7 +50,7 @@ func renderPAC(script string, ports model.ProxyPorts) (string, error) {
 	}{
 		{"%http-port%", ports.HTTP},
 		{"%socks-port%", ports.SOCKS},
-		{"%mixed-port%", legacyPort},
+		{"%mixed-port%", ports.HTTP},
 	} {
 		if !strings.Contains(script, item.token) {
 			continue

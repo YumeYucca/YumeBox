@@ -28,6 +28,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/internal/ports"
 )
@@ -182,6 +183,14 @@ func (p *remoteProcess) Alive() bool {
 	return p.alive
 }
 
+func (p *remoteProcess) ProxyPorts(ctx context.Context, state model.State) (model.ProxyPorts, error) {
+	client, err := controller.NewIPC(state.Endpoint)
+	if err != nil {
+		return model.ProxyPorts{}, err
+	}
+	return client.ProxyPorts(ctx, state)
+}
+
 func (p *remoteProcess) Reload(ctx context.Context, raw []byte) error {
 	resp, err := p.client.call(ctx, request{Command: cmdReload, Config: raw, Started: p.started})
 	if err != nil {
@@ -288,18 +297,10 @@ func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit fun
 // waitPorts covers a root kernel followed by a local one, such as after the
 // service is uninstalled.
 func (s *Supervisor) waitPorts(ctx context.Context, state model.State) error {
-	if state.MixedHost != "" && state.MixedHost != "127.0.0.1" {
+	if state.Port == 0 || state.MixedHost != "" && state.MixedHost != "127.0.0.1" {
 		return nil
 	}
-	ports := state.ProxyListenerPorts()
-	lingers := func() bool {
-		for _, port := range ports {
-			if model.PortLingers(port) {
-				return true
-			}
-		}
-		return false
-	}
+	lingers := func() bool { return model.PortLingers(state.Port) }
 	if !lingers() {
 		return nil
 	}
