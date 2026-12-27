@@ -32,8 +32,14 @@ func valueNode(value any) (*yaml.Node, error) {
 	switch v := value.(type) {
 	case *orderedMap:
 		return mappingNode(v)
+	case string:
+		// Rule and provider lists contain many strings. Encode them as scalar
+		// nodes directly instead of serializing and parsing each one.
+		var node yaml.Node
+		node.SetString(v)
+		return &node, nil
 	case []any:
-		node := yaml.Node{Kind: yaml.SequenceNode}
+		node := yaml.Node{Kind: yaml.SequenceNode, Content: make([]*yaml.Node, 0, len(v))}
 		for _, item := range v {
 			child, err := valueNode(item)
 			if err != nil {
@@ -50,7 +56,7 @@ func valueNode(value any) (*yaml.Node, error) {
 }
 
 func mappingNode(m *orderedMap) (*yaml.Node, error) {
-	node := yaml.Node{Kind: yaml.MappingNode}
+	node := yaml.Node{Kind: yaml.MappingNode, Content: make([]*yaml.Node, 0, 2*len(m.keys))}
 	for _, key := range m.keys {
 		value, err := valueNode(m.values[key])
 		if err != nil {

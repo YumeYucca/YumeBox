@@ -366,7 +366,7 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 					doc.Buffer.Reset(value)
 				}
 			})
-			desktop.OverrideEditor(pal, tr, doc, "保存后自动应用到路由器配置。", func() bool {
+			desktop.OverrideEditor(pal, tr, doc, "Alpha 功能。保存后自动应用到路由器配置。", func() bool {
 				return router.locked() || !router.state.Get().Writable
 			}, func(patch string) {
 				if patch == router.savedOverride.Peek() {

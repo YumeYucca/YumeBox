@@ -5,6 +5,7 @@
 package override
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"slices"
@@ -17,8 +18,8 @@ const MaxSize = 256 << 10
 
 var ErrInvalid = errors.New("覆写必须是单个 YAML 映射，且不超过 256 KiB。")
 
-func mapping(raw string) (*orderedMap, error) {
-	decoder := yaml.NewDecoder(strings.NewReader(raw))
+func mapping(raw io.Reader) (*orderedMap, error) {
+	decoder := yaml.NewDecoder(raw)
 	var doc yaml.Node
 	if err := decoder.Decode(&doc); err != nil || len(doc.Content) != 1 {
 		return nil, ErrInvalid
@@ -47,7 +48,7 @@ func parsePatch(patch string) (*orderedMap, error) {
 	if strings.TrimSpace(patch) == "" {
 		return nil, nil
 	}
-	return mapping(patch)
+	return mapping(strings.NewReader(patch))
 }
 
 func Apply(source []byte, patch string) ([]byte, error) {
@@ -58,7 +59,7 @@ func Apply(source []byte, patch string) ([]byte, error) {
 	if values == nil || len(values.keys) == 0 {
 		return source, nil
 	}
-	root, err := mapping(string(source))
+	root, err := mapping(bytes.NewReader(source))
 	if err != nil {
 		return nil, errors.New("原始配置必须是单个 YAML 映射。")
 	}

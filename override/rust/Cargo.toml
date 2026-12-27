@@ -36,3 +36,9 @@ debug = false
 incremental = false
 overflow-checks = false
 debug-assertions = false
+
+[profile.router]
+inherits = "release"
+# The router interpreter lowers the whole guest before running an override.
+opt-level = "z"
+strip = "symbols"

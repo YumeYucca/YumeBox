@@ -121,7 +121,7 @@ fn apply_inline() -> Result<(), String> {
         .map_err(|err| err.to_string())
 }
 
-fn run_apply() -> i32 {
+pub fn run_apply() -> i32 {
     match apply_inline() {
         Ok(()) => 0,
         Err(err) => {
