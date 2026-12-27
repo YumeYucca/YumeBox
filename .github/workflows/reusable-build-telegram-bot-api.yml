@@ -12,6 +12,10 @@ env:
 jobs:
   build:
     name: API
+    # Let the first cold build save its binary before another run looks it up.
+    concurrency:
+      group: telegram-api-ubuntu26-${{ github.ref }}
+      queue: max
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -62,5 +66,5 @@ jobs:
         with:
           archive: false
           path: telegram-bot-api-install/bin/telegram-bot-api
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: error
