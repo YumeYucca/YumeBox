@@ -26,6 +26,23 @@ import (
 
 type memSettingsStore struct{ saved model.Settings }
 
+func TestOverrideLibrarySurvivesAStalePreferenceSnapshot(t *testing.T) {
+	base := model.Defaults()
+	store := &memSettingsStore{saved: base}
+	service := New(store, nil, base)
+	library := base.OverrideLibrary.WithBindings("profile", []model.OverrideBinding{{ID: "builtin-pudding-dog"}})
+	if err := service.SaveOverrideLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	base.FontSize++
+	if err := service.Save(t.Context(), 1, base); err != nil {
+		t.Fatal(err)
+	}
+	if store.saved.OverrideLibrary != library || store.saved.FontSize != base.FontSize {
+		t.Fatal("preference save overwrote the committed override library")
+	}
+}
+
 func (m *memSettingsStore) LoadSettings() (model.Settings, error) { return m.saved, nil }
 func (m *memSettingsStore) SaveSettings(_, next model.Settings) error {
 	m.saved = next

@@ -91,3 +91,39 @@ func TestUnavailableKernelCanBeReplacedWithoutMaskingSelection(t *testing.T) {
 		t.Fatalf("cannot switch back to bundled Mihomo: %v", v.Texts())
 	}
 }
+
+func TestProfileOverrideDialogAttachesDisablesAndSorts(t *testing.T) {
+	cfg := model.Defaults()
+	cfg.Language = "Zh"
+	a := newDashboardWorkspace(t.Context(), cfg, newSession("", ""), NewSignal("配置"), NewSignal(new(traffic.Metrics)))
+	a.overrideDialogOpen = NewSignal(false)
+	a.overrideDraft = NewSignal[*overrideBindingDraft](nil)
+	a.openOverrideBindings(model.Profile{ID: "profile", Name: "Test profile"})
+	v := ui.NewTester(func() { a.overrideBindingDialog(paletteFor()) }, 620, 600)
+	defer v.Close()
+	click := func(label string) {
+		t.Helper()
+		if err := v.Click(label); err != nil {
+			t.Fatalf("click %q: %v (%v)", label, err, v.Texts())
+		}
+		v.Advance(time.Second)
+	}
+	click("添加")
+	click("添加")
+	draft := a.overrideDraft.Peek()
+	want := []model.OverrideBinding{{ID: "builtin-prevent-dns-leak"}, {ID: "builtin-add-direct-rules"}}
+	if !slices.Equal(draft.chain.Peek(), want) {
+		t.Fatalf("new attachments must be disabled: %+v", draft.chain.Peek())
+	}
+	click("防止 DNS 泄露")
+	click("下移")
+	want[0], want[1] = want[1], want[0]
+	want[1].Enabled = true
+	if !slices.Equal(draft.chain.Peek(), want) {
+		t.Fatalf("toggle or reorder failed: %+v", draft.chain.Peek())
+	}
+	click("取消")
+	if a.overrideDialogOpen.Peek() || len(a.cfg.Peek().OverrideLibrary.Bindings("profile")) != 0 {
+		t.Fatal("cancel published the draft")
+	}
+}

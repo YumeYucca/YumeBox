@@ -7,7 +7,12 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use boa_engine::{Context, js_string};
+use boa_engine::Context;
+
+pub(crate) struct LogTarget {
+    pub path: Option<PathBuf>,
+    pub sensitive: bool,
+}
 
 pub fn override_log_path(override_path: &str) -> PathBuf {
     Path::new(override_path).with_extension("log")
@@ -29,26 +34,24 @@ pub fn append_override_log(log_path: &Path, level: &str, message: &str) -> Resul
     writeln!(file, "[{level}] {message}").map_err(|err| err.to_string())
 }
 
-/// Resolves the log path from the realm, so a native `console.*` call lands in the log of the
-/// override currently running in the shared runtime.
+/// The host owns the log destination and redaction policy for each override.
 pub fn append_override_log_from_context(
     context: &mut Context,
     level: &str,
     message: &str,
 ) -> Result<(), String> {
-    let log_path = context
-        .global_object()
-        .clone()
-        .get(js_string!("__overrideLogPath"), context)
-        .map_err(|err| format!("read __overrideLogPath failed: {err}"))?
-        .to_string(context)
-        .map_err(|err| format!("stringify __overrideLogPath failed: {err}"))?
-        .to_std_string_escaped();
-    if log_path.is_empty() {
-        writeln!(std::io::stderr(), "[{level}] {message}").map_err(|err| err.to_string())?;
-        return Ok(());
+    if let Some(target) = context.get_data::<LogTarget>() {
+        let message = if target.sensitive {
+            "[redacted]"
+        } else {
+            message
+        };
+        if let Some(path) = &target.path {
+            return append_override_log(path, level, message);
+        }
+        return writeln!(std::io::stderr(), "[{level}] {message}").map_err(|err| err.to_string());
     }
-    append_override_log(Path::new(&log_path), level, message)
+    Ok(())
 }
 
 #[cfg(test)]

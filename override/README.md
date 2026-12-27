@@ -2,9 +2,11 @@
 
 `rust/` runs the ordered YAML and JavaScript override chain. `yaml/` is the Go YAML adapter used by Android JNI, the relocatable desktop tools and the WASI probe. The installed Mihomo core decodes the resulting runtime document, supplies defaults and validates it before activation.
 
-The packaged Alpha revision and selected YAML dependency are recorded in [mihomo.json](mihomo.json). The YAML adapter projects fields from that revision's `RawConfig` without injecting defaults. It retains source order, including the two DNS policy maps. Provider file naming on Android is a host setting. The desktop host applies its network fields after the default YAML override.
+The packaged Alpha revision and selected YAML dependency are recorded in [mihomo.json](mihomo.json). The YAML adapter projects fields from that revision's `RawConfig` without injecting defaults. It retains source order, including the two DNS policy maps. Provider file naming on Android is a host setting. The desktop host applies its network fields after the override chain.
 
 Android streams the exact launch bytes to the active Mihomo's `--test` entry before replacing the previous process. The validation path also accepts decrypted profiles in memory and suppresses their parser diagnostics.
+
+Desktop packages stage the four Android built-ins from the Android asset directory. In Desktop, import YAML or JavaScript from the override library and open **Profile overrides** from a profile's menu to attach, enable and order entries. The existing global YAML override runs first, followed by the profile's enabled entries. Import checks syntax with the shared compiler, and profile application validates the resulting document with the selected Mihomo binary.
 
 ## Local validation
 

@@ -20,20 +20,21 @@ pub fn run_cli() -> i32 {
         Some("preview") => CliMode::Preview,
         Some("compile") => CliMode::Compile,
         Some("apply") => return run_apply(),
+        Some("check") => return run_inline(run_check),
         Some("raw") => return run_raw(),
         Some("helper") => return run_helper(args.next().as_deref()),
         Some(other) => {
             let _ = writeln!(io::stderr(), "unknown command: {other}");
             let _ = writeln!(
                 io::stderr(),
-                "usage: YumeOverride <preview|compile|raw|apply>"
+                "usage: YumeOverride <preview|compile|raw|apply|check>"
             );
             return 1;
         }
         None => {
             let _ = writeln!(
                 io::stderr(),
-                "usage: YumeOverride <preview|compile|raw|apply>"
+                "usage: YumeOverride <preview|compile|raw|apply|check>"
             );
             return 1;
         }
@@ -91,18 +92,23 @@ struct InlineOverride {
 
 #[derive(Deserialize)]
 struct InlineRequest {
+    #[serde(default)]
     source: String,
     overrides: Vec<InlineOverride>,
+    #[serde(default)]
+    sensitive: bool,
 }
 
-fn apply_inline() -> Result<(), String> {
+fn read_inline() -> Result<InlineRequest, String> {
     let mut input = String::new();
     io::stdin()
         .read_to_string(&mut input)
         .map_err(|err| format!("read inline override request: {err}"))?;
-    let request: InlineRequest = serde_json::from_str(&input)
-        .map_err(|err| format!("decode inline override request: {err}"))?;
-    drop(input);
+    serde_json::from_str(&input).map_err(|err| format!("decode inline override request: {err}"))
+}
+
+fn apply_inline() -> Result<(), String> {
+    let request = read_inline()?;
     let overrides: Vec<_> = request
         .overrides
         .into_iter()
@@ -112,7 +118,7 @@ fn apply_inline() -> Result<(), String> {
             path: String::new(),
         })
         .collect();
-    let (yaml, warnings) = compile_content(request.source, &overrides)?;
+    let (yaml, warnings) = compile_content(request.source, &overrides, request.sensitive)?;
     for warning in warnings {
         let _ = writeln!(io::stderr(), "{warning}");
     }
@@ -122,7 +128,27 @@ fn apply_inline() -> Result<(), String> {
 }
 
 pub fn run_apply() -> i32 {
-    match apply_inline() {
+    run_inline(apply_inline)
+}
+
+fn run_check() -> Result<(), String> {
+    for item in read_inline()?.overrides {
+        match item.ext.as_str() {
+            "yaml" => {
+                let value = crate::engine::yaml::parse_yaml_override(&item.content)?;
+                if !value.is_object() {
+                    return Err("YAML override must be a mapping".to_string());
+                }
+            }
+            "js" => crate::engine::js::runtime::validate_script(&item.content)?,
+            ext => return Err(format!("unknown override type: {ext}")),
+        }
+    }
+    Ok(())
+}
+
+fn run_inline(action: fn() -> Result<(), String>) -> i32 {
+    match action() {
         Ok(()) => 0,
         Err(err) => {
             let _ = writeln!(io::stderr(), "{err}");

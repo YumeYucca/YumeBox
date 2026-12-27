@@ -4,10 +4,12 @@ use std::path::Path;
 
 use boa_engine::builtins::promise::PromiseState;
 use boa_engine::object::builtins::JsPromise;
-use boa_engine::{Context, JsValue, Source, js_string};
+use boa_engine::{Context, JsValue, Script, Source, js_string};
 use serde_json::Value as JsonValue;
 
-use crate::engine::js::log::{append_override_log, override_log_path, reset_override_log};
+use crate::engine::js::log::{
+    LogTarget, append_override_log, override_log_path, reset_override_log,
+};
 use crate::engine::js::natives::{js_string_value, register_native_helpers};
 use crate::engine::js::numbers::ExactNumbers;
 use crate::engine::js::prelude::PRELUDE_SCRIPT;
@@ -50,6 +52,10 @@ impl JsRuntime {
     ) -> Result<JsOverrideOutcome, String> {
         let log_path = override_log_path(&override_item.path);
         let log_path = (!override_item.path.is_empty()).then_some(log_path.as_path());
+        self.context.insert_data(LogTarget {
+            path: log_path.map(Path::to_path_buf),
+            sensitive: self.encrypted,
+        });
         let mut warnings = Vec::new();
         if let Some(log_path) = log_path
             && let Err(err) = reset_override_log(log_path)
@@ -160,6 +166,13 @@ impl JsRuntime {
 
         Ok(result_json)
     }
+}
+
+pub fn validate_script(content: &str) -> Result<(), String> {
+    let source = wrap_override_script(content);
+    Script::parse(Source::from_bytes(&source), None, &mut Context::default())
+        .map(|_| ())
+        .map_err(|err| err.to_string())
 }
 
 /// One-shot convenience wrapper used by tests and isolated callers.

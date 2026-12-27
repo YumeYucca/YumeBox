@@ -40,6 +40,7 @@ type Profiles struct {
 	Select                         func(string)
 	SelectInMenu                   bool
 	EditFile, Edit, Update, Delete func(model.Profile)
+	EditOverrides                  func(model.Profile)
 	EditLocked                     func() bool
 	Locked                         func(model.Profile) bool
 }
@@ -275,6 +276,9 @@ func (a *Profiles) profileMenu(pal *Palette, p model.Profile) {
 			item("edit", "编辑文件").Disabled(a.EditLocked).OnClick(func() { a.EditFile(p) })
 		}
 		item("settings", "编辑配置").Disabled(a.EditLocked).OnClick(func() { a.Edit(p) })
+		if a.EditOverrides != nil {
+			item("settings-2", "配置覆写").Disabled(locked).OnClick(func() { a.EditOverrides(p) })
+		}
 		if a.Remote(p) {
 			item("rotate", "更新").Disabled(locked).OnClick(func() { a.Update(p) })
 		}

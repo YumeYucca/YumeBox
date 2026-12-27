@@ -23,7 +23,9 @@ def classify(paths):
     for path in paths:
         if path.startswith(('docs/', 'website/', 'analytics/')) or path.endswith('.md') or path == '.gitignore':
             continue
-        if path.startswith(('android/', 'scripts/android/')) or path in ANDROID_FILES:
+        if path.startswith('android/data/assets/overrides/builtin/'):
+            targets.update(('android', 'desktop'))
+        elif path.startswith(('android/', 'scripts/android/')) or path in ANDROID_FILES:
             targets.add('android')
         elif path.startswith(('openwrt/', 'webpage/', 'desktop/pages/', 'scripts/web/', '.github/workflows/openwrt')) or path in (
                 'go.mod', 'go.sum', 'scripts/dashboard.py', 'scripts/openwrt.py', 'scripts/ci/openwrt_targets.py'):

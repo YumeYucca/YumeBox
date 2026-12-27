@@ -29,7 +29,8 @@ func (a *workspace) profiles(pal *palette) dashboard.Profiles {
 			a.emptyStateFill(pal, pal.card, "profiles", emptySceneInbox, a.tr("导入第一份配置"), a.tr("拖入 YAML 文件，或添加订阅链接。"), nil)
 		},
 		Select: a.selectProfile, EditFile: a.edit, Edit: func(p profile.Profile) { a.beginDraft(p, profileSettings) }, Update: a.updateProfile,
-		EditLocked: a.blocked(draftTask), Locked: func(p profile.Profile) bool {
+		EditOverrides: a.openOverrideBindings,
+		EditLocked:    a.blocked(draftTask), Locked: func(p profile.Profile) bool {
 			d := a.form.Get()
 			return d != nil && d.p.ID == p.ID || a.running(libraryTask)
 		},

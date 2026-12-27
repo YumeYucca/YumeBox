@@ -152,7 +152,11 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if err != nil {
 		return model.CoreSpec{}, err
 	}
-	overlaid, err := override.ApplyNative(ctx, c.OverrideAssets, source, settings.DefaultOverride, p.Encrypted())
+	chain, err := override.Resolve(c.OverrideAssets, p.ID, settings)
+	if err != nil {
+		return model.CoreSpec{}, err
+	}
+	overlaid, err := override.ApplyNative(ctx, c.OverrideAssets, source, chain, p.Encrypted())
 	if err != nil {
 		return model.CoreSpec{}, err
 	}

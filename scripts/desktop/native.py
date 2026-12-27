@@ -157,6 +157,11 @@ def windows_payload(output, arch, config):
     programs = [config['name'] + '.exe', alpha.binary_name('windows'), *override_tools.binary_names('windows')]
     files = programs + ['LICENSE'] + ['geo/' + name for name in geo.ASSETS]
     files.extend('licenses/' + path.name for path in sorted((ROOT / 'resources/licenses').glob('*.txt')))
+    for asset in builtin_overrides():
+        name = f'overrides/builtin/{asset.name}'
+        if (folder / name).read_bytes() != asset.read_bytes():
+            raise ValueError(f'Unexpected Android built-in override: {name}')
+        files.append(name)
     for name in programs:
         with (folder / name).open('rb') as exe:
             if exe.read(2) != b'MZ':
@@ -242,7 +247,8 @@ def installer_command(output, arch, config, stage, files, signer=None):
         print('!macroend\n!macro RemovePayload', file=manifest)
         for dest in sources:
             print(f'  Delete "$INSTDIR\\{dest}"', file=manifest)
-        for directory in sorted({dest.parent for dest in sources if dest.parent != Path(".")}):
+        directories = {parent for dest in sources for parent in dest.parents if parent != Path(".")}
+        for directory in sorted(directories, key=lambda path: (-len(path.parts), path)):
             print(f'  RMDir "$INSTDIR\\{directory}"', file=manifest)
         print('!macroend', file=manifest)
 
@@ -441,6 +447,18 @@ def app_config():
     return config
 
 
+def builtin_overrides():
+    source = ROOT.parent / 'android/data/assets/overrides/builtin'
+    return sorted(path for path in source.iterdir() if path.is_file())
+
+
+def stage_builtin_overrides(output):
+    target = output / 'overrides/builtin'
+    target.mkdir(parents=True, exist_ok=True)
+    for asset in builtin_overrides():
+        shutil.copy2(asset, target / asset.name)
+
+
 def dev_build(host, watch):
     """Prepare host resources for a local build or MyGo live reload."""
     system, arch = host
@@ -465,6 +483,7 @@ def dev_build(host, watch):
     shutil.copy2(kernel, destination)
     destination.chmod(0o755)
     override_tools.build(system, arch, output, host)
+    stage_builtin_overrides(output)
     if system == 'darwin':
         helper = build_network_helper(arch)
         shutil.copy2(helper, output / helper.name)
@@ -514,6 +533,7 @@ def stage_app(stage, builds, config):
         shutil.copy2(kernel, target / kernel.name)
         for helper in paths['override']:
             shutil.copy2(helper, target / helper.name)
+        stage_builtin_overrides(target)
         if system == 'darwin':
             shutil.copy2(paths['network'], target / 'yumebox-network')
 
