@@ -200,10 +200,11 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
             <button className="channel-switch" onClick={() => switchChannel(other)}>{copy[other]}</button>
             {pinned && <button onClick={() => switchChannel("stable")}>{copy.latest}</button>}
           </div>
-          <div role="status">
-            {!current && copy.loading}
-            {current?.error && <>{copy.error} <button onClick={reload}>{copy.retry}</button></>}
-          </div>
+          {current?.error && (
+            <div role="alert">
+              {copy.error} <button onClick={reload}>{copy.retry}</button>
+            </div>
+          )}
         </section>
         <section className="wrapper platforms" aria-busy={!current}>
           {platforms.map(p => (

@@ -1,5 +1,7 @@
 export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back, installGuide, openwrtGuide }) => {
   const loading = !stable || !nightly;
+  const failed = stable?.error && nightly?.error;
+  const ready = !loading && !failed;
   const releases = preferNightly ? [nightly, stable] : [stable, nightly];
 
   useEffect(() => {
@@ -70,8 +72,7 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferN
   }
 
   return (
-    <div className="yb-catalog">
-      {loading && <p role="status">{copy.loading}</p>}
+    <div className="yb-catalog" aria-busy={loading}>
       {(stable?.error || nightly?.error) && (
         <p role="alert">{copy.error} <button onClick={reload}>{copy.retry}</button></p>
       )}
@@ -80,11 +81,11 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferN
         <a href={installGuide}>{copy.guide}</a>
         <a href={repo + "/releases"}>GitHub Releases</a>
       </div>
-      {!loading && !(stable.error && nightly.error) && platforms.map(({ os, name }) => (
+      {!failed && platforms.map(({ os, name }) => (
         <section key={os}>
           <h2 id={os}>{name}</h2>
           <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
-          {platformTables(os)}
+          {ready && platformTables(os)}
         </section>
       ))}
     </div>

@@ -1080,9 +1080,8 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 .yb-site:lang(zh) .download-head .display { font-weight: 510; }
-.yb-site .download-head [role="status"]:empty { display: none; }
-.yb-site .download-head [role="status"] { color: var(--text-2); font-size: 14px; }
-.yb-site .download-head [role="status"] button,
+.yb-site .download-head [role="alert"] { color: var(--text-2); font-size: 14px; }
+.yb-site .download-head [role="alert"] button,
 .yb-site .platform p a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 
 .yb-site .download-head__version {
@@ -1180,6 +1179,17 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   cursor: pointer;
+}
+
+@keyframes yb-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.yb-catalog section > div,
+.yb-site .platform__files { animation: yb-reveal .22s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .yb-catalog section > div,
+  .yb-site .platform__files { animation: none; }
 }
 
 .yb-catalog :is(h2, h3) { scroll-margin-top: 10rem; }
