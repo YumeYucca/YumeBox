@@ -65,7 +65,7 @@ type optionList struct {
 	options       *connectionOption
 }
 
-func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
+func connectionOptions(ctx context.Context, name string, write bool, p lanProxy) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -74,6 +74,14 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 	pinned.Pin(&opts[0])
 	defer pinned.Unpin()
 	list := optionList{count: uint32(len(opts)), options: &opts[0]}
+	if name != "" {
+		conn, err := windows.UTF16PtrFromString(name)
+		if err != nil {
+			return "", err
+		}
+		pinned.Pin(conn)
+		list.connection = conn
+	}
 	list.size = uint32(unsafe.Sizeof(list))
 	if write {
 		server, err := windows.UTF16PtrFromString(p.Server)
@@ -118,13 +126,24 @@ func lanOptions(ctx context.Context, write bool, p lanProxy) (string, error) {
 	return string(data), err
 }
 
-func systemLease(_ context.Context, port int, options model.SystemProxySettings, pacURL string) (Lease, error) {
-	p := lanProxy{Flags: directAndProxy, Server: net.JoinHostPort(options.Host, strconv.Itoa(port)), Bypass: strings.Join(model.NetworkList(options.Bypass), ";")}
+func systemLease(ctx context.Context, ports model.ProxyPorts, options model.SystemProxySettings, pacURL string) (Lease, error) {
+	p := lanProxy{Flags: directAndProxy, Server: net.JoinHostPort(options.Host, strconv.Itoa(ports.HTTP)), Bypass: strings.Join(options.BypassHosts(), ";")}
 	if pacURL != "" {
 		p = lanProxy{Flags: 0x01 | 0x04, PAC: pacURL}
 	}
 	data, err := json.Marshal(p)
-	return Lease{Backend: "wininet", Changes: []Setting{{Key: "LAN", Applied: string(data)}}}, err
+	if err != nil {
+		return Lease{}, err
+	}
+	connections, err := rasProxyConnections(ctx)
+	if err != nil {
+		return Lease{}, err
+	}
+	l := Lease{Backend: "wininet", Changes: []Setting{{Key: "LAN", Applied: string(data)}}}
+	for _, name := range connections {
+		l.Changes = append(l.Changes, Setting{Key: "RAS", Group: name, Applied: string(data)})
+	}
+	return l, nil
 }
 
 // Keep the previous registry format readable for crash recovery after upgrade.
@@ -138,8 +157,14 @@ func (l Lease) open(ctx context.Context, c Setting, access uint32) (registry.Key
 	return registry.OpenKey(registry.CURRENT_USER, internetSettings, access)
 }
 func (l Lease) read(ctx context.Context, c Setting) (string, error) {
-	if l.Backend == "wininet" && c.Key == "LAN" {
-		return lanOptions(ctx, false, lanProxy{})
+	if l.Backend == "wininet" && (c.Key == "LAN" || c.Key == "RAS") {
+		value, err := connectionOptions(ctx, c.Group, false, lanProxy{})
+		if err != nil && c.Key == "RAS" {
+			if connections, enumErr := rasProxyConnections(ctx); enumErr == nil && !hasConnection(connections, c.Group) {
+				return missing, nil
+			}
+		}
+		return value, err
 	}
 	key, err := l.open(ctx, c, registry.QUERY_VALUE)
 	if err != nil {
@@ -167,12 +192,12 @@ func (l Lease) read(ctx context.Context, c Setting) (string, error) {
 	return val, err
 }
 func (l Lease) write(ctx context.Context, c Setting, v string) error {
-	if l.Backend == "wininet" && c.Key == "LAN" {
+	if l.Backend == "wininet" && (c.Key == "LAN" || c.Key == "RAS") {
 		var p lanProxy
 		if err := json.Unmarshal([]byte(v), &p); err != nil {
 			return err
 		}
-		_, err := lanOptions(ctx, true, p)
+		_, err := connectionOptions(ctx, c.Group, true, p)
 		return err
 	}
 	key, err := l.open(ctx, c, registry.SET_VALUE)

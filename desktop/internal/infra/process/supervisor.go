@@ -100,16 +100,12 @@ func (m *Manager) track(pid int, branch string) func() {
 }
 
 // waitPort waits for a killed stale kernel to release the port.
-func waitPort(ctx context.Context, state model.State, timeout time.Duration) error {
-	if state.Port == 0 {
-		return nil
-	}
-	deadline := time.Now().Add(timeout)
+func waitPort(ctx context.Context, address string, deadline time.Time) error {
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		listener, err := net.Listen("tcp", state.MixedAddress())
+		listener, err := net.Listen("tcp", address)
 		if err == nil {
 			return listener.Close()
 		}
@@ -167,11 +163,14 @@ func tail(path string) string {
 }
 
 func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(ports.Process)) (ports.Process, error) {
-	if err := waitPort(ctx, spec.State, 2*time.Second); err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+	deadline := time.Now().Add(2 * time.Second)
+	for _, port := range spec.State.ProxyListenerPorts() {
+		if err := waitPort(ctx, spec.State.ProxyAddress(port), deadline); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, fmt.Errorf("端口 %d 已被占用", port)
 		}
-		return nil, fmt.Errorf("端口 %d 已被占用", spec.State.Port)
 	}
 	client, err := controller.NewIPC(spec.State.Endpoint)
 	if err != nil {
@@ -265,6 +264,8 @@ func (p *live) ready(ctx context.Context) error {
 			attempt, attemptCancel := context.WithTimeout(ctx, time.Second)
 			var status struct {
 				MixedPort int `json:"mixed-port"`
+				HTTPPort  int `json:"port"`
+				SOCKSPort int `json:"socks-port"`
 				Tun       struct{ Enable bool }
 			}
 			err := p.client.Configs(attempt, &status)
@@ -272,7 +273,8 @@ func (p *live) ready(ctx context.Context) error {
 			if err != nil {
 				continue
 			}
-			if status.MixedPort != p.spec.State.Port {
+			if status.MixedPort != p.spec.State.Port || status.HTTPPort != p.spec.State.HTTPPort ||
+				status.SOCKSPort != p.spec.State.SOCKSPort {
 				continue
 			}
 			// Mihomo opens the mixed listener before creating the TUN adapter.
@@ -280,17 +282,23 @@ func (p *live) ready(ctx context.Context) error {
 			if waitingForTun {
 				continue
 			}
-			if status.MixedPort == 0 {
+			if proxyListenersReady(ctx, p.spec.State) {
 				return nil
 			}
-			conn, dialErr := net.DialTimeout("tcp", p.spec.State.MixedAddress(), time.Second)
-			if dialErr != nil {
-				continue
-			}
-			conn.Close()
-			return nil
 		}
 	}
+}
+
+func proxyListenersReady(ctx context.Context, state model.State) bool {
+	dial := net.Dialer{Timeout: time.Second}
+	for _, port := range state.ProxyListenerPorts() {
+		conn, err := dial.DialContext(ctx, "tcp", state.ProxyAddress(port))
+		if err != nil {
+			return false
+		}
+		conn.Close()
+	}
+	return true
 }
 
 func (p *live) apply(ctx context.Context, raw []byte) error {

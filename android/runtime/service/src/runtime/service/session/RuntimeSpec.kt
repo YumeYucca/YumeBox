@@ -64,9 +64,19 @@ class RuntimeProfile(val yaml: String) {
         val secret: String = "",
         @SerialName("mixed-port") val mixedPort: Int = 0,
         val port: Int = 0,
+        @SerialName("allow-lan") val allowLan: Boolean? = null,
+        @SerialName("bind-address") val bindAddress: String? = null,
     ) {
         val httpProxyPort: Int?
-            get() = mixedPort.takeIf { it in 1..65535 } ?: port.takeIf { it in 1..65535 }
+            get() {
+                // When LAN access is disabled Mihomo always binds its built-in inbounds to IPv4 loopback.
+                if (allowLan == true && bindAddress.orEmpty() !in loopbackProxyBindings) return null
+                return mixedPort.takeIf { it in 1..65535 } ?: port.takeIf { it in 1..65535 }
+            }
+
+        companion object {
+            private val loopbackProxyBindings = setOf("", "*", "0.0.0.0", "127.0.0.1", "localhost")
+        }
     }
 
     @Serializable class Switch(val enable: Boolean = false)

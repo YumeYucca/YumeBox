@@ -33,19 +33,37 @@ type SystemProxySettings struct {
 	Script string
 }
 
+type ProxyPorts struct {
+	HTTP, SOCKS int
+}
+
+func (p ProxyPorts) Supports(mode string) bool {
+	return p.HTTP > 0 || mode == "auto" && p.SOCKS > 0
+}
+
 const DefaultPAC = `function FindProxyForURL(url, host) {
-  if (host === "::1" || host === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(host) ||
-      (host.indexOf(":") === -1 && isPlainHostName(host))) {
+  host = host.toLowerCase().replace(/\.$/, "");
+  if (host === "::1" || host === "[::1]" ||
+      (host.indexOf(":") === -1 && isPlainHostName(host)) ||
+      /\.local$/.test(host) ||
+      /^((127|10)\.\d+|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.\d+\.\d+$/.test(host)) {
     return "DIRECT";
   }
-  return "PROXY 127.0.0.1:%mixed-port%; SOCKS5 127.0.0.1:%mixed-port%; DIRECT";
+  return "%proxy-chain%";
 }`
 
 func DefaultBypass() string {
 	if runtime.GOOS == "windows" {
-		return "localhost, 127.*, 10.*, 172.16.*, 172.17.*, 172.18.*, 172.19.*, 172.20.*, 172.21.*, 172.22.*, 172.23.*, 172.24.*, 172.25.*, 172.26.*, 172.27.*, 172.28.*, 172.29.*, 172.30.*, 172.31.*, 192.168.*, <local>"
+		return "localhost, *.local, 127.*, 10.*, 172.16.*, 172.17.*, 172.18.*, 172.19.*, 172.20.*, 172.21.*, 172.22.*, 172.23.*, 172.24.*, 172.25.*, 172.26.*, 172.27.*, 172.28.*, 172.29.*, 172.30.*, 172.31.*, 192.168.*, <local>"
 	}
-	return "localhost, 127.0.0.1, ::1, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
+	return "localhost, *.local, 127.0.0.0/8, ::1, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
+}
+
+func (p SystemProxySettings) BypassHosts() []string {
+	if p.Bypass == "" {
+		return NetworkList(DefaultBypass())
+	}
+	return NetworkList(p.Bypass)
 }
 
 func networkSeparator(r rune) bool {

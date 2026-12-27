@@ -101,7 +101,7 @@ func (s *fakeSupervisor) Launch(_ context.Context, _ model.CoreSpec, _ func(port
 
 type fakeHost struct{ applied, restored int }
 
-func (h *fakeHost) ApplyProxy(context.Context, int, model.SystemProxySettings) error {
+func (h *fakeHost) ApplyProxy(context.Context, model.ProxyPorts, model.SystemProxySettings) error {
 	h.applied++
 	return nil
 }

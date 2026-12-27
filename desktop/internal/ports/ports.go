@@ -68,7 +68,7 @@ type SystemIntegration interface {
 }
 
 type HostNetwork interface {
-	ApplyProxy(ctx context.Context, port int, options model.SystemProxySettings) error
+	ApplyProxy(ctx context.Context, ports model.ProxyPorts, options model.SystemProxySettings) error
 	RestoreProxy(ctx context.Context) error
 	ProxyPending() bool
 }

@@ -23,6 +23,9 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"testing"
 	"time"
@@ -47,7 +50,7 @@ func TestMihomoExplicitBind(t *testing.T) {
 	}
 	defer listener.Close()
 	port := listener.Addr().(*net.TCPAddr).Port
-	raw := fmt.Sprintf("allow-lan: true\nbind-address: 127.0.0.2\nmixed-port: %d\nrules: ['MATCH,DIRECT']\n", port)
+	raw := fmt.Sprintf("allow-lan: yes\nbind-address: 127.0.0.2\nmixed-port: %d\nrules: ['MATCH,DIRECT']\n", port)
 	root := t.TempDir()
 	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
 	defer cancel()
@@ -70,6 +73,83 @@ func TestMihomoExplicitBind(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn.Close()
+}
+
+func TestMihomoSeparateProxyPorts(t *testing.T) {
+	assets := os.Getenv("YUMEBOX_TEST_CORE_DIR")
+	if assets == "" {
+		t.Skip("set YUMEBOX_TEST_CORE_DIR to a directory containing mihomo-alpha")
+	}
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer origin.Close()
+	for _, c := range []struct {
+		name, mode  string
+		http, socks bool
+	}{
+		{"HTTP only", "manual", true, false},
+		{"SOCKS only", "auto", false, true},
+		{"separate", "auto", true, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var reservations []net.Listener
+			port := func(enabled bool) int {
+				if !enabled {
+					return 0
+				}
+				l, err := net.Listen("tcp4", "127.0.0.1:0")
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { l.Close() })
+				reservations = append(reservations, l)
+				return l.Addr().(*net.TCPAddr).Port
+			}
+			httpPort, socksPort := port(c.http), port(c.socks)
+			raw := fmt.Sprintf("mixed-port: 0\nport: %d\nsocks-port: %d\nrules: ['MATCH,DIRECT']\n", httpPort, socksPort)
+			root := t.TempDir()
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+			defer cancel()
+			cfg := model.Defaults()
+			cfg.Proxy.Mode = c.mode
+			spec, err := config.New(root, assets).Compile(ctx, model.Profile{
+				ID: "11111111-1111-4111-8111-111111111111", Content: []byte(raw),
+			}, "", cfg, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := model.ProxyPorts{HTTP: httpPort, SOCKS: socksPort}
+			if got := spec.State.LocalProxyPorts(); got != want || spec.State.Mode != model.System || string(spec.Config) != raw {
+				t.Fatalf("compiled launch: proxy ports %+v, mode %s", got, spec.State.Mode)
+			}
+			for _, l := range reservations {
+				l.Close()
+			}
+			proc, err := process.New(root).Launch(ctx, spec, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer proc.Stop()
+			for scheme, proxyPort := range map[string]int{"http": httpPort, "socks5": socksPort} {
+				if proxyPort == 0 {
+					continue
+				}
+				proxy := &url.URL{Scheme: scheme, Host: spec.State.ProxyAddress(proxyPort)}
+				transport := &http.Transport{Proxy: http.ProxyURL(proxy)}
+				client := &http.Client{Transport: transport, Timeout: 2 * time.Second}
+				response, err := client.Get(origin.URL)
+				transport.CloseIdleConnections()
+				if err != nil {
+					t.Fatal(err)
+				}
+				response.Body.Close()
+				if response.StatusCode != http.StatusNoContent {
+					t.Fatalf("%s proxy returned status %d", scheme, response.StatusCode)
+				}
+			}
+		})
+	}
 }
 
 func TestMihomoIPC(t *testing.T) {

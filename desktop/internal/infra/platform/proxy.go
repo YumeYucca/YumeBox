@@ -52,25 +52,30 @@ func command(ctx context.Context, program string, args ...string) (string, error
 
 const missing = "__YUMEBOX_ABSENT__"
 
-func (p Proxy) Apply(ctx context.Context, port int, options model.SystemProxySettings, pacURL string) error {
-	if port < 1 || port > 65535 {
-		return errors.New("无效的混合端口")
+func (p Proxy) Apply(ctx context.Context, ports model.ProxyPorts, options model.SystemProxySettings, pacURL string) error {
+	if !ports.Supports(options.Mode) || ports.HTTP < 0 || ports.HTTP > 65535 || ports.SOCKS < 0 || ports.SOCKS > 65535 {
+		return errors.New("本机系统代理没有可用的入站端口")
+	}
+	l, err := systemLease(ctx, ports, options, pacURL)
+	if err != nil {
+		return err
 	}
 	if p.Pending() {
 		if err := p.Restore(ctx); err != nil {
 			return fmt.Errorf("系统代理恢复失败 · %w", err)
 		}
 	}
-	l, err := systemLease(ctx, port, options, pacURL)
-	if err != nil {
-		return err
-	}
-	for i, c := range l.Changes {
-		l.Changes[i].Old, err = l.read(ctx, c)
+	changes := l.Changes[:0]
+	for _, c := range l.Changes {
+		c.Old, err = l.read(ctx, c)
 		if err != nil {
 			return err
 		}
+		if l.Backend != "wininet" || c.Key != "RAS" || c.Old != missing {
+			changes = append(changes, c)
+		}
 	}
+	l.Changes = changes
 	data, err := json.Marshal(l)
 	if err != nil {
 		return err
@@ -135,6 +140,9 @@ func (l Lease) restore(ctx context.Context, force bool) error {
 	var failure error
 	for i := len(l.Changes) - 1; i >= 0; i-- {
 		c := l.Changes[i]
+		if l.Backend == "wininet" && c.Key == "RAS" && actual[i] == missing {
+			continue
+		}
 		if actual[i] == c.Old || c.Old == c.Applied || (!force && l.replaced(c, actual)) {
 			continue
 		}
@@ -176,7 +184,7 @@ func (l Lease) restoreValue(c Setting, actual string) (string, error) {
 		return c.Old, nil
 	}
 	switch {
-	case l.Backend == "wininet" && c.Key == "LAN":
+	case l.Backend == "wininet" && (c.Key == "LAN" || c.Key == "RAS"):
 		return mergeSnapshot(c, actual, restoreLAN)
 	case l.Backend == "systemconfiguration" && c.Key == "all":
 		return mergeSnapshot(c, actual, restoreMacProxies)

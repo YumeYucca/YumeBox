@@ -22,8 +22,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
@@ -37,25 +35,23 @@ type Host struct {
 	pac  *http.Server
 }
 
-func (h *Host) ApplyProxy(ctx context.Context, port int, options model.SystemProxySettings) error {
-	if options.Mode == "auto" && options.Script == "" {
-		options.Script = model.DefaultPAC
-	} else if options.Mode == "manual" && options.Bypass == "" {
-		options.Bypass = model.DefaultBypass()
-	}
+func (h *Host) ApplyProxy(ctx context.Context, ports model.ProxyPorts, options model.SystemProxySettings) error {
 	if err := options.Validate(); err != nil {
 		return err
 	}
 	var server *http.Server
 	var url string
 	if options.Mode == "auto" {
+		script, err := renderPAC(options.Script, ports)
+		if err != nil {
+			return err
+		}
 		listener, err := net.Listen("tcp4", "127.0.0.1:0")
 		if err != nil {
 			return err
 		}
 		addr := listener.Addr().String()
 		url = "http://" + addr + "/proxy.pac"
-		script := strings.ReplaceAll(options.Script, "%mixed-port%", strconv.Itoa(port))
 		server = &http.Server{
 			ReadHeaderTimeout: 3 * time.Second,
 			WriteTimeout:      5 * time.Second,
@@ -73,7 +69,7 @@ func (h *Host) ApplyProxy(ctx context.Context, port int, options model.SystemPro
 		}
 		go server.Serve(listener)
 	}
-	if err := (Proxy{Root: h.Root}).Apply(ctx, port, options, url); err != nil {
+	if err := (Proxy{Root: h.Root}).Apply(ctx, ports, options, url); err != nil {
 		if server != nil {
 			server.Close()
 		}
