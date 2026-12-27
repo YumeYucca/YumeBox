@@ -13,9 +13,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const nightly = target === "pre-release";
   const pinned = target && !nightly && target !== "latest";
   const query = nightly ? "?channel=nightly" : "?channel=stable" + (pinned ? "&tag=" + target : "");
-  const stableReleaseUrl = repo + "/releases/" + (pinned ? "tag/" + target : "latest");
-  const nightlyReleaseUrl = repo + "/releases/tag/pre-release";
-  const releaseUrl = nightly ? nightlyReleaseUrl : stableReleaseUrl;
+  const releaseUrl = repo + "/releases/" + (target && target !== "latest" ? "tag/" + target : "latest");
   const basePath = locale === "zh-Hans" ? "" : "/" + locale;
   const allPackages = basePath + "/guide/download" + query;
   const installGuide = basePath + "/guide/install";
@@ -75,7 +73,8 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     const options = { signal: controller.signal };
     async function getReleaseCatalog(key) {
       const endpoint = key === "latest" ? "latest" : "tags/" + key;
-      const response = await fetch("https://api.github.com/repos/YumeYucca/YumeBox/releases/" + endpoint, options);
+      const root = "https://api.github.com/repos/YumeYucca/YumeBox/releases/";
+      const response = await fetch(root + endpoint, options);
       if (!response.ok) throw new Error(response.statusText);
       const release = await response.json();
       if (release.draft || release.prerelease !== (key === "pre-release")) throw new Error("Unexpected release");
@@ -90,10 +89,16 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
         published = { ...builds.android.files, ...builds.desktop.files, ...builds.pages.files };
       }
       const files = {};
-      for (const asset of release.assets) {
-        if (!asset.name.startsWith("YumeBox-") || asset.state !== "uploaded") continue;
-        if (published && asset.digest !== "sha256:" + published[asset.name]) continue;
-        files[asset.name] = asset.size;
+      for (let page = 1; ; page++) {
+        const assetsResponse = await fetch(`${root}${release.id}/assets?per_page=100&page=${page}`, options);
+        if (!assetsResponse.ok) throw new Error(assetsResponse.statusText);
+        const assets = await assetsResponse.json();
+        for (const asset of assets) {
+          if (!asset.name.startsWith("YumeBox-") || asset.state !== "uploaded") continue;
+          if (published && asset.digest !== "sha256:" + published[asset.name]) continue;
+          files[asset.name] = asset.size;
+        }
+        if (assets.length < 100) break;
       }
       return { tag: release.tag_name, files };
     }
@@ -135,17 +140,22 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     async function load(key) {
       try {
         let files;
-        try {
-          // Use the published index to avoid consuming visitors' shared API quota.
-          const index = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
-          const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
-          const response = await fetch(index + key + ".json" + refresh, options);
-          if (!response.ok) throw new Error(response.statusText);
-          files = readPackages(key, await response.json());
-        } catch {
-          if (controller.signal.aborted) return;
-          files = readPackages(key, await getReleaseCatalog(key));
+        const published = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
+        const local = location.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+        const sources = local ? ["http://127.0.0.1:3148/", published] : [published];
+        const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
+        for (const source of sources) {
+          try {
+            const response = await fetch(source + key + ".json" + refresh, options);
+            if (!response.ok) continue;
+            files = readPackages(key, await response.json());
+            break;
+          } catch {
+            if (controller.signal.aborted) return;
+          }
         }
+        if (controller.signal.aborted) return;
+        files ??= readPackages(key, await getReleaseCatalog(key));
         if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { files } }));
       } catch {
         if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));
@@ -159,9 +169,8 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const current = catalogs[target];
   const other = nightly ? "stable" : "nightly";
   if (tables) {
-    return <DownloadTables copy={copy} repo={repo} platforms={platforms}
+    return <DownloadTables copy={copy} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
-      stableUrl={stableReleaseUrl} nightlyUrl={nightlyReleaseUrl}
       preferNightly={nightly} back={basePath + "/download" + query}
       installGuide={installGuide} openwrtGuide={openwrtGuide} />;
   }
@@ -169,13 +178,8 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
 
   function downloads({ os: platform, name }) {
-    if (!current) return null;
+    if (!current?.files) return null;
     const button = platform === os ? "button button--primary" : "button";
-    if (current.error) return (
-      <div className="platform__files">
-        <a className={button} href={releaseUrl}>{copy.downloadOnGitHub}</a>
-      </div>
-    );
     const files = current.files[platform];
     if (!files) return <div className="platform__files">{copy.unavailable}</div>;
     const kind = platform === "android" ? "APK" : name;
@@ -210,12 +214,13 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
           <h1 className="display">{copy.heading}</h1>
           <p className="lead lead--center">{nightly ? copy.nightlyLead : copy.lead}</p>
           <div className="download-head__version">
-            <a href={releaseUrl}>{current?.error ? copy.downloadOnGitHub : pinned ? target : copy.releases}</a>
+            <a href={releaseUrl}>{pinned ? target : copy.releases}</a>
             <a href={allPackages}>{copy.more}</a>
             <a href={installGuide}>{copy.guide}</a>
             <button className="channel-switch" onClick={() => switchChannel(other)}>{copy[other]}</button>
             {pinned && <button onClick={() => switchChannel("stable")}>{copy.latest}</button>}
           </div>
+          {current?.error && <p role="alert">{copy.catalogError}</p>}
         </section>
         <section className="wrapper platforms" aria-busy={!current}>
           {platforms.map(p => (

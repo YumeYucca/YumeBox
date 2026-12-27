@@ -1,6 +1,11 @@
 """Publish small, CORS-readable inventories without exposing a token to website visitors."""
+import argparse
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import re
+from subprocess import CalledProcessError
+from time import monotonic
+from urllib.parse import urlsplit
 
 from nightly import NIGHTLY_TAG, api, assets, find_release, managed_builds, verify
 
@@ -58,5 +63,53 @@ def publish():
         api('git/refs', 'POST', ref=ref, sha=commit['sha'])
 
 
+def preview():
+    """Serve real release inventories to the local site using the developer's gh session."""
+    snapshot = indexes()
+    expires = monotonic() + 60
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            nonlocal snapshot, expires
+            origin = self.headers.get('Origin')
+            if origin and not re.fullmatch(r'http://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?', origin):
+                self.send_error(403)
+                return
+            name = urlsplit(self.path).path.removeprefix('/')
+            if not re.fullmatch(r'(?:latest|pre-release|v\d+\.\d+\.\d+)\.json', name):
+                self.send_error(404)
+                return
+            try:
+                if monotonic() >= expires:
+                    snapshot = indexes()
+                    expires = monotonic() + 60
+                if name not in snapshot and name.startswith('v'):
+                    release = api('releases/tags/' + name.removesuffix('.json'))
+                    snapshot[name] = catalog(release, assets(release['id']))
+            except (CalledProcessError, ValueError, RuntimeError):
+                self.send_error(503, 'Could not read release inventory')
+                return
+            if name not in snapshot:
+                self.send_error(404)
+                return
+            body = json.dumps(snapshot[name]).encode()
+            self.send_response(200)
+            if origin:
+                self.send_header('Access-Control-Allow-Origin', origin)
+                self.send_header('Vary', 'Origin')
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with HTTPServer(('127.0.0.1', 3148), Handler) as server:
+        server.serve_forever()
+
+
 if __name__ == '__main__':
-    publish()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--preview', action='store_true', help='serve the live catalogues on 127.0.0.1:3148 without publishing')
+    if parser.parse_args().preview:
+        preview()
+    else:
+        publish()
