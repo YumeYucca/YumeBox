@@ -10,11 +10,12 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const [linuxFormat, setLinuxFormat] = useState("AppImage");
   const [target, setTarget] = useState("");
   const [catalogs, setCatalogs] = useState({});
-  const [retry, setRetry] = useState(0);
   const nightly = target === "pre-release";
   const pinned = target && !nightly && target !== "latest";
   const query = nightly ? "?channel=nightly" : "?channel=stable" + (pinned ? "&tag=" + target : "");
-  const releaseUrl = repo + "/releases/" + (target && target !== "latest" ? "tag/" + target : "latest");
+  const stableReleaseUrl = repo + "/releases/" + (pinned ? "tag/" + target : "latest");
+  const nightlyReleaseUrl = repo + "/releases/tag/pre-release";
+  const releaseUrl = nightly ? nightlyReleaseUrl : stableReleaseUrl;
   const basePath = locale === "zh-Hans" ? "" : "/" + locale;
   const allPackages = basePath + "/guide/download" + query;
   const installGuide = basePath + "/guide/install";
@@ -72,15 +73,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     if (!target) return;
     const controller = new AbortController();
     const options = { signal: controller.signal };
-    // A static GitHub catalog avoids the shared anonymous API quota. New tags
-    // can already be published while the catalog workflow is still running.
-    async function getCatalog(key) {
-      const index = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
-      const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
-      const catalog = await fetch(index + key + ".json" + refresh, options);
-      if (catalog.ok) return catalog.json();
-      if (catalog.status !== 404) throw new Error(catalog.statusText);
-
+    async function getReleaseCatalog(key) {
       const endpoint = key === "latest" ? "latest" : "tags/" + key;
       const response = await fetch("https://api.github.com/repos/YumeYucca/YumeBox/releases/" + endpoint, options);
       if (!response.ok) throw new Error(response.statusText);
@@ -105,33 +98,47 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
       return { tag: release.tag_name, files };
     }
 
+    function readPackages(key, { tag, files: sizes }) {
+      if (key === "latest" ? !/^v\d+\.\d+\.\d+$/.test(tag) : tag !== key) {
+        throw new Error("Mismatched release channel");
+      }
+      const base = repo + "/releases/download/" + tag + "/";
+      const files = {};
+      for (const [name, size] of Object.entries(sizes)) {
+        // v1.0.0 predates the unified Android APK.
+        const legacy = name.match(/^YumeBox-(builtin|external)-(\d+\.\d+\.\d+)\.apk$/);
+        const match = name.match(/^YumeBox-(android|web|win|linux|macos|wrt)(?:-(.+))?-v\d+\.\d+\.\d+(?:-n\.[a-f0-9]{8})?\.(.+)$/);
+        if (!match && !legacy) continue;
+        let [, platform, arch, format] = match || [null, "android", "", legacy[1]];
+        if (platform === "wrt") {
+          if (!arch?.includes("-")) continue;
+          platform = "openwrt";
+          const split = arch.indexOf("-");
+          format = arch.slice(0, split);
+          arch = arch.slice(split + 1);
+        } else if (platform === "win") platform = "windows";
+        if (!files[platform]) files[platform] = [];
+        files[platform].push({ arch, format, href: base + encodeURIComponent(name), size, name });
+      }
+      if (!Object.keys(files).length) throw new Error("No packages");
+      return files;
+    }
+
     async function load(key) {
       try {
-        const { tag, files: sizes } = await getCatalog(key);
-        if (key === "latest" ? !/^v\d+\.\d+\.\d+$/.test(tag) : tag !== key) {
-          throw new Error("Mismatched release channel");
+        let files;
+        try {
+          // Use the published index to avoid consuming visitors' shared API quota.
+          const index = "https://raw.githubusercontent.com/YumeYucca/YumeBox/refs/heads/release-index/";
+          const refresh = key.startsWith("v") ? "" : "?minute=" + Math.floor(Date.now() / 60000);
+          const response = await fetch(index + key + ".json" + refresh, options);
+          if (!response.ok) throw new Error(response.statusText);
+          files = readPackages(key, await response.json());
+        } catch {
+          if (controller.signal.aborted) return;
+          files = readPackages(key, await getReleaseCatalog(key));
         }
-        const base = repo + "/releases/download/" + tag + "/";
-        const files = {};
-        for (const [name, size] of Object.entries(sizes)) {
-          // v1.0.0 predates the unified Android APK.
-          const legacy = name.match(/^YumeBox-(builtin|external)-(\d+\.\d+\.\d+)\.apk$/);
-          const match = name.match(/^YumeBox-(android|web|win|linux|macos|wrt)(?:-(.+))?-v\d+\.\d+\.\d+(?:-n\.[a-f0-9]{8})?\.(.+)$/);
-          if (!match && !legacy) continue;
-          let [, platform, arch, format] = match || [null, "android", "", legacy[1]];
-          if (platform === "wrt") {
-            platform = "openwrt";
-            const split = arch.indexOf("-");
-            format = arch.slice(0, split);
-            arch = arch.slice(split + 1);
-          } else if (platform === "win") platform = "windows";
-          if (!files[platform]) files[platform] = [];
-          files[platform].push({ arch, format, href: base + encodeURIComponent(name), size, name });
-        }
-        if (!Object.keys(files).length) throw new Error("No packages");
-        if (!controller.signal.aborted) {
-          setCatalogs(prev => ({ ...prev, [key]: { files } }));
-        }
+        if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { files } }));
       } catch {
         if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));
       }
@@ -139,18 +146,14 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
     load(target);
     if (tables) load(nightly ? "latest" : "pre-release");
     return () => controller.abort();
-  }, [target, tables, retry]);
+  }, [target, tables]);
 
   const current = catalogs[target];
   const other = nightly ? "stable" : "nightly";
-  function reload() {
-    setCatalogs({});
-    setRetry(count => count + 1);
-  }
-
   if (tables) {
-    return <DownloadTables copy={copy} repo={repo} reload={reload} platforms={platforms}
+    return <DownloadTables copy={copy} repo={repo} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
+      stableUrl={stableReleaseUrl} nightlyUrl={nightlyReleaseUrl}
       preferNightly={nightly} back={basePath + "/download" + query}
       installGuide={installGuide} openwrtGuide={openwrtGuide} />;
   }
@@ -158,10 +161,15 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
 
   function downloads({ os: platform, name }) {
-    if (!current || current.error) return null;
+    if (!current) return null;
+    const button = platform === os ? "button button--primary" : "button";
+    if (current.error) return (
+      <div className="platform__files">
+        <a className={button} href={releaseUrl}>{copy.downloadOnGitHub}</a>
+      </div>
+    );
     const files = current.files[platform];
     if (!files) return <div className="platform__files">{copy.unavailable}</div>;
-    const button = platform === os ? "button button--primary" : "button";
     const kind = platform === "android" ? "APK" : name;
     if (platform === "openwrt") return (
       <div className="platform__files">
@@ -194,17 +202,12 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
           <h1 className="display">{copy.heading}</h1>
           <p className="lead lead--center">{nightly ? copy.nightlyLead : copy.lead}</p>
           <div className="download-head__version">
-            <a href={releaseUrl}>{pinned ? target : copy.releases}</a>
+            <a href={releaseUrl}>{current?.error ? copy.downloadOnGitHub : pinned ? target : copy.releases}</a>
             <a href={allPackages}>{copy.more}</a>
             <a href={installGuide}>{copy.guide}</a>
             <button className="channel-switch" onClick={() => switchChannel(other)}>{copy[other]}</button>
             {pinned && <button onClick={() => switchChannel("stable")}>{copy.latest}</button>}
           </div>
-          {current?.error && (
-            <div role="alert">
-              {copy.error} <button onClick={reload}>{copy.retry}</button>
-            </div>
-          )}
         </section>
         <section className="wrapper platforms" aria-busy={!current}>
           {platforms.map(p => (

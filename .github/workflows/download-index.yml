@@ -3,6 +3,12 @@ name: Website download index
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: [Moe, Yume, Dev]
+    paths:
+      - '.github/workflows/download-index.yml'
+      - 'scripts/release/download_index.py'
+      - 'website/snippets/YumeDownload.jsx'
 
 permissions:
   contents: write

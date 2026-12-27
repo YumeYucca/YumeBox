@@ -1,7 +1,6 @@
-export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back, installGuide, openwrtGuide }) => {
+export const DownloadTables = ({ copy, repo, platforms, stable, nightly, stableUrl, nightlyUrl, preferNightly, back, installGuide, openwrtGuide }) => {
   const loading = !stable || !nightly;
   const failed = stable?.error && nightly?.error;
-  const ready = !loading && !failed;
   const releases = preferNightly ? [nightly, stable] : [stable, nightly];
 
   useEffect(() => {
@@ -53,7 +52,7 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferN
   function platformTables(os) {
     const tables = [];
     for (const release of releases) {
-      const files = release.files?.[os];
+      const files = release?.files?.[os];
       if (!files) continue;
       if (os !== "openwrt") {
         tables.push(packageTable(os, release, files));
@@ -68,24 +67,24 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferN
         tables.push(packageTable(os, release, packages, version));
       }
     }
-    return tables.length ? tables : <p>{copy.unavailable}</p>;
+    if (tables.length) return tables;
+    return stable?.files && nightly?.files ? <p>{copy.unavailable}</p> : null;
   }
 
   return (
     <div className="yb-catalog" aria-busy={loading}>
-      {(stable?.error || nightly?.error) && (
-        <p role="alert">{copy.error} <button onClick={reload}>{copy.retry}</button></p>
-      )}
       <div className="yb-catalog-links">
         <a href={back}>{copy.auto}</a>
         <a href={installGuide}>{copy.guide}</a>
-        <a href={repo + "/releases"}>GitHub Releases</a>
+        {stable?.error && <a href={stableUrl}>{copy.stable} · GitHub Releases</a>}
+        {nightly?.error && <a href={nightlyUrl}>{copy.nightly} · GitHub Releases</a>}
+        {!stable?.error && !nightly?.error && <a href={repo + "/releases"}>GitHub Releases</a>}
       </div>
       {!failed && platforms.map(({ os, name }) => (
         <section key={os}>
           <h2 id={os}>{name}</h2>
           <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
-          {ready && platformTables(os)}
+          {platformTables(os)}
         </section>
       ))}
     </div>

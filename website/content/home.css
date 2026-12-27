@@ -1080,8 +1080,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
 }
 
 .yb-site:lang(zh) .download-head .display { font-weight: 510; }
-.yb-site .download-head [role="alert"] { color: var(--text-2); font-size: 14px; }
-.yb-site .download-head [role="alert"] button,
 .yb-site .platform p a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 
 .yb-site .download-head__version {
@@ -1170,15 +1168,6 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   gap: 8px 20px;
   margin-top: 1.5rem;
   font-size: 14px;
-}
-
-.yb-catalog [role="alert"] button {
-  font: inherit;
-  font-size: 14px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  cursor: pointer;
 }
 
 @keyframes yb-reveal {
