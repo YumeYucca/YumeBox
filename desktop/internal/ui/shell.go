@@ -133,8 +133,7 @@ func (d *Dashboard) dashboardFeedback(pal *palette, a *workspace) {
 	}
 	ui.Dynamic(func() {
 		if a != nil && a.browser == nil && (a.profileDialogOpen.Get() ||
-			a.overrideDialogOpen != nil && a.overrideDialogOpen.Get() ||
-			a.overrideEditorOpen != nil && a.overrideEditorOpen.Get()) {
+			a.overrideDialogOpen != nil && a.overrideDialogOpen.Get()) {
 			return
 		}
 		var message string
@@ -235,7 +234,6 @@ func (a *workspace) mountDashboard() {
 	a.mainControls(pal)
 	a.profileEditDialog(pal)
 	a.overrideBindingDialog(pal)
-	a.overrideFileDialog(pal)
 	if a.confirm != nil {
 		a.confirmDialog(pal, &a.confirm)
 	}
