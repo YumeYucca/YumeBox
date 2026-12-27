@@ -11,7 +11,7 @@ from assets import (check_files, digest, download_catalog, download_targets, rel
 from version import current
 
 
-NIGHTLY_WARNING = '每夜版仅供测试。 / Nightly builds are for testing only.'
+NIGHTLY_DOWNLOAD = '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)'
 
 
 def check_stable_upgrade(version, tag, previous_code=None):
@@ -23,18 +23,13 @@ def check_stable_upgrade(version, tag, previous_code=None):
         raise ValueError(f"Build {version['code']} must be newer than {previous_code}")
 
 
-def download_links(channel, tag):
+def stable_download_links(tag):
     site = 'https://yumebox.yumeyuka.moe'
-    query = f'channel={channel}'
-    if channel == 'stable':
-        query += f'&tag={tag}'
-        zh, en = '稳定版下载', 'Stable downloads'
-    else:
-        zh, en = '每夜版下载', 'Nightly downloads'
+    query = f'channel=stable&tag={tag}'
     return [
         '## 下载 / Downloads', '',
-        f'[{zh}]({site}/download?{query}) · [文档]({site}/introduction)', '',
-        f'[{en}]({site}/en/download?{query}) · [Documentation]({site}/en/introduction)',
+        f'[稳定版下载]({site}/download?{query}) · [文档]({site}/introduction)', '',
+        f'[Stable downloads]({site}/en/download?{query}) · [Documentation]({site}/en/introduction)',
     ]
 
 
@@ -48,12 +43,11 @@ def report(version, *, links=False, scope='all'):
     verification = verification_files(version)
     nightly = version.get('channel') == 'nightly'
     if links:
-        repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
-        lines = download_links('nightly' if nightly else 'stable', tag)
         if nightly:
-            lines += ['', NIGHTLY_WARNING]
-        else:
-            lines += ['', f"{tag} · Build {version['code']}"]
+            return NIGHTLY_DOWNLOAD + '\n'
+        repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
+        lines = stable_download_links(tag)
+        lines += ['', f"{tag} · Build {version['code']}"]
         lines += ['', checksum_links(repo, tag, verification)]
         return '\n'.join(lines) + '\n'
 

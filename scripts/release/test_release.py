@@ -176,11 +176,7 @@ class ReleaseTest(unittest.TestCase):
                 for name in names:
                     self.assertIn(f'\n{name}\n', preview)
                 notes = report(v, scope=scope, links=True)
-                self.assertIn('(https://yumebox.yumeyuka.moe/download?channel=nightly)', notes)
-                self.assertIn('(https://yumebox.yumeyuka.moe/en/download?channel=nightly)', notes)
-                self.assertIn(f'/download/{tag}/SHA256SUMS)', notes)
-                for name in names:
-                    self.assertNotIn(name, notes)
+                self.assertEqual(notes, '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)\n')
                 self.assertEqual('latest.json' in names, scope in ('android', 'all'))
                 self.assertNotIn(DOWNLOAD_MANIFEST, names)
                 for name in names:
@@ -321,10 +317,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertTrue(self.release['prerelease'])
         self.assertEqual(self.release['make_latest'], 'false')
         visible, _ = self.release['body'].split(nightly.MARKER)
-        self.assertIn('(https://yumebox.yumeyuka.moe/download?channel=nightly)', visible)
-        self.assertIn('(https://yumebox.yumeyuka.moe/en/download?channel=nightly)', visible)
-        downloads = [link.split(')', 1)[0] for link in visible.split('/download/pre-release/')[1:]]
-        self.assertCountEqual(downloads, ['SHA256SUMS', 'latest.json'])
+        self.assertEqual(visible, '[前往官网下载每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)\n\n')
         builds = nightly.managed_builds(self.release)
         self.assertEqual({name: sha for build in builds.values() for name, sha in build['files'].items()}, expected)
         if 'latest.json' in self.files:
@@ -374,7 +367,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.roll(1, 'all')
         # A legacy pages-only publication has a valid checksum but no installers.
         pages = {'pages': nightly.managed_builds(self.release)['pages']}
-        self.release['body'] = nightly.notes('owner/repo', pages)
+        self.release['body'] = nightly.notes(pages)
         expected, sums = nightly.inventory(pages)
         self.files = {n: self.files[n] for n in expected}
         self.files['SHA256SUMS'] = sums
@@ -435,7 +428,7 @@ class RollingNightlyTest(unittest.TestCase):
             for name, old in renamed.items():
                 files[old] = files.pop(name)
                 self.files[old] = self.files.pop(name)
-        self.release['body'] = nightly.notes('owner/repo', builds)
+        self.release['body'] = nightly.notes(builds)
         _, self.files['SHA256SUMS'] = nightly.inventory(builds)
 
         self.assertTrue(nightly.ready_for_increment())

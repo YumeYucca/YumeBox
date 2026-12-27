@@ -9,16 +9,14 @@ import tempfile
 from time import time
 
 from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files, release_groups
-from plan import NIGHTLY_WARNING, checksum_links, download_links
+from plan import NIGHTLY_DOWNLOAD
 from version import resolve
 
 
 MARKER = '<!-- yumebox-nightly '
 POINTERS = ('SHA256SUMS', 'latest.json')
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
-PLATFORMS = {
-    'android': 'Android', 'desktop': '桌面端 / Desktop', 'pages': 'Web / OpenWrt',
-}
+PLATFORMS = ('android', 'desktop', 'pages')
 VERSION = r'-v\d+\.\d+\.\d+-n\.[0-9a-f]{8}'
 CATALOG_GRACE_SECONDS = 2 * 60 * 60
 
@@ -189,23 +187,9 @@ def select(builds, version, scope, commit, hashes):
     return selected
 
 
-def notes(repo, builds):
-    url = f'https://github.com/{repo}'
-    lines = download_links('nightly', NIGHTLY_TAG)
-    lines += ['', NIGHTLY_WARNING, '', checksum_links(repo, NIGHTLY_TAG, ('SHA256SUMS',)),
-              '', '<details><summary>构建记录 / Build history</summary>', '',
-              '各平台独立更新。 / Platform groups are updated independently.', '']
-    for group, label in PLATFORMS.items():
-        if group not in builds:
-            continue
-        build = builds[group]
-        sha = build['sha']
-        lines.append(f"- {label} · [Build {build['code']}]({url}/actions/runs/{build['run']}) · "
-                     f"[`{sha[:8]}`]({url}/commit/{sha})")
-    if 'android' in builds:
-        lines += ['', f'[Android 更新清单 / update manifest]({url}/releases/download/{NIGHTLY_TAG}/latest.json)']
-    lines += ['', '</details>', '', MARKER + json.dumps(builds, separators=(',', ':')) + ' -->']
-    return '\n'.join(lines)
+def notes(builds):
+    records = json.dumps(builds, separators=(',', ':'))
+    return f'{NIGHTLY_DOWNLOAD}\n\n{MARKER}{records} -->'
 
 
 def stage(folder, release_id, changed, expected, sums):
@@ -285,7 +269,7 @@ def publish(folder, version, scope, commit, repo, *, website_catalog=None):
                     rename(remote[name], name + '.previous')
                 rename(asset, name)
             verify(assets(release_id), expected)
-            updated = api(f'releases/{release_id}', 'PATCH', body=notes(repo, builds), draft=False,
+            updated = api(f'releases/{release_id}', 'PATCH', body=notes(builds), draft=False,
                           prerelease=True, make_latest='false', target_commitish=newest['sha'])
             if (updated['draft'] or not updated['prerelease'] or updated['tag_name'] != NIGHTLY_TAG
                     or updated['body'] == body):
