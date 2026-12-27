@@ -41,12 +41,16 @@ class AppUpdateRepository {
                 if (channel != "stable" && channel != "nightly") return@withContext null
                 val url = "$baseUrl/api/downloads?channel=$channel&asset=latest.json&output=redirect"
                 val manifest = json.decodeFromString<AppUpdateManifest>(readJson(url))
-                val tag = if (channel == "nightly") NIGHTLY_TAG else "v${manifest.versionName}"
+                val tag = when {
+                    channel == "nightly" -> NIGHTLY_TAG
+                    STABLE_VERSION.matches(manifest.versionName) -> "v${manifest.versionName}"
+                    else -> return@withContext null
+                }
                 val apk = manifest.packages.singleOrNull { it.abi == "arm64-v8a" } ?: return@withContext null
-                val file = "YumeBox-android-v${manifest.versionName}.apk"
                 manifest.takeIf {
-                    it.schemaVersion == 1 && it.channel == channel && it.releaseUrl == "$RELEASES/tag/$tag" &&
-                        apk.fileName == file && apk.downloadUrl == "$RELEASES/download/$tag/$file" &&
+                    it.schemaVersion == 1 && it.channel == channel && it.versionName.isNotBlank() &&
+                        it.releaseUrl == "$RELEASES/tag/$tag" && APK_FILE_NAME.matches(apk.fileName) &&
+                        apk.downloadUrl == "$RELEASES/download/$tag/${apk.fileName}" &&
                         apk.size > 0 && SHA256.matches(apk.sha256)
                 }
             } catch (error: CancellationException) {
@@ -130,6 +134,8 @@ class AppUpdateRepository {
     private companion object {
         const val RELEASES = "https://github.com/YumeYucca/YumeBox/releases"
         const val NIGHTLY_TAG = "pre-release"
+        val STABLE_VERSION = Regex("[0-9]+\\.[0-9]+\\.[0-9]+")
+        val APK_FILE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]*\\.apk")
         val SHA256 = Regex("[0-9a-f]{64}")
         const val BUFFER_SIZE = 64 * 1024
         const val MAX_MANIFEST_CHARS = 1 * 1024 * 1024

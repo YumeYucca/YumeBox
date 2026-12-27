@@ -179,17 +179,14 @@ data class AppUpdateUiState(
     override fun withMessage(message: String?): AppUpdateUiState = copy(message = message)
 }
 
-private fun AppUpdateManifest.toInfo(): AppUpdateInfo? {
-    val packageInfo = packages.firstOrNull { it.abi == "arm64-v8a" } ?: return null
-    val downloadUrl = packageInfo.downloadUrl.trim()
-    if (!downloadUrl.startsWith("https://")) return null
-    val versionName = versionName.ifBlank { "v$versionCode" }
+private fun AppUpdateManifest.toInfo(): AppUpdateInfo {
+    val packageInfo = packages.single { it.abi == "arm64-v8a" }
     return AppUpdateInfo(
         versionName = versionName,
         versionCode = versionCode,
         notes = notes,
-        downloadUrl = downloadUrl,
-        fileName = packageInfo.fileName.ifBlank { "YumeBox-$versionName.apk" },
+        downloadUrl = packageInfo.downloadUrl,
+        fileName = packageInfo.fileName,
         sizeBytes = packageInfo.size,
         sha256 = packageInfo.sha256,
     )
