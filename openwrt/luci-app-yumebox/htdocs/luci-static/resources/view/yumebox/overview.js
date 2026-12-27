@@ -247,6 +247,7 @@ async function router(action, settings) {
 		values.proxy_enabled = '0';
 	else if (action === 'proxy' && before.proxyEnabled === '1')
 		values.tun_enabled = '0';
+	let rollback;
 	if (action === 'stop') {
 		// An invalid profile must never prevent stopping the service.
 		await set(service, 'main', values);
@@ -256,16 +257,30 @@ async function router(action, settings) {
 		const plan = await api('/preview', request);
 		if (!plan.revision)
 			throw new Error('YB_STALE');
-		await api('/preview', { ...request, revision: plan.revision });
+		rollback = (await api('/preview', { ...request, revision: plan.revision })).rollback;
 	}
 	try {
 		await apply({ ...previous, ...values });
 	} catch (err) {
 		try {
-			await set(service, 'main', Object.fromEntries(Object.keys(values).map(k => [k, previous[k]])));
-			await commit(service);
+			if (rollback) {
+				const result = await api('/preview', { method: 'NETWORK', body: '{}', rollback });
+				if (!result.restored)
+					throw new Error('YB_ROLLBACK');
+			} else {
+				// Stop and older templates use the LuCI UCI API directly.
+				const current = (await get(service, 'main')).values;
+				const keys = Object.keys(values).filter(k => values[k] != null);
+				const normalized = v => !v || v === 'auto' ? '' : v;
+				if (keys.some(k => normalized(current[k]) !== normalized(values[k])))
+					throw new Error('YB_STALE');
+				await set(service, 'main', Object.fromEntries(keys.map(k => [k, previous[k]])));
+				await commit(service);
+			}
 			await apply(previous);
-		} catch (_) {
+		} catch (failure) {
+			if (failure.message === 'YB_STALE')
+				throw failure;
 			throw new Error('YB_ROLLBACK');
 		}
 		throw err;

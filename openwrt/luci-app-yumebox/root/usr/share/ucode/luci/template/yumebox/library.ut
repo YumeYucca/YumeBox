@@ -129,7 +129,37 @@
 		return result;
 	}
 
+	// One outstanding network change per router. The library lock also
+	// covers rollback, so a late timeout cannot undo a newer tab's save.
+	const networkUndo = previewDir + '/network-undo';
+	function writeOptions(cursor, values) {
+		for (let key, value in values) {
+			if (value == null) {
+				if (cursor.get('yumebox', 'main', key) != null && !cursor.delete('yumebox', 'main', key))
+					die('Cannot clear override');
+			}
+			else if (!cursor.set('yumebox', 'main', key, value))
+				die('Cannot save override');
+		}
+		if (!cursor.commit('yumebox'))
+			die('Cannot commit network settings');
+	}
+
 	function network() {
+		const rollback = http.formvalue('rollback');
+		if (rollback) {
+			const undo = json(fs.readfile(networkUndo) || '{}');
+			if (undo.token !== rollback)
+				return http.write_json({ error: 'YB_STALE' });
+			const cursor = require('uci').cursor();
+			for (let key, expected in undo.after) {
+				if (cursor.get('yumebox', 'main', key) !== expected)
+					return http.write_json({ error: 'YB_STALE' });
+			}
+			writeOptions(cursor, undo.before);
+			fs.unlink(networkUndo);
+			return http.write_json({ restored: true });
+		}
 		const draft = json(http.formvalue('body'));
 		// Discard the retired switch from cached LuCI clients.
 		delete draft.ipv4_proxy;
@@ -144,16 +174,16 @@
 			if (revision !== plan.revision)
 				return http.write_json({ error: 'YB_STALE' });
 			const cursor = require('uci').cursor();
+			const undo = { token: uuid(), before: {}, after: {} };
 			for (let key, value in draft) {
-				if (value == '' || value == 'auto') {
-					if (cursor.get('yumebox', 'main', key) != null && !cursor.delete('yumebox', 'main', key))
-						die('Cannot clear override');
-				}
-				else if (!cursor.set('yumebox', 'main', key, value))
-					die('Cannot save override');
+				undo.before[key] = cursor.get('yumebox', 'main', key);
+				undo.after[key] = (value == '' || value == 'auto') ? null : value;
 			}
-			if (!cursor.commit('yumebox'))
-				die('Cannot commit network settings');
+			const record = sprintf('%J', undo);
+			if (fs.writefile(networkUndo, record) != length(record))
+				die('Cannot stage network rollback');
+			writeOptions(cursor, undo.after);
+			plan.rollback = undo.token;
 		}
 		http.write_json(plan);
 	}

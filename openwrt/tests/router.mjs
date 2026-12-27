@@ -7,11 +7,12 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision, previewProfile = false, beforeCommit, unchanged = false } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision, previewProfile = false, beforeCommit, unchanged = false, transactional = false } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [], requests = [];
 	let running = false;
+	let undo;
 	const methods = {
 		get: () => ({ values }),
 		list: () => ({ yumebox: { running } }),
@@ -45,17 +46,35 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			if (path === '/preview') {
 				if (options.body.get('method') === 'GET')
 					return {ok:true, json:()=>({tun_enabled:profileTun})};
+				const rollback = options.body.get('rollback');
+				if (rollback) {
+					assert.equal(rollback, 'network-token');
+					if (Object.keys(undo.after).some(key => values[key] !== undo.after[key]))
+						return {ok:true, json:()=>({error:'YB_STALE'})};
+					for (const [key, value] of Object.entries(undo.before)) {
+						if (value == null) delete values[key];
+						else values[key] = value;
+					}
+					return {ok:true, json:()=>({restored:true})};
+				}
 				const draft = JSON.parse(options.body.get('body'));
 				const token = options.body.get('revision');
 				if (token) beforeCommit?.(values);
 				const plan = {revision: JSON.stringify([values, draft]), effective: {tun_enabled:profileTun}};
 				if (token && token !== plan.revision)
 					return {ok:true, json:()=>({error:'YB_STALE'})};
-				if (token)
+				if (token) {
+					const pick = () => Object.fromEntries(Object.keys(draft).map(k => [k, values[k]]));
+					const before = pick();
 					for (const [key, value] of Object.entries(draft)) {
 						if (!value || value === 'auto') delete values[key];
 						else values[key] = value;
 					}
+					if (transactional) {
+						undo = {before, after:pick()};
+						plan.rollback = 'network-token';
+					}
+				}
 				return {ok:true,json:()=>plan};
 			}
 			if (path === '/routing')
@@ -170,6 +189,28 @@ test('TProxy works without TUN or opening manual proxy ports and clears override
 	await call('save', intercept);
 	assert.equal(values.redir_port, undefined);
 	assert.equal(values.tproxy_port, undefined);
+});
+
+for (const transactional of [true, false])
+test('a slow failed apply cannot undo a newer controller edit, transactional=' + transactional, async () => {
+	const {call, values, actions} = fixture({transactional, routing: () => {
+		// Another tab committed a new listener while we waited for routing.
+		values.tproxy_port = '8099';
+		return false;
+	}});
+	await call('start');
+	await assert.rejects(call('save', {...intercept, tproxyPort:'7892'}), /YB_STALE/);
+	assert.equal(values.tproxy_port, '8099');
+	assert.deepEqual(actions, ['reload','reload']);
+});
+
+test('locked rollback restores missing options and leaves unrelated fields alone', async () => {
+	const {call, values} = fixture({transactional:true, routing:false});
+	await call('start');
+	values.http_port = '8222';
+	const before = {...values};
+	await assert.rejects(call('save', {...intercept, tproxyPort:'7892', httpPort:''}), /not ready/);
+	assert.deepEqual(values, before);
 });
 
 test('failed firewall verification rolls back both protocols and all inbound fields', async () => {
