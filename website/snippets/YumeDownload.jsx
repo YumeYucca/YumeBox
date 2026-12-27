@@ -93,7 +93,9 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
         if (!catalog) throw new Error("No published package catalog");
         setCatalogs(prev => ({ ...prev, [key]: catalog }));
       } catch {
-        if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));
+        if (!controller.signal.aborted) {
+          setCatalogs(prev => prev[key] === undefined ? { ...prev, [key]: null } : prev);
+        }
       }
     }
     load(target);
@@ -156,7 +158,7 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
           </p>
           {current?.error && <p role="alert">{copy.catalogError}</p>}
         </section>
-        <section className="wrapper platforms" aria-busy={!current}>
+        <section className="wrapper platforms" aria-busy={current === undefined}>
           {platforms.map(p => (
             <article id={p.os} className={p.os === os ? "platform is-yours" : "platform"} key={p.os}>
               <div className="platform__head">

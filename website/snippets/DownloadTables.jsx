@@ -1,5 +1,5 @@
 export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms, openwrtGuide, children }) => {
-  const loading = !stable || !nightly;
+  const loading = stable === undefined || nightly === undefined;
   const channels = preferNightly ? ["nightly", "stable"] : ["stable", "nightly"];
   const catalogs = { stable, nightly };
   const sections = Array.isArray(children) ? children : [children];
@@ -65,9 +65,6 @@ export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms
 
   return (
     <div className="yb-catalog" aria-busy={loading}>
-      {channels.map(channel => catalogs[channel]?.error && (
-        <p key={channel} role="alert">{copy[channel]} · {copy.catalogError}</p>
-      ))}
       {sections.map(section => {
         const os = section?.props?.["data-platform"];
         const platform = platforms.find(p => p.os === os);
