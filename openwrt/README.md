@@ -139,7 +139,7 @@ WRT 只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihom
 
 共 82 个发行目标，24.10 有 28 个，25.12 和 SNAPSHOT 各 27 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。
 
-PR、Nightly 和预发布仅构建两个稳定系列的 x86_64 和四种 ARM64，共 10 个目标。手动运行 **OpenWrt packages** 或在 **Release** 选择 `stable` 时构建全部 82 个目标。每个 SDK 生成四包、索引和 SHA256SUMS。预发布和正式版均将离线包纳入签名清单，只有正式版可更新原生软件源。
+PR 和 Nightly 仅构建两个稳定系列的 x86_64 和四种 ARM64，共 10 个目标。手动运行 **OpenWrt packages** 或在 **Release** 选择 `stable` 时构建全部 82 个目标。每个 SDK 生成四包、索引和 SHA256SUMS。Nightly 滚动替换离线包，只有正式版签署校验清单并可更新原生软件源。
 
 首次上线前，在可信环境生成并备份两套长期密钥。以下命令仅用于首次配置，私钥不要放入仓库。
 
@@ -152,4 +152,4 @@ openssl genrsa -out private-key.pem 4096
 1. 在 GitHub 创建仅允许 `Moe` 分支的 `openwrt-signing` 环境，将三个文件的完整文本分别保存为 `OPENWRT_USIGN_KEY`、`OPENWRT_USIGN_PUB` 和 `OPENWRT_APK_KEY`。APK 公钥由发布任务导出。
 2. 在 `Moe` 上手动运行 **OpenWrt packages** 并勾选 `sign`，可下载 `openwrt-feed` 构件检查完整签名源。手动打包不会发布或修改 Release。
 3. 设置仓库变量 `PUBLISH_OPENWRT_REPO=true`，按[发布说明](../desktop/packaging/README.md)更新版本后运行 **Release** 的 `stable` 选项。签名任务会验证各架构压缩包，合并 opkg 索引，为每个 apk 目标生成单独的签名索引，再将软件包、公钥、索引和安装脚本一起加入正式版的签名清单。
-4. 设备通过 `https://github.com/YumeYucca/YumeBox/releases/latest/download` 读取最新正式版。发布后会检查下载地址。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。已发布的不可变 Release 无法追加文件。
+4. 设备通过 `https://github.com/YumeYucca/YumeBox/releases/latest/download` 读取最新正式版。发布后会检查下载地址。后续正式版须继续提供软件源并保留签名密钥，发布流程会检查上一版 `feed.json` 中的构建号和公钥摘要。CI 不会覆盖已发布的正式版。

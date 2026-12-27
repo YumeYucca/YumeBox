@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Preview both inventories, publish a test build, or publish Latest
+        description: Preview the stable inventory or publish Latest
         type: choice
-        options: [plan, prerelease, stable]
+        options: [plan, stable]
         default: plan
         required: true
 
@@ -28,21 +28,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: List both release inventories without building or publishing
+      - name: Preview the stable release without building or publishing
         env:
           OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
         run: |
-          for channel in prerelease stable; do
-            python3 scripts/version.py --ci --channel "$channel" |
-              python3 scripts/release/plan.py --stdin >> "$GITHUB_STEP_SUMMARY"
-          done
+          python3 scripts/version.py --ci --channel stable |
+            python3 scripts/release/plan.py --stdin >> "$GITHUB_STEP_SUMMARY"
 
   packages:
-    if: inputs.channel == 'stable' || inputs.channel == 'prerelease'
+    if: inputs.channel == 'stable'
     name: CI
     uses: ./.github/workflows/reusable-package.yml
     with:
-      channel: ${{ inputs.channel }}
+      channel: stable
     secrets: inherit
 
   release:

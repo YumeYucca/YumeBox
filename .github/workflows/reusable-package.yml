@@ -38,20 +38,19 @@ jobs:
       - name: Check release names, channels and package manager manifests
         run: python3 scripts/release/test_release.py
       - name: Preview the release and refuse published versions
-        if: inputs.channel == 'stable' || inputs.channel == 'prerelease'
+        if: inputs.channel == 'stable'
         env:
           YUME_VERSION: ${{ steps.version.outputs.version }}
           OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
         run: |
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
-          for tag in $(jq -r '.base, .name' <<< "$YUME_VERSION"); do
-            if git show-ref --verify --quiet "refs/tags/v$tag"; then
-              echo "::error::Tag v$tag already exists. Choose a new version or commit."
-              exit 1
-            fi
-          done
+          tag=$(jq -r '"v" + .name' <<< "$YUME_VERSION")
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo "::error::Tag $tag already exists. Choose a new version."
+            exit 1
+          fi
       - name: Check desktop signing policy
-        if: inputs.channel == 'stable' || inputs.channel == 'prerelease'
+        if: inputs.channel == 'stable'
         env:
           WINDOWS: ${{ vars.WINDOWS_SIGNING }}
           REPOSITORY: ${{ vars.PUBLISH_LINUX_REPO }}
@@ -219,7 +218,7 @@ jobs:
       - name: Compile and package
         run: python scripts/build.py ${{ matrix.target }}
       - name: Sign Windows payload, portable build and NSIS installer
-        if: runner.os == 'Windows' && (inputs.channel == 'stable' || inputs.channel == 'prerelease') && vars.WINDOWS_SIGNING == 'true'
+        if: runner.os == 'Windows' && inputs.channel == 'stable' && vars.WINDOWS_SIGNING == 'true'
         shell: pwsh
         env:
           WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}

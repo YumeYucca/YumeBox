@@ -4,11 +4,7 @@ set -euo pipefail
 : "${LINUX_GPG_KEY:?Missing linux-signing environment secret}" "${TAG:?}"
 base=$(jq -er '.base' <<< "${YUME_VERSION:?}")
 [[ $base =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-case "${CHANNEL:?}" in
-    stable) [[ $TAG == "v$base" ]] ;;
-    prerelease) [[ $TAG == "v$base-rc."* && ${TAG##*.} =~ ^[0-9]+$ ]] ;;
-    *) exit 1 ;;
-esac
+[[ ${CHANNEL:?} == stable && $TAG == "v$base" ]]
 key=$LINUX_GPG_KEY
 unset LINUX_GPG_KEY
 # MyGo embeds the build number in DEB/RPM versions, but release filenames omit it.
@@ -69,7 +65,6 @@ for arch in amd64 arm64; do
         --define "_gpg_digest_algo sha256" \
         --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode error" --addsign "$rpm"
     verify_rpm "$rpm"
-    if [[ $CHANNEL == prerelease ]]; then continue; fi
     mkdir "repository/apt/pool/$arch"
     cp "$deb" "repository/apt/pool/$arch/"
     index="$dist/main/binary-$arch"
@@ -94,7 +89,6 @@ python3 scripts/release/assets.py release
 sign --detach-sign publish/SHA256SUMS
 verify publish/SHA256SUMS.asc publish/SHA256SUMS
 cp "$pub" publish/
-if [[ $CHANNEL == prerelease ]]; then exit 0; fi
 apt-ftparchive -o APT::FTPArchive::Release::Origin=YumeYucca \
     -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \
     -o 'APT::FTPArchive::Release::Architectures=amd64 arm64' \

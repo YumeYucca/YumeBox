@@ -26,17 +26,8 @@ import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
-
-@Serializable
-private data class Release(
-    @SerialName("tag_name") val tag: String,
-    val draft: Boolean,
-    val prerelease: Boolean,
-)
 
 class AppUpdateRepository {
     private val json = Json { ignoreUnknownKeys = true }
@@ -45,15 +36,14 @@ class AppUpdateRepository {
         withContext(Dispatchers.IO) {
             try {
                 val releases = "$baseUrl/releases"
-                val nightly =
+                val path =
                     when (channel) {
-                        "stable" -> null
-                        "nightly" -> latestNightly(baseUrl) ?: return@withContext null
+                        "stable" -> "latest/download"
+                        "nightly" -> "download/nightly"
                         else -> return@withContext null
                     }
-                val path = if (nightly == null) "latest/download" else "download/$nightly"
                 val manifest = json.decodeFromString<AppUpdateManifest>(readJson("$releases/$path/latest.json"))
-                val tag = nightly ?: "v${manifest.versionName}"
+                val tag = if (channel == "nightly") "nightly" else "v${manifest.versionName}"
                 val apk = manifest.packages.singleOrNull { it.abi == "arm64-v8a" } ?: return@withContext null
                 val file = "YumeBox-android-v${manifest.versionName}.apk"
                 manifest.takeIf {
@@ -69,22 +59,7 @@ class AppUpdateRepository {
             }
         }
 
-    // Skip desktop-only, dashboard and RC releases. Limit requests on shared networks.
-    private fun latestNightly(baseUrl: String): String? {
-        val repo = baseUrl.removePrefix("https://github.com/")
-        for (page in 1..MAX_PAGES) {
-            val url = "https://api.github.com/repos/$repo/releases?per_page=$PAGE_SIZE&page=$page"
-            val entries = json.decodeFromString<List<Release>>(readJson(url, MAX_LIST_CHARS))
-            entries.asSequence()
-                .filter { it.prerelease && !it.draft && NIGHTLY.matches(it.tag) }
-                .maxByOrNull { it.tag.split('-')[1].toInt() }
-                ?.let { return it.tag }
-            if (entries.size < PAGE_SIZE) break
-        }
-        return null
-    }
-
-    private fun readJson(url: String, limit: Int = MAX_MANIFEST_CHARS): String {
+    private fun readJson(url: String): String {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 5_000
@@ -93,14 +68,14 @@ class AppUpdateRepository {
             connection.useCaches = false
             connection.setRequestProperty("User-Agent", "YumeBox")
             connection.setRequestProperty("Accept", "application/json")
-            check(connection.responseCode == 200 && connection.contentLengthLong <= limit)
+            check(connection.responseCode == 200 && connection.contentLengthLong <= MAX_MANIFEST_CHARS)
             return connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val output = StringBuilder()
                 val buffer = CharArray(8192)
                 while (true) {
                     val read = reader.read(buffer)
                     if (read < 0) break
-                    check(output.length + read <= limit)
+                    check(output.length + read <= MAX_MANIFEST_CHARS)
                     output.append(buffer, 0, read)
                 }
                 output.toString()
@@ -151,11 +126,7 @@ class AppUpdateRepository {
     }
 
     private companion object {
-        val NIGHTLY = Regex("nightly-[0-9]+-[0-9a-f]{8}-(android|all)")
         val SHA256 = Regex("[0-9a-f]{64}")
-        const val PAGE_SIZE = 10
-        const val MAX_PAGES = 5
-        const val MAX_LIST_CHARS = 8 * 1024 * 1024
         const val BUFFER_SIZE = 64 * 1024
         const val MAX_MANIFEST_CHARS = 1 * 1024 * 1024
     }

@@ -43,16 +43,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     outputs:
-      published: ${{ steps.publish.outputs.published }}
+      notify_scope: ${{ steps.publish.outputs.notify_scope }}
     permissions:
       contents: write
     concurrency:
-      group: nightly-release-${{ needs.changes.outputs.scope }}
-      cancel-in-progress: false
+      group: nightly-release
+      queue: max
     env:
       YUME_VERSION: ${{ needs.packages.outputs.version }}
       BUILD_SCOPE: ${{ needs.changes.outputs.scope }}
-      CHANNEL: nightly
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -66,21 +65,19 @@ jobs:
       - name: Check selected downloads and generate checksums
         run: |
           python3 scripts/release/assets.py release
-          python3 scripts/release/plan.py --links > release-notes.md
-          python3 scripts/release/ci_release_notes.py --mode commit >> release-notes.md
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
-      - name: Publish an immutable Nightly without changing Latest
+      - name: Roll selected platforms into the shared Nightly pre-release
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/release/publish.sh
+        run: python3 scripts/release/nightly.py
 
   telegram:
-    needs: [changes, packages, release]
-    if: needs.changes.outputs.scope != 'pages' && needs.release.outputs.published == 'true'
+    needs: [packages, release]
+    if: needs.release.outputs.notify_scope != ''
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
       channel: nightly
       version: ${{ needs.packages.outputs.version }}
-      scope: ${{ needs.changes.outputs.scope }}
+      scope: ${{ needs.release.outputs.notify_scope }}
     secrets: inherit

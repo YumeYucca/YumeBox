@@ -12,6 +12,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
+import nightly
 from assets import (ASSETS, GEO, SIGNATURE_FILES, android_manifest, apk_name, check_files, checksums,
                     digest, groups, release_files, release_tag, verification_files, verify_apk)
 from manifests import render
@@ -26,19 +27,17 @@ class ReleaseTest(unittest.TestCase):
         desktop = json.loads((ROOT / 'desktop/mygo.json').read_text(encoding='utf8'))
         self.assertEqual((desktop['version'], desktop['versionName'], desktop['versionCode']),
                          (local['base'], local['name'], local['code']))
-        versions = [ci_version(channel, 123, '0123456789') for channel in ('nightly', 'prerelease', 'stable')]
-        self.assertEqual([v['name'] for v in versions],
-                         [local['base'] + suffix for suffix in ('-n.01234567', '-rc.123', '')])
-        self.assertEqual([v['code'] for v in versions], [local['code'] + 369 + i for i in range(3)])
+        versions = [ci_version(channel, 123, '0123456789') for channel in ('nightly', 'stable')]
+        self.assertEqual([v['name'] for v in versions], [local['base'] + '-n.01234567', local['base']])
+        self.assertEqual([v['code'] for v in versions], [local['code'] + 369, local['code'] + 371])
         self.assertLess(versions[-1]['code'], ci_version('nightly', 124, 'abcdef01')['code'])
         with self.assertRaises(ValueError):
             ci_version('stable', 65535)
 
     def test_public_inventory(self):
-        for channel, feed, total in [('prerelease', 'false', 33), ('prerelease', 'true', 33),
-                                     ('stable', 'false', 106), ('stable', 'true', 257)]:
-            with self.subTest(channel=channel, feed=feed), patch.dict(os.environ, OPENWRT_FEED=feed):
-                v = ci_version(channel, 123)
+        for feed, total in [('false', 106), ('true', 257)]:
+            with self.subTest(feed=feed), patch.dict(os.environ, OPENWRT_FEED=feed):
+                v = ci_version('stable', 123)
                 names = release_files(v)
                 self.assertEqual(len(set(names + SIGNATURE_FILES)), total)
                 self.assertIn(f'{total} assets', report(v))
@@ -61,18 +60,13 @@ class ReleaseTest(unittest.TestCase):
                     for invalid in (draft[:-1], draft + draft[:1], [*draft[:-1], dict(draft[-1], digest='bad')]):
                         with self.assertRaises(ValueError):
                             verify_draft(directory, v, invalid)
-                    if channel == 'stable':
-                        output = directory / 'distribution'
-                        render(v, sums, output, build_aur=True)
-                        scoop = json.loads((output / 'yumebox.json').read_text())
-                        self.assertTrue(scoop['architecture']['64bit']['url'].endswith(f"/YumeBox-win-amd64-v{v['name']}.zip"))
-                    else:
-                        self.assertNotIn('install.sh', names)
-                        with self.assertRaises(ValueError):
-                            render(v, sums, directory)
+                    output = directory / 'distribution'
+                    render(v, sums, output, build_aur=True)
+                    scoop = json.loads((output / 'yumebox.json').read_text())
+                    self.assertTrue(scoop['architecture']['64bit']['url'].endswith(f"/YumeBox-win-amd64-v{v['name']}.zip"))
 
     def test_geo_payload(self):
-        v = ci_version('prerelease', 123)
+        v = ci_version('stable', 123)
         pins = {name: hashlib.sha256(name.encode()).hexdigest() for name in GEO.values()}
         with tempfile.TemporaryDirectory() as tmp, patch.dict(ASSETS, pins):
             path = Path(tmp) / apk_name(v)
@@ -102,8 +96,8 @@ class ReleaseTest(unittest.TestCase):
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
                 names = release_files(v, scope)
-                tag = release_tag(v, scope)
-                self.assertEqual(tag, f"nightly-{v['code']}-{sha[:8]}-{scope}")
+                tag = release_tag(v)
+                self.assertEqual(tag, 'nightly')
                 self.assertIn(f'{total} assets', report(v, scope=scope))
                 self.assertIn(f'/download/{tag}/', report(v, scope=scope, links=True))
                 self.assertEqual('latest.json' in names, scope in ('android', 'all'))
@@ -122,6 +116,9 @@ class ReleaseTest(unittest.TestCase):
                     self.assertIn('  latest.json\n', (folder / 'SHA256SUMS').read_text())
                     manifest = json.loads((folder / 'latest.json').read_text(encoding='utf8'))
                     self.assertEqual(manifest['packages'][0]['sha256'], digest(folder / apk_name(v)))
+                    self.assertEqual(manifest['releaseUrl'], 'https://github.com/test/YumeBox/releases/tag/nightly')
+                    self.assertEqual(manifest['packages'][0]['downloadUrl'],
+                                     f'https://github.com/test/YumeBox/releases/download/nightly/{apk_name(v)}')
         with self.assertRaises(ValueError):
             release_files(ci_version('pr', 123, '12345678'))
 
@@ -157,6 +154,123 @@ class ReleaseTest(unittest.TestCase):
                 delivery = deliveries(folder, v, 'all')
                 self.assertEqual(delivery['Android'], android['Android'])
                 self.assertEqual(len(delivery['Desktop']['media']), 6)
+
+
+class RollingNightlyTest(unittest.TestCase):
+    """Exercise publishing, including failed swaps, without access to a GitHub repository."""
+
+    def setUp(self):
+        self.release = dict(id=7, tag_name='nightly', draft=True, prerelease=True, body=nightly.MARKER + '{} -->')
+        self.files = {}
+        self.tag = ''
+        self.fail_swap = False
+        self.enterContext(patch.object(nightly, 'get_release', lambda commit: self.release.copy()))
+        self.enterContext(patch.object(nightly, 'api', self.api))
+        self.enterContext(patch.object(nightly, 'upload', self.upload))
+        self.enterContext(patch.object(nightly, 'assets', self.assets))
+        self.enterContext(patch.object(subprocess, 'check_output', lambda args: self.files['latest.json']))
+
+    def assets(self, release_id):
+        return {name: dict(id=name, digest='sha256:' + hashlib.sha256(data).hexdigest())
+                for name, data in self.files.items()}
+
+    def upload(self, paths):
+        for path in paths:
+            self.assertNotIn(path.name, self.files)
+            self.files[path.name] = path.read_bytes()
+
+    def api(self, path, method='GET', **fields):
+        if path.startswith('releases/assets/'):
+            name = path.split('/')[-1]
+            if method == 'DELETE':
+                del self.files[name]
+            else:
+                if self.fail_swap and name == 'latest.json.next':
+                    raise OSError('manifest rename failed')
+                self.assertNotIn(fields['name'], self.files)
+                self.files[fields['name']] = self.files.pop(name)
+        elif path == 'releases/7':
+            self.release.update(fields)
+            return self.release.copy()
+        elif path == 'git/ref/tags/nightly':
+            return {'object': {'sha': self.tag}}
+        elif path == 'git/refs/tags/nightly':
+            self.tag = fields['sha']
+        else:
+            self.fail(path)
+
+    def roll(self, count, scope, run=None):
+        commit = f'{count:08x}' + '0' * 32
+        v = ci_version('nightly', count, commit)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_RUN_ID=str(run or count),
+                                                             GITHUB_STEP_SUMMARY=os.devnull):
+            folder = Path(tmp)
+            names = release_files(v, scope)
+            for name in names:
+                if name != 'latest.json':
+                    (folder / name).write_bytes(name.encode())
+            if 'latest.json' in names:
+                manifest = android_manifest(folder, v, scope, 'owner/repo', commit, '')
+                (folder / 'latest.json').write_text(json.dumps(manifest))
+            checksums(folder, names, folder / 'SHA256SUMS')
+            notify = nightly.publish(folder, v, scope, commit, 'owner/repo')
+        expected = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items() if name != 'SHA256SUMS'}
+        self.assertEqual({name: sha for sha, name in (line.split('  ') for line in
+                          self.files['SHA256SUMS'].decode().splitlines())}, expected)
+        self.assertFalse(self.release['draft'])
+        self.assertTrue(self.release['prerelease'])
+        self.assertEqual(self.release['make_latest'], 'false')
+        for name in self.files:
+            self.assertIn('/download/nightly/' + name + ')', self.release['body'])
+        if 'latest.json' in self.files:
+            package, = json.loads(self.files['latest.json'])['packages']
+            self.assertEqual(expected[package['fileName']], package['sha256'])
+        return notify
+
+    def test_partial_builds_and_late_arrivals(self):
+        self.assertEqual(self.roll(10, 'pages'), '')
+        self.assertNotIn('latest.json', self.files)
+        self.assertEqual(self.roll(11, 'all'), 'all')
+        self.assertEqual(self.roll(14, 'android'), 'android')
+        android = self.files['latest.json']
+        self.assertEqual(self.roll(13, 'all'), 'desktop')
+        self.assertEqual(self.files['latest.json'], android)
+        self.assertEqual(self.tag[:8], '0000000e')
+        self.assertEqual(self.roll(16, 'pages'), '')
+        self.assertEqual(self.roll(15, 'desktop'), 'desktop')
+        self.assertEqual(len(self.files), 32)
+        self.assertEqual(self.files['latest.json'], android)
+        self.assertIn('-n.00000010.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
+        self.assertIn('-n.0000000f.exe', next(n for n in self.files if n.endswith('.exe')))
+        previous = self.files.copy()
+        self.assertEqual(self.roll(11, 'all', run=17), '')
+        self.assertEqual(self.roll(16, 'pages', run=18), '')
+        self.assertEqual(self.files, previous)
+
+    def test_failed_manifest_swap_restores_downloads_and_can_retry(self):
+        self.roll(20, 'all')
+        previous = self.files.copy()
+        self.fail_swap = True
+        with self.assertRaisesRegex(OSError, 'rename failed'):
+            self.roll(21, 'android')
+        self.assertEqual(self.files, previous)
+        self.fail_swap = False
+        self.assertEqual(self.roll(21, 'android'), 'android')
+        self.assertNotEqual(self.files['latest.json'], previous['latest.json'])
+        self.assertEqual(self.roll(21, 'android', run=22), '')
+
+    def test_refuses_foreign_release_or_corrupt_retained_package(self):
+        self.roll(30, 'all')
+        before = self.files.copy()
+        self.release['prerelease'] = False
+        with self.assertRaises(ValueError):
+            self.roll(31, 'desktop')
+        self.assertEqual(self.files, before)
+        self.release['prerelease'] = True
+        self.files[next(n for n in self.files if n.endswith('.apk'))] = b'corrupt'
+        with self.assertRaisesRegex(ValueError, 'corrupt'):
+            self.roll(31, 'pages')
+        self.assertEqual(self.files['latest.json'], before['latest.json'])
 
 
 if __name__ == '__main__':

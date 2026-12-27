@@ -76,16 +76,13 @@ def groups(version):
     return result
 
 
-def release_tag(version, scope='all'):
-    if version.get('channel') == 'nightly':
-        short = version['suffix'].removeprefix('n.')
-        return f"nightly-{version['code']}-{short}-{scope}"
-    return 'v' + version['name']
+def release_tag(version):
+    return 'nightly' if version.get('channel') == 'nightly' else 'v' + version['name']
 
 
 def release_groups(version, scope='all'):
     channel = version.get('channel', 'stable')
-    if channel not in ('stable', 'prerelease', 'nightly'):
+    if channel not in ('stable', 'nightly'):
         raise ValueError('Only release builds have a public inventory')
     if scope != 'all' and (channel != 'nightly' or scope not in ('android', 'desktop', 'pages')):
         raise ValueError(f'Invalid {channel} scope: {scope}')
@@ -100,7 +97,7 @@ def release_groups(version, scope='all'):
         packages['Web'] = [web_name(version)]
         for row in targets(full=channel == 'stable'):
             packages.setdefault('OpenWrt ' + row['series'], []).append(bundle(row, version))
-    if 'Android' in packages and channel != 'prerelease':
+    if 'Android' in packages:
         packages['Android updates'] = ['latest.json']
     if channel == 'stable' and os.environ.get('OPENWRT_FEED') == 'true':
         packages['OpenWrt feed'] = list(feed_files(version))
@@ -118,7 +115,7 @@ def verification_files(version):
 def android_manifest(directory, version, scope, repo, commit, notes):
     if 'latest.json' not in release_files(version, scope):
         raise ValueError('No Android update in this release')
-    tag = release_tag(version, scope)
+    tag = release_tag(version)
     url = f'https://github.com/{repo}/releases'
     name = apk_name(version)
     apk = directory / name
@@ -184,7 +181,7 @@ def verify_apk(path, version, build):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', choices=[*DESKTOP, 'android', 'web', 'release'])
-    parser.add_argument('--channel', choices=['pr', 'nightly', 'prerelease', 'stable'])
+    parser.add_argument('--channel', choices=['pr', 'nightly', 'stable'])
     args = parser.parse_args()
     version = json.loads(os.environ['YUME_VERSION'])
     publish = Path('publish')

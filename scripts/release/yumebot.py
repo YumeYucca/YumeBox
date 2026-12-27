@@ -14,7 +14,7 @@ from assets import check_files, groups, release_tag
 
 def preview(version, channel, include_android):
     photo = Path('website/images/brand/project-preview.webp').resolve(strict=True)
-    tag = release_tag(version, os.environ['BUILD_SCOPE'])
+    tag = release_tag(version)
     run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}"
     run = escape(run)
     if channel == 'nightly':

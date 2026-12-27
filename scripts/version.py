@@ -7,7 +7,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-OFFSETS = {'pr': 0, 'nightly': 0, 'prerelease': 1, 'stable': 2}
+OFFSETS = {'pr': 0, 'nightly': 0, 'stable': 2}
 
 
 def resolve(number=0, branch='', commit=''):
@@ -29,7 +29,7 @@ def current():
 
 
 def ci_version(channel, count, commit=''):
-    # A stable build must upgrade an RC even when both use the same commit.
+    # Preserve existing build numbers and allow stable to replace the same commit's Nightly.
     version = resolve(3 * count + OFFSETS[channel])
     if count < 1 or version['code'] > 65535:
         raise ValueError('Invalid history length or Windows file version overflow')
@@ -38,7 +38,7 @@ def ci_version(channel, count, commit=''):
             raise ValueError('Missing CI commit')
         suffix = ('pr.' if channel == 'pr' else 'n.') + commit[:8]
     else:
-        suffix = f'rc.{count}' if channel == 'prerelease' else ''
+        suffix = ''
     if suffix:
         version['name'] += '-' + suffix
     version.update(channel=channel, suffix=suffix)

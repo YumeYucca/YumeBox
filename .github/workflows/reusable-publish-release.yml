@@ -20,11 +20,13 @@ jobs:
     environment: linux-signing
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      downloads: ${{ steps.downloads.outputs.hashes }}
     env:
       YUME_VERSION: ${{ inputs.version }}
       CHANNEL: ${{ fromJSON(inputs.version).channel }}
       TAG: v${{ fromJSON(inputs.version).name }}
-      OPENWRT_FEED: ${{ fromJSON(inputs.version).channel == 'stable' && vars.PUBLISH_OPENWRT_REPO == 'true' }}
+      OPENWRT_FEED: ${{ vars.PUBLISH_OPENWRT_REPO == 'true' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -35,14 +37,14 @@ jobs:
           skip-decompress: true
           merge-multiple: true
           path: publish
-      - name: Include the native OpenWrt feed in the same immutable release
+      - name: Include the native OpenWrt feed in the same stable release
         if: env.OPENWRT_FEED == 'true'
         uses: actions/download-artifact@v8.0.2
         with:
           name: openwrt-feed
           path: publish
       - name: Protect existing Android and OpenWrt clients before switching Latest
-        if: env.CHANNEL == 'stable' && github.repository == 'YumeYucca/YumeBox'
+        if: github.repository == 'YumeYucca/YumeBox'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -74,12 +76,11 @@ jobs:
           python3 scripts/release/plan.py --links > release-notes.md
           python3 scripts/release/ci_release_notes.py --mode changelog --tag "$TAG" >> release-notes.md
       - name: Prepare package manager manifests
-        if: env.CHANNEL == 'stable'
         env:
           BUILD_AUR: ${{ inputs.build_aur }}
         run: python3 scripts/release/manifests.py
       - name: Build and inspect yumebox-bin before publishing the release
-        if: env.CHANNEL == 'stable' && inputs.build_aur
+        if: inputs.build_aur
         env:
           AUR_NAME: ${{ vars.AUR_NAME }}
           AUR_EMAIL: ${{ vars.AUR_EMAIL }}
@@ -113,20 +114,18 @@ jobs:
           [[ "$(awk '$1=="source"{print $3}' aur/.SRCINFO)" == "https://github.com/YumeYucca/YumeBox/releases/download/$TAG/$archive" ]]
           [[ "$(awk '$1=="sha256sums"{print $3}' aur/.SRCINFO)" == "$(awk -v file="$archive" '$2==file{print $1}' publish/SHA256SUMS)" ]]
       - uses: actions/upload-artifact@v7.0.2
-        if: env.CHANNEL == 'stable' && inputs.build_aur
+        if: inputs.build_aur
         with:
           name: yumebox-bin
           path: aur/
           include-hidden-files: true
           if-no-files-found: error
       - name: Add the OpenWrt dashboard to the signed package site
-        if: env.CHANNEL == 'stable'
         uses: actions/download-artifact@v8.0.2
         with:
           name: openwrt
           path: repository/openwrt
       - name: Prepare the complete GitHub Pages site
-        if: env.CHANNEL == 'stable'
         run: |
           unzip -q "publish/YumeBox-web-$TAG.zip" -d repository/webpage
           cp desktop/packaging/linux/{index.html,yumebox.sources,yumebox.repo} repository/
@@ -150,37 +149,64 @@ jobs:
             exit 1
           fi
       - uses: actions/upload-artifact@v7.0.2
-        if: env.CHANNEL == 'stable'
         with:
           name: distribution
           path: distribution/
           if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
-        if: env.CHANNEL == 'stable' && vars.PUBLISH_LINUX_REPO != 'true'
+        if: vars.PUBLISH_LINUX_REPO != 'true'
         with:
           name: linux-repository
           path: repository/
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v5.0.1
-        if: env.CHANNEL == 'stable' && vars.PUBLISH_LINUX_REPO == 'true'
+        if: vars.PUBLISH_LINUX_REPO == 'true'
         with:
           path: repository/
           retention-days: 7
       - uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: publish/*
+      - name: Record hashes for public update URLs
+        id: downloads
+        working-directory: publish
+        run: |
+          files=(latest.json)
+          if [[ $OPENWRT_FEED == true ]]; then
+            files+=(install.sh feed.json key-build.pub public-key.pem Packages.gz Packages.sig
+                    openwrt-25.12-aarch64_cortex-a53.adb SNAPSHOT-x86_64.adb)
+          fi
+          {
+            echo 'hashes<<EOF'
+            sha256sum "${files[@]}"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
       - name: Verify the draft before publishing
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/publish.sh
-      - name: Check native update URLs
-        if: env.OPENWRT_FEED == 'true'
-        shell: bash
+
+  # A CDN delay must be retryable without rebuilding or replacing a published tag.
+  verify:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Verify Latest and public update downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ fromJSON(inputs.version).name }}
+          HASHES: ${{ needs.publish.outputs.downloads }}
         run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" |
+            jq -e --arg tag "$TAG" '.tag_name == $tag and (.draft or .prerelease | not)'
           base="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
-          for file in install.sh feed.json key-build.pub public-key.pem Packages.gz Packages.sig \
-            openwrt-25.12-aarch64_cortex-a53.adb SNAPSHOT-x86_64.adb; do
-            curl -fsSL --retry 4 --retry-all-errors "$base/$file" | cmp - "publish/$file"
-          done
+          while read -r hash file; do
+            curl -fsSL --retry 5 --retry-all-errors "$base/$file" -o "$file"
+            echo "$hash  $file" | sha256sum -c -
+          done <<< "$HASHES"
+          printf 'Legacy Android 302: `/releases/stable/latest.json` → `%s/latest.json`\n' "$base" >> "$GITHUB_STEP_SUMMARY"

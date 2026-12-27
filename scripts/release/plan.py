@@ -10,7 +10,7 @@ from version import current
 
 
 def report(version, *, links=False, scope='all'):
-    tag = release_tag(version, scope)
+    tag = release_tag(version)
     packages = release_groups(version, scope)
     nightly = version.get('channel') == 'nightly'
     packages['Checksums' if nightly else 'Checksums and key'] = verification_files(version)
@@ -18,10 +18,8 @@ def report(version, *, links=False, scope='all'):
     repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
     url = f'https://github.com/{repo}/releases/download/{tag}'
     lines = [f"## {tag} · build {version['code']} · {total} assets", '']
-    if version.get('channel') == 'prerelease':
-        lines += ['Pre-release for testing. OpenWrt includes x86_64 and ARM64 on 24.10 and 25.12.', '']
     if nightly:
-        lines += [f'Nightly · {scope} · experimental build. Only the packages listed below are included.', '']
+        lines += [f'Rolling Nightly · {scope} · only this build’s files are listed. Other platforms are retained.', '']
     lines += ['| Platform | Files | Downloads |', '| --- | ---: | --- |']
     for platform, names in packages.items():
         if links and platform == 'OpenWrt feed':
@@ -69,7 +67,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     scope = os.environ.get('BUILD_SCOPE', 'all')
     if args.tag:
-        print(release_tag(current(), scope))
+        print(release_tag(current()))
     elif args.verify_draft:
         uploaded = [json.loads(line) for line in sys.stdin]
         size = verify_draft(Path('publish'), current(), uploaded, scope)
