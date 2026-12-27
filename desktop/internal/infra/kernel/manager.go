@@ -19,6 +19,7 @@ package kernel
 
 import (
 	"context"
+	"debug/buildinfo"
 	"errors"
 	"os"
 	"path/filepath"
@@ -31,7 +32,7 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
-// Manager resolves bundled and user-imported Clash-API-compatible kernels.
+// Manager resolves bundled and user-installed Mihomo builds.
 type Manager struct{}
 
 var (
@@ -40,6 +41,18 @@ var (
 	detecting  = map[string]bool{}
 	versionGen = map[string]uint64{}
 )
+
+var errNotMihomo = errors.New("无法识别为 Mihomo，请选择保留 Go 构建信息的 Mihomo 可执行文件")
+
+// Check the entry point without executing an unknown file. Build metadata
+// identifies the core family, not the authenticity of a build.
+func checkMihomo(src *os.File) error {
+	info, err := buildinfo.Read(src)
+	if err != nil || info.Path != "github.com/metacubex/mihomo" {
+		return errNotMihomo
+	}
+	return nil
+}
 
 // UserDir stores user-imported kernels under the writable app data directory.
 func UserDir(root string) string {
@@ -93,7 +106,8 @@ func (Manager) Label(root, assets, id string) string {
 		id = model.KernelAlpha
 	}
 	label := model.KernelName(id)
-	path, err := (Manager{}).Executable(root, assets, id)
+	// Keep build metadata reads in the background version probe, not the UI.
+	path, err := resolvePath(root, assets, id)
 	if err != nil {
 		return label
 	}
@@ -118,6 +132,8 @@ func (m Manager) List(root, assets string) []model.KernelInfo {
 			info.Available = true
 			info.Path = path
 			info.Version = executableVersion(path, id)
+		} else if errors.Is(err, errNotMihomo) {
+			info.Incompatible = true
 		}
 		items = append(items, info)
 	}
@@ -142,6 +158,9 @@ func (Manager) Import(root, id, source string) error {
 	}
 	if !info.Mode().IsRegular() || info.Size() == 0 {
 		return errors.New("所选内核文件无效")
+	}
+	if err := checkMihomo(src); err != nil {
+		return err
 	}
 	dir := UserDir(root)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -203,7 +222,7 @@ func detectVersion(executable, id string, gen uint64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var version string
-	if checkExecutable(executable) == nil {
+	if checkExecutable(executable) == nil && checkBuild(executable, id) == nil {
 		if raw, err := Version(ctx, executable); err == nil {
 			version = parseVersionBanner(raw, id)
 		}
@@ -240,6 +259,29 @@ func (Manager) Executable(root, assets, id string) (string, error) {
 	if !model.ValidKernel(id) {
 		id = model.KernelAlpha
 	}
+	path, err := resolvePath(root, assets, id)
+	if err != nil {
+		return "", err
+	}
+	if err := checkBuild(path, id); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func checkBuild(path, id string) error {
+	if id == model.KernelAlpha {
+		return nil
+	}
+	src, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	return checkMihomo(src)
+}
+
+func resolvePath(root, assets, id string) (string, error) {
 	name := BinaryName(id)
 	if id != model.KernelAlpha && root != "" {
 		userPath := filepath.Join(UserDir(root), name)

@@ -25,15 +25,16 @@ const (
 	KernelCustom      = "custom"
 )
 
-// KernelInfo describes one selectable Clash-API-compatible kernel slot.
+// KernelInfo describes one Mihomo build in the desktop catalog.
 type KernelInfo struct {
-	ID        string
-	Name      string
-	Version   string
-	Path      string
-	Available bool
-	Bundled   bool
-	Online    bool
+	ID           string
+	Name         string
+	Version      string
+	Path         string
+	Available    bool
+	Incompatible bool
+	Bundled      bool
+	Online       bool
 }
 
 // KernelProgress reports the live stage and byte counts of a kernel download.
@@ -65,7 +66,7 @@ func KernelName(id string) string {
 	case KernelSmart:
 		return "Mihomo Smart"
 	case KernelCustom:
-		return "自定义内核"
+		return "自定义 Mihomo"
 	default:
 		return "Mihomo Alpha"
 	}

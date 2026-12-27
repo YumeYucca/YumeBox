@@ -318,6 +318,9 @@ func extractKernelArchive(archivePath, assetName, dest string) error {
 	default:
 		extractErr = errors.New("不支持的内核压缩格式")
 	}
+	if extractErr == nil {
+		extractErr = checkMihomo(tmp)
+	}
 	closeErr := tmp.Close()
 	if extractErr != nil {
 		return extractErr

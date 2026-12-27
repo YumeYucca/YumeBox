@@ -18,6 +18,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -62,5 +63,31 @@ func TestNativeDashboardRoutes(t *testing.T) {
 		if r := find(step.page); r.X != home.X || r.W != home.W {
 			t.Fatalf("page switcher moved from %+v to %+v", home, r)
 		}
+	}
+}
+
+func TestUnavailableKernelCanBeReplacedWithoutMaskingSelection(t *testing.T) {
+	cfg := model.Defaults()
+	cfg.Language = "Zh"
+	cfg.Kernel = model.KernelCustom
+	a := newDashboardWorkspace(t.Context(), cfg, newSession("", ""), NewSignal("首页"), NewSignal(new(traffic.Metrics)))
+	a.kernelList = NewSignalFunc([]model.KernelInfo{
+		{ID: model.KernelAlpha, Name: model.KernelName(model.KernelAlpha), Available: true, Bundled: true},
+		{ID: model.KernelCustom, Name: model.KernelName(model.KernelCustom), Incompatible: true},
+	}, slices.Equal)
+	a.kernelProgress = NewSignal(kernelDownloadState{})
+	v := ui.NewTester(func() { a.settingsKernelChooser(paletteFor()) }, 620, 540)
+	defer v.Close()
+	for _, text := range []string{"自定义 Mihomo · 不可用", "替换", "卸载"} {
+		if _, ok := v.Find(text); !ok {
+			t.Fatalf("missing %q in %v", text, v.Texts())
+		}
+	}
+	if err := v.Click("自定义 Mihomo · 不可用"); err != nil {
+		t.Fatal(err)
+	}
+	v.Advance(time.Second)
+	if !v.HasExactText("Mihomo Alpha (内置)") {
+		t.Fatalf("cannot switch back to bundled Mihomo: %v", v.Texts())
 	}
 }

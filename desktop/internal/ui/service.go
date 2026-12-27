@@ -20,7 +20,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/features/kernels"
@@ -331,15 +330,15 @@ func (a *workspace) settingsKernelChooser(pal *palette) {
 			installed = []string{model.KernelAlpha}
 		}
 		active := a.cfg.Get().Kernel
-		if !slices.Contains(installed, active) {
-			active = installed[0]
-		}
 		kernelOptionLabel := func(id string) string {
 			item, ok := byID[id]
 			if !ok {
 				return a.tr(model.KernelName(id))
 			}
 			label := a.tr(item.Name)
+			if !item.Available {
+				return label + " · " + a.tr("不可用")
+			}
 			if item.Bundled {
 				if item.Version != "" {
 					return label + " (" + a.tr("内置") + " · " + item.Version + ")"
@@ -367,7 +366,7 @@ func (a *workspace) settingsKernelChooser(pal *palette) {
 	ui.Dynamic(func() {
 		items := a.kernelList.Get()
 		active := a.cfg.Get().Kernel
-		settingsGroup(pal, a.tr("内核下载与管理"), a.tr("可直接在线下载官方桌面内核，或导入兼容 Clash API 的自定义内核。"), func() {
+		settingsGroup(pal, a.tr("内核下载与管理"), a.tr("在线下载 Mihomo 系列内核，或导入自编译版本。"), func() {
 			for _, item := range items {
 				if item.Bundled {
 					continue
@@ -393,6 +392,8 @@ func (a *workspace) kernelManageRow(pal *palette, item model.KernelInfo, active 
 					var detail string
 					if prog.id == item.ID && prog.stage != "" {
 						detail = a.formatKernelProgress(prog)
+					} else if item.Incompatible {
+						detail = a.tr("无法识别为 Mihomo，请选择保留 Go 构建信息的 Mihomo 可执行文件")
 					} else if item.Available {
 						switch {
 						case item.Version != "":
@@ -405,7 +406,7 @@ func (a *workspace) kernelManageRow(pal *palette, item model.KernelInfo, active 
 					} else if item.Online {
 						detail = a.tr("未安装")
 					} else {
-						detail = a.tr("支持 clash-rs / meow-rs / concord 或自编译 Mihomo")
+						detail = a.tr("仅导入来源可信的 Mihomo 可执行文件")
 					}
 					ui.Text(detail).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted), s.LineHeight(1.35))
 				})
@@ -434,14 +435,14 @@ func (a *workspace) kernelManageRow(pal *palette, item model.KernelInfo, active 
 						}
 					} else {
 						importLabel := a.tr("导入")
-						if item.Available {
+						if item.Available || item.Incompatible {
 							importLabel = a.tr("替换")
 						}
 						actionBtn("kernel-import-"+item.ID, importLabel, pal).Disabled(a.blocked(kernelTask | dialogTask)).OnClick(func() {
 							a.importKernel(item.ID)
 						})
 					}
-					if item.Available {
+					if item.Available || item.Incompatible {
 						actionBtn("kernel-remove-"+item.ID, a.tr("卸载"), pal).Disabled(func() bool {
 							return active == item.ID || a.running(runtimeChange|kernelTask|serviceTask)
 						}).OnClick(func() {
