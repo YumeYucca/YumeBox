@@ -28,6 +28,11 @@
 						"pages": ["/zh-Hans/index"]
 					},
 					{
+						"tab": "下载",
+						"icon": "download",
+						"href": "/download"
+					},
+					{
 						"tab": "文档",
 						"icon": "book-open",
 						"groups": [
@@ -155,11 +160,6 @@
 								"pages": ["PUT /debug/gc", "GET /debug/pprof"]
 							}
 						]
-					},
-					{
-						"tab": "下载",
-						"icon": "download",
-						"href": "/download"
 					}
 				]
 			},
@@ -171,17 +171,16 @@
 					"dismissible": true,
 					"type": "info"
 				},
-				"navbar": {
-					"links": [
-						{ "type": "github", "href": "https://github.com/YumeYucca/YumeBox" },
-						{ "label": "Feedback", "href": "https://github.com/YumeYucca/YumeBox/issues" }
-					]
-				},
 				"tabs": [
 					{
 						"tab": "Home",
 						"icon": "house",
 						"pages": ["/en/index"]
+					},
+					{
+						"tab": "Download",
+						"icon": "download",
+						"href": "/en/download"
 					},
 					{
 						"tab": "Documentation",
@@ -311,11 +310,6 @@
 								"pages": ["PUT /debug/gc", "GET /debug/pprof"]
 							}
 						]
-					},
-					{
-						"tab": "Download",
-						"icon": "download",
-						"href": "/en/download"
 					}
 				]
 			},
@@ -326,17 +320,16 @@
 					"dismissible": true,
 					"type": "info"
 				},
-				"navbar": {
-					"links": [
-						{ "type": "github", "href": "https://github.com/YumeYucca/YumeBox" },
-						{ "label": "フィードバック", "href": "https://github.com/YumeYucca/YumeBox/issues" }
-					]
-				},
 				"tabs": [
 					{
 						"tab": "ホーム",
 						"icon": "house",
 						"pages": ["/ja/index"]
+					},
+					{
+						"tab": "ダウンロード",
+						"icon": "download",
+						"href": "/ja/download"
 					},
 					{
 						"tab": "ドキュメント",
@@ -367,11 +360,6 @@
 								]
 							}
 						]
-					},
-					{
-						"tab": "ダウンロード",
-						"icon": "download",
-						"href": "/ja/download"
 					}
 				]
 			},
@@ -382,17 +370,16 @@
 					"dismissible": true,
 					"type": "info"
 				},
-				"navbar": {
-					"links": [
-						{ "type": "github", "href": "https://github.com/YumeYucca/YumeBox" },
-						{ "label": "Обратная связь", "href": "https://github.com/YumeYucca/YumeBox/issues" }
-					]
-				},
 				"tabs": [
 					{
 						"tab": "Главная",
 						"icon": "house",
 						"pages": ["/ru/index"]
+					},
+					{
+						"tab": "Скачать",
+						"icon": "download",
+						"href": "/ru/download"
 					},
 					{
 						"tab": "Документация",
@@ -423,11 +410,6 @@
 								]
 							}
 						]
-					},
-					{
-						"tab": "Скачать",
-						"icon": "download",
-						"href": "/ru/download"
 					}
 				]
 			}
@@ -442,10 +424,6 @@
 			{
 				"type": "github",
 				"href": "https://github.com/YumeYucca/YumeBox"
-			},
-			{
-				"label": "反馈",
-				"href": "https://github.com/YumeYucca/YumeBox/issues"
 			}
 		]
 	},
