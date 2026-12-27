@@ -10,6 +10,7 @@
 
 ### Android
 
+- Android updates now download from GitHub Releases and verify the APK size and SHA-256 before installation.
 - One ARM64 APK now includes GeoIP, GeoSite and ASN data for both first installs and updates.
 - Updated the built-in Zashboard address and restored startup for Rust-based kernels.
 - Updated the Concord integration and Android patches.

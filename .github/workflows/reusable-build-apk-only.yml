@@ -76,8 +76,6 @@ jobs:
           printf 'keystore.path=release.keystore\nkeystore.password=%s\nkey.alias=%s\nkey.password=%s\n' \
             "${STORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}" > signing.properties
       - name: Build APK
-        env:
-          UPDATE_BASE: ${{ vars.R2_PUBLIC_BASE_URL }}
         run: |
           args=(--prepared --channel "$CHANNEL")
           if [[ "$CHANNEL" = pr ]]; then args+=(--variant debug); fi

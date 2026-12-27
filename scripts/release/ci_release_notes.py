@@ -24,6 +24,7 @@ COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 def commit_notes(sha: str) -> str:
     result = subprocess.run(
         ["git", "log", "-1", "--pretty=%s", sha],
+        cwd=Path(__file__).resolve().parents[2],
         check=True,
         capture_output=True,
         text=True,

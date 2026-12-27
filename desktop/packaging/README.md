@@ -4,9 +4,9 @@
 
 | 选项 | GitHub Release 附件 | 其他渠道 |
 | --- | ---: | --- |
-| `prerelease` | 33 | 仅标为预发布，保留原 Latest，跳过 Telegram、R2、Pages 及软件源发布 |
-| `stable` | 105 | 切换 Latest，发送 Telegram 并更新 Android R2，按开关发布软件源 |
-| `stable` 且 `PUBLISH_OPENWRT_REPO=true` | 256 | 另含 151 个原生软件源文件，供路由器安装与升级 |
+| `prerelease` | 33 | 仅标为预发布，保留原 Latest，跳过 Telegram、应用内更新、Pages 及软件源发布 |
+| `stable` | 106 | 含 Android 更新清单 `latest.json`，切换 Latest，发送 Telegram，按开关发布软件源 |
+| `stable` 且 `PUBLISH_OPENWRT_REPO=true` | 257 | 另含 151 个原生软件源文件，供路由器安装与升级 |
 
 两种版本均含 Android 1 份、Windows 4 份、Linux 8 份、macOS 6 份、独立 Web ZIP 1 份，以及 `SHA256SUMS`、其签名和公钥。另有预发布 10 份或正式版 82 份 [OpenWrt 离线包](../../openwrt/README.md)，每份已包含面板。数量不含 GitHub 自动生成的源码归档。Geo、内核、构建工具、软件源站点和渠道清单等中间工件只在 Actions 中保留。
 
@@ -14,7 +14,7 @@
 
 准备新版本时修改根目录 `product.properties` 的 `project.version.name`，同步 `desktop/mygo.json` 的 `version` 和 `versionName`。CI 检查两个文件的基础版本和构建号起点。完整历史的提交数记为 N，预发布标签为 `v1.1.0-rc.N`，正式版为 `v1.1.0`。同一提交只发一次同类版本，已有正式标签的版本不能再发预发布。
 
-CI 构建号为 `project.version.code + 3 × N + 渠道偏移`，Nightly 和 PR 偏移为 0，预发布为 1，正式版为 2。同一提交的正式版可以覆盖预发布。预发布 Android 使用正式更新通道。Nightly 和 PR 文件分别带 `-n.<短哈希>`、`-pr.<短哈希>`，不创建标签。
+CI 构建号为 `project.version.code + 3 × N + 渠道偏移`，Nightly 和 PR 偏移为 0，预发布为 1，正式版为 2。同一提交的正式版可以覆盖预发布。预发布 Android 使用正式更新通道。Nightly 和 PR 文件分别带 `-n.<短哈希>`、`-pr.<短哈希>`。PR 和仅验证 macOS 的运行不发布。
 
 下载名采用 `YumeBox-平台[-架构]-v版本.扩展名`。`YumeBox-android-v1.1.0.apk` 内置 GeoIP、GeoSite 和 ASN 数据，初装与更新使用同一份 APK。`YumeBox-win-amd64-v1.1.0.exe` 为安装版，同名 ZIP 是便携版。`YumeBox-web-v1.1.0.zip` 解压后可直接部署到静态服务器。原生软件源的包名和固定更新 URL 遵循各包管理器的约定。
 
@@ -24,6 +24,30 @@ CI 构建号为 `project.version.code + 3 × N + 渠道偏移`，Nightly 和 PR 
 python scripts/version.py --ci --channel prerelease | python -X utf8 scripts/release/plan.py --stdin
 ```
 
+## Nightly 和 Android 自动更新
+
+[Nightly](../../.github/workflows/ci-channel.yml) 在主仓库的 Moe、Yume、Dev 分支按构建范围发布独立的 GitHub 预发布版。标签为 `nightly-构建号-短哈希-范围`。相同标签重跑会跳过已发布版本，不覆盖附件、不切换 Latest。每次发布均包含 `SHA256SUMS`，只有正式版和 RC 额外提供 GPG 签名及公钥。
+
+| 构建范围 | 附件数 | 内容 |
+| --- | ---: | --- |
+| `android` | 3 | APK、更新清单、校验和 |
+| `pages` | 12 | Web、10 个 OpenWrt 离线包、校验和 |
+| `desktop` | 30 | 桌面 18 份及 pages 的全部文件 |
+| `all` | 32 | desktop 的全部文件、APK 和更新清单 |
+
+正式版从 [最新稳定版清单](https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json) 检查更新。Nightly 从 GitHub Releases API 每次读取 10 条，最多 5 页，跳过 RC、草稿和不含 Android 的构建。若 GitHub 限流或未找到合适的版本，本次不提示更新。两种清单均指向对应标签的 APK，下载后校验大小和 SHA-256。客户端不需要 GitHub 令牌。
+
+### 迁移旧版
+
+旧版的更新地址已编译进 APK。首次发布新包并核对清单后，可在原域名 `update.yumebox.yumeyuka.moe` 上配置以下临时 HTTPS 302 跳转，保留域名和证书即可。下载走 GitHub，无需代理文件或继续向 R2 写入数据。
+
+| 原路径 | 跳转目标 |
+| --- | --- |
+| `/releases/stable/latest.json` | `https://github.com/YumeYucca/YumeBox/releases/latest/download/latest.json` |
+| `/releases/nightly/latest.json` | 选一次含 Android 的新 Nightly，使用其 Actions 摘要给出的 `https://github.com/YumeYucca/YumeBox/releases/download/<标签>/latest.json` |
+
+Nightly 跳转只用于迁移，选择构建号高于旧客户端的版本。新客户端直接查询 GitHub。旧下载站可跳转到 [Releases](https://github.com/YumeYucca/YumeBox/releases)。若不再保留原域名，老用户需要手动覆盖安装一次新版 APK。确认迁移完成后再单独处理旧存储、域名绑定和访问密钥。
+
 ## 渠道现状
 
 [v1.0.0](https://github.com/YumeYucca/YumeBox/releases/tag/v1.0.0) 的安装附件只有 Android 内置和外置 Geo 两个 APK。该标签没有 Linux 桌面文件，不能用于生成可提交的 AUR 配方。以下按工作区配置说明各渠道，是否上架以对应软件源实际可查为准。
@@ -31,8 +55,8 @@ python scripts/version.py --ci --channel prerelease | python -X utf8 scripts/rel
 | 渠道 | 已有配置 | 发布前要确认 |
 | --- | --- | --- |
 | [GitHub Actions](../../.github/workflows/reusable-package.yml) | PR、Nightly 和稳定版共用 Android、Windows、Linux、macOS 构建矩阵。[Nightly 实例](https://github.com/YumeYucca/YumeBox/actions/runs/51626363886) 已生成两个 Linux 架构的 CI 产物。 | CI 附件会过期。桌面稳定版要用新标签和公开的 Release 附件。 |
-| [Telegram](../../.github/workflows/reusable-notify-telegram.yml) | Nightly 和稳定版发送 APK、EXE、AppImage、DMG，PR 不发送。 | 需要对应的 Bot、会话和 API 配置。关闭下方软件源开关仍会发送。 |
-| [Android 更新](../../.github/workflows/reusable-publish-r2.yml) | stable 和 nightly 分开写入 R2，每个渠道只上传 `YumeBox-android.apk` 和 `latest.json`。 | 核对桶、写权限、公开地址与客户端的更新地址。此流程不发布桌面包。 |
+| [Telegram](../../.github/workflows/reusable-notify-telegram.yml) | GitHub 发布成功后才准备 Bot 并发送本次的 APK、EXE、AppImage、DMG 及发布页链接。PR、RC 和纯页面构建不发送。 | 需要对应的 Bot、会话和 API 配置。通知失败不阻塞 GitHub 发布。 |
+| [Android 更新](../../scripts/release/assets.py) | 正式版和含 Android 的 Nightly 将 `latest.json` 与 APK 一起发布到 GitHub Releases。 | 上传完成后检查公开清单与本地文件是否相同。 |
 | Windows、Linux 软件源 | 下文列出 WinGet、Scoop、APT 和 RPM 的准备工作。AppImage 可作为 Release 附件直接分发。 | 分别验证客户端安装、升级和卸载，再启用相应写入开关。 |
 | macOS | 发布 amd64、arm64 的 DMG、PKG 和 ZIP，应用使用临时签名，未做 Apple 公证。 | 接入 Homebrew Cask 前先确认公开版本链接、签名、公证和 Gatekeeper 安装结果。 |
 | [Android API](../../.github/workflows/publish-api.yml) | 单独手动发布 Maven 库到 GitHub Packages。 | 独立设置 API 版本和包写权限，应用发布不会触发。 |

@@ -5,15 +5,17 @@ import json
 import lzma
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
 from unittest.mock import patch
 
-from assets import ASSETS, GEO, SIGNATURE_FILES, apk_name, check_files, checksums, digest, groups, release_files, verify_apk
+from assets import (ASSETS, GEO, SIGNATURE_FILES, android_manifest, apk_name, check_files, checksums,
+                    digest, groups, release_files, release_tag, verification_files, verify_apk)
 from manifests import render
 from plan import report, verify_draft
-from publish_r2 import prepare
 from version import ROOT, ci_version, resolve
 from yumebot import deliveries, send
 
@@ -34,7 +36,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_public_inventory(self):
         for channel, feed, total in [('prerelease', 'false', 33), ('prerelease', 'true', 33),
-                                     ('stable', 'false', 105), ('stable', 'true', 256)]:
+                                     ('stable', 'false', 106), ('stable', 'true', 257)]:
             with self.subTest(channel=channel, feed=feed), patch.dict(os.environ, OPENWRT_FEED=feed):
                 v = ci_version(channel, 123)
                 names = release_files(v)
@@ -92,6 +94,37 @@ class ReleaseTest(unittest.TestCase):
                 else:
                     verify_apk(path, v, 'release')
 
+    def test_nightly_scopes(self):
+        sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, env=os.environ.copy(), text=True).strip()
+        v = ci_version('nightly', 123, sha)
+        for scope, total in [('android', 3), ('desktop', 30), ('pages', 12), ('all', 32)]:
+            with self.subTest(scope=scope), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp) / 'publish'
+                folder.mkdir()
+                names = release_files(v, scope)
+                tag = release_tag(v, scope)
+                self.assertEqual(tag, f"nightly-{v['code']}-{sha[:8]}-{scope}")
+                self.assertIn(f'{total} assets', report(v, scope=scope))
+                self.assertIn(f'/download/{tag}/', report(v, scope=scope, links=True))
+                self.assertEqual('latest.json' in names, scope in ('android', 'all'))
+                for name in names:
+                    if name != 'latest.json':
+                        (folder / name).write_bytes(b'fixture')
+                env = dict(os.environ, YUME_VERSION=json.dumps(v), GITHUB_REPOSITORY='test/YumeBox',
+                           GITHUB_SHA=sha, BUILD_SCOPE=scope, OPENWRT_FEED='true')
+                subprocess.run([sys.executable, '-B', ROOT / 'scripts/release/assets.py', 'release'],
+                               env=env, cwd=tmp, check=True)
+                files = names + verification_files(v)
+                self.assertEqual(len(files), total)
+                draft = [dict(name=n, digest='sha256:' + digest(folder / n)) for n in files]
+                verify_draft(folder, v, draft, scope)
+                if 'latest.json' in names:
+                    self.assertIn('  latest.json\n', (folder / 'SHA256SUMS').read_text())
+                    manifest = json.loads((folder / 'latest.json').read_text(encoding='utf8'))
+                    self.assertEqual(manifest['packages'][0]['sha256'], digest(folder / apk_name(v)))
+        with self.assertRaises(ValueError):
+            release_files(ci_version('pr', 123, '12345678'))
+
     @patch.dict(os.environ, GITHUB_REPOSITORY='YumeYucca/YumeBox', BOT_TOKEN='test', CHAT_ID='test')
     def test_delivery(self):
         for channel in ('nightly', 'stable'):
@@ -102,11 +135,13 @@ class ReleaseTest(unittest.TestCase):
                 name = f"YumeBox-android-v{v['name']}.apk"
                 self.assertEqual(groups(v)['Android'], [name])
                 (folder / name).write_bytes(b'fixture')
-                manifest = prepare(folder, channel, v, 'https://example.org', '12345678', '', None)
+                manifest = android_manifest(folder, v, 'all', 'test/YumeBox', '12345678', 'notes')
                 package, = manifest['packages']
                 self.assertEqual(package['fileName'], name)
                 self.assertNotIn('geoBundled', package)
-                self.assertIn(f'/releases/{channel}/YumeBox-android.apk?', package['downloadUrl'])
+                tag = release_tag(v)
+                self.assertEqual(manifest['channel'], channel)
+                self.assertEqual(package['downloadUrl'], f'https://github.com/test/YumeBox/releases/download/{tag}/{name}')
                 android = deliveries(folder, v, 'android')
                 self.assertEqual(android, {'Android': {'document': (folder / name).resolve().as_uri()}})
                 with patch('yumebot.urllib.request.urlopen', return_value=io.BytesIO(

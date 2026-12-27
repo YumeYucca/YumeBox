@@ -42,6 +42,7 @@ data class AppUpdateInfo(
     val downloadUrl: String,
     val fileName: String,
     val sizeBytes: Long,
+    val sha256: String,
 )
 
 /** Progress of the update download; `percent` is null until the total is known. */
@@ -183,5 +184,6 @@ private fun AppUpdateManifest.toInfo(): AppUpdateInfo? {
         downloadUrl = downloadUrl,
         fileName = packageInfo.fileName.ifBlank { "YumeBox-$versionName.apk" },
         sizeBytes = packageInfo.size,
+        sha256 = packageInfo.sha256,
     )
 }

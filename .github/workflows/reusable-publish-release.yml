@@ -41,14 +41,20 @@ jobs:
         with:
           name: openwrt-feed
           path: publish
-      - name: Protect existing OpenWrt clients before switching latest
+      - name: Protect existing Android and OpenWrt clients before switching Latest
         if: env.CHANNEL == 'stable' && github.repository == 'YumeYucca/YumeBox'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .id)
-          manifest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$previous/assets?per_page=100" \
-            --jq '.[] | select(.name == "feed.json") | .id')
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$previous/assets?per_page=100" \
+            --jq '.[] | {name, id}' > previous-assets.jsonl
+          android=$(jq -r 'select(.name == "latest.json") | .id' previous-assets.jsonl)
+          if [[ -n "$android" ]]; then
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$android" \
+              | jq -e --argjson build "$YUME_VERSION" '.channel == "stable" and (.versionCode | type == "number") and .versionCode < $build.code'
+          fi
+          manifest=$(jq -r 'select(.name == "feed.json") | .id' previous-assets.jsonl)
           if [[ -n "$manifest" ]]; then
             test -s publish/feed.json || { echo '::error::The previous release provides a signed OpenWrt feed'; exit 1; }
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$manifest" > previous.json
@@ -168,28 +174,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG"; then
-            echo "Refusing to replace $TAG" >&2
-            exit 1
-          else
-            test "$?" = 2
-          fi
-          case "$CHANNEL" in
-            prerelease) preview=true; latest=false ;;
-            stable) preview=false; latest=true ;;
-            *) exit 1 ;;
-          esac
-          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease="$preview" --title "YumeBox $TAG" \
-            --notes-file release-notes.md publish/*
-          id=$(gh release view "$TAG" --json databaseId,isDraft,targetCommitish |
-            jq -er --arg sha "$GITHUB_SHA" 'select(.isDraft and .targetCommitish == $sha) | .databaseId')
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" \
-            --jq '.[] | {name, digest}' | python3 scripts/release/plan.py --verify-draft | tee -a "$GITHUB_STEP_SUMMARY"
-          gh release edit "$TAG" --draft=false --prerelease="$preview" --latest="$latest"
-          gh api "repos/$GITHUB_REPOSITORY/releases/$id" |
-            jq -e --arg tag "$TAG" --arg channel "$CHANNEL" \
-              '.tag_name == $tag and .draft == false and .prerelease == ($channel == "prerelease")'
+        run: bash scripts/release/publish.sh
       - name: Check native update URLs
         if: env.OPENWRT_FEED == 'true'
         shell: bash

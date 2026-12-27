@@ -75,7 +75,7 @@ internal object AppUpdateInstaller {
                     return@withContext false
                 }
                 output.use { stream ->
-                    repository.download(update.downloadUrl, stream, update.sizeBytes) { bytesRead, total ->
+                    repository.download(update.downloadUrl, stream, update.sizeBytes, update.sha256) { bytesRead, total ->
                         ensureActive()
                         onProgress(
                             if (total > 0) {

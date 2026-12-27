@@ -5,7 +5,7 @@ import { HomeIcon } from "/snippets/HomeIcon.jsx";
 export const YumeDownload = ({ locale, copy }) => {
   const repo = "https://github.com/YumeYucca/YumeBox";
   const releases = repo + "/releases";
-  const nightly = repo + "/actions/workflows/ci-channel.yml";
+  const nightly = releases + "?q=nightly";
   const [os, setOS] = useState("");
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export const YumeDownload = ({ locale, copy }) => {
           <p className="lead lead--center">{copy.lead}</p>
           <p className="download-head__version">
             <a href={releases}>{copy.releases} <HomeIcon name="external" size={13} /></a>
-            <a href="https://download.yumebox.yumeyuka.moe/">{copy.mirror} <HomeIcon name="external" size={13} /></a>
+            <a href={nightly}>Nightly <HomeIcon name="external" size={13} /></a>
           </p>
         </section>
 
@@ -46,9 +46,9 @@ export const YumeDownload = ({ locale, copy }) => {
               <p>{copy[p.os]}</p>
               <div className="platform__files">
                 <a className={p.os === os ? "button button--primary" : "button"}
-                  href={p.os === "android" ? releases + "/latest" : nightly}>
+                  href={releases + "/latest"}>
                   <HomeIcon name="download" size={16} />
-                  {p.os === "android" ? copy.stable : "Nightly"}
+                  {copy.stable}
                   <span className="platform__kind">{p.os === "android" ? "APK" : p.name}</span>
                 </a>
               </div>

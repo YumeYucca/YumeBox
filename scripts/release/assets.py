@@ -1,5 +1,6 @@
 """The same allowlist drives staging, Telegram and GitHub releases."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import lzma
@@ -75,21 +76,64 @@ def groups(version):
     return result
 
 
-def release_groups(version):
+def release_tag(version, scope='all'):
+    if version.get('channel') == 'nightly':
+        short = version['suffix'].removeprefix('n.')
+        return f"nightly-{version['code']}-{short}-{scope}"
+    return 'v' + version['name']
+
+
+def release_groups(version, scope='all'):
     channel = version.get('channel', 'stable')
-    if channel not in ('stable', 'prerelease'):
-        raise ValueError('Only tagged releases have a public inventory')
+    if channel not in ('stable', 'prerelease', 'nightly'):
+        raise ValueError('Only release builds have a public inventory')
+    if scope != 'all' and (channel != 'nightly' or scope not in ('android', 'desktop', 'pages')):
+        raise ValueError(f'Invalid {channel} scope: {scope}')
     packages = groups(version)
-    packages['Web'] = [web_name(version)]
-    for row in targets(full=channel == 'stable'):
-        packages.setdefault('OpenWrt ' + row['series'], []).append(bundle(row, version))
+    if scope == 'android':
+        packages = {'Android': packages['Android']}
+    elif scope == 'desktop':
+        del packages['Android']
+    elif scope == 'pages':
+        packages = {}
+    if scope != 'android':
+        packages['Web'] = [web_name(version)]
+        for row in targets(full=channel == 'stable'):
+            packages.setdefault('OpenWrt ' + row['series'], []).append(bundle(row, version))
+    if 'Android' in packages and channel != 'prerelease':
+        packages['Android updates'] = ['latest.json']
     if channel == 'stable' and os.environ.get('OPENWRT_FEED') == 'true':
         packages['OpenWrt feed'] = list(feed_files(version))
     return packages
 
 
-def release_files(version):
-    return [name for names in release_groups(version).values() for name in names]
+def release_files(version, scope='all'):
+    return [name for names in release_groups(version, scope).values() for name in names]
+
+
+def verification_files(version):
+    return ['SHA256SUMS'] if version.get('channel') == 'nightly' else SIGNATURE_FILES
+
+
+def android_manifest(directory, version, scope, repo, commit, notes):
+    if 'latest.json' not in release_files(version, scope):
+        raise ValueError('No Android update in this release')
+    tag = release_tag(version, scope)
+    url = f'https://github.com/{repo}/releases'
+    name = apk_name(version)
+    apk = directory / name
+    return {
+        'schemaVersion': 1, 'channel': version['channel'], 'versionName': version['name'],
+        'versionCode': version['code'], 'commitSha': commit, 'notes': notes,
+        'publishedAt': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'releaseUrl': f'{url}/tag/{tag}',
+        'packages': [{
+            # Omitting the retired Geo flag keeps the v1.0.0 updater compatible.
+            'id': 'android-arm64-v8a', 'abi': 'arm64-v8a', 'fileName': name,
+            'downloadUrl': f'{url}/download/{tag}/{name}',
+            'size': apk.stat().st_size, 'sha256': digest(apk),
+        }],
+    }
 
 
 def digest(path):
@@ -145,7 +189,17 @@ def main():
     version = json.loads(os.environ['YUME_VERSION'])
     publish = Path('publish')
     if args.target == 'release':
-        names = release_files(version)
+        scope = os.environ.get('BUILD_SCOPE', 'all')
+        names = release_files(version, scope)
+        if 'latest.json' in names:
+            from ci_release_notes import changelog_notes, commit_notes
+            check_files(publish, [name for name in names if name != 'latest.json'])
+            commit = os.environ['GITHUB_SHA']
+            notes = changelog_notes(Path('CHANGELOG.md')) if version['channel'] == 'stable' else ''
+            manifest = android_manifest(publish, version, scope, os.environ['GITHUB_REPOSITORY'],
+                                        commit, notes or commit_notes(commit))
+            (publish / 'latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n',
+                                                 encoding='utf8', newline='\n')
         check_files(publish, names)
         checksums(publish, names, publish / 'SHA256SUMS')
         return

@@ -35,11 +35,52 @@ jobs:
       scope: ${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
     secrets: inherit
 
-  update:
+  release:
     needs: [changes, packages]
-    if: ${{ !inputs.macos_only && (needs.changes.outputs.scope == 'all' || needs.changes.outputs.scope == 'android') }}
-    uses: ./.github/workflows/reusable-publish-r2.yml
+    if: >-
+      !inputs.macos_only && github.repository == 'YumeYucca/YumeBox' &&
+      contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    permissions:
+      contents: write
+    concurrency:
+      group: nightly-release-${{ needs.changes.outputs.scope }}
+      cancel-in-progress: false
+    env:
+      YUME_VERSION: ${{ needs.packages.outputs.version }}
+      BUILD_SCOPE: ${{ needs.changes.outputs.scope }}
+      CHANNEL: nightly
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: 'YumeBox-*'
+          skip-decompress: true
+          merge-multiple: true
+          path: publish
+      - name: Check selected downloads and generate checksums
+        run: |
+          python3 scripts/release/assets.py release
+          python3 scripts/release/plan.py --links > release-notes.md
+          python3 scripts/release/ci_release_notes.py --mode commit >> release-notes.md
+          python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish an immutable Nightly without changing Latest
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/publish.sh
+
+  telegram:
+    needs: [changes, packages, release]
+    if: needs.changes.outputs.scope != 'pages' && needs.release.outputs.published == 'true'
+    uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
       channel: nightly
       version: ${{ needs.packages.outputs.version }}
+      scope: ${{ needs.changes.outputs.scope }}
     secrets: inherit

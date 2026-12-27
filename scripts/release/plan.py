@@ -5,26 +5,29 @@ import os
 from pathlib import Path
 import sys
 
-from assets import SIGNATURE_FILES, check_files, digest, release_files, release_groups
+from assets import check_files, digest, release_files, release_groups, release_tag, verification_files
 from version import current
 
 
-def report(version, *, links=False):
-    tag = 'v' + version['name']
-    packages = release_groups(version)
-    packages['Checksums and key'] = SIGNATURE_FILES
+def report(version, *, links=False, scope='all'):
+    tag = release_tag(version, scope)
+    packages = release_groups(version, scope)
+    nightly = version.get('channel') == 'nightly'
+    packages['Checksums' if nightly else 'Checksums and key'] = verification_files(version)
     total = sum(map(len, packages.values()))
     repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
     url = f'https://github.com/{repo}/releases/download/{tag}'
     lines = [f"## {tag} · build {version['code']} · {total} assets", '']
     if version.get('channel') == 'prerelease':
         lines += ['Pre-release for testing. OpenWrt includes x86_64 and ARM64 on 24.10 and 25.12.', '']
+    if nightly:
+        lines += [f'Nightly · {scope} · experimental build. Only the packages listed below are included.', '']
     lines += ['| Platform | Files | Downloads |', '| --- | ---: | --- |']
     for platform, names in packages.items():
         if links and platform == 'OpenWrt feed':
             detail = f'[Installer]({url}/install.sh) · signed opkg and apk repositories'
         elif links:
-            labels = [name.removeprefix('YumeBox-').replace('-' + tag, '') for name in names]
+            labels = [name.removeprefix('YumeBox-').replace('-v' + version['name'], '') for name in names]
             if platform.startswith('OpenWrt '):
                 series = platform.split()[1]
                 labels = [label.removeprefix(f'wrt-{series}-').removesuffix('.tar.gz') for label in labels]
@@ -33,17 +36,19 @@ def report(version, *, links=False):
             detail = f'`{names[0]}`' + (' …' if len(names) > 1 else '')
         lines.append(f'| {platform} | {len(names)} | {detail} |')
     if links:
-        lines += ['', 'Windows EXE installs the app. ZIP is portable. macOS builds are ad-hoc signed and lack Apple notarization.',
-                  'Extract the Web ZIP at the root of a static site. OpenWrt archives already include the LuCI dashboard.',
-                  f'For OpenWrt, match both the release series and `DISTRIB_ARCH`. [Installation guide](https://github.com/{repo}/blob/{tag}/openwrt/README.md)']
+        if 'Windows' in packages:
+            lines += ['', 'Windows EXE installs the app. ZIP is portable. macOS builds are ad-hoc signed and lack Apple notarization.']
+        if 'Web' in packages:
+            lines += ['', 'Extract the Web ZIP at the root of a static site. OpenWrt archives already include the LuCI dashboard.',
+                      f'For OpenWrt, match both the release series and `DISTRIB_ARCH`. [Installation guide](https://github.com/{repo}/blob/{tag}/openwrt/README.md)']
     else:
         lines += ['', '<details><summary>All filenames</summary>', '', '```',
-                  *release_files(version), *SIGNATURE_FILES, '```', '', '</details>']
+                  *release_files(version, scope), *verification_files(version), '```', '', '</details>']
     return '\n'.join(lines) + '\n'
 
 
-def verify_draft(folder, version, uploaded):
-    names = release_files(version) + SIGNATURE_FILES
+def verify_draft(folder, version, uploaded, scope='all'):
+    names = release_files(version, scope) + verification_files(version)
     check_files(folder, names)
     expected = {name: 'sha256:' + digest(folder / name) for name in names}
     actual = {item['name']: item['digest'] for item in uploaded}
@@ -58,12 +63,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--links', action='store_true')
+    mode.add_argument('--tag', action='store_true')
     mode.add_argument('--verify-draft', action='store_true')
     mode.add_argument('--stdin', action='store_true', help='read the version JSON from scripts/version.py')
     args = parser.parse_args()
-    if args.verify_draft:
+    scope = os.environ.get('BUILD_SCOPE', 'all')
+    if args.tag:
+        print(release_tag(current(), scope))
+    elif args.verify_draft:
         uploaded = [json.loads(line) for line in sys.stdin]
-        size = verify_draft(Path('publish'), current(), uploaded)
+        size = verify_draft(Path('publish'), current(), uploaded, scope)
         print(f'Verified {len(uploaded)} assets, {size:,} bytes')
     else:
-        print(report(json.load(sys.stdin) if args.stdin else current(), links=args.links))
+        print(report(json.load(sys.stdin) if args.stdin else current(), links=args.links, scope=scope))

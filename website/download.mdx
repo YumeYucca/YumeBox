@@ -1,7 +1,7 @@
 ---
 title: 下载 Android、Windows、macOS 和 Linux 版
 sidebarTitle: 下载
-description: 下载 YumeBox 安卓稳定版 APK，适用于 Android 13 及以上的 ARM64 设备。Windows、macOS 和 Linux 桌面预览版可从 GitHub Actions 的 Nightly 构建获取。
+description: 从 GitHub Releases 下载适用于 Android、Windows、macOS 和 Linux 的 YumeBox 稳定版和 Nightly 构建。
 keywords: ["YumeBox", "Android APK", "Windows", "macOS", "Linux", "Nightly"]
 "og:title": 下载 YumeBox
 "og:locale": zh_CN
@@ -15,7 +15,7 @@ import { YumeDownload } from "/snippets/YumeDownload.jsx";
   locale="zh-Hans"
   copy={{
     heading: "下载 YumeBox",
-    lead: "Android 稳定版可直接从 GitHub Releases 获取。下载桌面预览版，请登录 GitHub，在成功的 Nightly 构建中打开 Artifacts。",
+    lead: "安装包统一在 GitHub Releases 发布。若最新稳定版没有你的平台，请在 Nightly 中选择包含该平台的构建。",
     releases: "版本记录",
     yours: "当前系统",
     stable: "稳定版",
@@ -23,6 +23,5 @@ import { YumeDownload } from "/snippets/YumeDownload.jsx";
     windows: "支持 x64 和 ARM64。可选安装程序或免安装的便携版 ZIP。",
     macos: "Apple 芯片选 arm64，Intel 选 amd64。提供 DMG、PKG 和 ZIP。",
     linux: "支持 x64 和 ARM64。提供 DEB、RPM、AppImage 和 tar.gz，需要 GTK 4.14+ 和 WebKitGTK 6.0。",
-    mirror: "Android 备用下载",
   }}
 />

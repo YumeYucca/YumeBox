@@ -9,12 +9,13 @@ import urllib.request
 from html import escape
 from pathlib import Path
 
-from assets import check_files, groups
+from assets import check_files, groups, release_tag
 
 
 def preview(version, channel, include_android):
     photo = Path('website/images/brand/project-preview.webp').resolve(strict=True)
-    run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    tag = release_tag(version, os.environ['BUILD_SCOPE'])
+    run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}"
     run = escape(run)
     if channel == 'nightly':
         lines = ['<b>YumeBox Nightly</b>', '', '⚠️ Nightly builds may be unstable. Use with caution.']
@@ -22,7 +23,7 @@ def preview(version, channel, include_android):
         lines = [f"<b>YumeBox {escape(version['name'])} ({version['code']})</b>"]
     lines.extend([
         '',
-        '<b>GitHub Actions</b>',
+        '<b>GitHub Release</b>',
         f'<a href="{run}">{run}</a>',
     ])
     if include_android:
@@ -32,7 +33,7 @@ def preview(version, channel, include_android):
 
 def deliveries(directory, version, scope):
     packages = groups(version)
-    # Keep one desktop download per architecture. Other formats remain available in Actions.
+    # Keep one desktop download per architecture. Other formats remain on the release.
     desktop = [
         name
         for platform, suffix in (('Windows', '.exe'), ('Linux', '.AppImage'), ('macOS', '.dmg'))

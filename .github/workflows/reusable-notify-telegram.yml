@@ -17,7 +17,12 @@ permissions:
   contents: read
 
 jobs:
+  bot-api:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
+
   notify:
+    needs: bot-api
     name: Send
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04

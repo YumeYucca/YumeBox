@@ -8,8 +8,6 @@ import subprocess
 ANDROID_FILES = {
     '.github/workflows/reusable-build-apk-only.yml',
     '.github/workflows/reusable-build-native-abi.yml',
-    '.github/workflows/reusable-publish-r2.yml',
-    'scripts/release/publish_r2.py',
 }
 DESKTOP_FILES = {
     '.github/workflows/reusable-distribution.yml',

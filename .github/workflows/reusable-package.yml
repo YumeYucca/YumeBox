@@ -365,24 +365,3 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       channel: ${{ inputs.channel }}
     secrets: inherit
-
-  bot-api:
-    name: Telegram
-    if: inputs.scope != 'pages' && (inputs.channel == 'nightly' || inputs.channel == 'stable') && github.event_name != 'pull_request'
-    needs: plan
-    uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
-
-  telegram:
-    name: Telegram
-    if: >-
-      !cancelled() && inputs.channel == 'nightly' && github.event_name != 'pull_request' &&
-      needs.bot-api.result == 'success' &&
-      (inputs.scope == 'desktop' || needs.android.result == 'success') &&
-      (inputs.scope == 'android' || (needs.desktop.result == 'success' && needs.macos.result == 'success'))
-    needs: [plan, bot-api, android, desktop, macos]
-    uses: ./.github/workflows/reusable-notify-telegram.yml
-    with:
-      channel: ${{ inputs.channel }}
-      version: ${{ needs.plan.outputs.version }}
-      scope: ${{ inputs.scope }}
-    secrets: inherit

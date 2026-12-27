@@ -91,15 +91,6 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v5.0.1
 
-  update:
-    if: inputs.channel == 'stable'
-    needs: [packages, release]
-    uses: ./.github/workflows/reusable-publish-r2.yml
-    with:
-      channel: stable
-      version: ${{ needs.packages.outputs.version }}
-    secrets: inherit
-
   telegram:
     if: inputs.channel == 'stable'
     needs: [packages, release]
