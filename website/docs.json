@@ -155,6 +155,11 @@
 								"pages": ["PUT /debug/gc", "GET /debug/pprof"]
 							}
 						]
+					},
+					{
+						"tab": "下载",
+						"icon": "download",
+						"href": "/download"
 					}
 				]
 			},
@@ -169,8 +174,7 @@
 				"navbar": {
 					"links": [
 						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
-						{ "label": "Feedback", "href": "https://github.com/YumeYucca/YumeBox/issues" },
-						{ "label": "Download", "href": "/en/download" }
+						{ "label": "Feedback", "href": "https://github.com/YumeYucca/YumeBox/issues" }
 					]
 				},
 				"tabs": [
@@ -307,6 +311,11 @@
 								"pages": ["PUT /debug/gc", "GET /debug/pprof"]
 							}
 						]
+					},
+					{
+						"tab": "Download",
+						"icon": "download",
+						"href": "/en/download"
 					}
 				]
 			},
@@ -320,8 +329,7 @@
 				"navbar": {
 					"links": [
 						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
-						{ "label": "フィードバック", "href": "https://github.com/YumeYucca/YumeBox/issues" },
-						{ "label": "ダウンロード", "href": "/ja/download" }
+						{ "label": "フィードバック", "href": "https://github.com/YumeYucca/YumeBox/issues" }
 					]
 				},
 				"tabs": [
@@ -359,6 +367,11 @@
 								]
 							}
 						]
+					},
+					{
+						"tab": "ダウンロード",
+						"icon": "download",
+						"href": "/ja/download"
 					}
 				]
 			},
@@ -372,8 +385,7 @@
 				"navbar": {
 					"links": [
 						{ "label": "GitHub", "href": "https://github.com/YumeYucca/YumeBox" },
-						{ "label": "Обратная связь", "href": "https://github.com/YumeYucca/YumeBox/issues" },
-						{ "label": "Скачать", "href": "/ru/download" }
+						{ "label": "Обратная связь", "href": "https://github.com/YumeYucca/YumeBox/issues" }
 					]
 				},
 				"tabs": [
@@ -411,6 +423,11 @@
 								]
 							}
 						]
+					},
+					{
+						"tab": "Скачать",
+						"icon": "download",
+						"href": "/ru/download"
 					}
 				]
 			}
@@ -429,10 +446,6 @@
 			{
 				"label": "反馈",
 				"href": "https://github.com/YumeYucca/YumeBox/issues"
-			},
-			{
-				"label": "下载",
-				"href": "/download"
 			}
 		]
 	},
