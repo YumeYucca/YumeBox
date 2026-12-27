@@ -16,6 +16,7 @@ NIGHTLY_NOTES = (
     "Don't waste time digging through release assets. The "
     '[Nightly download page](https://yumebox.yumeyuka.moe/en/download?channel=nightly) '
     'automatically recommends the right installer for your device.'
+    '\n\nNightly builds may be unstable. Use with caution.'
 )
 
 
