@@ -78,6 +78,51 @@ func TestSourceBytesSurviveCompilation(t *testing.T) {
 	}
 }
 
+func TestProfileOverrideChainWithSelectedMihomo(t *testing.T) {
+	assets := os.Getenv("YUMEBOX_TEST_CORE_DIR")
+	if assets == "" {
+		t.Skip("set YUMEBOX_TEST_CORE_DIR to packaged core and override tools")
+	}
+	c := New(t.TempDir(), assets)
+	profile := model.Profile{
+		ID:      "274db24c-0937-4c9d-9337-e68750d97fb3",
+		Content: []byte("mode: direct\nrules: ['MATCH,DIRECT']\n"),
+	}
+	settings := model.Defaults()
+	settings.Network = model.CoreOnly
+	settings.DefaultOverride = "mode: global\n"
+	var library *model.OverrideLibrary
+	library = library.WithFiles(
+		model.OverrideFile{ID: "yaml", Ext: "yaml", Content: "mode: direct\n"},
+		model.OverrideFile{ID: "js", Ext: "js", Content: "async function main(profile) { await Promise.resolve(); profile.mode = profile.mode === 'direct' ? 'rule' : 'global'; return profile; }"},
+		model.OverrideFile{ID: "disabled", Ext: "js", Content: "throw new Error('disabled entry ran')"},
+	)
+	chain := []model.OverrideBinding{
+		{ID: "builtin-add-direct-rules", Enabled: true},
+		{ID: "yaml", Enabled: true},
+		{ID: "disabled"},
+		{ID: "js", Enabled: true},
+	}
+	settings.OverrideLibrary = library.WithBindings(profile.ID, chain)
+	spec, err := c.Compile(t.Context(), profile, "", settings, nil)
+	if err != nil || !strings.Contains(string(spec.Config), "mode: rule") ||
+		strings.Count(string(spec.Config), "DIRECT") <= 1 {
+		t.Fatalf("ordered built-in/YAML/JS compilation = %v\n%s", err, spec.Config)
+	}
+	chain[1], chain[3] = chain[3], chain[1]
+	settings.OverrideLibrary = library.WithBindings(profile.ID, chain)
+	spec, err = c.Compile(t.Context(), profile, "", settings, nil)
+	if err != nil || !strings.Contains(string(spec.Config), "mode: direct") {
+		t.Fatalf("reordered compilation = %v\n%s", err, spec.Config)
+	}
+	settings.OverrideLibrary = settings.OverrideLibrary.WithFiles(model.OverrideFile{
+		ID: "yaml", Ext: "yaml", Content: "mode: invalid\n",
+	})
+	if _, err := c.Compile(t.Context(), profile, "", settings, nil); err == nil {
+		t.Fatal("selected Mihomo accepted an invalid override result")
+	}
+}
+
 func TestAgePassesDecryptedYAMLWithoutReencoding(t *testing.T) {
 	id, err := age.GenerateX25519Identity()
 	if err != nil {

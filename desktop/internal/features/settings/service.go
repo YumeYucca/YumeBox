@@ -95,6 +95,7 @@ func (s *Service) Save(ctx context.Context, revision uint64, next model.Settings
 		return err
 	}
 	next.Network, next.RoutingMode = s.saved.Network, s.saved.RoutingMode
+	next.OverrideLibrary = s.saved.OverrideLibrary
 	if next.OpenAtLogin == s.login {
 		if err := s.commit(next); err != nil {
 			return err
@@ -134,4 +135,8 @@ func (s *Service) DisableTun() error {
 
 func (s *Service) SaveRoutingMode(mode string) error {
 	return s.updateRuntime(func(next *model.Settings) { next.RoutingMode = mode })
+}
+
+func (s *Service) SaveOverrideLibrary(library *model.OverrideLibrary) error {
+	return s.updateRuntime(func(next *model.Settings) { next.OverrideLibrary = library })
 }

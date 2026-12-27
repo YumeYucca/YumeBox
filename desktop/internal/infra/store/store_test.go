@@ -21,10 +21,44 @@ import (
 	"crypto/sha256"
 	"net/url"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
+
+func TestOverrideLibraryRoundTripsAcrossRestart(t *testing.T) {
+	root := t.TempDir()
+	db, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := model.Defaults()
+	next := before
+	next.DefaultOverride = "mode: rule"
+	next.OverrideLibrary = next.OverrideLibrary.WithFiles(model.OverrideFile{
+		ID: "script", Name: "fixture.js", Ext: "js", Content: "function main(p) { return p }",
+	}).WithBindings("profile", []model.OverrideBinding{
+		{ID: "script", Enabled: true}, {ID: "builtin-add-direct-rules"},
+	})
+	if err := db.SaveSettings(before, next); err != nil {
+		_ = db.Close()
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	persisted, err := db.LoadSettings()
+	if err != nil || persisted.DefaultOverride != next.DefaultOverride ||
+		!reflect.DeepEqual(persisted.OverrideLibrary, next.OverrideLibrary) {
+		t.Fatalf("override library or global default changed on reload: %+v, %v", persisted.OverrideLibrary, err)
+	}
+}
 
 func TestStoreOpenBusyTimeoutAndUpsert(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data #1 with spaces")

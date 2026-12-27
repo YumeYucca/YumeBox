@@ -89,6 +89,7 @@ type Overrides struct {
 type Settings struct {
 	Overrides       Overrides
 	DefaultOverride string
+	OverrideLibrary *OverrideLibrary
 	Tunnel          TunnelSettings
 	Proxy           SystemProxySettings
 	Appearance

@@ -40,6 +40,7 @@ func OverrideCode(pal *dashboard.Palette, title string, doc *editor.State) {
 }
 
 func (a *workspace) overridePage(pal *dashboard.Palette) {
+	a.overrideLibraryPage(pal)
 	doc := dashboard.Document(a.cfg.Peek().DefaultOverride, "override.yaml")
 	OverrideEditor(pal, a.tr, doc, "保存后自动应用到本地配置。", a.blocked(runtimeChange), func(patch string) {
 		if err := override.ValidateNativePatch(patch); err != nil {

@@ -82,7 +82,7 @@ fn compile_request_unlocked(
     let source_yaml = String::from_utf8(source_bytes)
         .map_err(|err| format!("source yaml is not utf-8: {err}"))?;
     let loaded = load_overrides(&request.overrides, false)?;
-    let (final_yaml, warnings) = render_yaml(source_yaml, &loaded.items, loaded.warnings)?;
+    let (final_yaml, warnings) = render_yaml(source_yaml, &loaded.items, loaded.warnings, false)?;
     let fingerprint = fingerprint_for(request.profile_uuid.as_bytes(), final_yaml.as_bytes());
 
     if write_output {
@@ -107,19 +107,27 @@ fn compile_request_unlocked(
 pub fn compile_content(
     source: String,
     overrides: &[LoadedOverride],
+    sensitive: bool,
 ) -> Result<(String, Vec<String>), String> {
-    with_compile_lock(|| render_yaml(source, overrides, Vec::new()))
+    with_compile_lock(|| render_yaml(source, overrides, Vec::new(), sensitive)).map_err(|err| {
+        if sensitive {
+            "compile overrides failed for encrypted profile".to_string()
+        } else {
+            err
+        }
+    })
 }
 
 fn render_yaml(
     source: String,
     overrides: &[LoadedOverride],
     mut warnings: Vec<String>,
+    sensitive: bool,
 ) -> Result<(String, Vec<String>), String> {
     if overrides.is_empty() {
         return Ok((source, warnings));
     }
-    let compiled = compile_root_from_source(source, overrides, false)?;
+    let compiled = compile_root_from_source(source, overrides, sensitive)?;
     warnings.extend(compiled.warnings);
     let yaml =
         normalize::encode_root(compiled.root).map_err(|err| format!("encode final yaml: {err}"))?;

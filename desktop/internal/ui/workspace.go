@@ -98,6 +98,9 @@ type workspace struct {
 	resourceQuery        *Signal[string]
 	providerItems        *Signal[providerList]
 	profileDialogOpen    *Signal[bool]
+	overrideDialogOpen   *Signal[bool]
+	overrideDraft        *Signal[*overrideBindingDraft]
+	overrideAssets       string
 	controllerGen        uint64
 	scrolls              pageScrolls
 	settings             settingsWindowState
@@ -301,6 +304,9 @@ func openWorkspace(db ports.Store, assets string) (*workspace, error) {
 	a.lastNetwork = lastNetwork
 	a.form = NewSignal[*draft](nil)
 	a.profileDialogOpen = NewSignal(false)
+	a.overrideDialogOpen = NewSignal(false)
+	a.overrideDraft = NewSignal[*overrideBindingDraft](nil)
+	a.overrideAssets = assets
 	a.kernelList = NewSignalFunc([]model.KernelInfo(nil), slices.Equal)
 	a.kernelProgress = NewSignal(kernelDownloadState{})
 	a.subscriptionURL = NewSignal("")
