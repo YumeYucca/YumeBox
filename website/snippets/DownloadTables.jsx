@@ -1,15 +1,17 @@
-export const DownloadTables = ({ catalog, copy, platforms, back, installGuide, openwrtGuide }) => {
-  const loading = catalog === undefined;
-  const failed = catalog?.error;
-  const [initialHash, setInitialHash] = useState(null);
+export const DownloadTables = ({ stable, nightly, preferNightly, copy, platforms, stableBack, nightlyBack, installGuide, openwrtGuide }) => {
+  const [fragment, setFragment] = useState("");
+  const initialChannel = preferNightly ? "nightly" : "stable";
+  const initialCatalog = preferNightly ? nightly : stable;
 
-  // Read the fragment before mounting Tabs; catalog updates should not reset the active platform.
   useEffect(() => {
-    setInitialHash(window.location.hash.slice(1));
+    setFragment(window.location.hash.slice(1));
   }, []);
 
-  const linkedPlatform = initialHash?.startsWith("wrt-") ? "openwrt" : initialHash;
-  const platformIndex = Math.max(0, platforms.findIndex(({ os }) => os === linkedPlatform));
+  useEffect(() => {
+    if (initialCatalog?.packages && fragment) {
+      document.getElementById(initialChannel + "-" + fragment)?.scrollIntoView();
+    }
+  }, [initialCatalog, initialChannel, fragment]);
 
   function packageName(os, { arch, format }) {
     if (os === "openwrt") return arch;
@@ -43,8 +45,7 @@ export const DownloadTables = ({ catalog, copy, platforms, back, installGuide, o
     );
   }
 
-  function platformTables(os, name) {
-    if (loading) return null;
+  function platformTables(channel, catalog, os, name) {
     const rows = catalog.packages[os];
     if (!rows?.length) return <p>{copy.unavailable}</p>;
     if (os !== "openwrt") return packageTable(os, name, rows);
@@ -56,36 +57,39 @@ export const DownloadTables = ({ catalog, copy, platforms, back, installGuide, o
     }
 
     const series = [...groups.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    const linkedIndex = series.findIndex(firmware => "wrt-" + firmware === initialHash);
-    const defaultIndex = Math.max(0, series.findLastIndex(firmware => firmware !== "SNAPSHOT"));
+    return series.map(firmware => (
+      <div key={firmware}>
+        <h3 id={channel + "-wrt-" + firmware}>{firmware}</h3>
+        {packageTable(os, name + " " + firmware, groups.get(firmware))}
+      </div>
+    ));
+  }
+
+  function channelContent(channel, catalog, back) {
     return (
-      <Tabs className="yb-catalog-tabs" sync={false} defaultTabIndex={linkedIndex === -1 ? defaultIndex : linkedIndex}>
-        {series.map(firmware => (
-          <Tab key={firmware} title={firmware} id={"wrt-" + firmware}>
-            {packageTable(os, name + " " + firmware, groups.get(firmware))}
-          </Tab>
+      <div aria-busy={catalog === undefined}>
+        <div className="yb-catalog-links">
+          <a href={back}>{copy.auto}</a>
+          <a href={installGuide}>{copy.guide}</a>
+        </div>
+        {catalog?.error && <p role="alert">{copy.catalogError}</p>}
+        {catalog?.packages && platforms.map(({ os, name }) => (
+          <section key={os}>
+            <h2 id={channel + "-" + os}>{name}</h2>
+            <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
+            {platformTables(channel, catalog, os, name)}
+          </section>
         ))}
-      </Tabs>
+      </div>
     );
   }
 
   return (
-    <div className="yb-catalog" aria-busy={loading}>
-      <div className="yb-catalog-links">
-        <a href={back}>{copy.auto}</a>
-        <a href={installGuide}>{copy.guide}</a>
-      </div>
-      {failed && <p role="alert">{copy.catalogError}</p>}
-      {!failed && initialHash !== null && (
-        <Tabs className="yb-catalog-tabs" sync={false} defaultTabIndex={platformIndex}>
-          {platforms.map(({ os, name }) => (
-            <Tab key={os} title={name} id={os}>
-              <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
-              {platformTables(os, name)}
-            </Tab>
-          ))}
-        </Tabs>
-      )}
+    <div className="yb-catalog">
+      <Tabs className="yb-catalog-tabs" sync={false} defaultTabIndex={preferNightly ? 1 : 0}>
+        <Tab title={copy.stable} id="stable">{channelContent("stable", stable, stableBack)}</Tab>
+        <Tab title={copy.nightly} id="nightly">{channelContent("nightly", nightly, nightlyBack)}</Tab>
+      </Tabs>
     </div>
   );
 };
