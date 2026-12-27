@@ -95,9 +95,13 @@ func TestRouterUsesLocalService(t *testing.T) {
 	}))
 	defer server.Close()
 	var actions []string
-	host := &Router{Endpoint: server.URL, Token: "test", Call: func(action string, _ Settings, done func(*RouterStatus, bool)) {
+	host := &Router{Endpoint: server.URL, Token: "test", Call: func(action string, draft Settings, done func(*RouterStatus, bool)) {
 		actions = append(actions, action)
-		done(&RouterStatus{Configured: true, Writable: true, Running: action == "start", Settings: Settings{Tun: "auto", LAN: "auto"}}, false)
+		if action == "proxy" && draft.ProxyEnabled != "0" {
+			t.Errorf("expected pause, got %q", draft.ProxyEnabled)
+		}
+		done(&RouterStatus{Configured: true, Writable: true, Running: action == "start" || action == "proxy",
+			ProxyActive: action == "start", Settings: Settings{Tun: "auto", LAN: "auto", Inbounds: Inbounds{TCPMode: "tproxy", UDPMode: "tproxy"}}}, false)
 	}}
 	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 768)
 	defer v.Close()
@@ -148,9 +152,11 @@ func TestRouterUsesLocalService(t *testing.T) {
 	}
 	panelClick(t, v, "首页")
 	awaitPanelText(t, v, "停止")
+	panelClick(t, v, "透明代理")
+	awaitPanelText(t, v, "停止")
 	panelClick(t, v, "停止")
 	awaitPanelText(t, v, "启动")
-	if fmt.Sprint(actions) != "[status start stop]" {
+	if fmt.Sprint(actions) != "[status start proxy stop]" {
 		t.Fatal(actions)
 	}
 }
@@ -167,12 +173,12 @@ func TestRouterTunnelSettings(t *testing.T) {
 		}
 		done(&RouterStatus{Configured: true, Writable: true, Settings: current}, false)
 	}}
-	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 960)
+	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1024, 2000)
 	defer v.Close()
 	awaitPanelText(t, v, "启动")
 	panelClick(t, v, "首页")
 	panelClick(t, v, "设置")
-	for _, label := range []string{"透明代理", "TUN 参数", "协议栈", "网卡名称", "MTU", "路由与 DNS", "严格路由", "DNS 劫持", "排除路由", "局域网与端口"} {
+	for _, label := range []string{"透明代理", "TCP 模式", "UDP 模式", "透明代理范围", "TUN 虚拟网卡", "TUN 参数", "协议栈", "网卡名称", "MTU", "TUN 路由与 DNS", "严格路由", "DNS 劫持", "排除路由", "手动代理入站"} {
 		awaitPanelText(t, v, label)
 	}
 	panelClick(t, v, "保存并应用")
@@ -200,7 +206,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 	for _, width := range []float32{320, 369, 390, 412} {
 		v.Resize(width, 844)
 		v.Advance(time.Second)
-		for _, label := range []string{"透明代理", "TUN 参数", "MTU", "严格路由", "DNS 劫持", "排除路由", "局域网与端口", "保存并应用"} {
+		for _, label := range []string{"透明代理", "TUN 参数", "MTU", "严格路由", "DNS 劫持", "排除路由", "手动代理入站", "保存并应用"} {
 			box, ok := v.Find(label)
 			if !ok || box.X < 0 || box.X+box.W > width {
 				t.Fatalf("width %v, %s bounds %+v, found %v", width, label, box, ok)
@@ -210,7 +216,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 	// Find returns the first label, which can fit even when its field wraps.
 	// Use a tall viewport so the accessibility tree includes every control.
 	for _, width := range []float32{320, 369, 390, 412, 499, 500, 1024, 1440} {
-		v.Resize(width, 1200)
+		v.Resize(width, 2100)
 		v.Advance(time.Second)
 		var x, right float64
 		count := 0
@@ -219,7 +225,9 @@ func TestRouterTunnelSettings(t *testing.T) {
 				continue
 			}
 			switch node.Label {
-			case "虚拟网卡 (TUN)", "协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由", "允许局域网连接", "混合端口":
+			case "启用透明代理", "虚拟网卡 (TUN)", "自动路由", "协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由",
+				"局域网访问", "混合端口", "HTTP 端口", "SOCKS 端口", "TCP 模式", "UDP 模式", "TProxy 端口", "Redirect 端口",
+				"路由器本机", "局域网设备", "IPv4", "IPv6":
 				label, _ := v.Find(node.Label)
 				b := node.Bounds
 				if count == 0 {
@@ -232,7 +240,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 				count++
 			}
 		}
-		if count != 9 {
+		if count != 21 {
 			t.Fatalf("width %v: found %d network fields", width, count)
 		}
 	}

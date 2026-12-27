@@ -1,0 +1,64 @@
+// This file is part of YumeBox.
+//
+// YumeBox is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// Copyright (c)  YumeYucca 2025 - Present
+
+package pages
+
+import "testing"
+
+func TestTransparentInbounds(t *testing.T) {
+	f := newInbounds()
+	s := Settings{Tun: "auto", LAN: "auto"}
+	if problem := f.read(&s); problem != "" || s.TCPMode != "off" || s.UDPMode != "off" || s.TunRoute != "auto" ||
+		s.TProxyPort+s.RedirPort+s.HTTPPort+s.SocksPort+s.Port != "" {
+		t.Fatalf("unexpected default overrides: %+v, %s", s, problem)
+	}
+	f.enabled.Set("1")
+	if f.read(&s) == "" {
+		t.Fatal("accepted empty protocols")
+	}
+	f.tcp.Set("tproxy")
+	f.udp.Set("tproxy")
+	s.Tun, s.LAN = "0", "0"
+	if problem := f.read(&s); problem != "" || s.TProxyPort != "" || s.Tun != "0" || s.LAN != "0" {
+		t.Fatalf("transparent mode requires unrelated listeners: %+v, %s", s, problem)
+	}
+	f.tproxy.Set(" 7892 ")
+	f.http.Set("7892")
+	if f.read(&s) == "" {
+		t.Fatal("accepted duplicate ports")
+	}
+	f.http.Set("65536")
+	if f.read(&s) == "" {
+		t.Fatal("accepted invalid port")
+	}
+	f.http.Set("")
+	f.clients.Set("0")
+	f.local.Set("0")
+	if f.read(&s) == "" {
+		t.Fatal("accepted empty scope")
+	}
+	f.clients.Set("1")
+	s.Tun = "1"
+	f.route.Set("1")
+	if f.read(&s) == "" {
+		t.Fatal("accepted double interception")
+	}
+	f.route.Set("0")
+	if problem := f.read(&s); problem != "" || s.TProxyPort != "7892" {
+		t.Fatal(problem)
+	}
+}

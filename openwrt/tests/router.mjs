@@ -106,6 +106,45 @@ const options = {
 	strictRoute: '0', dnsHijack: 'any:53,tcp://any:53', routeExclude: '10.0.0.0/8,fc00::/7'
 };
 
+const intercept = {
+	proxyEnabled: '1',
+	tun: '0', tunRoute: 'auto', allowLAN: '0', port: '', tcpMode: 'tproxy', udpMode: 'tproxy',
+	lanProxy: '1', routerProxy: '0', ipv4Proxy: '1', ipv6Proxy: 'auto',
+	httpPort: '', socksPort: '', tproxyPort: '', redirPort: ''
+};
+
+test('TProxy works without TUN or opening manual proxy ports and clears overrides', async () => {
+	const { call, values } = fixture();
+	await call('start');
+	const active = await call('save', intercept);
+	assert.equal(active.proxyActive, true);
+	assert.equal(active.tunActive, false);
+	for (const [key, expected] of Object.entries(intercept))
+		assert.equal(active[key], expected);
+	await assert.rejects(call('tun', {tun: '1'}), /YB_TUN_CONFLICT/);
+	assert.equal(values.tun_enabled, '0');
+	assert.equal((await call('proxy', {proxyEnabled: '0', tproxyPort: '9999'})).proxyActive, false);
+	assert.equal(values.tproxy_port, '');
+	assert.equal(values.udp_mode, 'tproxy');
+	assert.equal((await call('proxy', {proxyEnabled: '1'})).proxyActive, true);
+	await call('save', {...intercept, tcpMode:'redirect', redirPort:'7891', tproxyPort:'7892'});
+	assert.equal(values.redir_port, '7891');
+	await call('save', intercept);
+	assert.equal(values.redir_port, '');
+	assert.equal(values.tproxy_port, '');
+});
+
+test('failed firewall verification rolls back both protocols and all inbound fields', async () => {
+	const { call, values } = fixture({routing:false});
+	await call('start');
+	await assert.rejects(call('save', {...intercept, tproxyPort:'7892', httpPort:'8080'}), /not ready/);
+	assert.equal(values.tcp_mode, 'off');
+	assert.equal(values.udp_mode, 'off');
+	assert.equal(values.tproxy_port, '');
+	assert.equal(values.http_port, '');
+	assert.equal(values.allow_lan, 'auto');
+});
+
 test('TUN options round-trip and only explicit saves change them', async () => {
 	const { call, values } = fixture();
 	const result = await call('save', options);

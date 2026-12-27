@@ -67,10 +67,14 @@ async function profileAction(action, settings) {
 		const { values } = await get(service, 'main');
 		if (values.enabled === '1') {
 			await reload('reload');
-			await waitForService(true, values.tun_enabled);
+			await waitForService(true, values.tun_enabled, values);
 		}
 	}
 	return state();
+}
+
+function intercepts(values) {
+	return values.proxy_enabled === '1' && (['redirect', 'tproxy'].includes(values.tcp_mode) || values.udp_mode === 'tproxy');
 }
 
 // A desktop profile may create the device without installing OpenWrt forwarding rules.
@@ -87,10 +91,18 @@ async function state() {
 	const running = !!config;
 	const tun = values.tun_enabled || 'auto';
 	return {
-		tunActive: await tunRouting(config?.tun, tun).catch(() => false),
+		tunActive: await tunRouting(config?.tun, tun === '1' && values.tun_route === 'auto' ? 'auto' : tun).catch(() => false),
+		proxyActive: running && intercepts(values) && await api('/routing').then(v => v.ready).catch(() => false),
+		proxyEnabled: values.proxy_enabled || '0',
 		writable: !!L.hasViewPermission(), running,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
 		tun, allowLAN: values.allow_lan || 'auto', port: values.mixed_port || '',
+		tunRoute: values.tun_route || (tun === '1' ? '1' : 'auto'), storedRoute: values.tun_route || '',
+		tcpMode: values.tcp_mode || 'off', udpMode: values.udp_mode || 'off',
+		routerProxy: values.router_proxy || '1', lanProxy: values.lan_proxy || '1',
+		ipv4Proxy: values.ipv4_proxy || '1', ipv6Proxy: values.ipv6_proxy || 'auto',
+		httpPort: values.http_port || '', socksPort: values.socks_port || '',
+		redirPort: values.redir_port || '', tproxyPort: values.tproxy_port || '',
 		stack: values.tun_stack || 'auto', device: values.tun_device || '', mtu: values.tun_mtu || '',
 		strictRoute: values.tun_strict_route || 'auto', dnsHijack: values.tun_dns_hijack || '',
 		routeExclude: values.tun_route_exclude || ''
@@ -99,6 +111,17 @@ async function state() {
 
 function networkValues(settings, includeTunnel) {
 	const values = { tun_enabled: settings.tun, allow_lan: settings.allowLAN, mixed_port: settings.port };
+	// An older cached panel cannot edit the new fields.
+	if (settings.tcpMode != null)
+		Object.assign(values, {
+			proxy_enabled: settings.proxyEnabled,
+			tcp_mode: settings.tcpMode, udp_mode: settings.udpMode,
+			router_proxy: settings.routerProxy, lan_proxy: settings.lanProxy,
+			ipv4_proxy: settings.ipv4Proxy, ipv6_proxy: settings.ipv6Proxy,
+			http_port: settings.httpPort, socks_port: settings.socksPort,
+			redir_port: settings.redirPort, tproxy_port: settings.tproxyPort,
+			tun_route: settings.tunRoute
+		});
 	if (includeTunnel)
 		Object.assign(values, {
 			tun_stack: settings.stack, tun_device: settings.device, tun_mtu: settings.mtu,
@@ -110,8 +133,10 @@ function networkValues(settings, includeTunnel) {
 
 async function reload(action) {
 	const result = await fs.exec('/etc/init.d/yumebox', [ action ]);
-	if (result.code !== 0)
-		throw new Error('Service action failed');
+	if (result.code !== 0) {
+		const reason = (result.stderr || '').match(/YB_[A-Z_]+/);
+		throw new Error(reason ? reason[0] : 'Service action failed');
+	}
 }
 
 // A live TUN from the previous instance can still answer during a settings change.
@@ -125,7 +150,7 @@ function matchesTunnel(active, saved) {
 async function waitForService(enabled, tun, saved = {}) {
 	// Poll quickly on normal reloads and allow slow routers time to create
 	// the device, load providers and apply fw4 rules on a cold start.
-	const attempts = enabled && tun === '1' ? 48 : 24;
+	const attempts = enabled && (tun === '1' || intercepts(saved)) ? 48 : 24;
 	for (let i = 0; i < attempts; i++) {
 		await new Promise(resolve => setTimeout(resolve, i < 24 ? 250 : 1000));
 		const services = await list(service);
@@ -134,10 +159,15 @@ async function waitForService(enabled, tun, saved = {}) {
 		if (enabled) {
 			try {
 				await api('/version');
+				if (intercepts(saved) && !(await api('/routing')).ready)
+					continue;
 				// procd can still be serving the previous instance during a reload.
 				if (tun === '1' || tun === '0') {
 					const config = await api('/configs');
-					const applied = tun === '1' ? await tunRouting(config.tun, tun) : config.tun?.enable === false;
+					const applied = tun === '0' ? config.tun?.enable === false
+						: saved.tun_route === 'auto' ? config.tun?.enable
+						: saved.tun_route === '0' ? config.tun?.enable && !config.tun['auto-route'] && !config.tun['auto-redirect']
+						: await tunRouting(config.tun, tun);
 					if (!applied || (tun === '1' && !matchesTunnel(config.tun, saved)))
 						continue;
 				}
@@ -157,21 +187,28 @@ async function router(action, settings) {
 	if (['upload', 'subscribe', 'update', 'select', 'delete', 'details', 'edit', 'read', 'save_file'].includes(action))
 		return profileAction(action, settings);
 	const before = await state();
-	if (!['start', 'stop', 'save', 'tun'].includes(action))
+	if (!['start', 'stop', 'save', 'tun', 'proxy'].includes(action))
 		throw new Error('Unknown action');
 
 	// Power controls must not save an unfinished subscription or network edit.
 	const enabled = action === 'start' || (action !== 'stop' && before.enabled);
 	const includeTunnel = action === 'save' && settings.tun === '1' && settings.stack != null;
-	const values = action === 'tun' ? { tun_enabled: settings.tun } : action === 'save'
+	if (action === 'tun' && settings.tun === '1' && before.proxyEnabled === '1')
+		throw new Error('YB_TUN_CONFLICT');
+	if (action === 'proxy' && (!['0', '1'].includes(settings.proxyEnabled) ||
+		(before.tcpMode === 'off' && before.udpMode === 'off')))
+		throw new Error('Invalid interception control');
+	const values = action === 'proxy' ? { proxy_enabled: settings.proxyEnabled }
+		: action === 'tun' ? { tun_enabled: settings.tun, tun_route: '1' } : action === 'save'
 		? networkValues(settings, includeTunnel) : { enabled: enabled ? '1' : '0' };
 	await set(service, 'main', values);
 	await commit(service);
 	try {
 		await reload('reload');
-		await waitForService(enabled, values.tun_enabled ?? before.tun, values);
+		await waitForService(enabled, values.tun_enabled ?? before.tun, { ...networkValues(before, false), ...values });
 	} catch (err) {
-		const restore = action === 'tun' ? { tun_enabled: before.tun } : action === 'save'
+		const restore = action === 'proxy' ? { proxy_enabled: before.proxyEnabled }
+			: action === 'tun' ? { tun_enabled: before.tun, tun_route: before.storedRoute } : action === 'save'
 			? networkValues(before, includeTunnel) : { enabled: before.enabled ? '1' : '0' };
 		await set(service, 'main', restore);
 		await commit(service);

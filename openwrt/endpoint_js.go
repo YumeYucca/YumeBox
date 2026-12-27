@@ -61,8 +61,17 @@ func init() {
 			finish(&pages.RouterStatus{
 				Library:  library,
 				Writable: v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
-				TunActive: v.Get("tunActive").Truthy(),
+				TunActive:   v.Get("tunActive").Truthy(),
+				ProxyActive: v.Get("proxyActive").Truthy(),
 				Settings: pages.Settings{
+					Inbounds: pages.Inbounds{
+						ProxyEnabled: value("proxyEnabled", "0"),
+						TCPMode:      value("tcpMode", "off"), UDPMode: value("udpMode", "off"), TunRoute: value("tunRoute", "auto"),
+						RouterProxy: value("routerProxy", "1"), LANProxy: value("lanProxy", "1"),
+						IPv4Proxy: value("ipv4Proxy", "1"), IPv6Proxy: value("ipv6Proxy", "auto"),
+						HTTPPort: value("httpPort", ""), SocksPort: value("socksPort", ""),
+						RedirPort: value("redirPort", ""), TProxyPort: value("tproxyPort", ""),
+					},
 					Tun: value("tun", "auto"), LAN: value("allowLAN", "auto"), Port: value("port", ""),
 					Stack: value("stack", "auto"), Device: value("device", ""), MTU: value("mtu", ""),
 					StrictRoute: value("strictRoute", "auto"), DNSHijack: value("dnsHijack", ""), RouteExclude: value("routeExclude", ""),
@@ -70,10 +79,31 @@ func init() {
 			}, false)
 			return nil
 		})
-		reject = js.FuncOf(func(js.Value, []js.Value) any { defer release(); finish(nil, true); return nil })
+		reject = js.FuncOf(func(_ js.Value, args []js.Value) any {
+			defer release()
+			var reason string
+			if len(args) > 0 && args[0].Type() == js.TypeObject {
+				reason = map[string]string{
+					"YB_TPROXY_PORT":   "请填写 TProxy 端口，或在配置中指定 tproxy-port。",
+					"YB_REDIR_PORT":    "请填写 Redirect 端口，或在配置中指定 redir-port。",
+					"YB_PORT_CONFLICT": "透明代理端口不能与其他入站端口重复。",
+					"YB_MARK_CONFLICT": "配置的路由标记与 TProxy 策略路由冲突。",
+					"YB_TUN_CONFLICT":  "透明代理与 TUN 自动接管冲突，请在设置中关闭其中一项。",
+					"YB_NO_FAMILY":     "请至少开启一种 IP 协议。",
+				}[args[0].Get("message").String()]
+			}
+			finish(&pages.RouterStatus{Problem: reason}, true)
+			return nil
+		})
 		parent.Call("yumeboxRouter", action, map[string]any{
 			"id": settings.ID, "name": settings.Name, "content": settings.Content, "subscription": settings.Subscription, "tun": settings.Tun, "allowLAN": settings.LAN, "port": settings.Port,
 			"stack": settings.Stack, "device": settings.Device, "mtu": settings.MTU,
+			"proxyEnabled": settings.ProxyEnabled,
+			"tcpMode":      settings.TCPMode, "udpMode": settings.UDPMode, "tunRoute": settings.TunRoute,
+			"routerProxy": settings.RouterProxy, "lanProxy": settings.LANProxy,
+			"ipv4Proxy": settings.IPv4Proxy, "ipv6Proxy": settings.IPv6Proxy,
+			"httpPort": settings.HTTPPort, "socksPort": settings.SocksPort,
+			"redirPort": settings.RedirPort, "tproxyPort": settings.TProxyPort,
 			"strictRoute": settings.StrictRoute, "dnsHijack": settings.DNSHijack, "routeExclude": settings.RouteExclude,
 		}).Call("then", done, reject)
 	}

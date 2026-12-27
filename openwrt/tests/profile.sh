@@ -21,6 +21,18 @@ lan_device() { printf '%s\n' "${test_device-br-home.20}"; }
 config_get() {
 	case "$3" in
 		tun_enabled) tun_enabled=${test_tun:-$4} ;;
+		tun_route) route=${test_route:-$4} ;;
+		tcp_mode) tcp=${test_tcp:-$4} ;;
+		udp_mode) udp=${test_udp:-$4} ;;
+		proxy_enabled) intercept=${test_enabled:-$4} ;;
+		router_proxy) router=${test_router:-$4} ;;
+		lan_proxy) lan=${test_proxy_lan:-$4} ;;
+		ipv4_proxy) v4=${test_v4:-$4} ;;
+		ipv6_proxy) v6=${test_v6:-$4} ;;
+		http_port) http=${test_http:-$4} ;;
+		socks_port) socks=${test_socks:-$4} ;;
+		redir_port) redir=${test_redir:-$4} ;;
+		tproxy_port) tproxy=${test_tproxy:-$4} ;;
 		tun_stack) stack=${test_stack:-$4} ;;
 		tun_device) name=${test_name:-$4} ;;
 		tun_mtu) mtu=${test_mtu:-$4} ;;
@@ -51,7 +63,7 @@ test_tun=1
 reload_service
 "$CORE" yq -e '
 	.tun.enable == true and .tun.auto-route == true and .tun.auto-redirect == true and
-	.tun.stack == "mips" and .tun.strict-route == false and .tun.mtu == null and .tun.device == null and
+	.tun.stack == null and .tun.strict-route == null and .tun.mtu == null and .tun.device == null and
 	.tun.auto-detect-interface == true and (.tun.include-interface | join(",")) == "lo,br-home.20" and
 	(has("dns") | not) and (has("ipv6") | not) and (has("rule-providers") | not) and
 	(.tun | has("dns-mode") | not) and (.tun | has("route-exclude-address-set") | not) and
@@ -194,3 +206,32 @@ test_lan=auto
 test_port=
 reload_service
 cmp "$work/original" "$RUN/config.yaml"
+
+printf 'allow-lan: false\nmixed-port: 7888\ntproxy-port: 7892\nredir-port: 7891\nipv6: true\ntun: {enable: false}\n' > "$DATA/profile.yaml"
+test_enabled=1
+test_tcp=tproxy test_udp=tproxy reload_service
+"$CORE" yq -e '.tun.enable == false and .allow-lan == false and .mixed-port == 7888 and
+	.listeners[0].type == "tproxy" and .listeners[0].port == 7892 and .listeners[0].udp and
+	.routing-mark == 22850' "$RUN/config.yaml" >/dev/null
+grep -qx 'tproxy tproxy 1 br-lan 1 1 0 7892' "$RUN/route"
+test_tcp=tproxy test_udp=tproxy test_enabled=0 test_tproxy=7999 reload_service
+cmp "$DATA/profile.yaml" "$RUN/config.yaml"
+test ! -s "$RUN/route"
+test_tcp=redirect test_udp=tproxy test_redir=7991 test_tproxy=7992 test_router=0 test_v6=0 reload_service
+grep -qx 'redirect tproxy 0 br-lan 1 0 7991 7992' "$RUN/route"
+test_tun=1 test_route=0 test_tcp=tproxy reload_service
+"$CORE" yq -e '.tun.enable and .tun.auto-route == false and .tun.auto-redirect == false' "$RUN/config.yaml" >/dev/null
+if test_tun=1 test_route=1 test_tcp=tproxy reload_service 2>/dev/null; then exit 1; fi
+if test_tcp=redirect test_udp=redirect reload_service 2>/dev/null; then exit 1; fi
+if test_tcp=tproxy test_tproxy=65536 reload_service 2>/dev/null; then exit 1; fi
+if test_tcp=tproxy test_tproxy=7888 reload_service 2>/dev/null; then exit 1; fi
+if test_tcp=tproxy test_udp=tproxy prepare_profile "$work/custom" 2>/dev/null; then exit 1; fi
+if test_router=0 test_proxy_lan=0 test_udp=tproxy reload_service 2>/dev/null; then exit 1; fi
+test_enabled=0
+reload_service
+cmp "$DATA/profile.yaml" "$RUN/config.yaml"
+test ! -s "$RUN/route"
+test_socks=10081 test_http=10082 test_port=10083 reload_service
+"$CORE" yq -e '.port == 10082 and .socks-port == 10081 and .mixed-port == 10083 and .allow-lan == false' "$RUN/config.yaml" >/dev/null
+test_tun=1 test_route=auto reload_service
+"$CORE" yq -e '.tun.enable and (.tun | has("auto-route") | not) and (.tun | has("auto-redirect") | not)' "$RUN/config.yaml" >/dev/null
