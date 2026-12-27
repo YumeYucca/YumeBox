@@ -52,7 +52,7 @@ Android 通过更新域名的 `/api/downloads?channel=stable&asset=latest.json&o
 
 ### 部署下载入口
 
-先同步两个渠道的清单，在 `download` 子仓运行 `pnpm exec wrangler deploy --env preview` 验证，再运行 `pnpm run deploy` 发布。已有旧版本请从官网重新下载安装包。
+先同步两个渠道的清单，在 `download` 子仓运行 `pnpm test`，再用 `pnpm dev` 本地验证接口。验证通过后运行 `pnpm run deploy` 发布。已有旧版本请从官网重新下载安装包。
 
 ## 渠道现状
 
