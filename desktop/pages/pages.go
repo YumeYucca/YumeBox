@@ -197,11 +197,6 @@ func page(platform, endpoint string, management *Router) {
 	config := func() {
 		if router != nil {
 			router.settings(pal)
-			ui.DynamicOn(confirmed.Get, func(a *session) {
-				if a != nil {
-					a.coreTools()
-				}
-			})
 			return
 		}
 		ui.Show(online, func() {

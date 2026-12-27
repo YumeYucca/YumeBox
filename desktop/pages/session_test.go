@@ -127,6 +127,16 @@ func TestRouterUsesLocalService(t *testing.T) {
 	panelClick(t, v, "启动")
 	awaitPanelText(t, v, "停止")
 	awaitPanel(t, v, func() bool { return reads.Load() == 1 })
+	panelClick(t, v, "首页")
+	panelClick(t, v, "设置")
+	awaitPanelText(t, v, "TUN 参数")
+	for _, label := range []string{"内核服务", "运行状态", "DNS 查询", "查询域名", "展开", "收起"} {
+		if _, ok := v.Find(label); ok {
+			t.Fatalf("unexpected router control %q", label)
+		}
+	}
+	panelClick(t, v, "首页")
+	awaitPanelText(t, v, "停止")
 	panelClick(t, v, "停止")
 	awaitPanelText(t, v, "启动")
 	if fmt.Sprint(actions) != "[status start stop]" {
@@ -151,12 +161,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 	awaitPanelText(t, v, "启动")
 	panelClick(t, v, "首页")
 	panelClick(t, v, "设置")
-	awaitPanelText(t, v, "TUN 参数")
-	if _, ok := v.Find("MTU"); ok {
-		t.Fatal("TUN options should be collapsed initially")
-	}
-	panelClick(t, v, "展开")
-	for _, label := range []string{"协议栈", "网卡名称", "MTU", "严格路由", "DNS 劫持", "排除路由"} {
+	for _, label := range []string{"透明代理", "TUN 参数", "协议栈", "网卡名称", "MTU", "路由与 DNS", "严格路由", "DNS 劫持", "排除路由", "局域网与端口"} {
 		awaitPanelText(t, v, label)
 	}
 	panelClick(t, v, "保存并应用")
@@ -165,7 +170,6 @@ func TestRouterTunnelSettings(t *testing.T) {
 		saved.DNSHijack != "any:53,tcp://any:53" || saved.RouteExclude != "10.0.0.0/8,fc00::/7" {
 		t.Fatalf("unexpected tunnel options: %+v", saved)
 	}
-	panelClick(t, v, "收起")
 	current.MTU = "1279"
 	panelClick(t, v, "刷新")
 	panelClick(t, v, "保存并应用")
@@ -173,12 +177,24 @@ func TestRouterTunnelSettings(t *testing.T) {
 	if saved.MTU != "1400" {
 		t.Fatal("invalid MTU reached LuCI")
 	}
-	v.Resize(390, 844)
-	v.Advance(time.Second)
-	awaitPanelText(t, v, "严格路由")
-	panelClick(t, v, "收起")
-	if _, ok := v.Find("MTU"); ok {
-		t.Fatal("TUN parameters stayed open on a narrow screen")
+	for _, mode := range []string{"auto", "0"} {
+		current.Tun = mode
+		panelClick(t, v, "刷新")
+		panelClick(t, v, "保存并应用")
+		awaitPanelText(t, v, "已保存设置")
+		if saved.Tun != mode || saved.MTU != "" || saved.Stack != "" || saved.DNSHijack != "" {
+			t.Fatalf("inactive overrides submitted: %+v", saved)
+		}
+	}
+	for _, width := range []float32{320, 369, 390, 412} {
+		v.Resize(width, 844)
+		v.Advance(time.Second)
+		for _, label := range []string{"透明代理", "TUN 参数", "MTU", "严格路由", "DNS 劫持", "排除路由", "局域网与端口", "保存并应用"} {
+			box, ok := v.Find(label)
+			if !ok || box.X < 0 || box.X+box.W > width {
+				t.Fatalf("width %v, %s bounds %+v, found %v", width, label, box, ok)
+			}
+		}
 	}
 }
 

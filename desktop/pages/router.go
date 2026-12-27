@@ -53,7 +53,6 @@ type routerView struct {
 	message                      *ui.Signal[string]
 	failure                      *ui.Signal[string]
 	tun, lan, port, subscription *ui.Signal[string]
-	tunExpanded                  *ui.Signal[bool]
 	stack, device, mtu, strict   *ui.Signal[string]
 	hijack, exclude              *ui.Signal[string]
 	view                         *ui.Context
@@ -63,7 +62,7 @@ type routerView struct {
 func newRouter(host *Router, sync func(bool)) *routerView {
 	return &routerView{editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
 		busy: ui.NewSignal(false), message: ui.NewSignal(""), failure: ui.NewSignal(""),
-		tunExpanded: ui.NewSignal(false), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
+		stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
 }
@@ -126,7 +125,6 @@ func (r *routerView) execute(action string, draft Settings) {
 		}
 		if draft.Tun == "1" {
 			if problem := r.readTunnel(&draft); problem != "" {
-				r.tunExpanded.Set(true)
 				r.failure.Set(problem)
 				return
 			}
@@ -228,67 +226,52 @@ func (r *routerView) toolbar(pal *dashboard.Palette, layout ui.Reader[dashboard.
 }
 
 func (r *routerView) settings(pal *dashboard.Palette) {
-	dashboard.SettingsGroup(pal, "内核服务", "", func() {
-		dashboard.SettingRow(pal, false, "Mihomo Alpha", "", func() {
-			ui.Text(func() string {
-				if r.state.Get().Running {
-					return "运行中"
+	tunLocked := func() bool { return r.locked() || r.tun.Get() != "1" }
+	choice := func(divider bool, label, detail string, value *ui.Signal[string], disabled func() bool) {
+		dashboard.SettingRow(pal, divider, label, detail, func() {
+			ui.SelectNamed(value, []string{"auto", "1", "0"}, func(v string) string {
+				switch v {
+				case "1":
+					return "开启"
+				case "0":
+					return "关闭"
+				default:
+					return "跟随配置"
 				}
-				return "未运行"
-			}).Style(muted)
-			ui.Button("刷新").Disabled(r.busy).OnClick(func() { r.run("status") })
+			}).Label(label).Disabled(disabled).Style(s.Width(132))
 		})
+	}
+	input := func(label, hint string, value *ui.Signal[string], width float32, disabled func() bool) {
+		dashboard.SettingRow(pal, true, label, "", func() {
+			ui.TextInput(value).Label(label).Placeholder(hint).Disabled(disabled).
+				Style(s.Width(width), s.MaxWidth(s.Fill), s.Height(32))
+		})
+	}
+
+	dashboard.SettingsGroup(pal, "透明代理", "选择「开启」后可编辑下方 TUN 和路由参数，仅修改运行副本。", func() {
+		choice(false, "虚拟网卡 (TUN)", "接管路由器本机和以它为网关的 LAN 设备。", r.tun, r.locked)
 	})
-	dashboard.SettingsGroup(pal, "网络", "仅修改运行副本，留空的端口跟随配置。", func() {
-		choice := func(divider bool, label, detail string, value *ui.Signal[string]) {
-			dashboard.SettingRow(pal, divider, label, detail, func() {
-				ui.SelectNamed(value, []string{"auto", "1", "0"}, func(v string) string {
-					switch v {
-					case "1":
-						return "开启"
-					case "0":
-						return "关闭"
-					default:
-						return "跟随配置"
-					}
-				}).Label(label).Disabled(r.locked).Style(s.Width(132))
-			})
-		}
-		choice(false, "虚拟网卡 (TUN)", "开启后，路由器本机和以它为网关的 LAN 设备按配置分流。", r.tun)
-		ui.Show(func() bool { return r.tun.Get() == "1" }, func() {
-			dashboard.SettingRow(pal, true, "TUN 参数", "留空沿用配置或内核默认值。", func() {
-				ui.Button(func() string {
-					if r.tunExpanded.Get() {
-						return "收起"
-					}
-					return "展开"
-				}).OnClick(func() { r.tunExpanded.Set(!r.tunExpanded.Peek()) })
-			})
-			ui.Show(r.tunExpanded, func() {
-				input := func(label, hint string, value *ui.Signal[string], width float32) {
-					dashboard.SettingRow(pal, true, label, "", func() {
-						ui.TextInput(value).Label(label).Placeholder(hint).Disabled(r.locked).Style(s.Width(width), s.MaxWidth(s.Fill), s.Height(32))
-					})
-				}
-				dashboard.SettingRow(pal, true, "协议栈", "", func() {
-					ui.SelectNamed(r.stack, []string{"auto", "mips", "gvisor", "mixed", "system"}, func(v string) string {
-						return map[string]string{"auto": "跟随配置", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
-					}).Label("协议栈").Disabled(r.locked).Style(s.Width(132))
-				})
-				input("网卡名称", "跟随配置", r.device, 132)
-				input("MTU", "1280–9000", r.mtu, 132)
-				choice(true, "严格路由", "", r.strict)
-				input("DNS 劫持", "any:53, tcp://any:53", r.hijack, 218)
-				input("排除路由", "10.0.0.0/8, fc00::/7", r.exclude, 218)
-			})
+	dashboard.SettingsGroup(pal, "TUN 参数", "留空沿用配置或内核默认值。", func() {
+		dashboard.SettingRow(pal, false, "协议栈", "", func() {
+			ui.SelectNamed(r.stack, []string{"auto", "mips", "gvisor", "mixed", "system"}, func(v string) string {
+				return map[string]string{"auto": "跟随配置", "mips": "MIPS", "gvisor": "gVisor", "mixed": "Mixed", "system": "System"}[v]
+			}).Label("协议栈").Disabled(tunLocked).Style(s.Width(132))
 		})
-		choice(true, "允许局域网连接", "允许局域网设备手动连接代理端口。", r.lan)
-		dashboard.SettingRow(pal, true, "混合端口", "", func() {
-			ui.TextInput(r.port).Label("混合端口").Placeholder("跟随配置").Disabled(r.locked).Style(s.Width(132), s.Height(32))
-		})
+		input("网卡名称", "跟随配置", r.device, 132, tunLocked)
+		input("MTU", "1280–9000", r.mtu, 132, tunLocked)
+	})
+	dashboard.SettingsGroup(pal, "路由与 DNS", "多个地址用逗号分隔。", func() {
+		choice(false, "严格路由", "", r.strict, tunLocked)
+		input("DNS 劫持", "any:53, tcp://any:53", r.hijack, 218, tunLocked)
+		input("排除路由", "10.0.0.0/8, fc00::/7", r.exclude, 218, tunLocked)
+	})
+	dashboard.SettingsGroup(pal, "局域网与端口", "混合端口留空时跟随配置。", func() {
+		choice(false, "允许局域网连接", "允许局域网设备手动连接代理端口。", r.lan, r.locked)
+		input("混合端口", "跟随配置", r.port, 132, r.locked)
 	})
 	ui.Row().Style(row).Children(func() {
 		ui.Text(r.message).Style(muted, s.Grow(1))
+		ui.Button("刷新").Disabled(r.busy).OnClick(func() { r.run("status") })
 		ui.PrimaryButton("保存并应用").Disabled(r.locked).OnClick(func() { r.run("save") })
 	})
 }
