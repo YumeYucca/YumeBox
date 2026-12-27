@@ -22,7 +22,7 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ### PowerShell 一键安装
 
-退出 YumeBox，在 PowerShell 里执行以下命令。脚本会选对架构，校验安装包，再为当前用户安装。
+退出 YumeBox，在 PowerShell 里执行以下命令。脚本按 Windows 的原生架构选包，校验后为当前用户安装最新稳定版。
 
 <InstallWindows />
 
@@ -40,7 +40,7 @@ import InstallOpenWrt from "/snippets/InstallOpenWrt.mdx";
 
 ### Shell 一键安装
 
-以普通用户运行。脚本会校验安装包，按系统选择 `DEB`、`RPM` 或 `AppImage`。如果装的是 AppImage，运行 `~/.local/bin/YumeBox.AppImage`。
+以普通用户运行。脚本按发行版和架构选择 `DEB`、`RPM` 或 `AppImage`，校验后安装最新稳定版。如果装的是 AppImage，运行 `~/.local/bin/YumeBox.AppImage`。
 
 <InstallUnix />
 

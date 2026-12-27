@@ -10,11 +10,11 @@ select_asset() {
     url="$api&$1"
     if has curl; then
         status=$(curl -sS --proto '=https' -o .selection -w '%{http_code}' "$url") ||
-            die "Cannot query $channel downloads: $1"
+            die "Cannot query stable downloads: $1"
         case "$status" in
             200) ;;
             404) return 1 ;;
-            *) die "Cannot query $channel downloads (HTTP $status): $1" ;;
+            *) die "Cannot query stable downloads (HTTP $status): $1" ;;
         esac
     elif ! LC_ALL=C wget -O .selection "$url" 2>.response; then
         # OpenWrt uclient-fetch, BusyBox wget and GNU wget report HTTP failures differently.
@@ -22,7 +22,7 @@ select_asset() {
             return 1
         fi
         cat .response >&2
-        die "Cannot query $channel downloads: $1"
+        die "Cannot query stable downloads: $1"
     fi
     LC_ALL=C awk -F '\t' '
         NR == 1 && NF == 3 && $1 ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/ && $1 !~ /[.]$/ &&
@@ -30,7 +30,7 @@ select_asset() {
         length($3) == 64 && $3 ~ /^[a-f0-9]+$/ { valid = 1 }
         END { exit !(NR == 1 && valid) }
     ' .selection && IFS="$(printf '\t')" read -r file href sha256 < .selection ||
-        die "Invalid $channel download response: $1"
+        die "Invalid stable download response: $1"
 }
 
 download_verified() {
@@ -46,7 +46,7 @@ download_verified() {
 }
 
 verified() {
-    select_asset "$1" || die "No matching $channel download: $1"
+    select_asset "$1" || die "No matching stable download: $1"
     download_verified
 }
 
@@ -56,16 +56,17 @@ as_root() {
 
 router() {
     . /etc/openwrt_release
-    case "$DISTRIB_RELEASE" in
-        24.10|24.10.*|24.10-SNAPSHOT) series=24.10 ;;
-        25.12|25.12.*|25.12-SNAPSHOT) series=25.12 ;;
-        SNAPSHOT) series=SNAPSHOT ;;
-        *) die "Unsupported OpenWrt release: $DISTRIB_RELEASE" ;;
+    case "${DISTRIB_RELEASE:-}" in
+        24.10|24.10.*|24.10-SNAPSHOT) series=24.10; pm=opkg ;;
+        25.12|25.12.*|25.12-SNAPSHOT) series=25.12; pm=apk ;;
+        SNAPSHOT) series=SNAPSHOT; pm=apk ;;
+        *) die "Unsupported OpenWrt release: ${DISTRIB_RELEASE:-unknown}" ;;
     esac
-    case "$DISTRIB_ARCH" in ''|*[!a-zA-Z0-9_-]*) die 'Invalid DISTRIB_ARCH' ;; esac
+    case "${DISTRIB_ARCH:-}" in ''|*[!a-zA-Z0-9_-]*) die 'Invalid DISTRIB_ARCH' ;; esac
     if [ "$verify" = no ]; then
         [ "$(id -u)" = 0 ] || die 'Run as root on OpenWrt'
         has fw4 || die 'OpenWrt requires firewall4'
+        has "$pm" || die "OpenWrt $series requires $pm"
         if [ -f /usr/libexec/yumebox/mihomo ] && [ ! -f /usr/libexec/yumebox/mihomo-alpha ]; then
             die 'Back up and migrate the old combined package first. See openwrt/README.md.'
         fi
@@ -76,7 +77,7 @@ router() {
             [ "$verify" = yes ] || sh "$file" --feed-only
             return ;;
         auto)
-            if [ "$channel" = stable ] && select_asset 'asset=install.sh'; then
+            if select_asset 'asset=install.sh'; then
                 download_verified
                 [ "$verify" = yes ] || sh "$file" --install
                 return
@@ -86,7 +87,7 @@ router() {
     tar -xzf "$file"
     sha256sum -c SHA256SUMS
     [ "$verify" = no ] || return 0
-    if [ "$series" = 24.10 ]; then
+    if [ "$pm" = opkg ]; then
         opkg update && opkg install ./*.ipk
     else
         apk update && apk add --allow-untrusted ./*.apk
@@ -94,22 +95,42 @@ router() {
 }
 
 desktop() {
-    system=$(uname -s)
-    machine=$(uname -m)
-    if [ "$system" = Darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || :)" = 1 ]; then machine=arm64; fi
+    case "$(uname -s)" in
+        Darwin)
+            os=macos; format=pkg
+            # uname can report x86_64 under Rosetta on Apple silicon.
+            if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || :)" = 1 ]; then
+                machine=arm64
+            else
+                machine=$(uname -m)
+            fi ;;
+        Linux)
+            os=linux; format=AppImage
+            ID= ID_LIKE=
+            if [ -r /etc/os-release ]; then . /etc/os-release
+            elif [ -r /usr/lib/os-release ]; then . /usr/lib/os-release
+            fi
+            case " ${ID:-} ${ID_LIKE:-} " in
+                *' debian '*|*' ubuntu '*)
+                    if has apt-get && has dpkg; then format=deb; fi ;;
+                *' fedora '*|*' rhel '*|*' suse '*|*' opensuse '*)
+                    if has rpm && { has dnf || has zypper; }; then format=rpm; fi ;;
+            esac
+            case "$format" in
+                deb) machine=$(dpkg --print-architecture) || die 'Cannot detect Debian package architecture' ;;
+                rpm) machine=$(rpm --eval '%{_arch}') || die 'Cannot detect RPM package architecture' ;;
+                AppImage)
+                    if has getconf && [ "$(getconf LONG_BIT 2>/dev/null || :)" = 32 ]; then
+                        die 'A 64-bit Linux user space is required'
+                    fi
+                    machine=$(uname -m) ;;
+            esac ;;
+        *) die 'Unsupported desktop OS. Use install.ps1 on Windows.' ;;
+    esac
     case "$machine" in
         x86_64|amd64) arch=amd64 ;;
         aarch64|arm64) arch=arm64 ;;
-        *) die "Unsupported desktop architecture: $machine" ;;
-    esac
-    case "$system" in
-        Darwin) os=macos; format=pkg ;;
-        Linux)
-            os=linux
-            if has apt-get; then format=deb
-            elif has dnf || has zypper; then format=rpm
-            else format=AppImage; fi ;;
-        *) die "Unsupported desktop: $system. Use install.ps1 on Windows." ;;
+        *) die "Unsupported $os package architecture: $machine" ;;
     esac
     verified "platform=$os&arch=$arch&format=$format"
     [ "$verify" = no ] || return 0
@@ -127,13 +148,27 @@ desktop() {
     esac
 }
 
+android() {
+    if [ "$verify" = no ]; then
+        has adb || die 'Install Android platform-tools (adb) first'
+        serial=$(adb get-serialno) && [ -n "$serial" ] && [ "$serial" != unknown ] ||
+            die 'Connect one authorized Android device or set ANDROID_SERIAL'
+        abis=$(adb -s "$serial" shell getprop ro.product.cpu.abilist64) ||
+            die 'Cannot detect Android device architecture'
+        case ",$(printf '%s' "$abis" | tr -d '\r')," in
+            *,arm64-v8a,*) ;;
+            *) die 'YumeBox for Android requires arm64-v8a' ;;
+        esac
+    fi
+    verified 'platform=android&arch=arm64&format=apk'
+    if [ "$verify" = no ]; then adb -s "$serial" install -r "$file"; fi
+}
+
 main() {
-    channel=stable
     target=auto
     verify=no
     while [ "$#" -gt 0 ]; do
         case "$1" in
-            --nightly) channel=nightly ;;
             --verify-only) verify=yes ;;
             --web)
                 [ "$target" = auto ] && [ -n "${2:-}" ] || die 'Expected --web NEW_DIRECTORY'
@@ -142,18 +177,15 @@ main() {
             --android|--feed-only|--archive)
                 [ "$target" = auto ] || die 'Choose one target'
                 target=${1#--} ;;
-            *) die 'Usage: sh install.sh [--nightly] [--verify-only] [--web NEW_DIRECTORY | --android | --feed-only | --archive]' ;;
+            *) die 'Usage: sh install.sh [--verify-only] [--web NEW_DIRECTORY | --android | --feed-only | --archive]' ;;
         esac
         shift
     done
     case "$target" in
         feed-only|archive)
-            [ -r /etc/openwrt_release ] || die 'This option requires OpenWrt'
-            if [ "$target" = feed-only ] && [ "$channel" != stable ]; then
-                die 'The signed feed is available only for stable releases'
-            fi ;;
+            [ -r /etc/openwrt_release ] || die 'This option requires OpenWrt' ;;
     esac
-    api="https://update.yumebox.yumeyuka.moe/api/downloads?channel=$channel&output=tsv"
+    api="https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&output=tsv"
     work=$(mktemp -d /tmp/yumebox.XXXXXXXX)
     trap 'rm -rf "$work"' EXIT
     cd "$work"
@@ -166,9 +198,7 @@ main() {
             mkdir "$root" || die 'Choose a new Web directory'
             unzip -q "$file" -d "$root"
             printf 'Web root: %s\n' "$root" ;;
-        android)
-            verified 'platform=android&arch=arm64&format=apk'
-            if [ "$verify" = no ]; then adb install -r "$file"; fi ;;
+        android) android ;;
     esac
 }
 

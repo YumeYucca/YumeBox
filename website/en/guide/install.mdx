@@ -22,7 +22,7 @@ To update, install a newer APK with the same signature over the existing app.
 
 ### Install with PowerShell
 
-Quit YumeBox and run this in PowerShell. The script selects the architecture, verifies the installer, and installs for the current user.
+Quit YumeBox and run this in PowerShell. The script verifies and installs the latest stable build for your native Windows architecture and current user.
 
 <InstallWindows />
 
@@ -40,7 +40,7 @@ You need GTK 4.14+ and WebKitGTK 6.0. The privileged service also needs systemd 
 
 ### Install with a shell script
 
-Run this as your regular user. The script verifies and installs the matching `DEB`, `RPM`, or `AppImage`. If it installs an AppImage, launch `~/.local/bin/YumeBox.AppImage`.
+Run this as your regular user. The script selects a `DEB`, `RPM`, or `AppImage` for your distribution and architecture, then verifies and installs the latest stable build. If it installs an AppImage, launch `~/.local/bin/YumeBox.AppImage`.
 
 <InstallUnix />
 

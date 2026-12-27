@@ -4,7 +4,6 @@
 & {
     [CmdletBinding(DefaultParameterSetName = 'Windows')]
     param(
-        [switch]$Nightly,
         [switch]$VerifyOnly,
         [Parameter(Mandatory, ParameterSetName = 'Android')][switch]$Android,
         [Parameter(Mandatory, ParameterSetName = 'Web')][ValidateNotNullOrEmpty()][string]$Web
@@ -12,21 +11,20 @@
 
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
-    $channel = if ($Nightly) { 'nightly' } else { 'stable' }
-    $api = "https://update.yumebox.yumeyuka.moe/api/downloads?channel=$channel&output=tsv"
+    $api = 'https://update.yumebox.yumeyuka.moe/api/downloads?channel=stable&output=tsv'
 
     function Get-VerifiedFile([string]$Selector) {
         try {
             $response = Invoke-WebRequest -UseBasicParsing -Uri "$api&$Selector"
         } catch {
-            throw "Cannot query $channel downloads (${Selector}): $_"
+            throw "Cannot query stable downloads (${Selector}): $_"
         }
         $row = $response.Content
         if ($row -is [byte[]]) { $row = [Text.Encoding]::UTF8.GetString($row) }
         $entry = [regex]::Match($row, '\A([A-Za-z0-9][A-Za-z0-9._-]*)\t(https://[A-Za-z0-9.-]+/[!-~]+)\t([a-f0-9]{64})\r?\n\z')
         $name = $entry.Groups[1].Value
         if (!$entry.Success -or $name.EndsWith('.') -or $name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') {
-            throw "Invalid $channel download response: $Selector"
+            throw "Invalid stable download response: $Selector"
         }
         $file = Join-Path $work $name
         Write-Host "Downloading $name"
@@ -39,10 +37,23 @@
     }
 
     if ($Android) {
-        if (!$VerifyOnly) { $adb = (Get-Command adb.exe -CommandType Application).Source }
+        if (!$VerifyOnly) {
+            $adb = (Get-Command adb.exe -CommandType Application -ErrorAction SilentlyContinue).Source
+            if (!$adb) { throw 'Install Android platform-tools (adb) first' }
+            $serial = & $adb get-serialno
+            if ($LASTEXITCODE -ne 0 -or !$serial -or $serial -eq 'unknown') {
+                throw 'Connect one authorized Android device or set ANDROID_SERIAL'
+            }
+            $abis = & $adb -s $serial shell getprop ro.product.cpu.abilist64
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot detect Android device architecture' }
+            if ('arm64-v8a' -notin ($abis -split ',')) { throw 'YumeBox for Android requires arm64-v8a' }
+        }
     } elseif ($Web) {
         if (!$VerifyOnly -and (Test-Path -LiteralPath $Web)) { throw "Choose a new directory: $Web" }
     } else {
+        if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+            throw 'Windows is required; use install.sh on macOS or Linux'
+        }
         # Read the native OS architecture even in an emulated PowerShell process.
         $native = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE
         $arch = switch ($native) {
@@ -57,7 +68,7 @@
         if ($Android) {
             $file = Get-VerifiedFile 'platform=android&arch=arm64&format=apk'
             if (!$VerifyOnly) {
-                & $adb install -r $file
+                & $adb -s $serial install -r $file
                 if ($LASTEXITCODE -ne 0) { throw "adb install failed ($LASTEXITCODE)" }
             }
         } elseif ($Web) {
