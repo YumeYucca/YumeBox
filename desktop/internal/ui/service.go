@@ -106,6 +106,9 @@ func (a *workspace) runServiceAction(action kernels.ServiceAction, title, toast 
 				a.bind(nil, nil, *result.Stopped, false)
 			}
 			if result.Uninstalled {
+				cfg := a.cfg.Peek()
+				cfg.Overrides.Tun = true
+				a.cfg.Set(cfg)
 				a.lastNetwork = model.WithoutTun(a.lastNetwork)
 				if mode := a.cfg.Peek().Network; model.UsesTun(mode) {
 					a.restartAt = time.Time{}

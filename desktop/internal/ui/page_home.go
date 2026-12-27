@@ -136,5 +136,5 @@ func (a *workspace) changeNetwork(mode string) {
 		})
 		return
 	}
-	a.launchNetwork(mode)
+	a.launchNetwork(mode, model.UsesTun(active) != model.UsesTun(mode))
 }

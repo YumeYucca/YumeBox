@@ -19,7 +19,6 @@ package config
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
@@ -28,6 +27,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 	"github.com/YumeYucca/YumeBox/desktop/internal/profile"
 	"github.com/google/uuid"
 )
@@ -36,17 +36,11 @@ func validProfileID(id string) bool {
 	return len(id) == 36 && uuid.Validate(id) == nil
 }
 
-// stageProviders prepares immutable local copies and stable paths for every
-// provider before the compiled config is handed to the kernel.
+// Provider paths belong to the profile. Isolate the working directory
+// instead of replacing each path with an app-generated filename.
 func stageProviders(home string, p profile.Profile, cfg map[string]any) error {
-	return prepareProviders(home, p, cfg, true)
-}
-
-func prepareProviders(home string, p profile.Profile, cfg map[string]any, stage bool) error {
-	if stage {
-		if err := p.CheckFiles(); err != nil {
-			return err
-		}
+	if err := p.CheckFiles(); err != nil {
+		return err
 	}
 	for _, field := range []string{"proxy-providers", "rule-providers"} {
 		entries, _ := cfg[field].(map[string]any)
@@ -56,56 +50,30 @@ func prepareProviders(home string, p profile.Profile, cfg map[string]any, stage 
 				return fmt.Errorf("%s.%s 格式无效", field, name)
 			}
 			kind, _ := item["type"].(string)
-			if strings.EqualFold(kind, "inline") {
+			path, _ := item["path"].(string)
+			file := strings.EqualFold(kind, "file")
+			if strings.EqualFold(kind, "inline") || !file && path == "" {
 				continue
 			}
-			if strings.EqualFold(kind, "file") {
-				if !stage {
-					continue
+			dest, err := providerDest(home, path)
+			if err != nil {
+				return fmt.Errorf("%s.%s 路径无效", field, name)
+			}
+			if err := os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
+				return err
+			}
+			if file {
+				data, ok := p.Files[strings.TrimPrefix(path, "./")]
+				if !ok {
+					data, _, ok = providerFile(p.Files, providerTail(path))
 				}
-				path, _ := item["path"].(string)
-				tail := providerTail(path)
-				if tail == "" {
-					return fmt.Errorf("%s.%s 路径无效", field, name)
-				}
-				data, _, found := providerFile(p.Files, tail)
-				if !found {
-					return fmt.Errorf("请在编辑器中为 %s 添加文件 %s", name, tail)
-				}
-				digest := sha256.Sum256(data)
-				rel := filepath.ToSlash(filepath.Join("providers", p.ID, fmt.Sprintf("local-%x", digest[:16])))
-				dest, err := providerDest(home, rel)
-				if err != nil {
-					return err
-				}
-				if err = os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
-					return err
+				if !ok {
+					return fmt.Errorf("请在编辑器中为 %s 添加文件 %s", name, providerTail(path))
 				}
 				if err = stageFile(dest, data); err != nil {
 					return err
 				}
-				item["path"] = rel
-				continue
 			}
-			source, _ := item["url"].(string)
-			ext := "yaml"
-			if field == "rule-providers" {
-				if format, _ := item["format"].(string); strings.EqualFold(format, "mrs") {
-					ext = "mrs"
-				}
-			}
-			hash := sha256.Sum256([]byte(field + "/" + name + "\x00" + source))
-			rel := filepath.ToSlash(filepath.Join("providers", p.ID, fmt.Sprintf("http-%x.%s", hash[:16], ext)))
-			if stage {
-				dest, err := providerDest(home, rel)
-				if err != nil {
-					return err
-				}
-				if err = os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
-					return err
-				}
-			}
-			item["path"] = rel
 		}
 	}
 	return nil
@@ -117,17 +85,11 @@ func providerTail(path string) string {
 }
 
 func providerDest(home, path string) (string, error) {
-	rel := filepath.FromSlash(path)
-	if path == "" || !filepath.IsLocal(rel) {
+	rel, err := model.ProviderPath(path)
+	if err != nil || !filepath.IsLocal(filepath.FromSlash(rel)) {
 		return "", errors.New("Provider 路径无效")
 	}
-	base := filepath.Join(home, "providers")
-	dest := filepath.Join(home, rel)
-	check, err := filepath.Rel(base, dest)
-	if err != nil || check == "." || check == ".." || strings.HasPrefix(check, ".."+string(filepath.Separator)) {
-		return "", errors.New("Provider 路径无效")
-	}
-	return dest, nil
+	return filepath.Join(home, rel), nil
 }
 
 func trimProviderContainers(path string) string {

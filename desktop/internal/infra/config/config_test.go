@@ -18,109 +18,95 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
-	"net/netip"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
-func TestPrepareConfigSanitizesDNSAndProxies(t *testing.T) {
-	settings := model.Defaults()
-	settings.Network = model.CoreOnly
-	settings.Port = 7890
-
-	cases := []struct {
-		name     string
-		listen   any
-		want     string
-		wantDrop bool
-	}{
-		{"privileged wildcard", "0.0.0.0:53", "", true},
-		{"privileged loopback", "127.0.0.1:53", "", true},
-		{"non-privileged wildcard", "0.0.0.0:1053", "127.0.0.1:1053", false},
-		{"empty host", ":1053", "127.0.0.1:1053", false},
-		{"ipv6 loopback", "[::1]:1053", "[::1]:1053", false},
-		{"malformed type", 53, "", true},
+func TestInheritProfileWithoutOverrides(t *testing.T) {
+	raw := []byte(`external-controller: 0.0.0.0:9090
+secret: from-profile
+external-controller-tls: 127.0.0.1:9443
+external-controller-cors: {allow-origins: [https://panel.example]}
+external-ui: ./web
+mixed-port: 7800
+port: 8123
+socks-port: 1080
+allow-lan: true
+bind-address: '*'
+authentication: [example:password]
+geo-auto-update: true
+ntp: {enable: true}
+dns: {enable: true, listen: '0.0.0.0:53'}
+tun: {enable: true, stack: system, mtu: 1500, include-interface: [en0]}
+ipv6: true
+mode: direct
+profile: {store-selected: false}
+listeners: [{type: http, port: 8888}]
+proxies: [{type: wireguard, private-key: example}]
+rule-providers:
+  private: {type: file, path: ./rules/a.yaml}
+  online: {type: http, url: https://example.org/rules, path: ./lists/remote.yaml}
+  implicit: {type: http, url: https://example.org/auto}
+`)
+	cfg, err := parseProfileYAML(raw, false)
+	if err != nil {
+		t.Fatal(err)
 	}
+	before, _ := json.Marshal(cfg)
+	s := model.Defaults()
+	s.RoutingMode = "global"
+	s.Port = 9999
+	if err := PrepareConfig(cfg, s); err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	p := model.Profile{Files: map[string][]byte{"rules/a.yaml": []byte("payload: []")}}
+	if err := stageProviders(home, p, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := os.ReadFile(filepath.Join(home, "rules", "a.yaml")); err != nil || string(body) != "payload: []" {
+		t.Fatal("provider was not staged at its configured path")
+	}
+	after, _ := json.Marshal(cfg)
+	if !bytes.Equal(before, after) {
+		t.Fatal("disabled overrides modified a profile")
+	}
+	if port, tun, err := RuntimeNetwork(cfg); err != nil || port != 7800 || !tun {
+		t.Fatal("runtime did not follow the profile")
+	}
+	s.Overrides = model.Overrides{Port: true, LAN: true, Mode: true, Tun: true}
+	if err := PrepareConfig(cfg, s); err != nil {
+		t.Fatal(err)
+	}
+	tunnel := cfg["tun"].(map[string]any)
+	if cfg["mixed-port"] != 9999 || cfg["mode"] != "global" || cfg["allow-lan"] != false ||
+		cfg["bind-address"] != "*" || tunnel["enable"] != false || tunnel["mtu"] != 1500 || cfg["ipv6"] != true {
+		t.Fatal("explicit overrides did not stay within their scope")
+	}
+	s.Network = model.Tun
+	s.Overrides.Tunnel = true
+	if err := PrepareConfig(cfg, s); err != nil || tunnel["stack"] != s.Tunnel.Stack || tunnel["mtu"] != 1500 || tunnel["include-interface"] == nil {
+		t.Fatal("TUN options lost inherited fields")
+	}
+}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := map[string]any{
-				"dns": map[string]any{"enable": true, "listen": tc.listen},
-				"proxies": []any{
-					map[string]any{
-						"name":        "node-1",
-						"type":        "trojan",
-						"ca":          "/etc/shadow",
-						"certificate": "/etc/passwd",
-						"private-key": "/var/lib/yumebox/service.json",
-						"ca-str":      "-----BEGIN CERTIFICATE-----",
-					},
-					map[string]any{
-						"name":        "wg-1",
-						"type":        "wireguard",
-						"private-key": "cHJpdmF0ZS1rZXktYmFzZTY0LWRhdGE=",
-					},
-					map[string]any{
-						"name":        "ssh-inline",
-						"type":        "ssh",
-						"certificate": "-----BEGIN CERTIFICATE-----\nABC\n-----END CERTIFICATE-----",
-						"private-key": "-----BEGIN PRIVATE KEY-----\nXYZ\n-----END PRIVATE KEY-----",
-					},
-				},
-				"proxy-providers": map[string]any{
-					"inline-sub": map[string]any{
-						"type": "inline",
-						"payload": []any{
-							map[string]any{
-								"name":        "inline-node",
-								"type":        "vless",
-								"ca":          "/etc/shadow",
-								"private-key": "/etc/secret.key",
-							},
-						},
-					},
-				},
+func TestUnsafeFileIsRejectedWithoutRewriting(t *testing.T) {
+	for _, key := range []string{"ca", "private-key", "certificate"} {
+		node := map[string]any{"type": "trojan", key: "/etc/shadow"}
+		for _, cfg := range []map[string]any{
+			{"proxies": []any{node}},
+			{"proxy-providers": map[string]any{"provider": map[string]any{"type": "inline", "payload": []any{node}}}},
+		} {
+			if ValidateRuntime(cfg) == nil || node[key] != "/etc/shadow" {
+				t.Fatal("unsafe key reference accepted or silently stripped")
 			}
-			if err := PrepareConfig(cfg, settings, "127.0.0.1:19090", "secret"); err != nil {
-				t.Fatalf("PrepareConfig error: %v", err)
-			}
-			dns := cfg["dns"].(map[string]any)
-			got, exists := dns["listen"]
-			if tc.wantDrop {
-				if exists {
-					t.Fatalf("expected dns.listen to be removed, got %v", got)
-				}
-			} else if got != tc.want {
-				t.Fatalf("dns.listen = %v, want %q", got, tc.want)
-			}
-			proxies := cfg["proxies"].([]any)
-			proxy := proxies[0].(map[string]any)
-			for _, forbidden := range []string{"ca", "certificate", "private-key"} {
-				if _, ok := proxy[forbidden]; ok {
-					t.Fatalf("expected proxy.%s to be stripped", forbidden)
-				}
-			}
-			if proxy["ca-str"] == "" {
-				t.Fatalf("expected inline ca-str to be preserved")
-			}
-			wg := proxies[1].(map[string]any)
-			if wg["private-key"] != "cHJpdmF0ZS1rZXktYmFzZTY0LWRhdGE=" {
-				t.Fatalf("expected WireGuard private-key to be preserved, got %v", wg["private-key"])
-			}
-			sshNode := proxies[2].(map[string]any)
-			if sshNode["certificate"] == nil || sshNode["private-key"] == nil {
-				t.Fatalf("expected inline PEM certificate/private-key to be preserved")
-			}
-			inlinePayload := cfg["proxy-providers"].(map[string]any)["inline-sub"].(map[string]any)["payload"].([]any)[0].(map[string]any)
-			if _, ok := inlinePayload["ca"]; ok {
-				t.Fatalf("expected inline proxy-provider ca path to be stripped")
-			}
-			if _, ok := inlinePayload["private-key"]; ok {
-				t.Fatalf("expected inline proxy-provider private-key path to be stripped")
-			}
-		})
+		}
 	}
 }
 
@@ -137,21 +123,21 @@ func TestParseProfileYAMLSpecialFloatsMarshalJSON(t *testing.T) {
 	}
 }
 
-func TestAllocControllerAvoidsPortAndRotatesToken(t *testing.T) {
-	ep1, tok1, err := allocController(7890)
-	if err != nil {
-		t.Fatalf("allocController failed: %v", err)
+func TestInternalControllerPath(t *testing.T) {
+	for _, key := range []string{"external-controller-pipe", "external-controller-unix"} {
+		doc := map[string]any{key: "/tmp/untrusted.sock"}
+		if ValidateRuntime(doc) == nil || doc[key] != "/tmp/untrusted.sock" {
+			t.Fatal("conflicting listener was accepted or silently overwritten")
+		}
 	}
-	addr, err := netip.ParseAddrPort(ep1)
-	if err != nil || int(addr.Port()) == 7890 {
-		t.Fatalf("unexpected endpoint %q", ep1)
+	first := kernel.Endpoint()
+	if !kernel.ValidEndpoint(first) || first == kernel.Endpoint() {
+		t.Fatal("private endpoint was invalid or reused")
 	}
-	_, tok2, err := allocController(int(addr.Port()))
-	if err != nil {
-		t.Fatalf("second allocController failed: %v", err)
-	}
-	if tok1 == tok2 || len(tok1) != 64 {
-		t.Fatalf("expected distinct 64-hex tokens, got %q and %q", tok1, tok2)
+	for _, path := range []string{"", "127.0.0.1:9090", "/tmp/api.sock", first + "/../../other", first + "."} {
+		if kernel.ValidEndpoint(path) {
+			t.Fatal("accepted a caller-selected IPC path")
+		}
 	}
 }
 
@@ -173,28 +159,9 @@ func TestProviderFileDeterministic(t *testing.T) {
 	}
 }
 
-func TestPrepareConfigAllowLAN(t *testing.T) {
-	base := model.Defaults()
-	base.Port = 7890
-
-	docOff := map[string]any{"allow-lan": true, "bind-address": "*"}
-	if err := PrepareConfig(docOff, base, "127.0.0.1:19090", "secret"); err != nil {
-		t.Fatal(err)
-	}
-	if docOff["allow-lan"] != false || docOff["bind-address"] != "127.0.0.1" {
-		t.Fatalf("AllowLAN=false produced allow-lan=%v bind-address=%v", docOff["allow-lan"], docOff["bind-address"])
-	}
-
-	lan := base
-	lan.AllowLAN = true
-	docOn := map[string]any{}
-	if err := PrepareConfig(docOn, lan, "127.0.0.1:19090", "secret"); err != nil {
-		t.Fatal(err)
-	}
-	if docOn["allow-lan"] != true || docOn["bind-address"] != "*" {
-		t.Fatalf("AllowLAN=true produced allow-lan=%v bind-address=%v", docOn["allow-lan"], docOn["bind-address"])
-	}
-	if docOn["external-controller"] != "127.0.0.1:19090" {
-		t.Fatalf("external-controller changed unexpectedly: %v", docOn["external-controller"])
+func TestNoImplicitListeners(t *testing.T) {
+	d := make(map[string]any)
+	if err := PrepareConfig(d, model.Defaults()); err != nil || len(d) != 0 {
+		t.Fatal("desktop injected listeners or defaults")
 	}
 }

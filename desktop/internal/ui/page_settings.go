@@ -110,6 +110,26 @@ func (a *workspace) networkNumber(pal *palette, key string, draft *string, place
 	})
 }
 
+func (a *workspace) overrideSwitch(pal *palette, key, title string, field func(*model.Overrides) *bool) func() bool {
+	enabled := func() bool {
+		cfg := a.cfg.Get()
+		return *field(&cfg.Overrides)
+	}
+	label := a.tr(title)
+	settingRow(pal, label, "", func() {
+		value := NewSignal(enabled())
+		ui.Watch(enabled, func(on, _ bool) { value.Set(on) })
+		a.switchSignal("override-"+key, value, label, func(on bool) {
+			next := a.cfg.Peek()
+			*field(&next.Overrides) = on
+			a.cfg.Set(next)
+			a.settings.networkRestart = true
+			a.scheduleSettingsSave()
+		}).Disabled(a.blocked(runtimeChange))
+	})
+	return enabled
+}
+
 func (a *workspace) systemProxyPage(pal *palette) {
 	d := a.ensureNetworkDraft()
 	settingsGroup(pal, "", "", func() {
@@ -120,24 +140,30 @@ func (a *workspace) systemProxyPage(pal *palette) {
 	})
 	a.proxyOptions(pal, d)
 	settingsGroup(pal, "", "", func() {
-		settingRow(pal, a.tr("监听端口"), a.tr("系统代理、混合端口等统一使用此端口"), func() {
-			a.networkNumber(pal, "port", &d.port, "7890", settings.ParsePort)
-		})
-		lanDetail := a.tr("允许局域网内其他设备通过本机代理端口连接")
-		if ips := localLANAddresses(); len(ips) > 0 {
-			port := a.cfg.Peek().Port
-			if p, err := settings.ParsePort(d.port); err == nil {
-				port = p
-			}
-			lanDetail += " · " + net.JoinHostPort(ips[0], strconv.Itoa(port))
-		}
-		lanLabel := a.tr("允许局域网连接")
-		settingRow(pal, lanLabel, lanDetail, func() {
-			a.switchControl("proxy-allow-lan", d.allowLAN, lanLabel, func(on bool) {
-				d.allowLAN = on
-				a.saveNetworkDraft()
+		portOverride := a.overrideSwitch(pal, "port", "覆写混合端口", func(o *model.Overrides) *bool { return &o.Port })
+		ui.Show(portOverride, func() {
+			settingRow(pal, a.tr("混合端口"), "", func() {
+				a.networkNumber(pal, "port", &d.port, "7890", settings.ParsePort)
 			})
 		})
+		lanOverride := a.overrideSwitch(pal, "lan", "覆写局域网访问", func(o *model.Overrides) *bool { return &o.LAN })
+		ui.Show(lanOverride, func() {
+			lanDetail := a.tr("允许局域网内其他设备通过本机代理端口连接")
+			if ips := localLANAddresses(); len(ips) > 0 {
+				port := a.local.Peek().Port
+				if port > 0 {
+					lanDetail += " · " + net.JoinHostPort(ips[0], strconv.Itoa(port))
+				}
+			}
+			lanLabel := a.tr("允许局域网连接")
+			settingRow(pal, lanLabel, lanDetail, func() {
+				a.switchControl("proxy-allow-lan", d.allowLAN, lanLabel, func(on bool) {
+					d.allowLAN = on
+					a.saveNetworkDraft()
+				})
+			})
+		})
+		a.overrideSwitch(pal, "mode", "覆写路由模式", func(o *model.Overrides) *bool { return &o.Mode })
 	})
 }
 
@@ -184,7 +210,11 @@ func (a *workspace) tunnelPage(pal *palette) {
 			a.networkSwitch(model.Tun, label)
 		})
 	})
-	a.tunnelOptions(pal, d)
+	settingsGroup(pal, "", "", func() {
+		a.overrideSwitch(pal, "tun", "覆写 TUN 开关", func(o *model.Overrides) *bool { return &o.Tun })
+		a.overrideSwitch(pal, "tunnel", "覆写 TUN 参数", func(o *model.Overrides) *bool { return &o.Tunnel })
+	})
+	ui.Show(func() bool { return a.cfg.Get().Overrides.Tunnel }, func() { a.tunnelOptions(pal, d) })
 }
 
 func (a *workspace) settingsStartupPage(pal *palette) {

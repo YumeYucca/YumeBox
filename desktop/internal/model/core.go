@@ -38,15 +38,16 @@ const (
 )
 
 type State struct {
-	Kernel           string
-	Phase            Phase
-	ProfileID        string
-	Generation       uint64
-	Started          time.Time
-	Endpoint, Secret string
-	Mode             string
-	Port             int
-	Managed          bool // owned by the privileged service
+	Kernel               string
+	Phase                Phase
+	ProfileID            string
+	Generation           uint64
+	Started              time.Time
+	Endpoint             string // private IPC endpoint, never the external HTTP controller
+	Mode                 string
+	Port                 int
+	Managed              bool // owned by the privileged service
+	SkipSelectionRestore bool
 }
 
 type Event struct {
@@ -74,8 +75,6 @@ type CoreSpec struct {
 	Config     []byte
 	Home       string
 	State      State
-	AllowLAN   bool
-	Tunnel     TunnelSettings
 	Proxy      SystemProxySettings `json:"-"`
 }
 
@@ -121,14 +120,24 @@ func NextAvailablePort(start int) (int, error) {
 	return 0, last
 }
 
-// DisplayConfig renders a configuration document without controller
-// credentials or per-launch endpoints.
+// The external listener belongs to the profile. Private IPC endpoints are
+// launch arguments and never appear here.
 func DisplayConfig(doc map[string]any) (string, error) {
 	copy := make(map[string]any, len(doc))
 	for k, v := range doc {
 		switch k {
-		case "secret", "external-controller", "external-controller-tls", "external-controller-unix", "external-controller-pipe":
+		case "secret", "authentication", "external-controller-unix", "external-controller-pipe":
 			continue
+		case "tls":
+			if tls, ok := v.(map[string]any); ok {
+				public := make(map[string]any)
+				for field, value := range tls {
+					if field != "private-key" && field != "ech-key" {
+						public[field] = value
+					}
+				}
+				v = public
+			}
 		}
 		copy[k] = v
 	}

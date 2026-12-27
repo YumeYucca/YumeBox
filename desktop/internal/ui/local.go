@@ -35,11 +35,11 @@ import (
 
 func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, cfg model.Settings) (completion, error) {
 	if p.ID == "" {
-		// The empty library has a loopback controller, never a host proxy or tunnel.
+		// Standby needs only the private IPC controller.
 		cfg.Network = model.CoreOnly
 	}
 	state, err := a.core.Start(ctx, p, key, cfg)
-	if model.UsesTun(cfg.Network) {
+	if model.UsesTun(state.Mode) || model.UsesTun(cfg.Network) {
 		a.update(func() {
 			a.serviceChecked = time.Time{}
 			a.probeService()
@@ -48,7 +48,7 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 	if state.Phase != engine.Running {
 		return func() { a.bind(nil, nil, state, false) }, err
 	}
-	c, e := controller.Open(state.Endpoint, state.Secret)
+	c, e := controller.NewIPC(state.Endpoint)
 	if e != nil {
 		var stopErr error
 		if err == nil {
@@ -58,7 +58,7 @@ func (a *workspace) launch(ctx context.Context, p profile.Profile, key string, c
 		return func() { a.bind(nil, nil, state, false) }, errors.Join(err, e, stopErr)
 	}
 	snap, e := c.Read(ctx)
-	if e == nil && state.ProfileID != "" {
+	if e == nil && state.ProfileID != "" && !state.SkipSelectionRestore {
 		e = a.restoreSelections(ctx, c, state.ProfileID, snap)
 	}
 	if ctx.Err() != nil && err == nil {
@@ -115,10 +115,10 @@ func (a *workspace) start() {
 }
 
 func (a *workspace) launchCurrent() {
-	a.launchNetwork(a.cfg.Peek().Network)
+	a.launchNetwork(a.cfg.Peek().Network, false)
 }
 
-func (a *workspace) launchNetwork(mode string) {
+func (a *workspace) launchNetwork(mode string, chooseTun bool) {
 	a.restartAt = time.Time{}
 	if a.activeJob(runtimeChange) != nil || a.remote.Peek() {
 		return
@@ -128,6 +128,9 @@ func (a *workspace) launchNetwork(mode string) {
 	cfg := a.cfg.Peek()
 	previousMode := cfg.Network
 	cfg.Network = mode
+	if chooseTun {
+		cfg.Overrides.Tun = true
+	}
 	title := "启动内核"
 	scope := runtimeChange
 	if a.local.Peek().Phase == engine.Running {
@@ -172,7 +175,7 @@ func (a *workspace) launchNetwork(mode string) {
 				actualMode = snap.Mode
 			}
 		}
-		changed := err == nil && p.ID != "" && actualMode != previousMode
+		changed := err == nil && p.ID != "" && (chooseTun || actualMode != previousMode)
 		if changed {
 			err = a.settingsSvc.SaveNetwork(actualMode)
 		}
@@ -185,6 +188,12 @@ func (a *workspace) launchNetwork(mode string) {
 			}
 			if changed && err == nil {
 				a.setNetworkMode(actualMode)
+				if chooseTun {
+					next := a.cfg.Peek()
+					next.Overrides.Tun = true
+					a.cfg.Set(next)
+					a.scheduleSettingsSave()
+				}
 			}
 		}, err
 	})

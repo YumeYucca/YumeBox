@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -289,11 +288,10 @@ func (s *Supervisor) Launch(ctx context.Context, spec model.CoreSpec, onExit fun
 // waitPorts covers a root kernel followed by a local one, such as after the
 // service is uninstalled.
 func (s *Supervisor) waitPorts(ctx context.Context, state model.State) error {
-	addr, err := netip.ParseAddrPort(state.Endpoint)
-	if err != nil {
-		return err
+	if state.Port == 0 {
+		return nil
 	}
-	lingers := func() bool { return model.PortLingers(state.Port) || model.PortLingers(int(addr.Port())) }
+	lingers := func() bool { return model.PortLingers(state.Port) }
 	if !lingers() {
 		return nil
 	}

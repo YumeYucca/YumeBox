@@ -33,25 +33,22 @@ type fakeCompiler struct{ seq atomic.Int32 }
 
 func (f *fakeCompiler) Compile(_ context.Context, p model.Profile, _ string, cfg model.Settings, _ *model.Inspection) (model.CoreSpec, error) {
 	n := f.seq.Add(1)
-	endpoint := "127.0.0.1:19091"
-	secret := "secret-1"
+	endpoint := "ipc-first"
 	if n > 1 {
-		endpoint = "127.0.0.1:19092"
-		secret = "secret-2"
+		endpoint = "ipc-next"
 	}
 	raw, _ := json.Marshal(map[string]any{
-		"external-controller": endpoint,
-		"secret":              secret,
+		"external-controller": "127.0.0.1:19091",
+		"secret":              "secret-1",
 		"mixed-port":          cfg.Port,
 	})
 	return model.CoreSpec{
 		Kernel: model.KernelAlpha,
 		Config: raw,
 		Proxy:  cfg.Proxy,
-		Tunnel: cfg.Tunnel,
 		State: model.State{
 			Kernel: model.KernelAlpha, Phase: model.StartingPhase, ProfileID: p.ID,
-			Endpoint: endpoint, Secret: secret, Port: cfg.Port, Mode: cfg.Network,
+			Endpoint: endpoint, Port: cfg.Port, Mode: cfg.Network,
 		},
 	}, nil
 }
@@ -113,18 +110,19 @@ func (h *fakeHost) ProxyPending() bool                 { return false }
 
 type fakeCatalog struct{}
 
-func (fakeCatalog) Label(string, string, string) string            { return "Mihomo Alpha" }
-func (fakeCatalog) List(string, string) []model.KernelInfo         { return nil }
+func (fakeCatalog) Label(string, string, string) string    { return "Mihomo Alpha" }
+func (fakeCatalog) List(string, string) []model.KernelInfo { return nil }
 func (fakeCatalog) Download(context.Context, string, string, func(model.KernelProgress)) (string, error) {
 	return "", nil
 }
-func (fakeCatalog) Import(string, string, string) error            { return nil }
-func (fakeCatalog) Remove(string, string) error                    { return nil }
+func (fakeCatalog) Import(string, string, string) error { return nil }
+func (fakeCatalog) Remove(string, string) error         { return nil }
 
 func TestCoordinatorReloadPreservesControllerAndAbandonsDead(t *testing.T) {
 	proc := &fakeProc{}
 	host := &fakeHost{}
 	c := New(&fakeCompiler{}, &fakeSupervisor{proc: proc}, host, fakeCatalog{}, t.TempDir(), "")
+	t.Cleanup(func() { _ = c.log.file.Close() })
 	p := model.Profile{ID: "11111111-1111-4111-8111-111111111111", Name: "P", Content: []byte("mode: rule\n")}
 	cfg := model.Defaults()
 	cfg.Network = model.System
@@ -136,7 +134,7 @@ func TestCoordinatorReloadPreservesControllerAndAbandonsDead(t *testing.T) {
 
 	// Second Start triggers hot-reload and must keep original controller endpoint/secret.
 	st2, err := c.Start(context.Background(), p, "", cfg)
-	if err != nil || st2.Phase != Running {
+	if err != nil || st2.Phase != Running || st2.Endpoint != st.Endpoint {
 		t.Fatalf("reload failed: st=%+v err=%v", st2, err)
 	}
 	var doc map[string]any
@@ -163,6 +161,7 @@ func TestCoordinatorSnapshotDoesNotBlockOnPrepare(t *testing.T) {
 	entered := make(chan struct{})
 	sup := &fakeSupervisor{proc: &fakeProc{}, prepareGate: gate, prepareSignal: entered}
 	c := New(&fakeCompiler{}, sup, &fakeHost{}, fakeCatalog{}, t.TempDir(), "")
+	t.Cleanup(func() { _ = c.log.file.Close() })
 	p := model.Profile{ID: "11111111-1111-4111-8111-111111111111", Name: "P", Content: []byte("mode: rule\n")}
 	cfg := model.Defaults()
 	cfg.Network = model.CoreOnly
@@ -188,8 +187,14 @@ func TestCoordinatorSnapshotDoesNotBlockOnPrepare(t *testing.T) {
 	<-done
 }
 
-func TestPreserveControllerRejectsNullJSON(t *testing.T) {
-	if _, err := preserveController([]byte("null"), "127.0.0.1:9090", "sec"); err == nil {
-		t.Fatal("expected error for JSON null config")
+func TestChangedExternalControllerRequiresRestart(t *testing.T) {
+	for _, key := range []string{"external-controller", "external-controller-cors", "external-controller-tls", "secret", "tls", "external-ui"} {
+		changed, _ := json.Marshal(map[string]string{key: "changed"})
+		if canReload([]byte("{}"), changed) || canReload(changed, []byte("{}")) {
+			t.Fatalf("change to %s ignored on reload", key)
+		}
+	}
+	if canReload([]byte("null"), []byte("{}")) || !canReload([]byte("{}"), []byte(`{"rules":[]}`)) {
+		t.Fatal("incorrect hot reload decision")
 	}
 }

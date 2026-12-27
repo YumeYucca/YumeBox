@@ -60,6 +60,7 @@ func newDaemon() (*daemon, error) {
 		return nil, err
 	}
 	manager := process.New(root)
+	manager.IPCOwnerFile = TokenPath(cfg.UserRoot)
 	manager.Cleanup(root)
 	if err := config.MigrateProfiles(root, "work", "profiles"); err != nil {
 		return nil, fmt.Errorf("迁移服务工作目录失败: %w", err)
@@ -133,10 +134,8 @@ func (d *daemon) respond(req request) response {
 		return response{Error: "未知的内核服务指令"}
 	}
 	if err != nil {
-		state.Secret = ""
 		return response{Error: err.Error(), State: &state}
 	}
-	state.Secret = ""
 	return response{OK: true, State: &state}
 }
 
@@ -152,6 +151,12 @@ func (d *daemon) launch(spec *model.CoreSpec) (model.State, error) {
 	if _, err := d.stopLocked(); err != nil {
 		return d.snapshot(), err
 	}
+	d.mu.Lock()
+	if d.hasAllowedUID {
+		uid := d.allowedUID
+		d.manager.IPCUser = &uid
+	}
+	d.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
 	defer cancel()
 	proc, err := d.manager.Launch(ctx, *spec, d.observe)

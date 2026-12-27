@@ -18,207 +18,133 @@
 package config
 
 import (
-	"net"
+	"errors"
+	"fmt"
 	"runtime"
-	"strconv"
 	"strings"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
 )
 
-// PrepareConfig applies the app-owned runtime fields directly to the compiled
-// profile.
-func PrepareConfig(cfg map[string]any, settings model.Settings, endpoint, secret string) error {
-	profileTun, _ := cfg["tun"].(map[string]any)
-	for _, key := range []string{
-		"port", "socks-port", "redir-port", "tproxy-port", "ss-config", "vmess-config",
-		"tcptun-config", "udptun-config", "tuic-server", "listeners", "tunnels",
-		"external-controller-tls", "external-controller-unix", "external-controller-pipe",
-		"external-ui", "external-ui-url", "external-doh-server", "external-controller-cors",
-		"tun", "ebpf", "iptables", "routing-mark", "interface-name", "geox-url",
-		"global-client-fingerprint", "tls", "authentication", "hosts-file", "profile",
-	} {
-		delete(cfg, key)
+// PrepareConfig only edits fields the user has enabled. Internal control is
+// supplied separately to the child process and never needs a profile secret.
+func PrepareConfig(cfg map[string]any, settings model.Settings) error {
+	o := settings.Overrides
+	if o.Port {
+		if settings.Port < 1 || settings.Port > 65535 {
+			return errors.New("混合端口超出范围")
+		}
+		cfg["mixed-port"] = settings.Port
 	}
-	if settings.AllowLAN {
-		cfg["allow-lan"] = true
-		cfg["bind-address"] = "*"
-	} else {
-		cfg["allow-lan"] = false
-		cfg["bind-address"] = "127.0.0.1"
+	if o.LAN {
+		cfg["allow-lan"] = settings.AllowLAN
 	}
-	cfg["external-controller"] = endpoint
-	cfg["secret"] = secret
-	cfg["geo-auto-update"] = false
-	cfg["tun"] = map[string]any{"enable": false}
-	cfg["mixed-port"] = settings.Port
-	// Collect process names even when no routing rule needs them. Respect
-	// profiles that explicitly restrict or disable process discovery.
-	if _, specified := cfg["find-process-mode"]; !specified {
-		cfg["find-process-mode"] = "always"
-	}
-	if settings.RoutingMode != "" {
+	if o.Mode && settings.RoutingMode != "" {
 		cfg["mode"] = settings.RoutingMode
 	}
-	if ntp, ok := cfg["ntp"].(map[string]any); ok {
-		ntp["enable"] = false
-	}
-	sanitizeDNS(cfg)
-	sanitizeProxies(cfg)
-	if !model.UsesTun(settings.Network) {
+	if !o.Tun && !o.Tunnel {
 		return nil
 	}
-	tunnel := settings.Tunnel
-	// Only inherit the editable fields. The service repeats this validation
-	// on the JSON payload and never forwards arbitrary profile TUN options.
-	if tunnel.Device == "" {
-		tunnel.Device, _ = profileTun["device"].(string)
-	}
-	if tunnel.MTU == 0 {
-		switch mtu := profileTun["mtu"].(type) {
-		case int:
-			tunnel.MTU = mtu
-		case float64:
-			if float64(int(mtu)) == mtu {
-				tunnel.MTU = int(mtu)
-			}
+	tun, ok := cfg["tun"].(map[string]any)
+	if !ok {
+		if cfg["tun"] != nil {
+			return errors.New("内核配置无效")
 		}
+		tun = make(map[string]any)
 	}
-	if tunnel.DNSHijack == "" {
-		tunnel.DNSHijack = profileList(profileTun["dns-hijack"])
+	if o.Tun {
+		tun["enable"] = model.UsesTun(settings.Network)
+		cfg["tun"] = tun
 	}
-	if tunnel.RouteExclude == "" {
-		tunnel.RouteExclude = profileList(profileTun["route-exclude-address"])
+	if !o.Tunnel || tun["enable"] != true {
+		return nil
 	}
-	if err := tunnel.Validate(); err != nil {
+	t := settings.Tunnel
+	if err := t.Validate(); err != nil {
 		return err
 	}
-	cfg["ipv6"] = tunnel.IPv6
-	tun := map[string]any{
-		"enable":                true,
-		"stack":                 tunnel.Stack,
-		"auto-route":            tunnel.AutoRoute,
-		"auto-detect-interface": tunnel.AutoDetectInterface,
-		"strict-route":          tunnel.StrictRoute,
+	cfg["ipv6"] = t.IPv6
+	tun["stack"] = t.Stack
+	tun["auto-route"] = t.AutoRoute
+	tun["auto-detect-interface"] = t.AutoDetectInterface
+	tun["strict-route"] = t.StrictRoute
+	if runtime.GOOS == "linux" {
+		tun["auto-redirect"] = t.AutoRoute && t.AutoRedirect
 	}
-	if tunnel.Device != "" {
-		tun["device"] = tunnel.Device
+	if t.Device != "" {
+		tun["device"] = t.Device
 	}
-	if tunnel.MTU != 0 {
-		tun["mtu"] = tunnel.MTU
+	if t.MTU != 0 {
+		tun["mtu"] = t.MTU
 	}
-	if dns := model.NetworkList(tunnel.DNSHijack); len(dns) != 0 {
+	if dns := model.NetworkList(t.DNSHijack); len(dns) != 0 {
 		tun["dns-hijack"] = dns
 	}
-	if exclude := model.NetworkList(tunnel.RouteExclude); len(exclude) != 0 {
+	if exclude := model.NetworkList(t.RouteExclude); len(exclude) != 0 {
 		tun["route-exclude-address"] = exclude
 	}
-	if runtime.GOOS == "linux" {
-		tun["auto-redirect"] = tunnel.AutoRoute && tunnel.AutoRedirect
-	}
-	cfg["tun"] = tun
 	return nil
 }
 
-func profileList(value any) string {
-	switch items := value.(type) {
-	case string:
-		return items
-	case []string:
-		return strings.Join(items, ",")
-	case []any:
-		var list strings.Builder
-		for _, item := range items {
-			if s, ok := item.(string); ok {
-				if list.Len() != 0 {
-					list.WriteByte(',')
+// RuntimeNetwork reads both parsed YAML (int) and the service's JSON
+// (float64). A missing mixed listener is valid for an IPC-only core.
+func RuntimeNetwork(cfg map[string]any) (int, bool, error) {
+	var port int
+	switch v := cfg["mixed-port"].(type) {
+	case nil:
+	case int:
+		port = v
+	case float64:
+		if v != float64(int(v)) {
+			return 0, false, errors.New("混合端口超出范围")
+		}
+		port = int(v)
+	default:
+		return 0, false, errors.New("混合端口超出范围")
+	}
+	if port < 0 || port > 65535 {
+		return 0, false, errors.New("混合端口超出范围")
+	}
+	tun, _ := cfg["tun"].(map[string]any)
+	return port, tun["enable"] == true, nil
+}
+
+// Both launch paths reserve the unauthenticated local IPC endpoint. Fail
+// before starting the process if a profile would redirect it or cause an
+// unlink on a caller-supplied path. HTTP, TLS and CORS stay independent.
+func ValidateRuntime(cfg map[string]any) error {
+	for _, key := range []string{"external-controller-unix", "external-controller-pipe"} {
+		if v := cfg[key]; v != nil && v != "" {
+			return fmt.Errorf("内核监听地址无效: %s", key)
+		}
+	}
+	// Reject unsafe local key references instead of silently stripping them.
+	check := func(raw any) error {
+		list, _ := raw.([]any)
+		for _, entry := range list {
+			item, _ := entry.(map[string]any)
+			kind, _ := item["type"].(string)
+			for _, key := range []string{"ca", "certificate", "private-key"} {
+				if key == "private-key" && strings.EqualFold(kind, "wireguard") {
+					continue
 				}
-				list.WriteString(s)
+				v, _ := item[key].(string)
+				if v != "" && !strings.HasPrefix(strings.TrimSpace(v), "-----BEGIN ") {
+					return fmt.Errorf("内核配置无效: proxies.%s", key)
+				}
 			}
 		}
-		return list.String()
+		return nil
 	}
-	return ""
-}
-
-func sanitizeDNS(cfg map[string]any) {
-	dns, ok := cfg["dns"].(map[string]any)
-	if !ok {
-		return
+	if err := check(cfg["proxies"]); err != nil {
+		return err
 	}
-	raw, exists := dns["listen"]
-	if !exists {
-		return
-	}
-	listen, ok := raw.(string)
-	if !ok {
-		delete(dns, "listen")
-		return
-	}
-	host, portText, err := net.SplitHostPort(strings.TrimSpace(listen))
-	if err != nil {
-		delete(dns, "listen")
-		return
-	}
-	port, err := strconv.Atoi(portText)
-	if err != nil || port < 1024 || port > 65535 {
-		delete(dns, "listen")
-		return
-	}
-	if host == "::1" {
-		dns["listen"] = "[::1]:" + strconv.Itoa(port)
-		return
-	}
-	dns["listen"] = "127.0.0.1:" + strconv.Itoa(port)
-}
-
-func sanitizeProxies(cfg map[string]any) {
-	if proxies, ok := cfg["proxies"].([]any); ok {
-		sanitizeProxyList(proxies)
-	}
-	if providers, ok := cfg["proxy-providers"].(map[string]any); ok {
-		for _, raw := range providers {
-			item, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			if kind, _ := item["type"].(string); !strings.EqualFold(kind, "inline") {
-				continue
-			}
-			if payload, ok := item["payload"].([]any); ok {
-				sanitizeProxyList(payload)
-			}
+	providers, _ := cfg["proxy-providers"].(map[string]any)
+	for _, raw := range providers {
+		item, _ := raw.(map[string]any)
+		if err := check(item["payload"]); err != nil {
+			return err
 		}
 	}
-}
-
-func sanitizeProxyList(proxies []any) {
-	for _, raw := range proxies {
-		item, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		delete(item, "ca")
-		stripLocalFileField(item, "certificate")
-		kind, _ := item["type"].(string)
-		if !strings.EqualFold(kind, "wireguard") {
-			stripLocalFileField(item, "private-key")
-		}
-	}
-}
-
-func stripLocalFileField(item map[string]any, key string) {
-	raw, exists := item[key]
-	if !exists {
-		return
-	}
-	text, ok := raw.(string)
-	if !ok {
-		delete(item, key)
-		return
-	}
-	if strings.HasPrefix(strings.TrimSpace(text), "-----BEGIN ") {
-		return
-	}
-	delete(item, key)
+	return nil
 }

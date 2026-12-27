@@ -22,7 +22,47 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/geo"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/runtimefiles"
 )
+
+// Callers validate the profile UUID before using it as a directory name.
+func ProfileHome(root, id string) string {
+	if id == "" {
+		id = "standby"
+	}
+	return filepath.Join(root, "runtime", id)
+}
+
+func prepareHome(root, home string) error {
+	if err := os.MkdirAll(home, 0700); err != nil {
+		return err
+	}
+	for _, name := range geo.Names {
+		file := geo.RuntimeName(name)
+		src, err := os.Open(filepath.Join(root, file))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		defer src.Close()
+		info, err := src.Stat()
+		if err != nil {
+			return err
+		}
+		dest := filepath.Join(home, file)
+		if old, err := os.Stat(dest); err == nil && !old.ModTime().Before(info.ModTime()) {
+			continue
+		}
+		if err = runtimefiles.Copy(src, info, dest); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // MigrateProfiles runs before starting a kernel. A service migrates only its
 // protected tree, never the user's directories with elevated privileges.

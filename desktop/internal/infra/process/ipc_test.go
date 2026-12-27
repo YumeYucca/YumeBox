@@ -1,0 +1,102 @@
+// This file is part of YumeBox.
+//
+// YumeBox is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// Copyright (c)  YumeYucca 2025 - Present
+
+package process_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/config"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/kernel"
+	"github.com/YumeYucca/YumeBox/desktop/internal/infra/process"
+	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+)
+
+func TestMihomoIPC(t *testing.T) {
+	t.Setenv("CLASH_OVERRIDE_SECRET", "ignored-env-secret")
+	t.Setenv("CLASH_OVERRIDE_EXTERNAL_CONTROLLER", "127.0.0.1:0")
+	assets := os.Getenv("YUMEBOX_TEST_CORE_DIR")
+	if assets == "" {
+		t.Skip("set YUMEBOX_TEST_CORE_DIR to a directory containing mihomo-alpha")
+	}
+	for _, external := range []bool{false, true} {
+		t.Run(fmt.Sprintf("external=%t", external), func(t *testing.T) {
+			root := t.TempDir()
+			ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+			defer cancel()
+			cfg := model.Defaults()
+			cfg.Network = model.CoreOnly
+			p := model.Profile{ID: "11111111-1111-4111-8111-111111111111", Content: []byte("mode: rule\nrules: ['MATCH,DIRECT']\n")}
+			var addr string
+			if external {
+				port, err := model.AvailablePort(0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				addr = fmt.Sprintf("127.0.0.1:%d", port)
+				p.Content = append(p.Content, []byte("external-controller: "+addr+"\nsecret: fixture\n")...)
+			}
+			spec, err := config.New(root, assets).Compile(ctx, p, "", cfg, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !kernel.ValidEndpoint(spec.State.Endpoint) || spec.State.Port != 0 {
+				t.Fatal("invalid IPC-only state")
+			}
+			var doc map[string]any
+			if err = json.Unmarshal(spec.Config, &doc); err != nil {
+				t.Fatal(err)
+			}
+			if !external && (doc["external-controller"] != nil || doc["secret"] != nil || doc["mixed-port"] != nil) {
+				t.Fatal("unexpected TCP listener or secret")
+			}
+			proc, err := process.New(root).Launch(ctx, spec, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer proc.Stop()
+			local, err := controller.NewIPC(spec.State.Endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = local.Read(ctx); err != nil {
+				t.Fatal(err)
+			}
+			doc["mode"] = "direct"
+			raw, _ := json.Marshal(doc)
+			if err = proc.Reload(ctx, raw); err != nil {
+				t.Fatal(err)
+			}
+			if snap, err := local.Read(ctx); err != nil || snap.Mode != "direct" {
+				t.Fatalf("IPC reload failed: %v", err)
+			}
+			if external {
+				noKey, _ := controller.Open(addr, "")
+				withKey, _ := controller.Open(addr, "fixture")
+				if noKey.Reachable(ctx) || !withKey.Reachable(ctx) {
+					t.Fatal("external authentication did not follow the profile")
+				}
+			}
+		})
+	}
+}

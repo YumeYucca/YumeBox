@@ -20,14 +20,11 @@ package config
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"math"
-	"net/netip"
 	"os"
 	"strings"
 	"time"
@@ -48,26 +45,6 @@ type Compiler struct {
 
 func New(root, assets string) *Compiler {
 	return &Compiler{Root: root, Assets: assets}
-}
-
-func token() string { b := make([]byte, 32); rand.Read(b); return hex.EncodeToString(b) }
-
-func allocController(avoidPort int) (string, string, error) {
-	for range 8 {
-		endpoint, err := kernel.Endpoint()
-		if err != nil {
-			return "", "", err
-		}
-		if addr, err := netip.ParseAddrPort(endpoint); err == nil && int(addr.Port()) == avoidPort {
-			continue
-		}
-		return endpoint, token(), nil
-	}
-	endpoint, err := kernel.Endpoint()
-	if err != nil {
-		return "", "", err
-	}
-	return endpoint, token(), nil
 }
 
 func decodeSource(p profile.Profile, key string) ([]byte, error) {
@@ -159,23 +136,15 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 	if !model.ValidNetwork(settings.Network) {
 		return model.CoreSpec{}, errors.New("当前平台缺少所选网络模式的支持")
 	}
-	if settings.Port < 1 || settings.Port > 65535 {
-		return model.CoreSpec{}, errors.New("混合端口超出范围")
-	}
 	if err := ctx.Err(); err != nil {
 		return model.CoreSpec{}, err
 	}
-	home := c.Root
 	if p.ID == "" && len(p.Content) == 0 && settings.Network == model.CoreOnly {
-		// Standby shares the same cache and Geo files as a selected profile.
+		// Standby has no profile listeners and ignores saved overrides.
 		p.Content = []byte("mode: direct\n")
-		settings.RoutingMode = ""
+		settings.Overrides = model.Overrides{}
 	} else if !validProfileID(p.ID) {
 		return model.CoreSpec{}, errors.New("配置 ID 无效")
-	}
-	endpoint, secret, err := allocController(settings.Port)
-	if err != nil {
-		return model.CoreSpec{}, err
 	}
 	source, err := decodeSource(p, key)
 	if err != nil {
@@ -191,7 +160,18 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 			return model.CoreSpec{}, err
 		}
 	}
-	if err = PrepareConfig(cfg, settings, endpoint, secret); err != nil {
+	if err = PrepareConfig(cfg, settings); err != nil {
+		return model.CoreSpec{}, err
+	}
+	if err = ValidateRuntime(cfg); err != nil {
+		return model.CoreSpec{}, err
+	}
+	port, tun, err := RuntimeNetwork(cfg)
+	if err != nil {
+		return model.CoreSpec{}, err
+	}
+	home := ProfileHome(c.Root, p.ID)
+	if err = prepareHome(c.Root, home); err != nil {
 		return model.CoreSpec{}, err
 	}
 	if err = stageProviders(home, p, cfg); err != nil {
@@ -225,13 +205,16 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		}
 		return model.CoreSpec{}, errors.New("内核校验失败，请检查节点、规则与 Provider")
 	}
+	options, _ := cfg["profile"].(map[string]any)
 	state := model.State{
-		Kernel: branch, Phase: model.StartingPhase, ProfileID: p.ID,
-		Endpoint: endpoint, Secret: secret, Port: settings.Port, Mode: settings.Network,
+		SkipSelectionRestore: options["store-selected"] == false,
+		Kernel:               branch, Phase: model.StartingPhase, ProfileID: p.ID,
+		Endpoint: kernel.Endpoint(), Port: port,
+		Mode: model.NetworkMode(port != 0 && model.UsesSystemProxy(settings.Network), tun),
 	}
 	return model.CoreSpec{
 		Kernel: branch, Executable: executable, Config: raw, Home: home, State: state,
-		AllowLAN: settings.AllowLAN, Tunnel: settings.Tunnel, Proxy: settings.Proxy,
+		Proxy: settings.Proxy,
 	}, nil
 }
 

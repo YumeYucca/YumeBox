@@ -47,12 +47,9 @@ func (c *Compiler) Prefetch(ctx context.Context, p profile.Profile, progress fun
 	if !validProfileID(p.ID) {
 		return report, errors.New("配置 ID 无效")
 	}
-	home := c.Root
+	home := ProfileHome(c.Root, p.ID)
 	cfg, err := parseProfileYAML(p.Content, false)
 	if err != nil {
-		return report, err
-	}
-	if err = prepareProviders(home, p, cfg, false); err != nil {
 		return report, err
 	}
 	jobs := []providerJob{}

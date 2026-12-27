@@ -21,10 +21,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 
@@ -36,15 +34,11 @@ import (
 	"github.com/google/uuid"
 )
 
-var providerPath = regexp.MustCompile(`^(local-[0-9a-f]{32}|http-[0-9a-f]{32}[.](yaml|mrs))$`)
-
 // Neither the executable nor the writable home may come from an IPC caller.
-// Reapply desktop-owned settings for both launch and reload.
+// Validate the compiled document without applying Desktop defaults again.
 func (d *daemon) prepare(spec *model.CoreSpec) error {
 	st := spec.State
-	addr, err := netip.ParseAddrPort(st.Endpoint)
-	if err != nil || addr.Addr().String() != "127.0.0.1" || addr.Port() == 0 ||
-		st.Port < 1 || st.Port > 65535 || st.Port == int(addr.Port()) || len(st.Secret) != 64 {
+	if !kernel.ValidEndpoint(st.Endpoint) {
 		return errors.New("内核监听地址无效")
 	}
 	local := runtime.GOOS == "darwin" && st.Mode == model.CoreOnly
@@ -53,6 +47,7 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 	if !model.ValidKernel(spec.Kernel) || st.Mode != model.Tun && !local || st.Kernel != spec.Kernel || !validID {
 		return errors.New("内核服务启动参数无效")
 	}
+	var err error
 	spec.Executable, err = (kernel.Manager{}).Executable("", serviceRoot(), spec.Kernel)
 	if err != nil {
 		if spec.Kernel != model.KernelAlpha {
@@ -64,12 +59,11 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 	if len(spec.Config) > 32<<20 || json.Unmarshal(spec.Config, &doc) != nil || doc == nil {
 		return errors.New("内核配置无效")
 	}
-	settings := model.Settings{Network: st.Mode, Port: st.Port, AllowLAN: spec.AllowLAN, Tunnel: spec.Tunnel}
-	if err := config.PrepareConfig(doc, settings, st.Endpoint, st.Secret); err != nil {
-		return err
+	port, tun, err := config.RuntimeNetwork(doc)
+	if err != nil || port != st.Port || tun != model.UsesTun(st.Mode) {
+		return errors.New("内核监听地址无效")
 	}
-	spec.Config, err = json.Marshal(doc)
-	if err != nil {
+	if err := config.ValidateRuntime(doc); err != nil {
 		return err
 	}
 	root, err := os.OpenRoot(d.userRoot)
@@ -77,16 +71,20 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 		return err
 	}
 	defer root.Close()
-	spec.Home = filepath.Join(serviceRoot(), "work")
-	prefix := "providers/" + st.ProfileID + "/"
-	if err := os.MkdirAll(filepath.Join(spec.Home, "providers", st.ProfileID), 0o700); err != nil {
+	spec.Home = config.ProfileHome(serviceRoot(), st.ProfileID)
+	if err := os.MkdirAll(spec.Home, 0700); err != nil {
 		return err
 	}
 	for _, name := range geo.Names {
-		if err := stageResource(root, spec.Home, geo.RuntimeName(name), false); err != nil {
+		if err := stageResource(root, spec.Home, geo.RuntimeName(name), false, false); err != nil {
 			return err
 		}
 	}
+	profileRoot, err := root.OpenRoot(config.ProfileHome(".", st.ProfileID))
+	if err != nil {
+		return err
+	}
+	defer profileRoot.Close()
 	for _, field := range []string{"proxy-providers", "rule-providers"} {
 		entries, _ := doc[field].(map[string]any)
 		for _, raw := range entries {
@@ -95,12 +93,19 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 			if strings.EqualFold(kind, "inline") {
 				continue
 			}
-			name, _ := item["path"].(string)
-			tail, ok := strings.CutPrefix(name, prefix)
-			if !ok || !providerPath.MatchString(tail) {
+			path, _ := item["path"].(string)
+			remote := strings.EqualFold(kind, "http")
+			if remote && path == "" {
+				continue // Mihomo owns the implicit cache path.
+			}
+			name, err := model.ProviderPath(path)
+			if err != nil || !filepath.IsLocal(name) || !remote && !strings.EqualFold(kind, "file") {
 				return errors.New("Provider 路径无效")
 			}
-			if err := stageResource(root, spec.Home, name, strings.EqualFold(kind, "http")); err != nil {
+			if err := os.MkdirAll(filepath.Join(spec.Home, filepath.Dir(name)), 0700); err != nil {
+				return err
+			}
+			if err := stageResource(profileRoot, spec.Home, name, remote, !remote); err != nil {
 				return err
 			}
 		}
@@ -108,9 +113,9 @@ func (d *daemon) prepare(spec *model.CoreSpec) error {
 	return nil
 }
 
-// Keep newer HTTP caches owned by the service. Local attachments have
-// content-derived names and Geo copies retain the source timestamp.
-func stageResource(root *os.Root, home, name string, remote bool) error {
+// Keep newer HTTP caches owned by the service. A file attachment can
+// change content without changing its configured path.
+func stageResource(root *os.Root, home, name string, remote, attachment bool) error {
 	src, err := root.Open(name)
 	if remote && errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -128,7 +133,7 @@ func stageResource(root *os.Root, home, name string, remote bool) error {
 	}
 	dest := filepath.Join(home, name)
 	if old, err := os.Stat(dest); err == nil {
-		if (remote && old.ModTime().After(info.ModTime())) || (old.ModTime().Equal(info.ModTime()) && old.Size() == info.Size()) {
+		if !attachment && (old.ModTime().After(info.ModTime()) || old.ModTime().Equal(info.ModTime()) && old.Size() == info.Size()) {
 			return nil
 		}
 	}

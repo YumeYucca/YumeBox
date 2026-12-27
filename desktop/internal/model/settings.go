@@ -80,9 +80,16 @@ const (
 	MaxFontSize     = 22
 )
 
+// Zero values inherit the profile. A stored value (including an old
+// installation's defaults) is not consent to override the corresponding key.
+type Overrides struct {
+	Port, LAN, Tun, Tunnel, Mode bool
+}
+
 type Settings struct {
-	Tunnel TunnelSettings
-	Proxy  SystemProxySettings
+	Overrides Overrides
+	Tunnel    TunnelSettings
+	Proxy     SystemProxySettings
 	Appearance
 	ControllerAddress string
 	ControllerSecret  string

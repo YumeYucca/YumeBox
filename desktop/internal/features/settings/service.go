@@ -128,6 +128,7 @@ func (s *Service) SaveNetwork(mode string) error {
 func (s *Service) DisableTun() error {
 	return s.updateRuntime(func(next *model.Settings) {
 		next.Network = model.WithoutTun(next.Network)
+		next.Overrides.Tun = true
 	})
 }
 

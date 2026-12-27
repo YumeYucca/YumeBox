@@ -39,7 +39,9 @@ import (
 
 // Manager launches official Mihomo processes and owns their live handles.
 type Manager struct {
-	Root string
+	Root         string
+	IPCUser      *uint32
+	IPCOwnerFile string
 }
 
 // A data directory owns one kernel. PID reuse must never turn a stale record
@@ -99,6 +101,9 @@ func (m *Manager) track(pid int, branch string) func() {
 
 // waitPort waits for a killed stale kernel to release the port.
 func waitPort(ctx context.Context, port int, timeout time.Duration) error {
+	if port == 0 {
+		return nil
+	}
 	deadline := time.Now().Add(timeout)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -168,7 +173,7 @@ func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(p
 		}
 		return nil, fmt.Errorf("端口 %d 已被占用", spec.State.Port)
 	}
-	client, err := controller.Open(spec.State.Endpoint, spec.State.Secret)
+	client, err := controller.NewIPC(spec.State.Endpoint)
 	if err != nil {
 		return nil, err
 	}
@@ -183,9 +188,20 @@ func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(p
 	}
 	_, _ = fmt.Fprintf(logFile, "=== %s kernel=%s mode=%s home=%s ===\n", time.Now().Format(time.RFC3339), spec.Kernel, spec.State.Mode, spec.Home)
 	cmd := kernel.Command(context.Background(), spec.Executable, spec.Home, spec.Config, false)
+	cleanup, err := kernel.PrepareEndpoint(spec.State.Endpoint, m.IPCUser)
+	if err != nil {
+		_ = logFile.Close()
+		return nil, err
+	}
+	if err := configureIPC(cmd, spec.State.Endpoint, m.IPCOwnerFile); err != nil {
+		cleanup()
+		_ = logFile.Close()
+		return nil, err
+	}
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	attach(cmd)
 	if err := cmd.Start(); err != nil {
+		cleanup()
 		_ = logFile.Close()
 		return nil, fmt.Errorf("启动内核失败 · %w", err)
 	}
@@ -195,6 +211,7 @@ func (m *Manager) Launch(ctx context.Context, spec model.CoreSpec, onExit func(p
 	untrack := m.track(cmd.Process.Pid, spec.Kernel)
 	go func() {
 		_ = cmd.Wait()
+		cleanup()
 		untrack()
 		releaseProcess()
 		_ = logFile.Close()
@@ -262,6 +279,9 @@ func (p *live) ready(ctx context.Context) error {
 			waitingForTun = model.UsesTun(p.spec.State.Mode) && !status.Tun.Enable
 			if waitingForTun {
 				continue
+			}
+			if status.MixedPort == 0 {
+				return nil
 			}
 			conn, dialErr := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p.spec.State.Port), time.Second)
 			if dialErr != nil {

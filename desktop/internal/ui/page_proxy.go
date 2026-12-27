@@ -627,7 +627,7 @@ func (a *workspace) switchNode(group, node string) {
 		return
 	}
 	profileID := a.local.Peek().ProfileID
-	local := !a.remote.Peek() && profileID != ""
+	local := !a.remote.Peek() && profileID != "" && !a.local.Peek().SkipSelectionRestore
 	a.run(snapshotTask, "切换节点", func(ctx context.Context) (completion, error) {
 		confirmed, err := c.SelectProxyConfirmed(ctx, group, node)
 		if err != nil {

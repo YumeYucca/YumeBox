@@ -23,6 +23,7 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -41,7 +42,13 @@ func Command(ctx context.Context, executable, home string, raw []byte, validate 
 	}
 	cmd := newCommand(ctx, executable, args...)
 	cmd.Dir = home
-	cmd.Env = append(cmd.Environ(), "CLASH_HOME_DIR="+home, "CLASH_CONFIG_STRING=")
+	// Mihomo also accepts controller, secret and UI overrides from the
+	// parent environment. A launch from a shell must use the same YAML.
+	env := slices.DeleteFunc(cmd.Environ(), func(item string) bool {
+		key, _, _ := strings.Cut(item, "=")
+		return strings.HasPrefix(strings.ToUpper(key), "CLASH_OVERRIDE_")
+	})
+	cmd.Env = append(env, "CLASH_HOME_DIR="+home, "CLASH_CONFIG_STRING=")
 	cmd.Stdin = bytes.NewReader(raw)
 	return cmd
 }

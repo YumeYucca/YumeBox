@@ -79,6 +79,7 @@ type Client struct {
 	secret      string
 	csrf        string
 	client      *http.Client
+	stream      *http.Transport
 	probeSlots  chan struct{}
 	connections atomic.Pointer[connectionCache]
 }
@@ -95,7 +96,7 @@ func New(address, secret string) (*Client, error) {
 	}
 	endpoint := strings.TrimRight(u.String(), "/")
 	c := &Client{
-		endpoint: endpoint, base: endpoint, secret: secret,
+		endpoint: endpoint, base: endpoint, secret: secret, stream: streamTransport,
 		client: &http.Client{
 			Transport: controllerTransport,
 			// A controller redirect must never carry a bearer token or replay a write.
@@ -315,7 +316,7 @@ func (c *Client) readLogs(ctx context.Context, level string, emit func(model.Log
 	if err != nil {
 		return errors.New("控制器地址无效")
 	}
-	client := &http.Client{Transport: streamTransport, CheckRedirect: c.client.CheckRedirect}
+	client := &http.Client{Transport: c.stream, CheckRedirect: c.client.CheckRedirect}
 	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
