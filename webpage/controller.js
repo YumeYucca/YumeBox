@@ -3,7 +3,6 @@
 window.yumeboxController = (() => {
   const name = 'yumebox.Web.controller'
   const encode = text => new TextEncoder().encode(text)
-  let revision = 0
 
   function record(mode, operation) {
     return new Promise((resolve, reject) => {
@@ -45,24 +44,25 @@ window.yumeboxController = (() => {
   }
 
   async function save(address, secret, reconnect) {
-    const current = ++revision
     try {
-      const pending = JSON.stringify({ address })
+      // A per-tab counter cannot order writes from different tabs. Give
+      // each operation a distinct record, even for the same address.
+      const iv = crypto.getRandomValues(new Uint8Array(12))
+      const pending = JSON.stringify({ address, reconnect: reconnect && !secret, id: Array.from(iv) })
       localStorage.setItem(name, pending)
+      const current = () => localStorage.getItem(name) === pending
       if (!reconnect || !secret) {
-        if (reconnect) localStorage.setItem(name, JSON.stringify({ address, reconnect: true }))
-        await record('readwrite', store => current === revision && store.delete('current'))
+        await record('readwrite', store => current() && store.delete('current'))
         return
       }
       // Never fall back to storing a plaintext key. Bind the encrypted
       // credential to the exact endpoint that accepted it.
       const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
-      const iv = crypto.getRandomValues(new Uint8Array(12))
       const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encode(address) }, key, encode(secret))
-      if (current !== revision) return
-      await record('readwrite', store => current === revision && store.put({ key, iv, ciphertext }, 'current'))
-      if (current === revision && localStorage.getItem(name) === pending) {
-        localStorage.setItem(name, JSON.stringify({ address, reconnect: true, protected: true }))
+      if (!current()) return
+      await record('readwrite', store => current() && store.put({ key, iv, ciphertext }, 'current'))
+      if (current()) {
+        localStorage.setItem(name, JSON.stringify({ address, reconnect: true, protected: true, id: Array.from(iv) }))
       }
     } catch {
       // Private browsing or an insecure origin can deny persistent storage.

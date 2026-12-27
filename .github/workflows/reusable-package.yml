@@ -127,6 +127,8 @@ jobs:
             ${{ steps.go.outputs.GOCACHE }}
           key: pages-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
           restore-keys: pages-${{ steps.go.outputs.go-version }}-
+      - name: Test Web and OpenWrt controller behavior
+        run: node --test scripts/web/*.test.mjs openwrt/tests/router.mjs
       - name: Build and verify static MyGo sites
         shell: bash
         run: |
