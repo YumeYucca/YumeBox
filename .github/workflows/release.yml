@@ -53,6 +53,12 @@ jobs:
     with:
       version: ${{ needs.packages.outputs.version }}
 
+  download-index:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/download-index.yml
+
   distribution:
     if: inputs.channel == 'stable'
     needs: [packages, release]

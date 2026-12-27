@@ -2,7 +2,7 @@
 import { HomeIcon } from "/snippets/HomeIcon.jsx";
 import { HomeSearch } from "/snippets/HomeSearch.jsx";
 
-export const YumeSite = ({ locale, download = false, footerBanner, children }) => {
+export const YumeSite = ({ locale, download = false, downloadQuery = "", footerBanner, children }) => {
   const base = locale === "zh-Hans" ? "" : "/" + locale;
   const repo = "https://github.com/YumeYucca/YumeBox";
   const languages = { "zh-Hans": "中文", en: "English", ja: "日本語", ru: "Русский" };
@@ -13,6 +13,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
       changelog: "更新日志", privacy: "隐私政策", issues: "反馈问题",
       introduction: "介绍", resources: "项目资源", social: "社区", footer: "页脚导航",
       contribute: "贡献指南",
+      web: "Web 面板",
     },
     en: {
       home: "Home", docs: "Docs", overrides: "Overrides", download: "Download", menu: "Menu",
@@ -20,6 +21,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
       changelog: "Changelog", privacy: "Privacy", issues: "Report an issue",
       introduction: "Introduction", resources: "Resources", social: "Community", footer: "Footer navigation",
       contribute: "Contributing",
+      web: "Web dashboard",
     },
     ja: {
       home: "ホーム", docs: "ドキュメント", overrides: "上書き", download: "ダウンロード", menu: "メニュー",
@@ -27,6 +29,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
       changelog: "更新履歴", privacy: "プライバシー", issues: "問題を報告",
       introduction: "紹介", resources: "プロジェクト", social: "コミュニティ", footer: "フッターナビゲーション",
       contribute: "貢献ガイド",
+      web: "Web ダッシュボード",
     },
     ru: {
       home: "Главная", docs: "Документация", overrides: "Переопределения", download: "Скачать", menu: "Меню",
@@ -34,6 +37,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
       changelog: "История версий", privacy: "Конфиденциальность", issues: "Сообщить об ошибке",
       introduction: "Введение", resources: "Ресурсы", social: "Сообщество", footer: "Навигация внизу страницы",
       contribute: "Как помочь",
+      web: "Веб-панель",
     },
   }[locale];
   const header = useRef(null);
@@ -104,6 +108,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
 
   function languagesMenu(inline) {
     const id = inline ? "lang-menu-inline" : "lang-menu";
+    const suffix = download && language === id ? downloadQuery + window.location.hash : "";
     return (
       <div className={"lang-menu " + (inline ? "lang-menu--inline" : "hide-sm")}>
         <button className="lang-menu__button" aria-label={labels.language}
@@ -117,7 +122,7 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
           <ul className="lang-menu__list" id={id}>
             {Object.entries(languages).map(([code, name]) => (
               <li key={code}>
-                <a href={download ? (code === "zh-Hans" ? "" : "/" + code) + "/download" : "/" + code + "/index"}
+                <a href={download ? (code === "zh-Hans" ? "" : "/" + code) + "/download" + suffix : "/" + code + "/index"}
                   hrefLang={code} lang={code} aria-current={code === locale ? "page" : undefined} onClick={closeMenus}>
                   <span>{name}</span>
                   {code === locale && <HomeIcon name="check" size={14} />}
@@ -136,6 +141,8 @@ export const YumeSite = ({ locale, download = false, footerBanner, children }) =
         <div>
           <h2>YumeBox</h2>
           <a href={base + "/download"}>{labels.download}</a>
+          <a href={download ? "#web" : base + "/download#web"}>{labels.web}</a>
+          <a href={download ? "#openwrt" : base + "/download#openwrt"}>OpenWrt / LuCI</a>
           <a href={base + "/update/history"}>{labels.changelog}</a>
         </div>
         <div>

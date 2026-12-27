@@ -1,4 +1,4 @@
-"""Preview public downloads, render the release guide and verify the uploaded draft."""
+"""Preview public downloads, render GitHub release notes and verify the uploaded draft."""
 import argparse
 import json
 import os
@@ -10,6 +10,9 @@ from assets import check_files, digest, release_files, release_groups, release_t
 from version import current
 
 
+NIGHTLY_WARNING = '每夜版仅供测试。 / Nightly builds are for testing only.'
+
+
 def check_stable_upgrade(version, tag, previous_code=None):
     if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag):
         raise ValueError(f'Unrecognized Latest tag: {tag}')
@@ -19,39 +22,52 @@ def check_stable_upgrade(version, tag, previous_code=None):
         raise ValueError(f"Build {version['code']} must be newer than {previous_code}")
 
 
+def download_links(channel, tag):
+    site = 'https://yumebox.yumeyuka.moe'
+    query = f'channel={channel}'
+    if channel == 'stable':
+        query += f'&tag={tag}'
+        zh, en = '稳定版下载', 'Stable downloads'
+    else:
+        zh, en = '每夜版下载', 'Nightly downloads'
+    return [
+        '## 下载 / Downloads', '',
+        f'[{zh}]({site}/download?{query}) · [文档]({site}/introduction)', '',
+        f'[{en}]({site}/en/download?{query}) · [Documentation]({site}/en/introduction)',
+    ]
+
+
+def checksum_links(repo, tag, filenames):
+    url = f'https://github.com/{repo}/releases/download/{tag}'
+    return ' · '.join(f'[{name}]({url}/{name})' for name in filenames)
+
+
 def report(version, *, links=False, scope='all'):
     tag = release_tag(version)
-    packages = release_groups(version, scope)
+    verification = verification_files(version)
     nightly = version.get('channel') == 'nightly'
-    packages['Checksums' if nightly else 'Checksums and key'] = verification_files(version)
+    if links:
+        repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
+        lines = download_links('nightly' if nightly else 'stable', tag)
+        if nightly:
+            lines += ['', NIGHTLY_WARNING]
+        else:
+            lines += ['', f"{tag} · Build {version['code']}"]
+        lines += ['', checksum_links(repo, tag, verification)]
+        return '\n'.join(lines) + '\n'
+
+    packages = release_groups(version, scope)
+    packages['Checksums' if nightly else 'Checksums and key'] = verification
     total = sum(map(len, packages.values()))
-    repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
-    url = f'https://github.com/{repo}/releases/download/{tag}'
     lines = [f"## {tag} · build {version['code']} · {total} assets", '']
     if nightly:
         lines += [f'Rolling Nightly · {scope} · only this build’s files are listed. Other platforms are retained.', '']
     lines += ['| Platform | Files | Downloads |', '| --- | ---: | --- |']
     for platform, names in packages.items():
-        if links and platform == 'OpenWrt feed':
-            detail = f'[Installer]({url}/install.sh) · signed opkg and apk repositories'
-        elif links:
-            labels = [name.removeprefix('YumeBox-').replace('-v' + version['name'], '') for name in names]
-            if platform.startswith('OpenWrt '):
-                series = platform.split()[1]
-                labels = [label.removeprefix(f'wrt-{series}-').removesuffix('.tar.gz') for label in labels]
-            detail = ' · '.join(f'[{label}]({url}/{name})' for label, name in zip(labels, names, strict=True))
-        else:
-            detail = f'`{names[0]}`' + (' …' if len(names) > 1 else '')
+        detail = f'`{names[0]}`' + (' …' if len(names) > 1 else '')
         lines.append(f'| {platform} | {len(names)} | {detail} |')
-    if links:
-        if 'Windows' in packages:
-            lines += ['', 'Windows EXE installs the app. ZIP is portable. macOS builds are ad-hoc signed and lack Apple notarization.']
-        if 'Web' in packages:
-            lines += ['', 'Extract the Web ZIP at the root of a static site. OpenWrt archives already include the LuCI dashboard.',
-                      f'For OpenWrt, match both the release series and `DISTRIB_ARCH`. [Installation guide](https://github.com/{repo}/blob/{tag}/openwrt/README.md)']
-    else:
-        lines += ['', '<details><summary>All filenames</summary>', '', '```',
-                  *release_files(version, scope), *verification_files(version), '```', '', '</details>']
+    lines += ['', '<details><summary>All filenames</summary>', '', '```',
+              *release_files(version, scope), *verification, '```', '', '</details>']
     return '\n'.join(lines) + '\n'
 
 

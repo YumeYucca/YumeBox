@@ -8,6 +8,8 @@ export const HomeIcon = ({ name, size = 20, className }) => {
     download: "M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
     external: "M7 7h10v10M7 17 17 7",
     phone: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 19h2",
+    web: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 9h18M7 6.5h.01m3 0h.01",
+    openwrt: "M3 15a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM7 17h.01m3 0h.01M5 13V7m14 6V7M9 7a4.24 4.24 0 0 1 6 0m-4 2a1.41 1.41 0 0 1 2 0",
     down: "m6 9 6 6 6-6",
     close: "M5 5l14 14M19 5 5 19",
     menu: "M4 6h16M4 12h16M4 18h16",

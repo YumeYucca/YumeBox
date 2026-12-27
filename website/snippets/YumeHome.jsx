@@ -7,10 +7,12 @@ import { AppShowcase } from "/snippets/AppShowcase.jsx";
 export const YumeHome = ({ locale, copy, features }) => {
   const base = locale === "zh-Hans" ? "" : "/" + locale;
   const systems = [
-    { name: "Windows", icon: "windows" },
-    { name: "macOS", icon: "apple" },
-    { name: "Linux", icon: "linux" },
-    { name: "Android", icon: "phone" },
+    { id: "windows", name: "Windows", icon: "windows" },
+    { id: "macos", name: "macOS", icon: "apple" },
+    { id: "linux", name: "Linux", icon: "linux" },
+    { id: "android", name: "Android", icon: "phone" },
+    { id: "web", name: "Web", icon: "web" },
+    { id: "openwrt", name: "OpenWrt", icon: "openwrt" },
   ];
 
   const footerBanner = (
@@ -46,7 +48,7 @@ export const YumeHome = ({ locale, copy, features }) => {
 
           <nav className="wrapper system-strip" aria-label={copy.download}>
             {systems.map(system => (
-              <a key={system.name} href={base + "/download#" + system.name.toLowerCase()}>
+              <a key={system.id} href={base + "/download#" + system.id}>
                 <HomeIcon name={system.icon} size={24} />{system.name}
               </a>
             ))}

@@ -1,0 +1,25 @@
+name: Website download index
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    if: github.repository == 'YumeYucca/YumeBox' && contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: website-download-index
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refresh stable and Nightly downloads from published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/download_index.py

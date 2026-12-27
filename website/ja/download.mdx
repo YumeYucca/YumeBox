@@ -1,8 +1,8 @@
 ---
-title: Android、Windows、macOS、Linux 版のダウンロード
+title: YumeBox をダウンロード
 sidebarTitle: ダウンロード
-description: GitHub Releases から Android、Windows、macOS、Linux 向けの YumeBox 安定版と Nightly ビルドをダウンロードできます。
-keywords: ["YumeBox", "Android APK", "Windows", "macOS", "Linux", "Nightly"]
+description: GitHub Releases から Android、Windows、macOS、Linux、Web、OpenWrt 向けの YumeBox 安定版と Nightly ビルドをダウンロードできます。
+keywords: ["YumeBox", "Android APK", "Windows", "macOS", "Linux", "Web", "OpenWrt", "Nightly"]
 "og:title": YumeBox をダウンロード
 "og:locale": ja_JP
 icon: download
@@ -15,13 +15,31 @@ import { YumeDownload } from "/snippets/YumeDownload.jsx";
   locale="ja"
   copy={{
     heading: "YumeBox をダウンロード",
-    lead: "最新の安定版をおすすめします。Nightly は同じリリースページで随時更新され、更新時期はプラットフォームごとに異なります。",
-    releases: "すべてのリリースと更新内容",
+    lead: "通常は安定版をおすすめします。パッケージを選んで GitHub から直接ダウンロードできます。",
+    nightlyLead: "Nightly はテスト版です。プラットフォームごとに更新時期が異なります。",
+    releases: "リリースノート",
+    close: "閉じる",
+    nightly: "Nightly",
+    download: "ダウンロード",
+    latest: "最新の安定版",
+    loading: "GitHub から取得中…",
+    error: "取得できませんでした。再試行するか、上の GitHub Release を開いてください。",
+    retry: "再試行",
+    unavailable: "このリリースには含まれていません",
+    arch: "アーキテクチャを選択",
+    firmware: "ファームウェア系列",
+    format: "パッケージ形式",
+    builtin: "Geo 内蔵",
+    external: "外部 Geo",
+    apple: "Apple シリコン",
+    guide: "インストール手順",
     yours: "使用中",
     stable: "安定版",
-    android: "Android 13 以上の ARM64 端末に対応。初回インストールと更新には、Geo データを含む同じ APK を使用します。",
-    windows: "x64 と ARM64 に対応。セットアップ用の EXE を実行するか、ポータブル ZIP をすべて展開してください。",
-    macos: "Apple シリコンは arm64、Intel は amd64 を選択。DMG、PKG、ZIP を用意しています。",
-    linux: "x64 と ARM64 向けに DEB、RPM、AppImage、tar.gz を用意。GTK 4.14 以上と WebKitGTK 6.0 が必要です。",
+    android: "Android 13 以上の ARM64 端末に対応。初回は Geo データ内蔵の APK をおすすめします。",
+    windows: "EXE はインストーラー、ZIP はポータブル版です。一般的な PC では x64 を選びます。",
+    macos: "Mac のチップに合わせて選択してください。通常は DMG を使用します。Apple の公証は受けていません。",
+    linux: "Debian・Ubuntu は DEB、Fedora は RPM を選択。GTK 4.14 以上と WebKitGTK 6.0 が必要です。",
+    web: "セルフホスト用の Web パネルです。ZIP を静的サイトのルートに展開し、YumeBox に接続してください。",
+    openwrt: "LuCI 同梱。/etc/openwrt_release のバージョンと DISTRIB_ARCH に合わせて選択してください。",
   }}
 />

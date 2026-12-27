@@ -9,6 +9,8 @@
 
 正式版含 Android 1 份、Windows 4 份、Linux 8 份、macOS 6 份、独立 Web ZIP 1 份、82 份含面板的 [OpenWrt 离线包](../../openwrt/README.md)、Android 更新清单、`SHA256SUMS`、其签名和公钥。数量不含 GitHub 自动生成的源码归档。Geo、内核、构建工具和软件源站点等中间工件只在 Actions 中保留。
 
+GitHub 发布正文链接到[官网下载页](https://yumebox.yumeyuka.moe/download?channel=stable)，从发布页进入时会选中对应的正式版标签。安装包仍托管在 GitHub；正文保留校验文件链接及该版更新日志。
+
 ### 在线 Web 面板
 
 主仓库 `Moe` 分支发布正式版并验证 Latest 后，GitHub Actions 将该版 Web ZIP 部署到 [YumeBox Web](https://yumeyucca.github.io/YumeBox/webpage/)。PR、Nightly 和 `plan` 不更新线上面板。仓库 Settings → Pages 的来源应为 GitHub Actions，`github-pages` 环境需允许 `Moe` 部署。
@@ -29,9 +31,11 @@
 python scripts/version.py --ci --channel stable | python -X utf8 scripts/release/plan.py --stdin
 ```
 
+正式版和每夜版发布后，**Website download index** 会把公开附件的文件名和大小更新到独立的 `release-index` 分支。官网按渠道选包，下载仍直连 GitHub Releases，不消耗访客的 GitHub API 配额。旧正式版链接按标签保留。若索引更新失败，可在 Actions 单独重跑此工作流，不必重新构建或发版。
+
 ## Nightly 和 Android 自动更新
 
-[Nightly 工作流](../../.github/workflows/ci-channel.yml) 将主仓库 Moe、Yume、Dev 分支的构建串行发布到[固定标签 `pre-release`](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release)，不切换 Latest。按 Android、桌面、Web/OpenWrt 三组分别比较构建号，只替换更新的组。其余附件和清单保留，`SHA256SUMS` 始终覆盖合并后的文件。各组实际提交见发布页，勿手动修改该页的清单或附件。仅正式版提供 GPG 签名及公钥。
+[Nightly 工作流](../../.github/workflows/ci-channel.yml) 将主仓库 Moe、Yume、Dev 分支的构建串行发布到[固定标签 `pre-release`](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release)，不切换 Latest。发布正文链接到[官网下载页的每夜版](https://yumebox.yumeyuka.moe/download?channel=nightly)。按 Android、桌面、Web/OpenWrt 三组分别比较构建号，只替换更新的组。其余附件和清单保留，`SHA256SUMS` 始终覆盖合并后的文件。各组实际提交见发布页的构建记录，勿手动修改正文中的隐藏清单或附件。仅正式版提供 GPG 签名及公钥。
 
 除推送和手动运行外，每天北京时间 02:00 定时构建；相同构建号不会重复发布。为让已收到更新提示的用户继续下载，每次 Android 更新还保留上一版 APK，计入合并后的校验清单，不计入下表本次生成数。更早的 APK 失效时，新客户端将重新检查更新，确认后再下载。
 

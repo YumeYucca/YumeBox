@@ -1,8 +1,8 @@
 ---
-title: Скачать для Android, Windows, macOS и Linux
+title: Скачать YumeBox
 sidebarTitle: Скачать
-description: Скачайте стабильные и ночные сборки YumeBox для Android, Windows, macOS и Linux из GitHub Releases.
-keywords: ["YumeBox", "Android APK", "Windows", "macOS", "Linux", "Nightly"]
+description: Скачайте стабильные и ночные сборки YumeBox для Android, Windows, macOS, Linux, Web и OpenWrt из GitHub Releases.
+keywords: ["YumeBox", "Android APK", "Windows", "macOS", "Linux", "Web", "OpenWrt", "Nightly"]
 "og:title": Скачать YumeBox
 "og:locale": ru_RU
 icon: download
@@ -15,13 +15,31 @@ import { YumeDownload } from "/snippets/YumeDownload.jsx";
   locale="ru"
   copy={{
     heading: "Скачать YumeBox",
-    lead: "Рекомендуем последнюю стабильную версию. Сборки Nightly для всех платформ публикуются на одной странице и могут обновляться в разное время.",
-    releases: "Все версии и примечания",
+    lead: "Для повседневного использования. Выберите пакет для загрузки с GitHub.",
+    nightlyLead: "Ночные сборки предназначены для тестирования. Каждая платформа обновляется независимо.",
+    releases: "История версий",
+    close: "Закрыть",
+    nightly: "Ночная",
+    download: "Скачать",
+    latest: "Последняя стабильная",
+    loading: "Загружаем список файлов с GitHub…",
+    error: "Не удалось загрузить список. Повторите попытку или откройте релиз на GitHub по ссылке выше.",
+    retry: "Повторить",
+    unavailable: "В этом выпуске нет пакета",
+    arch: "Выберите архитектуру",
+    firmware: "Версия прошивки",
+    format: "Формат пакета",
+    builtin: "Встроенные Geo",
+    external: "Внешние Geo",
+    apple: "Apple Silicon",
+    guide: "Установка",
     yours: "Ваша ОС",
     stable: "Стабильная",
-    android: "Android 13 или новее, ARM64. Для установки и обновления используется один APK со встроенными базами Geo.",
-    windows: "x64 или ARM64. Запустите установщик EXE или полностью распакуйте переносную версию из ZIP.",
-    macos: "Для Apple Silicon выберите arm64, для Intel — amd64. Доступны DMG, PKG и ZIP.",
-    linux: "DEB, RPM, AppImage и tar.gz для x64 и ARM64. Нужны GTK 4.14 или новее и WebKitGTK 6.0.",
+    android: "Android 13 или новее, ARM64. Для первой установки рекомендуем APK со встроенными базами Geo.",
+    windows: "Установщик EXE или переносная версия ZIP. Для большинства компьютеров подходит x64.",
+    macos: "Выберите чип вашего Mac. Для обычной установки подойдёт DMG. Сборки не прошли проверку Apple.",
+    linux: "Для Debian и Ubuntu выберите DEB, для Fedora — RPM. Нужны GTK 4.14+ и WebKitGTK 6.0.",
+    web: "Распакуйте ZIP в корневой каталог статического сайта и подключите веб-панель к службе YumeBox.",
+    openwrt: "Включает LuCI. Выберите версию прошивки и DISTRIB_ARCH из /etc/openwrt_release.",
   }}
 />

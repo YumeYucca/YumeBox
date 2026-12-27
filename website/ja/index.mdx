@@ -1,19 +1,19 @@
 ---
-title: Android とデスクトップ向けのオープンソースプロキシクライアント
+title: オープンソースのプロキシクライアントと管理パネル YumeBox
 sidebarTitle: ホーム
-description: YumeBox は Android、Windows、macOS、Linux 対応のオープンソースプロキシクライアントです。Android 版では Mihomo、Concord、clash-rs、meow-rs を切り替えられます。
-keywords: ["YumeBox", "プロキシクライアント", "Android プロキシ", "アプリ別ルーティング", "Mihomo", "Concord", "clash-rs", "meow-rs", "Android", "Windows", "macOS", "Linux"]
+description: YumeBox は Android、Windows、macOS、Linux 向けのネイティブクライアント、独立した Web ダッシュボード、LuCI に対応した OpenWrt 用パッケージを提供します。
+keywords: ["YumeBox", "プロキシクライアント", "Android プロキシ", "アプリ別ルーティング", "Mihomo", "Concord", "clash-rs", "meow-rs", "Android", "Windows", "macOS", "Linux", "Web ダッシュボード", "OpenWrt", "LuCI"]
 "og:title": YumeBox · 高性能なプロキシを美しい UI で。
-"og:description": モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。
+"og:description": Android とデスクトップ向けのプロキシクライアントに加え、独立した Web ダッシュボードと LuCI 対応の OpenWrt 用パッケージを提供します。
 "og:locale": ja_JP
 structuredData:
   "@type": SoftwareApplication
   "@id": https://yumebox.yumeyuka.moe/#app
   name: YumeBox
   url: https://yumebox.yumeyuka.moe/ja
-  description: YumeBox は Android、Windows、macOS、Linux 対応のオープンソースプロキシクライアントです。Android 版では Mihomo、Concord、clash-rs、meow-rs を切り替えられます。
+  description: YumeBox は Android、Windows、macOS、Linux 向けのネイティブクライアント、独立した Web ダッシュボード、LuCI に対応した OpenWrt 用パッケージを提供します。
   applicationCategory: UtilitiesApplication
-  operatingSystem: ["Android", "Windows", "macOS", "Linux"]
+  operatingSystem: ["Android", "Windows", "macOS", "Linux", "OpenWrt"]
   downloadUrl: https://yumebox.yumeyuka.moe/ja/download
   screenshot: https://yumebox.yumeyuka.moe/images/showcase/home-window.png
   sameAs: https://github.com/YumeYucca/YumeBox
@@ -32,11 +32,11 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   locale="ja"
   copy={{
     hero: ["高性能なプロキシを","美しい UI で。"],
-    heroLead: "モダンな UI を備えたオープンソースのプロキシクライアントです。Android では Mihomo と 3 種類の Rust 製コアを切り替えられます。",
+    heroLead: "Android とデスクトップ向けのオープンソースプロキシクライアントです。独立した Web ダッシュボードと LuCI 対応の OpenWrt 用パッケージもあります。",
     docs: "ドキュメント",
     download: "ダウンロード",
     bannerTitle: "YumeBox をダウンロード",
-    bannerLead: "Android、Windows、macOS、Linux に対応。お手持ちの購読 URL やローカル設定ファイルを読み込んで使えます。",
+    bannerLead: "Android、Windows、macOS、Linux、静的 Web ダッシュボード、OpenWrt / LuCI 向けに、安定版またはナイトリービルドを選べます。",
     bannerAction: "バージョンを選ぶ",
     appTitle: "デスクトップでも、スマホでも",
     appLead: "PC では遅延を比べながらプロキシの経路を確認。Android では接続先と通信速度がホームに表示されます。",

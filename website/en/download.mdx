@@ -1,8 +1,8 @@
 ---
-title: Download for Android, Windows, macOS and Linux
+title: Download YumeBox
 sidebarTitle: Download
-description: Download stable and Nightly builds of YumeBox for Android, Windows, macOS and Linux from GitHub Releases.
-keywords: ["YumeBox", "Android APK", "Windows", "macOS", "Linux", "Nightly"]
+description: Download stable and Nightly builds of YumeBox for Android, Windows, macOS, Linux, Web and OpenWrt from GitHub Releases.
+keywords: ["YumeBox", "Android APK", "Windows", "macOS", "Linux", "Web", "OpenWrt", "Nightly"]
 "og:title": Download YumeBox
 "og:locale": en_US
 icon: download
@@ -15,13 +15,31 @@ import { YumeDownload } from "/snippets/YumeDownload.jsx";
   locale="en"
   copy={{
     heading: "Download YumeBox",
-    lead: "We recommend the latest stable release. Nightly builds share one rolling release page and may update at different times by platform.",
-    releases: "All releases and notes",
+    lead: "Recommended for everyday use. Choose a package to download directly from GitHub.",
+    nightlyLead: "Nightly builds are for testing. Each platform updates independently.",
+    releases: "Release notes",
+    close: "Close",
+    nightly: "Nightly",
+    download: "Download",
+    latest: "Latest stable",
+    loading: "Loading GitHub assets…",
+    error: "Could not load downloads. Retry or open the GitHub release above.",
+    retry: "Retry",
+    unavailable: "Not available in this release",
+    arch: "Select architecture",
+    firmware: "Firmware series",
+    format: "Package format",
+    builtin: "Bundled Geo",
+    external: "External Geo",
+    apple: "Apple silicon",
+    guide: "Installation guide",
     yours: "Your OS",
     stable: "Stable",
-    android: "Android 13 or later on ARM64. The same APK includes Geo data for installs and updates.",
-    windows: "x64 or ARM64. Run the setup EXE or extract the entire portable ZIP.",
-    macos: "Choose arm64 for Apple silicon or amd64 for Intel. Available as a DMG, PKG or ZIP.",
-    linux: "x64 or ARM64. Choose DEB, RPM, AppImage or tar.gz. Requires GTK 4.14 or later and WebKitGTK 6.0.",
+    android: "Android 13 or later on ARM64. For a first install, choose the APK with bundled Geo data.",
+    windows: "Use the EXE installer or extract the portable ZIP. Most PCs use x64.",
+    macos: "Match your Mac’s chip. Use the DMG for a standard install. Builds are not notarized by Apple.",
+    linux: "Choose DEB for Debian or Ubuntu, RPM for Fedora. Requires GTK 4.14+ and WebKitGTK 6.0.",
+    web: "Self-host the dashboard. Extract the ZIP to your static site root and connect to a YumeBox service.",
+    openwrt: "Includes LuCI. Match the firmware series and DISTRIB_ARCH in /etc/openwrt_release.",
   }}
 />

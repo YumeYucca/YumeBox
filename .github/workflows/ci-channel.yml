@@ -72,6 +72,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release/nightly.py
 
+  download-index:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/download-index.yml
+
   telegram:
     needs: [packages, release]
     if: needs.release.outputs.notify_scope != ''

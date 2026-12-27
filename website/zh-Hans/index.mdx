@@ -1,19 +1,19 @@
 ---
-title: 适用于 Android 和桌面的开源代理客户端
+title: YumeBox 开源代理客户端与控制面板
 sidebarTitle: 首页
-description: YumeBox 是适用于 Android、Windows、macOS 和 Linux 的开源代理客户端。Android 版支持切换 Mihomo、Concord、clash-rs 和 meow-rs 四款内核，可按应用分流。
-keywords: ["YumeBox", "开源代理客户端", "Android 代理", "多内核", "应用分流", "Mihomo", "Concord", "clash-rs", "meow-rs", "Android", "Windows", "macOS", "Linux"]
+description: YumeBox 提供 Android、Windows、macOS 和 Linux 原生客户端、独立 Web 面板，以及支持 LuCI 的 OpenWrt 软件包。
+keywords: ["YumeBox", "开源代理客户端", "Android 代理", "多内核", "应用分流", "Mihomo", "Concord", "clash-rs", "meow-rs", "Android", "Windows", "macOS", "Linux", "Web 面板", "OpenWrt", "LuCI"]
 "og:title": YumeBox · 高性能代理客户端，也可以很好看
-"og:description": 多款原生代理内核，共用一套简洁流畅的现代界面。从实时网速、节点延迟到每条连接的去向，一目了然
+"og:description": 从 Android 和桌面客户端，到独立 Web 面板与 OpenWrt / LuCI 路由器软件包。
 "og:locale": zh_CN
 structuredData:
   "@type": SoftwareApplication
   "@id": https://yumebox.yumeyuka.moe/#app
   name: YumeBox
   url: https://yumebox.yumeyuka.moe/zh-Hans
-  description: YumeBox 是适用于 Android、Windows、macOS 和 Linux 的开源代理客户端。Android 版支持切换 Mihomo、Concord、clash-rs 和 meow-rs 四款内核，可按应用分流。
+  description: YumeBox 提供 Android、Windows、macOS 和 Linux 原生客户端、独立 Web 面板，以及支持 LuCI 的 OpenWrt 软件包。
   applicationCategory: UtilitiesApplication
-  operatingSystem: ["Android", "Windows", "macOS", "Linux"]
+  operatingSystem: ["Android", "Windows", "macOS", "Linux", "OpenWrt"]
   downloadUrl: https://yumebox.yumeyuka.moe/download
   screenshot: https://yumebox.yumeyuka.moe/images/showcase/home-window.png
   sameAs: https://github.com/YumeYucca/YumeBox
@@ -32,11 +32,11 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   locale="zh-Hans"
   copy={{
     hero: ["高性能代理客户端，","也可以很好看"],
-    heroLead: "多款原生代理内核，共用一套简洁流畅的现代界面。从实时网速、节点延迟到每条连接的去向，一目了然",
+    heroLead: "YumeBox 是一款开源代理客户端，支持 Android 和桌面系统，也提供独立 Web 面板和 OpenWrt / LuCI 路由器软件包。",
     docs: "阅读文档",
     download: "下载 YumeBox",
     bannerTitle: "下载 YumeBox",
-    bannerLead: "支持 Android、Windows、macOS 和 Linux。导入订阅或本地配置，即可连接。",
+    bannerLead: "选择稳定版或每夜构建，下载 Android、Windows、macOS、Linux 安装包、Web 静态面板或 OpenWrt / LuCI 软件包。",
     bannerAction: "选择版本",
     appTitle: "从桌面到手机",
     appLead: "在电脑上对比节点延迟，追踪每条连接。在手机上，一眼看清当前节点和实时网速。",
@@ -48,7 +48,7 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
   features={[
     {
       title: "原生内核直接转发",
-      body: "YumeBox 负责配置和控制，原生内核直接接管虚拟网卡。数据包从接收到转发，全程无需经过界面层。",
+      body: "在 Android 上，YumeBox 负责配置和控制，原生内核直接接管虚拟网卡。数据包无需经过界面层。",
       points: ["吞吐量目标为同一内核独立运行时的 99%。"],
     },
     {
@@ -58,7 +58,7 @@ import { YumeHome } from "/snippets/YumeHome.jsx";
     },
     {
       title: "按应用分流",
-      body: "让浏览器走代理，其他应用直连。也可以只排除几款需要直连的应用。",
+      body: "在 Android 上，让浏览器走代理，其他应用直连。也可以只排除几款需要直连的应用。",
       points: ["只代理勾选的应用","排除指定的应用","按应用名或包名查找"],
     },
     {
