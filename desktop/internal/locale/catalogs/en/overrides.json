@@ -6,7 +6,7 @@
   "原始配置 YAML": "Source YAML",
   "显示日志页面": "Show Logs page",
   "保存后自动应用到本地配置。": "Saving applies the override to local profiles.",
-  "保存后自动应用到路由器配置。": "Saving applies the override to router profiles.",
+  "Alpha 功能。保存后自动应用到路由器配置。": "Alpha feature. Saving applies the override to router profiles.",
   "默认覆写保存在此浏览器。提供原始配置后可应用到当前控制器。": "The default override is saved in this browser. Provide the source YAML to apply it to the current controller.",
   "清除覆写": "Clear override",
   "应用覆写": "Apply override",

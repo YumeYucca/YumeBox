@@ -21,16 +21,20 @@ Run the live DNS and Reality scalar comparison with the bundled Alpha executable
 python override/tests/mihomo_parity.py --mihomo /path/to/mihomo-alpha -- /path/to/override apply
 ```
 
-## OpenWrt WASI probe
+## OpenWrt Alpha
 
-Build the same Rust engine for `wasm32-wasip1` and build the Go host with cgo disabled. The probe uses wazero's interpreter, has an isolated guest per request, and takes an optional literal HTTP endpoint for the `fetch` fixture.
+The router's packaged helper applies its default YAML override in a native Go process. It reads source bytes directly and constructs YAML string scalars without an intermediate serialization. A 20,000-rule fixture produced identical YAML before and after these changes. In three Windows runs of that helper, median elapsed time fell from 141 ms to 49 ms and median peak working set fell from 42.1 MiB to 36.7 MiB. The Linux helper produced the expected bytes in 128 MiB x86_64 OpenWrt 24.10.8 and 25.12.7 virtual machines.
+
+The standalone WASI probe builds the same Rust engine with a size-optimized `router` profile and exposes the in-memory apply entry. The Go host uses wazero's interpreter, starts an isolated guest per request, and accepts an optional literal HTTP endpoint for the `fetch` fixture.
 
 ```sh
-cargo build --manifest-path override/rust/Cargo.toml --locked --target wasm32-wasip1 --release --bin override
+cargo build --manifest-path override/rust/Cargo.toml --locked --target wasm32-wasip1 --profile router --bin override
 python scripts/ci/override_hosts.py build/override-hosts
-python override/tests/mihomo_parity.py --mihomo /path/to/mihomo-alpha -- /path/to/override-wasi --guest /path/to/override.wasm
+python override/tests/mihomo_parity.py --mihomo /path/to/mihomo-alpha -- build/override-hosts/amd64/override-wasi --guest override/rust/target/wasm32-wasip1/router/override.wasm
 ```
 
-The matrix command verifies ELF class, byte order, CPU and Go build settings. Router rollout requires checking actual execution, flash and peak memory on the supported baselines and validating the SDK packages and configuration activation transaction.
+The matrix command verifies ELF class, byte order, CPU and Go build settings. The WASI results below describe the x86_64 Alpha test environment.
 
 The initial interpreter probe built all ten host baselines used by the 82 SDK rows. On x86_64 OpenWrt QEMU with 512 MiB RAM, the 20,000-rule fixture matched the native compiler byte for byte and used about 281–293 MiB of peak resident memory. With 256 MiB RAM, the compiler process was killed during a cold start. These results apply to the probe process and do not include a running Mihomo instance.
+
+The router build reduced the guest from 8.28 MB to 4.55 MB. The host reclaims lowering scratch space before executing the guest and defaults to a 96 MiB Go runtime memory target, which can be overridden with `GOMEMLIMIT`. With this target, the optimized probe passed both YAML and JS fixtures on the 256 MiB x86_64 virtual machines. The 20,000-rule fixture matched the native bytes and recorded about 140–141 MiB of sampled peak resident memory.

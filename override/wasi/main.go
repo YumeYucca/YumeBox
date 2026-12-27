@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"time"
 
@@ -24,9 +25,10 @@ import (
 )
 
 const (
-	maxGuestIO   = 32 << 20
-	maxFetchIO   = 2 << 20
-	maxWasmBytes = 24 << 20
+	maxGuestIO         = 32 << 20
+	maxFetchIO         = 2 << 20
+	maxWasmBytes       = 24 << 20
+	routerMemoryTarget = 96 << 20
 )
 
 type hostIO struct {
@@ -141,6 +143,9 @@ func compile(ctx context.Context, wasm, request []byte, allow netip.AddrPort) ([
 	if err != nil {
 		return nil, err
 	}
+	// Reclaim interpreter lowering scratch space before YAML projection uses
+	// the host heap. The compiled module stays live for this request.
+	debug.FreeOSMemory()
 	stdout := cappedBuffer{limit: maxGuestIO}
 	stderr := cappedBuffer{limit: 1 << 20}
 	config := wazero.NewModuleConfig().
@@ -195,6 +200,11 @@ func run() error {
 }
 
 func main() {
+	// Give the Go allocator a router-sized target while honoring an explicit
+	// GOMEMLIMIT selected by the host.
+	if _, configured := os.LookupEnv("GOMEMLIMIT"); !configured {
+		debug.SetMemoryLimit(routerMemoryTarget)
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
