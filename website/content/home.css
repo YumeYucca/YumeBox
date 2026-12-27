@@ -1264,6 +1264,9 @@ html:has(.yb-site dialog[open]) { overflow: hidden; }
   padding: clamp(88px, 8vw, 120px) var(--gutter) 88px;
 }
 
+.yb-site .download + .site-footer { border-top: 0; }
+.yb-site .download + .site-footer .footer-links { border-top: 1px solid var(--stroke); }
+
 .yb-site .footer-links > div {
   display: flex;
   flex-direction: column;
