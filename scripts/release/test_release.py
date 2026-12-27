@@ -42,6 +42,9 @@ class ReleaseTest(unittest.TestCase):
                          (local['base'], local['name'], local['code']))
         versions = [ci_version(channel, 123, '0123456789') for channel in ('nightly', 'stable')]
         self.assertEqual([v['name'] for v in versions], [local['base'] + '-n.01234567', local['base']])
+        self.assertEqual(apk_name(versions[0]), f"YumeBox-android-v{local['base']}-g01234567.apk")
+        self.assertEqual(apk_name(ci_version('pr', 123, '0123456789')),
+                         f"YumeBox-android-v{local['base']}-pr.01234567.apk")
         self.assertEqual([v['code'] for v in versions], [local['code'] + 369, local['code'] + 371])
         self.assertLess(versions[-1]['code'], ci_version('nightly', 124, 'abcdef01')['code'])
         with self.assertRaises(ValueError):
@@ -217,7 +220,8 @@ class ReleaseTest(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
-                name = f"YumeBox-android-v{v['name']}.apk"
+                stamp = v['base'] + ('-g12345678' if channel == 'nightly' else '')
+                name = f'YumeBox-android-v{stamp}.apk'
                 (folder / name).write_bytes(b'fixture')
                 manifest = android_manifest(folder, v, 'all', 'test/YumeBox', '12345678', 'notes')
                 package, = manifest['packages']
@@ -225,6 +229,7 @@ class ReleaseTest(unittest.TestCase):
                 self.assertNotIn('geoBundled', package)
                 tag = release_tag(v)
                 self.assertEqual(manifest['channel'], channel)
+                self.assertEqual(manifest['versionName'], v['name'])
                 self.assertEqual(package['downloadUrl'], f'https://github.com/test/YumeBox/releases/download/{tag}/{name}')
                 android = deliveries(folder, v, 'android')
                 self.assertEqual(android, {'Android': {'document': (folder / name).resolve().as_uri()}})
@@ -234,7 +239,7 @@ class ReleaseTest(unittest.TestCase):
                     send(android['Android'], receipt)
                     self.assertTrue(post.call_args.args[0].full_url.endswith('/sendDocument'))
                     self.assertEqual(receipt.read_text(), 'sent')
-                desktop = [f"YumeBox-{platform}-{arch}-v{v['name']}.{ext}"
+                desktop = [f'YumeBox-{platform}-{arch}-v{stamp}.{ext}'
                            for platform, arch, ext in [('windows', 'amd64', 'exe'),
                                                        ('linux', 'amd64', 'AppImage'),
                                                        ('macos', 'arm64', 'dmg')]]
@@ -406,8 +411,8 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
         self.assertEqual(len(self.files), 105)
         self.assertEqual(self.files['latest.json'], android)
-        self.assertIn('-n.00000010.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
-        self.assertIn('-n.0000000f.exe', next(n for n in self.files if n.endswith('.exe')))
+        self.assertIn('-g00000010.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
+        self.assertIn('-g0000000f.exe', next(n for n in self.files if n.endswith('.exe')))
         builds = nightly.managed_builds(self.release)
         self.assertEqual(builds['android']['sha'][:8], '0000000e')
         self.assertEqual(builds['desktop']['sha'][:8], '0000000f')
@@ -418,7 +423,7 @@ class RollingNightlyTest(unittest.TestCase):
             self.assertEqual(build['downloads'], {name: targets[name] for name in build['files']
                                                   if name != 'latest.json'})
         self.assertIn(json.loads(android)['packages'][0]['fileName'], builds['android']['files'])
-        self.assertIn('YumeBox-openwrt-25.12-aarch64_cortex-a53-v' + resolve()['base'] + '-n.00000010.tar.gz',
+        self.assertIn('YumeBox-openwrt-25.12-aarch64_cortex-a53-v' + resolve()['base'] + '-g00000010.tar.gz',
                       builds['pages']['files'])
         previous = self.files.copy()
         self.assertEqual(self.roll(11, 'all', run=17), '')
@@ -433,7 +438,10 @@ class RollingNightlyTest(unittest.TestCase):
                                          ('pages', 'YumeBox-openwrt-', 'YumeBox-wrt-')]:
             del builds[group]['downloads']
             files = builds[group]['files']
-            renamed = {name: legacy + name.removeprefix(canonical) for name in files if name.startswith(canonical)}
+            renamed = {
+                name: legacy + name.removeprefix(canonical).replace('-g00000001.', '-n.00000001.')
+                for name in files if name.startswith(canonical)
+            }
             legacy_by_group[group] = set(renamed.values())
             for name, old in renamed.items():
                 files[old] = files.pop(name)

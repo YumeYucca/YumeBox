@@ -35,8 +35,8 @@ def targets():
                 yield dict(series=series, branch=branch, arch=arch, core=core)
 
 
-def bundle(target, version):
-    return f"YumeBox-openwrt-{target['series']}-{target['arch']}-v{version['name']}.tar.gz"
+def bundle(target, version_name):
+    return f"YumeBox-openwrt-{target['series']}-{target['arch']}-v{version_name}.tar.gz"
 
 
 def feed_packages(row, version):

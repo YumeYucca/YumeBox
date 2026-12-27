@@ -88,8 +88,9 @@ class FeedTest(unittest.TestCase):
         self.assertNotIn(('24.10', 'riscv64_generic'), pairs)
         self.assertEqual({r['core'] for r in ROWS}, set(CORES))
         self.assertEqual({goarch for goarch, _, _ in CORES.values()}, set(MACHINES))
-        for version in (VERSION, dict(VERSION, channel='nightly', name='1.2.3-n.12345678')):
-            expected = {bundle(row, version) for row in ROWS}
+        nightly = dict(VERSION, channel='nightly', name='1.2.3-n.12345678', suffix='n.12345678')
+        for version, stamp in ((VERSION, '1.2.3'), (nightly, '1.2.3-g12345678')):
+            expected = {bundle(row, stamp) for row in ROWS}
             actual = {name for name in release_files(version) if name.startswith('YumeBox-openwrt-')}
             self.assertEqual(expected, actual)
         with patch.dict(os.environ, OPENWRT_FEED='false'):
@@ -157,7 +158,7 @@ esac
                 index = dict(architecture=row['arch'], packages=dict.fromkeys(PACKAGES, '1.2.3-r42'))
                 (sdk / 'index.json').write_text(json.dumps(index))
                 archive(sdk, row, VERSION)
-                name = bundle(row, VERSION)
+                name = bundle(row, VERSION['name'])
                 Path(name).rename(bundles / name)
             with self.assertRaises(ValueError):
                 archive(sdk, ROWS[0], VERSION)

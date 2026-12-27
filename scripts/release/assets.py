@@ -13,6 +13,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ci.openwrt_targets import bundle, feed_files, targets
 from geo import ASSETS
+from version import artifact_version
 
 
 DESKTOP = ('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'macos')
@@ -25,11 +26,11 @@ NIGHTLY_TAG = 'pre-release'
 
 
 def apk_name(version):
-    return f"YumeBox-android-v{version['name']}.apk"
+    return f'YumeBox-android-v{artifact_version(version)}.apk'
 
 
 def web_name(version):
-    return f"YumeBox-web-v{version['name']}.zip"
+    return f'YumeBox-web-v{artifact_version(version)}.zip'
 
 
 def package_web(site, output):
@@ -48,7 +49,7 @@ def package_web(site, output):
 def _desktop_packages(target, version):
     """Keep the numeric package revision in MyGo paths, not in download names."""
     base = version['base']
-    tag = 'v' + version['name']
+    tag = 'v' + artifact_version(version)
     revision = f"{base}.{version['code']}"
     stem = f'yumebox-{revision}'
     public = f'YumeBox-{target}'
@@ -117,8 +118,9 @@ def download_targets(version, scope='all'):
                 downloads[name] = dict(platform=platform, arch=arch, format=fmt)
     if scope != 'android':
         downloads[web_name(version)] = dict(platform='web', arch='', format='zip')
+        bundle_version = artifact_version(version)
         for row in targets():
-            downloads[bundle(row, version)] = dict(platform='openwrt', arch=row['arch'],
+            downloads[bundle(row, bundle_version)] = dict(platform='openwrt', arch=row['arch'],
                                                    format='tar.gz', firmware=row['series'])
     return downloads
 

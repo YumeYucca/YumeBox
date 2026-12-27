@@ -11,7 +11,7 @@ import tarfile
 
 from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_packages, targets
 from desktop import alpha
-from version import ROOT, current
+from version import ROOT, artifact_version, current
 
 DIST = ROOT / 'openwrt/dist'
 # ELF class, byte order and e_machine.
@@ -80,7 +80,7 @@ def archive(folder, row, version):
         raise ValueError(f'Unexpected SDK index: {index}')
     files = inventory(row, version)
     (folder / 'SHA256SUMS').write_text(checksums(folder, files), encoding='ascii', newline='\n')
-    with tarfile.open(bundle(row, version), 'w:gz', compresslevel=1) as tar:
+    with tarfile.open(bundle(row, artifact_version(version)), 'w:gz', compresslevel=1) as tar:
         for name in [*files, 'SHA256SUMS']:
             tar.add(folder / name, arcname=name)
 
@@ -121,14 +121,15 @@ def flatten(source, public, version):
 
 def assemble(archives, public, version):
     rows = list(targets())
-    if {p.name for p in archives.iterdir()} != {bundle(row, version) for row in rows}:
+    bundle_version = artifact_version(version)
+    if {p.name for p in archives.iterdir()} != {bundle(row, bundle_version) for row in rows}:
         raise ValueError('Incomplete or unexpected OpenWrt artifact set')
     source = public.parent / 'sdk-feeds'
     for row in rows:
         directory = source / row['branch'] / row['arch'] / 'yumebox'
         directory.mkdir(parents=True)
         files = inventory(row, version)
-        with tarfile.open(archives / bundle(row, version)) as tar:
+        with tarfile.open(archives / bundle(row, bundle_version)) as tar:
             if sorted(tar.getnames()) != sorted([*files, 'SHA256SUMS']):
                 raise ValueError(f'Unexpected archive contents for {row}')
             for name in files:

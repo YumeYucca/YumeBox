@@ -17,7 +17,8 @@ MARKER = '<!-- yumebox-nightly '
 POINTERS = ('SHA256SUMS', 'latest.json')
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
 PLATFORMS = ('android', 'desktop', 'pages')
-VERSION = r'-v\d+\.\d+\.\d+-n\.[0-9a-f]{8}'
+# Match older published assets while their platform groups roll forward.
+VERSION = r'-v\d+\.\d+\.\d+-(?:g|n\.)[0-9a-f]{8}'
 CATALOG_GRACE_SECONDS = 2 * 60 * 60
 
 

@@ -45,6 +45,13 @@ def ci_version(channel, count, commit=''):
     return version
 
 
+def artifact_version(version):
+    """Shorten the Nightly filename stamp without changing the installed version."""
+    if version.get('channel') == 'nightly' and (suffix := version.get('suffix')):
+        return f"{version['base']}-g{suffix.removeprefix('n.')}"
+    return version['name']
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ci', action='store_true', help='include the full history of the checked-out commit')

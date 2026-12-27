@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 from ci.openwrt_targets import CORES
-from version import ROOT, current
+from version import ROOT, artifact_version, current
 
 TARGETS = {
     'windows': 'windows/amd64,windows/arm64',
@@ -42,7 +42,7 @@ def android(args):
         repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
         base = 'https://update.yumebox.yumeyuka.moe' if args.channel != 'pr' and repo == 'YumeYucca/YumeBox' else ''
         options.extend(['-Pupdate.channel=' + update, '-Pupdate.baseUrl=' + base,
-                        '-Papk.output.tail=v' + version['name']])
+                        '-Papk.output.tail=v' + artifact_version(version)])
     subprocess.run([*gradle, 'package' + args.variant.capitalize(), '--no-daemon', '--build-cache', *options],
                    cwd=project, check=True)
 
