@@ -1,4 +1,4 @@
-export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back }) => {
+export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferNightly, reload, back, openwrtGuide }) => {
   const loading = !stable || !nightly;
   const releases = preferNightly ? [nightly, stable] : [stable, nightly];
 
@@ -82,7 +82,7 @@ export const DownloadTables = ({ copy, repo, platforms, stable, nightly, preferN
       {!loading && !(stable.error && nightly.error) && platforms.map(({ os, name }) => (
         <section key={os}>
           <h2 id={os}>{name}</h2>
-          <p>{copy[os]} {os === "openwrt" && <a href={repo + "/blob/Moe/openwrt/README.md#离线安装"}>{copy.guide}</a>}</p>
+          <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
           {platformTables(os)}
         </section>
       ))}

@@ -17,6 +17,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   const releaseUrl = repo + "/releases/" + (target && target !== "latest" ? "tag/" + target : "latest");
   const basePath = locale === "zh-Hans" ? "" : "/" + locale;
   const allPackages = basePath + "/guide/download" + query;
+  const openwrtGuide = basePath + "/guide/openwrt";
   const platforms = [
     { os: "android", name: "Android", icon: "phone" },
     { os: "windows", name: "Windows", icon: "windows" },
@@ -129,7 +130,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
         }
         if (!Object.keys(files).length) throw new Error("No packages");
         if (!controller.signal.aborted) {
-          setCatalogs(prev => ({ ...prev, [key]: { tag, files } }));
+          setCatalogs(prev => ({ ...prev, [key]: { files } }));
         }
       } catch {
         if (!controller.signal.aborted) setCatalogs(prev => ({ ...prev, [key]: { error: true } }));
@@ -150,7 +151,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
   if (tables) {
     return <DownloadTables copy={copy} repo={repo} reload={reload} platforms={platforms}
       stable={catalogs[pinned ? target : "latest"]} nightly={catalogs["pre-release"]}
-      preferNightly={nightly} back={basePath + "/download" + query} />;
+      preferNightly={nightly} back={basePath + "/download" + query} openwrtGuide={openwrtGuide} />;
   }
 
   const labels = { dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
@@ -216,8 +217,7 @@ export const YumeDownload = ({ locale, copy, tables = false }) => {
                 <h2>{p.name}</h2>
                 {p.os === os && <span className="platform__badge">{current?.files?.[p.os] ? copy.recommended : copy.yours}</span>}
               </div>
-              <p>{copy[p.os]} {p.os === "openwrt" && current?.files?.openwrt &&
-                <a href={repo + "/blob/" + current.tag + "/openwrt/README.md#离线安装"}>{copy.guide}</a>}</p>
+              <p>{copy[p.os]} {p.os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
               {downloads(p)}
             </article>
           ))}

@@ -1,0 +1,111 @@
+---
+title: OpenWrt に YumeBox をインストールする
+sidebarTitle: OpenWrt への導入
+description: SSH でサービスと LuCI パネルを導入し、プロファイルを読み込んで動作を確認します。
+icon: router
+---
+
+import OpenWrtNightly from "/snippets/OpenWrtNightly.mdx";
+
+[最新の安定版](https://github.com/YumeYucca/YumeBox/releases/latest)に `install.sh` と `feed.json` がそろっていない場合は、以下の Nightly を使ってください。Nightly はテスト版で、パッケージフィードは追加されません。
+
+## ルーターの確認
+
+SSH で `root` としてログインし、次を実行します。
+
+```sh
+. /etc/openwrt_release
+echo "$DISTRIB_RELEASE $DISTRIB_ARCH"
+command -v fw4
+df -h / /tmp
+free
+```
+
+firewall4、HTTPS 対応の `wget`、カーネルに合うファームウェアのリポジトリが必要です。インストール先には 150 MiB 以上、`/tmp` にはアーカイブと展開用の領域を確保してください。更新前に `/etc/config/yumebox` と `/etc/yumebox/` をバックアップします。旧統合パッケージの場合は[移行手順](https://github.com/YumeYucca/YumeBox/blob/Moe/openwrt/README.md)を確認してください。
+
+## Nightly のインストール
+
+対象は 24.10（opkg）と 25.12（apk）の `x86_64`、`aarch64_generic`、`aarch64_cortex-a53`、`aarch64_cortex-a72`、`aarch64_cortex-a76` です。`uname -m` ではなく `DISTRIB_ARCH` を使います。
+
+次のブロックをまとめて実行します。GitHub で該当するファイルを特定し、アーカイブと中身を検証してから Mihomo Alpha、サービス、Web パネル、LuCI 連携をインストールします。該当ファイルが 1 件でない場合や検証に失敗した場合は停止します。更新時もバックアップ後に再実行します。
+
+<OpenWrtNightly />
+
+`--allow-untrusted` は公式リリースの検証済みローカル apk にだけ使います。チェックサムは署名の代わりにはなりません。システムの署名検証やカーネル ABI の確認は無効にしないでください。
+
+### ルーターから GitHub に接続できない場合
+
+PC で[パッケージ一覧](/ja/guide/download?channel=nightly#openwrt)から該当するアーカイブを 1 個ダウンロードし、[チェックサム一覧](https://github.com/YumeYucca/YumeBox/releases/download/pre-release/SHA256SUMS)と SHA-256 を照合します。ルーターの空のディレクトリに転送し、そこで実行します。
+
+```sh
+tar -xzf YumeBox-wrt-*.tar.gz && sha256sum -c SHA256SUMS
+```
+
+すべての検証に成功したら、対象のコマンドだけを実行します。完全にオフラインで使う場合は依存パッケージも事前に用意してください。
+
+```sh OpenWrt 24.10
+opkg update && opkg install ./*.ipk
+```
+
+```sh OpenWrt 25.12
+apk update && apk add --allow-untrusted ./*.apk
+```
+
+## 初回起動
+
+LuCI の **サービス → YumeBox** で YAML（最大 8 MiB）または HTTPS 購読をインポートし、プロファイルを選択してホームで**起動**します。既定では LAN 通信を自動で取り込みません。他の転送サービスを停止し、透過プロキシと TUN のどちらかを選択してください。
+
+メニューが表示されない場合は `/etc/init.d/rpcd restart` を実行して再ログインします。状態とログの確認：
+
+```sh
+/etc/init.d/yumebox status
+logread -e yumebox
+```
+
+## 安定版の署名付きフィード
+
+<Warning>最新の安定版に `install.sh` と `feed.json` がそろってから使用してください。リポジトリ内のスクリプトはテンプレートです。このフィードでは Nightly を更新できません。</Warning>
+
+スクリプトを取得し、対象機種、公開鍵のダイジェスト、インデックスの署名を確認します。`--check` は設定を変更しません。成功後に次の方法を **1 つ** 選択します。
+
+```sh
+base=https://github.com/YumeYucca/YumeBox/releases/latest/download
+wget -O /tmp/yumebox-install.sh "$base/install.sh" &&
+  sh /tmp/yumebox-install.sh --check
+```
+
+**一括インストール**：フィードを追加し、4 パッケージを導入します。
+
+```sh
+sh /tmp/yumebox-install.sh --install
+```
+
+**フィードのみ**：公開鍵とフィードを登録し、一覧を更新します。オフラインで導入済みの場合にも使えます。
+
+```sh
+sh /tmp/yumebox-install.sh --feed-only
+```
+
+LuCI の **システム → ソフトウェア** または下のコマンドで `luci-app-yumebox` をインストールすると、残りの 3 パッケージも入ります。CLI のみなら `yumebox` を指定してください。
+
+```sh OpenWrt 24.10
+opkg install luci-app-yumebox
+```
+
+```sh OpenWrt 25.12 / SNAPSHOT
+apk add luci-app-yumebox
+```
+
+## 安定版の更新
+
+LuCI でパッケージ一覧を更新するか、SSH で更新を確認して必要な場合に適用します。
+
+```sh
+yumebox-update
+```
+
+```sh
+yumebox-update --apply
+```
+
+`Missing YumeBox feed` の場合はフィードの公開を確認してから追加します。`kmod-*` が見つからない場合は強制せず、ファームウェアに合うリポジトリを設定してください。

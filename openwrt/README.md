@@ -9,7 +9,9 @@
 | `yumebox-dashboard` | 本地 Web 面板，路径为 `/yumebox/` |
 | `luci-app-yumebox` | LuCI 服务入口、上传和设置管理 |
 
-## 一键安装与更新
+> **先看 [最新正式版附件](https://github.com/YumeYucca/YumeBox/releases/latest)。** 只有同时提供 `install.sh` 和 `feed.json` 的正式版才支持加源。没有这两个文件时，请从 [Nightly](https://github.com/YumeYucca/YumeBox/releases/tag/pre-release) 选择对应架构，按[离线安装](#离线安装)操作。安装 Nightly 不会注册软件源。
+
+## 正式版：添加签名源与安装
 
 支持 OpenWrt 24.10（opkg）、25.12 和 SNAPSHOT（apk），以及使用相同包架构和包管理器的兼容固件。需要 firewall4、HTTPS 下载支持和匹配当前内核的软件源。升级前请妥善备份 `/etc/config/yumebox` 和 `/etc/yumebox/`。从旧合包迁移时，先停服并卸载旧的 `luci-app-yumebox` 和 `yumebox`，再安装并恢复配置。
 
@@ -19,7 +21,28 @@
 wget -O /tmp/yumebox-install.sh https://github.com/YumeYucca/YumeBox/releases/latest/download/install.sh && sh /tmp/yumebox-install.sh
 ```
 
-在命令末尾加 `--check` 可验证兼容性和索引签名，不会写入系统配置。已经离线安装四包的设备可加 `--feed-only`，只添加软件源，再从 LuCI 升级。纯命令行设备也可只添加源，随后安装 `yumebox`。软件源配置分别保存在 `/etc/opkg/yumebox.conf` 或 `/etc/apk/repositories.d/yumebox.list`。仓库中的 `install.sh` 是模板，请使用 Release 附件。
+`--check` 只检查兼容性和签名，不写系统配置。需要像常规第三方源一样先加源、再选包时，**改用**下面的命令。已离线安装的设备也可以这样补加正式版源。
+
+```sh
+base=https://github.com/YumeYucca/YumeBox/releases/latest/download
+wget -O /tmp/yumebox-install.sh "$base/install.sh" &&
+  sh /tmp/yumebox-install.sh --check &&
+  sh /tmp/yumebox-install.sh --feed-only
+```
+
+成功后，脚本已经刷新索引。可在 LuCI「系统 → 软件包」搜索 `luci-app-yumebox`，或按固件选择一条命令。安装 LuCI 包会一并拉取服务、内核和面板；只用命令行时将包名换成 `yumebox`。
+
+```sh
+# 24.10
+opkg install luci-app-yumebox
+```
+
+```sh
+# 25.12 / SNAPSHOT
+apk add luci-app-yumebox
+```
+
+软件源配置分别保存在 `/etc/opkg/yumebox.conf` 或 `/etc/apk/repositories.d/yumebox.list`。仓库中的 `install.sh` 是模板，请使用 Release 附件。
 
 ### 检查和升级
 
