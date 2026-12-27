@@ -10,13 +10,8 @@
 
 ### Android
 
+- One ARM64 APK now includes GeoIP, GeoSite and ASN data for both first installs and updates.
 - Updated the built-in Zashboard address and restored startup for Rust-based kernels.
 - Updated the Concord integration and Android patches.
 
 [Changes since v1.0.0](https://github.com/YumeYucca/YumeBox/compare/v1.0.0...Moe)
-
-## Choosing an APK variant
-
-- `builtin`: Includes Geo data; recommended for first-time installation
-- `external`: Smaller APK; recommended for updates
-- Both variants have the same features

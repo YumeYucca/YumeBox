@@ -19,6 +19,8 @@ Central workspace for all supported proxy kernel runtimes, adapters, patches, an
 
 ## Common Commands
 
+Use JDK 26 for Gradle builds of the Android app and API. Run these commands from `android/`.
+
 ```powershell
 # Sync a kernel channel checkout into kernel/sources/<runtime>
 python ../scripts/android/sync_kernel.py alpha
@@ -50,4 +52,5 @@ python -m unittest discover -s kernel/tests -v
 - `../scripts/android/native-build.py` is the local entry point; `--channel <id>` selects a channel from `kernel/channels.json`, `--runtime <name>` selects an adapter by runtime (`mihomo`, `concord`, `clash-rs`, `meow-rs`). They are mutually exclusive, and a build that includes `--core` / `--all` / no component flags fails if neither is given.
 - Each channel's built core is staged to `jniLibs/arm64-v8a/libmihomocore.so` (the fixed runtime file name the app loads) and archived separately under `build/native/kernels/<channel id>/` with `arm64-v8a/libmihomocore.so`, `kernel.properties` (`kernel.channel`, `kernel.runtime`, `kernel.library`) and `core-version.properties`. Nothing is implicitly selected among multiple built kernels; the last written core wins unless you replace `jniLibs/arm64-v8a/libmihomocore.so` from the desired archive before packaging.
 - `python ../scripts/android/sync_kernel.py <channel>` also requires an explicit channel id.
-- APK packaging selects a kernel with `-Pkernel.channel=<id>` on `packageDebug` / `packageRelease`, e.g. `./gradlew.bat packageRelease -Pkernel.channel=ebpf -Pgeo.bundle=false`. It takes the core library and `core-version.properties` from `build/native/kernels/<id>/`; omit it to use `jniLibs/arm64-v8a`.
+- APK packaging selects a kernel with `-Pkernel.channel=<id>` on `packageDebug` / `packageRelease`, e.g. `./gradlew.bat packageRelease -Pkernel.channel=ebpf`. It takes the core library and `core-version.properties` from `build/native/kernels/<id>/`. Omit the flag to use `jniLibs/arm64-v8a`.
+- Every APK includes GeoIP, GeoSite and ASN data. If you built only the native libraries, run `python ../scripts/android/native-build.py --geo` before packaging. The full build prepares these files automatically.

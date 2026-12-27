@@ -11,7 +11,7 @@ plugins {
  * package names (`core.model`, `core.util`, `domain.model`) unchanged means the split costs no import churn.
  */
 kotlin {
-    jvmToolchain(25)
+    jvmToolchain(26)
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
     sourceSets.named("main") { kotlin.setSrcDirs(listOf("src")) }
 }

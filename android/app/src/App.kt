@@ -40,7 +40,6 @@ import com.github.yumeyucca.yumebox.runtime.client.ProxyFacade
 import com.github.yumeyucca.yumebox.screen.settings.MoeWallpaperImporter
 import com.github.yumeyucca.yumebox.substore.util.AppUtil
 import java.io.File
-import java.io.InputStream
 import kotlinx.coroutines.*
 import org.koin.core.Koin
 import org.tukaani.xz.XZInputStream
@@ -168,36 +167,18 @@ class App : Application() {
         val dir = runtimeHomeDir.apply { mkdirs() }
         for (name in geoAssetNames) {
             val target = File(dir, name)
-            if (target.exists()) continue
-            if (installAsset(assetName = "$name.xz", target = target, decompress = true)) continue
-            installAsset(assetName = name, target = target)
-        }
-    }
-
-    /**
-     * Installs one bundled asset into [target], decompressing it as xz when [decompress] is set.
-     *
-     * A partial write is removed on failure: external-geo builds omit these runtime assets, and the startup guard has
-     * to be able to require a Builtin APK to install a complete Geo data set. Returns false when the asset is not
-     * bundled.
-     */
-    private fun installAsset(assetName: String, target: File, decompress: Boolean = false): Boolean = runCatching {
-        assets.open(assetName).use { raw ->
-            if (decompress) {
-                XZInputStream(raw.buffered()).use { xz -> target.writeFrom(xz) }
-            } else {
-                target.writeFrom(raw)
+            if (target.length() > 0L) continue
+            try {
+                assets.open("$name.xz").use { raw ->
+                    XZInputStream(raw.buffered()).use { xz ->
+                        target.outputStream().buffered().use { output -> xz.copyTo(output) }
+                    }
+                }
+            } catch (error: java.io.IOException) {
+                target.delete()
+                Timber.w(error, "Failed to extract Geo database %s", name)
             }
         }
-    }
-        .onFailure {
-            target.delete()
-            Timber.i("Runtime asset %s unavailable; a Builtin APK must install it", assetName)
-        }
-        .isSuccess
-
-    private fun File.writeFrom(input: InputStream) {
-        outputStream().buffered().use { output -> input.copyTo(output) }
     }
 
     /**

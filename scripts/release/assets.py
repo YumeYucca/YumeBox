@@ -1,7 +1,8 @@
-"""The same allowlist drives staging, Telegram albums and stable releases."""
+"""The same allowlist drives staging, Telegram and GitHub releases."""
 import argparse
 import hashlib
 import json
+import lzma
 import os
 import sys
 from pathlib import Path
@@ -9,16 +10,17 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ci.openwrt_targets import bundle, feed_files, targets
+from geo import ASSETS
 
 
 DESKTOP = ('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'macos')
-VARIANTS = ('builtin', 'external')
-GEO = {'assets/geoip.metadb.xz', 'assets/geosite.dat.xz', 'assets/ASN.mmdb.xz'}
+GEO = {'assets/geoip.metadb.xz': 'geoip.metadb', 'assets/geosite.dat.xz': 'geosite.dat',
+       'assets/ASN.mmdb.xz': 'GeoLite2-ASN.mmdb'}
 SIGNATURE_FILES = ['SHA256SUMS', 'SHA256SUMS.asc', 'yumebox-archive-key.asc']
 
 
-def apk_name(version, variant):
-    return f"YumeBox-{variant}-v{version['name']}.apk"
+def apk_name(version):
+    return f"YumeBox-android-v{version['name']}.apk"
 
 
 def web_name(version):
@@ -66,7 +68,7 @@ def desktop_files(target, version):
 
 
 def groups(version):
-    result = {'Android': [apk_name(version, variant) for variant in VARIANTS]}
+    result = {'Android': [apk_name(version)]}
     for target in DESKTOP:
         platform = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS'}[target.split('-')[0]]
         result.setdefault(platform, []).extend(name for _, name in desktop_files(target, version))
@@ -113,10 +115,10 @@ def checksums(directory, names, output):
     output.write_text(''.join(lines), encoding='ascii', newline='\n')
 
 
-def verify_apk(path, version, variant, build):
+def verify_apk(path, version, build):
     info = json.loads(path.with_suffix('.apk.json').read_text(encoding='utf8'))
     expected = dict(versionName=version['name'], versionCode=version['code'], variant=build,
-                    geo=variant, signed=True, kernelChannel='alpha', sha256=digest(path))
+                    signed=True, kernelChannel='alpha', sha256=digest(path))
     for key, value in expected.items():
         if info.get(key) != value:
             raise ValueError(f'{path}: invalid {key}')
@@ -125,16 +127,20 @@ def verify_apk(path, version, variant, build):
         if 'lib/arm64-v8a/libmihomo.so' not in names or 'lib/arm64-v8a/libpreview.so' not in names:
             raise ValueError(f'{path}: missing arm64-v8a bootstrap')
         # The editor and APK loader also ship XZ files; only inspect database assets.
-        geo = names & (GEO | {'assets/country.mmdb.xz', 'assets/BundleMRS.7z'})
-        if geo != (GEO if variant == 'builtin' else set()):
-            raise ValueError(f'{path}: invalid Geo payload {geo}')
+        if names & {'assets/country.mmdb.xz', 'assets/BundleMRS.7z'}:
+            raise ValueError(f'{path}: obsolete Geo payload')
+        for asset, source in GEO.items():
+            if apk.namelist().count(asset) != 1:
+                raise ValueError(f'{path}: missing or duplicate {asset}')
+            with apk.open(asset) as raw, lzma.open(raw) as data:
+                if hashlib.file_digest(data, 'sha256').hexdigest() != ASSETS[source]:
+                    raise ValueError(f'{path}: invalid Geo database {asset}')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', choices=[*DESKTOP, 'android', 'web', 'release'])
     parser.add_argument('--channel', choices=['pr', 'nightly', 'prerelease', 'stable'])
-    parser.add_argument('--variant', choices=VARIANTS)
     args = parser.parse_args()
     version = json.loads(os.environ['YUME_VERSION'])
     publish = Path('publish')
@@ -148,12 +154,12 @@ def main():
         package_web(Path('webpage/dist/web'), publish / web_name(version))
         return
     if args.target == 'android':
-        if not args.variant or not args.channel:
-            parser.error('Android requires --channel and --variant')
+        if not args.channel:
+            parser.error('Android requires --channel')
         build = 'debug' if args.channel == 'pr' else 'release'
-        name = apk_name(version, args.variant)
+        name = apk_name(version)
         apk = Path('android/output_apk') / build / name
-        verify_apk(apk, version, args.variant, build)
+        verify_apk(apk, version, build)
         os.link(apk, publish / name)
         return
     for relative, name in desktop_files(args.target, version):

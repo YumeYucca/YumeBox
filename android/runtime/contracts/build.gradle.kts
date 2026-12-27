@@ -11,7 +11,7 @@ plugins {
  * `Intent`, `ComponentName`) live in `runtime:seams` under the same package.
  */
 kotlin {
-    jvmToolchain(25)
+    jvmToolchain(26)
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
     sourceSets.named("main") { kotlin.setSrcDirs(listOf("src")) }
 }

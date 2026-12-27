@@ -16,16 +16,11 @@ permissions:
 
 jobs:
   apk:
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [builtin, external]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       CHANNEL: ${{ inputs.channel }}
       YUME_VERSION: ${{ inputs.version }}
-      VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -33,10 +28,10 @@ jobs:
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
-          java-version: '25'
+          java-version: '26'
       - uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) || matrix.variant == 'external' }}
+          cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
       - uses: android-actions/setup-android@v4.0.4
         with:
           packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
@@ -55,14 +50,12 @@ jobs:
           done
           test -s build/native/kernels/alpha/core-version.properties
       - uses: actions/download-artifact@v8.0.2
-        if: matrix.variant == 'builtin'
         with:
           pattern: '{geoip.metadb,geosite.dat,GeoLite2-ASN.mmdb}'
           merge-multiple: true
           skip-decompress: true
           path: build/geo
       - name: Compress verified Geo inputs
-        if: matrix.variant == 'builtin'
         run: python3 scripts/android/native-build.py --geo
       - name: Configure Android SDK and Maven
         env:
@@ -88,9 +81,8 @@ jobs:
         run: |
           args=(--prepared --channel "$CHANNEL")
           if [[ "$CHANNEL" = pr ]]; then args+=(--variant debug); fi
-          if [[ "$VARIANT" = builtin ]]; then args+=(--builtin); fi
           python3 scripts/build.py android "${args[@]}"
-      - name: Check signature metadata, version, ABI and Geo variant
-        run: python3 scripts/release/assets.py android --variant "$VARIANT" --channel "$CHANNEL"
+      - name: Check signature metadata, version, ABI and bundled Geo databases
+        run: python3 scripts/release/assets.py android --channel "$CHANNEL"
       - uses: ./.github/actions/upload-file
         with: {path: 'publish/*.apk'}

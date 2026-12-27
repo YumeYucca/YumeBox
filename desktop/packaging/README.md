@@ -4,11 +4,11 @@
 
 | 选项 | GitHub Release 附件 | 其他渠道 |
 | --- | ---: | --- |
-| `prerelease` | 34 | 仅标为预发布，保留原 Latest，跳过 Telegram、R2、Pages 及软件源发布 |
-| `stable` | 106 | 切换 Latest，发送 Telegram 并更新 Android R2，按开关发布软件源 |
-| `stable` 且 `PUBLISH_OPENWRT_REPO=true` | 257 | 另含 151 个原生软件源文件，供路由器安装与升级 |
+| `prerelease` | 33 | 仅标为预发布，保留原 Latest，跳过 Telegram、R2、Pages 及软件源发布 |
+| `stable` | 105 | 切换 Latest，发送 Telegram 并更新 Android R2，按开关发布软件源 |
+| `stable` 且 `PUBLISH_OPENWRT_REPO=true` | 256 | 另含 151 个原生软件源文件，供路由器安装与升级 |
 
-两种版本均含 Android 2 份、Windows 4 份、Linux 8 份、macOS 6 份、独立 Web ZIP 1 份，以及 `SHA256SUMS`、其签名和公钥。另有预发布 10 份或正式版 82 份 [OpenWrt 离线包](../../openwrt/README.md)，每份已包含面板。数量不含 GitHub 自动生成的源码归档。Geo、内核、构建工具、软件源站点和渠道清单等中间工件只在 Actions 中保留。
+两种版本均含 Android 1 份、Windows 4 份、Linux 8 份、macOS 6 份、独立 Web ZIP 1 份，以及 `SHA256SUMS`、其签名和公钥。另有预发布 10 份或正式版 82 份 [OpenWrt 离线包](../../openwrt/README.md)，每份已包含面板。数量不含 GitHub 自动生成的源码归档。Geo、内核、构建工具、软件源站点和渠道清单等中间工件只在 Actions 中保留。
 
 ### 版本与文件名
 
@@ -16,7 +16,7 @@
 
 CI 构建号为 `project.version.code + 3 × N + 渠道偏移`，Nightly 和 PR 偏移为 0，预发布为 1，正式版为 2。同一提交的正式版可以覆盖预发布。预发布 Android 使用正式更新通道。Nightly 和 PR 文件分别带 `-n.<短哈希>`、`-pr.<短哈希>`，不创建标签。
 
-下载名采用 `YumeBox-平台或变体[-架构]-v版本.扩展名`。例如 `YumeBox-win-amd64-v1.1.0.exe` 为安装版，同名 ZIP 是便携版。`YumeBox-web-v1.1.0.zip` 解压后可直接部署到静态服务器。原生软件源的包名和固定更新 URL 遵循各包管理器的约定。
+下载名采用 `YumeBox-平台[-架构]-v版本.扩展名`。`YumeBox-android-v1.1.0.apk` 内置 GeoIP、GeoSite 和 ASN 数据，初装与更新使用同一份 APK。`YumeBox-win-amd64-v1.1.0.exe` 为安装版，同名 ZIP 是便携版。`YumeBox-web-v1.1.0.zip` 解压后可直接部署到静态服务器。原生软件源的包名和固定更新 URL 遵循各包管理器的约定。
 
 本地在仓库根目录可用 PowerShell 预览清单。将 `prerelease` 换成 `stable` 可查看正式版，软件源开关读取环境变量 `OPENWRT_FEED`。
 
@@ -32,7 +32,7 @@ python scripts/version.py --ci --channel prerelease | python -X utf8 scripts/rel
 | --- | --- | --- |
 | [GitHub Actions](../../.github/workflows/reusable-package.yml) | PR、Nightly 和稳定版共用 Android、Windows、Linux、macOS 构建矩阵。[Nightly 实例](https://github.com/YumeYucca/YumeBox/actions/runs/51626363886) 已生成两个 Linux 架构的 CI 产物。 | CI 附件会过期。桌面稳定版要用新标签和公开的 Release 附件。 |
 | [Telegram](../../.github/workflows/reusable-notify-telegram.yml) | Nightly 和稳定版发送 APK、EXE、AppImage、DMG，PR 不发送。 | 需要对应的 Bot、会话和 API 配置。关闭下方软件源开关仍会发送。 |
-| [Android 更新](../../.github/workflows/reusable-publish-r2.yml) | stable 和 nightly 分开写入 R2，仅分发 external arm64-v8a APK 和 latest.json。 | 核对桶、写权限、公开地址与客户端的更新地址。此流程不发布桌面包。 |
+| [Android 更新](../../.github/workflows/reusable-publish-r2.yml) | stable 和 nightly 分开写入 R2，每个渠道只上传 `YumeBox-android.apk` 和 `latest.json`。 | 核对桶、写权限、公开地址与客户端的更新地址。此流程不发布桌面包。 |
 | Windows、Linux 软件源 | 下文列出 WinGet、Scoop、APT 和 RPM 的准备工作。AppImage 可作为 Release 附件直接分发。 | 分别验证客户端安装、升级和卸载，再启用相应写入开关。 |
 | macOS | 发布 amd64、arm64 的 DMG、PKG 和 ZIP，应用使用临时签名，未做 Apple 公证。 | 接入 Homebrew Cask 前先确认公开版本链接、签名、公证和 Gatekeeper 安装结果。 |
 | [Android API](../../.github/workflows/publish-api.yml) | 单独手动发布 Maven 库到 GitHub Packages。 | 独立设置 API 版本和包写权限，应用发布不会触发。 |

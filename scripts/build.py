@@ -32,7 +32,7 @@ def android(args):
     version = current()
     gradle = ['cmd.exe', '/d', '/c', 'gradlew.bat'] if os.name == 'nt' else ['sh', './gradlew']
     options = [
-        '-Pkernel.channel=alpha', '-Pgeo.bundle=' + str(args.builtin).lower(),
+        '-Pkernel.channel=alpha',
         '-Pbuild.number=' + str(version['number']), '-Pbuild.branch=' + version['branch'],
         '-Pbuild.hash=' + version['hash'],
         '-Pbuild.suffix=' + version.get('suffix', ''),
@@ -67,7 +67,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', choices=['android', *TARGETS, *PAGES, *OPENWRT_MIHOMO, 'all'])
     parser.add_argument('--variant', choices=['debug', 'release'], default='release')
-    parser.add_argument('--builtin', action='store_true', help='bundle Geo in the APK')
     parser.add_argument('--channel', choices=['pr', 'nightly', 'prerelease', 'stable'], help='Android CI update and APK naming policy')
     parser.add_argument('--prepared', action='store_true', help='reuse Android native build outputs')
     args = parser.parse_args()

@@ -1,4 +1,4 @@
-"""Send one preview followed by captionless package albums via the local Telegram Bot API."""
+"""Send a preview, Android document and desktop album via the local Telegram Bot API."""
 
 import json
 import os
@@ -26,17 +26,11 @@ def preview(version, channel, include_android):
         f'<a href="{run}">{run}</a>',
     ])
     if include_android:
-        lines.extend([
-            '',
-            '<b>Choose an APK variant</b>',
-            '• <code>builtin</code>: includes Geo data, recommended for first install',
-            '• <code>external</code>: smaller, recommended for updates',
-            '• Both variants are functionally identical',
-        ])
+        lines.extend(['', 'The Android APK includes Geo data for both installs and updates.'])
     return {'photo': photo.as_uri(), 'caption': '\n'.join(lines), 'parse_mode': 'HTML'}
 
 
-def albums(directory, version, scope):
+def deliveries(directory, version, scope):
     packages = groups(version)
     # Keep one desktop download per architecture. Other formats remain available in Actions.
     desktop = [
@@ -52,10 +46,13 @@ def albums(directory, version, scope):
     result = {}
     for platform, names in selected.items():
         paths = [directory / name for name in names]
-        if not 2 <= len(paths) <= 10 or any(p.stat().st_size > 2000 * 1024 * 1024 for p in paths):
-            raise ValueError(f'{platform} exceeds Telegram album limits')
+        if not 1 <= len(paths) <= 10 or any(p.stat().st_size > 2000 * 1024 * 1024 for p in paths):
+            raise ValueError(f'{platform} exceeds Telegram limits')
         # The local Bot API reads the files directly, including packages larger than 50 MB.
-        result[platform] = {'media': [{'type': 'document', 'media': p.resolve().as_uri()} for p in paths]}
+        if len(paths) == 1:
+            result[platform] = {'document': paths[0].resolve().as_uri()}
+        else:
+            result[platform] = {'media': [{'type': 'document', 'media': p.resolve().as_uri()} for p in paths]}
     return result
 
 
@@ -72,7 +69,12 @@ def retry_after(reply):
 
 
 def send(payload, receipt):
-    method = 'sendPhoto' if 'photo' in payload else 'sendMediaGroup'
+    if 'photo' in payload:
+        method = 'sendPhoto'
+    elif 'document' in payload:
+        method = 'sendDocument'
+    else:
+        method = 'sendMediaGroup'
     url = f"http://127.0.0.1:8081/bot{os.environ['BOT_TOKEN']}/{method}"
     data = {'chat_id': os.environ['CHAT_ID'], **payload}
     if os.getenv('MESSAGE_THREAD_ID'):
@@ -87,8 +89,8 @@ def send(payload, receipt):
         except urllib.error.HTTPError as error:
             reply = json.load(error)
         if reply.get('ok'):
-            messages = (reply['result'],) if method == 'sendPhoto' else reply['result']
-            expected = 1 if method == 'sendPhoto' else len(payload['media'])
+            messages = reply['result'] if method == 'sendMediaGroup' else [reply['result']]
+            expected = len(payload['media']) if method == 'sendMediaGroup' else 1
             if len(messages) != expected or not all(m.get('message_id') for m in messages):
                 raise RuntimeError(f'Incomplete Telegram response for {receipt.name}')
             receipt.write_text('sent')
@@ -105,8 +107,8 @@ def send(payload, receipt):
 def main():
     version = json.loads(os.environ['YUME_VERSION'])
     channel = os.environ['CHANNEL']
-    # Validate every selected album before announcing the build.
-    packages = albums(Path('publish'), version, os.environ['BUILD_SCOPE'])
+    # Validate all selected files before announcing the build.
+    packages = deliveries(Path('publish'), version, os.environ['BUILD_SCOPE'])
     messages = {'preview': preview(version, channel, 'Android' in packages), **packages}
     progress = Path('telegram-progress') / os.environ['GITHUB_RUN_ID']
     progress.mkdir(parents=True, exist_ok=True)

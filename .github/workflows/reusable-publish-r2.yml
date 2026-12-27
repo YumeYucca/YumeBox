@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: YumeBox-external-v${{ fromJSON(inputs.version).name }}.apk
+          name: YumeBox-android-v${{ fromJSON(inputs.version).name }}.apk
           skip-decompress: true
           path: apk
       - name: Upload the Android package before advancing latest.json
@@ -58,7 +58,7 @@ jobs:
           fi
           python3 scripts/release/publish_r2.py
           if [[ -s latest.json ]]; then
-            aws s3 cp apk/*.apk "$dest/YumeBox-external.apk" --endpoint-url "$endpoint" --only-show-errors \
+            aws s3 cp apk/*.apk "$dest/YumeBox-android.apk" --endpoint-url "$endpoint" --only-show-errors \
               --content-type application/vnd.android.package-archive --cache-control 'public, max-age=300'
             aws s3 cp latest.json "$dest/latest.json" --endpoint-url "$endpoint" --only-show-errors \
               --content-type application/json --cache-control 'no-cache, max-age=0'

@@ -27,7 +27,6 @@ data class BuildRequest(
     val buildNumber: String? = null,
     val buildHash: String? = null,
     val buildBranch: String? = null,
-    val geoBundle: Boolean = false,
     val outputPrefix: String? = null,
     val outputChannel: String? = null,
     val outputTail: String? = null,
@@ -38,14 +37,13 @@ data class BuildPlan(
     val versionCode: Int,
     val versionName: String,
     val outputPrefix: String,
-    val geoSegment: String,
     val outputChannel: String?,
     val outputTail: String?,
 ) {
     fun apkFileName(abi: String): String =
         buildList {
                 add(outputPrefix)
-                add(geoSegment)
+                add("android")
                 if (abi != "arm64-v8a") add(abi)
                 outputChannel?.let(::add)
                 outputTail?.let(::add)
@@ -66,7 +64,6 @@ fun planBuild(request: BuildRequest): BuildPlan {
                 ?: hash?.let { listOfNotNull(request.baseVersionName, branch, it).joinToString(".") }
                 ?: request.baseVersionName,
         outputPrefix = request.outputPrefix.nonBlank() ?: request.productName,
-        geoSegment = if (request.geoBundle) "builtin" else "external",
         outputChannel = request.outputChannel.nonBlank(),
         outputTail = request.outputTail.nonBlank(),
     )

@@ -38,7 +38,6 @@ data class AppUpdateManifest(
 data class AppUpdatePackage(
     val id: String = "",
     val abi: String = "",
-    val geoBundled: Boolean = false,
     val fileName: String = "",
     val downloadUrl: String = "",
     val size: Long = 0,

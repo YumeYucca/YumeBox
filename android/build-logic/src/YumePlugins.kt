@@ -170,8 +170,8 @@ private fun Project.configureYumeAndroid(application: Boolean) {
         }
         android.buildToolsVersion = "37.0.0"
         android.ndkVersion = "30.0.16248370"
-        android.compileOptions.sourceCompatibility = JavaVersion.toVersion(25)
-        android.compileOptions.targetCompatibility = JavaVersion.toVersion(25)
+        android.compileOptions.sourceCompatibility = JavaVersion.toVersion(26)
+        android.compileOptions.targetCompatibility = JavaVersion.toVersion(26)
         android.defaultConfig.minSdk = 33
         android.sourceSets.named("main") { sourceSet ->
             val manifestFile = file("src/AndroidManifest.xml")

@@ -1,4 +1,4 @@
-"""Prepare the Android updater's single external APK and channel manifest."""
+"""Prepare the Android updater's APK and channel manifest."""
 from datetime import datetime, timezone
 import json
 import os
@@ -16,7 +16,7 @@ def prepare(directory, channel, version, public_base, commit, notes, existing):
     url = urlsplit(base)
     if url.scheme != 'https' or not url.hostname or url.query or url.fragment:
         raise ValueError('R2_PUBLIC_BASE_URL must be an HTTPS base URL')
-    name = apk_name(version, 'external')
+    name = apk_name(version)
     check_files(directory, [name])
     apk = directory / name
     code = version['code']
@@ -34,8 +34,9 @@ def prepare(directory, channel, version, public_base, commit, notes, existing):
         'notes': notes,
         'releaseUrl': f"https://github.com/{repo}/releases/tag/v{version['base']}" if channel == 'stable' else '',
         'packages': [{
-            'id': 'external-arm64-v8a', 'abi': 'arm64-v8a', 'geoBundled': False, 'fileName': name,
-            'downloadUrl': f'{base}/releases/{channel}/YumeBox-external.apk?v={code}-{sha[:8]}',
+            # Omit the retired Geo flag so older clients still select the single APK.
+            'id': 'android-arm64-v8a', 'abi': 'arm64-v8a', 'fileName': name,
+            'downloadUrl': f'{base}/releases/{channel}/YumeBox-android.apk?v={code}-{sha[:8]}',
             'size': apk.stat().st_size, 'sha256': sha,
         }],
     }

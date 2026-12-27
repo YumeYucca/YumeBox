@@ -37,7 +37,6 @@ data class CompiledAndroidOutput(val apk: File, val loaderAar: File?, val runtim
 val PackagingPropertyKeys =
     listOf(
         "kernel.channel",
-        "geo.bundle",
         "build.number",
         "build.hash",
         "build.suffix",
@@ -80,7 +79,6 @@ fun packageApplication(arguments: Array<String>) {
             "module",
             "build-type",
             "kernel.channel",
-            "geo.bundle",
             "build.number",
             "build.hash",
             "build.suffix",
@@ -164,7 +162,7 @@ private fun packageLocked(
     val plan = requestPlan(request)
     val maven = MavenFiles(root)
     println(
-        "Packaging app $variant: ${plan.versionName} (${plan.versionCode}), geo=${plan.geoSegment}" +
+        "Packaging app $variant: ${plan.versionName} (${plan.versionCode})" +
             request.getProperty("kernel.channel").orEmpty().trim().let { if (it.isEmpty()) "" else ", kernel=$it" }
     )
     enforceSecurityFloors(compiled.runtimeCoordinates)
@@ -206,12 +204,12 @@ private fun packageLocked(
         }
         additions["lib/arm64-v8a/$name"] = input.readBytes()
     }
-    if (request.getProperty("geo.bundle", "false").toBooleanStrict()) {
-        listOf("geoip.metadb.xz", "geosite.dat.xz", "ASN.mmdb.xz").forEach { name ->
-            val file = root.resolve("build/generated/assets/geo/$name")
-            require(file.isFile) { "Required builtin geo input missing: $file" }
-            additions["assets/$name"] = file.readBytes()
+    listOf("geoip.metadb.xz", "geosite.dat.xz", "ASN.mmdb.xz").forEach { name ->
+        val file = root.resolve("build/generated/assets/geo/$name")
+        require(file.isFile && file.length() > 0L) {
+            "Missing Geo database: $file. Run python ../scripts/android/native-build.py --geo first"
         }
+        additions["assets/$name"] = file.readBytes()
     }
     val prepared = workspace.resolve("prepared.apk")
     rewriteApk(rewritten, prepared, additions) { name ->
@@ -255,7 +253,6 @@ private fun packageLocked(
             buildJsonObject {
                 put("module", "app")
                 put("variant", variant)
-                put("geo", plan.geoSegment)
                 if (kernelChannel.isNotEmpty()) put("kernelChannel", kernelChannel)
                 put("applicationId", applicationId)
                 put("versionCode", plan.versionCode)

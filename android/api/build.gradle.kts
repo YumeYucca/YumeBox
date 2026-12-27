@@ -8,7 +8,7 @@ group = "io.github.yumeyucca.yumebox"
 version = providers.gradleProperty("api.version").getOrElse("0.1.0-SNAPSHOT")
 
 kotlin {
-    jvmToolchain(25)
+    jvmToolchain(26)
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
     sourceSets.named("main") { kotlin.setSrcDirs(listOf("src")) }
 }

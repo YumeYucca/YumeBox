@@ -1,17 +1,21 @@
 """Exercise the release and updater contracts without credentials or platform builds."""
+import hashlib
+import io
 import json
+import lzma
 import os
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
-from assets import SIGNATURE_FILES, check_files, checksums, digest, groups, release_files
+from assets import ASSETS, GEO, SIGNATURE_FILES, apk_name, check_files, checksums, digest, groups, release_files, verify_apk
 from manifests import render
 from plan import report, verify_draft
 from publish_r2 import prepare
 from version import ROOT, ci_version, resolve
-from yumebot import albums
+from yumebot import deliveries, send
 
 
 class ReleaseTest(unittest.TestCase):
@@ -29,8 +33,8 @@ class ReleaseTest(unittest.TestCase):
             ci_version('stable', 65535)
 
     def test_public_inventory(self):
-        for channel, feed, total in [('prerelease', 'false', 34), ('prerelease', 'true', 34),
-                                     ('stable', 'false', 106), ('stable', 'true', 257)]:
+        for channel, feed, total in [('prerelease', 'false', 33), ('prerelease', 'true', 33),
+                                     ('stable', 'false', 105), ('stable', 'true', 256)]:
             with self.subTest(channel=channel, feed=feed), patch.dict(os.environ, OPENWRT_FEED=feed):
                 v = ci_version(channel, 123)
                 names = release_files(v)
@@ -65,22 +69,59 @@ class ReleaseTest(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             render(v, sums, directory)
 
-    @patch.dict(os.environ, GITHUB_REPOSITORY='YumeYucca/YumeBox')
+    def test_geo_payload(self):
+        v = ci_version('prerelease', 123)
+        pins = {name: hashlib.sha256(name.encode()).hexdigest() for name in GEO.values()}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(ASSETS, pins):
+            path = Path(tmp) / apk_name(v)
+            for failure in ('missing', 'corrupt', None):
+                with zipfile.ZipFile(path, 'w') as apk:
+                    for lib in ('libmihomo.so', 'libpreview.so'):
+                        apk.writestr('lib/arm64-v8a/' + lib, b'fixture')
+                    for asset, source in GEO.items():
+                        if source == 'geosite.dat' and failure == 'missing':
+                            continue
+                        data = b'wrong' if failure == 'corrupt' else source.encode()
+                        apk.writestr(asset, lzma.compress(data, preset=0))
+                info = dict(versionName=v['name'], versionCode=v['code'], variant='release',
+                            signed=True, kernelChannel='alpha', sha256=digest(path))
+                path.with_suffix('.apk.json').write_text(json.dumps(info))
+                if failure:
+                    with self.assertRaises(ValueError):
+                        verify_apk(path, v, 'release')
+                else:
+                    verify_apk(path, v, 'release')
+
+    @patch.dict(os.environ, GITHUB_REPOSITORY='YumeYucca/YumeBox', BOT_TOKEN='test', CHAT_ID='test')
     def test_delivery(self):
         for channel in ('nightly', 'stable'):
             v = ci_version(channel, 123, '12345678')
             with tempfile.TemporaryDirectory() as tmp:
-                folder = Path(tmp)
-                external = f"YumeBox-external-v{v['name']}.apk"
-                (folder / external).write_bytes(b'external')
+                folder = Path(tmp) / 'publish'
+                folder.mkdir()
+                name = f"YumeBox-android-v{v['name']}.apk"
+                self.assertEqual(groups(v)['Android'], [name])
+                (folder / name).write_bytes(b'fixture')
                 manifest = prepare(folder, channel, v, 'https://example.org', '12345678', '', None)
-                self.assertEqual(manifest['packages'][0]['fileName'], external)
+                package, = manifest['packages']
+                self.assertEqual(package['fileName'], name)
+                self.assertNotIn('geoBundled', package)
+                self.assertIn(f'/releases/{channel}/YumeBox-android.apk?', package['downloadUrl'])
+                android = deliveries(folder, v, 'android')
+                self.assertEqual(android, {'Android': {'document': (folder / name).resolve().as_uri()}})
+                with patch('yumebot.urllib.request.urlopen', return_value=io.BytesIO(
+                        b'{"ok":true,"result":{"message_id":1}}')) as post:
+                    receipt = Path(tmp) / 'receipt'
+                    send(android['Android'], receipt)
+                    self.assertTrue(post.call_args.args[0].full_url.endswith('/sendDocument'))
+                    self.assertEqual(receipt.read_text(), 'sent')
                 for names in groups(v).values():
                     for name in names:
                         if name.endswith(('.apk', '.exe', '.AppImage', '.dmg')):
                             (folder / name).write_bytes(b'fixture')
-                delivery = albums(folder, v, 'all')
-                self.assertEqual([len(item['media']) for item in delivery.values()], [2, 6])
+                delivery = deliveries(folder, v, 'all')
+                self.assertEqual(delivery['Android'], android['Android'])
+                self.assertEqual(len(delivery['Desktop']['media']), 6)
 
 
 if __name__ == '__main__':

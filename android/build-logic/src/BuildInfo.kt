@@ -41,7 +41,6 @@ fun requestPlan(properties: Properties): BuildPlan =
             buildHash = properties.getProperty("build.hash"),
             buildSuffix = properties.getProperty("build.suffix"),
             buildBranch = properties.getProperty("build.branch"),
-            geoBundle = properties.getProperty("geo.bundle", "false").toBooleanStrict(),
             outputPrefix = properties.getProperty("apk.output.prefix"),
             outputChannel = properties.getProperty("apk.output.channel"),
             outputTail = properties.getProperty("apk.output.tail"),

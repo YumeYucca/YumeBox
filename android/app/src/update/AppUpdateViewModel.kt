@@ -172,7 +172,7 @@ data class AppUpdateUiState(
 }
 
 private fun AppUpdateManifest.toInfo(): AppUpdateInfo? {
-    val packageInfo = packages.firstOrNull { !it.geoBundled && it.abi == "arm64-v8a" } ?: return null
+    val packageInfo = packages.firstOrNull { it.abi == "arm64-v8a" } ?: return null
     val downloadUrl = packageInfo.downloadUrl.trim()
     if (!downloadUrl.startsWith("https://")) return null
     val versionName = versionName.ifBlank { "v$versionCode" }
