@@ -50,7 +50,7 @@ def validate(site):
             raise ValueError('Invalid dashboard asset: ' + name)
 
 
-def package(site, asn):
+def package(site, asn, *, standalone=False):
     assets = site / 'assets'
     assets.mkdir()
     manifest = {}
@@ -73,6 +73,8 @@ def package(site, asn):
     if html.count(old) != 1:
         raise ValueError('MyGo web loader changed')
     instances = (ROOT / 'scripts/web/instances.js').read_text(encoding='utf8').rstrip() + '\n      '
+    if standalone:
+        instances += (ROOT / 'webpage/controller.js').read_text(encoding='utf8').rstrip() + '\n      '
     html = html.replace(old, instances + prefix + LOADER + f'\n      instantiate("{wasm.name}")')
     index.write_text(html, encoding='utf8', newline='\n')
     validate(site)
@@ -210,4 +212,4 @@ def build(target):
         env['GOFLAGS'] += ' "-modfile=' + mod.as_posix() + '"'
         subprocess.run(['go', 'tool', 'mygo', 'build', '-platform', 'web', '-version', current()['base']],
                        cwd=ROOT / target, env=env, check=True)
-    package(ROOT / target / 'dist/web', asn)
+    package(ROOT / target / 'dist/web', asn, standalone=target == 'webpage')

@@ -24,7 +24,7 @@
   "请先导入配置": "Import a profile first.",
   "正在连接…": "Connecting…",
   "连接外部控制器": "Connect to a remote controller",
-  "密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。": "The key is used only on this page. For cross-origin connections, allow this page’s origin on the controller.",
+  "连接成功后，此浏览器会记住控制器并自动重连。手动断开会清除密钥。": "This browser remembers the controller after a successful connection and reconnects automatically. Disconnect to clear the saved key.",
   "未设置密钥时留空": "Leave blank if no key is set",
   "HTTP 会明文传输密钥，请仅在可信网络使用。": "HTTP sends the key in plain text. Use it only on trusted networks.",
   "取消连接": "Cancel connection",

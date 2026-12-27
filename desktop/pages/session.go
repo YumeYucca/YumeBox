@@ -43,6 +43,7 @@ type session struct {
 	pollError *ui.Signal[string]
 	group     *ui.Signal[string]
 	monitor   *desktop.Browser
+	lost      func(error)
 }
 
 func newSession(client *controller.Client) *session {
@@ -87,6 +88,7 @@ func (s *session) poll(view *ui.Context) {
 	var previous *traffic.Metrics
 	var last uint64
 	var delay time.Duration
+	failures := 0
 	for {
 		generation, ok := webstate.Page.Wait(s.ctx, delay)
 		if !ok {
@@ -96,8 +98,26 @@ func (s *session) poll(view *ui.Context) {
 		next := new(traffic.Metrics)
 		err := s.client.Connections(s.ctx, next)
 		if generation != webstate.Page.Generation() {
+			failures = 0
 			delay = 0
 			continue
+		}
+		if err != nil && s.lost != nil {
+			failures++
+			// A failed connections feed alone does not mean the controller
+			// is offline. Confirm the loss before leaving the current page.
+			if failures >= 3 {
+				failures = 0
+				if probeErr := s.client.Configs(s.ctx, nil); probeErr != nil && s.ctx.Err() == nil {
+					view.Post(func() {
+						if s.ctx.Err() == nil && generation == webstate.Page.Generation() {
+							s.lost(probeErr)
+						}
+					})
+				}
+			}
+		} else {
+			failures = 0
 		}
 		if err == nil {
 			now := time.Now()

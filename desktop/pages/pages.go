@@ -55,6 +55,17 @@ func page(platform, endpoint string, management *Router) {
 }
 
 func pageWithLanguage(platform, endpoint string, management *Router, language panelLanguage) {
+	pageWithStore(platform, endpoint, management, language, browserControllerStore)
+}
+
+type controllerStore struct {
+	load func(func(address, secret string, reconnect bool))
+	save func(address, secret string, reconnect bool)
+}
+
+var browserControllerStore controllerStore
+
+func pageWithStore(platform, endpoint string, management *Router, language panelLanguage, store controllerStore) {
 	ui.Current().SetThemes(dashboard.Colors(false).Theme(), dashboard.Colors(true).Theme())
 	tr := func(k string) string {
 		if management != nil && k == "请先启动内核、预览节点或连接远程控制器" {
@@ -63,8 +74,15 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		return locale.Text(language.code(), k)
 	}
 	var router *routerView
-	pageName := ui.NewSignal("首页")
+	web := management == nil && platform == "Web"
+	initial := "首页"
+	if web {
+		initial = "设置"
+	}
+	pageName := ui.NewSignal(initial)
 	address, secret := ui.NewSignal(endpoint), ui.NewSignal("")
+	var restorePending, restored bool
+	var savedAddress, sessionKey string
 	current := ui.NewSignal[*session](nil)
 	invalid := ui.NewSignal("")
 	busy := func() bool {
@@ -113,13 +131,26 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 			current.Set(nil)
 		}
 	}
-	ui.OnCleanup(cancel)
-	disconnect := func() {
+	ui.OnCleanup(func() {
+		restorePending = false
 		cancel()
+	})
+	disconnect := func() {
+		restorePending, restored = false, false
+		cancel()
+		sessionKey = ""
 		secret.Set("")
 		invalid.Set("")
+		if web {
+			pageName.Set("设置")
+			if savedAddress != "" && store.save != nil {
+				store.save(savedAddress, "", false)
+				savedAddress = ""
+			}
+		}
 	}
 	connect := func() {
+		restorePending = false
 		if busy() {
 			return
 		}
@@ -136,6 +167,18 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 			return
 		}
 		a := newSession(client)
+		if web {
+			sessionKey = secret.Peek()
+			a.lost = func(err error) {
+				if current.Peek() != a {
+					return
+				}
+				cancel()
+				secret.Set(sessionKey)
+				invalid.Set(err.Error())
+				pageName.Set("设置")
+			}
+		}
 		a.language = language.code()
 		a.mount(pageName)
 		current.Set(a)
@@ -166,6 +209,13 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 	})
 	ui.Watch(online.Get, func(ready, _ bool) {
 		if ready {
+			// Refreshing an existing login must not rotate its stored key
+			// or re-enable it after a disconnect in another tab.
+			if web && !restored && store.save != nil {
+				savedAddress = current.Peek().client.Endpoint()
+				store.save(savedAddress, sessionKey, true)
+				restored = true
+			}
 			secret.Set("")
 			if router == nil {
 				pageName.Set("首页")
@@ -244,7 +294,9 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 		}
 		settingsColumn(func(inset func() float32, field s.Attr) {
 			language.picker(pal, inset, field)
-			controllerCards(pal, tr, inset, address, secret, online, busy, connect, disconnect)
+			controllerCards(pal, tr, inset, address, secret, online, busy, connect, disconnect, func() {
+				restorePending, restored = false, false
+			})
 		})
 	}
 	tabs := dashboard.Tabs{Tr: tr}
@@ -272,7 +324,7 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 					}, setMode)
 					return
 				}
-				controllerActions(pal, tr, layout, online, busy, connect, disconnect)
+				controllerActions(pal, tr, layout, online, busy, configure, disconnect)
 			})
 		},
 	}
@@ -303,5 +355,21 @@ func pageWithLanguage(platform, endpoint string, management *Router, language pa
 	})
 	if router != nil {
 		router.run("status")
+	} else if web && store.load != nil {
+		// A slow browser read must never overwrite edits or a manual connection.
+		restorePending = true
+		store.load(func(addr, key string, reconnect bool) {
+			if !restorePending || addr == "" {
+				return
+			}
+			restorePending = false
+			address.Set(addr)
+			if reconnect {
+				savedAddress = addr
+				secret.Set(key)
+				restored = true
+				connect()
+			}
+		})
 	}
 }

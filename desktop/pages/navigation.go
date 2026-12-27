@@ -32,7 +32,7 @@ func (a *session) setMode(mode string) {
 	a.refresh(func(ctx context.Context) error { return a.client.SetMode(ctx, mode) })
 }
 
-func controllerCards(pal *dashboard.Palette, tr func(string) string, inset func() float32, address, secret *ui.Signal[string], online ui.Reader[bool], busy func() bool, connect, disconnect func()) {
+func controllerCards(pal *dashboard.Palette, tr func(string) string, inset func() float32, address, secret *ui.Signal[string], online ui.Reader[bool], busy func() bool, connect, disconnect, editSecret func()) {
 	checked := func() bool { return online.Get() || busy() }
 	action := func() string {
 		if online.Get() {
@@ -70,7 +70,7 @@ func controllerCards(pal *dashboard.Palette, tr func(string) string, inset func(
 			render(label)
 		})
 	}
-	note := tr("密钥只在当前页面使用。跨域连接时，请在控制器上允许此页面的来源。")
+	note := tr("连接成功后，此浏览器会记住控制器并自动重连。手动断开会清除密钥。")
 	dashboard.SettingsGroupWithInset(pal, "", note, inset, func() {
 		input("控制器地址", func(label string) {
 			ui.TextInput(address).OnChange(disconnect).Label(label).Disabled(checked).Style(field)
@@ -82,7 +82,7 @@ func controllerCards(pal *dashboard.Palette, tr func(string) string, inset func(
 					return ""
 				}
 				return tr("未设置密钥时留空")
-			}).OnSubmit(connect).Label(label).Disabled(checked).Style(field)
+			}).OnChange(editSecret).OnSubmit(connect).Label(label).Disabled(checked).Style(field)
 		})
 		ui.Show(func() bool { return controller.IsCleartextRemote(address.Get()) }, func() {
 			ui.Text(tr("HTTP 会明文传输密钥，请仅在可信网络使用。")).Style(s.TextColor(s.Palette.Warning), s.PaddingBottom(10))
@@ -90,7 +90,7 @@ func controllerCards(pal *dashboard.Palette, tr func(string) string, inset func(
 	})
 }
 
-func controllerActions(pal *dashboard.Palette, tr func(string) string, layout ui.Reader[dashboard.Layout], online ui.Reader[bool], busy func() bool, connect, disconnect func()) {
+func controllerActions(pal *dashboard.Palette, tr func(string) string, layout ui.Reader[dashboard.Layout], online ui.Reader[bool], busy func() bool, configure, disconnect func()) {
 	width := max(dashboard.ActionWidth(tr("面板连接")), dashboard.ActionWidth(tr("断开")))
 	compact := func() bool {
 		return layout.Get().Tools < width+dashboard.ToolbarGap+dashboard.MiniTabsWidth(len(dashboard.RoutingModes))
@@ -98,6 +98,6 @@ func controllerActions(pal *dashboard.Palette, tr func(string) string, layout ui
 	ui.Show(online.Get, func() {
 		dashboard.Action(pal, "disconnect", "square", tr("断开"), pal.Danger, compact, disconnect)
 	}, func() {
-		dashboard.Action(pal, "connect", "power", tr("面板连接"), pal.ToolActive, compact, connect).Disabled(busy)
+		dashboard.Action(pal, "connect", "power", tr("面板连接"), pal.ToolActive, compact, configure).Disabled(busy)
 	})
 }

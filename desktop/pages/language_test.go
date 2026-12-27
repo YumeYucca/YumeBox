@@ -91,6 +91,8 @@ func TestWebSettingsNavigation(t *testing.T) {
 	l := newPanelLanguage("Zh", "System")
 	v := ui.NewTester(func() { pageWithLanguage("Web", "http://127.0.0.1:9090", nil, l) }, 320, 844)
 	defer v.Close()
+	panelClick(t, v, "首页")
+	v.Advance(time.Second)
 	for _, code := range panelLanguages[1:] {
 		l.choice.Set(code)
 		tr := func(key string) string { return locale.Text(code, key) }
@@ -153,7 +155,7 @@ func TestPanelErrorFollowsLanguage(t *testing.T) {
 	l := newPanelLanguage("En", "")
 	v := ui.NewTester(func() { pageWithLanguage("Web", server.URL, nil, l) }, 390, 844)
 	defer v.Close()
-	panelClick(t, v, "Connect")
+	panelClick(t, v, "Connect to controller")
 	awaitPanelText(t, v, "Controller returned HTTP 502")
 	awaitPanelText(t, v, "Settings")
 	awaitPanelText(t, v, "Connect to controller")
@@ -188,9 +190,6 @@ func TestWebLanguageSwitchKeepsSession(t *testing.T) {
 	l := newPanelLanguage("En", "System")
 	v := ui.NewTester(func() { pageWithLanguage("Web", server.URL, nil, l) }, 390, 844)
 	defer v.Close()
-	panelClick(t, v, "Home")
-	v.Advance(time.Second)
-	panelClick(t, v, "Settings")
 	awaitPanelText(t, v, "Connect to controller")
 	l.choice.Set("Ja")
 	v.Advance(time.Second)

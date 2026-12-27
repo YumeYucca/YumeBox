@@ -527,10 +527,13 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 		}
 	}
 
-	awaitPanelText(t, v, "服务检测")
-	if _, ok := v.Find("访问密钥"); ok {
-		t.Fatal("connection form replaced the home screen")
+	awaitPanelText(t, v, "访问密钥")
+	if login.Load() != 0 {
+		t.Fatal("first visit contacted the default address without a saved connection")
 	}
+	click("首页")
+	v.Advance(time.Second)
+	awaitPanelText(t, v, "服务检测")
 	click("首页")
 	v.Advance(time.Second)
 	if _, ok := v.Find("配置"); ok {
@@ -586,6 +589,87 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	awaitPanelText(t, v, "断开")
 }
 
+func TestWebControllerRememberAndForget(t *testing.T) {
+	var reads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Error("missing controller credential")
+			http.Error(w, "", http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/configs":
+			reads.Add(1)
+			fmt.Fprint(w, `{"mode":"rule"}`)
+		case "/proxies":
+			fmt.Fprint(w, `{"proxies":{}}`)
+		case "/connections":
+			fmt.Fprint(w, `{"connections":[]}`)
+		default:
+			fmt.Fprint(w, "{}")
+		}
+	}))
+	defer server.Close()
+	var address, secret string
+	var reconnect bool
+	var saves int
+	store := controllerStore{
+		load: func(done func(string, string, bool)) { done(address, secret, reconnect) },
+		save: func(a, s string, on bool) {
+			saves++
+			address, secret, reconnect = a, s, on
+		},
+	}
+	open := func(defaultURL string) *ui.Tester {
+		return ui.NewTester(func() {
+			pageWithStore("Web", defaultURL, nil, newPanelLanguage("Zh", ""), store)
+		}, 390, 844)
+	}
+	v := open(server.URL)
+	awaitPanelText(t, v, "连接控制器")
+	panelClick(t, v, "访问密钥")
+	v.Type("fixture")
+	panelClick(t, v, "连接控制器")
+	awaitPanelText(t, v, "断开")
+	v.Close()
+	if saves != 1 || address != server.URL || secret != "fixture" || !reconnect {
+		t.Fatal("confirmed login was not remembered on close")
+	}
+	v = open("http://127.0.0.1:1")
+	awaitPanelText(t, v, "断开")
+	if saves != 1 || reads.Load() != 2 {
+		t.Fatal("automatic connection should reuse the stored login once")
+	}
+	panelClick(t, v, "断开")
+	awaitPanelText(t, v, "访问密钥")
+	v.Close()
+	if saves != 2 || reconnect || secret != "" || address != server.URL {
+		t.Fatal("manual disconnect should retain only the address")
+	}
+	v = open("http://127.0.0.1:1")
+	defer v.Close()
+	awaitPanelText(t, v, "连接控制器")
+	if v.Checked("取消连接") || reads.Load() != 2 {
+		t.Fatal("manual disconnect was ignored on reload")
+	}
+}
+
+func TestWebFailedRestoreOpensSettings(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	store := controllerStore{
+		load: func(done func(string, string, bool)) { done(server.URL, "expired", true) },
+		save: func(string, string, bool) { t.Error("failed login should not be saved") },
+	}
+	v := ui.NewTester(func() { pageWithStore("Web", "", nil, newPanelLanguage("Zh", ""), store) }, 390, 844)
+	defer v.Close()
+	awaitPanelText(t, v, "控制器拒绝访问，请检查密钥和权限")
+	awaitPanelText(t, v, "控制器地址")
+	awaitPanelText(t, v, "连接控制器")
+}
+
 func TestWebControllerSwitchCancelAndRetry(t *testing.T) {
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -608,10 +692,7 @@ func TestWebControllerSwitchCancelAndRetry(t *testing.T) {
 	defer close(release)
 	v := ui.NewTester(func() { page("Web", server.URL, nil) }, 320, 740)
 	defer v.Close()
-	panelClick(t, v, "首页")
-	v.Advance(time.Second)
-	panelClick(t, v, "设置")
-	v.Advance(time.Second)
+	awaitPanelText(t, v, "访问密钥")
 	panelClick(t, v, "连接控制器")
 	awaitPanel(t, v, func() bool { return len(started) > 0 })
 	if !v.Checked("取消连接") {
