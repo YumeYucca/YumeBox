@@ -35,24 +35,8 @@ func init() {
 	router.Endpoint = location.Get("origin").String() + location.Get("pathname").String()
 	router.Token = parent.Get("L").Get("env").Get("token").String()
 	router.Call = func(action string, settings pages.Settings, finish func(*pages.RouterStatus, bool)) {
-		var done, reject, confirm js.Func
-		release := func() { done.Release(); reject.Release(); confirm.Release() }
-		decode := func(v js.Value) *pages.NetworkPreview {
-			var plan pages.NetworkPreview
-			if json.Unmarshal([]byte(window.Get("JSON").Call("stringify", v).String()), &plan) != nil {
-				return nil
-			}
-			return &plan
-		}
-		confirm = js.FuncOf(func(_ js.Value, args []js.Value) any {
-			plan, resolve := decode(args[0]), args[1]
-			if plan == nil || router.Confirm == nil {
-				resolve.Invoke(false)
-				return nil
-			}
-			router.Confirm(plan, func(ok bool) { resolve.Invoke(ok) })
-			return nil
-		})
+		var done, reject js.Func
+		release := func() { done.Release(); reject.Release() }
 		done = js.FuncOf(func(_ js.Value, args []js.Value) any {
 			defer release()
 			v := args[0]
@@ -75,9 +59,14 @@ func init() {
 				}
 				return fallback
 			}
-			network := decode(js.ValueOf(map[string]any{"source": v.Get("source"), "actual": v.Get("actual")}))
+			data := js.ValueOf(map[string]any{"source": v.Get("source"), "actual": v.Get("actual")})
+			var network pages.NetworkStatus
+			if err := json.Unmarshal([]byte(window.Get("JSON").Call("stringify", data).String()), &network); err != nil {
+				finish(nil, true)
+				return nil
+			}
 			finish(&pages.RouterStatus{
-				Network:  network,
+				Network:  &network,
 				Library:  library,
 				Writable: v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
 				TunActive:   v.Get("tunActive").Truthy(),
@@ -123,13 +112,13 @@ func init() {
 			"id": settings.ID, "name": settings.Name, "content": settings.Content, "subscription": settings.Subscription, "tun": settings.Tun, "allowLAN": settings.LAN, "port": settings.Port,
 			"stack": settings.Stack, "device": settings.Device, "mtu": settings.MTU,
 			"proxyEnabled": settings.ProxyEnabled,
-			"redirect":     settings.Redirect, "detect": settings.Detect, "include": settings.Include, "exclude": settings.Exclude, "bind": settings.Bind, "reset": settings.Reset,
+			"redirect":     settings.Redirect, "detect": settings.Detect, "include": settings.Include, "exclude": settings.Exclude, "bind": settings.Bind,
 			"tcpMode": settings.TCPMode, "udpMode": settings.UDPMode, "tunRoute": settings.TunRoute,
 			"routerProxy": settings.RouterProxy, "lanProxy": settings.LANProxy,
 			"ipv4Proxy": settings.IPv4Proxy, "ipv6Proxy": settings.IPv6Proxy,
 			"httpPort": settings.HTTPPort, "socksPort": settings.SocksPort,
 			"redirPort": settings.RedirPort, "tproxyPort": settings.TProxyPort,
 			"strictRoute": settings.StrictRoute, "dnsHijack": settings.DNSHijack, "routeExclude": settings.RouteExclude,
-		}, confirm).Call("then", done, reject)
+		}).Call("then", done, reject)
 	}
 }

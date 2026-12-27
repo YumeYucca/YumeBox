@@ -31,19 +31,17 @@ import (
 
 // Router is only supplied by the authenticated OpenWrt host.
 type Router struct {
-	Confirm         func(*NetworkPreview, func(bool))
 	Endpoint, Token string
 	Call            func(string, Settings, func(*RouterStatus, bool))
 }
 
 type Settings struct {
-	Reset bool
 	Inbounds
 	Tun, LAN, Port, Subscription, ID, Name, Content          string
 	Stack, Device, MTU, StrictRoute, DNSHijack, RouteExclude string
 }
 type RouterStatus struct {
-	Network     *NetworkPreview
+	Network     *NetworkStatus
 	Problem     string
 	ProxyActive bool
 	Library     *ProfileLibrary
@@ -52,8 +50,7 @@ type RouterStatus struct {
 }
 
 type routerView struct {
-	review                       *ui.Signal[*networkReview]
-	reset                        *ui.Signal[bool]
+	confirmRefresh               *ui.Signal[bool]
 	baseline                     map[*ui.Signal[string]]string
 	tr                           func(string) string
 	inbound                      inboundForm
@@ -73,14 +70,11 @@ type routerView struct {
 
 func newRouter(host *Router, tr func(string) string, sync func(bool)) *routerView {
 	r := &routerView{tr: tr, editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
-		review: ui.NewSignal[*networkReview](nil), reset: ui.NewSignal(false),
-		pending: ui.NewSignal(""), message: ui.NewSignal(""), failure: ui.NewSignal(""),
+		confirmRefresh: ui.NewSignal(false),
+		pending:        ui.NewSignal(""), message: ui.NewSignal(""), failure: ui.NewSignal(""),
 		inbound: newInbounds(), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
-	host.Confirm = func(plan *NetworkPreview, resolve func(bool)) {
-		r.view.Post(func() { r.review.Set(&networkReview{plan, resolve}) })
-	}
 	r.remember()
 	return r
 }
@@ -157,7 +151,6 @@ func (r *routerView) execute(action string, draft Settings) {
 			r.failure.Set(problem)
 			return
 		}
-		draft.Reset = r.reset.Peek()
 		if r.tunEnabled() {
 			if problem := r.readTunnel(&draft); problem != "" {
 				r.failure.Set(problem)
@@ -212,7 +205,6 @@ func (r *routerView) execute(action string, draft Settings) {
 			}
 			if action == "status" || action == "save" {
 				r.tun.Set(result.Tun)
-				r.reset.Set(false)
 				r.remember()
 			} else if action == "tun" {
 				r.syncQuick(r.tun, result.Tun)
@@ -349,7 +341,7 @@ func (r *routerView) settings(pal *dashboard.Palette, language panelLanguage) {
 		x := gutter() - dashboard.PageInset
 		return s.Pad(0, x, 0, x)
 	}), s.Padding(10, 0, 2, 0), s.Gap(16)).Children(func() {
-		ui.DynamicOn(func() *NetworkPreview { return r.state.Get().Network }, func(*NetworkPreview) {
+		ui.DynamicOn(func() *NetworkStatus { return r.state.Get().Network }, func(*NetworkStatus) {
 			r.networkSettings(pal, width, language)
 		})
 	})
@@ -472,7 +464,6 @@ func (r *routerView) networkSettings(pal *dashboard.Palette, width func() float3
 			for _, o := range fields {
 				o.value.Set(o.inherit)
 			}
-			r.reset.Set(true)
 			r.message.Set("")
 			r.failure.Set("")
 		})

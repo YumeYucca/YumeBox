@@ -154,7 +154,7 @@ func (r *routerView) openEdit(action string, p, loaded Settings) {
 }
 
 func (r *routerView) dialogs(pal *dashboard.Palette) {
-	r.networkDialog(pal)
+	r.refreshDialog(pal)
 	open := ui.NewSignal(false)
 	ui.Watch(r.editor.Get, func(d, _ *profileEdit) { open.Set(d != nil) })
 	ui.Watch(open.Get, func(visible, was bool) {

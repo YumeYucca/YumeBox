@@ -231,7 +231,7 @@ func TestRouterTunnelSettings(t *testing.T) {
 	panelClick(t, v, "取消")
 	awaitPanelText(t, v, "已覆写 0 项")
 	panelClick(t, v, "保存并应用")
-	if !saved.Reset || saved.MTU != "" || saved.Tun != "auto" || saved.TCPMode != "tproxy" {
+	if saved.MTU != "" || saved.Tun != "auto" || saved.TCPMode != "tproxy" {
 		t.Fatalf("reset: %+v", saved)
 	}
 	for _, width := range []float32{320, 369, 390, 412} {
@@ -277,28 +277,16 @@ func TestRouterTunnelSettings(t *testing.T) {
 	}
 }
 
-func TestNetworkPreviewIsIndependentOfDraft(t *testing.T) {
-	host := &Router{}
+func TestNetworkShortcutAppliesOnceWithoutReplacingDraft(t *testing.T) {
 	var r *routerView
-	var applied bool
-	host.Call = func(action string, draft Settings, finish func(*RouterStatus, bool)) {
+	calls := 0
+	host := &Router{Call: func(action string, draft Settings, finish func(*RouterStatus, bool)) {
 		if action != "proxy" || draft.ProxyEnabled != "1" {
 			t.Fatal(action, draft)
 		}
-		host.Confirm(&NetworkPreview{
-			Source:    map[string]any{"tun_enabled": true, "allow_lan": false},
-			Effective: map[string]any{"tun_enabled": true, "mark": float64(22850)},
-			Settings:  map[string]any{"proxy_enabled": "1", "tcp_mode": "tproxy", "udp_mode": "tproxy", "tproxy_port": "7893"},
-			Changes:   map[string]any{"paused": true, "tproxy": float64(7893)},
-		}, func(ok bool) {
-			applied = ok
-			if !ok {
-				finish(nil, false)
-				return
-			}
-			finish(&RouterStatus{Writable: true, Settings: Settings{Inbounds: Inbounds{ProxyEnabled: "1"}}}, false)
-		})
-	}
+		calls++
+		finish(&RouterStatus{Writable: true, Settings: Settings{Inbounds: Inbounds{ProxyEnabled: "1"}}}, false)
+	}}
 	v := ui.NewTester(func() {
 		r = newRouter(host, func(k string) string { return k }, func(bool) {})
 		r.state.Set(RouterStatus{Writable: true})
@@ -308,18 +296,9 @@ func TestNetworkPreviewIsIndependentOfDraft(t *testing.T) {
 	defer v.Close()
 	r.port.Set("8081")
 	panelClick(t, v, "toggle")
-	awaitPanelText(t, v, "应用网络设置")
-	awaitPanelText(t, v, "透明代理接管期间暂停 TUN 自动路由和自动重定向。")
-	panelClick(t, v, "取消")
 	v.Advance(time.Second)
-	if applied || r.busy() || r.port.Peek() != "8081" {
-		t.Fatal("cancel changed draft")
-	}
-	panelClick(t, v, "toggle")
-	panelClick(t, v, "应用")
-	v.Advance(time.Second)
-	if !applied || r.port.Peek() != "8081" || r.inbound.enabled.Peek() != "1" {
-		t.Fatal("shortcut replaced draft")
+	if calls != 1 || r.busy() || r.port.Peek() != "8081" || r.inbound.enabled.Peek() != "1" {
+		t.Fatal("shortcut did not apply once while preserving the draft")
 	}
 }
 

@@ -52,23 +52,7 @@ async function api(path, fields = {}) {
 	return result;
 }
 
-function review(ask, plan, saved, previous) {
-	if (!ask)
-		throw new Error('YB_STALE');
-	return new Promise(resolve => ask({
-		...plan, settings: networkValuesForPreview(saved),
-		previous: previous && networkValuesForPreview(previous)
-	}, resolve));
-}
-
-// Never pass UCI's subscription URL, credentials or unrelated options to the dialog.
-function networkValuesForPreview(saved) {
-	const allowed = Object.keys(networkValues({tcpMode:'off',stack:'auto'}));
-	const defaults = {proxy_enabled:'0', tcp_mode:'tproxy', udp_mode:'tproxy', router_proxy:'1', lan_proxy:'1', ipv4_proxy:'1', ipv6_proxy:'auto'};
-	return Object.fromEntries(allowed.map(key => [key, saved[key] || defaults[key]]));
-}
-
-async function profileAction(action, settings, ask) {
+async function profileAction(action, settings) {
 	const fields = { method: 'PROFILE', action, id: settings.id, name: settings.name, source: settings.subscription };
 	if (action === 'upload') {
 		const file = await pickFile();
@@ -86,11 +70,6 @@ async function profileAction(action, settings, ask) {
 		const plan = result.preview;
 		if (!plan.revision || !saved)
 			throw new Error('YB_STALE');
-		if (plan.changed !== false && !(await review(ask, plan, saved))) {
-			if (action !== 'select')
-				await api('/library', {method:'PROFILE', action:'discard', id:plan.revision});
-			return null;
-		}
 		result = await api('/library', { ...fields, review: plan.revision });
 	}
 	if (action === 'read' || action === 'details')
@@ -248,13 +227,13 @@ async function apply(saved) {
 
 // Request an authoritative preview before touching UCI. The second call
 // regenerates it under the library lock and rejects a stale revision.
-async function router(action, settings, ask) {
+async function router(action, settings) {
 	if (action === 'status')
 		return state();
 	if (!L.hasViewPermission())
 		throw new Error('Read only');
 	if (['upload', 'subscribe', 'update', 'select', 'delete', 'details', 'edit', 'read', 'save_file'].includes(action))
-		return profileAction(action, settings, ask);
+		return profileAction(action, settings);
 	const before = await state();
 	const previous = { ...networkValues(before), enabled: before.enabled ? '1' : '0' };
 	let values;
@@ -275,16 +254,6 @@ async function router(action, settings, ask) {
 		const plan = await api('/preview', request);
 		if (!plan.revision)
 			throw new Error('YB_STALE');
-		const saved = { ...previous, ...values };
-		const exposure = ['allow_lan', 'bind_address', 'http_port', 'socks_port', 'mixed_port'];
-		const changed = keys => keys.some(key => saved[key] !== previous[key]);
-		const routing = changed(['tun_enabled', 'tun_auto_route', 'tun_auto_redirect', 'tun_auto_detect',
-			'tun_include_interface', 'tun_exclude_interface', 'tun_route_exclude', 'tun_dns_hijack',
-			'proxy_enabled', 'tcp_mode', 'udp_mode', 'router_proxy', 'lan_proxy', 'ipv4_proxy', 'ipv6_proxy', 'redir_port', 'tproxy_port']);
-		if (settings?.reset || routing || changed(exposure) || (action === 'start' && (intercepts(saved) || plan.effective?.tun_enabled))) {
-			if (!(await review(ask, plan, saved, previous)))
-				return null;
-		}
 		await api('/preview', { ...request, revision: plan.revision });
 	}
 	try {

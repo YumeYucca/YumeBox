@@ -7,11 +7,10 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../luci-app-yumebox/htdocs/luci-static/resources/view/yumebox/overview.js', import.meta.url), 'utf8');
 
-function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision, previewProfile = false } = {}) {
+function fixture({ ready = true, writable = true, redirect = true, profileTun = false, routing = true, active = {}, listeners = {}, revision, previewProfile = false, beforeCommit } = {}) {
 	const values = { enabled: '0', subscription: '', tun_enabled: 'auto' };
 	const actions = [];
 	const profiles = [];
-	const reviews = [];
 	let running = false;
 	const methods = {
 		get: () => ({ values }),
@@ -46,8 +45,9 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 				if (options.body.get('method') === 'GET')
 					return {ok:true, json:()=>({tun_enabled:profileTun})};
 				const draft = JSON.parse(options.body.get('body'));
-				const plan = {revision: JSON.stringify([values, draft]), effective: {tun_enabled:profileTun}};
 				const token = options.body.get('revision');
+				if (token) beforeCommit?.(values);
+				const plan = {revision: JSON.stringify([values, draft]), effective: {tun_enabled:profileTun}};
 				if (token && token !== plan.revision)
 					return {ok:true, json:()=>({error:'YB_STALE'})};
 				if (token)
@@ -72,16 +72,19 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			}
 			if (path === '/library') {
 				assert.equal(options.body.get('method'), 'PROFILE');
-				if (previewProfile && ['update','select'].includes(options.body.get('action')) && !options.body.get('review'))
-					return {ok:true,json:()=>({preview:{revision:'candidate',source:{},effective:{},changes:{}}})};
+				if (previewProfile && ['update','select'].includes(options.body.get('action'))) {
+					if (!options.body.get('review'))
+						return {ok:true,json:()=>({preview:{revision:'candidate'}})};
+					assert.equal(options.body.get('review'), 'candidate');
+				}
 				profiles.push([options.body.get('action'), options.body.get('id')]);
 			}
 			return { ok: true, json: () => ({ configured: true, Active: 'second', revision }) };
 		}
 	});
 	view.render();
-	const call = (action, settings={}, ask=(plan,resolve)=>{reviews.push(plan);resolve(true)}) => window.yumeboxRouter(action, settings, ask);
-	return { call, actions, values, profiles, reviews };
+	const call = (action, settings = {}) => window.yumeboxRouter(action, settings);
+	return { call, actions, values, profiles };
 }
 
 test('power controls start and stop the local core without saving a draft', async () => {
@@ -279,42 +282,30 @@ test('read-only sessions cannot start a service', async () => {
 	assert.deepEqual(actions, []);
 });
 
-test('network review is cancellable, redacted and invalidated by a newer save', async () => {
+test('one click applies a validated network change without a dialog', async () => {
 	const {call, values, actions} = fixture();
-	values.subscription = 'must-not-cross';
-	const before = {...values};
-	const canceled = await call('save', intercept, (plan, resolve) => {
-		assert.equal(plan.settings.proxy_enabled, '1');
-		assert.equal(plan.settings.subscription, undefined);
-		assert.deepEqual(values, before);
-		resolve(false);
-	});
-	assert.equal(canceled, null);
-	assert.deepEqual(values, before);
-	assert.deepEqual(actions, []);
-	await assert.rejects(call('save', intercept, (_, resolve) => {
-		values.mixed_port = '8080';
-		resolve(true);
-	}), /YB_STALE/);
+	await call('save', intercept);
+	assert.equal(values.proxy_enabled, '1');
+	assert.deepEqual(actions, ['reload']);
+});
+
+test('concurrent changes still invalidate the pending network revision', async () => {
+	const {call, values, actions} = fixture({beforeCommit: saved => { saved.mixed_port = '8080'; }});
+	await assert.rejects(call('save', intercept), /YB_STALE/);
 	assert.equal(values.mixed_port, '8080');
 	assert.equal(values.proxy_enabled, undefined);
 	assert.deepEqual(actions, []);
 });
 
-test('subscription review uses global values, cancel never selects or reloads', async () => {
+test('subscription updates and profile switches apply the staged revision directly', async () => {
 	const {call, values, profiles, actions} = fixture({previewProfile:true});
-	Object.assign(values,{tproxy_port:'7893',proxy_enabled:'1',tcp_mode:'tproxy',udp_mode:'tproxy',subscription:'private'});
+	Object.assign(values,{tproxy_port:'7893',proxy_enabled:'1',tcp_mode:'tproxy',udp_mode:'tproxy'});
 	await call('start');
-	await call('update',{id:'second'}, (plan,resolve)=>{
-		assert.equal(plan.settings.tproxy_port,'7893');
-		assert.equal(plan.settings.subscription,undefined);
-		resolve(false);
-	});
-	assert.deepEqual(profiles,[['discard','candidate']]);
+	await call('update',{id:'second'});
 	await call('select',{id:'second'});
 	assert.equal(values.tproxy_port,'7893');
-	assert.deepEqual(profiles,[['discard','candidate'],['select','second']]);
-	assert.deepEqual(actions,['reload','reload']);
+	assert.deepEqual(profiles,[['update','second'],['select','second']]);
+	assert.deepEqual(actions,['reload','reload','reload']);
 });
 
 test('disabling interception restores the three independent TUN choices', async () => {
@@ -332,16 +323,15 @@ test('disabling interception restores the three independent TUN choices', async 
 });
 
 test('reset removes only global overrides and leaves interception choices intact', async () => {
-	const {call, values, reviews} = fixture();
+	const {call, values} = fixture();
 	await call('save', {...intercept, tproxyPort:'7893', tunRoute:'1', detect:'0', redirect:'1', include:'lo,br-lan'});
 	assert.equal(values.tun_auto_detect,'0');
-	const st = await call('save', {...intercept, reset:true, tun:'auto', allowLAN:'auto', detect:'auto', redirect:'auto', include:''});
+	const st = await call('save', {...intercept, tun:'auto', allowLAN:'auto', detect:'auto', redirect:'auto', include:''});
 	for (const key of ['tun_enabled','tun_auto_route','tun_auto_redirect','tun_auto_detect','tun_include_interface','allow_lan','tproxy_port'])
 		assert.equal(values[key], undefined);
 	assert.equal(st.proxyEnabled, '1');
 	assert.equal(st.tcpMode, 'tproxy');
 	assert.equal(st.routerProxy, '0');
-	assert.equal(reviews.length, 2);
 });
 
 test('only updates to the selected profile reload a running service', async () => {
