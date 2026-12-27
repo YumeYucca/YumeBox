@@ -150,7 +150,7 @@ func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) da
 		Empty: func() {
 			r.empty.Fill(pal, pal.Card, "profiles", dashboard.EmptySceneInbox, tr("导入第一份配置"), tr("粘贴订阅链接，或点击导入选择 YAML 文件。"), nil)
 		},
-		Select: r.selectProfile, Selecting: r.selection.Get,
+		Select:   r.selectProfile,
 		EditFile: actions("read"), Edit: actions("details"), Update: actions("update"), EditLocked: r.locked,
 		Locked: func(model.Profile) bool { return r.locked() },
 		Delete: func(p model.Profile) {

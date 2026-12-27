@@ -25,12 +25,6 @@ import (
 func (a *workspace) profiles(pal *palette) dashboard.Profiles {
 	return dashboard.Profiles{
 		Remote: profile.Profile.Remote, Library: a.library.Get, Clock: a.clock.Get, Tr: a.tr,
-		Selecting: func() string {
-			if j := findJob(a.jobs.Get(), switchTask); j != nil {
-				return j.profileID
-			}
-			return ""
-		},
 		Empty: func() {
 			a.emptyStateFill(pal, pal.card, "profiles", emptySceneInbox, a.tr("导入第一份配置"), a.tr("拖入 YAML 文件，或添加订阅链接。"), nil)
 		},

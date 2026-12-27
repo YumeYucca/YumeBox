@@ -38,7 +38,6 @@ type Profiles struct {
 	Scroll                         func(func())
 	Empty                          func()
 	Select                         func(string)
-	Selecting                      func() string
 	EditFile, Edit, Update, Delete func(model.Profile)
 	EditLocked                     func() bool
 	Locked                         func(model.Profile) bool
@@ -125,14 +124,6 @@ func (a *Profiles) profileCard(pal *Palette, p model.Profile) {
 	}
 	card.Children(func() {
 		ui.Row().Style(s.MinHeight(32), s.PaddingRight(36), s.Align(s.Center)).Children(func() {
-			if a.Selecting != nil {
-				ui.Show(func() bool { return a.Selecting() == p.ID }, func() {
-					ui.Text(a.Tr("处理中")).Style(s.NoShrink(true), s.MarginRight(8), s.FontSize(12), s.TextColor(pal.Accent))
-				})
-			}
-			ui.Show(active.Get, func() {
-				ui.Text("✓").Style(s.NoShrink(true), s.MarginRight(6), s.FontSize(16), s.TextColor(pal.Accent))
-			})
 			ui.Text(p.Name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(fontPx(16)), s.FontWeight(650),
 				s.TextColor(pal.Text), s.SingleLine(true), s.Ellipsis("…")).Tooltip(p.Name + " · " + hint)
 		})
