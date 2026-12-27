@@ -59,9 +59,10 @@ func init() {
 				return fallback
 			}
 			finish(&pages.RouterStatus{
-				ProfileTun: v.Get("profileTun").Truthy(),
-				Library:    library,
-				Writable:   v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
+				DefaultOverride: value("defaultOverride", ""),
+				ProfileTun:      v.Get("profileTun").Truthy(),
+				Library:         library,
+				Writable:        v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),
 				TunActive:   v.Get("tunActive").Truthy(),
 				ProxyActive: v.Get("proxyActive").Truthy(),
 				Settings: pages.Settings{
@@ -95,6 +96,7 @@ func init() {
 					"YB_ROUTE_REQUIRED": "自动重定向需要自动路由。",
 					"YB_STALE":          "配置已变更，请刷新后重试。",
 					"YB_INVALID":        "应用失败，请检查配置和服务状态。",
+					"YB_OVERRIDE":       "覆写保存失败，请检查配置和服务状态。",
 				}[args[0].Get("message").String()]
 			}
 			finish(&pages.RouterStatus{Problem: reason}, true)
@@ -102,7 +104,8 @@ func init() {
 		})
 		parent.Call("yumeboxRouter", action, map[string]any{
 			"id": settings.ID, "name": settings.Name, "content": settings.Content, "subscription": settings.Subscription, "tun": settings.Tun, "allowLAN": settings.LAN, "port": settings.Port,
-			"stack": settings.Stack, "device": settings.Device, "mtu": settings.MTU,
+			"previousOverride": settings.PreviousOverride,
+			"stack":            settings.Stack, "device": settings.Device, "mtu": settings.MTU,
 			"proxyEnabled": settings.ProxyEnabled,
 			"redirect":     settings.Redirect, "detect": settings.Detect, "include": settings.Include, "exclude": settings.Exclude, "bind": settings.Bind,
 			"tcpMode": settings.TCPMode, "udpMode": settings.UDPMode, "tunRoute": settings.TunRoute,

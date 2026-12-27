@@ -20,10 +20,12 @@ package pages
 
 import (
 	"log"
+	"strconv"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
+	"github.com/YumeYucca/YumeBox/desktop/internal/override"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
@@ -94,6 +96,7 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 		initial = "设置"
 	}
 	pageName := ui.NewSignal(initial)
+	showLogs := ui.NewSignal(panelPref(platform, "showLogs") == "true")
 	address, secret := ui.NewSignal(endpoint), ui.NewSignal("")
 	var restorePending, restored bool
 	var savedAddress, sessionKey string
@@ -200,7 +203,7 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 	}
 	if management != nil {
 		router = newRouter(management, tr, func(action string, running bool) {
-			if a := current.Peek(); action == "save" && running && a != nil && a.data.Peek() != nil {
+			if a := current.Peek(); (action == "save" || action == "override_save") && running && a != nil && a.data.Peek() != nil {
 				// Preserve the active input, scroll positions and live monitor on reload.
 				a.refresh(nil)
 				return
@@ -302,6 +305,17 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 	}
 	watchChecks(&home, confirmed)
 	settings := func() {
+		settingsColumn(func(inset func() float32, _ s.Attr) {
+			label := tr("显示日志页面")
+			dashboard.SettingsGroupWithInset(pal, "", "", inset, func() {
+				dashboard.SettingRow(pal, false, label, "", func() {
+					desktop.SettingSwitch("show-logs", label, showLogs.Get, func(on bool) {
+						showLogs.Set(on)
+						savePanelPref(platform, "showLogs", strconv.FormatBool(on))
+					})
+				})
+			})
+		})
 		if router != nil {
 			router.settings(pal, language, false)
 			return
@@ -317,6 +331,7 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 	tabs := dashboard.Tabs{Tr: tr}
 	view := desktop.Dashboard{
 		Page: pageName, Tr: tr, Home: homeView, Settings: settings, Problem: problem,
+		ShowLogs: showLogs.Get,
 		Browser: func() *desktop.Browser {
 			if a := confirmed.Get(); a != nil {
 				return a.monitor
@@ -344,11 +359,35 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 		},
 	}
 	if router != nil {
+		view.Overrides = func() {
+			doc := dashboard.Document(router.savedOverride.Peek(), "override.yaml")
+			ui.Watch(router.savedOverride.Get, func(value, _ string) {
+				if doc.Buffer.String() != value {
+					doc.Buffer.Reset(value)
+				}
+			})
+			desktop.OverrideEditor(pal, tr, doc, "保存后自动应用到路由器配置。", func() bool {
+				return router.locked() || !router.state.Get().Writable
+			}, func(patch string) {
+				if patch == router.savedOverride.Peek() {
+					if doc.Buffer.String() != patch {
+						doc.Buffer.Reset(patch)
+					}
+					return
+				}
+				if err := override.Validate(patch); err != nil {
+					router.failure.Set(err.Error())
+					return
+				}
+				router.execute("override_save", Settings{Content: patch, PreviousOverride: router.savedOverride.Peek()})
+			}, nil)
+		}
 		view.SettingsRight = func() { router.settings(pal, language, true) }
 		view.ProfileTools = func(layout ui.Reader[dashboard.Layout]) { router.profileToolbar(pal, tr, layout) }
 		view.Profiles = func() dashboard.Profiles { return router.profiles(pal, tr) }
 		view.Offline = func(page string) { router.offline(pal, page, configure) }
 	} else {
+		view.Overrides = webOverridePage(pal, tr, confirmed.Get, busy)
 		var empty dashboard.EmptyStates
 		view.Offline = func(page string) {
 			empty.Fill(pal, pal.Card, page, dashboard.EmptySceneOffline, tr("未连接"), "", func() ui.Element {

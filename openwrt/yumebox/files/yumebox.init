@@ -5,12 +5,14 @@ STOP=10
 USE_PROCD=1
 
 CORE=/usr/libexec/yumebox/mihomo-alpha
+OVERRIDE=/usr/libexec/yumebox/yumebox-override
 DATA=/etc/yumebox
 RUN=/var/run/yumebox
 TRANSPARENT=/usr/libexec/yumebox/transparent
 MAX_SIZE=8388608
 
 extra_command 'validate_candidate' 'Check a library candidate without changing the active profile'
+extra_command 'validate_override' 'Check the staged default override'
 extra_command 'import_profile' 'Validate and activate the profile uploaded from YumeBox'
 extra_command 'update_subscription' 'Fetch and validate the configured HTTPS subscription'
 extra_command 'routing_ready' 'Check the live LAN interception rules'
@@ -128,7 +130,7 @@ network_preview() {
 	load_settings || return 1
 	local input="$PROFILE" key value revision source effective changed=true prior
 	case "$1" in
-		inspect) [ -s "$input" ] && network_summary "$input" || echo '{}'; return ;;
+		inspect) [ -s "$input" ] && with_default_override network_summary "$input" || echo '{}'; return ;;
 		candidate) input="$DATA/profiles/.candidate" ;;
 		settings) ;;
 		*) return 1 ;;
@@ -166,9 +168,27 @@ network_preview() {
 	echo '}'
 }
 
+with_default_override() {
+	local handler="$1" source="$2" patch="${3:-$DATA/default-override.yaml}" compiled result
+	if [ ! -s "$patch" ]; then
+		"$handler" "$source"
+		return
+	fi
+	compiled=$(mktemp "$RUN/override.XXXXXX") || return 1
+	result=0
+	"$OVERRIDE" "$source" "$patch" > "$compiled" &&
+		"$handler" "$compiled" || result=$?
+	rm -f "$compiled"
+	return "$result"
+}
+
+stage_profile() {
+	with_default_override stage_network "$@"
+}
+
 # All fields default to inheritance. A dormant override is retained in UCI
 # but never creates a TUN or opens a listener on its own.
-stage_profile() {
+stage_network() {
 	local tun_enabled allow_lan mixed_port device="" bind
 	local stack=auto name="" mtu="" strict=auto hijack="" exclude=""
 	local route=auto redirect=auto detect=auto include="" omit="" use_tun=0 flag list
@@ -405,7 +425,7 @@ EOF
 prepare_profile() {
 	local source="$1"
 	check_size "$source" || return 1
-	stage_profile "$source" || {
+	stage_profile "$source" "${2:-}" || {
 		rm -f "$RUN/next.yaml"
 		fail 'Failed to stage the Mihomo profile.'; return 1
 	}
@@ -550,6 +570,18 @@ validate_candidate() {
 	load_settings || return 1
 	trap 'rm -f "$RUN/next.yaml" "$RUN/next.route"' EXIT
 	prepare_profile "$DATA/profiles/.candidate"
+}
+
+validate_override() {
+	procd_lock
+	load_settings || return 1
+	local patch="$DATA/default-override.yaml.next"
+	if [ -s "$PROFILE" ]; then
+		trap 'rm -f "$RUN/next.yaml" "$RUN/next.route"' EXIT
+		prepare_profile "$PROFILE" "$patch"
+	else
+		printf '{}\n' | "$OVERRIDE" /dev/stdin "$patch" >/dev/null
+	fi
 }
 
 import_profile() {

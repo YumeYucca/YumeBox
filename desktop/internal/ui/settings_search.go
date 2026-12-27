@@ -65,6 +65,7 @@ var settingsSearchEntries = []settingsSearchEntry{
 	{"appearance", "界面主题", "浅色、深色或跟随系统", []string{"theme", "主题", "外观", "浅色", "深色"}},
 	{"appearance", "窗口材质", "用于设置窗口的侧栏和外沿", []string{"material", "mica", "acrylic", "系统材质"}},
 	{"appearance", "界面语言", "显示语言", []string{"language", "语言"}},
+	{"appearance", "显示日志页面", "", []string{"log", "日志"}},
 	{"appearance", "界面字体", model.DefaultFont, []string{"font", "字体", "family", "系统字体列表"}},
 	{"appearance", "字号", "界面文字大小", []string{"size", "字号", "大小"}},
 	{"appearance", "字重", "界面文字粗细", []string{"weight", "字重", "粗细"}},

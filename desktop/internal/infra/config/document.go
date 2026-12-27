@@ -25,6 +25,7 @@ import (
 	"slices"
 
 	"github.com/YumeYucca/YumeBox/desktop/internal/model"
+	"github.com/YumeYucca/YumeBox/desktop/internal/override"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -73,6 +74,10 @@ func readFields(raw []byte, encrypted bool) (runtimeFields, error) {
 // The source is the launch payload. Only effective overrides require a
 // new document. Keep the rollback snapshot independent of the editor.
 func compileDocument(source []byte, settings model.Settings, encrypted bool) ([]byte, runtimeFields, error) {
+	source, err := override.Apply(source, settings.DefaultOverride)
+	if err != nil {
+		return nil, runtimeFields{}, err
+	}
 	if settings.Overrides == (model.Overrides{}) {
 		f, err := readFields(source, encrypted)
 		if err != nil {

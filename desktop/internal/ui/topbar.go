@@ -56,6 +56,7 @@ func (d *Dashboard) header(pal *palette, current ui.Reader[*workspace]) {
 	nav := dashboard.Navigator{
 		Page: d.Page, Tr: d.Tr, Hint: hint, Navigate: navigate,
 		Profiles: d.Profiles != nil, Settings: d.Settings != nil,
+		ShowLogs: d.ShowLogs,
 		Toolbar: func() {
 			ui.DynamicOn(d.Page.Get, func(page string) {
 				switch page {

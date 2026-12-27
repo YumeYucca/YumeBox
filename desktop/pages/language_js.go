@@ -25,6 +25,21 @@ import (
 )
 
 func init() {
+	panelPref = func(platform, key string) (value string) {
+		withStorage(func(storage js.Value) {
+			if field := storage.Call("getItem", "yumebox."+platform+"."+key); field.Type() == js.TypeString {
+				value = field.String()
+			}
+		})
+		return value
+	}
+	savePanelPref = func(platform, key, value string) (saved bool) {
+		withStorage(func(storage js.Value) {
+			storage.Call("setItem", "yumebox."+platform+"."+key, value)
+			saved = true
+		})
+		return saved
+	}
 	browserLanguage = func(platform string) panelLanguage {
 		system := locale.FromTag(js.Global().Get("navigator").Get("language").String())
 		if platform == "OpenWrt" {

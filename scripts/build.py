@@ -58,7 +58,15 @@ def openwrt_mihomo(arch):
         binary = alpha.build('linux', goarch, dest=stage, openwrt=True, tune=tune)
         from openwrt import check_core
         check_core(binary, arch)
+        env = dict(os.environ, GOOS='linux', GOARCH=goarch, CGO_ENABLED='0')
+        if tune:
+            key, value = tune.split('=', 1)
+            env[key] = value
+        helper = os.path.join(stage, 'yumebox-override')
+        subprocess.run(['go', 'build', '-trimpath', '-ldflags=-s -w', '-o', helper, './cmd/yumebox-override'],
+                       cwd=ROOT / 'desktop', env=env, check=True)
         os.replace(binary, output / 'mihomo')
+        os.replace(helper, output / 'yumebox-override')
     licenses = output / 'licenses'
     licenses.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / 'desktop/resources/licenses/Mihomo.txt', licenses / 'Mihomo.txt')

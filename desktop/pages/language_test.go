@@ -65,6 +65,12 @@ func TestRouterLanguages(t *testing.T) {
 		panelClick(t, v, tr("首页"))
 		v.Advance(time.Second)
 		for _, title := range dashboard.PageTitles() {
+			if title == "日志" {
+				if _, ok := v.Find(tr(title)); ok {
+					t.Fatalf("%s: logs should be hidden by default", code)
+				}
+				continue
+			}
 			if _, ok := v.Find(tr(title)); !ok {
 				t.Fatalf("%s: missing tab %q", code, tr(title))
 			}
@@ -81,6 +87,19 @@ func TestRouterLanguages(t *testing.T) {
 				}
 			}
 		}
+		panelClick(t, v, tr("显示日志页面"))
+		panelClick(t, v, tr("设置"))
+		v.Advance(time.Second)
+		if _, ok := v.Find(tr("日志")); !ok {
+			t.Fatalf("%s: enabled logs missing from navigation", code)
+		}
+		panelClick(t, v, tr("覆写"))
+		awaitPanelText(t, v, tr("默认覆写"))
+		panelClick(t, v, tr("覆写"))
+		v.Advance(time.Second)
+		panelClick(t, v, tr("设置"))
+		awaitPanelText(t, v, tr("显示日志页面"))
+		panelClick(t, v, tr("显示日志页面"))
 		panelClick(t, v, tr("首页"))
 		v.Advance(time.Second)
 	}

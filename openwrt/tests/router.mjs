@@ -13,6 +13,7 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 	const profiles = [], requests = [];
 	let running = false;
 	let undo;
+	let defaultOverride = '';
 	const methods = {
 		get: () => ({ values }),
 		list: () => ({ yumebox: { running } }),
@@ -83,7 +84,7 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 				const managed = values.tun_enabled === '1';
 				const enable = values.proxy_enabled !== '1' && (managed || (profileTun && values.tun_enabled !== '0'));
 				const route = enable && values.tun_auto_route !== '0';
-				return { ok: typeof ready === 'function' ? ready() : ready, json: () => ({
+				return { ok: typeof ready === 'function' ? ready(defaultOverride) : ready, json: () => ({
 					port: Number(values.http_port || 0), 'socks-port': Number(values.socks_port || 0),
 					'mixed-port': Number(values.mixed_port || 0), 'allow-lan': values.allow_lan === '1', ...listeners,
 					tun: { enable, 'auto-route': route, 'auto-redirect': route && values.tun_auto_redirect==='1' && redirect,
@@ -92,6 +93,12 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			}
 			if (path === '/library') {
 				assert.equal(options.body.get('method'), 'PROFILE');
+				if (options.body.get('action') === 'override_save') {
+					if (options.body.get('previous') !== defaultOverride)
+						return {ok:true,json:()=>({error:'YB_STALE'})};
+					defaultOverride = options.body.get('body');
+					return {ok:true,json:()=>({})};
+				}
 				if (previewProfile && ['update','select'].includes(options.body.get('action'))) {
 					if (!options.body.get('review'))
 						return {ok:true,json:()=>({preview:{revision:'candidate'}})};
@@ -99,7 +106,7 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 				}
 				profiles.push([options.body.get('action'), options.body.get('id')]);
 			}
-			return { ok: true, json: () => ({ configured: true, Active: 'second', revision, unchanged }) };
+			return { ok: true, json: () => ({ configured: true, Active: 'second', revision, unchanged, defaultOverride }) };
 		}
 	});
 	view.render();
@@ -115,6 +122,16 @@ test('power controls start and stop the local core without saving a draft', asyn
 	assert.equal(values.tun_enabled, 'auto');
 	assert.equal((await call('stop')).running, false);
 	assert.deepEqual(actions, ['reload', 'reload']);
+});
+
+test('saving a default override rolls back on readiness failure and rejects stale edits', async () => {
+	const { call } = fixture({ ready: patch => patch !== 'mode: direct' });
+	await call('start');
+	const result = await call('override_save', { content: 'mode: rule', previousOverride: '' });
+	assert.equal(result.defaultOverride, 'mode: rule');
+	await assert.rejects(call('override_save', { content: '', previousOverride: '' }), /YB_STALE/);
+	await assert.rejects(call('override_save', { content: 'mode: direct', previousOverride: 'mode: rule' }), /Service not ready/);
+	assert.equal((await call('status')).defaultOverride, 'mode: rule');
 });
 
 test('an unset TUN control follows the profile without managing routing', async () => {

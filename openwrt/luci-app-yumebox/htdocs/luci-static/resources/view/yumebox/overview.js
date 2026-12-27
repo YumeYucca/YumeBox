@@ -117,6 +117,7 @@ async function state(library) {
 		proxyActive: running && intercepts(values) && await api('/routing').then(v => v.ready).catch(() => false),
 		proxyEnabled: values.proxy_enabled || '0',
 		writable: !!L.hasViewPermission(), running,
+		defaultOverride: profile.defaultOverride,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
 		tun, allowLAN: values.allow_lan || 'auto', port: values.mixed_port || '',
 		tunRoute: values.tun_auto_route || 'auto', redirect: values.tun_auto_redirect || 'auto',
@@ -192,9 +193,10 @@ function matchesListeners(config, saved) {
 		(!saved.bind_address || !config['allow-lan'] || config['bind-address'] === saved.bind_address);
 }
 
-async function apply(saved) {
+async function apply(saved, reloadService = true) {
 	const enabled = saved.enabled === '1', tun = saved.tun_enabled;
-	await reload('reload');
+	if (reloadService)
+		await reload('reload');
 	// Poll quickly on normal reloads and allow slow routers time to create
 	// the device, load providers and apply fw4 rules on a cold start.
 	const attempts = enabled && (tun === '1' || intercepts(saved)) ? 48 : 24;
@@ -227,6 +229,25 @@ async function router(action, settings) {
 		return state();
 	if (!L.hasViewPermission())
 		throw new Error('Read only');
+	if (action === 'override_save') {
+		const { values } = await get(service, 'main');
+		const change = (body, previous) => api('/library', { method: 'PROFILE', action, body, previous });
+		await change(settings.content, settings.previousOverride);
+		if (values.enabled === '1' && settings.content !== settings.previousOverride) {
+			try {
+				await apply(values, false);
+			} catch (err) {
+				try {
+					await change(settings.previousOverride, settings.content);
+					await apply((await get(service, 'main')).values, false);
+				} catch (failure) {
+					throw new Error(failure.message === 'YB_STALE' ? 'YB_STALE' : 'YB_ROLLBACK');
+				}
+				throw err;
+			}
+		}
+		return state();
+	}
 	if (['upload', 'subscribe', 'update', 'select', 'delete', 'details', 'edit', 'read', 'save_file'].includes(action))
 		return profileAction(action, settings);
 	const before = await state();

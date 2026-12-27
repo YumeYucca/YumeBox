@@ -37,14 +37,16 @@ type Router struct {
 
 type Settings struct {
 	Inbounds
+	PreviousOverride                                         string
 	Tun, LAN, Port, Subscription, ID, Name, Content          string
 	Stack, Device, MTU, StrictRoute, DNSHijack, RouteExclude string
 }
 type RouterStatus struct {
-	ProfileTun  bool
-	Problem     string
-	ProxyActive bool
-	Library     *ProfileLibrary
+	ProfileTun      bool
+	Problem         string
+	ProxyActive     bool
+	Library         *ProfileLibrary
+	DefaultOverride string
 	Settings
 	Running, Writable, Configured, TunActive bool
 }
@@ -62,6 +64,7 @@ type routerView struct {
 	pending                      *ui.Signal[string]
 	selection                    *ui.Signal[string]
 	failure                      *ui.Signal[string]
+	savedOverride                *ui.Signal[string]
 	tun, lan, port, subscription *ui.Signal[string]
 	stack, device, mtu, strict   *ui.Signal[string]
 	hijack, exclude              *ui.Signal[string]
@@ -71,7 +74,7 @@ type routerView struct {
 
 func newRouter(host *Router, tr func(string) string, sync func(string, bool)) *routerView {
 	r := &routerView{tr: tr, editor: ui.NewSignal[*profileEdit](nil), host: host, sync: sync, view: ui.Current(), state: ui.NewSignal(RouterStatus{}),
-		pending: ui.NewSignal(""), selection: ui.NewSignal(""), failure: ui.NewSignal(""),
+		pending: ui.NewSignal(""), selection: ui.NewSignal(""), failure: ui.NewSignal(""), savedOverride: ui.NewSignal(""),
 		inbound: newInbounds(), stack: ui.NewSignal("auto"), strict: ui.NewSignal("auto"),
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
@@ -187,6 +190,7 @@ func (r *routerView) execute(action string, draft Settings) {
 					"upload": "导入失败，请检查 YAML 格式和大小（不超过 8 MiB）。", "subscribe": "订阅导入失败，请检查 HTTPS 地址和网络。",
 					"update": "订阅更新失败，请检查订阅地址和服务状态。", "edit": "配置保存失败。", "read": "无法读取文件。", "details": "无法读取配置。", "select": "切换失败，请检查所选配置。",
 					"save_file": "保存失败，请检查 YAML 和可用空间。", "delete": "删除失败，请先停止服务或切换配置。",
+					"override_save": "覆写保存失败，请检查配置和服务状态。",
 				}[action])
 				return
 			}
@@ -202,6 +206,9 @@ func (r *routerView) execute(action string, draft Settings) {
 				r.subscription.Set("")
 			}
 			r.state.Set(*result)
+			if action == "status" || action == "override_save" {
+				r.savedOverride.Set(result.DefaultOverride)
+			}
 			if action == "status" || action == "save" {
 				r.loadSettings(result.Settings, sent)
 			} else if action == "tun" || action == "proxy" {

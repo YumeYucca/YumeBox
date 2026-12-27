@@ -87,9 +87,10 @@ type Overrides struct {
 }
 
 type Settings struct {
-	Overrides Overrides
-	Tunnel    TunnelSettings
-	Proxy     SystemProxySettings
+	Overrides       Overrides
+	DefaultOverride string
+	Tunnel          TunnelSettings
+	Proxy           SystemProxySettings
 	Appearance
 	ControllerAddress string
 	ControllerSecret  string
@@ -98,6 +99,7 @@ type Settings struct {
 	SidebarWidth      float32
 	Order, Layout     string
 	LogLevel          string
+	ShowLogs          bool
 	EventFilter       string
 	HideExit          bool
 	RuleTab           int

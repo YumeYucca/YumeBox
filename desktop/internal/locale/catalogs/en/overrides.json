@@ -1,0 +1,18 @@
+{
+  "无法保存浏览器设置。": "Could not save browser settings.",
+  "覆写": "Overrides",
+  "默认覆写": "Default override",
+  "覆写 YAML": "Override YAML",
+  "原始配置 YAML": "Source YAML",
+  "显示日志页面": "Show Logs page",
+  "保存后自动应用到本地配置。": "Saving applies the override to local profiles.",
+  "保存后自动应用到路由器配置。": "Saving applies the override to router profiles.",
+  "默认覆写保存在此浏览器。提供原始配置后可应用到当前控制器。": "The default override is saved in this browser. Provide the source YAML to apply it to the current controller.",
+  "清除覆写": "Clear override",
+  "应用覆写": "Apply override",
+  "覆写已应用": "Override applied",
+  "覆写必须是单个 YAML 映射，且不超过 256 KiB。": "Enter a single YAML mapping of up to 256 KiB.",
+  "原始配置必须是单个 YAML 映射。": "The source profile must be a single YAML mapping.",
+  "请先提供原始配置 YAML。": "Provide the source YAML first.",
+  "覆写保存失败，请检查配置和服务状态。": "Could not save the override. Check the profile and service status."
+}

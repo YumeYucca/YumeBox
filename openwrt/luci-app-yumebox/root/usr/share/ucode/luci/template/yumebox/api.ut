@@ -58,7 +58,7 @@
 			return;
 		}
 		if (method == 'GET' && path == '/status') {
-			include('yumebox/library', { operation: 'list' });
+			include('yumebox/library', { operation: 'list', canReadOverride: !dispatched.readonly });
 			return;
 		}
 		if (path == '/preview' && method == 'NETWORK' && !dispatched.readonly && type(body) == 'string' && length(body) <= 16384) {

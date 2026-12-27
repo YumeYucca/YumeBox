@@ -142,6 +142,7 @@ func (c *Compiler) Compile(ctx context.Context, p profile.Profile, key string, s
 		// Standby has no profile listeners and ignores saved overrides.
 		p.Content = []byte("mode: direct\n")
 		settings.Overrides = model.Overrides{}
+		settings.DefaultOverride = ""
 	} else if !validProfileID(p.ID) {
 		return model.CoreSpec{}, errors.New("配置 ID 无效")
 	}

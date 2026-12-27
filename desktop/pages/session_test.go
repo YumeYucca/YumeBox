@@ -19,6 +19,7 @@ package pages
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -501,12 +502,25 @@ func TestRouterProfileLibrary(t *testing.T) {
 
 func TestPanelNavigationAndManagement(t *testing.T) {
 	var login atomic.Int32
+	var applied atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/version", "/dns/query":
 			t.Errorf("Web settings made an unexpected request to %s", r.URL.Path)
 			http.NotFound(w, r)
 		case "/configs":
+			if r.Method == http.MethodPut {
+				var request struct{ Payload string }
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil ||
+					request.Payload != "rules:\n    - MATCH,DIRECT\nmode: global\n" || r.URL.Query().Get("force") != "true" {
+					t.Errorf("unexpected override reload: %+v, %v", request, err)
+					w.WriteHeader(400)
+					return
+				}
+				applied.Store(true)
+				w.WriteHeader(204)
+				return
+			}
 			login.Add(1)
 			fmt.Fprint(w, `{"mode":"rule"}`)
 		case "/proxies":
@@ -559,8 +573,18 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	v.Advance(time.Second)
 	awaitPanelText(t, v, "当前配置没有代理组")
 	// The arrows must also skip the router-only library.
-	click("资源")
+	click("覆写")
 	v.Advance(time.Second)
+	awaitPanelText(t, v, "原始配置 YAML")
+	click("覆写 YAML")
+	v.Type("mode: global")
+	click("原始配置 YAML")
+	v.Type("rules: [\"MATCH,DIRECT\"]")
+	click("应用覆写")
+	awaitPanelText(t, v, "覆写已应用")
+	if !applied.Load() {
+		t.Fatal("no override reload reached the controller")
+	}
 	click("代理")
 	v.Advance(time.Second)
 	click("代理")
@@ -581,7 +605,7 @@ func TestPanelNavigationAndManagement(t *testing.T) {
 	}
 	click("断开")
 	awaitPanelText(t, v, "连接控制器")
-	if login.Load() != 1 {
+	if login.Load() != 2 {
 		t.Fatalf("reads=%d", login.Load())
 	}
 	click("连接控制器")
@@ -819,7 +843,7 @@ func TestMobileRouterHeader(t *testing.T) {
 		panelClick(t, v, "首页")
 		v.Advance(time.Second)
 		right := float32(18)
-		for _, tab := range []string{"首页", "代理", "配置", "资源", "规则", "连接", "日志", "设置"} {
+		for _, tab := range []string{"首页", "代理", "配置", "覆写", "资源", "规则", "连接", "设置"} {
 			box, ok := v.Find(tab)
 			if !ok || box.X < right || box.X+box.W > width-18 || box.W < 32 || box.Y > 24 {
 				t.Fatalf("%.0f: bad tab %s %+v", width, tab, box)
@@ -915,6 +939,13 @@ func TestRouterDesktopPages(t *testing.T) {
 	v := ui.NewTester(func() { page("OpenWrt", "", host) }, 1600, 900)
 	defer v.Close()
 	awaitPanelText(t, v, "停止")
+	panelClick(t, v, "首页")
+	v.Advance(time.Second)
+	panelClick(t, v, "设置")
+	awaitPanelText(t, v, "显示日志页面")
+	panelClick(t, v, "显示日志页面")
+	panelClick(t, v, "首页")
+	v.Advance(time.Second)
 	previous := "首页"
 	for _, tc := range []struct{ page, search string }{{"代理", "搜索代理组或节点"}, {"资源", "搜索资源"}, {"规则", "搜索规则或策略"}, {"连接", "搜索主机、进程或代理链"}, {"日志", "搜索日志"}} {
 		panelClick(t, v, previous)

@@ -148,6 +148,18 @@ func appearanceChoice[T comparable](field *T, onChange func()) *Signal[T] {
 func (a *workspace) appearancePage(pal *palette) {
 	d := a.ensureAppearanceDraft()
 	settingsGroup(pal, "", "", func() {
+		label := a.tr("显示日志页面")
+		settingRow(pal, label, "", func() {
+			SettingSwitch("show-logs", label, func() bool { return a.cfg.Get().ShowLogs }, func(on bool) {
+				next := a.cfg.Peek()
+				next.ShowLogs = on
+				if !on && a.page.Peek() == "日志" {
+					a.navigate("首页")
+				}
+				a.cfg.Set(next)
+				a.scheduleSettingsSave()
+			})
+		})
 		settingRow(pal, a.tr("主题"), "", func() {
 			a.segmented("theme", appearanceChoice(&d.theme, a.applyAppearanceDraft), []string{"跟随系统", "浅色", "深色"},
 				[]string{a.tr("跟随系统"), a.tr("浅色"), a.tr("深色")})

@@ -67,6 +67,8 @@ type Dashboard struct {
 	Home         func()
 	HomeTools    func(ui.Reader[dashboard.Layout])
 	Profiles     func() dashboard.Profiles
+	Overrides    func()
+	ShowLogs     func() bool
 	ProfileTools func(ui.Reader[dashboard.Layout])
 
 	native        *workspace
@@ -172,6 +174,8 @@ func (d *Dashboard) body(pal *palette, a *workspace, selected *Signal[*panel.Rul
 		switch {
 		case loc.page == "首页":
 			pageScrollView("home", scrolls.forPage("home"), d.Home)
+		case loc.page == "覆写" && d.Overrides != nil:
+			scrollArea("overrides", scrolls.forPage("overrides"), d.Overrides)
 		case loc.page == "配置" && d.Profiles != nil:
 			profiles := d.Profiles()
 			profiles.Width = dashboard.ContentWidth
@@ -217,6 +221,8 @@ func (a *workspace) mountDashboard() {
 		HomeTools:    func(layout ui.Reader[dashboardLayout]) { a.homeToolbar(pal, layout) },
 		Profiles:     func() dashboard.Profiles { return a.profiles(pal) },
 		ProfileTools: func(layout ui.Reader[dashboardLayout]) { a.profileToolbar(pal, layout) },
+		Overrides:    func() { a.overridePage(dashboard.Colors(pal.dark)) },
+		ShowLogs:     func() bool { return a.cfg.Get().ShowLogs },
 	}
 	panes := d.Mount()
 	panes.OnFileDrop(func(files []string) {

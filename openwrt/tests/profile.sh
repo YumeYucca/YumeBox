@@ -5,6 +5,7 @@ set -eu
 extra_command() { :; }
 . "$(dirname "$0")/../yumebox/files/yumebox.init"
 CORE=${1:?Pass the path to a native Mihomo binary}
+OVERRIDE=${2:-$OVERRIDE}
 root=$(cd "${TMPDIR:-/tmp}" && pwd -P)
 work=$(mktemp -d "$root/yumebox.XXXXXXXX")
 test "$(cd "$work" && pwd -P)" = "$root/${work##*/}"
@@ -70,6 +71,24 @@ enabled=1
 load_settings() { :; }
 reload_service
 cmp "$work/original" "$RUN/config.yaml"
+
+if [ -x "$OVERRIDE" ]; then
+	# Use a valid rule that must be inserted before the source catch-all.
+	printf 'mixed-port: 17890\nrules-end: ["DOMAIN,example.com,DIRECT"]\n' > "$DATA/default-override.yaml"
+	printf 'mixed-port: 7890\nrules: ["MATCH,DIRECT"]\n' > "$work/with-rules"
+	prepare_profile "$work/with-rules"
+	"$CORE" yq -e '.["mixed-port"] == 17890 and .rules[0] == "DOMAIN,example.com,DIRECT" and .rules[1] == "MATCH,DIRECT"' "$RUN/next.yaml" >/dev/null
+	cmp "$work/original" "$DATA/profile.yaml"
+	printf 'rules: [\n' > "$DATA/default-override.yaml"
+	if reload_service 2>/dev/null; then
+		echo 'Accepted an invalid default override' >&2
+		exit 1
+	fi
+	cmp "$work/original" "$RUN/config.yaml"
+	rm -f "$DATA/default-override.yaml"
+	reload_service
+	cmp "$work/original" "$RUN/config.yaml"
+fi
 
 # Enabling TUN must also work when the key is absent.
 test_tun=1

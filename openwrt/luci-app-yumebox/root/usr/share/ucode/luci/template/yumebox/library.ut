@@ -5,6 +5,7 @@
 	const dir = root + '/profiles';
 	const indexFile = dir + '/library.json';
 	const candidate = dir + '/.candidate';
+	const defaultOverride = root + '/default-override.yaml';
 	const review = dir + '/.review';
 	const headers = '/var/run/yumebox/subscription.headers';
 	const id = http.formvalue('id');
@@ -43,7 +44,37 @@
 			delete item.File;
 			push(output, item);
 		}
-		http.write_json({ configured: !!length(lib.Active), Active: lib.Active, Profiles: output, revision, unchanged });
+		let result = { configured: !!length(lib.Active), Active: lib.Active, Profiles: output, revision, unchanged };
+		if (operation == 'list' && canReadOverride)
+			result.defaultOverride = fs.readfile(defaultOverride) || '';
+		http.write_json(result);
+	}
+
+	function saveOverride() {
+		const previous = fs.readfile(defaultOverride) || '';
+		const next = http.formvalue('body') || '';
+		if ((http.formvalue('previous') || '') !== previous)
+			return http.write_json({ error: 'YB_STALE' });
+		if (type(next) != 'string' || length(next) > 262144 || index(next, "\x00") >= 0)
+			return http.write_json({ error: 'YB_OVERRIDE' });
+		if (next === previous)
+			return http.write_json({});
+
+		const staged = defaultOverride + '.next';
+		function stage(content) {
+			return fs.writefile(staged, content) == length(content) && fs.chmod(staged, 0600);
+		}
+		const init = '/etc/init.d/yumebox ';
+		if (!stage(next) || system(init + 'validate_override >/dev/null 2>&1') != 0)
+			return http.write_json({ error: 'YB_OVERRIDE' });
+		if (!fs.rename(staged, defaultOverride))
+			die('Cannot save override');
+		if (system(init + 'reload >/dev/null 2>&1') != 0) {
+			const restored = stage(previous) && fs.rename(staged, defaultOverride) &&
+				system(init + 'reload >/dev/null 2>&1') == 0;
+			return http.write_json({ error: restored ? 'YB_OVERRIDE' : 'YB_ROLLBACK' });
+		}
+		return http.write_json({});
 	}
 
 	function validateURL(url) {
@@ -189,6 +220,8 @@
 	}
 
 	function handle() {
+		if (operation == 'override_save')
+			return saveOverride();
 		if (operation == 'network')
 			return network();
 		if (operation == 'inspect')
@@ -365,6 +398,8 @@
 		fs.unlink(candidate);
 		fs.unlink(headers);
 		fs.unlink(indexFile + '.next');
+		if (operation == 'override_save')
+			fs.unlink(defaultOverride + '.next');
 		lock.close();
 	}
 -%}
