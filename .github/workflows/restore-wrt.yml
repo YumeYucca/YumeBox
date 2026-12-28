@@ -1,0 +1,62 @@
+name: Restore OpenWrt Nightly bundles
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  restore:
+    if: github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: nightly-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore only the 82 bundles already covered by the main release checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: scripts/release
+        shell: python
+        run: |
+          from concurrent.futures import ThreadPoolExecutor
+          import json
+          from pathlib import Path
+          import subprocess
+          import tempfile
+          import nightly
+
+          release = nightly.find_release()
+          assert release['id'] == 499747086 and not release['draft']
+          expected, _ = nightly.inventory(nightly.managed_builds(release))
+          packages = {n: sha for n, sha in expected.items() if n.startswith('YumeBox-openwrt-') and n.endswith('.tar.gz')}
+          assert len(packages) == 82 and all(nightly.PACKAGE.fullmatch(n) and '/' not in n for n in packages)
+          source = json.loads(subprocess.check_output(['gh', 'api', 'repos/YumeYucca/OpenWrt/releases/tags/nightly']))
+          assert source['id'] == 501026181
+          nightly.verify({a['name']: a for a in source['assets']}, packages)
+          current = {a['name']: a for a in release['assets']}
+          nightly.verify(current, {n: h for n,h in expected.items() if n not in packages or n in current})
+          def restore(name):
+              with tempfile.TemporaryDirectory() as tmp:
+                  path = Path(tmp, name)
+                  subprocess.run(['curl','-fsSL','--retry','4','--max-time','120','-o',path,
+                                  'https://github.com/YumeYucca/OpenWrt/releases/download/nightly/'+name],check=True)
+                  assert nightly.digest(path) == packages[name]
+                  for attempt in range(3):
+                      try:
+                          subprocess.run(['gh','release','upload','pre-release',path],check=True,timeout=75)
+                          break
+                      except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                          remote = {a['name']: a for a in nightly.find_release()['assets']}
+                          if name in remote:
+                              nightly.verify(remote, {name: packages[name]})
+                              break
+                          if attempt == 2:
+                              raise
+          with ThreadPoolExecutor(max_workers=7) as pool:
+              list(pool.map(restore, sorted(packages.keys() - current.keys())))
+          final = nightly.find_release()
+          assert final['body'] == release['body']
+          nightly.verify({a['name']: a for a in final['assets']},expected)
+          print('Verified all 82 bundles and the original release inventory')
