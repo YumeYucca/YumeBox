@@ -63,7 +63,7 @@ def feed_packages(row, version):
 
 def feed_files(version):
     yield from ('Packages.gz', 'Packages.sig', 'key-build.pub', 'public-key.pem', 'install.sh', 'feed.json')
-    for row in targets():
+    for row in targets(full=not version.get('quick')):
         yield from feed_packages(row, version)
         if row['series'] != '24.10':
             yield f"{row['branch']}-{row['arch']}.adb"

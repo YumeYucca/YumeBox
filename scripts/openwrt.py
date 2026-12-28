@@ -89,7 +89,7 @@ def flatten(source, public, version):
     """GitHub Release assets share a single flat directory."""
     public.mkdir()
     records = []
-    for row in targets():
+    for row in targets(full=not version.get('quick')):
         directory = source / row['branch'] / row['arch'] / 'yumebox'
         files = list(feed_packages(row, version))
         if row['series'] == '24.10':
@@ -120,7 +120,7 @@ def flatten(source, public, version):
 
 
 def assemble(archives, public, version):
-    rows = list(targets())
+    rows = list(targets(full=not version.get('quick')))
     bundle_version = artifact_version(version)
     if {p.name for p in archives.iterdir()} != {bundle(row, bundle_version) for row in rows}:
         raise ValueError('Incomplete or unexpected OpenWrt artifact set')
@@ -156,6 +156,8 @@ def installer(public, base, version):
     script = script.replace('@BASE@', base).replace('@TARGETS@', '|'.join(paths)).replace('@APK_KEY@', apk_key)
     (public / 'install.sh').write_text(script, encoding='utf8', newline='\n')
     manifest = dict(version=version['base'], code=version['code'], channel=channel, keys=keys, targets=paths)
+    if version.get('quick'):
+        manifest['updated'] = [f"{row['branch']}/{row['arch']}" for row in targets(full=False)]
     (public / 'feed.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='ascii')
 
 

@@ -18,7 +18,7 @@ from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_files, targets
 from openwrt import MACHINES, archive, assemble, check_core, installer, inventory
 from release.assets import release_files
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/release'))
-from openwrt_feed import asset_name, check_update, snapshot_files, source_version
+from openwrt_feed import asset_name, check_update, merge_catalog, snapshot_files, source_version
 
 VERSION = dict(base='1.2.3', name='1.2.3', code=42)
 ROWS = list(targets())
@@ -47,6 +47,11 @@ class FeedTest(unittest.TestCase):
                    conclusion='success', created_at='2026-12-27T21:57:15Z')
         files = {bundle(row, '1.1.0-261228.9131'): 'sha256:' + 'a' * 64 for row in ROWS}
         self.assertEqual(source_version(run, files, '13')['code'], 9131)
+        quick = {bundle(row, '1.1.0-261228.9131'): 'sha256:' + 'a' * 64 for row in targets(full=False)}
+        self.assertTrue(source_version(run, quick, '13')['quick'])
+        quick.popitem()
+        with self.assertRaises(ValueError):
+            source_version(run, quick, '13')
         for change in [dict(head_branch='Dev'), dict(event='pull_request'), dict(conclusion='failure'),
                        dict(head_repository=dict(full_name='another/YumeBox'))]:
             with self.assertRaises(ValueError):
@@ -61,6 +66,22 @@ class FeedTest(unittest.TestCase):
         for change in [dict(code=0), dict(keys={}), dict(targets=['a'])]:
             with self.assertRaises(ValueError):
                 check_update(old, dict(old, **change))
+
+    def test_quick_and_late_full_publish_independently(self):
+        full = dict(version='1.1.0', code=1, keys={'apk': 'pinned'}, targets=['a', 'b'])
+        quick = dict(full, code=3, updated=['a'])
+        with self.assertRaises(ValueError):
+            merge_catalog(None, quick)
+        live = merge_catalog(full, quick)
+        self.assertEqual(live['code'], 1)
+        with self.assertRaises(ValueError):
+            merge_catalog(live, dict(quick, code=2))
+        live = merge_catalog(live, dict(full, code=2))
+        self.assertEqual(live['common'], quick)
+        self.assertEqual(live['code'], 2)
+        live = merge_catalog(live, dict(full, code=4))
+        self.assertNotIn('common', live)
+        self.assertEqual([r['code'] for r in live['retained']], [2, 3])
 
     @unittest.skipUnless(SHELL, 'Requires a POSIX shell')
     def test_feed_refresh_and_rollback(self):
