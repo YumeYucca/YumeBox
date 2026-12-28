@@ -1,0 +1,3 @@
+[submodule "download"]
+	path = download
+	url = https://github.com/YumeYucca/download.git
