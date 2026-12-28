@@ -14,7 +14,18 @@ DATA="$work/data"
 RUN="$work/run"
 export YUMEBOX_JS_CACHE="$RUN/js-engine"
 mkdir -p "$DATA" "$RUN/home"
-rc_procd() { registered=1; }
+procd_open_instance() { :; }
+procd_close_instance() { :; }
+procd_set_param() {
+	if [ "$1" = command ]; then shift; command_line="$*"; fi
+}
+procd_append_param() {
+	if [ "$1" = command ]; then shift; command_line="$command_line $*"; fi
+}
+rc_procd() {
+	"$@"
+	registered=1
+}
 running() { [ "${service_running:-0}" = 1 ]; }
 stop() { stopped=1; rm -f "$RUN/config.yaml"; }
 routing_ready() { [ "${healthy:-1}" = 1 ]; }
@@ -70,8 +81,10 @@ test ! -e "$RUN/config.yaml"
 
 enabled=1
 load_settings() { :; }
-reload_service
+start_service
 cmp "$work/original" "$RUN/config.yaml"
+core_command="$CORE -d $RUN/home -f $RUN/config.yaml -ext-ctl-unix $RUN/api.sock"
+test "$command_line" = "$core_command"
 
 if [ -x "$OVERRIDE" ]; then
 	# Use a valid rule that must be inserted before the source catch-all.
@@ -247,10 +260,15 @@ test_port=
 reload_service
 cmp "$work/original" "$RUN/config.yaml"
 
-printf 'allow-lan: false\nmixed-port: 7888\ntproxy-port: 7892\nredir-port: 7891\nipv6: true\ntun: {enable: false}\n' > "$DATA/profile.yaml"
+printf 'allow-lan: false\nmixed-port: 7888\ntproxy-port: 7892\nredir-port: 7891\nipv6: true\ntun: {enable: false}\nexternal-controller: 0.0.0.0:9090\nsecret: test-token\n' > "$DATA/profile.yaml"
+reload_service
+test "$command_line" = "$core_command"
+cmp "$DATA/profile.yaml" "$RUN/config.yaml"
 test_enabled=1
 test_tcp=tproxy test_udp=tproxy reload_service
-"$CORE" yq -e '.tun.enable == false and .allow-lan == false and .mixed-port == 7888 and
+test "$command_line" = "$TRANSPARENT run $core_command"
+"$CORE" yq -e '.external-controller == "0.0.0.0:9090" and .secret == "test-token" and
+	.tun.enable == false and .allow-lan == false and .mixed-port == 7888 and
 	.listeners[0].type == "tproxy" and .listeners[0].port == 7892 and .listeners[0].udp and
 	.routing-mark == 22850' "$RUN/config.yaml" >/dev/null
 grep -qx 'tproxy tproxy 1 br-lan 1 1 0 7892' "$RUN/route"
@@ -346,3 +364,13 @@ grep -qx 'tproxy tproxy 1 br-lan 1 1 0 7001' "$RUN/next.route"
 printf 'allow-lan: true\nmixed-port: 8000\n' > "$RUN/download.yaml"
 if unattended=1 replace_profile "$RUN/download.yaml" 2>/dev/null; then exit 1; fi
 cmp "$work/original" "$PROFILE"
+
+# An automatic refresh cannot expose a new controller or remove its authentication.
+printf 'external-controller: 0.0.0.0:9090\nsecret: test-token\n' > "$PROFILE"
+printf 'external-controller: 0.0.0.0:9090\n' > "$RUN/download.yaml"
+if unattended=1 replace_profile "$RUN/download.yaml" 2>/dev/null; then exit 1; fi
+printf 'external-controller: 0.0.0.0:9091\nsecret: test-token\n' > "$RUN/download.yaml"
+if unattended=1 replace_profile "$RUN/download.yaml" 2>/dev/null; then exit 1; fi
+printf 'external-controller: 0.0.0.0:9090\nsecret: test-token\nrules: ["MATCH,DIRECT"]\n' > "$RUN/download.yaml"
+unattended=1 replace_profile "$RUN/download.yaml"
+cmp "$RUN/download.yaml" "$PROFILE"

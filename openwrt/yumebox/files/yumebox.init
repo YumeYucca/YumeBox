@@ -486,15 +486,13 @@ prepare_profile() {
 
 register_instance() {
 	procd_open_instance core
-	# Keep the panel socket inside the private runtime directory. Never bind
-	# the subscription's HTTP controller to a LAN address.
 	if [ -s "$RUN/route" ]; then
 		procd_set_param command "$TRANSPARENT" run "$CORE"
 	else
 		procd_set_param command "$CORE"
 	fi
-	procd_append_param command -d "$RUN/home" -f "$RUN/config.yaml" \
-		-ext-ctl-unix "$RUN/api.sock" -ext-ctl 127.0.0.1:0
+	# LuCI uses the private socket. The profile owns HTTP, TLS and authentication.
+	procd_append_param command -d "$RUN/home" -f "$RUN/config.yaml" -ext-ctl-unix "$RUN/api.sock"
 	procd_set_param file "$RUN/config.yaml" "$RUN/route"
 	procd_set_param respawn 3600 5 5
 	procd_set_param term_timeout 15
@@ -575,7 +573,12 @@ fetch_subscription() {
 
 policy_fields() {
 	network_summary "$RUN/next.yaml" || return 1
-	"$CORE" yq -o=json -I=0 '[.listeners[]? | [.type, .listen, .port, .udp]]' "$RUN/next.yaml" || return 1
+	# Private comparison only. Never include credentials in the LuCI summary.
+	"$CORE" yq --yaml-fix-merge-anchor-to-spec -o=json -I=0 'explode(.) | {
+		"listeners": [.listeners[]? | [.type, .listen, .port, .udp]],
+		"controller": [select((.external-controller // "") != "" or (.external-controller-tls // "") != "") |
+			[.external-controller, .external-controller-tls, .external-controller-cors, .secret]]
+	}' "$RUN/next.yaml" || return 1
 	cat "$RUN/next.route" "$RUN/changes"
 }
 
