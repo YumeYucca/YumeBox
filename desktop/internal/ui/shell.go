@@ -62,14 +62,15 @@ func (a *workspace) watchNotices() {
 // host. Browser sessions can come and go without remounting the header or
 // the host's configuration. Only platform actions and settings are supplied.
 type Dashboard struct {
-	Page         *Signal[string]
-	Tr           func(string) string
-	Home         func()
-	HomeTools    func(ui.Reader[dashboard.Layout])
-	Profiles     func() dashboard.Profiles
-	Overrides    func()
-	ShowLogs     func() bool
-	ProfileTools func(ui.Reader[dashboard.Layout])
+	Page          *Signal[string]
+	Tr            func(string) string
+	Home          func()
+	HomeTools     func(ui.Reader[dashboard.Layout])
+	Profiles      func() dashboard.Profiles
+	Overrides     func()
+	ShowLogs      func() bool
+	ProfileTools  func(ui.Reader[dashboard.Layout])
+	OverrideTools func(ui.Reader[dashboard.Layout])
 
 	native        *workspace
 	Browser       func() *Browser

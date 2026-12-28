@@ -25,7 +25,6 @@ import (
 	"github.com/YumeYucca/YumeBox/desktop/internal/dashboard"
 	"github.com/YumeYucca/YumeBox/desktop/internal/infra/controller"
 	"github.com/YumeYucca/YumeBox/desktop/internal/locale"
-	"github.com/YumeYucca/YumeBox/desktop/internal/override"
 	"github.com/YumeYucca/YumeBox/desktop/internal/proxy"
 	"github.com/YumeYucca/YumeBox/desktop/internal/traffic"
 	desktop "github.com/YumeYucca/YumeBox/desktop/internal/ui"
@@ -203,7 +202,7 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 	}
 	if management != nil {
 		router = newRouter(management, tr, func(action string, running bool) {
-			if a := current.Peek(); (action == "save" || action == "override_save") && running && a != nil && a.data.Peek() != nil {
+			if a := current.Peek(); (action == "save" || action == "override_save" || action == "override_library") && running && a != nil && a.data.Peek() != nil {
 				// Preserve the active input, scroll positions and live monitor on reload.
 				a.refresh(nil)
 				return
@@ -359,29 +358,8 @@ func pageWithStore(platform, endpoint string, management *Router, language panel
 		},
 	}
 	if router != nil {
-		view.Overrides = func() {
-			doc := dashboard.Document(router.savedOverride.Peek(), "override.yaml")
-			ui.Watch(router.savedOverride.Get, func(value, _ string) {
-				if doc.Buffer.String() != value {
-					doc.Buffer.Reset(value)
-				}
-			})
-			desktop.OverrideEditor(pal, tr, doc, "Alpha 功能。保存后自动应用到路由器配置。", func() bool {
-				return router.locked() || !router.state.Get().Writable
-			}, func(patch string) {
-				if patch == router.savedOverride.Peek() {
-					if doc.Buffer.String() != patch {
-						doc.Buffer.Reset(patch)
-					}
-					return
-				}
-				if err := override.Validate(patch); err != nil {
-					router.failure.Set(err.Error())
-					return
-				}
-				router.execute("override_save", Settings{Content: patch, PreviousOverride: router.savedOverride.Peek()})
-			}, nil)
-		}
+		view.Overrides = func() { router.overrideCards(pal, tr) }
+		view.OverrideTools = func(layout ui.Reader[dashboard.Layout]) { router.overrideToolbar(pal, tr, layout) }
 		view.SettingsRight = func() { router.settings(pal, language, true) }
 		view.ProfileTools = func(layout ui.Reader[dashboard.Layout]) { router.profileToolbar(pal, tr, layout) }
 		view.Profiles = func() dashboard.Profiles { return router.profiles(pal, tr) }

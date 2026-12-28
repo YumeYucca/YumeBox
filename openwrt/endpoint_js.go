@@ -43,7 +43,7 @@ func init() {
 				finish(nil, false)
 				return nil
 			}
-			if action == "read" || action == "details" {
+			if action == "read" || action == "details" || action == "override_import" || action == "override_url" || action == "override_builtin" {
 				finish(&pages.RouterStatus{Settings: pages.Settings{Content: v.Get("content").String(), Subscription: v.Get("source").String()}}, false)
 				return nil
 			}
@@ -60,6 +60,7 @@ func init() {
 			}
 			finish(&pages.RouterStatus{
 				DefaultOverride: value("defaultOverride", ""),
+				OverrideData:    value("overrides", "{}"),
 				ProfileTun:      v.Get("profileTun").Truthy(),
 				Library:         library,
 				Writable:        v.Get("writable").Truthy(), Running: v.Get("running").Truthy(), Configured: v.Get("configured").Truthy(),

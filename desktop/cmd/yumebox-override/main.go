@@ -28,18 +28,24 @@ func read(path string, max int64) ([]byte, error) {
 }
 
 func run(args []string) error {
-	if len(args) != 2 {
-		return fmt.Errorf("usage: yumebox-override SOURCE PATCH")
+	if len(args) == 2 && args[0] == "--check" {
+		return checkLibrary(args[1])
+	}
+	if len(args) != 2 && len(args) != 4 {
+		return fmt.Errorf("usage: yumebox-override SOURCE PATCH [LIBRARY PROFILE]")
 	}
 	source, err := read(args[0], 8<<20)
 	if err != nil {
 		return err
 	}
 	patch, err := read(args[1], override.MaxSize)
-	if err != nil {
+	if err != nil && !(len(args) == 4 && os.IsNotExist(err)) {
 		return err
 	}
 	raw, err := override.Apply(source, string(patch))
+	if err == nil && len(args) == 4 {
+		raw, err = applyLibrary(raw, args[2], args[3], "/usr/share/yumebox")
+	}
 	if err != nil {
 		return err
 	}

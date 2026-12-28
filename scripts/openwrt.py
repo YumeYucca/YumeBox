@@ -44,6 +44,9 @@ def prepare(core=None):
     validate(web)
     licenses = DIST / 'licenses'
     licenses.mkdir(exist_ok=True)
+    overrides = DIST / 'overrides'
+    shutil.copytree(ROOT / 'android/data/assets/overrides/builtin', overrides / 'builtin', dirs_exist_ok=True)
+    shutil.copy2(ROOT / 'override/rust/src/engine/js/prelude.js', overrides)
     shutil.copyfile(ROOT / 'LICENSE', licenses / 'LICENSE')
     for name in ('Lucide.txt', 'MyGo.txt'):
         shutil.copyfile(ROOT / 'desktop/resources/licenses' / name, licenses / name)

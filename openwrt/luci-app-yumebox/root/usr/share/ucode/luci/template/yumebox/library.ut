@@ -6,6 +6,7 @@
 	const indexFile = dir + '/library.json';
 	const candidate = dir + '/.candidate';
 	const defaultOverride = root + '/default-override.yaml';
+	const overrideLibrary = root + '/overrides.json';
 	const review = dir + '/.review';
 	const headers = '/var/run/yumebox/subscription.headers';
 	const id = http.formvalue('id');
@@ -45,32 +46,43 @@
 			push(output, item);
 		}
 		let result = { configured: !!length(lib.Active), Active: lib.Active, Profiles: output, revision, unchanged };
-		if (operation == 'list' && canReadOverride)
+		if (operation == 'list' && canReadOverride) {
 			result.defaultOverride = fs.readfile(defaultOverride) || '';
+			result.overrides = fs.readfile(overrideLibrary) || '{}';
+		}
 		http.write_json(result);
 	}
 
-	function saveOverride() {
-		const previous = fs.readfile(defaultOverride) || '';
+	function saveOverride(isLibrary) {
+		const destination = isLibrary ? overrideLibrary : defaultOverride;
+		const previous = fs.readfile(destination) || (isLibrary ? '{}' : '');
 		const next = http.formvalue('body') || '';
 		if ((http.formvalue('previous') || '') !== previous)
 			return http.write_json({ error: 'YB_STALE' });
-		if (type(next) != 'string' || length(next) > 262144 || index(next, "\x00") >= 0)
+		if (type(next) != 'string' || length(next) > (isLibrary ? 524288 : 262144) || index(next, "\x00") >= 0)
 			return http.write_json({ error: 'YB_OVERRIDE' });
 		if (next === previous)
 			return http.write_json({});
 
-		const staged = defaultOverride + '.next';
+		const staged = destination + '.next';
 		function stage(content) {
 			return fs.writefile(staged, content) == length(content) && fs.chmod(staged, 0600);
 		}
 		const init = '/etc/init.d/yumebox ';
-		if (!stage(next) || system(init + 'validate_override >/dev/null 2>&1') != 0)
+		let args = isLibrary ? ' library' : '';
+		if (isLibrary && id) {
+			const p = filter(library().Profiles, e => e.ID === id)[0];
+			if (!p || !match(id, /^(legacy|[a-f0-9-]{36})$/))
+				return http.write_json({ error: 'YB_STALE' });
+			path(p.File);
+			args += ' ' + id + ' ' + p.File;
+		}
+		if (!stage(next) || system(init + 'validate_override' + args + ' >/dev/null 2>&1') != 0)
 			return http.write_json({ error: 'YB_OVERRIDE' });
-		if (!fs.rename(staged, defaultOverride))
+		if (!fs.rename(staged, destination))
 			die('Cannot save override');
 		if (system(init + 'reload >/dev/null 2>&1') != 0) {
-			const restored = stage(previous) && fs.rename(staged, defaultOverride) &&
+			const restored = stage(previous) && fs.rename(staged, destination) &&
 				system(init + 'reload >/dev/null 2>&1') == 0;
 			return http.write_json({ error: restored ? 'YB_OVERRIDE' : 'YB_ROLLBACK' });
 		}
@@ -110,11 +122,13 @@
 		}
 	}
 
-	function validate() {
+	function validate(profileID) {
+		if (!match(profileID, /^(legacy|[a-f0-9-]{36})$/))
+			die('Invalid profile');
 		const size = fs.stat(candidate)?.size;
 		if (!size || size > 8388608 || !fs.chmod(candidate, 0600))
 			die('Invalid candidate');
-		const pipe = fs.popen('/etc/init.d/yumebox validate_candidate 2>&1 >/dev/null', 'r');
+		const pipe = fs.popen('/etc/init.d/yumebox validate_candidate ' + profileID + ' 2>&1 >/dev/null', 'r');
 		const reason = match(pipe.read('all'), /YB_[A-Z_]+/);
 		if (pipe.close() != 0)
 			return reason ? reason[0] : 'YB_INVALID';
@@ -141,7 +155,8 @@
 		fs.mkdir(previewDir, 0700);
 		if (fs.writefile(previewDir + '/input', input) != length(input))
 			die('Cannot stage draft');
-		const pipe = fs.popen('/etc/init.d/yumebox network_preview ' + mode + ' 2>' + previewDir + '/error', 'r');
+		const target = mode == 'candidate' && match(id || '', /^(legacy|[a-f0-9-]{36})$/) ? ' ' + id : '';
+		const pipe = fs.popen('/etc/init.d/yumebox network_preview ' + mode + target + ' 2>' + previewDir + '/error', 'r');
 		const output = pipe.read('all');
 		const code = pipe.close();
 		fs.unlink(previewDir + '/input');
@@ -220,8 +235,22 @@
 	}
 
 	function handle() {
-		if (operation == 'override_save')
-			return saveOverride();
+		if (operation == 'override_save' || operation == 'override_library')
+			return saveOverride(operation == 'override_library');
+		if (operation == 'override_builtin') {
+			if (!match(name || '', /^[a-z0-9_]+\.(yaml|js)$/))
+				die('Invalid builtin');
+			const content = fs.readfile('/usr/share/yumebox/overrides/builtin/' + name);
+			if (!content)
+				die('Missing builtin');
+			return http.write_json({ content });
+		}
+		if (operation == 'override_url') {
+			download({ Source: source });
+			if (fs.stat(candidate)?.size > 262144)
+				return http.write_json({ error: 'YB_OVERRIDE' });
+			return http.write_json({ content: fs.readfile(candidate) });
+		}
 		if (operation == 'network')
 			return network();
 		if (operation == 'inspect')
@@ -327,7 +356,7 @@
 				if (token !== plan.revision)
 					return http.write_json({ error: 'YB_STALE' });
 			}
-			const error = validate();
+			const error = validate(p.ID);
 			if (error)
 				return http.write_json({ error });
 			old = p.File;
@@ -358,10 +387,10 @@
 				if (http.formvalue('review') !== plan.revision)
 					return http.write_json({ error: 'YB_STALE' });
 			}
-			const error = validate();
+			const error = validate(selected.ID);
 			if (error)
 				return http.write_json({ error });
-			if (operation == 'select' && previousFile)
+			if (operation == 'select' && previousFile && !fs.stat(overrideLibrary))
 				unchanged = system('cmp -s ' + path(previousFile) + ' ' + candidate) == 0;
 		}
 		if (previous && (operation == 'select' || (updated && p.ID == previous)) &&
@@ -400,6 +429,8 @@
 		fs.unlink(indexFile + '.next');
 		if (operation == 'override_save')
 			fs.unlink(defaultOverride + '.next');
+		if (operation == 'override_library')
+			fs.unlink(overrideLibrary + '.next');
 		lock.close();
 	}
 -%}

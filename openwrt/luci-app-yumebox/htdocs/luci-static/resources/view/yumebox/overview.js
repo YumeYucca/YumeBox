@@ -10,12 +10,13 @@ const set = rpc.declare({ object: 'uci', method: 'set', params: [ 'config', 'sec
 const commit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ], reject: true });
 const list = rpc.declare({ object: 'rc', method: 'list', params: [ 'name' ], reject: true });
 
-async function pickFile() {
+async function pickFile(overrides = false) {
 	const input = document.createElement('input');
 	input.type = 'file';
-	input.accept = '.yaml,.yml';
+	input.accept = overrides ? '.yaml,.yml,.js' : '.yaml,.yml';
+	input.multiple = overrides;
 	const file = await new Promise(resolve => {
-		input.onchange = () => resolve(input.files[0]);
+		input.onchange = () => resolve(overrides ? Array.from(input.files) : input.files[0]);
 		input.oncancel = () => resolve(null);
 		input.click();
 	});
@@ -118,6 +119,7 @@ async function state(library) {
 		proxyEnabled: values.proxy_enabled || '0',
 		writable: !!L.hasViewPermission(), running,
 		defaultOverride: profile.defaultOverride,
+		overrides: profile.overrides,
 		library: profile, configured: profile.configured, enabled: values.enabled === '1',
 		tun, allowLAN: values.allow_lan || 'auto', port: values.mixed_port || '',
 		tunRoute: values.tun_auto_route || 'auto', redirect: values.tun_auto_redirect || 'auto',
@@ -229,9 +231,22 @@ async function router(action, settings) {
 		return state();
 	if (!L.hasViewPermission())
 		throw new Error('Read only');
-	if (action === 'override_save') {
+	if (action === 'override_builtin' || action === 'override_url')
+		return api('/library', {method: 'PROFILE', action, name: settings.name, source: settings.subscription});
+	if (action === 'override_import') {
+		const files = await pickFile(true);
+		if (!files?.length) return null;
+		if (files.some(f => !f.size || f.size > 262144 || !/\.(js|ya?ml)$/i.test(f.name)) ||
+		    files.reduce((total, f) => total + f.size, 0) > 524288)
+			throw new Error('YB_OVERRIDE');
+		const entries = await Promise.all(files.map(async f => ({
+			name: f.name, content: new TextDecoder('utf-8', {fatal: true}).decode(await f.arrayBuffer())
+		})));
+		return {content: JSON.stringify(entries)};
+	}
+	if (action === 'override_save' || action === 'override_library') {
 		const { values } = await get(service, 'main');
-		const change = (body, previous) => api('/library', { method: 'PROFILE', action, body, previous });
+		const change = (body, previous) => api('/library', { method: 'PROFILE', action, body, previous, id: settings.id || '' });
 		await change(settings.content, settings.previousOverride);
 		if (values.enabled === '1' && settings.content !== settings.previousOverride) {
 			try {

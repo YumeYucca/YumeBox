@@ -151,7 +151,8 @@ func (r *routerView) profiles(pal *dashboard.Palette, tr func(string) string) da
 			r.empty.Fill(pal, pal.Card, "profiles", dashboard.EmptySceneInbox, tr("导入第一份配置"), tr("粘贴订阅链接，或点击导入选择 YAML 文件。"), nil)
 		},
 		Select: r.selectProfile, SelectInMenu: true,
-		EditFile: actions("read"), Edit: actions("details"), Update: actions("update"), EditLocked: r.locked,
+		EditOverrides: func(p model.Profile) { r.openEdit("bindings", Settings{ID: p.ID, Name: p.Name}, Settings{}) },
+		EditFile:      actions("read"), Edit: actions("details"), Update: actions("update"), EditLocked: r.locked,
 		Locked: func(model.Profile) bool { return r.locked() },
 		Delete: func(p model.Profile) {
 			if st := r.state.Peek(); st.Running && p.ID == r.library().Active {
@@ -167,6 +168,7 @@ type profileEdit struct {
 	action, id   string
 	name, source *ui.Signal[string]
 	doc          *editor.State
+	discard      *ui.Signal[bool]
 }
 
 func (r *routerView) openEdit(action string, p, loaded Settings) {
@@ -187,6 +189,11 @@ func (r *routerView) dialogs(pal *dashboard.Palette) {
 				open.Set(true)
 				return
 			}
+			if d := r.editor.Peek(); d != nil && d.discard != nil && d.doc.Buffer.Modified() {
+				d.discard.Set(true)
+				open.Set(true)
+				return
+			}
 			r.editor.Set(nil)
 			r.failure.Set("")
 		}
@@ -196,6 +203,10 @@ func (r *routerView) dialogs(pal *dashboard.Palette) {
 		panel.Style(s.Width(480), s.MaxWidth(s.Fill), s.MaxHeight(s.Fill), s.Padding(20), s.Radius(18), s.Background(pal.Popover), s.Gap(14)).Children(func() {
 			ui.DynamicOn(r.editor.Get, func(d *profileEdit) {
 				if d == nil {
+					return
+				}
+				if d.action == "bindings" || d.action == "override" || d.action == "override_delete" {
+					r.overrideDialog(pal, panel, d, func() { open.Set(false) })
 					return
 				}
 				title, save, action := r.tr("编辑配置"), r.tr("保存"), "edit"

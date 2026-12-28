@@ -4,6 +4,8 @@
 package override
 
 import (
+	"bytes"
+	"encoding/json"
 	"slices"
 
 	"go.yaml.in/yaml/v3"
@@ -15,6 +17,35 @@ import (
 type orderedMap struct {
 	keys   []string
 	values map[string]any
+}
+
+// ProfileJSON preserves DNS policy order when passing a YAML document to JS.
+func ProfileJSON(raw []byte) ([]byte, error) {
+	root, err := mapping(bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(root)
+}
+
+func (m *orderedMap) MarshalJSON() ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteByte('{')
+	for i, key := range m.keys {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		name, _ := json.Marshal(key)
+		value, err := json.Marshal(m.values[key])
+		if err != nil {
+			return nil, err
+		}
+		b.Write(name)
+		b.WriteByte(':')
+		b.Write(value)
+	}
+	b.WriteByte('}')
+	return b.Bytes(), nil
 }
 
 func (m *orderedMap) set(key string, value any) {

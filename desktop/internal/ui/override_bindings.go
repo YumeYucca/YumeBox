@@ -39,10 +39,10 @@ type overrideChoice struct {
 	builtin       bool
 }
 
-func (a *workspace) overrideChoices(library *model.OverrideLibrary) []overrideChoice {
+func overrideChoices(library *model.OverrideLibrary, tr func(string) string) []overrideChoice {
 	var entries []overrideChoice
 	for _, item := range override.BuiltIns() {
-		entries = append(entries, overrideChoice{item.ID, a.tr(item.Name), item.Ext, true})
+		entries = append(entries, overrideChoice{item.ID, tr(item.Name), item.Ext, true})
 	}
 	if library != nil {
 		for _, item := range library.Files {
@@ -53,8 +53,12 @@ func (a *workspace) overrideChoices(library *model.OverrideLibrary) []overrideCh
 }
 
 func (a *workspace) openOverrideBindings(p model.Profile) {
-	library := a.cfg.Peek().OverrideLibrary
-	choices := a.overrideChoices(library)
+	a.overrideDraft.Set(NewOverrideOrder(p, a.cfg.Peek().OverrideLibrary, a.tr))
+	a.overrideDialogOpen.Set(true)
+}
+
+func NewOverrideOrder(p model.Profile, library *model.OverrideLibrary, tr func(string) string) *overrideBindingDraft {
+	choices := overrideChoices(library, tr)
 	available := make(map[string]overrideChoice, len(choices))
 	for _, choice := range choices {
 		available[choice.id] = choice
@@ -73,10 +77,9 @@ func (a *workspace) openOverrideBindings(p model.Profile) {
 			rows = append(rows, overrideBindingRow{choice, NewSignal(false), false})
 		}
 	}
-	a.overrideDraft.Set(&overrideBindingDraft{
+	return &overrideBindingDraft{
 		profileID: p.ID, name: p.Name, rows: NewSignalFunc(rows, slices.Equal),
-	})
-	a.overrideDialogOpen.Set(true)
+	}
 }
 
 func (a *workspace) overrideBindingDialog(pal *palette) {
@@ -113,7 +116,7 @@ func (a *workspace) overrideBindingDialog(pal *palette) {
 				roundAction(pal, "profile-overrides-close", "x", a.tr("关闭")).Disabled(locked).
 					OnClick(func() { a.overrideDialogOpen.Set(false) })
 			})
-			a.overrideBindingRows(pal, draft, locked)
+			overrideBindingRows(pal, draft, locked, a.tr)
 			ui.Dynamic(func() {
 				if message, danger, label, dismiss := a.feedbackMessage(runtimeChange); message != "" {
 					ui.Row().Style(s.NoShrink(true), s.Padding(10, 22, 0, 22)).Children(func() {
@@ -137,7 +140,12 @@ func (a *workspace) overrideBindingDialog(pal *palette) {
 	})
 }
 
-func (a *workspace) overrideBindingRows(pal *palette, draft *overrideBindingDraft, locked func() bool) {
+func (d *overrideBindingDraft) Render(tr func(string) string, locked func() bool) func() []model.OverrideBinding {
+	overrideBindingRows(paletteFor(), d, locked, tr)
+	return d.bindings
+}
+
+func overrideBindingRows(pal *palette, draft *overrideBindingDraft, locked func() bool, tr func(string) string) {
 	height := max(62, fontPx(40)+22)
 	list := ui.List(draft.rows, func(row overrideBindingRow) string { return row.id }, func(row overrideBindingRow, state ui.ListRow) {
 		state.Element().OnClick(func() {
@@ -158,7 +166,7 @@ func (a *workspace) overrideBindingRows(pal *palette, draft *overrideBindingDraf
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 				ui.Text(row.name).Style(s.FontSize(fontPx(14)), s.FontWeight(600), s.TextColor(pal.text),
 					s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
-				ui.Text(a.overrideCaption(row.overrideChoice)).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
+				ui.Text(overrideCaption(row.overrideChoice, tr)).Style(s.FontSize(fontPx(12)), s.TextColor(pal.textMuted),
 					s.SingleLine(true), s.Ellipsis("…")).TooltipTruncated()
 			})
 			SettingSwitch("override-toggle-"+row.id, row.name, row.enabled.Get, row.enabled.Set).Disabled(locked)

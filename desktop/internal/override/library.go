@@ -112,6 +112,10 @@ func ImportURL(ctx context.Context, source string) (model.OverrideFile, error) {
 
 var scriptMain = regexp.MustCompile(`(?m)^\s*(?:async\s+)?(?:function\s+main\s*\(|(?:(?:const|let|var)\s+)?main\s*=)`)
 
+func ImportContent(name, content string) (model.OverrideFile, error) {
+	return readFile(strings.NewReader(content), name, fileType(name))
+}
+
 func readFile(r io.Reader, name, ext string) (model.OverrideFile, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, model.MaxSize+1))
 	if err != nil {

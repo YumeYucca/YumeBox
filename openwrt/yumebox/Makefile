@@ -37,6 +37,9 @@ define Package/yumebox/install
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/yumebox.keep $(1)/lib/upgrade/keep.d/yumebox
 	$(INSTALL_DIR) $(1)/usr/share/yumebox/licenses
+	$(INSTALL_DIR) $(1)/usr/share/yumebox/overrides/builtin
+	$(INSTALL_DATA) $(YUME_DIST)/overrides/builtin/* $(1)/usr/share/yumebox/overrides/builtin/
+	$(INSTALL_DATA) $(YUME_DIST)/overrides/prelude.js $(1)/usr/share/yumebox/overrides/
 	$(INSTALL_DATA) $(YUME_DIST)/licenses/LICENSE $(1)/usr/share/yumebox/licenses/
 endef
 

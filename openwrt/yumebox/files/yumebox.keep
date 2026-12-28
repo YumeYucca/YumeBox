@@ -1,3 +1,4 @@
 /etc/yumebox/profile.yaml
 /etc/yumebox/default-override.yaml
+/etc/yumebox/overrides.json
 /etc/yumebox/profiles/

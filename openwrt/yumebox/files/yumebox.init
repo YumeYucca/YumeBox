@@ -6,6 +6,7 @@ USE_PROCD=1
 
 CORE=/usr/libexec/yumebox/mihomo-alpha
 OVERRIDE=/usr/libexec/yumebox/yumebox-override
+export YUMEBOX_JS_CACHE=/var/run/yumebox/js-engine
 DATA=/etc/yumebox
 RUN=/var/run/yumebox
 TRANSPARENT=/usr/libexec/yumebox/transparent
@@ -30,8 +31,10 @@ load_settings() {
 	config_load yumebox || return 1
 	config_get_bool enabled main enabled 0
 	PROFILE="$DATA/profile.yaml"
+	PROFILE_ID=legacy
 	if [ -f "$DATA/profiles/library.json" ]; then
 		local file
+		PROFILE_ID=$(jsonfilter -i "$DATA/profiles/library.json" -e '@.Active') || return 1
 		file=$(jsonfilter -i "$DATA/profiles/library.json" -e '@.Selected') || return 1
 		case "$file" in
 			legacy|"") ;;
@@ -131,7 +134,7 @@ network_preview() {
 	local input="$PROFILE" key value revision source effective changed=true prior
 	case "$1" in
 		inspect) [ -s "$input" ] && with_default_override network_summary "$input" || echo '{}'; return ;;
-		candidate) input="$DATA/profiles/.candidate" ;;
+		candidate) input="$DATA/profiles/.candidate"; PROFILE_ID=${2:-$PROFILE_ID} ;;
 		settings) ;;
 		*) return 1 ;;
 	esac
@@ -170,13 +173,16 @@ network_preview() {
 
 with_default_override() {
 	local handler="$1" source="$2" patch="${3:-$DATA/default-override.yaml}" compiled result
-	if [ ! -s "$patch" ]; then
+	local library="${OVERRIDE_LIBRARY:-$DATA/overrides.json}"
+	if [ ! -s "$patch" ] && [ ! -s "$library" ]; then
 		"$handler" "$source"
 		return
 	fi
 	compiled=$(mktemp "$RUN/override.XXXXXX") || return 1
 	result=0
-	"$OVERRIDE" "$source" "$patch" > "$compiled" &&
+	set -- "$source" "$patch"
+	if [ -s "$library" ]; then set -- "$@" "$library" "${PROFILE_ID:-legacy}"; fi
+	"$OVERRIDE" "$@" > "$compiled" &&
 		"$handler" "$compiled" || result=$?
 	rm -f "$compiled"
 	return "$result"
@@ -568,6 +574,7 @@ replace_profile() {
 validate_candidate() {
 	procd_lock
 	load_settings || return 1
+	PROFILE_ID=${1:-$PROFILE_ID}
 	trap 'rm -f "$RUN/next.yaml" "$RUN/next.route"' EXIT
 	prepare_profile "$DATA/profiles/.candidate"
 }
@@ -576,6 +583,20 @@ validate_override() {
 	procd_lock
 	load_settings || return 1
 	local patch="$DATA/default-override.yaml.next"
+	if [ "${1:-}" = library ]; then
+		local OVERRIDE_LIBRARY="$DATA/overrides.json.next"
+		"$OVERRIDE" --check "$OVERRIDE_LIBRARY" || return 1
+		patch="$DATA/default-override.yaml"
+		if [ -n "${2:-}" ]; then
+			PROFILE_ID="$2"
+			case "$3" in
+				legacy) PROFILE="$DATA/profile.yaml" ;;
+				""|*[!a-f0-9-]*) return 1 ;;
+				*) PROFILE="$DATA/profiles/$3.yaml" ;;
+			esac
+		fi
+		[ -s "$PROFILE" ] || return 0
+	fi
 	if [ -s "$PROFILE" ]; then
 		trap 'rm -f "$RUN/next.yaml" "$RUN/next.route"' EXIT
 		prepare_profile "$PROFILE" "$patch"
