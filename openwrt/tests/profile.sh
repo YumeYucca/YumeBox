@@ -270,7 +270,28 @@ if test_enabled=0 test_tun=1 test_route=0 test_redirect=1 reload_service 2>/dev/
 if test_tcp=redirect test_udp=redirect reload_service 2>/dev/null; then exit 1; fi
 if test_tcp=tproxy test_tproxy=65536 reload_service 2>/dev/null; then exit 1; fi
 if test_tcp=tproxy test_tproxy=7888 reload_service 2>/dev/null; then exit 1; fi
-if test_tcp=tproxy test_udp=tproxy prepare_profile "$work/custom" 2>/dev/null; then exit 1; fi
+test_tcp=tproxy test_udp=tproxy prepare_profile "$work/custom"
+grep -qx 'tproxy tproxy 1 br-lan 1 1 0 7895' "$RUN/next.route"
+"$CORE" yq -e '.listeners[0].port == 7895 and .listeners[0].udp and .dns.enable == false' "$RUN/next.yaml" >/dev/null
+grep -qx 'dns: {enable: false}' "$work/custom"
+test_tcp=redirect test_udp=off prepare_profile "$work/custom"
+grep -qx 'redirect off 1 br-lan 1 1 7892 0' "$RUN/next.route"
+test_tcp=redirect test_udp=tproxy test_tproxy=7892 prepare_profile "$work/custom"
+grep -qx 'redirect tproxy 1 br-lan 1 1 7893 7892' "$RUN/next.route"
+printf 'mixed-port: 7892\nport: 7893\nsocks-port: 7894\nlisteners: [{name: custom, type: http, listen: "127.0.0.1", port: 7895}]\n' > "$work/reserved"
+sockets='udp 0 0 :::7896 :::* 456/other
+tcp 0 0 127.0.0.1:7897 0.0.0.0:* LISTEN 456/other
+tcp 0 0 :::7898 :::* LISTEN 123/mihomo-alpha'
+test_tcp=redirect test_udp=tproxy prepare_profile "$work/reserved"
+grep -qx 'redirect tproxy 1 br-lan 1 1 7898 7899' "$RUN/next.route"
+if test_tcp=tproxy test_tproxy=7897 prepare_profile "$work/custom" 2>/dev/null; then exit 1; fi
+sockets=
+printf 'dns: {enable: true, listen: "127.0.0.1:7895"}\n' > "$work/dns-port"
+test_tcp=off test_udp=tproxy prepare_profile "$work/dns-port"
+grep -qx 'off tproxy 1 br-lan 1 1 0 7896' "$RUN/next.route"
+sockets=$(awk 'BEGIN { for (i=7895; i<=7999; i++) print "tcp 0 0 :::" i " :::* LISTEN 456/other" }')
+if test_tcp=tproxy prepare_profile "$work/custom" 2>/dev/null; then exit 1; fi
+sockets=
 if test_router=0 test_proxy_lan=0 test_udp=tproxy reload_service 2>/dev/null; then exit 1; fi
 test_enabled=0
 reload_service
