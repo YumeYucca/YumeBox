@@ -13,7 +13,7 @@ define Package/yumebox
   TITLE:=YumeBox router service
   PKGARCH:=all
   URL:=https://github.com/YumeYucca/YumeBox
-  DEPENDS:=+yumebox-mihomo-alpha +curl
+  DEPENDS:=+yumebox-kernel +curl
 endef
 
 define Package/yumebox/conffiles

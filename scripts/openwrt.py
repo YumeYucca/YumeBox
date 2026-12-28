@@ -9,7 +9,7 @@ import re
 import shutil
 import tarfile
 
-from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_packages, targets
+from ci.openwrt_targets import CORES, KERNEL_PACKAGE, PACKAGES, bundle, feed_packages, targets
 from desktop import alpha
 from version import ROOT, current
 
@@ -59,7 +59,7 @@ def prepare(core=None):
 def inventory(row, version):
     revision = f"{version['base']}-r{version['code']}"
     if row['series'] == '24.10':
-        files = [f"{pkg}_{revision}_{row['arch'] if pkg == 'yumebox-mihomo-alpha' else 'all'}.ipk"
+        files = [f"{pkg}_{revision}_{row['arch'] if pkg == KERNEL_PACKAGE else 'all'}.ipk"
                  for pkg in PACKAGES]
         return files + ['Packages', 'Packages.gz', 'index.json']
     return [f'{pkg}-{revision}.apk' for pkg in PACKAGES] + ['packages.adb', 'index.json']
@@ -157,7 +157,8 @@ def installer(public, base, version):
     apk_key = 'yumebox-nightly.pem' if channel == 'nightly' else 'yumebox.pem'
     script = script.replace('@BASE@', base).replace('@TARGETS@', '|'.join(paths)).replace('@APK_KEY@', apk_key)
     (public / 'install.sh').write_text(script, encoding='utf8', newline='\n')
-    manifest = dict(version=version['base'], code=version['code'], channel=channel, keys=keys, targets=paths)
+    manifest = dict(version=version['base'], code=version['code'], channel=channel, keys=keys, targets=paths,
+                    kernel=KERNEL_PACKAGE)
     if version.get('quick'):
         manifest['updated'] = [f"{row['branch']}/{row['arch']}" for row in targets(full=False)]
     (public / 'feed.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='ascii')

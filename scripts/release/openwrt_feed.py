@@ -10,7 +10,7 @@ from datetime import datetime, timezone, timedelta
 import nightly
 from openwrt_dispatch import FEED_REPO, dispatch, push_json, remote_assets
 from assets import digest, NIGHTLY_TAG
-from ci.openwrt_targets import SERIES, bundle, feed_files, targets
+from ci.openwrt_targets import KERNEL_PACKAGE, SERIES, bundle, feed_files, targets
 
 
 REPO = 'YumeYucca/YumeBox'
@@ -45,7 +45,11 @@ def snapshot_files(manifest):
     quick = bool(manifest.get('updated') or manifest.get('quick'))
     version = dict(base=manifest['version'], code=manifest['code'], quick=quick)
     rows = legacy_targets() if manifest.get('legacy') and not quick else None
-    return {asset_name(name, version['code'], quick) for name in feed_files(version, rows=rows)}
+    names = feed_files(version, rows=rows)
+    # Retained records written before the package rename have no kernel marker.
+    if not manifest.get('kernel'):
+        names = (name.replace(KERNEL_PACKAGE, 'yumebox-mihomo-alpha', 1) for name in names)
+    return {asset_name(name, version['code'], quick) for name in names}
 
 
 def source_base(sha):
@@ -146,6 +150,8 @@ def merge_catalog(previous, incoming):
     result['retained'] = []
     for snapshot in replaced:
         retained = dict(version=snapshot['version'], code=snapshot['code'], quick=bool(snapshot.get('updated')))
+        if snapshot.get('kernel') == KERNEL_PACKAGE:
+            retained['kernel'] = KERNEL_PACKAGE
         if not retained['quick'] and set(snapshot['targets']) == target_paths(legacy_targets()):
             retained['legacy'] = True
         result['retained'].append(retained)

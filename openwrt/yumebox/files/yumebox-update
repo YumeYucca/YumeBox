@@ -24,7 +24,7 @@ fi
 # Upgrade only installed YumeBox components. Never run a system-wide upgrade
 # or pull LuCI into a command-line-only installation.
 set --
-for name in yumebox-mihomo-alpha yumebox yumebox-dashboard luci-app-yumebox; do
+for name in yumebox-kernel yumebox yumebox-dashboard luci-app-yumebox; do
 	if printf '%s\n' "$pending" | grep -E "^$name( - |-[0-9])"; then
 		set -- "$@" "$name"
 	fi

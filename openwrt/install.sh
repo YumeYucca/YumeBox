@@ -91,7 +91,16 @@ cp "$work/feed" "$conf"
 "$pm" update || die 'Feed refresh failed, restoring previous configuration'
 trap 'rm -rf "$work"' EXIT
 [ "$mode" != --feed-only ] || exit 0
-set -- yumebox-mihomo-alpha yumebox yumebox-dashboard luci-app-yumebox
+set -- yumebox yumebox-dashboard luci-app-yumebox
+# A quick Nightly can still serve the previous full index on other architectures.
+# Let its service dependency select the old kernel until that target is rebuilt.
+if [ "${base##*/}" != nightly ]; then
+	set -- yumebox-kernel "$@"
+elif [ "$pm" = opkg ]; then
+	if grep -qx 'Package: yumebox-kernel' "$work/Packages"; then set -- yumebox-kernel "$@"; fi
+elif apk search -x yumebox-kernel | grep -q '^yumebox-kernel-'; then
+	set -- yumebox-kernel "$@"
+fi
 if [ "$pm" = opkg ]; then
 	opkg install "$@"
 else

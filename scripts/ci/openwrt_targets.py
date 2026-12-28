@@ -26,7 +26,8 @@ CORES = {
     'riscv64': ('riscv64', 'GORISCV64=rva20u64', ['riscv64_riscv64', 'riscv64_generic']),
 }
 SERIES = {'24.10': 'openwrt-24.10', '25.12': 'openwrt-25.12', 'SNAPSHOT': 'SNAPSHOT'}
-PACKAGES = ('yumebox-mihomo-alpha', 'yumebox', 'yumebox-dashboard', 'luci-app-yumebox')
+KERNEL_PACKAGE = 'yumebox-kernel'
+PACKAGES = (KERNEL_PACKAGE, 'yumebox', 'yumebox-dashboard', 'luci-app-yumebox')
 
 COMMON_SERIES = ('24.10', '25.12')
 COMMON_ARCHES = ('x86_64', 'aarch64_generic', 'aarch64_cortex-a53', 'aarch64_cortex-a72', 'aarch64_cortex-a76')
@@ -66,7 +67,7 @@ def feed_packages(row, version):
     """One canonical copy of each architecture-independent package per series."""
     revision = f"{version['base']}-r{version['code']}"
     for name in PACKAGES:
-        native = name == 'yumebox-mihomo-alpha'
+        native = name == KERNEL_PACKAGE
         if not native and row['arch'] != 'x86_64':
             continue
         if row['series'] == '24.10':

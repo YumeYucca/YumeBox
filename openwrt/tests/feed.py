@@ -36,10 +36,20 @@ class FeedTest(unittest.TestCase):
                          'OpenWrt-25.12-aarch64_cortex-a53-9131.adb')
         self.assertEqual(asset_name('SNAPSHOT-x86_64.adb', 9131), 'OpenWrt-SNAPSHOT-x86_64-9131.adb')
         self.assertEqual(asset_name('Packages.gz', 9131), 'OpenWrt-9131-Packages.gz')
-        names = snapshot_files(dict(version='1.2.3', code=42))
+        names = snapshot_files(dict(version='1.2.3', code=42, kernel='yumebox-kernel'))
         self.assertEqual(len(names), len(list(feed_files(VERSION))))
         self.assertTrue(all(name in names for name in feed_files(VERSION) if name.endswith(('.ipk', '.apk'))))
-        self.assertTrue(names.isdisjoint(snapshot_files(dict(version='1.2.3', code=43))))
+        self.assertTrue(names.isdisjoint(snapshot_files(dict(version='1.2.3', code=43, kernel='yumebox-kernel'))))
+
+    def test_kernel_rename_retains_original_asset_names(self):
+        old = dict(version='1.2.3', code=41, keys={}, targets=['a'])
+        current = merge_catalog(old, dict(old, code=42, kernel='yumebox-kernel'))
+        following = merge_catalog(current, dict(current, code=43))
+        for catalog, package, code in [(current, 'yumebox-mihomo-alpha', 41), (following, 'yumebox-kernel', 42)]:
+            retained, = catalog['retained']
+            names = snapshot_files(retained)
+            self.assertIn(f'{package}_1.2.3-r{code}_mips_24kc.ipk', names)
+            self.assertIn(f'{package}-1.2.3-r{code}-openwrt-25.12-aarch64_generic.apk', names)
 
     @patch.object(subprocess, 'check_output', return_value='project.version.name=1.0.9\n')
     def test_nightly_source(self, fetch):
@@ -176,18 +186,19 @@ class FeedTest(unittest.TestCase):
             script = Path('install.sh').read_text().replace('/etc/', './etc/').replace('/usr/libexec/', './libexec/')
             Path('install.sh').write_text(script, newline='\n')
             commands = {
-                'id': 'echo 0', 'fw4': ':', 'usign': 'echo abc', 'gzip': 'echo data',
+                'id': 'echo 0', 'fw4': ':', 'usign': 'echo abc', 'gzip': 'echo "Package: $KERNEL"',
                 'wget': 'echo test > "$3"',
                 'opkg': 'echo "$@" >> calls; [ "$1" != update ] || exit "$FAIL"',
-                'apk': 'echo "$@" >> calls; [ "$1" != update ] || exit "$FAIL"',
+                'apk': 'echo "$@" >> calls; [ "$1" != update ] || exit "$FAIL"; '
+                       'if [ "$1" = search ] && [ "$3" = "$KERNEL" ]; then echo "$KERNEL-1.2.3-r42"; fi',
             }
             for name, content in commands.items():
                 path = Path('bin') / name
                 path.write_text('#!/bin/sh\n' + content + '\n', newline='\n')
                 path.chmod(0o755)
 
-            def run(mode, failure=0):
-                env = dict(os.environ, FAIL=str(failure))
+            def run(mode, failure=0, kernel='yumebox-kernel'):
+                env = dict(os.environ, FAIL=str(failure), KERNEL=kernel)
                 return subprocess.run([SHELL, '-c', 'PATH=./bin:/usr/bin:/bin sh install.sh "$1"', 'test', mode],
                                       env=env, capture_output=True, text=True)
 
@@ -209,6 +220,16 @@ class FeedTest(unittest.TestCase):
                             else f'https://example.org/openwrt/openwrt-25.12-{arch}.adb')
                 self.assertEqual(conf.read_text(), expected + '\n')
                 self.assertIn(' '.join(PACKAGES), Path('calls').read_text().splitlines()[-1])
+            installer(root, 'https://example.org/openwrt/nightly', dict(VERSION, channel='nightly', quick=True))
+            script = Path('install.sh').read_text().replace('/etc/', './etc/').replace('/usr/libexec/', './libexec/')
+            Path('install.sh').write_text(script, newline='\n')
+            for release in ['24.10', '25.12']:
+                Path('etc/openwrt_release').write_text(f'DISTRIB_RELEASE={release}\nDISTRIB_ARCH=mips_24kc\n', newline='\n')
+                for kernel in ['yumebox-mihomo-alpha', 'yumebox-kernel']:
+                    self.assertEqual(run('--install', kernel=kernel).returncode, 0)
+                    call = Path('calls').read_text().splitlines()[-1].split()
+                    self.assertIn('yumebox', call)
+                    self.assertEqual('yumebox-kernel' in call, kernel == 'yumebox-kernel')
             Path('etc/openwrt_release').write_bytes(b'DISTRIB_RELEASE=SNAPSHOT\nDISTRIB_ARCH=mips_4kec\n')
             self.assertIn('Unsupported target', run('--check').stderr)
 
@@ -275,8 +296,8 @@ class FeedTest(unittest.TestCase):
             Path('update').write_text(src.read_text().replace('/etc/', './etc/'), newline='\n')
             for pm, conf, line, apply in [
                 ('opkg', 'etc/opkg/yumebox.conf', 'yumebox - 1.0.0-r1 - 1.0.0-r2', 'upgrade yumebox'),
-                ('apk', 'etc/apk/repositories.d/yumebox.list', 'yumebox-mihomo-alpha-1.0.0-r2 x86_64',
-                 'add --upgrade yumebox-mihomo-alpha'),
+                ('apk', 'etc/apk/repositories.d/yumebox.list', 'yumebox-kernel-1.0.0-r2 x86_64',
+                 'add --upgrade yumebox-kernel'),
             ]:
                 Path(conf).parent.mkdir(parents=True)
                 Path(conf).write_bytes(b'feed')

@@ -34,6 +34,6 @@ for dir in ../sdk-feeds/*/*/yumebox; do
   apk.static --keys-dir "$keydir/trusted" verify "$index"
   apk.static adbdump --format json "$index" |
     jq -e --arg arch "$arch" --arg branch "$branch" '(.packages | length) == 4 and
-      all(.packages[]; .arch == (if .name == "yumebox-mihomo-alpha" then $arch else "noarch" end)) and
+      all(.packages[]; .arch == (if .name == "yumebox-kernel" then $arch else "noarch" end)) and
       (."pkgname-spec" == ("${name}-${version}-" + $branch + "-${arch}.apk"))' >/dev/null
 done

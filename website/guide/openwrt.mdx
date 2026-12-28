@@ -10,10 +10,12 @@ icon: router
 
 | 包名 | 用途 |
 | --- | --- |
-| `yumebox-mihomo-alpha` | 唯一内核，含 gVisor 和 yq |
+| `yumebox-kernel` | Mihomo Alpha 内核（含 gVisor 和 yq）及配置覆写引擎 |
 | `yumebox` | procd 服务、配置校验和 HTTPS 订阅 |
 | `yumebox-dashboard` | 本地 Web 面板，路径为 `/yumebox/` |
 | `luci-app-yumebox` | LuCI 服务入口、上传和设置管理 |
+
+原 `yumebox-mihomo-alpha` 包已更名为 `yumebox-kernel`，内核程序路径不变。首次跨版本升级时请同时更新 `yumebox` 和内核包，保留现有配置。
 
 ## 软件源
 
