@@ -77,6 +77,9 @@ def package(site, asn, *, standalone=False):
     prefix = 'window.yumeboxAssets = ' + json.dumps(manifest, separators=(',', ':')) + '\n      '
     wasm, = site.glob('*.wasm')
     old = f'WebAssembly.instantiateStreaming(fetch("{wasm.name}"), go.importObject)'
+    if not standalone:
+        runtime = hashlib.sha256((site / 'wasm_exec.js').read_bytes()).hexdigest()[:12]
+        html = html.replace('src="wasm_exec.js"', f'src="wasm_exec.js?v={runtime}"')
     if html.count(old) != 1:
         raise ValueError('MyGo web loader changed')
     instances = (ROOT / 'scripts/web/instances.js').read_text(encoding='utf8').rstrip() + '\n      '
