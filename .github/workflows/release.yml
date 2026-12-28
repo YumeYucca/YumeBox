@@ -62,6 +62,7 @@ jobs:
       attestations: write
       id-token: write
     uses: ./.github/workflows/reusable-publish-release.yml
+    secrets: inherit
     with:
       version: ${{ needs.packages.outputs.version }}
 

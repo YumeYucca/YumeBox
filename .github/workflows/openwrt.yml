@@ -182,5 +182,6 @@ jobs:
     if: inputs.sign || (inputs.version && vars.PUBLISH_OPENWRT_REPO == 'true' && fromJSON(inputs.version).channel == 'stable')
     needs: [plan, openwrt-packages]
     uses: ./.github/workflows/openwrt-publish.yml
+    secrets: inherit
     with:
       version: ${{ needs.plan.outputs.version }}

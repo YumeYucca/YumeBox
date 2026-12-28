@@ -33,6 +33,7 @@ jobs:
   sign:
     needs: source
     uses: ./.github/workflows/openwrt-publish.yml
+    secrets: inherit
     with:
       version: ${{ needs.source.outputs.version }}
       source_run: ${{ needs.source.outputs.run }}

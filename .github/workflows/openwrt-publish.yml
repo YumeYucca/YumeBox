@@ -23,8 +23,11 @@ jobs:
       FEED_URL: https://update.yumebox.yumeyuka.moe/openwrt/${{ inputs.source_run && 'nightly' || 'stable' }}
     steps:
       - name: Check the release source
+        env:
+          SIGNING_READY: ${{ secrets.OPENWRT_USIGN_KEY != '' && secrets.OPENWRT_USIGN_PUB != '' && secrets.OPENWRT_APK_KEY != '' }}
         run: |
           [[ "$GITHUB_REPOSITORY" == YumeYucca/YumeBox && "$GITHUB_REF" == refs/heads/Moe ]]
+          [[ "$SIGNING_READY" == true ]] || { echo '::error::Missing OpenWrt signing environment secrets'; exit 1; }
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
