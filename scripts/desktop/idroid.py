@@ -29,9 +29,11 @@ def guest_script(script, timeout=600):
     ], check=True)
 
 
-def build_override(arch):
-    cpu = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
-    target = f'{cpu}-apple-darwin'
+def build_overrides(arches):
+    # A single Cargo process shares the host build scripts and limits concurrent
+    # compilation across both targets without starting competing iDroid guests.
+    cpus = {'amd64': 'x86_64', 'arm64': 'aarch64'}
+    targets = ' '.join(f'--target {cpus[arch]}-apple-darwin' for arch in arches)
     cargo_home = os.environ.get('YUME_IDROID_CARGO_HOME', '/work/workspace/desktop/build/idroid-cargo')
     offline = '--offline' if os.environ.get('YUME_IDROID_CARGO_OFFLINE') == '1' else ''
     guest_script(f'''
@@ -44,11 +46,17 @@ export MACOSX_DEPLOYMENT_TARGET="13.0"
 export SDKROOT="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
 command -v cargo >/dev/null
 command -v go >/dev/null
+if [[ '{offline}' == '--offline' ]]; then
+  export GOPROXY=off
+  for arch in {' '.join(arches)}; do
+    (cd /work/workspace/override/yaml && GOOS=darwin GOARCH="$arch" CGO_ENABLED=0 go list -mod=readonly -deps ./cmd/yaml >/dev/null)
+  done
+fi
 cargo build --release --locked {offline} --bin override \\
   --manifest-path /work/workspace/override/rust/Cargo.toml \\
-  --target {target} \\
+  {targets} \\
   --target-dir /work/workspace/desktop/build/override-tools
-''', timeout=1800)
+''', timeout=1800 * len(arches))
 
 
 def verify_bundle(app, arch, config):

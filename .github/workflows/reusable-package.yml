@@ -43,6 +43,16 @@ jobs:
         run: python3 scripts/version.py --ci --channel "$CHANNEL" --hash="$COMMIT" --date="$BUILD_DATE"
       - name: Check release names, channels and package manager manifests
         run: python3 scripts/release/test_release.py
+      - name: Check desktop helper staging and offline builds
+        run: python3 scripts/desktop/test_override_tools.py
+      - name: Check feed and router changes without launching the SDK
+        if: inputs.scope != 'all' && inputs.scope != 'desktop' && inputs.scope != 'pages'
+        run: |
+          node --test openwrt/tests/router.mjs
+          python3 openwrt/tests/feed.py
+      - name: Check PR build scripts
+        if: github.event_name == 'pull_request'
+        run: python3 -m compileall -q scripts
       - name: Preview the release and refuse published versions
         if: inputs.channel == 'stable'
         env:
@@ -92,7 +102,7 @@ jobs:
       full: ${{ inputs.channel == 'stable' || inputs.openwrt_full }}
 
   desktop:
-    if: inputs.scope == 'all' || inputs.scope == 'desktop'
+    if: contains(fromJSON('["all","desktop","desktop-only"]'), inputs.scope)
     needs: plan
     name: ${{ matrix.label }}
     permissions:
@@ -142,10 +152,27 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends squashfs-tools
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+      # Only unsigned, version-independent helpers are reusable. No partial restores.
+      - &override-cache
+        name: Restore compiled override and YAML helpers
+        id: helpers
+        if: inputs.channel != 'stable' && inputs.scope != 'macos'
+        uses: ./.github/actions/shared-cache
+        with:
+          path: |
+            desktop/build/override-tools/*/release/override
+            desktop/build/override-tools/*/release/profile-yaml
+            desktop/build/override-tools/*/release/override.exe
+            desktop/build/override-tools/*/release/profile-yaml.exe
+          key: override-v1-${{ env.TARGET }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('override/rust/Cargo.*', 'override/rust/build.rs', 'override/rust/src/**', 'override/yaml/**', 'scripts/desktop/override_tools.py', 'scripts/desktop/idroid.py', 'scripts/ci/idroid_darwin_toolchain.py', '.github/workflows/reusable-package.yml') }}
+      - &rust-toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        if: steps.helpers.outputs.cache-hit != 'true'
         with:
           toolchain: nightly-2026-12-27
       - name: Compile and package
+        env:
+          YUME_OVERRIDE_CACHE_HIT: ${{ steps.helpers.outputs.cache-hit }}
         run: python scripts/build.py ${{ matrix.target }}
       - name: Run desktop Go tests against the installed Linux payload
         if: matrix.target == 'linux-amd64'
@@ -225,7 +252,7 @@ jobs:
 
   macos:
     name: macOS
-    if: inputs.scope != 'android' && inputs.scope != 'pages'
+    if: contains(fromJSON('["all","desktop","desktop-only","macos"]'), inputs.scope)
     needs: plan
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 70
@@ -234,6 +261,7 @@ jobs:
     env:
       GOWORK: 'off'
       YUME_VERSION: ${{ needs.plan.outputs.version }}
+      TARGET: macos-universal
       YUME_IDROID_CARGO_HOME: /work/workspace/desktop/build/idroid-cargo
       YUME_IDROID_CARGO_OFFLINE: '1'
     steps:
@@ -245,9 +273,8 @@ jobs:
         with:
           go-version-file: desktop/go.mod
           cache: false
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
-        with:
-          toolchain: nightly-2026-12-27
+      - *override-cache
+      - *rust-toolchain
       - uses: ./.github/actions/shared-cache
         with:
           path: ${{ steps.go.outputs.GOMODCACHE }}
@@ -260,21 +287,21 @@ jobs:
           key: desktop-build-macos-linux-${{ steps.go.outputs.go-version }}-${{ hashFiles('desktop/go.mod', 'desktop/go.sum', 'scripts/desktop/alpha.py') }}
           restore-keys: desktop-build-macos-linux-${{ steps.go.outputs.go-version }}-
       - uses: ./.github/actions/shared-cache
+        if: steps.helpers.outputs.cache-hit != 'true'
         with:
           path: desktop/build/idroid-cargo
           key: idroid-cargo-${{ hashFiles('override/rust/Cargo.lock') }}
           restore-keys: idroid-cargo-
-      - name: Prefetch override crates for the iDroid guest
+      - name: Prefetch and check offline iDroid inputs before provisioning Xcode
+        if: steps.helpers.outputs.cache-hit != 'true'
         env:
           CARGO_HOME: ${{ github.workspace }}/desktop/build/idroid-cargo
-        run: python3 scripts/ci/idroid_darwin_toolchain.py fetch-cargo
-      - name: Prefetch YAML helper modules for the iDroid guest
-        working-directory: override/yaml
-        env:
           GOMODCACHE: ${{ github.workspace }}/desktop/build/idroid-gomod
-        run: go mod download
-      - name: Download Darwin Rust and Go for the iDroid guest
-        run: python3 scripts/ci/idroid_darwin_toolchain.py download "$RUNNER_TEMP/darwin-toolchain"
+        run: |
+          go -C override/yaml mod download
+          GOPROXY=off GOOS=darwin CGO_ENABLED=0 go -C override/yaml list -mod=readonly -deps ./cmd/yaml >/dev/null
+          python3 scripts/ci/idroid_darwin_toolchain.py fetch-cargo
+          python3 scripts/ci/idroid_darwin_toolchain.py download "$RUNNER_TEMP/darwin-toolchain"
       - name: Provision Xcode for the Swift network helper
         id: xcode
         uses: owngoal-dev/xcodebuild-linux-action-arm64@0e217dab9b4aa8656b2f12c4d65c9d89686805cb # v1.3.0
@@ -282,6 +309,7 @@ jobs:
           enable-network: 'false'
           toolchain-extras-asset: ''
       - name: Install Darwin toolchains into the iDroid guest
+        if: steps.helpers.outputs.cache-hit != 'true'
         run: sudo python3 scripts/ci/idroid_darwin_toolchain.py install "$RUNNER_TEMP/darwin-toolchain" "${{ steps.xcode.outputs.root }}"
       - name: Install macOS packaging tools
         run: |
@@ -297,6 +325,7 @@ jobs:
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Build, sign and verify Intel and Apple Silicon packages
         env:
+          YUME_OVERRIDE_CACHE_HIT: ${{ steps.helpers.outputs.cache-hit }}
           IDROID_ROOT: ${{ steps.xcode.outputs.root }}
           IDROID_RUNNER: ${{ steps.xcode.outputs.runner }}
           IDROID_IKERNEL: ${{ steps.xcode.outputs.ikernel }}

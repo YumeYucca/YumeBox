@@ -52,8 +52,8 @@ jobs:
           path: |
             ~/go/pkg/mod
             android/build/go-cache
-          key: android-go-1.27-${{ matrix.component }}-${{ hashFiles('android/kernel/adapters/mihomo/go.sum', 'override/yaml/go.sum', 'override/mihomo.json', 'android/kernel/patches/**', 'android/kernel.properties') }}
-          restore-keys: android-go-1.27-
+          key: android-go-1.27-${{ matrix.component }}-${{ hashFiles('android/kernel/adapters/mihomo/go.mod', 'android/kernel/adapters/mihomo/go.sum', 'override/yaml/go.mod', 'override/yaml/go.sum', 'override/mihomo.json', 'android/kernel/patches/**', 'android/kernel.properties') }}
+          restore-keys: android-go-1.27-${{ matrix.component }}-
       - name: Build Mihomo Alpha and PIE shells
         if: matrix.component == 'core'
         run: |

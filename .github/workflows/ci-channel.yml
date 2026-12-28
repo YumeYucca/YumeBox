@@ -36,7 +36,7 @@ jobs:
     if: >-
       !inputs.macos_only && github.repository == 'YumeYucca/YumeBox' &&
       contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref) &&
-      contains(fromJSON('["all","android","desktop"]'), needs.changes.outputs.scope)
+      contains(fromJSON('["all","android","desktop","desktop-only"]'), needs.changes.outputs.scope)
     uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
 
   packages:
@@ -130,7 +130,8 @@ jobs:
     if: >-
       !cancelled() && needs.packages.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.web.result) &&
-      !inputs.macos_only && github.repository == 'YumeYucca/YumeBox' &&
+      !inputs.macos_only && needs.changes.outputs.scope != 'checks' &&
+      github.repository == 'YumeYucca/YumeBox' &&
       contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref)
     runs-on: ubuntu-26.04
     timeout-minutes: 35

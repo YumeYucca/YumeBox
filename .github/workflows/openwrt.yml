@@ -71,8 +71,10 @@ jobs:
           path: |
             ${{ steps.go.outputs.GOMODCACHE }}
             ${{ steps.go.outputs.GOCACHE }}
-          key: openwrt-web-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
-          restore-keys: openwrt-web-${{ steps.go.outputs.go-version }}-
+          # The standalone Web job populates the same Go module and build caches.
+          key: pages-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
+          restore-keys: pages-${{ steps.go.outputs.go-version }}-
+          writer: ${{ !inputs.version }}
       - run: python3 scripts/build.py openwrt
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -102,7 +104,7 @@ jobs:
         id: core-cache
         with:
           path: openwrt/dist/bin/${{ matrix.goarch }}
-          key: openwrt-core-v1-${{ matrix.goarch }}-${{ hashFiles('desktop/go.mod', 'desktop/internal/override/*.go', 'desktop/cmd/yumebox-override/*.go', 'override/mihomo.json', 'scripts/build.py', 'scripts/desktop/alpha.py', 'scripts/ci/openwrt_targets.py', 'desktop/resources/licenses/Mihomo.txt') }}
+          key: openwrt-core-v2-${{ matrix.goarch }}-${{ hashFiles('desktop/go.mod', 'desktop/go.sum', 'desktop/internal/override/**', 'desktop/internal/model/**', 'desktop/internal/profile/**', 'desktop/cmd/yumebox-override/**', 'override/mihomo.json', 'override/yaml/**', 'scripts/build.py', 'scripts/desktop/alpha.py', 'scripts/ci/openwrt_targets.py', 'desktop/resources/licenses/Mihomo.txt') }}
       - uses: actions/setup-go@v7.1.0
         if: steps.core-cache.outputs.cache-hit != 'true'
         with:
@@ -136,7 +138,6 @@ jobs:
       ARTIFACTS_DIR: ${{ github.workspace }}/openwrt-sdk
       FEEDNAME: yumebox
       PACKAGES: ${{ needs.plan.outputs.packages }}
-      INDEX: '1'
       YUME_VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -168,9 +169,17 @@ jobs:
           sudo chown -R 1000:1000 "$ARTIFACTS_DIR" openwrt
           trap 'sudo chown -R "$(id -u):$(id -g)" "$ARTIFACTS_DIR" openwrt' EXIT
           docker run --rm --platform linux/amd64 --entrypoint /bin/bash \
-            --env FEEDNAME --env PACKAGES --env INDEX --env NO_SHFMT_CHECK \
+            --env FEEDNAME --env PACKAGES --env NO_SHFMT_CHECK \
             -v "$ARTIFACTS_DIR:/artifacts" -v "$PWD/openwrt:/feed" \
-            -v "$entrypoint:/sdk-entrypoint.sh:ro" "$SDK_IMAGE" /sdk-entrypoint.sh
+            -v "$entrypoint:/sdk-entrypoint.sh:ro" "$SDK_IMAGE" -ec '
+              # Keep upstream setup, feed installation and checks for every package.
+              BUILD=0 bash /sdk-entrypoint.sh
+              # LuCI requires yumebox and the dashboard. yumebox requires the core.
+              # One make invocation schedules the shared prerequisites together.
+              make BUILD_LOG=1 CONFIG_AUTOREMOVE=y -j "$(nproc)" package/luci-app-yumebox/compile
+              make CONFIG_SIGNED_PACKAGES= V=s package/index
+              mv bin /artifacts/
+            '
       - name: Check package versions and index before archiving
         run: python3 scripts/openwrt.py --bundle ${{ matrix.series }} ${{ matrix.arch }}
       - uses: ./.github/actions/upload-file

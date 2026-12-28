@@ -44,6 +44,15 @@ def targets(*, full=True):
                 yield dict(series=series, branch=branch, arch=arch, core=core)
 
 
+def build_matrix(*, full, pull_request):
+    rows = list(targets(full=full))
+    if pull_request and not full:
+        # Cover both package managers and both core architectures. Only release
+        # workflows need every Cortex variant of the same arm64 payload.
+        rows = [row for row in rows if row['arch'] in ('x86_64', 'aarch64_generic')]
+    return rows
+
+
 def bundle(target, version_name):
     return f"YumeBox-openwrt-{target['series']}-{target['arch']}-v{version_name}.tar.gz"
 
@@ -70,7 +79,8 @@ def feed_files(version):
 
 
 if __name__ == '__main__':
-    rows = list(targets(full=os.getenv('OPENWRT_FULL', 'true') == 'true'))
+    rows = build_matrix(full=os.getenv('OPENWRT_FULL', 'true') == 'true',
+                        pull_request=os.getenv('GITHUB_EVENT_NAME') == 'pull_request')
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as f:
         print('matrix=' + json.dumps({'include': rows}, separators=(',', ':')), file=f)
         print('cores=' + json.dumps(sorted({row['core'] for row in rows})), file=f)

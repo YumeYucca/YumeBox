@@ -22,30 +22,47 @@ def cargo_target(system, arch, host):
     return f'{cpu}-{platform}'
 
 
-def build(system, arch, output, host):
-    names = binary_names(system)
-    output = Path(output)
-    target = cargo_target(system, arch, host)
-    target_dir = alpha.ROOT / 'build/override-tools'
-    if system == 'darwin' and host[0] != 'darwin':
+def build_all(destinations, host):
+    cached = os.environ.get('YUME_OVERRIDE_CACHE_HIT') == 'true'
+    guest_arches = [arch for system, arch in destinations if system == 'darwin' and host[0] != 'darwin']
+    if guest_arches and not cached:
         if not os.environ.get('IDROID_RUNNER'):
             raise RuntimeError('Darwin override tools need a macOS host or the ARM64 Linux iDroid toolchain')
-        idroid.build_override(arch)
-        source = target_dir / target / 'release'
-    else:
-        env = dict(os.environ)
-        env.setdefault('CARGO_BUILD_JOBS', '2')
-        subprocess.run(['rustup', 'target', 'add', target], env=env, check=True)
-        subprocess.run(['cargo', 'build', '--release', '--locked', '--bin', 'override',
-                        '--manifest-path', alpha.ROOT.parent / 'override/rust/Cargo.toml',
-                        '--target', target, '--target-dir', target_dir], env=env, check=True)
-        source = target_dir / target / 'release'
+        idroid.build_overrides(guest_arches)
+    target_dir = alpha.ROOT / 'build/override-tools'
+    results = {}
+    for (system, arch), output in destinations.items():
+        target = cargo_target(system, arch, host)
+        if not cached and not (system == 'darwin' and arch in guest_arches):
+            compile_native(target, target_dir)
+        results[system, arch] = stage(target_dir / target / 'release', output, binary_names(system))
+    return results
+
+
+def compile_native(target, target_dir):
+    env = dict(os.environ)
+    env.setdefault('CARGO_BUILD_JOBS', '2')
+    subprocess.run(['rustup', 'target', 'add', target], env=env, check=True)
+    subprocess.run(['cargo', 'build', '--release', '--locked', '--bin', 'override',
+                    '--manifest-path', alpha.ROOT.parent / 'override/rust/Cargo.toml',
+                    '--target', target, '--target-dir', target_dir], env=env, check=True)
+
+
+def stage(source, output, names):
+    output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     for name in names:
+        binary = source / name
+        if binary.is_symlink() or not binary.is_file() or not binary.stat().st_size:
+            raise ValueError(f'Invalid override helper: {binary}')
         path = output / name
-        shutil.copy2(source / name, path)
+        shutil.copy2(binary, path)
         path.chmod(0o755)
     return tuple(output / name for name in names)
+
+
+def build(system, arch, output, host):
+    return build_all({(system, arch): output}, host)[system, arch]
 
 
 if __name__ == '__main__':

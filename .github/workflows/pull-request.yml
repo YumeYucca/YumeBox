@@ -29,8 +29,12 @@ jobs:
 
   packages:
     name: CI
-    needs: changes
-    if: needs.changes.outputs.scope != 'none'
+    # Let the existing Web build catch Go module and shared page failures first.
+    needs: [changes, dependencies, web]
+    if: >-
+      !cancelled() && needs.changes.result == 'success' && needs.dependencies.result == 'success' &&
+      needs.changes.outputs.scope != 'none' &&
+      (needs.web.result == 'success' || needs.web.result == 'skipped')
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: pr

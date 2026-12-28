@@ -1,5 +1,6 @@
 """Install the pinned Darwin Rust and Go toolchains into an iDroid guest root."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 from pathlib import Path
@@ -56,11 +57,11 @@ def download(url, checksum, dest):
 def fetch(directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    files = []
-    for url, checksum, name in (*RUST_ARCHIVES, GO_ARCHIVE):
-        files.append(download(url, checksum, directory / Path(url).name))
-        print(f'{name}: {files[-1].name}')
-    return files
+    archives = (*RUST_ARCHIVES, GO_ARCHIVE)
+    with ThreadPoolExecutor(max_workers=len(archives)) as pool:
+        downloads = [pool.submit(download, url, checksum, directory / Path(url).name)
+                     for url, checksum, _ in archives]
+        return [job.result() for job in downloads]
 
 
 def extract_installer(archive, work):

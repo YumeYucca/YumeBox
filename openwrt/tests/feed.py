@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
-from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_files, targets
+from ci.openwrt_targets import CORES, PACKAGES, build_matrix, bundle, feed_files, targets
 from openwrt import MACHINES, archive, assemble, check_core, installer, inventory
 from release.assets import release_files
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/release'))
@@ -179,6 +179,21 @@ class FeedTest(unittest.TestCase):
             Path('etc/openwrt_release').write_bytes(b'DISTRIB_RELEASE=SNAPSHOT\nDISTRIB_ARCH=mips_4kec\n')
             self.assertIn('Unsupported target', run('--check').stderr)
 
+    def test_luci_build_includes_every_feed_package(self):
+        # The SDK builds the LuCI target once, following its required dependencies.
+        root = Path(__file__).resolve().parents[1]
+        pending = ['luci-app-yumebox']
+        built = set()
+        while pending:
+            name = pending.pop()
+            built.add(name)
+            lines = (root / name / 'Makefile').read_text(encoding='utf8').splitlines()
+            for line in lines:
+                if line.strip().startswith(('DEPENDS:=', 'LUCI_DEPENDS:=')):
+                    deps = line.split(':=', 1)[1].split()
+                    pending.extend(pkg for pkg in PACKAGES if pkg not in built and '+' + pkg in deps)
+        self.assertEqual(built, set(PACKAGES))
+
     def test_matrix(self):
         pairs = {(r['series'], r['arch']) for r in ROWS}
         self.assertEqual(len(pairs), len(ROWS))
@@ -197,7 +212,13 @@ class FeedTest(unittest.TestCase):
             self.assertEqual(expected, actual)
         quick = {(series, arch) for series in ('24.10', '25.12') for arch in
                  ('x86_64', 'aarch64_generic', 'aarch64_cortex-a53', 'aarch64_cortex-a72', 'aarch64_cortex-a76')}
-        rows = list(targets(full=False))
+        for pr in (False, True):
+            self.assertEqual(build_matrix(full=True, pull_request=pr), ROWS)
+        sample = build_matrix(full=False, pull_request=True)
+        self.assertEqual(len(sample), 4)
+        self.assertEqual({(r['series'], r['core']) for r in sample},
+                         {(series, core) for series in ('24.10', '25.12') for core in ('amd64', 'arm64')})
+        rows = build_matrix(full=False, pull_request=False)
         self.assertEqual({(r['series'], r['arch']) for r in rows}, quick)
         self.assertEqual({r['core'] for r in rows}, {'amd64', 'arm64'})
         self.assertEqual({name for name in release_files(nightly, openwrt_full=False)

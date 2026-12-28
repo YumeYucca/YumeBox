@@ -21,7 +21,7 @@ from manifests import render
 from plan import check_stable_upgrade, report, verify_draft
 from version import ROOT, ci_version, resolve
 from yumebot import main as notify
-from ci.build_scope import build_scope
+from ci.build_scope import build_scope, classify
 
 
 EXPECTED_NIGHTLY_NOTES = (
@@ -185,10 +185,29 @@ class ReleaseTest(unittest.TestCase):
                 else:
                     verify_apk(path, v, 'release')
 
+    def test_build_scopes(self):
+        cases = [
+            (['download', 'docs/install.md'], 'none', 'none'),
+            (['scripts/release/openwrt_feed.py', 'openwrt/tests/feed.py'], 'checks', 'checks'),
+            (['scripts/desktop/idroid.py', 'openwrt/tests/router.mjs'], 'desktop-only', 'macos'),
+            (['desktop/packaging/darwin/Network.swift'], 'desktop-only', 'macos'),
+            (['scripts/desktop/appimage.py', 'scripts/desktop/idroid.py'], 'desktop-only', 'desktop-only'),
+            (['scripts/desktop/alpha.py'], 'desktop', 'desktop'),
+            (['scripts/desktop/idroid.py', 'webpage/main.go'], 'desktop', 'desktop'),
+            (['android/kernel.properties', 'scripts/desktop/native.py'], 'all', 'all'),
+            (['openwrt/tests/profile.sh'], 'pages', 'pages'),
+            (['android/data/assets/overrides/builtin/example.js'], 'all', 'all'),
+            (['scripts/build.py'], 'all', 'all'),
+        ]
+        for paths, push, pr in cases:
+            with self.subTest(paths=paths):
+                self.assertEqual(classify(paths), push)
+                self.assertEqual(classify(paths, pr=True), pr)
+
     def test_nightly_scopes(self):
         sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, env=os.environ.copy(), text=True).strip()
         v = ci_version('nightly', 123, sha, build_date=NIGHTLY_DATE)
-        for scope, total in [('android', 3), ('desktop', 102), ('pages', 84), ('all', 104)]:
+        for scope, total in [('android', 3), ('desktop-only', 19), ('desktop', 102), ('pages', 84), ('all', 104)]:
             with self.subTest(scope=scope), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
@@ -377,7 +396,11 @@ class RollingNightlyTest(unittest.TestCase):
             with patch.object(subprocess, 'run', return_value=diff):
                 return build_scope(event, pr if event == 'pull_request' else push)
 
-        with patch.object(nightly, 'find_release', return_value=None):
+        with patch.object(nightly, 'find_release', return_value=None) as find:
+            self.assertEqual(scope('scripts/release/openwrt_feed.py'), 'checks')
+            self.assertEqual(scope('scripts/desktop/idroid.py', 'pull_request'), 'macos')
+            find.assert_not_called()
+            self.assertEqual(scope('scripts/desktop/idroid.py'), 'all')
             self.assertEqual(scope('desktop/pages/router.go'), 'all')
             with self.assertRaisesRegex(ValueError, 'First Nightly'):
                 self.roll(1, 'pages')
@@ -404,6 +427,18 @@ class RollingNightlyTest(unittest.TestCase):
                 data = self.files.pop(name)
                 self.assertEqual(scope('desktop/pages/router.go'), 'all')
                 self.files[name] = data
+
+    def test_desktop_only_keeps_pages_feed_and_android(self):
+        self.roll(1, 'all')
+        before = nightly.managed_builds(self.release)
+        self.assertEqual(self.roll(2, 'desktop-only', openwrt_full=False), 'desktop')
+        after = nightly.managed_builds(self.release)
+        for group in ('pages', nightly.OPENWRT_EXTRA, 'android'):
+            self.assertEqual(after[group], before[group])
+        self.assertNotEqual(after['desktop'], before['desktop'])
+        self.assertTrue(nightly.ready_for_increment())
+        with self.assertRaises(ValueError):
+            release_files(ci_version('stable', 123), 'desktop-only')
 
     def test_fill_partial_nightly_and_repair_missing_assets(self):
         self.roll(1, 'all')

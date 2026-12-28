@@ -589,12 +589,13 @@ def main():
     config = app_config()
     arches = [TARGETS[target] for target in targets]
     geo.ensure(ROOT / 'build/geo')
+    destinations = {(system, arch): ROOT / 'build' / f'{system}-{arch}' for system, arch in arches}
+    helpers = override_tools.build_all(destinations, host)
     builds = {}
-    for system, arch in arches:
-        cached = ROOT / 'build' / f'{system}-{arch}'
+    for (system, arch), cached in destinations.items():
         entry = {
             'kernel': alpha.build(system, arch, cached, host=host),
-            'override': override_tools.build(system, arch, cached, host),
+            'override': helpers[(system, arch)],
         }
         if system == 'darwin':
             entry['network'] = build_network_helper(arch)

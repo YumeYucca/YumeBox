@@ -104,17 +104,17 @@ def download_targets(version, scope='all', *, openwrt_full=True):
     channel = version.get('channel', 'stable')
     if channel not in ('stable', 'nightly'):
         raise ValueError('Only release builds have a public inventory')
-    if scope != 'all' and (channel != 'nightly' or scope not in ('android', 'desktop', 'pages')):
+    if scope != 'all' and (channel != 'nightly' or scope not in ('android', 'desktop', 'desktop-only', 'pages')):
         raise ValueError(f'Invalid {channel} scope: {scope}')
     downloads = {}
     if scope in ('all', 'android'):
         downloads[apk_name(version)] = dict(platform='android', arch='arm64', format='apk')
-    if scope in ('all', 'desktop'):
+    if scope in ('all', 'desktop', 'desktop-only'):
         for target in DESKTOP:
             platform = target.split('-')[0]
             for _, name, arch, fmt in _desktop_packages(target, version):
                 downloads[name] = dict(platform=platform, arch=arch, format=fmt)
-    if scope != 'android':
+    if scope in ('all', 'desktop', 'pages'):
         downloads[web_name(version)] = dict(platform='web', arch='', format='zip')
         bundle_version = artifact_version(version)
         for row in targets(full=openwrt_full or channel == 'stable'):

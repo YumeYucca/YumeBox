@@ -10,7 +10,18 @@ ANDROID_FILES = {
     '.github/workflows/reusable-build-apk-only.yml',
     '.github/workflows/reusable-build-native-abi.yml',
 }
+CHECK_FILES = {
+    'openwrt/tests/feed.py',
+    'openwrt/tests/router.mjs',
+    'scripts/release/openwrt_feed.py',
+    'scripts/release/test_release.py',
+    'scripts/desktop/test_override_tools.py',
+}
+MACOS_FILES = {'scripts/ci/idroid_darwin_toolchain.py', 'scripts/desktop/idroid.py'}
 DESKTOP_FILES = {
+    'scripts/desktop/appimage.py',
+    'scripts/desktop/native.py',
+    'scripts/desktop/override_tools.py',
     '.github/workflows/reusable-distribution.yml',
     'scripts/release/publish_windows.py',
     'scripts/release/sign-linux.sh',
@@ -18,29 +29,39 @@ DESKTOP_FILES = {
 }
 
 
-def classify(paths):
+def classify(paths, *, pr=False):
     targets = set()
     for path in paths:
-        if path.startswith(('docs/', 'website/', 'analytics/')) or path.endswith('.md') or path == '.gitignore':
+        if (path.startswith(('docs/', 'website/', 'analytics/')) or path.endswith('.md')
+                or path in ('.gitignore', 'download')):
             continue
-        if path.startswith('android/data/assets/overrides/builtin/'):
+        if path in CHECK_FILES:
+            targets.add('checks')
+        elif path in MACOS_FILES or path.startswith('desktop/packaging/darwin/'):
+            targets.add('macos' if pr else 'desktop-only')
+        elif path in DESKTOP_FILES or path.startswith('desktop/packaging/'):
+            targets.add('desktop-only')
+        elif path.startswith('android/data/assets/overrides/builtin/'):
             targets.update(('android', 'desktop'))
         elif path.startswith(('android/', 'scripts/android/')) or path in ANDROID_FILES:
             targets.add('android')
         elif path.startswith(('openwrt/', 'webpage/', 'desktop/pages/', 'scripts/web/', '.github/workflows/openwrt')) or path in (
                 'go.mod', 'go.sum', 'scripts/dashboard.py', 'scripts/openwrt.py', 'scripts/ci/openwrt_targets.py'):
             targets.add('pages')
-        elif path.startswith(('desktop/', 'scripts/desktop/')) or path in DESKTOP_FILES:
+        elif path.startswith(('desktop/', 'scripts/desktop/')):
             targets.add('desktop')
         else:
             # Shared scripts, product.properties and unknown inputs can affect every build.
             return 'all'
-    # Desktop builds include the pages that share its Go packages.
-    if 'desktop' in targets:
-        targets.discard('pages')
+    # Every package plan also runs the release and feed checks.
     if len(targets) > 1:
+        targets.discard('checks')
+    if len(targets) <= 1:
+        return next(iter(targets), 'none')
+    if 'android' in targets:
         return 'all'
-    return next(iter(targets), 'none')
+    # Web and OpenWrt share a release group. All desktop installers form another.
+    return 'desktop' if targets & {'desktop', 'pages'} else 'desktop-only'
 
 
 def build_scope(event, payload):
@@ -58,8 +79,8 @@ def build_scope(event, payload):
     if diff.returncode:
         print('::warning::Cannot compare revisions, building all platforms')
         return 'all'
-    scope = classify(os.fsdecode(diff.stdout).split('\0')[:-1])
-    if (event == 'push' and scope not in ('all', 'none')
+    scope = classify(os.fsdecode(diff.stdout).split('\0')[:-1], pr=event == 'pull_request')
+    if (event == 'push' and scope not in ('all', 'none', 'checks')
             and os.environ.get('GITHUB_REPOSITORY') == 'YumeYucca/YumeBox'):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'release'))
         from nightly import ready_for_increment

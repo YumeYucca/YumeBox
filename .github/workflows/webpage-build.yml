@@ -50,10 +50,13 @@ jobs:
             ${{ steps.go.outputs.GOCACHE }}
           key: pages-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum', 'desktop/go.mod', 'desktop/go.sum') }}
           restore-keys: pages-${{ steps.go.outputs.go-version }}-
-      - name: Test shared Go pages on page-only builds
-        if: inputs.scope == 'pages'
+      - name: Check dashboard modules before starting PR packaging
+        if: github.event_name == 'pull_request'
+        run: GOOS=js GOARCH=wasm go list -mod=readonly -deps -tags=yumebox_assets,nethttpomithttp2 ./webpage ./openwrt >/dev/null
+      - name: Test shared Go pages
+        if: inputs.scope == 'pages' || github.event_name == 'pull_request'
         working-directory: desktop
-        run: go test ./pages
+        run: go test -mod=readonly ./pages
       - name: Test the Web dashboard controller
         run: node --test scripts/web/*.test.mjs
       - run: python3 scripts/build.py webpage
