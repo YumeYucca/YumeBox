@@ -15,7 +15,21 @@ from version import artifact_version
 
 REPO = 'YumeYucca/YumeBox'
 CATALOG = Path('gateway/catalogs/openwrt-nightly.json')
-PREFIX = 'wrt-feed-'
+
+
+def asset_name(name, code):
+    # SDK package names already contain the revision and platform.
+    if name.endswith(('.apk', '.ipk')):
+        return name
+    if name.endswith('.adb'):
+        target = name.removeprefix('openwrt-').removesuffix('.adb')
+        return f'OpenWrt-{target}-{code}.adb'
+    return f'OpenWrt-{code}-{name}'
+
+
+def snapshot_files(manifest):
+    version = dict(base=manifest['version'], code=manifest['code'])
+    return {asset_name(name, version['code']) for name in feed_files(version)}
 
 
 def source_version(run, artifacts, current_run):
@@ -92,15 +106,17 @@ def publish(version, run_id):
     remote = nightly.assets(release['id'])
     code = version['code']
     if previous and previous['code'] == code:
-        nightly.verify(remote, {f'{PREFIX}{code}-{k}': v['sha256'] for k, v in previous['assets'].items()})
+        nightly.verify(remote, {asset_name(k, code): v['sha256'] for k, v in previous['assets'].items()})
         print('This feed is already published')
         return
     catalog = dict(manifest, tag=NIGHTLY_TAG, run=run_id, packages={}, assets={})
+    if previous:
+        catalog['retained'] = dict(version=previous['version'], code=previous['code'])
     stage = Path('upload')
     stage.mkdir()
     expected = {}
     for path in sorted(public.iterdir()):
-        name = f'{PREFIX}{code}-{path.name}'
+        name = asset_name(path.name, code)
         sha = digest(path)
         expected[name] = sha
         catalog['assets'][path.name] = dict(size=path.stat().st_size, sha256=sha,
@@ -114,11 +130,11 @@ def publish(version, run_id):
     nightly.verify(nightly.assets(release['id']), expected)
     commit_catalog(catalog)
     # Keep the preceding snapshot available through the gateway cache transition.
-    if previous:
-        for name, asset in remote.items():
-            match = re.fullmatch(r'wrt-feed-(\d+)-[A-Za-z0-9_.+-]+', name)
-            if match and int(match[1]) < previous['code']:
-                nightly.delete(asset)
+    if previous and (retired := previous.get('retained')) and retired['code'] < previous['code']:
+        if not re.fullmatch(r'\d+\.\d+\.\d+', retired['version']):
+            raise ValueError('Invalid retained feed version')
+        for name in sorted(snapshot_files(retired) & remote.keys()):
+            nightly.delete(remote[name])
 
 
 def main():

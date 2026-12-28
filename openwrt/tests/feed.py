@@ -18,7 +18,7 @@ from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_files, targets
 from openwrt import MACHINES, archive, assemble, check_core, installer, inventory
 from release.assets import release_files
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/release'))
-from openwrt_feed import check_update, source_version
+from openwrt_feed import asset_name, check_update, snapshot_files, source_version
 
 VERSION = dict(base='1.2.3', name='1.2.3', code=42)
 ROWS = list(targets())
@@ -30,6 +30,16 @@ if not SHELL and sys.platform == 'win32' and shutil.which('git'):
 
 
 class FeedTest(unittest.TestCase):
+    def test_feed_asset_names(self):
+        self.assertEqual(asset_name('openwrt-25.12-aarch64_cortex-a53.adb', 9131),
+                         'OpenWrt-25.12-aarch64_cortex-a53-9131.adb')
+        self.assertEqual(asset_name('SNAPSHOT-x86_64.adb', 9131), 'OpenWrt-SNAPSHOT-x86_64-9131.adb')
+        self.assertEqual(asset_name('Packages.gz', 9131), 'OpenWrt-9131-Packages.gz')
+        names = snapshot_files(dict(version='1.2.3', code=42))
+        self.assertEqual(len(names), len(list(feed_files(VERSION))))
+        self.assertTrue(all(name in names for name in feed_files(VERSION) if name.endswith(('.ipk', '.apk'))))
+        self.assertTrue(names.isdisjoint(snapshot_files(dict(version='1.2.3', code=43))))
+
     def test_nightly_source(self):
         repo = dict(full_name='YumeYucca/YumeBox')
         run = dict(id=12, head_repository=repo, repository=repo, head_branch='Moe',
