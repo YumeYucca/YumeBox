@@ -481,6 +481,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.files = {}
         self.tag = ''
         self.fail_swap = False
+        self.workflow_trees = {}
         self.enterContext(patch.object(nightly, 'find_release', lambda: self.release.copy()))
         self.enterContext(patch.object(nightly, 'api', self.api))
         self.enterContext(patch.object(nightly, 'upload', self.upload))
@@ -497,6 +498,10 @@ class RollingNightlyTest(unittest.TestCase):
             self.files[path.name] = path.read_bytes()
 
     def api(self, path, method='GET', **fields):
+        if path == 'contents/.github' or path.startswith('contents/.github?ref='):
+            self.assertEqual(method, 'GET')
+            ref = path.partition('?ref=')[2]
+            return [dict(name='workflows', type='dir', sha=self.workflow_trees.get(ref, 'current'))]
         if path.startswith('releases/assets/'):
             name = path.split('/')[-1]
             if method == 'DELETE':
@@ -535,6 +540,8 @@ class RollingNightlyTest(unittest.TestCase):
             checksums(folder, names, folder / 'SHA256SUMS')
             notify = nightly.publish(folder, v, scope, commit, 'owner/repo', openwrt_full=openwrt_full,
                                      website_catalog=website_catalog)
+        if notify is None:
+            return None
         pending = nightly.managed_builds(self.release).get('pending_cleanup', {}).get('remove', {})
         expected = {name: hashlib.sha256(data).hexdigest() for name, data in self.files.items()
                     if name != 'SHA256SUMS' and name not in pending}
@@ -551,6 +558,58 @@ class RollingNightlyTest(unittest.TestCase):
             package, = json.loads(self.files['latest.json'])['packages']
             self.assertEqual(expected[package['fileName']], package['sha256'])
         return notify
+
+    def test_stale_workflows_skip_before_any_release_mutations(self):
+        self.roll(1, 'all')
+        previous = self.release.copy(), self.files.copy(), self.tag
+        self.workflow_trees['00000002' + '0' * 32] = 'old'
+        with tempfile.TemporaryDirectory() as tmp, patch.object(nightly, 'reconcile') as reconcile, \
+                patch.object(nightly, 'upload') as upload:
+            catalog = Path(tmp) / 'catalog.json'
+            self.assertIsNone(self.roll(2, 'all', website_catalog=catalog))
+            self.assertFalse(catalog.exists())
+            reconcile.assert_not_called()
+            upload.assert_not_called()
+        self.assertEqual((self.release, self.files, self.tag), previous)
+        self.assertEqual(self.roll(3, 'all'), 'all')
+        self.assertEqual(self.tag, '00000003' + '0' * 32)
+        self.assertEqual(self.release['target_commitish'], self.tag)
+
+    def test_check_workflows_of_actual_tag_target_for_late_builds(self):
+        self.roll(1, 'all')
+        self.roll(3, 'android')
+        current = self.tag
+        self.workflow_trees['00000002' + '0' * 32] = 'old'
+        self.assertEqual(self.roll(2, 'desktop-only'), 'desktop')
+        self.assertEqual(self.tag, current)
+        self.workflow_trees[current] = 'old'
+        self.assertIsNone(self.roll(2, 'pages'))
+        self.assertEqual(nightly.managed_builds(self.release)['pages']['sha'][:8], '00000001')
+
+    def test_workflow_change_during_upload_discards_staged_assets(self):
+        self.roll(1, 'all')
+        previous = self.release.copy(), self.files.copy(), self.tag
+        with patch.object(nightly, 'workflows_current', side_effect=[True, False]), \
+                patch.object(nightly, 'rename') as rename:
+            self.assertIsNone(self.roll(2, 'android'))
+            rename.assert_not_called()
+        self.assertEqual((self.release, self.files, self.tag), previous)
+
+    def test_stale_workflows_do_not_create_a_first_draft(self):
+        self.workflow_trees['00000001' + '0' * 32] = 'old'
+        with patch.object(nightly, 'find_release', return_value=None), \
+                patch.object(nightly, 'assets') as assets:
+            self.assertIsNone(self.roll(1, 'all'))
+            assets.assert_not_called()
+
+    def test_workflow_metadata_errors_are_not_skipped(self):
+        with patch.object(nightly, 'api', return_value=[]):
+            with self.assertRaisesRegex(ValueError, 'Cannot verify'):
+                self.roll(1, 'all')
+        with patch.object(nightly, 'api', side_effect=subprocess.CalledProcessError(1, 'gh')):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.roll(1, 'all')
+        self.assertFalse(self.files)
 
     @patch.dict(os.environ, GITHUB_REPOSITORY='YumeYucca/YumeBox')
     def test_nightly_scope_requires_complete_downloads(self):

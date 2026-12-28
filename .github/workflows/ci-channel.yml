@@ -136,6 +136,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     outputs:
+      published: ${{ steps.publish.outputs.published }}
       notify_scope: ${{ steps.publish.outputs.notify_scope }}
     permissions:
       contents: write
@@ -172,12 +173,13 @@ jobs:
           DOWNLOAD_CATALOG_PATH: download-catalog.json
         run: python3 scripts/release/nightly.py
       - uses: ./.github/actions/publish-download-catalog
-        if: vars.DOWNLOAD_CATALOG_REPO != ''
+        if: steps.publish.outputs.published == 'true' && vars.DOWNLOAD_CATALOG_REPO != ''
         with:
           repository: ${{ vars.DOWNLOAD_CATALOG_REPO }}
           deploy-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
           manifest: download-catalog.json
       - name: Verify public catalog and remove superseded downloads
+        if: steps.publish.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           DOWNLOAD_CATALOG_PATH: download-catalog.json
@@ -186,6 +188,7 @@ jobs:
   openwrt-feed:
     needs: [changes, release]
     if: >-
+      needs.release.outputs.published == 'true' &&
       github.ref == 'refs/heads/Moe' && vars.PUBLISH_OPENWRT_NIGHTLY == 'true' &&
       contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope)
     permissions:

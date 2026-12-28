@@ -252,6 +252,33 @@ def notes(builds):
     return f'{NIGHTLY_NOTES}\n\n{MARKER}{records} -->'
 
 
+def release_target(builds):
+    # A slower build can supply one platform while another already has a newer commit.
+    return max((builds[group] for group in PLATFORMS if group in builds),
+               key=lambda build: build['code'])['sha']
+
+
+def workflows_current(commit):
+    # GitHub checks workflow changes on both the release target and the tag.
+    # Compare tree IDs, not branch tips: unrelated pushes must not block a release.
+    def tree(path):
+        for entry in api(path):
+            if entry['name'] == 'workflows' and entry['type'] == 'dir' and entry['sha']:
+                return entry['sha']
+        raise ValueError('Cannot verify the .github/workflows tree for Nightly')
+
+    return tree(f'contents/.github?ref={commit}') == tree('contents/.github')
+
+
+def skip_publication(target):
+    message = (f'Nightly publication skipped: .github/workflows at {target} differs from the '
+               'default branch. Run Nightly on the latest revision instead of retrying the old run.')
+    print('::warning::' + message)
+    if summary := os.getenv('GITHUB_STEP_SUMMARY'):
+        with open(summary, 'a', encoding='utf8') as output:
+            print(message, file=output)
+
+
 def stage(folder, release_id, changed, expected, sums):
     packages = {name: sha for build in changed.values() for name, sha in build['files'].items()
                 if name not in POINTERS}
@@ -280,20 +307,26 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
     if hashes.keys() != set(names):
         raise ValueError('Unexpected Nightly checksum inventory')
     release = find_release()
-    if not release:
-        if scope != 'all':
-            raise ValueError('First Nightly requires all platforms')
-        release = api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
-                      prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
-    builds = managed_builds(release)
+    if not release and scope != 'all':
+        raise ValueError('First Nightly requires all platforms')
+    builds = managed_builds(release) if release else {}
     if scope != 'all' and (release['draft'] or not complete(builds)):
         raise ValueError('Nightly inventory changed; rerun with all platforms')
+    changed = select(builds, version, scope, commit, hashes, openwrt_full=openwrt_full)
+    target = release_target({**builds, **changed})
+    # Check before creating a draft or reconciling assets (which can rename/delete files).
+    if not workflows_current(target):
+        skip_publication(target)
+        return None
+    if not release:
+        release = api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
+                      prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
+        builds = managed_builds(release)
     release_id = release['id']
     original, old_sums = inventory(builds)
     remote = assets(release_id)
     keep = builds.get('pending_cleanup', {}).get('remove', {})
     before = reconcile(remote, original, allow_missing=scope == 'all', keep=keep)
-    changed = select(builds, version, scope, commit, hashes, openwrt_full=openwrt_full)
     if 'android' in changed and 'android' in builds:
         previous = builds['android']
         apk = {name: sha for name, sha in previous['files'].items() if name.endswith('.apk') and name in before}
@@ -324,7 +357,9 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
         upload([folder / name for name in missing])
         verify(assets(release_id), {name: expected[name] for name in missing})
         before.update((name, expected[name]) for name in missing)
-    finish_release(folder, release, builds, changed, before, remote, repo, website_catalog, migrate)
+    if not finish_release(folder, release, builds, changed, before, remote, repo, website_catalog, migrate):
+        skip_publication(target)
+        return None
     # Recover notifications on a failed job retry, never on a later run of the same commit.
     notify = {group for group, build in builds.items() if group in ('android', 'desktop')
               and build['run'] == os.environ['GITHUB_RUN_ID']
@@ -338,17 +373,23 @@ def finish_release(folder, release, builds, changed, before, remote, repo, websi
     keep = builds.get('pending_cleanup', {}).get('remove', {})
     if refresh:
         keep = remote.keys() - METADATA
-    newest = max((builds[group] for group in PLATFORMS if group in builds), key=lambda build: build['code'])
+    target = release_target(builds)
     if changed or migrate:
         try:
             staged = stage(folder, release_id, changed, expected, sums)
+            # Large uploads can take minutes. Recheck before switching the live manifests.
+            if not refresh and not workflows_current(target):
+                if api(f'releases/{release_id}')['body'] != body:
+                    raise ValueError('Nightly changed during upload')
+                reconcile(assets(release_id), before, keep=keep)
+                return False
             for name, asset in staged.items():
                 if name in before:
                     rename(remote[name], name + '.previous')
                 rename(asset, name)
             verify(assets(release_id), expected)
             updated = api(f'releases/{release_id}', 'PATCH', body=notes(builds), draft=False,
-                          prerelease=True, make_latest='false', target_commitish=newest['sha'])
+                          prerelease=True, make_latest='false', target_commitish=target)
             if (updated['draft'] or not updated['prerelease'] or updated['tag_name'] != NIGHTLY_TAG
                     or updated['body'] == body):
                 raise ValueError('Nightly must be a published pre-release with the updated inventory')
@@ -358,8 +399,8 @@ def finish_release(folder, release, builds, changed, before, remote, repo, websi
             if current['body'] == body:
                 reconcile(assets(release_id), before, keep=keep)
             raise
-    if not refresh and api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != newest['sha']:
-        api(f'git/refs/tags/{NIGHTLY_TAG}', 'PATCH', sha=newest['sha'], force=True)
+    if not refresh and api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != target:
+        api(f'git/refs/tags/{NIGHTLY_TAG}', 'PATCH', sha=target, force=True)
     for group, name in MANIFESTS.items():
         if name not in expected:
             continue
@@ -374,6 +415,7 @@ def finish_release(folder, release, builds, changed, before, remote, repo, websi
     if website_catalog is not None:
         catalog = public_catalog(repo, builds, published)
         website_catalog.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
+    return True
 
 
 def public_catalog(repo, builds, published):
@@ -456,4 +498,5 @@ if __name__ == '__main__':
                     openwrt_full=os.getenv('OPENWRT_FULL', 'true') == 'true',
                     website_catalog=Path(catalog) if catalog else None)
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as output:
-        print(f'notify_scope={scope}', file=output)
+        print(f'published={"true" if scope is not None else "false"}', file=output)
+        print(f'notify_scope={scope or ""}', file=output)
