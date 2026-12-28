@@ -41,7 +41,8 @@ var (
 // backing bytes and never point at live or paused rows (Compare writes rates).
 // The ID index doubles as the uniqueness check for the UI's selection keys.
 type connectionCache struct {
-	rows map[string]*cachedConnection
+	rows    map[string]*cachedConnection
+	ordered []*cachedConnection // cached prefix in wire order
 }
 
 type cachedConnection struct {
@@ -215,7 +216,6 @@ func (c *connectionCache) readRows(dec *jsontext.Decoder, previous *connectionCa
 	}
 	hint := min(4096, max(n+n/8, int(length/512)))
 	rows := make([]connection.Record, 0, hint)
-	c.rows = make(map[string]*cachedConnection, hint)
 	// Hold at most 4 MiB of wire bytes and 8192 decoded rows. Larger
 	// responses still render completely, up to the existing request limit.
 	budget := 4 << 20
@@ -227,7 +227,20 @@ func (c *connectionCache) readRows(dec *jsontext.Decoder, previous *connectionCa
 			return nil, err
 		}
 		rows = append(rows, connection.Record{})
-		dst := &rows[len(rows)-1]
+		i := len(rows) - 1
+		dst := &rows[i]
+		// The ordered prefix is already unique. Reuse the entire index if
+		// every row still matches, and build a new one only on divergence.
+		if c.rows == nil && previous != nil && i < len(previous.ordered) {
+			entry := previous.ordered[i]
+			if len(raw) <= budget && len(entry.wire) <= budget && entry.reuse(raw, dst) {
+				budget -= len(entry.wire)
+				continue
+			}
+		}
+		if c.rows == nil {
+			c.indexPrefix(previous, i, hint)
+		}
 		entry := previous.find(raw)
 		if entry == nil || !entry.reuse(raw, dst) {
 			// ReadValue has already checked the JSON syntax.
@@ -241,7 +254,7 @@ func (c *connectionCache) readRows(dec *jsontext.Decoder, previous *connectionCa
 		if _, exists := c.rows[dst.ID]; exists || dst.ID == "" {
 			return nil, errInvalidID
 		}
-		if len(rows) <= 8192 && len(raw) <= budget && (entry == nil || len(entry.wire) <= budget) {
+		if i < 8192 && len(raw) <= budget && (entry == nil || len(entry.wire) <= budget) {
 			if entry == nil {
 				entry = &cachedConnection{record: *dst, wire: bytes.Clone(raw)}
 				entry.locateCounters(&shape, &buf)
@@ -251,7 +264,28 @@ func (c *connectionCache) readRows(dec *jsontext.Decoder, previous *connectionCa
 			entry = nil
 		}
 		c.rows[dst.ID] = entry
+		if entry != nil && len(c.ordered) == i {
+			c.ordered = append(c.ordered, entry)
+		}
 	}
 	_, err = dec.ReadToken()
+	if err == nil && c.rows == nil && previous != nil {
+		if len(rows) == len(previous.rows) {
+			*c = *previous
+		} else if len(rows) != 0 {
+			c.indexPrefix(previous, len(rows), len(rows))
+		}
+	}
 	return rows, err
+}
+
+func (c *connectionCache) indexPrefix(previous *connectionCache, n, hint int) {
+	c.rows = make(map[string]*cachedConnection, hint)
+	c.ordered = make([]*cachedConnection, 0, hint)
+	if n != 0 {
+		c.ordered = append(c.ordered, previous.ordered[:n]...)
+		for _, entry := range c.ordered {
+			c.rows[entry.record.ID] = entry
+		}
+	}
 }

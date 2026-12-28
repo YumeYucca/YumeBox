@@ -1,5 +1,6 @@
 """Package the browser dashboards without putting optional assets on the startup path."""
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -16,12 +17,18 @@ SCENES = {'regions/' + theme + code + '.webp' for theme in ('', 'night/')
           for code in ('jp', 'hk', 'sg', 'tw', 'kr', 'gb', 'de', 'us-ny')}
 
 LOADER = """async function instantiate(url) {
-        let response = await fetch(url)
-        if (!response.ok) throw new Error('WASM HTTP ' + response.status)
-        if (WebAssembly.instantiateStreaming && response.body) {
-          // Some uhttpd versions serve .wasm as application/octet-stream.
-          if (response.headers.get('Content-Type') !== 'application/wasm')
-            response = new Response(response.body, {headers: {'Content-Type':'application/wasm'}})
+        const file = await fetch(url)
+        if (!file.ok) throw new Error('WASM HTTP ' + file.status)
+        // Fetch already decodes Content-Encoding. Plain static servers such
+        // as uhttpd send the gzip file itself, with no encoding header.
+        let body = file.body
+        if (file.headers.get('Content-Encoding') !== 'gzip') {
+          if (!window.DecompressionStream)
+            throw new Error('This dashboard needs a browser with gzip DecompressionStream support')
+          body = body.pipeThrough(new DecompressionStream('gzip'))
+        }
+        const response = new Response(body, {headers: {'Content-Type':'application/wasm'}})
+        if (WebAssembly.instantiateStreaming) {
           return WebAssembly.instantiateStreaming(response, go.importObject)
         }
         return WebAssembly.instantiate(await response.arrayBuffer(), go.importObject)
@@ -38,11 +45,12 @@ def version_label(version):
 
 def validate(site):
     html = (site / 'index.html').read_text(encoding='utf8')
-    wasm, = site.glob('*.wasm')
-    binary = wasm.read_bytes()
+    wasm, = site.glob('*.wasm.gz')
+    with gzip.open(wasm, 'rb') as stream:
+        binary = stream.read()
     if version_label(current()).encode() not in binary:
         raise ValueError('Dashboard version does not match this build')
-    if (wasm.name not in html or hashlib.sha256(binary).hexdigest()[:12] != wasm.name.split('.')[-2]
+    if (f'instantiate("{wasm.name}")' not in html or hashlib.sha256(binary).hexdigest()[:12] != wasm.stem.split('.')[-2]
             or 'instantiateStreaming(response' not in html or 'window.yumeboxDrawInstances =' not in html):
         raise ValueError('Invalid WASM loader or digest')
     manifest = json.loads(html.split('window.yumeboxAssets = ', 1)[1].split('\n', 1)[0])
@@ -83,7 +91,16 @@ def package(site, *, standalone=False):
     instances = (ROOT / 'scripts/web/instances.js').read_text(encoding='utf8').rstrip() + '\n      '
     if standalone:
         instances += (ROOT / 'webpage/controller.js').read_text(encoding='utf8').rstrip() + '\n      '
-    html = html.replace(old, instances + prefix + LOADER + f'\n      instantiate("{wasm.name}")')
+    # Keep MyGo's digest of the uncompressed module. Ship only one copy;
+    # the router need not compress responses or store the expanded binary.
+    packed = wasm.with_suffix('.wasm.gz')
+    with wasm.open('rb') as src, packed.open('wb') as out:
+        with gzip.GzipFile(filename='', fileobj=out, mode='wb', mtime=0, compresslevel=9) as dst:
+            shutil.copyfileobj(src, dst)
+    print(f'WASM: {wasm.stat().st_size:,} bytes, {packed.stat().st_size:,} bytes gzip')
+    wasm.unlink()
+    html = html.replace('<head>', f'<head>\n    <link rel="preload" href="{packed.name}" as="fetch" crossorigin>')
+    html = html.replace(old, instances + prefix + LOADER + f'\n      instantiate("{packed.name}")')
     index.write_text(html, encoding='utf8', newline='\n')
     validate(site)
 
@@ -212,7 +229,8 @@ func glVertexAttribPointer(''',
 def build(target):
     version = current()
     env = os.environ.copy()
-    env['GOFLAGS'] = (env.get('GOFLAGS', '') + ' -tags=yumebox_assets').strip()
+    # Browser Fetch negotiates HTTP/2; the Go socket implementation is unused.
+    env['GOFLAGS'] = (env.get('GOFLAGS', '') + ' -tags=yumebox_assets,nethttpomithttp2').strip()
     # MyGo's web target omits the native package metadata from the WASM binary.
     label = version_label(version)
     flags = f"-X 'github.com/YumeYucca/YumeBox/desktop/pages.buildVersion={label}'"

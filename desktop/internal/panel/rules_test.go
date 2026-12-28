@@ -93,6 +93,29 @@ func TestFilterRulesRetainsOriginalIdentity(t *testing.T) {
 	}
 }
 
+func TestFilterRulesKeepsPriorViewsAndSignals(t *testing.T) {
+	rules := make([]controller.Rule, 130)
+	for i := range rules {
+		rules[i] = controller.Rule{Type: "DOMAIN", Payload: "K.example", Proxy: "DIRECT"}
+	}
+	all := RuleRows(rules)
+	signal := all[64].EnabledSignal()
+	signal.Set(false)
+	prior := FilterRules(all, "domain k.example direct", RuleOrder{Column: RuleTarget, Desc: true})
+	reordered := FilterRules(all, "k.example", RuleOrder{Column: RuleNumber, Desc: true})
+	if !slices.Equal(prior, all) || len(reordered) != len(all) {
+		t.Fatal("filtering changed a prior view, lost rows, or reordered equal keys")
+	}
+	for i, row := range reordered {
+		if row != all[len(all)-1-i] {
+			t.Fatalf("sorted row %d lost its original identity", i)
+		}
+	}
+	if reordered[len(all)-1-64].EnabledSignal().Get() {
+		t.Fatal("sorting lost the rule's live switch state")
+	}
+}
+
 func TestRuleSetRowsKeepZeroCountAndSearchableSource(t *testing.T) {
 	style := Style{Tr: func(key string) string {
 		if key == "本地文件" {

@@ -149,14 +149,14 @@ createServer((req, res) => {
   if (pathname === '/panel') {
     return res.end(html.replace('<head>', '<head><script>(' + fixture.toString() + ')()</script>'))
   }
-  if (!/^\/(?:icon\.png|wasm_exec\.js|yumebox-(?:web|openwrt)\.[a-f0-9]+\.wasm|assets\/[a-f0-9]+\.(?:bin|webp))$/.test(pathname)) {
+  if (!/^\/(?:icon\.png|wasm_exec\.js|yumebox-(?:web|openwrt)\.[a-f0-9]+\.wasm\.gz|assets\/[a-f0-9]+\.webp)$/.test(pathname)) {
     res.writeHead(404)
     return res.end()
   }
   try {
     const file = readFileSync(new URL(pathname.slice(1), site))
     res.setHeader('Content-Type', pathname.endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
-    if (pathname.endsWith('.wasm') || pathname.startsWith('/assets/')) {
+    if (pathname.endsWith('.wasm.gz') || pathname.startsWith('/assets/')) {
       res.setHeader('Cache-Control', 'max-age=86400, immutable')
     }
     res.end(file)

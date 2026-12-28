@@ -123,17 +123,25 @@ func (c *Record) appendSearchText(dst []byte) []byte {
 // controller snapshot, including a paused view of that snapshot.
 func View(records []Record, query string, order Order) []*Record {
 	term := search.New(query)
-	var text []byte
-	rows := make([]*Record, 0, len(records))
-	for i := range records {
-		c := &records[i]
-		if !term.Empty() {
+	rows := []*Record{}
+	if term.Empty() {
+		rows = make([]*Record, len(records))
+		for i := range records {
+			rows[i] = &records[i]
+		}
+	} else {
+		var scratch [256]byte
+		text := scratch[:0]
+		for i := range records {
+			c := &records[i]
 			text = c.appendSearchText(text[:0])
-			if !term.Match(text) {
-				continue
+			if term.Match(text) {
+				if len(rows) == 0 {
+					rows = make([]*Record, 0, len(records)-i)
+				}
+				rows = append(rows, c)
 			}
 		}
-		rows = append(rows, c)
 	}
 	slices.SortFunc(rows, func(a, b *Record) int {
 		var n int
