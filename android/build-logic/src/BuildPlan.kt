@@ -44,7 +44,7 @@ data class BuildPlan(
         buildList {
                 add(outputPrefix)
                 add("android")
-                if (abi != "arm64-v8a") add(abi)
+                add(if (abi == "arm64-v8a") "arm64" else abi)
                 outputChannel?.let(::add)
                 outputTail?.let(::add)
             }

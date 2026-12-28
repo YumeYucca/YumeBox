@@ -41,15 +41,28 @@ class FeedTest(unittest.TestCase):
         self.assertTrue(all(name in names for name in feed_files(VERSION) if name.endswith(('.ipk', '.apk'))))
         self.assertTrue(names.isdisjoint(snapshot_files(dict(version='1.2.3', code=43))))
 
-    def test_nightly_source(self):
+    @patch.object(subprocess, 'check_output', return_value='project.version.name=1.0.9\n')
+    def test_nightly_source(self, fetch):
         repo = dict(full_name='YumeYucca/YumeBox')
-        run = dict(id=12, head_repository=repo, repository=repo, head_branch='Moe',
+        run = dict(id=12, head_repository=repo, repository=repo, head_branch='Moe', head_sha='b' * 40,
                    path='.github/workflows/ci-channel.yml', event='schedule',
                    conclusion='success', created_at='2026-12-27T21:57:15Z')
-        files = {bundle(row, '1.1.0-261228.9131'): 'sha256:' + 'a' * 64 for row in ROWS}
-        self.assertEqual(source_version(run, files, '13')['code'], 9131)
-        quick = {bundle(row, '1.1.0-261228.9131'): 'sha256:' + 'a' * 64 for row in targets(full=False)}
+        version = dict(channel='nightly', base='1.0.9', build_date='261228', code=9131)
+        digest = 'sha256:' + 'a' * 64
+        files = {bundle(row, version): digest for row in ROWS}
+        self.assertEqual(source_version(run, files, '13'), version)
+        self.assertTrue(fetch.call_args.args[0][-1].endswith('product.properties?ref=' + run['head_sha']))
+        quick = {bundle(row, version): digest for row in targets(full=False)}
         self.assertTrue(source_version(run, quick, '13')['quick'])
+        old = {f"YumeBox-openwrt-{r['series']}-{r['arch']}-v1.0.9-261228.9131.tar.gz": digest
+               for r in targets(full=False)}
+        legacy = source_version(run, old, '13')
+        self.assertEqual(set(openwrt_feed.source_names(legacy).values()), set(quick))
+        for malformed in [old | quick, {n.replace('1.0.9', '1.1.0'): digest for n in old},
+                          {n.replace('261228', '261227'): digest for n in quick},
+                          {n.replace('261228.9131', 'v1.0.9'): digest for n in quick}]:
+            with self.assertRaises(ValueError):
+                source_version(run, malformed, '13')
         quick.popitem()
         with self.assertRaises(ValueError):
             source_version(run, quick, '13')
@@ -228,8 +241,8 @@ class FeedTest(unittest.TestCase):
         self.assertEqual({r['core'] for r in ROWS}, set(CORES))
         self.assertEqual({goarch for goarch, _, _ in CORES.values()}, set(MACHINES))
         nightly = dict(VERSION, channel='nightly', build_date='261227')
-        for version, stamp in ((VERSION, '1.2.3'), (nightly, '1.2.3-261227.42')):
-            expected = {bundle(row, stamp) for row in ROWS}
+        for version, stamp in ((VERSION, 'v1.2.3'), (nightly, '261227.42')):
+            expected = {f"YumeBox-openwrt-{row['arch']}-{row['series']}-{stamp}.tar.gz" for row in ROWS}
             actual = {name for name in release_files(version) if name.startswith('YumeBox-openwrt-')}
             self.assertEqual(expected, actual)
         quick = {(series, arch) for series in ('24.10', '25.12') for arch in
@@ -245,7 +258,7 @@ class FeedTest(unittest.TestCase):
         self.assertEqual({r['core'] for r in rows}, {'amd64', 'arm64'})
         self.assertEqual({name for name in release_files(nightly, openwrt_full=False)
                           if name.startswith('YumeBox-openwrt-')},
-                         {bundle(row, '1.2.3-261227.42') for row in rows})
+                         {bundle(row, nightly) for row in rows})
         with patch.dict(os.environ, OPENWRT_FEED='false'):
             base = set(release_files(VERSION))
         with patch.dict(os.environ, OPENWRT_FEED='true'):
@@ -311,7 +324,7 @@ esac
                 index = dict(architecture=row['arch'], packages=dict.fromkeys(PACKAGES, '1.2.3-r42'))
                 (sdk / 'index.json').write_text(json.dumps(index))
                 archive(sdk, row, VERSION)
-                name = bundle(row, VERSION['name'])
+                name = bundle(row, VERSION)
                 Path(name).rename(bundles / name)
             with self.assertRaises(ValueError):
                 archive(sdk, ROWS[0], VERSION)

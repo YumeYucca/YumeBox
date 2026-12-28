@@ -1,17 +1,15 @@
-export const DownloadTables = ({ preferNightly, copy, platforms, downloadHref, openwrtGuide, children }) => {
-  const channels = preferNightly ? ["nightly", "stable"] : ["stable", "nightly"];
+export const DownloadTables = ({ channels, catalogs, copy, platforms, downloadHref, openwrtGuide, children }) => {
   const sections = Array.isArray(children) ? children : [children];
 
   useEffect(() => {
     if (!window.location.hash) return;
     const heading = document.getElementById(window.location.hash.slice(1));
     if (heading?.closest(".yb-catalog")) heading.scrollIntoView();
-  }, []);
+  }, [catalogs.stable, catalogs.nightly]);
 
   function packageName(os, { arch, format }) {
     if (os === "openwrt") return arch;
     const formatName = ["AppImage", "tar.gz"].includes(format) ? format : format.toUpperCase();
-    if (os === "web") return formatName;
     const archName = os === "macos" ? (arch === "arm64" ? copy.apple : "Intel")
       : arch === "amd64" ? "x64" : arch === "arm64" ? "ARM64" : arch;
     return archName + " · " + formatName;
@@ -31,7 +29,7 @@ export const DownloadTables = ({ preferNightly, copy, platforms, downloadHref, o
               <th scope="row">{packageName(os, file)}</th>
               <td>{copy[channel]}</td>
               <td>
-                <a href={downloadHref(channel, os, file)} aria-label={copy.download + " · " + copy[channel] + " · " + label + " · " + packageName(os, file)}>{copy.download}</a>
+                <a title={file.name} href={downloadHref(channel, os, file)} aria-label={copy.download + " · " + copy[channel] + " · " + label + " · " + packageName(os, file)}>{copy.download}</a>
               </td>
             </tr>
           ))}
@@ -40,11 +38,10 @@ export const DownloadTables = ({ preferNightly, copy, platforms, downloadHref, o
     );
   }
 
-  function platformTables({ os, name, stable, files }) {
+  function platformTables({ os, name }) {
     const groups = new Map();
     for (const channel of channels) {
-      if (channel === "stable" && !stable) continue;
-      for (const file of files) {
+      for (const file of catalogs[channel]?.packages?.[os] ?? []) {
         const firmware = os === "openwrt" ? file.firmware : "";
         if (!groups.has(firmware)) groups.set(firmware, []);
         groups.get(firmware).push({ channel, file });
@@ -66,12 +63,14 @@ export const DownloadTables = ({ preferNightly, copy, platforms, downloadHref, o
       {sections.map(section => {
         const os = section?.props?.["data-platform"];
         const platform = platforms.find(p => p.os === os);
-        if (!platform) return null;
+        if (!platform || (!platform.href && !channels.some(channel => catalogs[channel]?.packages?.[os]?.length))) return null;
         return (
           <section key={os}>
             {section.props.children}
             <p>{copy[os]} {os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
-            {platformTables(platform)}
+            {platform.href
+              ? <a href={platform.href} target="_blank" rel="noopener noreferrer">{copy.openWeb}</a>
+              : platformTables(platform)}
           </section>
         );
       })}

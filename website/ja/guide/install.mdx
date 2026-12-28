@@ -47,7 +47,7 @@ GTK 4.14 以上と WebKitGTK 6.0 が必要です。特権サービスを使う�
 
 ## Web
 
-[Web ダッシュボードの ZIP をダウンロード](/ja/download#web)し、静的サイトのルートに展開します。`.wasm` は `application/wasm` で配信してください。ブラウザーで開き、稼働中の Mihomo に接続します。ダッシュボードにコアは含まれません。管理ポートを外部に公開しないでください。
+[Web ダッシュボードを開き](https://yumeyucca.github.io/YumeBox/webpage/)、稼働中の Mihomo に接続します。ダッシュボードにコアは含まれません。管理ポートを外部に公開しないでください。
 
 ## OpenWrt
 
@@ -65,7 +65,9 @@ OpenWrt 24.10、25.12、SNAPSHOT に対応しています。firewall4 と、フ�
 
 ### オフラインでインストール
 
-1. ルーターで `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"` を実行し、[ダウンロード一覧](/ja/guide/download#openwrt)から対応するアーカイブを取得します。150 MiB 以上の空き容量を確保し、ファームウェアの依存パッケージを用意します。
+[YumeBox Releases](https://github.com/YumeYucca/YumeBox/releases) では、アーキテクチャ、ファームウェア系列の順に確認します。例として `YumeBox-openwrt-x86_64-25.12-v1.1.0.tar.gz` は OpenWrt 25.12 系の `x86_64` 端末用です。Nightly では `v1.1.0` の部分が `261228.9230` のような日付とビルド番号になります。`SNAPSHOT` はルーターのファームウェア系列を示し、YumeBox の配信チャンネルとは独立しています。
+
+1. ルーターで `. /etc/openwrt_release && echo "$DISTRIB_ARCH $DISTRIB_RELEASE"` を実行し、[ダウンロード一覧](/ja/guide/download#openwrt)から対応するアーカイブを取得します。150 MiB 以上の空き容量を確保し、ファームウェアの依存パッケージを用意します。
 2. 安定版では、同じリリースから `yumebox-archive-key.asc`、`SHA256SUMS.asc`、`SHA256SUMS` をダウンロードしてアーカイブと同じディレクトリに置きます。`gpg --show-keys --fingerprint yumebox-archive-key.asc` で、主鍵が一つだけあり、指紋が `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2` であることを確認します。そのディレクトリで署名とアーカイブを検証します。
 
    <VerifyRelease />

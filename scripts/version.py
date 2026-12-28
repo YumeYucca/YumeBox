@@ -52,10 +52,15 @@ def ci_version(channel, count, commit='', *, build_date=''):
 
 
 def artifact_version(version):
-    """Use the original CI date and build code for Nightly download filenames."""
+    """Complete filename suffix, independent of the version embedded in packages."""
     if version.get('channel') == 'nightly':
-        return f"{version['base']}-{version['build_date']}.{version['code']}"
-    return version['name']
+        return f"{version['build_date']}.{version['code']}"
+    return 'v' + version['name']
+
+
+def artifact_name(platform, version, extension, *, arch='', firmware=''):
+    parts = ('YumeBox', platform, arch, firmware, artifact_version(version))
+    return '-'.join(part for part in parts if part) + '.' + extension
 
 
 def main():

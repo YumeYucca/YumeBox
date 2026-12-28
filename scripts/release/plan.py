@@ -32,11 +32,12 @@ def check_stable_upgrade(version, tag, previous_code=None):
 
 def stable_download_links(tag):
     site = 'https://yumebox.yumeyuka.moe'
-    query = f'channel=stable&tag={tag}'
     return [
         '## 下载 / Downloads', '',
-        f'[稳定版下载]({site}/download?{query}) · [文档]({site}/introduction)', '',
-        f'[Stable downloads]({site}/en/download?{query}) · [Documentation]({site}/en/introduction)',
+        f'下载 {tag} 请展开本页底部的 Assets。'
+        f'[最新稳定版]({site}/download?channel=stable) · [文档]({site}/introduction)', '',
+        f'For {tag}, expand Assets at the bottom of this release. '
+        f'[Latest stable]({site}/en/download?channel=stable) · [Documentation]({site}/en/introduction)',
     ]
 
 
@@ -64,6 +65,14 @@ def report(version, *, links=False, scope='all', openwrt_full=True):
     lines = [f"## {tag} · build {version['code']} · {total} assets", '']
     if nightly:
         lines += [f'Rolling Nightly · {scope} · only this build’s files are listed. Other platforms are retained.', '']
+    repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
+    feed_count = len(packages.get('OpenWrt feed', [])) if repo == 'YumeYucca/YumeBox' else 0
+    lines += [f'- `{repo}` · `{tag}` · {total - feed_count} assets']
+    if feed_count:
+        lines += [f'- `YumeYucca/OpenWrt` · `feed-{tag}` · {feed_count} signed feed assets']
+    if nightly and repo == 'YumeYucca/YumeBox' and any(key.startswith('OpenWrt ') for key in packages):
+        lines += [f'- Signed feeds publish separately to `YumeYucca/OpenWrt` · `{tag}` when enabled on Moe.']
+    lines.append('')
     lines += ['| Platform | Files | Downloads |', '| --- | ---: | --- |']
     for platform, names in packages.items():
         detail = f'`{names[0]}`' + (' …' if len(names) > 1 else '')

@@ -47,7 +47,7 @@ Run this as your regular user. The script selects a `DEB`, `RPM`, or `AppImage` 
 
 ## Web
 
-[Download the Web dashboard ZIP](/en/download#web), extract it to your static site's root, and serve `.wasm` as `application/wasm`. Open the dashboard and connect to a running Mihomo instance. The dashboard does not include a core; keep the controller port private.
+[Open the Web dashboard](https://yumeyucca.github.io/YumeBox/webpage/) and connect to a running Mihomo instance. The dashboard does not include a core. Keep the controller port private.
 
 ## OpenWrt
 
@@ -65,7 +65,9 @@ After installation, open **Services → YumeBox** in LuCI, import a profile, and
 
 ### Install offline
 
-1. On the router, run `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"`, then [download the matching bundle](/en/guide/download#openwrt). Allow at least 150 MiB of space and prepare the firmware dependencies beforehand.
+In [YumeBox Releases](https://github.com/YumeYucca/YumeBox/releases), match the architecture first, then the firmware series. For example, `YumeBox-openwrt-x86_64-25.12-v1.1.0.tar.gz` targets `x86_64` devices running OpenWrt 25.12. Nightly filenames use a date and build number such as `261228.9230` in place of `v1.1.0`. `SNAPSHOT` refers to the router firmware, independently of the YumeBox channel.
+
+1. On the router, run `. /etc/openwrt_release && echo "$DISTRIB_ARCH $DISTRIB_RELEASE"`, then [download the matching bundle](/en/guide/download#openwrt). Allow at least 150 MiB of space and prepare the firmware dependencies beforehand.
 2. For a stable bundle, download `yumebox-archive-key.asc`, `SHA256SUMS.asc`, and `SHA256SUMS` from the same release into the directory containing the archive. Use `gpg --show-keys --fingerprint yumebox-archive-key.asc` to confirm it contains one primary key with the fingerprint `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2`. Verify the signature and the archive from that directory:
 
    <VerifyRelease />

@@ -47,7 +47,7 @@ import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 ## Web
 
-[Скачайте ZIP с веб-панелью](/ru/download#web) и распакуйте его в корень статического сайта. Настройте для `.wasm` тип `application/wasm`. Откройте панель в браузере и подключитесь к запущенному Mihomo. В панели нет собственного ядра; не открывайте порт управления в интернет.
+[Откройте веб-панель](https://yumeyucca.github.io/YumeBox/webpage/) и подключитесь к запущенному Mihomo. В панели нет собственного ядра. Не открывайте порт управления в интернет.
 
 ## OpenWrt
 
@@ -65,7 +65,9 @@ import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 ### Установка без подключения к сети
 
-1. На маршрутизаторе выполните `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"` и [скачайте подходящий архив](/ru/guide/download#openwrt). Освободите не менее 150 МиБ и заранее подготовьте зависимости для прошивки.
+В [релизах YumeBox](https://github.com/YumeYucca/YumeBox/releases) сначала найдите архитектуру, затем серию прошивки. Например, `YumeBox-openwrt-x86_64-25.12-v1.1.0.tar.gz` подходит для устройств `x86_64` с OpenWrt 25.12. У ночных сборок вместо `v1.1.0` указаны дата и номер сборки, например `261228.9230`. `SNAPSHOT` обозначает серию прошивки маршрутизатора и не зависит от канала YumeBox.
+
+1. На маршрутизаторе выполните `. /etc/openwrt_release && echo "$DISTRIB_ARCH $DISTRIB_RELEASE"` и [скачайте подходящий архив](/ru/guide/download#openwrt). Освободите не менее 150 МиБ и заранее подготовьте зависимости для прошивки.
 2. Для стабильной версии скачайте из того же релиза `yumebox-archive-key.asc`, `SHA256SUMS.asc` и `SHA256SUMS` в каталог с архивом. Командой `gpg --show-keys --fingerprint yumebox-archive-key.asc` убедитесь, что файл содержит один основной ключ с отпечатком `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2`. В том же каталоге проверьте подпись и архив:
 
    <VerifyRelease />

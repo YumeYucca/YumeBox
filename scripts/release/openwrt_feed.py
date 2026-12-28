@@ -11,7 +11,6 @@ import nightly
 from openwrt_dispatch import FEED_REPO, dispatch, push_json, remote_assets
 from assets import digest, NIGHTLY_TAG
 from ci.openwrt_targets import SERIES, bundle, feed_files, targets
-from version import artifact_version
 
 
 REPO = 'YumeYucca/YumeBox'
@@ -49,6 +48,16 @@ def snapshot_files(manifest):
     return {asset_name(name, version['code'], quick) for name in feed_files(version, rows=rows)}
 
 
+def source_base(sha):
+    # Manual signing can target an earlier run, even after a product version bump.
+    if not re.fullmatch('[0-9a-f]{40}', sha):
+        raise ValueError('Invalid Nightly source commit')
+    properties = subprocess.check_output(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
+                                          f'repos/{REPO}/contents/product.properties?ref={sha}'], text=True)
+    base, = re.findall(r'^project\.version\.name=(\d+\.\d+\.\d+)$', properties, re.MULTILINE)
+    return base
+
+
 def source_version(run, artifacts, current_run):
     if (run['repository']['full_name'] != REPO or run['head_repository']['full_name'] != REPO
             or run['head_branch'] != 'Moe' or run['path'] != '.github/workflows/ci-channel.yml'
@@ -57,17 +66,31 @@ def source_version(run, artifacts, current_run):
         raise ValueError('Expected a trusted Moe Nightly build')
     day = datetime.fromisoformat(run['created_at']).astimezone(timezone(timedelta(hours=8))).strftime('%y%m%d')
     sample = next(iter(artifacts), '')
-    stamp = re.search(r'-v(\d+\.\d+\.\d+)-(\d{6})\.(\d{1,5})\.tar\.gz$', sample)
-    if not stamp or stamp[2] != day:
+    stamp = re.search(r'-(\d{6})\.(\d{1,5})\.tar\.gz$', sample)
+    if not stamp or stamp[1] != day:
         raise ValueError('Expected dated OpenWrt packages from the requested build')
-    version = dict(channel='nightly', base=stamp[1], build_date=day, code=int(stamp[3]))
-    expected = {bundle(row, artifact_version(version)) for row in targets()}
-    if set(artifacts) != expected:
+    version = dict(channel='nightly', base=source_base(run['head_sha']), build_date=day, code=int(stamp[2]))
+    if re.search(r'-v\d+\.\d+\.\d+-', sample):
+        version['legacy_bundle'] = True
+    if len(artifacts) == len(list(targets(full=False))):
         version['quick'] = True
-        expected = {bundle(row, artifact_version(version)) for row in targets(full=False)}
-    if set(artifacts) != expected or any(not re.fullmatch('sha256:[a-f0-9]{64}', d or '') for d in artifacts.values()):
+    if (artifacts.keys() != source_names(version).keys()
+            or any(not re.fullmatch('sha256:[a-f0-9]{64}', d or '') for d in artifacts.values())):
         raise ValueError('Expected an entire quick or full OpenWrt matrix')
     return version
+
+
+def source_names(version):
+    """Map a complete source run to the current archive names before assembly."""
+    names = {}
+    for row in targets(full=not version.get('quick')):
+        name = bundle(row, version)
+        source = name
+        if version.get('legacy_bundle'):
+            source = (f"YumeBox-openwrt-{row['series']}-{row['arch']}-v{version['base']}-"
+                      f"{version['build_date']}.{version['code']}.tar.gz")
+        names[source] = name
+    return names
 
 
 def source(run_id):
@@ -223,6 +246,9 @@ def main():
         for name, sha in artifacts.items():
             if 'sha256:' + digest(Path('bundles') / name) != sha:
                 raise ValueError(f'Artifact digest mismatch: {name}')
+        if version.get('legacy_bundle'):
+            for old, new in source_names(version).items():
+                (Path('bundles') / old).rename(Path('bundles') / new)
 
 
 if __name__ == '__main__':

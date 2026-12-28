@@ -1,6 +1,12 @@
 """OpenWrt package ABIs, shared by the SDK matrix and stable asset inventory."""
 import json
 import os
+from pathlib import Path
+import sys
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from version import artifact_name
 
 # Match nikkinikki-org/OpenWrt-nikki v1.27.0 package architectures and series exclusions.
 CORES = {
@@ -52,8 +58,8 @@ def build_matrix(*, full, pull_request):
     return rows
 
 
-def bundle(target, version_name):
-    return f"YumeBox-openwrt-{target['series']}-{target['arch']}-v{version_name}.tar.gz"
+def bundle(target, version):
+    return artifact_name('openwrt', version, 'tar.gz', arch=target['arch'], firmware=target['series'])
 
 
 def feed_packages(row, version):

@@ -54,7 +54,7 @@ def android(args):
         repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
         base = 'https://update.yumebox.yumeyuka.moe' if args.channel != 'pr' and repo == 'YumeYucca/YumeBox' else ''
         options.extend(['-Pupdate.channel=' + update, '-Pupdate.baseUrl=' + base,
-                        '-Papk.output.tail=v' + artifact_version(version)])
+                        '-Papk.output.tail=' + artifact_version(version)])
     subprocess.run([*gradle, 'package' + args.variant.capitalize(), '--no-daemon', '--build-cache', *options],
                    cwd=project, check=True)
 

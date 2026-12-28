@@ -47,7 +47,7 @@ import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 ## Web
 
-[下载 Web 面板 ZIP](/download#web)，解压到静态网站根目录，确保 `.wasm` 以 `application/wasm` 提供。打开页面后连接已运行的 Mihomo；Web 面板不自带内核，不要把控制端口暴露到公网。
+[打开 Web 面板](https://yumeyucca.github.io/YumeBox/webpage/)，连接已运行的 Mihomo。面板不自带内核，请勿将控制端口暴露到公网。
 
 ## OpenWrt
 
@@ -65,7 +65,9 @@ import VerifyRelease from "/snippets/VerifyRelease.mdx";
 
 ### 离线安装
 
-1. 在路由器运行 `. /etc/openwrt_release && echo "$DISTRIB_RELEASE $DISTRIB_ARCH"`，在[下载列表](/guide/download#openwrt)选对应的压缩包。建议预留至少 150 MiB，并提前准备固件依赖。
+在 [YumeBox Releases](https://github.com/YumeYucca/YumeBox/releases) 中，先匹配架构，再匹配固件系列。例如 `YumeBox-openwrt-x86_64-25.12-v1.1.0.tar.gz` 适用于 OpenWrt 25.12 系列的 `x86_64` 设备。每夜版把末尾的 `v1.1.0` 换成日期和构建号，如 `261228.9230`。`SNAPSHOT` 指路由器固件系列，与 YumeBox 发布渠道无关。
+
+1. 在路由器运行 `. /etc/openwrt_release && echo "$DISTRIB_ARCH $DISTRIB_RELEASE"`，在[下载列表](/guide/download#openwrt)选对应的压缩包。建议预留至少 150 MiB，并提前准备固件依赖。
 2. 安装稳定版时，从同一 Release 下载 `yumebox-archive-key.asc`、`SHA256SUMS.asc` 和 `SHA256SUMS`，与压缩包放在一起。用 `gpg --show-keys --fingerprint yumebox-archive-key.asc` 确认只有一把主公钥，完整指纹为 `8EA8 902E 6D02 CDDA 4435 C27D 96BE 8D6C 841C 46F2`，再在下载目录验证签名和压缩包：
 
    <VerifyRelease />

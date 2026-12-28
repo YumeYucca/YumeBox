@@ -7,34 +7,54 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
   const [os, setOS] = useState("");
   const [arch, setArch] = useState("");
   const [linuxFormat, setLinuxFormat] = useState("AppImage");
-  const [target, setTarget] = useState("latest");
-  const nightly = target === "pre-release";
-  const pinned = target && !nightly && target !== "latest";
-  const query = nightly ? "?channel=nightly" : "?channel=stable" + (pinned ? "&tag=" + target : "");
+  const [channel, setChannel] = useState("");
+  const nightly = channel === "nightly";
+  const other = nightly ? "stable" : "nightly";
+  const query = "?channel=" + (channel || "stable");
+  const releases = "https://github.com/YumeYucca/YumeBox/releases";
   const basePath = locale === "zh-Hans" ? "" : "/" + locale;
   const allPackages = basePath + "/guide/download" + query;
   const installGuide = basePath + "/guide/install";
   const openwrtGuide = installGuide + "#openwrt";
-  const desktop = (formats) => ["amd64", "arm64"].flatMap(arch => formats.map(format => ({ arch, format })));
-  const openwrt = ["24.10", "25.12"].flatMap(firmware =>
-    ["x86_64", "aarch64_generic", "aarch64_cortex-a53", "aarch64_cortex-a72", "aarch64_cortex-a76"]
-      .map(arch => ({ arch, format: "tar.gz", firmware })));
-  // v1.0.0 only published Android. Do not offer stable links that return 404.
   const platforms = [
-    { os: "android", name: "Android", icon: "phone", primary: "apk", stable: true, files: [{ arch: "arm64", format: "apk" }] },
-    { os: "windows", name: "Windows", icon: "windows", primary: "exe", files: desktop(["exe", "zip"]) },
-    { os: "macos", name: "macOS", icon: "apple", primary: "dmg", files: desktop(["dmg", "pkg", "zip"]) },
-    { os: "linux", name: "Linux", icon: "linux", files: desktop(["AppImage", "deb", "rpm", "tar.gz"]) },
-    { os: "web", name: "Web", icon: "web", primary: "zip", files: [{ format: "zip" }] },
-    { os: "openwrt", name: "OpenWrt", icon: "openwrt", files: openwrt },
+    { os: "android", name: "Android", icon: "phone", primary: "apk" },
+    { os: "windows", name: "Windows", icon: "windows", primary: "exe" },
+    { os: "macos", name: "macOS", icon: "apple", primary: "dmg" },
+    { os: "linux", name: "Linux", icon: "linux" },
+    { os: "web", name: "Web", icon: "web", href: "https://yumeyucca.github.io/YumeBox/webpage/" },
+    { os: "openwrt", name: "OpenWrt", icon: "openwrt" },
   ];
+  const api = "https://update.yumebox.yumeyuka.moe/api/downloads";
+  const [catalogs, setCatalogs] = useState({});
+  const channels = tables ? [channel, other] : [channel];
+
+  useEffect(() => {
+    if (!channel) return;
+    const controller = new AbortController();
+    for (const name of channels) {
+      fetch(api + "?channel=" + name, { signal: controller.signal })
+        .then(response => response.ok ? response.json() : null)
+        .then(data => {
+          const matches = name === "stable" ? /^v\d+\.\d+\.\d+$/.test(data?.tag) : data?.tag === "pre-release";
+          if (!controller.signal.aborted) setCatalogs(old => ({ ...old, [name]: matches ? data : null }));
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setCatalogs(old => ({ ...old, [name]: null }));
+        });
+    }
+    return () => controller.abort();
+  }, [channel, tables]);
+
+  function releaseLink(name) {
+    const path = name === "stable" ? "/latest" : "/tag/pre-release";
+    return <a key={name} href={releases + path}>GitHub · {copy[name]}</a>;
+  }
 
   function downloadHref(channel, platform, { arch, format, firmware }) {
     const params = new URLSearchParams({ channel, platform, format, output: "redirect" });
-    if (channel === "stable" && pinned) params.set("tag", target);
     if (arch) params.set("arch", arch);
     if (firmware) params.set("firmware", firmware);
-    return "https://update.yumebox.yumeyuka.moe/api/downloads?" + params;
+    return api + "?" + params;
   }
 
   useEffect(() => {
@@ -65,7 +85,12 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
     function readChannel() {
       const params = new URLSearchParams(window.location.search);
       const tag = params.get("tag");
-      setTarget(params.get("channel") === "nightly" ? "pre-release" : /^v\d+\.\d+\.\d+$/.test(tag) ? tag : "latest");
+      // Older release notes linked to the website with a specific version.
+      if (/^v\d+\.\d+\.\d+$/.test(tag)) {
+        window.location.replace(releases + "/tag/" + tag);
+        return;
+      }
+      setChannel(params.get("channel") === "nightly" ? "nightly" : "stable");
     }
     readChannel();
     window.addEventListener("popstate", readChannel);
@@ -74,20 +99,33 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
 
   function switchChannel(next) {
     window.history.pushState(null, "", "?channel=" + next + window.location.hash);
-    setTarget(next === "nightly" ? "pre-release" : "latest");
+    setChannel(next);
   }
 
-  const other = nightly ? "stable" : "nightly";
+  const catalog = catalogs[channel];
   if (tables) {
-    return <DownloadTables copy={copy} platforms={platforms} preferNightly={nightly}
-      downloadHref={downloadHref} openwrtGuide={openwrtGuide}>{children}</DownloadTables>;
+    return <>
+      <p><a href={releases}>GitHub Releases</a></p>
+      {channels.filter(name => catalogs[name] === null).map(releaseLink)}
+      <DownloadTables copy={copy} platforms={platforms} channels={channels} catalogs={catalogs}
+        downloadHref={downloadHref} openwrtGuide={openwrtGuide}>{children}</DownloadTables>
+    </>;
   }
 
   const labels = { apk: "APK", dmg: "DMG", pkg: "PKG", zip: "ZIP", exe: "EXE", deb: "DEB", rpm: "RPM" };
 
-  function downloads({ os: platform, primary, stable, files }) {
+  function downloads({ os: platform, primary, href }) {
     const button = platform === os ? "button button--primary" : "button";
-    if (!nightly && !stable) return <div className="platform__files">{copy.unavailable}</div>;
+    if (href) return (
+      <div className="platform__files">
+        <a className={button} href={href} target="_blank" rel="noopener noreferrer">
+          {copy.openWeb}<HomeIcon name="external" size={16} />
+        </a>
+      </div>
+    );
+    if (!catalog) return <div className="platform__files">{catalog === null ? releaseLink(channel) : "…"}</div>;
+    const files = catalog.packages?.[platform];
+    if (!files?.length) return <div className="platform__files">{copy.unavailable}</div>;
     if (platform === "openwrt") return (
       <div className="platform__files">
         <a className={button} href={allPackages + "#openwrt"}>{copy.firmware}</a>
@@ -99,11 +137,11 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
       || files.find(file => file.format === preferredFormat);
     const archLabel = key => platform === "macos" ? (key === "arm64" ? copy.apple : "Intel")
       : key === "amd64" ? "x64" : "ARM64";
-    const channel = nightly ? "nightly" : "stable";
+    if (!recommended) return <div className="platform__files"><a href={allPackages + "#" + platform}>{copy.more}</a></div>;
     return (
       <div className="platform__files">
-        <a className={button} href={downloadHref(channel, platform, recommended)}>
-          <HomeIcon name="download" size={16} />{copy[channel]}
+        <a className={button} title={recommended.name} href={downloadHref(channel, platform, recommended)}>
+          <HomeIcon name="download" size={16} />{nightly ? copy.nightly : catalog.tag}
           <span className="platform__kind">{recommended.arch ? archLabel(recommended.arch) + " " : ""}
             {labels[recommended.format] || recommended.format}</span>
         </a>
@@ -130,7 +168,7 @@ export const YumeDownload = ({ locale, copy, tables = false, children }) => {
               <div className="platform__head">
                 <HomeIcon name={p.icon} size={26} />
                 <h2>{p.name}</h2>
-                {p.os === os && <span className="platform__badge">{nightly || p.stable ? copy.recommended : copy.yours}</span>}
+                {p.os === os && <span className="platform__badge">{catalog?.packages?.[p.os]?.length ? copy.recommended : copy.yours}</span>}
               </div>
               <p>{copy[p.os]} {p.os === "openwrt" && <a href={openwrtGuide}>{copy.guide}</a>}</p>
               {downloads(p)}

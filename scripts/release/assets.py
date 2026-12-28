@@ -13,7 +13,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ci.openwrt_targets import bundle, feed_files, targets
 from geo import ASSETS
-from version import artifact_version
+from version import artifact_name
 
 
 DESKTOP = ('windows-amd64', 'windows-arm64', 'linux-amd64', 'linux-arm64', 'macos')
@@ -26,11 +26,11 @@ NIGHTLY_TAG = 'pre-release'
 
 
 def apk_name(version):
-    return f'YumeBox-android-v{artifact_version(version)}.apk'
+    return artifact_name('android', version, 'apk', arch='arm64')
 
 
 def web_name(version):
-    return f'YumeBox-web-v{artifact_version(version)}.zip'
+    return artifact_name('web', version, 'zip')
 
 
 def package_web(site, output):
@@ -46,31 +46,34 @@ def package_web(site, output):
                 archive.write(path, path.relative_to(site))
 
 
-def _desktop_packages(target, version):
+def _desktop_sources(target, version):
     """Keep the numeric package revision in MyGo paths, not in download names."""
     base = version['base']
-    tag = 'v' + artifact_version(version)
     revision = f"{base}.{version['code']}"
     stem = f'yumebox-{revision}'
-    public = f'YumeBox-{target}'
     if target == 'macos':
         for arch in ('amd64', 'arm64'):
             folder = Path(f'darwin-{arch}')
             for ext in ('dmg', 'pkg', 'zip'):
                 source = f'{stem}-macos-{arch}' if ext == 'zip' else f'{stem}-{arch}'
-                yield folder / f'{source}.{ext}', f'{public}-{arch}-{tag}.{ext}', arch, ext
+                yield folder / f'{source}.{ext}', arch, ext
         return
     system, arch = target.split('-')
     if system == 'windows':
-        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', f'{public}-{tag}.exe', arch, 'exe'
-        yield Path(f'{stem}-{target}-portable.zip'), f'{public}-{tag}.zip', arch, 'zip'
+        yield Path(target) / f'yumebox-setup-{base}-{arch}.exe', arch, 'exe'
+        yield Path(f'{stem}-{target}-portable.zip'), arch, 'zip'
         return
     rpm = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
-    linux = f'{public}-{tag}'
-    yield Path(target) / f'yumebox_{revision}_{arch}.deb', f'{linux}.deb', arch, 'deb'
-    yield Path(target) / f'{stem}-1.{rpm}.rpm', f'{linux}.rpm', arch, 'rpm'
+    yield Path(target) / f'yumebox_{revision}_{arch}.deb', arch, 'deb'
+    yield Path(target) / f'{stem}-1.{rpm}.rpm', arch, 'rpm'
     for ext in ('tar.gz', 'AppImage'):
-        yield Path(target) / f'{stem}-{target}.{ext}', f'{linux}.{ext}', arch, ext
+        yield Path(target) / f'{stem}-{target}.{ext}', arch, ext
+
+
+def _desktop_packages(target, version):
+    platform = target.split('-')[0]
+    for source, arch, ext in _desktop_sources(target, version):
+        yield source, artifact_name(platform, version, ext, arch=arch), arch, ext
 
 
 def desktop_files(target, version):
@@ -96,7 +99,12 @@ def telegram_files(version, scope):
 
 
 def release_tag(version):
-    return NIGHTLY_TAG if version.get('channel') == 'nightly' else 'v' + version['name']
+    channel = version.get('channel', 'stable')
+    if channel == 'nightly':
+        return NIGHTLY_TAG
+    if channel != 'stable':
+        raise ValueError('Only stable and Nightly builds have release tags')
+    return 'v' + version['name']
 
 
 def download_targets(version, scope='all', *, openwrt_full=True):
@@ -116,9 +124,8 @@ def download_targets(version, scope='all', *, openwrt_full=True):
                 downloads[name] = dict(platform=platform, arch=arch, format=fmt)
     if scope in ('all', 'desktop', 'pages'):
         downloads[web_name(version)] = dict(platform='web', arch='', format='zip')
-        bundle_version = artifact_version(version)
         for row in targets(full=openwrt_full or channel == 'stable'):
-            downloads[bundle(row, bundle_version)] = dict(
+            downloads[bundle(row, version)] = dict(
                 platform='openwrt', arch=row['arch'], format='tar.gz', firmware=row['series'])
     return downloads
 

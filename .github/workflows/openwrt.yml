@@ -124,7 +124,7 @@ jobs:
           retention-days: 1
 
   openwrt-packages:
-    name: OpenWrt ${{ matrix.series }} ${{ matrix.arch }}
+    name: OpenWrt ${{ matrix.arch }} ${{ matrix.series }}
     needs: [plan, dashboard, openwrt-mihomo]
     runs-on: ubuntu-26.04
     timeout-minutes: 45

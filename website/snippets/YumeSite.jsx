@@ -141,7 +141,7 @@ export const YumeSite = ({ locale, download = false, downloadQuery = "", footerB
         <div>
           <h2>YumeBox</h2>
           <a href={base + "/download"}>{labels.download}</a>
-          <a href={download ? "#web" : base + "/download#web"}>{labels.web}</a>
+          <a href="https://yumeyucca.github.io/YumeBox/webpage/" target="_blank" rel="noopener noreferrer">{labels.web}</a>
           <a href={download ? "#openwrt" : base + "/download#openwrt"}>OpenWrt / LuCI</a>
           <a href={base + "/update/history"}>{labels.changelog}</a>
         </div>

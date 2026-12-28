@@ -20,9 +20,11 @@ POINTERS = ('SHA256SUMS', 'latest.json')
 METADATA = {name + suffix for name in POINTERS for suffix in ('', '.previous', '.next')}
 OPENWRT_EXTRA = 'openwrt_extra'
 PLATFORMS = ('android', 'desktop', 'pages', OPENWRT_EXTRA)
-# Older hash-named packages stay valid until their platform groups roll forward.
-VERSION = r'-v\d+\.\d+\.\d+-(?:(?:g|n\.)[0-9a-f]{8}|[0-9]{6}\.[0-9]{1,5})(?=\.)'
-PACKAGE = re.compile(r'YumeBox-(?:android|web|(?:windows|win|linux|macos|openwrt|wrt)-.+)' + VERSION + r'\..+')
+# Retained builds can use either historical suffix. Never match stable or PR files.
+DATE_CODE = r'[0-9]{6}\.[0-9]{1,5}'
+VERSION = rf'-(?:v\d+\.\d+\.\d+-(?:(?:g|n\.)[0-9a-f]{{8}}|{DATE_CODE})|{DATE_CODE})(?=\.)'
+PACKAGE = re.compile(r'YumeBox-(?:android(?:-arm64)?|web|(?:windows|win|linux|macos|openwrt|wrt)-.+)'
+                     + VERSION + r'\..+')
 
 
 def api(path, method='GET', **fields):
@@ -170,10 +172,14 @@ def grouped_files(targets):
 
 
 def asset_shape(name, version=''):
-    if name.startswith('YumeBox-win-'):
-        name = 'YumeBox-windows-' + name.removeprefix('YumeBox-win-')
-    elif name.startswith('YumeBox-wrt-'):
-        name = 'YumeBox-openwrt-' + name.removeprefix('YumeBox-wrt-')
+    # Compare old downloads by target while keeping the original links and hashes.
+    if name.startswith('YumeBox-android-v'):
+        name = name.replace('YumeBox-android-', 'YumeBox-android-arm64-', 1)
+    elif name.startswith('YumeBox-win-'):
+        name = name.replace('YumeBox-win-', 'YumeBox-windows-', 1)
+    elif name.startswith(('YumeBox-openwrt-', 'YumeBox-wrt-')):
+        name = re.sub(r'^YumeBox-(?:openwrt|wrt)-(\d+\.\d+|SNAPSHOT)-(.+)-v',
+                      r'YumeBox-openwrt-\2-\1-v', name)
     return re.sub(VERSION, version, name)
 
 
@@ -192,6 +198,8 @@ def complete(builds):
         if group == OPENWRT_EXTRA and group not in builds:
             continue  # A first push can publish before the first full OpenWrt run.
         files = builds.get(group, {}).get('files', {})
+        if any(name != 'latest.json' and not PACKAGE.fullmatch(name) for name in files):
+            return False
         if {asset_shape(name, '-v' + version['name']) for name in files} != set(names):
             return False
     return True
