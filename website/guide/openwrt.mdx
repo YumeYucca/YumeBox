@@ -119,6 +119,6 @@ logread -e yumebox
 
 ## 支持的架构
 
-OpenWrt 包只采用 [Mihomo 官方 Linux 发布包](https://github.com/MetaCubeX/mihomo/releases)提供的 CPU 和浮点规格，仍从与 Desktop 相同的固定源码版本编译。[架构表](https://github.com/YumeYucca/YumeBox/blob/Moe/scripts/ci/openwrt_targets.py)将 29 个包架构映射到 10 种内核构建参数，覆盖 x86、x86_64、ARMv5 至 ARMv7、ARM64、32 位 MIPS 大小端、LoongArch64 和 RISC-V 64。OpenWrt 的 MIPS64 目标使用软浮点，Mihomo 官方仅发布硬浮点版本，因此暂不提供 MIPS64 包。
+YumeBox 的 [OpenWrt 架构表](https://github.com/YumeYucca/YumeBox/blob/Moe/scripts/ci/openwrt_targets.py)与 [Nikki v1.27.0](https://github.com/nikkinikki-org/OpenWrt-nikki/releases/tag/v1.27.0) 一致，支持 24 个包架构。Mihomo 与 Desktop 使用同一固定版本的源码，按 10 组参数交叉编译。其中 `mips64_octeonplus` 使用大端 MIPS64 软浮点构建。
 
-共 82 个发行目标，24.10 有 28 个，25.12 和 SNAPSHOT 各 27 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。
+完整构建共生成 67 个发行包。OpenWrt 24.10 有 23 个，25.12 和 SNAPSHOT 各 22 个。仅 24.10 使用 `mips_4kec` 和 `riscv64_riscv64`，较新系列使用 `riscv64_generic`。小容量设备即使架构匹配也可能无法运行。

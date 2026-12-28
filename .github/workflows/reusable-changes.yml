@@ -48,6 +48,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE_FULL: ${{ inputs.openwrt_full }}
+          BEFORE: ${{ github.event.before }}
         run: |
           # created_at stays the same on reruns, unlike the current runner date.
           created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
@@ -55,6 +56,10 @@ jobs:
           shanghai=$(( seconds + 8 * 3600 ))
           build_date=$(date -u -d "@$shanghai" +%y%m%d)
           full="$FORCE_FULL"
+          # A quick build would retain the previous set of extended architectures.
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- scripts/ci/openwrt_targets.py; then
+            full=true
+          fi
           # Count days since the epoch so the three-day cadence survives month boundaries.
           if [[ "$GITHUB_EVENT_NAME" == schedule ]] && (( shanghai / 86400 % 3 == 0 )); then
             full=true

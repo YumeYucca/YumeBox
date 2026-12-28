@@ -2,21 +2,20 @@
 import json
 import os
 
-# Only use CPU baselines published in MetaCubeX/mihomo Linux releases.
-# OpenWrt's MIPS64 targets use softfloat, but upstream only ships hardfloat.
+# Match nikkinikki-org/OpenWrt-nikki v1.27.0 package architectures and series exclusions.
 CORES = {
     'amd64': ('amd64', 'GOAMD64=v1', ['x86_64']),
-    '386': ('386', 'GO386=softfloat', ['i386_pentium-mmx', 'i386_pentium4']),
+    '386': ('386', 'GO386=softfloat', ['i386_pentium4']),
     'arm64': ('arm64', 'GOARM64=v8.0', [
         'aarch64_generic', 'aarch64_cortex-a53', 'aarch64_cortex-a72', 'aarch64_cortex-a76']),
-    'armv5': ('arm', 'GOARM=5,softfloat', ['arm_arm926ej-s', 'arm_xscale', 'arm_cortex-a7', 'arm_cortex-a9']),
-    'armv6': ('arm', 'GOARM=6,hardfloat', ['arm_arm1176jzf-s_vfp']),
+    'armv5': ('arm', 'GOARM=5,softfloat', ['arm_cortex-a9']),
     'armv7': ('arm', 'GOARM=7,hardfloat', [
-        'arm_cortex-a5_vfpv4', 'arm_cortex-a7_neon-vfpv4', 'arm_cortex-a7_vfpv4',
+        'arm_cortex-a5_vfpv4', 'arm_cortex-a7_neon-vfpv4',
         'arm_cortex-a8_vfpv3', 'arm_cortex-a9_vfpv3-d16', 'arm_cortex-a9_neon', 'arm_cortex-a15_neon-vfpv4']),
     'mips': ('mips', 'GOMIPS=softfloat', ['mips_24kc', 'mips_4kec', 'mips_mips32']),
     'mipsle': ('mipsle', 'GOMIPS=softfloat', [
         'mipsel_24kc', 'mipsel_24kc_24kf', 'mipsel_74kc', 'mipsel_mips32']),
+    'mips64': ('mips64', 'GOMIPS64=softfloat', ['mips64_octeonplus']),
     'loong64': ('loong64', '', ['loongarch64_generic']),
     'riscv64': ('riscv64', 'GORISCV64=rva20u64', ['riscv64_riscv64', 'riscv64_generic']),
 }
@@ -70,9 +69,11 @@ def feed_packages(row, version):
             yield f"{name}-{revision}-{row['branch']}-{row['arch'] if native else 'noarch'}.apk"
 
 
-def feed_files(version):
+def feed_files(version, *, rows=None):
     yield from ('Packages.gz', 'Packages.sig', 'key-build.pub', 'public-key.pem', 'install.sh', 'feed.json')
-    for row in targets(full=not version.get('quick')):
+    if rows is None:
+        rows = targets(full=not version.get('quick'))
+    for row in rows:
         yield from feed_packages(row, version)
         if row['series'] != '24.10':
             yield f"{row['branch']}-{row['arch']}.adb"

@@ -10,12 +10,25 @@ from datetime import datetime, timezone, timedelta
 import nightly
 from openwrt_dispatch import FEED_REPO, dispatch, push_json, remote_assets
 from assets import digest, NIGHTLY_TAG
-from ci.openwrt_targets import bundle, feed_files, targets
+from ci.openwrt_targets import SERIES, bundle, feed_files, targets
 from version import artifact_version
 
 
 REPO = 'YumeYucca/YumeBox'
 CATALOG = Path('gateway/catalogs/openwrt-nightly.json')
+
+
+def legacy_targets():
+    """Reconstruct the full feed published before the Nikki matrix transition."""
+    yield from (row for row in targets() if row['arch'] != 'mips64_octeonplus')
+    for series, branch in SERIES.items():
+        for arch in ('i386_pentium-mmx', 'arm_arm926ej-s', 'arm_xscale', 'arm_cortex-a7',
+                     'arm_arm1176jzf-s_vfp', 'arm_cortex-a7_vfpv4'):
+            yield dict(series=series, branch=branch, arch=arch)
+
+
+def target_paths(rows):
+    return {f"{r['branch']}/{r['arch']}" for r in rows}
 
 
 def asset_name(name, code, quick=False):
@@ -32,7 +45,8 @@ def asset_name(name, code, quick=False):
 def snapshot_files(manifest):
     quick = bool(manifest.get('updated') or manifest.get('quick'))
     version = dict(base=manifest['version'], code=manifest['code'], quick=quick)
-    return {asset_name(name, version['code'], quick) for name in feed_files(version)}
+    rows = legacy_targets() if manifest.get('legacy') and not quick else None
+    return {asset_name(name, version['code'], quick) for name in feed_files(version, rows=rows)}
 
 
 def source_version(run, artifacts, current_run):
@@ -79,7 +93,10 @@ def check_update(previous, manifest):
         if manifest.get('updated'):
             raise ValueError('Publish a full feed before the first quick update')
         return
-    if previous['keys'] != manifest['keys'] or not set(previous['targets']) <= set(manifest['targets']):
+    old, new = set(previous['targets']), set(manifest['targets'])
+    migration = (not manifest.get('updated') and old == target_paths(legacy_targets())
+                 and new == target_paths(targets()))
+    if previous['keys'] != manifest['keys'] or (not old <= new and not migration):
         raise ValueError('Refusing to change signing keys or drop published targets')
     baseline = previous.get('common', previous) if manifest.get('updated') else previous
     if baseline['code'] > manifest['code']:
@@ -103,8 +120,12 @@ def merge_catalog(previous, incoming):
                 result['common'] = common
             else:
                 replaced.append(common)
-    result['retained'] = [dict(version=s['version'], code=s['code'], quick=bool(s.get('updated')))
-                          for s in replaced]
+    result['retained'] = []
+    for snapshot in replaced:
+        retained = dict(version=snapshot['version'], code=snapshot['code'], quick=bool(snapshot.get('updated')))
+        if not retained['quick'] and set(snapshot['targets']) == target_paths(legacy_targets()):
+            retained['legacy'] = True
+        result['retained'].append(retained)
     return result
 
 

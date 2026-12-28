@@ -110,14 +110,14 @@ class ReleaseTest(unittest.TestCase):
                 remote.return_value = {n: {'digest': 'sha256:' + sha} for n, sha in feed.items()}
                 openwrt_dispatch.publish_stable(version)
                 self.assertEqual({Path(p).name for p in Path('app-release-files.txt').read_text().splitlines()}, main)
-                self.assertEqual(sum(n.startswith('YumeBox-openwrt-') for n in main), 82)
+                self.assertEqual(sum(n.startswith('YumeBox-openwrt-') for n in main), 67)
                 if enabled == 'true':
                     dispatch.assert_called_once_with('stable', dict(tag='feed-v' + version['name'], files=feed))
                 else:
                     dispatch.assert_not_called()
 
     def test_public_inventory(self):
-        for feed, total in [('false', 107), ('true', 258)]:
+        for feed, total in [('false', 92), ('true', 218)]:
             with self.subTest(feed=feed), patch.dict(os.environ, OPENWRT_FEED=feed):
                 v = ci_version('stable', 123)
                 names = release_files(v)
@@ -171,7 +171,7 @@ class ReleaseTest(unittest.TestCase):
                     catalog = json.loads(catalog_path.read_text(encoding='utf8'))
                     self.assertTrue(catalog['checksums'])
                     self.assertEqual(catalog['tag'], manifest['tag'])
-                    self.assertEqual(sum(map(len, catalog['packages'].values())), 102)
+                    self.assertEqual(sum(map(len, catalog['packages'].values())), 87)
                     base = f'https://github.com/test/YumeBox/releases/download/{release_tag(v)}'
                     self.assertEqual(catalog['assets'], {
                         name: dict(href=f'{base}/{name}', sha256=digest(directory / name),
@@ -254,7 +254,7 @@ class ReleaseTest(unittest.TestCase):
     def test_nightly_scopes(self):
         sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, env=os.environ.copy(), text=True).strip()
         v = ci_version('nightly', 123, sha, build_date=NIGHTLY_DATE)
-        for scope, total in [('android', 3), ('desktop-only', 19), ('desktop', 102), ('pages', 84), ('all', 104)]:
+        for scope, total in [('android', 3), ('desktop-only', 19), ('desktop', 87), ('pages', 69), ('all', 89)]:
             with self.subTest(scope=scope), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / 'publish'
                 folder.mkdir()
@@ -498,7 +498,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertFalse(nightly.ready_for_increment())
         self.assertEqual(self.roll(2, 'all'), 'all')
         self.assertTrue(nightly.ready_for_increment())
-        self.assertEqual(len(self.files), 104)
+        self.assertEqual(len(self.files), 89)
         del self.files['latest.json'], self.files['SHA256SUMS']
         del self.files[next(n for n in self.files if n.endswith('.apk'))]
         self.assertEqual(self.roll(3, 'all'), 'all')
@@ -518,7 +518,7 @@ class RollingNightlyTest(unittest.TestCase):
         self.assertEqual(self.tag[:8], '0000000e')
         self.assertEqual(self.roll(16, 'pages'), '')
         self.assertEqual(self.roll(15, 'desktop'), 'desktop')
-        self.assertEqual(len(self.files), 105)
+        self.assertEqual(len(self.files), 90)
         self.assertEqual(self.files['latest.json'], android)
         self.assertIn(f'-{nightly_stamp(16)}.zip', next(n for n in self.files if n.startswith('YumeBox-web-')))
         self.assertIn(f'-{nightly_stamp(15)}.exe', next(n for n in self.files if n.endswith('.exe')))
@@ -574,8 +574,8 @@ class RollingNightlyTest(unittest.TestCase):
             result = json.loads(path.read_text(encoding='utf8'))
         self.assertEqual({row['format'] for row in result['packages']['windows']}, {'exe', 'zip'})
         self.assertEqual({row['name'] for row in result['packages']['windows']}, legacy_by_group['desktop'])
-        self.assertEqual(len(result['packages']['openwrt']), 82)
-        self.assertEqual(len({row['name'] for row in result['packages']['openwrt']} & legacy_by_group['pages']), 72)
+        self.assertEqual(len(result['packages']['openwrt']), 67)
+        self.assertEqual(len({row['name'] for row in result['packages']['openwrt']} & legacy_by_group['pages']), 57)
         self.assertTrue(legacy_by_group['desktop'] <= self.files.keys())
         self.assertTrue(legacy_by_group['pages'] <= self.files.keys())
         self.roll(3, 'desktop')
@@ -628,7 +628,7 @@ class RollingNightlyTest(unittest.TestCase):
             # all missing targets without replacing its newer common packages.
             self.assertEqual(self.roll(2, 'all', website_catalog=path), '')
             full = packages()
-            self.assertEqual(len(full), 82)
+            self.assertEqual(len(full), 67)
             self.assertEqual({pair: full[pair] for pair in common}, common)
             extra = {pair: name for pair, name in full.items() if pair not in common}
             self.assertTrue(all(f'-{nightly_stamp(2)}.' in name for name in extra.values()))

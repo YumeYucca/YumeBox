@@ -17,7 +17,7 @@ DIST = ROOT / 'openwrt/dist'
 # ELF class, byte order and e_machine.
 MACHINES = {
     '386': (1, 1, 3), 'amd64': (2, 1, 62), 'arm': (1, 1, 40), 'arm64': (2, 1, 183),
-    'mips': (1, 2, 8), 'mipsle': (1, 1, 8),
+    'mips': (1, 2, 8), 'mipsle': (1, 1, 8), 'mips64': (2, 2, 8),
     'loong64': (2, 1, 258), 'riscv64': (2, 1, 243),
 }
 

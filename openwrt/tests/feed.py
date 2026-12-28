@@ -68,6 +68,23 @@ class FeedTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_update(old, dict(old, **change))
 
+    def test_nikki_matrix_migration(self):
+        old = dict(version='1.1.0', code=1, keys={'apk': 'pinned'},
+                   targets=sorted(openwrt_feed.target_paths(openwrt_feed.legacy_targets())))
+        current = dict(old, code=2, targets=sorted(openwrt_feed.target_paths(ROWS)))
+        self.assertEqual(len(old['targets']), 82)
+        for change in [dict(updated=['openwrt-24.10/x86_64']), dict(keys={}), dict(code=0),
+                       dict(targets=current['targets'][:-1])]:
+            with self.assertRaises(ValueError):
+                merge_catalog(old, dict(current, **change))
+        live = merge_catalog(old, current)
+        self.assertEqual(live['targets'], current['targets'])
+        retained, = live['retained']
+        files = snapshot_files(retained)
+        self.assertEqual(len(files), 151)
+        self.assertIn('OpenWrt-25.12-arm_xscale-1.adb', files)
+        self.assertNotIn('OpenWrt-25.12-mips64_octeonplus-1.adb', files)
+
     def test_repeat_nightly_verifies_published_feed_without_replacing_it(self):
         nightly = openwrt_feed.nightly
         remote = {}
@@ -200,9 +217,11 @@ class FeedTest(unittest.TestCase):
     def test_matrix(self):
         pairs = {(r['series'], r['arch']) for r in ROWS}
         self.assertEqual(len(pairs), len(ROWS))
-        self.assertEqual(Counter(series for series, _ in pairs), {'24.10': 28, '25.12': 27, 'SNAPSHOT': 27})
-        self.assertEqual(len({arch for _, arch in pairs}), 29)
-        self.assertFalse(any(arch.startswith('mips64') for _, arch in pairs))
+        self.assertEqual(Counter(series for series, _ in pairs), {'24.10': 23, '25.12': 22, 'SNAPSHOT': 22})
+        self.assertEqual(len({arch for _, arch in pairs}), 24)
+        self.assertEqual(CORES['mips64'], ('mips64', 'GOMIPS64=softfloat', ['mips64_octeonplus']))
+        self.assertEqual(MACHINES['mips64'], (2, 2, 8))
+        self.assertEqual({s for s, a in pairs if a == 'mips64_octeonplus'}, {'24.10', '25.12', 'SNAPSHOT'})
         self.assertIn(('25.12', 'aarch64_cortex-a53'), pairs)
         self.assertNotIn(('25.12', 'mips_4kec'), pairs)
         self.assertNotIn(('24.10', 'riscv64_generic'), pairs)
@@ -301,9 +320,9 @@ esac
             self.assertEqual({p.name for p in public.iterdir()},
                              {n for n in feed_files(VERSION) if n.endswith(('.apk', '.ipk', '.gz'))})
             records = gzip.decompress((public / 'Packages.gz').read_bytes()).decode()
-            self.assertEqual(records.count('Filename: '), 31)
+            self.assertEqual(records.count('Filename: '), 26)
             self.assertEqual(records.count('_all.ipk'), 3)
-            self.assertEqual(len(list(public.glob('*.apk'))), 60)
+            self.assertEqual(len(list(public.glob('*.apk'))), 50)
 
     def test_installer(self):
         with tempfile.TemporaryDirectory() as tmp:
