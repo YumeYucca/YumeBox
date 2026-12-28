@@ -192,12 +192,14 @@ def legacy_targets():
     return {name.replace(stamp, '.'): target for name, target in download_targets(version).items()}
 
 
-def complete(builds):
+def complete(builds, *, groups=PLATFORMS):
     # Compare formats and architectures, not counts. Each group can be from a
     # different commit, and the retained APK cannot substitute for Android.
     version = resolve()
 
     for group, names in grouped_files(download_targets(version)).items():
+        if group not in groups:
+            continue
         if group == OPENWRT_EXTRA and group not in builds:
             continue  # A first push can publish before the first full OpenWrt run.
         files = builds.get(group, {}).get('files', {})
@@ -213,6 +215,22 @@ def complete(builds):
         if shapes != set(names):
             return False
     return True
+
+
+def needs_full_openwrt():
+    # A failed or cancelled matrix migration can leave incompatible packages
+    # long after openwrt_targets.py last changed. A quick run would retain them.
+    release = find_release()
+    if not release:
+        return False
+    builds = managed_builds(release)
+    if OPENWRT_EXTRA not in builds:
+        return False
+    if not complete(builds, groups=(OPENWRT_EXTRA,)):
+        return True
+    remote = assets(release['id'])
+    return any(remote.get(name, {}).get('digest') != 'sha256:' + sha
+               for name, sha in builds[OPENWRT_EXTRA]['files'].items())
 
 
 def catalog_targets(builds):
@@ -486,6 +504,9 @@ def cleanup(repo, catalog):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--needs-full-openwrt']:
+        print('true' if needs_full_openwrt() else 'false')
+        sys.exit(0)
     catalog = os.environ.get('DOWNLOAD_CATALOG_PATH')
     if sys.argv[1:] == ['--refresh-catalog']:
         refresh_catalog(os.environ['GITHUB_REPOSITORY'], Path(catalog))

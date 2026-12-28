@@ -49,6 +49,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FORCE_FULL: ${{ inputs.openwrt_full }}
           BEFORE: ${{ github.event.before }}
+          SCOPE: ${{ steps.select.outputs.scope }}
         run: |
           # created_at stays the same on reruns, unlike the current runner date.
           created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
@@ -63,5 +64,12 @@ jobs:
           # Count days since the epoch so the three-day cadence survives month boundaries.
           if [[ "$GITHUB_EVENT_NAME" == schedule ]] && (( shanghai / 86400 % 3 == 0 )); then
             full=true
+          fi
+          # A previous matrix change may never have reached the public Nightly.
+          if [[ "$full" != true && "$SCOPE" == all && "$GITHUB_REPOSITORY" == YumeYucca/YumeBox ]]; then
+            full=$(python3 scripts/release/nightly.py --needs-full-openwrt)
+            if [[ "$full" == true ]]; then
+              echo "Rebuilding the full OpenWrt matrix to replace an incompatible Nightly inventory."
+            fi
           fi
           printf 'build_date=%s\nopenwrt_full=%s\n' "$build_date" "$full" >> "$GITHUB_OUTPUT"

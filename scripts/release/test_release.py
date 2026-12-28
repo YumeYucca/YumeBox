@@ -801,6 +801,31 @@ class RollingNightlyTest(unittest.TestCase):
             for name in ('latest.json', DESKTOP_MANIFEST, 'SHA256SUMS')
         })
 
+    def test_failed_openwrt_migration_forces_full_matrix_until_repaired(self):
+        with patch.object(nightly, 'find_release', return_value=None):
+            self.assertFalse(nightly.needs_full_openwrt())
+        self.roll(1, 'all')
+        self.assertFalse(nightly.needs_full_openwrt())
+        builds = nightly.managed_builds(self.release)
+        extra = builds[nightly.OPENWRT_EXTRA]
+        current = next(name for name in extra['files'] if 'mips64_octeonplus-24.10' in name)
+        # An obsolete architecture replaced a required one, with no change in file count.
+        obsolete = current.replace('mips64_octeonplus', 'arm_arm926ej-s')
+        extra['files'][obsolete] = extra['files'].pop(current)
+        extra['downloads'][obsolete] = dict(extra['downloads'].pop(current), arch='arm_arm926ej-s')
+        self.files[obsolete] = self.files.pop(current)
+        self.files['SHA256SUMS'] = nightly.inventory(builds)[1]
+        self.release['body'] = nightly.notes(builds)
+        self.assertFalse(nightly.ready_for_increment())
+        self.assertTrue(nightly.needs_full_openwrt())
+        self.roll(2, 'all', openwrt_full=nightly.needs_full_openwrt())
+        self.assertNotIn(obsolete, self.files)
+        self.assertTrue(nightly.ready_for_increment())
+        self.assertFalse(nightly.needs_full_openwrt())
+        missing = next(iter(nightly.managed_builds(self.release)[nightly.OPENWRT_EXTRA]['files']))
+        del self.files[missing]
+        self.assertTrue(nightly.needs_full_openwrt())
+
     def test_quick_builds_keep_long_tail_and_late_full_build_fills_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'catalog.json'
@@ -811,6 +836,7 @@ class RollingNightlyTest(unittest.TestCase):
 
             self.roll(1, 'all', website_catalog=path, openwrt_full=False)
             self.assertEqual(len(packages()), 10)
+            self.assertFalse(nightly.needs_full_openwrt())
             self.assertTrue(nightly.ready_for_increment())
             self.roll(3, 'all', website_catalog=path, openwrt_full=False)
             common = packages()
