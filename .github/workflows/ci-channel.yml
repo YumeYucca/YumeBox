@@ -171,6 +171,11 @@ jobs:
           repository: ${{ vars.DOWNLOAD_CATALOG_REPO }}
           deploy-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
           manifest: download-catalog.json
+      - name: Verify public catalog and remove superseded downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOWNLOAD_CATALOG_PATH: download-catalog.json
+        run: python3 scripts/release/nightly.py --cleanup
 
   openwrt-feed:
     needs: [changes, release]

@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
-from time import time
+from time import sleep
 
 from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files
 from ci.openwrt_targets import common_target
@@ -21,7 +22,7 @@ OPENWRT_EXTRA = 'openwrt_extra'
 PLATFORMS = ('android', 'desktop', 'pages', OPENWRT_EXTRA)
 # Older hash-named packages stay valid until their platform groups roll forward.
 VERSION = r'-v\d+\.\d+\.\d+-(?:(?:g|n\.)[0-9a-f]{8}|[0-9]{6}\.[0-9]{1,5})(?=\.)'
-CATALOG_GRACE_SECONDS = 2 * 60 * 60
+PACKAGE = re.compile(r'YumeBox-(?:android|web|(?:windows|win|linux|macos|openwrt|wrt)-.+)' + VERSION + r'\..+')
 
 
 def api(path, method='GET', **fields):
@@ -119,7 +120,7 @@ def verify(remote, expected):
             raise ValueError(f'Missing or corrupt Nightly asset: {name}')
 
 
-def reconcile(remote, expected, *, allow_missing=False):
+def reconcile(remote, expected, *, allow_missing=False, keep=()):
     # The release body is the commit point. Restore interrupted swaps before removing any APK.
     for name in POINTERS:
         old = name + '.previous'
@@ -132,24 +133,22 @@ def reconcile(remote, expected, *, allow_missing=False):
         # A full build can replace lost files, but never trust a mismatched digest.
         expected = {name: sha for name, sha in expected.items() if name in remote}
     verify(remote, expected)
-    for name in remote.keys() - expected.keys():
-        if name in METADATA or re.fullmatch(
-                r'YumeBox-(?:android|web|(?:windows|win|linux|macos|openwrt|wrt)-.+)' + VERSION + r'\..+', name):
+    for name in remote.keys() - expected.keys() - set(keep):
+        if name in METADATA or PACKAGE.fullmatch(name):
             delete(remote[name])
     return expected
 
 
-def retain_catalog_downloads(builds, before, now):
-    # Keep links from the previous deployment working without retaining staged uploads.
-    previous = builds.pop('retired_downloads', {}).get('expires', {})
+def queue_cleanup(builds, before):
+    # Keep the old links alive through deployment, outside the new SHA256SUMS.
+    builds.pop('retired_downloads', None)
+    pending = builds.pop('pending_cleanup', {}).get('remove', {})
     current = {name for build in builds.values() for name in build['files']}
-    expires = {}
-    for name in sorted(before.keys() - current - METADATA):
-        deadline = previous.get(name, now + CATALOG_GRACE_SECONDS)
-        if deadline > now:
-            expires[name] = deadline
-    if expires:
-        builds['retired_downloads'] = {'files': {name: before[name] for name in expires}, 'expires': expires}
+    pending.update({name: before[name] for name in sorted(before.keys() - current - METADATA)})
+    for name in current:
+        pending.pop(name, None)
+    if pending:
+        builds['pending_cleanup'] = {'files': {}, 'remove': pending}
 
 
 def grouped_files(targets):
@@ -236,8 +235,9 @@ def notes(builds):
 def stage(folder, release_id, changed, expected, sums):
     packages = {name: sha for build in changed.values() for name, sha in build['files'].items()
                 if name != 'latest.json'}
-    upload([folder / name for name in packages])
-    verify(assets(release_id), packages)
+    if packages:
+        upload([folder / name for name in packages])
+        verify(assets(release_id), packages)
     # Stage both fixed names only after the versioned packages are downloadable.
     pointers = POINTERS if 'android' in changed else ('SHA256SUMS',)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
@@ -266,13 +266,13 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
         release = api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
                       prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
     builds = managed_builds(release)
-    body = release['body']
     if scope != 'all' and (release['draft'] or not complete(builds)):
         raise ValueError('Nightly inventory changed; rerun with all platforms')
     release_id = release['id']
     original, old_sums = inventory(builds)
     remote = assets(release_id)
-    before = reconcile(remote, original, allow_missing=scope == 'all')
+    keep = builds.get('pending_cleanup', {}).get('remove', {})
+    before = reconcile(remote, original, allow_missing=scope == 'all', keep=keep)
     changed = select(builds, version, scope, commit, hashes, openwrt_full=openwrt_full)
     if 'android' in changed and 'android' in builds:
         previous = builds['android']
@@ -282,9 +282,13 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
     builds.update(changed)
     if not complete(builds):
         raise ValueError('Incomplete Nightly inventory; a newer full build is required')
-    if changed and website_catalog is not None:
-        retain_catalog_downloads(builds, before, int(time()))
-    expected, sums = inventory(builds)
+    migrate = 'retired_downloads' in builds or (website_catalog is None and bool(keep))
+    if website_catalog is not None:
+        queue_cleanup(builds, before)
+    else:
+        builds.pop('retired_downloads', None)
+        builds.pop('pending_cleanup', None)
+    expected, _ = inventory(builds)
     # On a same-commit retry the version gate keeps the original files. Restore
     # missing ones only from byte-identical inputs, never downgrade newer groups.
     missing = (original.keys() - before.keys()) & expected.keys()
@@ -301,8 +305,22 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
         upload([folder / name for name in missing])
         verify(assets(release_id), {name: expected[name] for name in missing})
         before.update((name, expected[name]) for name in missing)
+    finish_release(folder, release, builds, changed, before, remote, repo, website_catalog, migrate)
+    # Recover notifications on a failed job retry, never on a later run of the same commit.
+    notify = {group for group, build in builds.items() if group in ('android', 'desktop')
+              and build['run'] == os.environ['GITHUB_RUN_ID']
+              and all(hashes.get(n) == sha for n, sha in build['files'].items() if n != 'latest.json')}
+    return 'all' if len(notify) == 2 else next(iter(notify), '')
+
+
+def finish_release(folder, release, builds, changed, before, remote, repo, website_catalog, migrate, *, refresh=False):
+    release_id, body = release['id'], release['body']
+    expected, sums = inventory(builds)
+    keep = builds.get('pending_cleanup', {}).get('remove', {})
+    if refresh:
+        keep = remote.keys() - METADATA
     newest = max((builds[group] for group in PLATFORMS if group in builds), key=lambda build: build['code'])
-    if changed:
+    if changed or migrate:
         try:
             staged = stage(folder, release_id, changed, expected, sums)
             for name, asset in staged.items():
@@ -319,9 +337,9 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
             # A lost API response can mean the PATCH succeeded. Consult GitHub before rollback.
             current = api(f'releases/{release_id}')
             if current['body'] == body:
-                reconcile(assets(release_id), before)
+                reconcile(assets(release_id), before, keep=keep)
             raise
-    if api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != newest['sha']:
+    if not refresh and api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != newest['sha']:
         api(f'git/refs/tags/{NIGHTLY_TAG}', 'PATCH', sha=newest['sha'], force=True)
     if 'latest.json' in expected:
         url = f'https://github.com/{repo}/releases/download/{NIGHTLY_TAG}/latest.json'
@@ -331,24 +349,87 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as summary:
             print(f'Verified Android update manifest: `{url}`', file=summary)
     published = assets(release_id)
-    reconcile(published, expected)
+    reconcile(published, expected, keep=keep)
     if website_catalog is not None:
-        downloads = catalog_targets(builds)
-        active = {name for group in PLATFORMS if group in builds for name in builds[group]['files']}
-        active.add('SHA256SUMS')
-        sizes = {name: published[name]['size'] for name in active}
-        digests = {name: published[name]['digest'].removeprefix('sha256:') for name in active}
-        catalog = download_catalog(repo, NIGHTLY_TAG, downloads, sizes, digests)
+        catalog = public_catalog(repo, builds, published)
         website_catalog.write_text(json.dumps(catalog, indent=2) + '\n', encoding='utf8')
-    # Recover notifications on a failed job retry, never on a later run of the same commit.
-    notify = {group for group, build in builds.items() if group in ('android', 'desktop')
-              and build['run'] == os.environ['GITHUB_RUN_ID']
-              and all(hashes.get(n) == sha for n, sha in build['files'].items() if n != 'latest.json')}
-    return 'all' if len(notify) == 2 else next(iter(notify), '')
+
+
+def public_catalog(repo, builds, published):
+    downloads = catalog_targets(builds)
+    active = {name for group in PLATFORMS if group in builds for name in builds[group]['files']}
+    active.add('SHA256SUMS')
+    sizes = {name: published[name]['size'] for name in active}
+    digests = {name: published[name]['digest'].removeprefix('sha256:') for name in active}
+    return download_catalog(repo, NIGHTLY_TAG, downloads, sizes, digests)
+
+
+def refresh_catalog(repo, path):
+    """Migrate the old grace-period inventory without building or moving the tag."""
+    release = find_release()
+    builds = managed_builds(release)
+    if release['draft'] or not complete(builds):
+        raise ValueError('Expected a complete published Nightly')
+    remote = assets(release['id'])
+    before, _ = inventory(builds)
+    reconcile(remote, before, keep=remote.keys() - METADATA)
+    migrate = 'retired_downloads' in builds
+    queue_cleanup(builds, before)
+    with tempfile.TemporaryDirectory() as folder:
+        finish_release(Path(folder), release, builds, {}, before, remote, repo, path, migrate, refresh=True)
+
+
+def wait_for_catalog(catalog):
+    url = 'https://update.yumebox.yumeyuka.moe/api/downloads?channel=nightly'
+    for attempt in range(40):
+        if attempt:
+            sleep(10)
+        try:
+            if json.loads(subprocess.check_output(['curl', '-fsSL', '--max-time', '12', url])) == catalog:
+                return
+        except (subprocess.CalledProcessError, ValueError):
+            continue
+    raise ValueError('Public Nightly catalog has not switched. Keeping previous downloads')
+
+
+def cleanup(repo, catalog):
+    release = find_release()
+    builds = managed_builds(release)
+    pending = builds.pop('pending_cleanup', {}).get('remove', {})
+    if not pending:
+        return
+    if release['draft'] or not complete(builds):
+        raise ValueError('Expected a complete published Nightly')
+    expected, _ = inventory(builds)
+    if expected.keys() & pending.keys() or not all(PACKAGE.fullmatch(k) for k in pending):
+        raise ValueError('Refusing to remove protected Nightly assets')
+    wait_for_catalog(catalog)
+    remote = assets(release['id'])
+    verify(remote, expected)
+    verify(remote, {k: v for k, v in pending.items() if k in remote})
+    if public_catalog(repo, builds, remote) != catalog or find_release()['body'] != release['body']:
+        raise ValueError('Nightly changed during cleanup')
+    for name in sorted(pending.keys() & remote.keys()):
+        delete(remote[name])
+    remaining = assets(release['id'])
+    verify(remaining, expected)
+    if pending.keys() & remaining.keys() or find_release()['body'] != release['body']:
+        raise ValueError('Nightly cleanup incomplete or release changed')
+    body = release['body'].rsplit(MARKER, 1)[0] + MARKER + json.dumps(builds, separators=(',', ':')) + ' -->'
+    updated = api(f"releases/{release['id']}", 'PATCH', body=body)
+    if managed_builds(updated) != builds:
+        raise ValueError('Could not finalize Nightly cleanup')
+    print(f"Removed {len(pending)} superseded Nightly downloads")
 
 
 if __name__ == '__main__':
     catalog = os.environ.get('DOWNLOAD_CATALOG_PATH')
+    if sys.argv[1:] == ['--refresh-catalog']:
+        refresh_catalog(os.environ['GITHUB_REPOSITORY'], Path(catalog))
+        sys.exit(0)
+    if sys.argv[1:] == ['--cleanup']:
+        cleanup(os.environ['GITHUB_REPOSITORY'], json.loads(Path(catalog).read_text(encoding='utf8')))
+        sys.exit(0)
     scope = publish(Path('publish'), json.loads(os.environ['YUME_VERSION']), os.environ['BUILD_SCOPE'],
                     os.environ['GITHUB_SHA'], os.environ['GITHUB_REPOSITORY'],
                     openwrt_full=os.getenv('OPENWRT_FULL', 'true') == 'true',
