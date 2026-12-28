@@ -144,12 +144,16 @@ def publish(version, run_id):
     release = nightly.find_release()
     builds = nightly.managed_builds(release)
     group = 'pages' if quick else nightly.OPENWRT_EXTRA
-    if release['draft'] or builds.get(group, {}).get('run') != run_id:
-        raise ValueError('Expected the selected matrix currently published on pre-release')
-    remote = nightly.assets(release['id'])
     code = version['code']
     baseline = previous.get('common', previous) if quick else previous
-    if baseline and baseline['code'] == code:
+    # Scheduled rebuilds of the same commit keep the original release run ID.
+    # Verify the live feed without accepting any files from the new run.
+    published = baseline and baseline['code'] == code and baseline['version'] == version['base']
+    build = builds.get(group, {})
+    if release['draft'] or build.get('code') != code or (not published and build.get('run') != run_id):
+        raise ValueError('Expected the selected matrix currently published on pre-release')
+    remote = nightly.assets(release['id'])
+    if published:
         nightly.verify(remote, active_files(previous))
         print('This feed is already published')
         return

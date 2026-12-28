@@ -18,6 +18,7 @@ from ci.openwrt_targets import CORES, PACKAGES, bundle, feed_files, targets
 from openwrt import MACHINES, archive, assemble, check_core, installer, inventory
 from release.assets import release_files
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/release'))
+import openwrt_feed
 from openwrt_feed import asset_name, check_update, merge_catalog, snapshot_files, source_version
 
 VERSION = dict(base='1.2.3', name='1.2.3', code=42)
@@ -66,6 +67,52 @@ class FeedTest(unittest.TestCase):
         for change in [dict(code=0), dict(keys={}), dict(targets=['a'])]:
             with self.assertRaises(ValueError):
                 check_update(old, dict(old, **change))
+
+    def test_repeat_nightly_verifies_published_feed_without_replacing_it(self):
+        nightly = openwrt_feed.nightly
+        remote = {}
+        builds = {}
+        release = dict(id=7, tag_name='pre-release', prerelease=True, draft=False)
+
+        def upload(paths):
+            for path in paths:
+                remote[path.name] = dict(digest='sha256:' + nightly.digest(path))
+
+        with (tempfile.TemporaryDirectory() as tmp, chdir(tmp),
+              patch.object(nightly, 'api', side_effect=AssertionError('Unexpected GitHub API call')),
+              patch.object(nightly, 'find_release', return_value=release),
+              patch.object(nightly, 'assets', return_value=remote),
+              patch.object(nightly, 'upload', side_effect=upload) as uploads,
+              patch.object(openwrt_feed, 'commit_catalog') as commits):
+            openwrt_feed.CATALOG.parent.mkdir(parents=True)
+            for quick, code, group in [(False, 42, nightly.OPENWRT_EXTRA), (True, 43, 'pages')]:
+                version = dict(VERSION, channel='nightly', code=code, quick=quick)
+                builds[group] = dict(code=code, run='123', files={})
+                release['body'] = nightly.notes(builds)
+                public = Path('public')
+                public.mkdir()
+                for name in feed_files(version):
+                    (public / name).write_bytes(b'fixture')
+                installer(public, 'https://example.org/openwrt/nightly', version)
+                with self.assertRaisesRegex(ValueError, 'selected matrix'):
+                    openwrt_feed.publish(version, '456')
+                openwrt_feed.publish(version, '123')
+                commits.assert_called_once()
+                catalog = commits.call_args.args[0]
+                self.assertEqual(catalog.get('common', catalog)['code'], code)
+                openwrt_feed.CATALOG.write_text(json.dumps(catalog))
+                uploads.reset_mock()
+                commits.reset_mock()
+                openwrt_feed.publish(version, '456')
+                name = asset_name('Packages.gz', code, quick)
+                saved = remote.pop(name)
+                with self.assertRaisesRegex(ValueError, 'Missing or corrupt'):
+                    openwrt_feed.publish(version, '456')
+                remote[name] = saved
+                uploads.assert_not_called()
+                commits.assert_not_called()
+                public.rename(f'public-{code}')
+                Path('upload').rename(f'upload-{code}')
 
     def test_quick_and_late_full_publish_independently(self):
         full = dict(version='1.1.0', code=1, keys={'apk': 'pinned'}, targets=['a', 'b'])
