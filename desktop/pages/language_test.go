@@ -95,7 +95,8 @@ func TestRouterLanguages(t *testing.T) {
 		}
 		panelClick(t, v, tr("覆写"))
 		awaitPanelText(t, v, tr("默认覆写"))
-		awaitPanelText(t, v, tr("Alpha 功能。保存后自动应用到路由器配置。"))
+		awaitPanelText(t, v, tr("防止 DNS 泄露"))
+		awaitPanelText(t, v, tr("添加直连规则"))
 		panelClick(t, v, tr("覆写"))
 		v.Advance(time.Second)
 		panelClick(t, v, tr("设置"))

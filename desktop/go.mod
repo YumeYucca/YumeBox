@@ -9,6 +9,7 @@ tool (
 
 require (
 	github.com/egoist/mygo v1.0.0-beta.14
+	github.com/fastschema/qjs v0.0.9
 	github.com/google/uuid v1.6.0
 	github.com/metacubex/age v0.0.0-20260603010618-28d156b4ea78
 	github.com/oschwald/maxminddb-golang v1.13.1
@@ -34,6 +35,7 @@ require (
 	github.com/metacubex/mlkem v0.1.0 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/tetratelabs/wazero v1.9.0 // indirect
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	go.digitalxero.dev/rpm v0.3.4 // indirect
 	golang.org/x/crypto v0.57.0 // indirect

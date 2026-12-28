@@ -47,6 +47,7 @@ type RouterStatus struct {
 	ProxyActive     bool
 	Library         *ProfileLibrary
 	DefaultOverride string
+	OverrideData    string
 	Settings
 	Running, Writable, Configured, TunActive bool
 }
@@ -65,6 +66,9 @@ type routerView struct {
 	selection                    *ui.Signal[string]
 	failure                      *ui.Signal[string]
 	savedOverride                *ui.Signal[string]
+	overrideURL                  *ui.Signal[string]
+	overrideLibrary              *ui.Signal[*model.OverrideLibrary]
+	overrideData                 string
 	tun, lan, port, subscription *ui.Signal[string]
 	stack, device, mtu, strict   *ui.Signal[string]
 	hijack, exclude              *ui.Signal[string]
@@ -79,6 +83,9 @@ func newRouter(host *Router, tr func(string) string, sync func(string, bool)) *r
 		device: ui.NewSignal(""), mtu: ui.NewSignal(""), hijack: ui.NewSignal(""), exclude: ui.NewSignal(""),
 		tun: ui.NewSignal("auto"), lan: ui.NewSignal("auto"), port: ui.NewSignal(""), subscription: ui.NewSignal("")}
 	r.baseline = r.snapshot()
+	r.overrideURL = ui.NewSignal("")
+	r.overrideLibrary = ui.NewSignal[*model.OverrideLibrary](nil)
+	r.overrideData = "{}"
 	ui.OnCleanup(r.cancelTyping)
 	return r
 }
@@ -190,11 +197,19 @@ func (r *routerView) execute(action string, draft Settings) {
 					"upload": "导入失败，请检查 YAML 格式和大小（不超过 8 MiB）。", "subscribe": "订阅导入失败，请检查 HTTPS 地址和网络。",
 					"update": "订阅更新失败，请检查订阅地址和服务状态。", "edit": "配置保存失败。", "read": "无法读取文件。", "details": "无法读取配置。", "select": "切换失败，请检查所选配置。",
 					"save_file": "保存失败，请检查 YAML 和可用空间。", "delete": "删除失败，请先停止服务或切换配置。",
-					"override_save": "覆写保存失败，请检查配置和服务状态。",
+					"override_save":    "覆写保存失败，请检查配置和服务状态。",
+					"override_library": "覆写保存失败，请检查配置和服务状态。",
+					"override_import":  "请选择 YAML 或 JavaScript 覆写文件",
+					"override_url":     "覆写下载失败，请检查地址和网络",
+					"override_builtin": "无法读取文件。",
 				}[action])
 				return
 			}
 			if result == nil {
+				return
+			}
+			if action == "override_import" || action == "override_url" || action == "override_builtin" {
+				r.receiveOverrides(action, draft, result.Content)
 				return
 			}
 			if action == "read" || action == "details" {
@@ -206,8 +221,17 @@ func (r *routerView) execute(action string, draft Settings) {
 				r.subscription.Set("")
 			}
 			r.state.Set(*result)
-			if action == "status" || action == "override_save" {
+			if action == "status" || action == "override_save" || action == "override_library" {
 				r.savedOverride.Set(result.DefaultOverride)
+				if !r.loadOverrides(result.OverrideData) {
+					return
+				}
+				if action == "override_library" && draft.Name != "" {
+					r.overrideURL.Set("")
+					if file, ok := r.overrideLibrary.Peek().Find(draft.Name); ok {
+						r.openOverride(file, false)
+					}
+				}
 			}
 			if action == "status" || action == "save" {
 				r.loadSettings(result.Settings, sent)

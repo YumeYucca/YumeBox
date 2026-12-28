@@ -69,6 +69,8 @@ func (d *Dashboard) header(pal *palette, current ui.Reader[*workspace]) {
 				case "覆写":
 					if d.native != nil {
 						d.native.overrideToolbar(pal, layout)
+					} else if d.OverrideTools != nil {
+						d.OverrideTools(layout)
 					}
 				case "设置":
 					ui.Spacer()

@@ -12,6 +12,7 @@ test "$(cd "$work" && pwd -P)" = "$root/${work##*/}"
 trap 'rm -rf "$work"' EXIT
 DATA="$work/data"
 RUN="$work/run"
+export YUMEBOX_JS_CACHE="$RUN/js-engine"
 mkdir -p "$DATA" "$RUN/home"
 rc_procd() { registered=1; }
 running() { [ "${service_running:-0}" = 1 ]; }

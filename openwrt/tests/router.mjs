@@ -14,6 +14,7 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 	let running = false;
 	let undo;
 	let defaultOverride = '';
+	let overrides = '{}';
 	const methods = {
 		get: () => ({ values }),
 		list: () => ({ yumebox: { running } }),
@@ -94,6 +95,12 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 			}
 			if (path === '/library') {
 				assert.equal(options.body.get('method'), 'PROFILE');
+				if (options.body.get('action') === 'override_library') {
+					if (options.body.get('previous') !== overrides)
+						return {ok:true,json:()=>({error:'YB_STALE'})};
+					overrides = options.body.get('body');
+					return {ok:true,json:()=>({})};
+				}
 				if (options.body.get('action') === 'override_save') {
 					if (options.body.get('previous') !== defaultOverride)
 						return {ok:true,json:()=>({error:'YB_STALE'})};
@@ -107,7 +114,7 @@ function fixture({ ready = true, writable = true, redirect = true, profileTun = 
 				}
 				profiles.push([options.body.get('action'), options.body.get('id')]);
 			}
-			return { ok: true, json: () => ({ configured: true, Active: 'second', revision, unchanged, defaultOverride }) };
+			return { ok: true, json: () => ({ configured: true, Active: 'second', revision, unchanged, defaultOverride, overrides }) };
 		}
 	});
 	const frame = version => {
@@ -147,6 +154,16 @@ test('saving a default override rolls back on readiness failure and rejects stal
 	await assert.rejects(call('override_save', { content: '', previousOverride: '' }), /YB_STALE/);
 	await assert.rejects(call('override_save', { content: 'mode: direct', previousOverride: 'mode: rule' }), /Service not ready/);
 	assert.equal((await call('status')).defaultOverride, 'mode: rule');
+});
+
+test('profile override changes use the previous library as a write guard', async () => {
+	const { call } = fixture();
+	const content = JSON.stringify({ Files: [], Chains: { second: [{ ID: 'builtin-add-direct-rules', Enabled: true }] } });
+	const updated = await call('override_library', { id: 'second', content, previousOverride: '{}' });
+	assert.equal(updated.overrides, content);
+	await assert.rejects(call('override_library', { content: '{}', previousOverride: '{}' }), /YB_STALE/);
+	assert.equal((await call('status')).overrides, content);
+	await assert.rejects(fixture({ writable: false }).call('override_import'), /Read only/);
 });
 
 test('an unset TUN control follows the profile without managing routing', async () => {
