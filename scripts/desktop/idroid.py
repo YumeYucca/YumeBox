@@ -38,6 +38,7 @@ def build_override(arch):
 set -euo pipefail
 export PATH="{GUEST_PATH}"
 export CARGO_HOME="{cargo_home}"
+export GOMODCACHE="/work/workspace/desktop/build/idroid-gomod"
 export CARGO_BUILD_JOBS="${{CARGO_BUILD_JOBS:-2}}"
 export MACOSX_DEPLOYMENT_TARGET="13.0"
 export SDKROOT="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"

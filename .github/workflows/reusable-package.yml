@@ -268,6 +268,11 @@ jobs:
         env:
           CARGO_HOME: ${{ github.workspace }}/desktop/build/idroid-cargo
         run: python3 scripts/ci/idroid_darwin_toolchain.py fetch-cargo
+      - name: Prefetch YAML helper modules for the iDroid guest
+        working-directory: override/yaml
+        env:
+          GOMODCACHE: ${{ github.workspace }}/desktop/build/idroid-gomod
+        run: go mod download
       - name: Download Darwin Rust and Go for the iDroid guest
         run: python3 scripts/ci/idroid_darwin_toolchain.py download "$RUNNER_TEMP/darwin-toolchain"
       - name: Provision Xcode for the Swift network helper
